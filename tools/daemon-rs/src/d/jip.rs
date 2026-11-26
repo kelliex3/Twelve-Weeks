@@ -587,8 +587,8 @@ impl MatchMaker {
         let now = clock::now();
         let mut gd = self.lock.lock();
         let g = &mut *gd;
-        if !g.queue.contains_key(token) || g.in_match_locked(token) {
-            return None;
+        if !g.queue.contains_key(token) || g.in_match_locked(token) || !hwid_ok(token) {
+            return None; // (hwid_ok, private: no hardware report yet = no join either)
         }
         let (_, mid, slot) = g.jip_pick(token, why_not, None, need, only_mid, team)?;
         let mut pl: Vec<String> = g.matches[&mid].clone();

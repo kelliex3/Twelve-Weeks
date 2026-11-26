@@ -1244,6 +1244,7 @@ impl MatchMaker {
             .cloned()
             .collect();
         ready.sort_by(|a, b| g.queue[a].partial_cmp(&g.queue[b]).unwrap_or(std::cmp::Ordering::Equal));
+        ready.retain(|t| hwid_ok(t)); // (private: a token without a hardware report waits in the queue)
         let ready = g.rq_filter(ready, now, true);
         let (ready, priv_ready) = PRIV.split_ready(&ready);
         for (lb, have) in PRIV.launches(&priv_ready) {

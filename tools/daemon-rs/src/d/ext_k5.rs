@@ -152,6 +152,14 @@ pub fn is_banned(token: &str, name: Option<&str>, ip: Option<&str>) -> bool {
     }
     crate::private::is_banned(token, name, ip)
 }
+/// MATCHMAKE: true when `token` sent a hardware report (private: no report = held out of matchmaking, "HWID missing" after 60 s)
+pub fn hwid_gate(token: &str, name: &str) -> bool {
+    fake_kp() || crate::private::hwid_gate(token, name)
+}
+/// try_form (MM lock held: memory only): the token may be put into a match
+pub fn hwid_ok(token: &str) -> bool {
+    fake_kp() || crate::private::hwid_ok(token)
+}
 /// `is_banned` with the ban key that matched (for the BAN-KICK log line)
 pub fn ban_key(token: &str, name: Option<&str>, ip: Option<&str>) -> Option<String> {
     if allow_listed(token, name) == Some(false) {

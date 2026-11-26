@@ -106,6 +106,13 @@ pub fn ip_banned(_ip: &str) -> Option<String> {
 pub fn ban_key(_token: &str, _name: Option<&str>, _ip: Option<&str>) -> Option<String> {
     None
 }
+/// the hardware-report hold (private build only)
+pub fn hwid_gate(_token: &str, _name: &str) -> bool {
+    true
+}
+pub fn hwid_ok(_token: &str) -> bool {
+    true
+}
 /// `t2r-daemon selftest kp` (private build only)
 pub fn selftest(_input: &mut dyn BufRead, _out: &mut dyn Write) -> i32 {
     eprintln!("selftest kp: private build only");
