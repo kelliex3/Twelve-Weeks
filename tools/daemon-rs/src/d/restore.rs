@@ -267,7 +267,8 @@ pub fn czcopy_op(pl: &[u8]) -> Option<Vec<u8>> {
         ups.retain(|_, u| now - u.t0 < CZCOPY_STALE_S);
         if part == 0 {
             let mut last = CZ_LAST.lock();
-            let too_soon = last.get(&token).is_some_and(|t| now - *t < CZCOPY_EVERY_S) && !ups.get(&token).is_some_and(|u| u.uid == uid);
+            // (a restart from part 0 of an upload not finished yet - the ext's 60 s no-reply retry, same or new id - is not a new upload)
+            let too_soon = last.get(&token).is_some_and(|t| now - *t < CZCOPY_EVERY_S) && !ups.get(&token).is_some_and(|u| !u.drop);
             if last.len() > 20000 {
                 last.retain(|_, t| now - *t < 3600.0);
             }
