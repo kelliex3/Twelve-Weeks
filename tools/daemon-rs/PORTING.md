@@ -80,4 +80,6 @@ With `T2R_TEST_SEED_STREAMS=1` (the wire-level bot test, verify/bot/env.sh + ver
   the T2RFWD first line of a loopback connection (`_fwd_line`), social paths (automod / voice ban / peers).
 - Dedicated match servers are NOT ported: `DED.enabled()` is false (the T2R_DEDICATED=0 path). Every `DED.is_dedicated(..)` branch of daemon.py is its off branch.
   Only the preference store and the 0xC4 reply (`region_list`) of dedicated.py exist.
-- Private hooks (acscan.py: `acscan_block`, `acscan_op` op 0xC2, `acscan_autoban`, `_bans_append`) are not ported: the public build behaves like `acscan is None`.
+- Private hooks (acscan.py: `acscan_block`, `acscan_op` op 0xC2, `acscan_autoban`, `_bans_append`) live in the private build only; the public build behaves like `acscan is None`
+  (op 0xC2 falls through). One deliberate difference: Python's auto-ban passes `ban_note`'s bytes to `kick_token`, whose str-only send raises before the
+  session goes back to the menu; the port passes the note as text (the private differential test gives Python the same text).

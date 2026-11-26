@@ -189,6 +189,14 @@ pub fn hwid_op(pl: &[u8], ip: Option<&str>) -> Vec<u8> {
     }
     crate::private::hwid_op(pl, ip)
 }
+/// `acscan is not None` (daemon.py:151): the K5 stand-ins have no acscan (k5_harness sets `d.acscan = None`)
+pub fn acscan_on() -> bool {
+    !fake_kp() && crate::private::ACSCAN
+}
+/// `acscan_op(pl, addr)` (daemon.py:3325): the reply
+pub fn acscan_op(pl: &[u8], addr: &Addr) -> Vec<u8> {
+    crate::private::acscan_op(pl, addr)
+}
 /// `attest_op(pl, addr)` (daemon.py:3059): the reply
 pub fn attest_op(pl: &[u8], addr: &Addr) -> Vec<u8> {
     if fake_kp() {

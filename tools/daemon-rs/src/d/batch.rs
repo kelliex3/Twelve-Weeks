@@ -436,6 +436,7 @@ pub const EXT_PRESENCE_OPS: [u8; 18] = [0xBC, 0xCC, 0xD6, 0xE0, 0xE2, 0xE3, 0xE4
 
 const OP_HWID: u8 = 0xB2;
 const OP_ATTEST_REQ: u8 = 0xA1;
+const OP_ACSCAN_REQ: u8 = 0xC2;
 const OP_PRIV_REQ: u8 = 0xF8;
 
 /// Python `rep` truthiness for bytes
@@ -657,7 +658,15 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         }
         return Ok(());
     }
-    // --- anti-cheat scan report (op 0xC2, acscan.py) // PRIVATE HOOK: the public build has no acscan, so the op falls through like Python's `acscan is None` ---
+    // --- anti-cheat scan report (op 0xC2, acscan.py; private): the public build has no acscan, so the op falls through like Python's `acscan is None` ---
+    if has(OP_ACSCAN_REQ) && acscan_on() {
+        for (op, pl) in batch.iter() {
+            if *op == OP_ACSCAN_REQ {
+                conn.sendall(&acscan_op(pl, &addr))?;
+            }
+        }
+        return Ok(());
+    }
     // --- install check file report from t2r-ext (its own short connection): op 0xA1, see attest_op ---
     if has(OP_ATTEST_REQ) {
         for (op, pl) in batch.iter() {
