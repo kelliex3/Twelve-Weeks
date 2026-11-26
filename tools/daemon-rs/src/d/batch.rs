@@ -582,6 +582,21 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         return Ok(());
     }
 
+    // --- unlock progress restore (op 0xAC -> 0xAD) / customization copy upload (op 0xAE -> 0xAF), the ext's own short connection ---
+    if has(0xAC) || has(0xAE) {
+        for (op, pl) in batch.iter() {
+            let rep = match *op {
+                0xAC => restore_op(pl),
+                0xAE => czcopy_op(pl),
+                _ => None,
+            };
+            if let Some(rep) = non_empty(rep) {
+                conn.sendall(&rep)?;
+            }
+        }
+        return Ok(());
+    }
+
     // --- the in-game CLAN page (to1/clan13): op 0xB6, see clan13_op ---
     if has(0xB6) {
         for (op, pl) in batch.iter() {
