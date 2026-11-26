@@ -2,6 +2,7 @@
 # 202 server: replace the live Rust TCP daemon binary (bin/t2r-daemon-tcp) with the 202 build (on top of the memory fix and the ban
 # auto-kick). Staged in ~/t2r-live/staging/daemonrs202/.
 # - new files the 202 build writes next to the database: data/acscan.db (scan baseline); auto-bans go into bans.txt (.bak-auto kept)
+# - new table in t2r.db: cz_copy (customization file copies, op 0xAE, newest 20 per account); op 0xAC (unlock restore) only reads
 # Run ONLY with the user's go ("release 202"). Rollback: bash ~/t2r-live/staging/daemonrs202/go_back.sh (one command).
 # - guards: the live binary and run-daemon.sh must be what this build replaces (staged md5 values), the staged binary must be intact,
 #   t2r-relay active, no server-relay match in the daemon.log tail (FORCE=1 overrides that last one)
