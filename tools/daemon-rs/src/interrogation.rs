@@ -390,6 +390,13 @@ impl Interrogation {
         Some(self.progress(r, 0).max(self.progress(r, 1)))
     }
 
+    /// daemon.py dedicated_intstate: ([stage team 0, stage team 1], [progress team 0, progress team 1]) of the match's record, None without one
+    pub fn stage_progress(&self, mid: &str) -> Option<([i64; 2], [i64; 2])> {
+        let g = self.inner.lock();
+        let r = g.matches.get(mid)?;
+        Some(([r.stage[0], r.stage[1]], [self.progress(r, 0), self.progress(r, 1)]))
+    }
+
     // py: interrogation.py:165 intel_full
     fn intel_full(&self, r: &mut Rec, team: i64) -> bool {
         if self.progress(r, team) < self.need {

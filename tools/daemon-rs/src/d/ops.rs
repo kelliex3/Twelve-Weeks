@@ -451,7 +451,20 @@ pub fn interrogation_op(pl: &[u8]) -> Option<Vec<u8>> {
     let (token, sub, seq, args) = INT.parse_request(pl)?;
     readopt_claim(&token); // 11-03: a poll right after a daemon restart must find the restored record
     int_rebind(&token);
-    Some(msg(interrogation::OP_REPLY, INT.event(&token, sub, seq, &args).as_bytes()))
+    let text = INT.event(&token, sub, seq, &args);
+    if DED.enabled() && text.contains(" win=") {
+        let win: i64 = text.split_once(" win=").and_then(|(_, r)| r.split(' ').next()).and_then(|w| w.trim().parse::<i64>().ok()).unwrap_or(-1);
+        let players = if win == 0 || win == 1 { MM.players_of(&token) } else { None };
+        if let Some(p) = players.filter(|p| DED.is_dedicated(p)) {
+            DED.end(match_sid(&p), win, "interrogation"); // the lockbox win: the match server ends the match (its result books it)
+        }
+    }
+    if DED.enabled() {
+        if let Some(p) = MM.players_of(&token).filter(|p| DED.is_dedicated(p)) {
+            dedicated_intstate(&p); // every stage / intel change reaches the match server (its time-out decision)
+        }
+    }
+    Some(msg(interrogation::OP_REPLY, text.as_bytes()))
 }
 
 // py: daemon.py:7756 int_rebind
@@ -651,7 +664,7 @@ pub fn leave_running_match(token: &str, why: &str) -> bool {
     let lost = SESS_LOST.lock().remove(token);
     let all_players = MM.players_of(token);
     let migrating = HM.enabled && HM.has(token);
-    let was_host = if migrating { HM.host_token(token).as_deref() == Some(token) } else { all_players.as_ref().is_some_and(|p| p.first().map(|s| s.as_str()) == Some(token)) };
+    let was_host = if migrating { HM.host_token(token).as_deref() == Some(token) } else { all_players.as_ref().is_some_and(|p| p.first().map(|s| s.as_str()) == Some(token) && !DED.is_dedicated(p)) };
     let pre_mid = MM.mid_of(token);
     if let Some(pre_mid) = &pre_mid {
         let lastd = CLAN_LAST_DEPART.lock().get(pre_mid).cloned();
