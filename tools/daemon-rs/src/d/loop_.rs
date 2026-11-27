@@ -487,7 +487,8 @@ pub fn live_export(now: Option<f64>) -> Value {
         r.insert("hm".into(), if HM.enabled { HM.export_match(&mid).unwrap_or(Value::Null) } else { Value::Null });
         r.insert("gl".into(), GL.export_held(&mid));
         if !players.is_empty() {
-            let sid = SID_KEEP.lock().get(&key).copied().filter(|s| *s != 0).unwrap_or_else(|| match_sid(&players));
+            // match_sid = the kept non-zero sid, else the players' crc (a SID_KEEP guard held across it deadlocks: parking_lot is not reentrant)
+            let sid = match_sid(&players);
             if let Some(dd) = DED.export(sid) {
                 // a dedicated match: the flag + its region + generation (the matchd keeps the running match)
                 r.insert("ded".into(), dd);
@@ -910,7 +911,8 @@ fn readopt_apply_impl(mid: &str, r: &Value, claimant: &str, now: f64) -> Result<
     if !pl.is_empty() && r.get("ded").is_some_and(|d| !d.is_null()) {
         // a dedicated match: the flag comes back (no host migration - HM has no record of it), with its region + generation so the matchd's running
         // match is updated by the next sync, not replaced; with no region (not saved / no longer configured) the players keep the matchd they were told
-        let sid = SID_KEEP.lock().get(&key).copied().filter(|s| *s != 0).unwrap_or_else(|| match_sid(&pl));
+        // match_sid = the kept non-zero sid, else the players' crc (a SID_KEEP guard held across it deadlocks: parking_lot is not reentrant)
+        let sid = match_sid(&pl);
         let dd = r.get("ded").filter(|d| truthy(d)).cloned().unwrap_or_else(|| json!({}));
         if DED.adopt(sid, dd.get("region").and_then(|v| v.as_str()), dd.get("gen").and_then(|v| v.as_i64())).is_some() {
             DED_MODE.lock().insert(sid, r.get("ded_mode").and_then(|v| v.as_str()).unwrap_or("").to_string());
