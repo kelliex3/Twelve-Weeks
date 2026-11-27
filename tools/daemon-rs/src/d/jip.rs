@@ -189,6 +189,15 @@ impl MMState {
                     }
                 }
             }
+            // 11-27 user: join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
+            if !back && *JIP_MAX_PROG > 0.0 {
+                let (p, _) = join_progress(Some(ck), lv, 0, now);
+                let p = p.max(INT.lead_frac(&mid).unwrap_or(0.0));
+                if p >= *JIP_MAX_PROG {
+                    why_not.push(format!("{}: {} % done (join in progress only below {} %)", mid, py::fixed(100.0 * p, 0), py::fixed(100.0 * *JIP_MAX_PROG, 0)));
+                    continue;
+                }
+            }
             if !back && *LOBBY_KEEP && *REQUEUE {
                 let kept: Vec<String> = self.rq.kept(&mid, None).into_iter().filter(|k| k != token && !pl.contains(k)).collect();
                 if !kept.is_empty() && active.len() as i64 + need + kept.len() as i64 > *MATCH_SIZE {
