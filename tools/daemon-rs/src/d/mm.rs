@@ -542,7 +542,26 @@ impl MMState {
             let (x, y) = (self.queue.get(a).copied().unwrap_or(now), self.queue.get(b).copied().unwrap_or(now));
             x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
         });
+        // 11-27 (WreakHavoc, 11 min search): a party member that searches while a mate does not search at all (its party lead stayed on
+        // the menu) can never start, and a lobby only launches when every member is ready. In a shared lobby it held every other member
+        // back without a log line (lobby Lc9324fcf: SnowLeopard, lead jayjayrobi10 on the menu, 6 others waited ~9 min). Such a member
+        // stays out of the book until its whole party searches. (A mate that searches but is held for a moment - requeue, a late poll -
+        // does not count: the party keeps its lobby.)
+        let party_off: HashSet<String> = sorted_pub
+            .iter()
+            .filter(|t| PARTIES.pid(t).and_then(|p| held.get(&p)).is_some_and(|miss| miss.iter().any(|m| !self.queue.contains_key(m))))
+            .cloned()
+            .collect();
         for t in &sorted_pub {
+            if party_off.contains(t) {
+                if let Some(lid) = self.book.lobby_of(t).map(|s| s.to_string()) {
+                    let unit = book_unit(t);
+                    if self.book.members(&lid).iter().any(|m| !unit.contains(m)) {
+                        self.book.remove(t, "its party is not searching (a party mate is not in the search) - out of the lobby until it is", Some(now), 0.0);
+                    }
+                }
+                continue;
+            }
             if self.book.lobby_of(t).is_some() {
                 self.book.back(t);
                 continue;
@@ -613,7 +632,24 @@ impl MMState {
         for olid in order {
             let Some(lb) = self.book.get(&olid).cloned() else { continue }; // (the Python loop reads the live lobby: an earlier pass step may have emptied it)
             let mem = lb.members.clone();
-            if mem.is_empty() || !lb.away.is_empty() || lb.hold || now < lb.wait_until || mem.iter().any(|t| !rset.contains(t)) {
+            if mem.is_empty() || !lb.away.is_empty() || lb.hold || now < lb.wait_until {
+                continue;
+            }
+            let nr: Vec<String> = mem.iter().filter(|t| !rset.contains(*t)).cloned().collect();
+            if !nr.is_empty() {
+                // 11-27: this wait had no log line; say who the lobby waits for (once per 60 s per lobby and set of names)
+                if mem.len() >= 2 {
+                    if self.party_split_log.len() > 500 {
+                        self.party_split_log.clear();
+                    }
+                    let mut key = vec!["~not-ready".to_string()];
+                    key.extend(nr.iter().cloned());
+                    let k = (lb.lid.clone(), key);
+                    if self.party_split_log.get(&k).copied().unwrap_or(0.0) < now - 60.0 {
+                        self.party_split_log.insert(k, now);
+                        dlog!("LOBBY-BOOK: lobby", lb.lid, "waits for member(s) not ready yet", tags(&nr), "of", tags(&mem));
+                    }
+                }
                 continue;
             }
             // 11-25 R-5ZCJ: a party starts together. A searching mate of a member that is not in this lobby: no start; a mate sitting in
