@@ -150,6 +150,18 @@ impl MMState {
                     continue;
                 }
             }
+            if ded && !in_pl {
+                // 11-27 (pre-mortem item 3): a joiner into a dedicated match needs the capability and a UDP answer from its region (a 201
+                // client or a blocked port would get a match record it cannot play)
+                let sid = match_sid(&pl);
+                let bad = std::iter::once(token.to_string())
+                    .chain(if need > 1 && only_mid.is_none() { mates.iter().filter(|m| self.queue.contains_key(*m) && !pl.contains(*m)).cloned().collect::<Vec<_>>() } else { Vec::new() })
+                    .find_map(|t| DED.jip_ok(&t, sid).err().map(|w| (t, w)));
+                if let Some((t, w)) = bad {
+                    why_not.push(format!("{}: dedicated match: {}{}", mid, if t == token { String::new() } else { format!("party mate {}: ", tag(&t)) }, w));
+                    continue;
+                }
+            }
             if need > 1 && only_mid.is_none() {
                 let bad: Vec<(String, i64)> = mates
                     .iter()

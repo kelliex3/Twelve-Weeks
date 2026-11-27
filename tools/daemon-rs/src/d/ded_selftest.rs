@@ -129,7 +129,16 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
     dedicated_result(0xdead_beef, 0, &json!({}));
     dedicated_result(sid, 7, &json!({}));
     let lg = crate::log::take_captured().join("\n");
-    check!(lg.contains("DEDICATED result for unknown sid deadbeef (winner 0) ignored") && lg.contains("DEDICATED result with bad winner 7 for m1"), "a result for an unknown sid / with a bad winner is not booked");
+    check!(lg.contains("DEDICATED result for unknown sid deadbeef (winner 0) held") && lg.contains("DEDICATED result with bad winner 7 for m1"), "a result for an unknown sid is held (not booked) / with a bad winner is not booked");
+    check!(RESULT_HELD.lock().contains_key(&0xdead_beef), "the unknown sid's result is held for its match to be re-adopted");
+    dedicated_held_results();
+    check!(RESULT_HELD.lock().contains_key(&0xdead_beef), "held result: still held while no match has that sid");
+    if let Some(e) = RESULT_HELD.lock().get_mut(&0xdead_beef) {
+        e.3 -= RESULT_HOLD_S + 1.0;
+    }
+    dedicated_held_results();
+    check!(!RESULT_HELD.lock().contains_key(&0xdead_beef) && crate::log::take_captured().join("
+").contains("DEDICATED held result deadbeef (winner 0) dropped"), "held result: dropped after RESULT_HOLD_S");
     // ded_order: the bigger group on the even slots
     let (a, b, c3, d, e) = (tok("a"), tok("b"), tok("c"), tok("d"), tok("e"));
     check!(ded_order(&[a.clone(), b.clone(), c3.clone()], &[d.clone(), e.clone()]) == vec![a.clone(), d.clone(), b.clone(), e.clone(), c3.clone()], "ded_order: 3 v 2 = team 0 on the even slots");

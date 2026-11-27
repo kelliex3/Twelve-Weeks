@@ -172,11 +172,19 @@ fn link_once(d: &Arc<Dedicated>, r: &Arc<Region>, secret: &str) -> std::io::Resu
     s.write_all(auth.as_bytes())?;
     *r.sock.lock() = Some(s.try_clone()?);
     dlog!("DEDICATED link up", r.name, format!("{}:{}", r.ip, r.ctl));
+    // (a matchd that restarted lost its matches: every match of this region is created again by the next 1 s sync, not after RESYNC_S)
+    d.relink(r);
+    let up_at = clock::now();
     let mut buf: Vec<u8> = Vec::new();
     let mut last_ping = 0.0f64;
     let mut chunk = vec![0u8; 65536];
     while !d.stop.load(Ordering::SeqCst) {
         let now = clock::now();
+        // a half-open link (box gone, no FIN / RST): writes still succeed into the socket buffer, so a missing pong is the only sign
+        let lp = *r.last_pong.lock();
+        if now - lp.max(up_at) > HEALTH_DEAD_S * 2.0 {
+            return Err(std::io::Error::new(ErrorKind::TimedOut, format!("no pong for {:.0} s", now - lp.max(up_at))));
+        }
         if now - last_ping >= HEALTH_PING_S {
             last_ping = now;
             if !r.send(&json!({ "op": "ping", "t": now })) {
@@ -473,6 +481,8 @@ impl Dedicated {
     /// no healthy region, a player without the capability in mode 1, or no healthy region with anybody within `limit_ms`). Per healthy region the
     /// tokens whose RTT to it is over the limit are dropped (a party with one such member drops whole); unknown RTTs pass. The region keeping the
     /// most players wins, then the lowest worst RTT, then the first listed. limit_ms None / <= 0 = no ping limit.
+    /// 11-27 (pre-mortem item 1): in mode 1 an UNKNOWN RTT to a region is dropped like one over the limit (the ext got no UDP answer from that
+    /// matchd: a blocked port would leave the player outside the match). Mode 2 (test) keeps players without a report.
     pub fn plan(&self, tokens: &[String], limit_ms: Option<i64>, units_fn: Option<&dyn Fn(&str) -> Vec<String>>) -> Option<(Arc<Region>, Vec<String>, Vec<String>)> {
         if !self.enabled() || tokens.is_empty() || !self.caps_ok(tokens) {
             return None;
@@ -482,9 +492,17 @@ impl Dedicated {
             if !r.healthy() || !self.region_ok(r, tokens) {
                 continue; // (a locked player: only a server region of its area)
             }
-            let mut over: HashSet<String> = HashSet::new();
-            if let Some(lim) = limit_ms.filter(|l| *l > 0) {
-                over = tokens.iter().filter(|t| self.rtt(t, r).unwrap_or(0) > lim).cloned().collect();
+            let lim = limit_ms.filter(|l| *l > 0);
+            let strict = self.mode() == 1;
+            let mut over: HashSet<String> = tokens
+                .iter()
+                .filter(|t| match self.rtt(t, r) {
+                    Some(ms) => lim.is_some_and(|l| ms > l),
+                    None => strict,
+                })
+                .cloned()
+                .collect();
+            {
                 if !over.is_empty() {
                     if let Some(uf) = units_fn {
                         for t in over.clone() {
@@ -504,6 +522,34 @@ impl Dedicated {
             }
         }
         best.map(|b| (b.1, b.2, b.3))
+    }
+
+    /// 11-27 (pre-mortem item 3): may `token` join the running dedicated match `sid` in progress: the capability (mode 1) and a known RTT to the
+    /// match's region (the ping limit itself is dedicated_rtt_block). Err = why not.
+    pub fn jip_ok(&self, token: &str, sid: u32) -> Result<(), &'static str> {
+        if !self.caps_ok(&[token.to_string()]) {
+            return Err("no fresh dedicated capability report from its game (older build or t2r-no-dedicated.txt)");
+        }
+        let Some(r) = self.region_of(sid) else { return Err("the match's region is not configured") };
+        if self.mode() == 1 && self.rtt(token, &r).is_none() {
+            return Err("no UDP answer from the match server region in its last report");
+        }
+        Ok(())
+    }
+
+    /// 11-27 (pre-mortem item 2): the link of `region` came (back) up: forget what was sent there, so the 1 s dedicated_loop sends every match
+    /// of that region again at once (a restarted matchd holds none; for one that kept them the create is an unchanged update).
+    pub fn relink(&self, region: &Region) {
+        let mut g = self.st.lock();
+        let sids: Vec<u32> = g.by_sid.iter().filter(|(_, n)| **n == region.name).map(|(s, _)| *s).collect();
+        for s in &sids {
+            g.sent.remove(s);
+            g.int_sent.remove(s);
+        }
+        drop(g);
+        if !sids.is_empty() {
+            dlog!("DEDICATED", region.name, "link up:", sids.len(), "match(es) sent again on the next sync");
+        }
     }
 
     /// py: dedicated.py:341 export: {"region", "gen"} of a live dedicated match for the daemon's live state (None for a match that is not
@@ -591,7 +637,9 @@ impl Dedicated {
 
     // ---------------------------------------------------------------- matchd control
     /// py: dedicated.py:396 sync: create / update the match on its matchd (idempotent; only changes are sent). roster: slot -> (name, team)
-    pub fn sync(&self, sid: u32, roster: &BTreeMap<i64, (String, i64)>, map_idx: i64, spawns: i64, mode: &str) -> bool {
+    /// `left`: seconds left on the match clock (the players' clock reports) once it runs; sent as "duration", which matchd reads only when it
+    /// creates the match (a restarted matchd), never on an update; not part of the change key (it moves every second).
+    pub fn sync(&self, sid: u32, roster: &BTreeMap<i64, (String, i64)>, map_idx: i64, spawns: i64, mode: &str, left: Option<f64>) -> bool {
         let Some(r) = self.region_of(sid) else { return false };
         let gen = self.st.lock().gen.get(&sid).copied().unwrap_or(0);
         let mut ro = Map::new();
@@ -601,6 +649,10 @@ impl Dedicated {
         let req = json!({ "op": "create", "sid": sid, "gen": gen, "roster": Value::Object(ro), "map": map_idx, "spawns": spawns, "mode": mode });
         let key = req.to_string();
         let now = self.now();
+        let mut req = req;
+        if let Some(l) = left.filter(|l| *l > 0.0) {
+            req["duration"] = json!(l.round());
+        }
         let quiet;
         {
             let g = self.st.lock();
@@ -697,7 +749,12 @@ impl Dedicated {
                 let hook = self.on_result.lock().clone();
                 if let Some(h) = hook {
                     let winner = ev.get("winner").and_then(|v| v.as_i64()).unwrap_or(-1);
-                    h(sid, winner, ev.get("info").unwrap_or(&Value::Null));
+                    // (the matchd's generation rides along as "_gen": a result held for a match not yet re-adopted is booked only under it)
+                    let mut info = ev.get("info").cloned().unwrap_or(Value::Null);
+                    if let (Some(o), Some(g)) = (info.as_object_mut(), ev.get("gen").and_then(|v| v.as_i64())) {
+                        o.insert("_gen".into(), json!(g as u32));
+                    }
+                    h(sid, winner, &info);
                 }
             }
             "closed" => {

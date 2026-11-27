@@ -131,13 +131,15 @@ struct Fake {
     conn: Arc<Mutex<Option<TcpStream>>>,
     auths: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
+    /// no pongs (a half-open link: the box is gone, writes still succeed)
+    mute: Arc<AtomicBool>,
 }
 impl Fake {
     fn start() -> Fake {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
-        let f = Fake { port, lines: Default::default(), conn: Default::default(), auths: Default::default(), stop: Arc::new(AtomicBool::new(false)) };
-        let (lines, conn, auths, stop) = (f.lines.clone(), f.conn.clone(), f.auths.clone(), f.stop.clone());
+        let f = Fake { port, lines: Default::default(), conn: Default::default(), auths: Default::default(), stop: Arc::new(AtomicBool::new(false)), mute: Arc::new(AtomicBool::new(false)) };
+        let (lines, conn, auths, stop, mute) = (f.lines.clone(), f.conn.clone(), f.auths.clone(), f.stop.clone(), f.mute.clone());
         std::thread::spawn(move || {
             l.set_nonblocking(true).unwrap();
             while !stop.load(Ordering::SeqCst) {
@@ -145,7 +147,7 @@ impl Fake {
                     Ok((s, _)) => {
                         s.set_nonblocking(false).unwrap();
                         *conn.lock() = Some(s.try_clone().unwrap());
-                        let (lines, auths, stop2) = (lines.clone(), auths.clone(), stop.clone());
+                        let (lines, auths, stop2, mute2) = (lines.clone(), auths.clone(), stop.clone(), mute.clone());
                         std::thread::spawn(move || {
                             let mut w = s.try_clone().unwrap();
                             let rd = BufReader::new(s);
@@ -162,6 +164,9 @@ impl Fake {
                                     continue;
                                 }
                                 if v.get("op").and_then(|o| o.as_str()) == Some("ping") {
+                                    if mute2.load(Ordering::SeqCst) {
+                                        continue;
+                                    }
                                     let _ = writeln!(w, "{}", json!({ "ev": "pong", "t": v["t"], "matches": 0 }));
                                     continue;
                                 }
@@ -306,6 +311,32 @@ fn main() {
     dm1.caps_report(&t[0], &caps_payload(1, &[(0, 30)], None));
     dm1.caps_report(&t[1], &caps_payload(0, &[(0, 30)], None));
     check(dm1.plan(&[t[0].clone(), t[1].clone()], None, None).is_none() && dm1.plan(&[t[0].clone()], None, None).is_some(), "plan, mode 1: a player without the capability -> None");
+    // 11-27 (pre-mortem item 1): an unknown RTT to the region (no UDP answer: 0xFFFF in the report) is dropped in mode 1, kept in mode 2
+    let du = ded(1, "EU=203.0.113.10:7001:7003,NA=203.0.113.20:7001:7003", sys_clock());
+    du.regions[0].set_pong_age(0.0);
+    du.regions[1].set_pong_age(0.0);
+    du.caps_report(&t[0], &caps_payload(1, &[(0, 30), (1, 120)], None));
+    du.caps_report(&t[1], &caps_payload(1, &[(0, 0xFFFF), (1, 110)], None));
+    du.caps_report(&t[2], &caps_payload(1, &[(0, 40), (1, 0xFFFF)], None));
+    let three: Vec<String> = t[..3].to_vec();
+    let p = du.plan(&three, Some(190), None).unwrap();
+    check(p.1.len() == 2 && !p.2.is_empty(), "plan, mode 1: a player with no RTT to a region is dropped from that region (no region keeps all three)");
+    let p = du.plan(&[t[0].clone(), t[1].clone()], None, None).unwrap();
+    check(p.0.name == "NA" && p.2.is_empty(), "plan, mode 1, no ping limit: the region both players answered from (NA), not EU where one has no RTT");
+    du.caps_report(&t[3], &caps_payload(1, &[], None));
+    check(du.plan(&[t[0].clone(), t[3].clone()], None, None).is_some_and(|p| p.2 == [t[3].clone()]), "plan, mode 1: a report with no pings at all = dropped everywhere");
+    let d2u = ded(2, "EU=203.0.113.10:7001:7003", sys_clock());
+    d2u.regions[0].set_pong_age(0.0);
+    check(d2u.plan(&[t[0].clone(), t[1].clone()], Some(190), None).is_some_and(|p| p.2.is_empty()), "plan, mode 2 (test): players without any report are kept");
+    // 11-27 (pre-mortem item 3): jip_ok
+    let js = 0x5151u32;
+    du.assign(js, &du.regions[0].clone());
+    check(du.jip_ok(&t[0], js).is_ok(), "jip_ok: capability + RTT to the match's region");
+    check(du.jip_ok(&t[1], js).is_err(), "jip_ok: no RTT to the match's region -> refused");
+    check(du.jip_ok(&t[5], js).is_err(), "jip_ok: no report at all (201 client) -> refused");
+    du.caps_report(&t[6], &caps_payload(0, &[(0, 30)], None));
+    check(du.jip_ok(&t[6], js).is_err(), "jip_ok: no capability flag (t2r-no-dedicated.txt) -> refused");
+    check(du.jip_ok(&t[0], 0x7777).is_err(), "jip_ok: a sid with no region -> refused");
     check(dm1.rtt(&t[0], &dm1.regions[0]) == Some(30) && dm1.rtt(&t[1], &dm1.regions[0]) == Some(30) && dm1.rtt(&t[5], &dm1.regions[0]).is_none(), "rtt: from the op 0xC4 report, None when unknown");
 
     // ---- per-match flag, gen, export / adopt, stale events
@@ -333,7 +364,7 @@ fn main() {
     check(g3.adopt(0x77, Some("GONE"), None).is_none() && g3.is_flagged(0x77) && g3.region_of(0x77).is_none(), "adopt with a region that is not configured any more: flagged all the same, no region");
     g3.unflag(0x77);
     check(!g3.is_flagged(0x77), "unflag: a lineup that played dedicated before and queues again is not dedicated");
-    check(!g3.sync(0x77, &BTreeMap::new(), 1, 8, ""), "sync on a match without a region: false (nothing sent)");
+    check(!g3.sync(0x77, &BTreeMap::new(), 1, 8, "", None), "sync on a match without a region: false (nothing sent)");
     // is_dedicated looks the match up by its session id
     let pl = vec![t[0].clone(), t[1].clone()];
     let g4 = ded(2, "EU=203.0.113.10:7001:7003", sys_clock());
@@ -360,7 +391,7 @@ fn main() {
     let mut ro: BTreeMap<i64, (String, i64)> = BTreeMap::new();
     ro.insert(0, ("A".into(), 0));
     ro.insert(1, ("B".into(), 1));
-    check(dd.sync(sid, &ro, 5, 8, "interrogation"), "create sent");
+    check(dd.sync(sid, &ro, 5, 8, "interrogation", None), "create sent");
     check(wait_for(3.0, || f.ops("create").len() == 1), "the fake got it");
     let c = f.ops("create")[0].clone();
     check(
@@ -369,11 +400,11 @@ fn main() {
         "create {op, sid, gen, roster {slot: {name, team}}, map, spawns, mode}",
     );
     check(c["spawns"].is_i64() && c["map"].is_i64(), "spawns and map are JSON integers");
-    dd.sync(sid, &ro, 5, 8, "interrogation");
+    dd.sync(sid, &ro, 5, 8, "interrogation", None);
     std::thread::sleep(Duration::from_millis(300));
     check(f.ops("create").len() == 1, "an unchanged match is not sent again (inside RESYNC_S)");
     ro.insert(3, ("C".into(), 1));
-    dd.sync(sid, &ro, 5, 8, "interrogation");
+    dd.sync(sid, &ro, 5, 8, "interrogation", None);
     check(wait_for(3.0, || f.ops("create").len() == 2), "a changed roster is sent");
     check(dd.join(sid, 3, "C", 1), "join sent");
     check(wait_for(3.0, || !f.ops("join").is_empty()), "the fake got the join");
@@ -382,7 +413,7 @@ fn main() {
     // a refused join clears the dedupe: the next sync creates the match again
     f.say(json!({"ev": "joined", "sid": sid, "slot": 3, "ok": false}));
     std::thread::sleep(Duration::from_millis(300));
-    dd.sync(sid, &ro, 5, 8, "interrogation");
+    dd.sync(sid, &ro, 5, 8, "interrogation", None);
     check(wait_for(3.0, || f.ops("create").len() == 3), "a refused join (ev joined ok false) makes the next sync re-create the match");
     check(logs_take().iter().any(|l| l.contains("refused the join of slot 3")), "...and logs it");
     // intstate: sent on change, not again unchanged
@@ -405,7 +436,7 @@ fn main() {
     check(wait_for(3.0, || res.lock().len() == 1) && res.lock()[0] == (sid, 1, "interrogation".to_string()), "a result event reaches on_result (sid, winner, info)");
     f.say(json!({"ev": "closed", "sid": sid, "gen": dd.gen_of(sid).unwrap(), "why": "empty"}));
     check(wait_for(3.0, || clo.lock().len() == 1) && clo.lock()[0] == (sid, Some("empty".to_string())), "a closed event reaches on_closed");
-    dd.sync(sid, &ro, 5, 8, "interrogation");
+    dd.sync(sid, &ro, 5, 8, "interrogation", None);
     check(wait_for(3.0, || f.ops("create").len() == 4), "after a closed event the next sync creates the match again");
     // reconnect: the matchd drops the link, the daemon comes back (3 s later) and authenticates again
     let n_auth = f.auths.lock().len();
@@ -413,6 +444,26 @@ fn main() {
     check(wait_for(15.0, || f.auths.lock().len() > n_auth), "reconnect: the link comes back and authenticates again");
     check(wait_for(8.0, || r.linked()), "reconnect: a control link is registered again");
     check(wait_for(6.0, || r.healthy()), "reconnect: pongs again");
+    // 11-27 (pre-mortem item 2): after a reconnect the next sync sends the (unchanged) match at once, not after RESYNC_S
+    let nc = f.ops("create").len();
+    dd.sync(sid, &ro, 5, 8, "interrogation", None);
+    check(wait_for(3.0, || f.ops("create").len() == nc + 1), "reconnect: an unchanged match is created again on the next sync (a restarted matchd has none)");
+    check(logs_take().iter().any(|l| l.contains("match(es) sent again on the next sync")), "...and the link-up line says so");
+    // the time left rides along as duration; it is not part of the change key
+    ro.insert(5, ("D".into(), 1));
+    dd.sync(sid, &ro, 5, 8, "interrogation", Some(312.4));
+    check(wait_for(3.0, || f.ops("create").len() == nc + 2) && f.ops("create").last().unwrap()["duration"] == json!(312.0), "sync with the time left: duration in the create");
+    dd.sync(sid, &ro, 5, 8, "interrogation", Some(300.0));
+    std::thread::sleep(Duration::from_millis(300));
+    check(f.ops("create").len() == nc + 2, "a sync whose only change is the time left is not sent again");
+    // 11-27 (pre-mortem item 13): a half-open link (no pongs, writes still succeed) is dropped and connected again
+    let n_auth = f.auths.lock().len();
+    f.mute.store(true, Ordering::SeqCst);
+    check(wait_for(10.0, || !r.healthy()), "half-open: the region turns unhealthy without pongs");
+    check(wait_for(25.0, || f.auths.lock().len() > n_auth), "half-open: the link is dropped after 2 x HEALTH_DEAD_S without a pong and comes back");
+    f.mute.store(false, Ordering::SeqCst);
+    check(logs_take().iter().any(|l| l.contains("no pong for")), "...with a 'no pong' line");
+    check(wait_for(8.0, || r.healthy()), "half-open: pongs again after the reconnect");
     // forget: close sent, every record gone
     dd.forget(sid);
     check(wait_for(3.0, || f.ops("close").len() == 1) && f.ops("close")[0] == json!({"op": "close", "sid": sid}), "forget sends {op: close, sid}");
@@ -442,8 +493,8 @@ fn main() {
 }
 
 /// create, join (ok / slot 0 free / slot 9 refused / unknown match refused), intstate, one result for a doubled interrogation end
-fn real_matchd(exe: &str) {
-    let mut child = std::process::Command::new(exe)
+fn spawn_matchd(exe: &str) -> std::process::Child {
+    let c = std::process::Command::new(exe)
         .env("T2R_MATCHD_SECRET", "itest")
         .env("T2R_MATCHD_UDP", "17001")
         .env("T2R_MATCHD_CTL", "17003")
@@ -453,6 +504,29 @@ fn real_matchd(exe: &str) {
         .spawn()
         .expect("start matchd");
     std::thread::sleep(Duration::from_millis(1500));
+    c
+}
+
+/// one {"op": "status"} on a control link of its own
+fn ctl_status(port: u16, secret: &str) -> Value {
+    let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) else { return Value::Null };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(3)));
+    let _ = writeln!(s, "{}", json!({ "auth": secret }));
+    let _ = writeln!(s, "{}", json!({ "op": "status" }));
+    let rd = BufReader::new(s);
+    for line in rd.lines() {
+        let Ok(line) = line else { break };
+        if let Ok(v) = serde_json::from_str::<Value>(&line) {
+            if v["ev"] == json!("status") {
+                return v;
+            }
+        }
+    }
+    Value::Null
+}
+
+fn real_matchd(exe: &str) {
+    let mut child = spawn_matchd(exe);
     let d = Arc::new(Dedicated::new(1, parse_regions("loc=127.0.0.1:17001:17003"), "itest".into(), sys_clock(), fake_sid));
     let res: Arc<Mutex<Vec<(u32, i64, Value)>>> = Default::default();
     let r1 = res.clone();
@@ -466,7 +540,7 @@ fn real_matchd(exe: &str) {
     let mut ro: BTreeMap<i64, (String, i64)> = BTreeMap::new();
     ro.insert(0, ("A".into(), 0));
     ro.insert(1, ("B".into(), 1));
-    check(d.sync(sid, &ro, 5, 8, "interrogation"), "REAL matchd: create sent");
+    check(d.sync(sid, &ro, 5, 8, "interrogation", None), "REAL matchd: create sent");
     std::thread::sleep(Duration::from_millis(500));
     // the replies come back as events on the link thread: a refused join is logged by event() ("refused the join of slot N"), an accepted one is silent
     check(d.join(sid, 3, "C", 1), "REAL matchd: join sent");
@@ -474,7 +548,7 @@ fn real_matchd(exe: &str) {
     check(!logs_take().iter().any(|l| l.contains("refused the join of slot 3")), "REAL matchd: join slot 3 accepted (no 'refused' line)");
     ro.remove(&0);
     ro.insert(3, ("C".into(), 1));
-    d.sync(sid, &ro, 5, 8, "interrogation"); // player 0 left
+    d.sync(sid, &ro, 5, 8, "interrogation", None); // player 0 left
     std::thread::sleep(Duration::from_millis(500));
     check(d.join(sid, 0, "Z", 0), "REAL matchd: join into the freed slot 0 sent");
     std::thread::sleep(Duration::from_millis(500));
@@ -495,6 +569,25 @@ fn real_matchd(exe: &str) {
     let rv = res.lock().clone();
     check(rv.len() == 1 && rv[0].1 == 1, &format!("REAL matchd: ONE result for the doubled interrogation end, winner 1: {:?}", rv.iter().map(|x| (x.0, x.1)).collect::<Vec<_>>()));
     check(rv.first().map(|x| x.2.get("why").and_then(|v| v.as_str()) == Some("interrogation")).unwrap_or(false), "REAL matchd: why = interrogation");
+    // 11-27 (pre-mortem item 2): the matchd restarts mid-match: the link comes back, the next sync creates the match again with the time left
+    let sid2 = 0x2222_0001u32;
+    d.assign(sid2, &r);
+    let mut ro2: BTreeMap<i64, (String, i64)> = BTreeMap::new();
+    ro2.insert(0, ("A".into(), 0));
+    ro2.insert(1, ("B".into(), 1));
+    check(d.sync(sid2, &ro2, 5, 8, "", None), "REAL matchd restart: the match is created");
+    let pid = child.id();
+    let _ = child.kill();
+    let _ = child.wait();
+    println!("(matchd pid {} killed for the restart test)", pid);
+    let mut child = spawn_matchd(exe);
+    check(wait_for(20.0, || r.linked() && r.healthy()), "REAL matchd restart: the link is up again");
+    check(logs_take().iter().any(|l| l.contains("match(es) sent again on the next sync")), "REAL matchd restart: link-up says the matches go again");
+    check(d.sync(sid2, &ro2, 5, 8, "", Some(212.0)), "REAL matchd restart: the next sync goes out at once (not after RESYNC_S)");
+    std::thread::sleep(Duration::from_millis(500));
+    let st = ctl_status(17003, "itest");
+    let m = st.get("matches").and_then(|v| v.as_array()).and_then(|a| a.iter().find(|m| m["sid"] == json!("22220001")).cloned());
+    check(m.as_ref().is_some_and(|m| m["remaining"].as_f64() == Some(212.0)), &format!("REAL matchd restart: the new matchd holds the match with the time left (212 s): {:?}", m.map(|m| m["remaining"].clone())));
     d.stop_links();
     let pid = child.id();
     let _ = child.kill();

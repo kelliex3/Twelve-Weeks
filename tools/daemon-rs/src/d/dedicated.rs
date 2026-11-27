@@ -69,7 +69,12 @@ pub fn dedicated_sync(players: &[String], mode: Option<&str>) -> bool {
     let idx = map_index(players);
     let spawns = MAPLIST.respawns.get(&map_level(idx)).copied().unwrap_or(8);
     let m = DED_MODE.lock().get(&sid).cloned().unwrap_or_default();
-    DED.sync(sid, &roster, idx, spawns, &m)
+    // the time left on the running match clock (players' clock reports): a restarted matchd goes on from it, not from a full clock
+    let left = mid.as_ref().and_then(|mid| {
+        let now = clock::now();
+        MM.lock.peek(|g| g.clock.get(mid).copied()).filter(|c| !c.2 && c.1 > 0.0 && now - c.3 <= *JIP_CLOCK_TTL).map(|c| c.0 - (now - c.3))
+    });
+    DED.sync(sid, &roster, idx, spawns, &m, left)
 }
 
 // py: daemon.py:7935 dedicated_join: join in progress into a dedicated match: the matchd learns the joiner (slot, name, team) BEFORE its game's hello
@@ -101,11 +106,24 @@ pub fn dedicated_intstate(players: &[String]) -> bool {
 }
 
 // py: daemon.py:7962 dedicated_result: a matchd's result: booked like the host's op 0x12 (book_match_end: record, clan, roster stats, requeue / post-match lobby)
+/// 11-27 (pre-mortem item 4): sid -> (gen, winner, info, at) of a result that came in while its match was not (yet) re-adopted after a daemon
+/// restart (matchd keeps results until a link reads them, so they arrive right after the link comes up, before the players' claims).
+/// dedicated_loop books it once the match is back, or drops it after RESULT_HOLD_S.
+pub static RESULT_HELD: LazyLock<Mutex<HashMap<u32, (Option<u32>, i64, Value, f64)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+pub const RESULT_HOLD_S: f64 = 300.0;
+
 pub fn dedicated_result(sid: u32, winner: i64, info: &Value) {
     let Some((mid, players)) = dedicated_players(sid) else {
-        dlog!(format!("DEDICATED result for unknown sid {:08x} (winner {}) ignored", sid, winner));
+        let mut h = RESULT_HELD.lock();
+        if h.len() < 256 {
+            let g = info.get("_gen").and_then(|v| v.as_i64()).map(|v| v as u32).or_else(|| DED.gen_of(sid));
+            h.insert(sid, (g, winner, info.clone(), clock::now()));
+        }
+        drop(h);
+        dlog!(format!("DEDICATED result for unknown sid {:08x} (winner {}) held up to {} s for its match to be re-adopted", sid, winner, RESULT_HOLD_S as i64));
         return;
     };
+    RESULT_HELD.lock().remove(&sid);
     if !matches!(winner, 0 | 1 | 2) {
         dlog!("DEDICATED result with bad winner", winner, "for", mid);
         return;
@@ -135,6 +153,36 @@ pub fn dedicated_loop() {
             dedicated_sync(&pl, None);
             dedicated_intstate(&pl);
         }
+        dedicated_held_results();
+    }
+}
+
+/// the held results (RESULT_HELD): book the ones whose match is back under the same generation, drop the stale ones
+pub fn dedicated_held_results() {
+    let held: Vec<(u32, (Option<u32>, i64, Value, f64))> = {
+        let h = RESULT_HELD.lock();
+        if h.is_empty() {
+            return;
+        }
+        h.iter().map(|(k, v)| (*k, v.clone())).collect()
+    };
+    let now = clock::now();
+    for (sid, (gen, winner, info, at)) in held {
+        if now - at > RESULT_HOLD_S {
+            RESULT_HELD.lock().remove(&sid);
+            dlog!(format!("DEDICATED held result {:08x} (winner {}) dropped: its match was not re-adopted in {} s", sid, winner, RESULT_HOLD_S as i64));
+            continue;
+        }
+        if dedicated_players(sid).is_none() {
+            continue;
+        }
+        let cur = DED.gen_of(sid);
+        if gen.is_some() && cur.is_some() && gen != cur {
+            RESULT_HELD.lock().remove(&sid);
+            continue;
+        }
+        dlog!(format!("DEDICATED held result {:08x} booked now ({} s after it came in)", sid, (now - at) as i64));
+        dedicated_result(sid, winner, &info);
     }
 }
 
