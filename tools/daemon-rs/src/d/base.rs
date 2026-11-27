@@ -38,6 +38,15 @@ pub static JIP: LazyLock<bool> = LazyLock::new(|| crate::env_is1("T2R_JIP", true
 pub static ENGINE_SLOTS: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_ENGINE_SLOTS", 8i64));
 pub static MATCH_SIZE: LazyLock<i64> = LazyLock::new(|| std::cmp::min(crate::env_parse("T2R_MATCH_SIZE", 8i64), *ENGINE_SLOTS));
 pub static MIN_PLAYERS: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_MIN_PLAYERS", std::cmp::min(2, *MATCH_SIZE)));
+/// 11-27 user: "4v4s should be the norm". A search (or a post-match lobby) does not step its wanted size below this until its
+/// oldest player waited the max wait (fast rule T2R_FAST_MAX_WAIT, else T2R_MAX_WAIT) or nobody else is online; then
+/// T2R_MIN_PLAYERS. Default = T2R_MIN_PLAYERS (as before).
+pub static FILL_FLOOR: LazyLock<i64> =
+    LazyLock::new(|| crate::env_parse("T2R_FILL_FLOOR", *MIN_PLAYERS).clamp(*MIN_PLAYERS, std::cmp::max(*MIN_PLAYERS, *MATCH_SIZE)));
+/// 11-27 user: join in progress only into a match less than this far along (the furthest of its clock, the team lives used and the
+/// Interrogation lead). A player going back into its own match is not limited. 0 = off (default: the Python parity runs);
+/// run-daemon.sh sets 0.6.
+pub static JIP_MAX_PROG: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_JIP_MAX_PROG", 0.0f64));
 pub static LIVES_START: LazyLock<i64> = LazyLock::new(|| if crate::env_str("T2R_TEST_LIVES2", "") == "1" { 40 } else { 20 });
 pub static SECOND_MATCH_MIN: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_SECOND_MATCH_MIN", 6i64));
 pub static RELAY_MATCH_MAX: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_RELAY_MAX", 4i64));
