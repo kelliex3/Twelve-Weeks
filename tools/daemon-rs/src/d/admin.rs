@@ -1336,6 +1336,16 @@ fn admin_post_path(path: &str, body: &Value) -> Result<Option<Value>, String> {
                 None => json!({"ok": false, "error": "empty text"}),
             }))
         }
+        "/automod/clear" => {
+            // admin site UNMUTE: lift the automatic slur mute of these accounts ("s:<steam id>" / "t:<hash>")
+            let keys: Vec<String> = match get("keys")? {
+                Some(Value::Array(a)) => a.iter().map(pystr).filter(|k| (k.starts_with("s:") || k.starts_with("t:")) && k.len() <= 40).take(16).collect(),
+                _ => Vec::new(),
+            };
+            let n = SOCIAL.auto_clear(&keys);
+            dlog!("ADMIN automod clear", keys.join(","), "lifted", n);
+            Ok(Some(json!({"ok": true, "lifted": n})))
+        }
         "/notice/clear" => {
             let id = bint(&dflt("id", json!(-1))?)?;
             Ok(Some(json!({"ok": NOTICES.clear(id)})))

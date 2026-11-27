@@ -1710,6 +1710,29 @@ impl Social {
         }
     }
 
+    /// Admin site UNMUTE: the automatic slur mute of these accounts ends now (the strikes stay, so a next slur still counts up).
+    /// Returns how many running automatic mutes were lifted.
+    pub fn auto_clear(&self, keys: &[String]) -> usize {
+        let now = self.h.now();
+        let mut s = self.st.lock();
+        let mut n = 0;
+        {
+            let d = self.auto_load(&mut s);
+            for k in keys {
+                if let Some(e) = d.get_mut(k).and_then(|v| v.as_object_mut()) {
+                    if fget(e, "until") > now {
+                        e.insert("until".into(), json!(0));
+                        n += 1;
+                    }
+                }
+            }
+        }
+        if n > 0 {
+            self.auto_save(&s);
+        }
+        n
+    }
+
     // py: social.py:814 Social._auto_left
     fn auto_left(&self, me: &str) -> i64 {
         let Some(e) = self.auto_entry(me) else { return 0 };
