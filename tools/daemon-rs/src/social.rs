@@ -1454,9 +1454,24 @@ impl Social {
                 Some(x) => py_float(x).unwrap_or(0.0),
                 None => 0.0,
             };
-            out.insert(key, (until, strip(why).to_string()));
+            out.insert(key, (until, Self::shown_why(strip(why))));
         }
         Some(out)
+    }
+
+    /// What the player reads of a mutes.txt / voicebans.txt note: the text after "reason:" (the admin site writes
+    /// "<name> - admin site <date> by <admin> | reason: <why>"); an admin site line without a reason shows nothing; a hand-written
+    /// note without "reason:" shows as written.
+    fn shown_why(note: &str) -> String {
+        let low = note.to_lowercase();
+        if let Some(i) = low.find("reason:") {
+            let ci = low[..i].chars().count();
+            return strip(&note.chars().skip(ci + 7).collect::<String>()).to_string();
+        }
+        if low.contains(" - admin site ") {
+            return String::new();
+        }
+        note.to_string()
     }
 
     /// `_mutes_now().get(who)` / `_vbans_now().get(who)`: the file re-read when its write time changes (checked at most every MUTE_RELOAD_S).
