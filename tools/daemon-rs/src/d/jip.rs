@@ -79,6 +79,7 @@ impl MMState {
             }
             let dep: HashSet<String> = self.departed.get(&mid).cloned().unwrap_or_default();
             let active: Vec<String> = pl.iter().filter(|t| !dep.contains(*t)).cloned().collect();
+            let ded = DED.is_dedicated(&pl); // (a dedicated match has no host: no host rules, any slot incl. 0 is free to take)
             let age = now - self.started_t.get(&mid).copied().unwrap_or(0.0);
             if !in_pl && *JIP_MIN_AGE > 0.0 && self.started_t.contains_key(&mid) && age < *JIP_MIN_AGE {
                 why_not.push(format!("{}: only {} s past GAME-START (< {} s)", mid, py::fixed(age, 0), py::fixed(*JIP_MIN_AGE, 0)));
@@ -115,7 +116,7 @@ impl MMState {
                 }
             }
             let rejoin_host = back && hslot != 0 && tpos == Some(0);
-            if back && pl.get(hslot).is_some_and(|x| x == token) {
+            if back && !ded && pl.get(hslot).is_some_and(|x| x == token) {
                 why_not.push(format!("{}: was its host", mid));
                 continue;
             }
@@ -131,7 +132,7 @@ impl MMState {
                 continue;
             }
             let Some(host) = pl.get(hslot).cloned() else { continue };
-            if dep.contains(&host) {
+            if !ded && dep.contains(&host) {
                 why_not.push(format!("{}: host gone", mid));
                 continue;
             }
@@ -196,7 +197,7 @@ impl MMState {
                     continue;
                 }
             }
-            if active.len() as i64 + if back { 1 } else { need } > *MATCH_SIZE {
+            if active.len() as i64 + if back { 1 } else { need } > (if ded { *MAX_PLAYERS } else { *MATCH_SIZE }) {
                 continue;
             }
             if !back && *JIP_HOST_CAP && hostcap::mode() >= 2 {
@@ -236,7 +237,7 @@ impl MMState {
             let dep_t = |t: &str, s: &MMState| s.departed_t.get(t).copied().unwrap_or(0.0);
             if back && mates.is_empty() {
                 let own = team_in(&mid, tpos.unwrap_or(0) as i64, Some(token)).clamp(0, 1);
-                let free_other = pl.iter().enumerate().any(|(i, t)| i != 0 && (i as i64) % 2 != own && dep.contains(t) && now - dep_t(t, self) >= reuse_s)
+                let free_other = pl.iter().enumerate().any(|(i, t)| (i != 0 || ded) && (i as i64) % 2 != own && dep.contains(t) && now - dep_t(t, self) >= reuse_s)
                     || (pl.len()..*ENGINE_SLOTS as usize).any(|i| (i as i64) % 2 != own);
                 if cnt[own as usize] > cnt[1 - own as usize] && free_other && now - dep_t(token, self) >= reuse_s {
                     back = false;
@@ -275,7 +276,7 @@ impl MMState {
                 why_not.push(format!("{}: left < {} s ago", mid, py::fixed(reuse_s, 0)));
                 continue;
             }
-            let free: Vec<usize> = pl.iter().enumerate().filter(|(i, t)| *i != 0 && dep.contains(*t) && now - dep_t(t, self) >= reuse_s).map(|(i, _)| i).collect();
+            let free: Vec<usize> = pl.iter().enumerate().filter(|(i, t)| (*i != 0 || ded) && dep.contains(*t) && now - dep_t(t, self) >= reuse_s).map(|(i, _)| i).collect();
             let anchor: BTreeSet<i64> = pl.iter().enumerate().filter(|(_, t)| mates.contains(*t) && !dep.contains(*t)).map(|(i, t)| team_in(&mid, i as i64, Some(t))).collect();
             let lim2: i64 = if need == 1 { 1 } else { 2 };
             let mut want: Option<i64> = None;
@@ -410,7 +411,7 @@ impl MMState {
             let mut same = 0i64;
             if tier == 1 && *MM_REGION_ON {
                 let jr = mm_region(token);
-                same = if jr.as_deref().is_some_and(|r| hostmig::MM_REGIONS.contains(&r)) && jr == mm_region(&host) { 1 } else { 0 };
+                same = if jr.as_deref().is_some_and(|r| hostmig::MM_REGIONS.contains(&r)) && !ded && jr == mm_region(&host) { 1 } else { 0 };
             }
             let score: Score = (tier, same, if tier == 1 { active.len() as i64 } else { 0 }, ck.0);
             if best.as_ref().is_none_or(|b| score_gt(&score, &b.0)) {
@@ -512,6 +513,7 @@ impl MatchMaker {
         let mut pl: Vec<String> = g.matches[&mid].clone();
         let old_key = key_of(&pl);
         let old_sid = match_sid(&pl);
+        let ded = DED.is_dedicated(&pl); // (read before the list changes; a dedicated match has no host slot)
         let mut dep: HashSet<String> = g.departed.remove(&mid).unwrap_or_default();
         let mv = g.move_team.shift_remove(token);
         let tpos = pl.iter().position(|x| x == token);
@@ -523,7 +525,7 @@ impl MatchMaker {
         }
         if moved && tpos.is_some_and(|p| p != slot) {
             let oi = tpos.unwrap_or(0);
-            if oi != 0 {
+            if oi != 0 || ded {
                 let ph = hostmig::placeholder(oi);
                 pl[oi] = ph.clone();
                 dep.insert(ph.clone());
@@ -539,7 +541,7 @@ impl MatchMaker {
             }
             dlog!(format!("TEAMS move{}: {} re-enters {} in slot {} (team {}), was slot {}", if mv.is_some() { "" } else { " (balance)" }, tag(token), mid, slot, slot % 2, oi));
         }
-        if !pl.is_empty() && pl[0] == token && slot != 0 {
+        if !pl.is_empty() && pl[0] == token && slot != 0 && !ded {
             let ph = hostmig::placeholder(0);
             dep.insert(ph.clone());
             let t0 = g.departed_t.get(token).copied().unwrap_or(0.0);
@@ -638,11 +640,18 @@ pub static JIP_REPUSH_MAX: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2
 
 // py: daemon.py:6902 jip_push_peers
 pub fn jip_push_peers(mid: &str, players: &[String]) {
-    if match_p2p_get(&key_of(players)) != Some(true) {
+    let p2p = match_p2p_get(&key_of(players)) == Some(true);
+    if !p2p && !DED.is_dedicated(players) {
         return;
     }
     let dep: HashSet<String> = MM.lock.lock().departed.get(mid).cloned().unwrap_or_default();
     let live: Vec<(usize, &String)> = players.iter().enumerate().filter(|(_, t)| !dep.contains(*t)).collect();
+    if !p2p {
+        // dedicated: the joiner's slot into every helper's voice table (11-26)
+        let lv: Vec<(usize, String)> = live.iter().map(|(i, t)| (*i, (*t).clone())).collect();
+        ded_voice_push(players, &lv, "join in progress");
+        return;
+    }
     let sid = match_sid(players);
     let mut table = vec![live.len() as u8];
     for (i, t) in &live {
@@ -803,6 +812,9 @@ pub fn jip_pass() {
             continue;
         };
         JIP_LAST_WHY.lock().remove(token);
+        if DED.is_dedicated(&players) {
+            dedicated_join(&players, token); // (dedicated) the match server learns the joiner BEFORE its hello can arrive
+        }
         jip_start(token, &mid, slot, &players);
         done.insert(token.clone());
         for m in &mates {
@@ -810,6 +822,9 @@ pub fn jip_pass() {
             match MM.jip_join(m, &mut why2, 1, Some(&mid), Some(team_of(slot))) {
                 Some(r2) => {
                     JIP_LAST_WHY.lock().remove(m);
+                    if DED.is_dedicated(&r2.2) {
+                        dedicated_join(&r2.2, m);
+                    }
                     jip_start(m, &r2.0, r2.1, &r2.2);
                     done.insert(m.clone());
                 }
