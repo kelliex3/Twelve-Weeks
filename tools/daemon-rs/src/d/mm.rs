@@ -190,7 +190,7 @@ pub fn book_fits(members: &[String], newcomers: &[String], rq: &Requeue, queue: 
 }
 
 // py: daemon.py:5060 _book_near
-/// Same region group (EU / NA / other), or one side unknown: the lobby book places by region first (never a block).
+/// Same region group (EU / NA / APAC / SA / ME-AF / other), or one side unknown: the lobby book places by region first (never a block).
 pub fn book_near(members: &[String], newcomers: &[String]) -> bool {
     let fresh: Vec<String> = newcomers.iter().filter(|t| !members.contains(t)).cloned().collect();
     match (region_group(members), region_group(&fresh)) {
@@ -517,7 +517,9 @@ impl MMState {
                 continue;
             }
             let joining: HashSet<String> = self.joining.keys().cloned().collect();
-            if *MM_PING_GATE && jip_ping_block(token, mid, &pl[0], &act, &joining, now).is_some() {
+            // 11-28: the current host (after a host migration pl[0] is the old one), like jip_pick
+            let hs = (if HM.enabled { HM.host_info(mid) } else { None }).map(|h| h.host).filter(|h| *h < pl.len()).unwrap_or(0);
+            if *MM_PING_GATE && jip_ping_block(token, mid, &pl[hs], &act, &joining, now).is_some() {
                 continue;
             }
             return true;
@@ -703,7 +705,8 @@ impl MMState {
         let ck = self.clock.get(mid);
         let joining: HashSet<String> = self.joining.keys().cloned().collect();
         if !self.started.contains(mid) {
-            if *MM_PING_GATE && !pl.is_empty() && ready.iter().all(|t| jip_ping_block(t, mid, &pl[0], pl, &joining, now).is_some()) {
+            let hs = (if HM.enabled { HM.host_info(mid) } else { None }).map(|h| h.host).filter(|h| *h < pl.len()).unwrap_or(0);
+            if *MM_PING_GATE && !pl.is_empty() && ready.iter().all(|t| jip_ping_block(t, mid, &pl[hs], pl, &joining, now).is_some()) {
                 return false;
             }
             return now - self.formed.get(mid).copied().unwrap_or(now) < 180.0;

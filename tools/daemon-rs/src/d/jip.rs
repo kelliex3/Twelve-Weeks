@@ -167,6 +167,10 @@ impl MMState {
                     why_not.push(format!("{}: {} ms to the host, over the {} ms ping limit (it would be removed)", mid, pms, lim));
                     continue;
                 }
+                if jip_ping_unknown(token, &mid, &host, now) {
+                    why_not.push(format!("{}: ping to the host {} not measured yet (waits for it)", mid, tag(&host)));
+                    continue;
+                }
             }
             if need > 1 && only_mid.is_none() {
                 let bad: Vec<(String, i64)> = mates
@@ -176,6 +180,10 @@ impl MMState {
                     .collect();
                 if let Some((m, b)) = bad.first() {
                     why_not.push(format!("{}: party mate {} {} ms to the host, over the {} ms ping limit (the party stays together)", mid, tag(m), b, lim));
+                    continue;
+                }
+                if let Some(m) = mates.iter().find(|m| self.queue.contains_key(*m) && !pl.contains(*m) && jip_ping_unknown(m, &mid, &host, now)) {
+                    why_not.push(format!("{}: party mate {} ping to the host not measured yet (waits for it)", mid, tag(m)));
                     continue;
                 }
             }

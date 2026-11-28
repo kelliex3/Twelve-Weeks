@@ -339,7 +339,7 @@ fn region_of_pop(pop: &str) -> Option<&'static str> {
     r
 }
 
-/// py: hostmig.py:140 region_of  ('EU' / 'NA-east' / 'NA-west' / 'other', None when no known data centre)
+/// py: hostmig.py:140 region_of  ('EU' / 'NA-east' / 'NA-west' / 'APAC' / 'SA' / 'ME-AF' / 'other', None when no known data centre)
 pub fn region_of(loc: Option<&str>) -> Option<&'static str> {
     let loc = loc?;
     if loc.is_empty() {
