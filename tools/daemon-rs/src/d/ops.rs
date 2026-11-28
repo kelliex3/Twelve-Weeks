@@ -97,7 +97,11 @@ pub fn notice_items(token: &str, lang: Option<&str>) -> Vec<notices::Item> {
     // not in a match: its searches fail -> the 'v' notice
     let refused = cv_ne_sv && version_refusal(token).is_some_and(|r| !r.is_empty());
     let stale = cv.as_deref().is_some_and(|c| !tv.is_empty() && c != tv) || (cv_ne_sv && !refused);
-    NOTICES.active(stale, refused, &lang)
+    // admin site personal notices first: they are meant for this player alone
+    let mut out = NOTICES.personal_for(token);
+    out.extend(NOTICES.active(stale, refused, &lang));
+    out.truncate(notices::MAX_LINES);
+    out
 }
 
 // py: daemon.py:7405 notice_op

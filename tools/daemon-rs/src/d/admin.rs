@@ -1211,7 +1211,20 @@ fn admin_get(path: &str, headers: &Headers, secret: &str, date: &str) -> Result<
         return Ok(json_resp(403, &json!({"ok": false, "error": "forbidden"}), date));
     }
     if path == "/notices" {
-        return Ok(json_resp(200, &json!({"ok": true, "notices": notices_public(), "target_version": update_target(), "now": clock::wall_time()}), date));
+        let d = clock::wall_time() - clock::now();
+        let personal: Vec<Value> = NOTICES
+            .personal_list()
+            .into_iter()
+            .map(|mut x| {
+                if let Some(o) = x.as_object_mut() {
+                    if let Some(v) = o.get("endsAt").and_then(|v| v.as_f64()) {
+                        o.insert("endsAt".into(), json!(v + d));
+                    }
+                }
+                x
+            })
+            .collect();
+        return Ok(json_resp(200, &json!({"ok": true, "notices": notices_public(), "personal": personal, "target_version": update_target(), "now": clock::wall_time()}), date));
     }
     if path == "/sizes" {
         return Ok(json_resp(200, &json!({"ok": true, "sizes": state_sizes(), "uptime_s": py::round0(clock::now() - started_at())}), date));
@@ -1301,6 +1314,37 @@ fn admin_post_path(path: &str, body: &Value) -> Result<Option<Value>, String> {
                 Some(n) if n != 0 => json!({"ok": true, "id": n}),
                 _ => json!({"ok": false, "error": "empty text"}),
             }))
+        }
+        "/notice/to" => {
+            // admin site: a personal notice to one player (all tokens of that person), shown like a server message on their screen only
+            let toks: Vec<String> = match get("tokens")? {
+                Some(Value::Array(a)) => a.iter().map(pystr).filter(|t| is_token(t)).take(32).collect(),
+                _ => Vec::new(),
+            };
+            if toks.is_empty() {
+                return Ok(Some(json!({"ok": false, "error": "no player token"})));
+            }
+            let text = pystr(&dflt("text", json!(""))?);
+            let seconds = bfloat(&dflt("seconds", json!(15))?)?;
+            let minutes = bfloat(&dflt("minutes", json!(60))?)?;
+            let online = toks.iter().filter(|t| PRES.has(t)).count();
+            Ok(Some(match NOTICES.add_personal(&toks, &text, seconds, minutes) {
+                Some(n) => {
+                    dlog!("ADMIN personal notice", n, "tokens", toks.len(), "online", online, "text", py::cut(&text, 60));
+                    json!({"ok": true, "id": n, "online": online})
+                }
+                None => json!({"ok": false, "error": "empty text"}),
+            }))
+        }
+        "/automod/clear" => {
+            // admin site UNMUTE: lift the automatic slur mute of these accounts ("s:<steam id>" / "t:<hash>")
+            let keys: Vec<String> = match get("keys")? {
+                Some(Value::Array(a)) => a.iter().map(pystr).filter(|k| (k.starts_with("s:") || k.starts_with("t:")) && k.len() <= 40).take(16).collect(),
+                _ => Vec::new(),
+            };
+            let n = SOCIAL.auto_clear(&keys);
+            dlog!("ADMIN automod clear", keys.join(","), "lifted", n);
+            Ok(Some(json!({"ok": true, "lifted": n})))
         }
         "/notice/clear" => {
             let id = bint(&dflt("id", json!(-1))?)?;
