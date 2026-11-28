@@ -491,7 +491,7 @@ impl MatchMaker {
                     Some(lid) => g
                         .book
                         .get(lid)
-                        .map(|l| book_single_unit(&l.members) || (*JIP_FIRST && (l.members.len() as i64) < std::cmp::min(*FILL_FLOOR, msize(&l.members))))
+                        .map(|l| book_single_unit(&l.members) || (*JIP_FIRST && (l.members.len() as i64) < *FILL_FLOOR))
                         .unwrap_or(true),
                 });
             }
