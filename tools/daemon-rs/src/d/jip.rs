@@ -461,7 +461,7 @@ impl MMState {
                 // lags every fight; same region counts inside the band), then the fuller match (finish a 4 v 4), then the time left
                 let tgt = team_in(&mid, slot as i64, None).clamp(0, 1) as usize;
                 let gap = (cnt[1 - tgt] - cnt[tgt]).clamp(0, 3);
-                let band = _ping_gate(token, &host, now).map(|p| p / *JIP_PING_BAND).unwrap_or(2).min(9);
+                let band = if ded { 0 } else { _ping_gate(token, &host, now).map(|p| p / *JIP_PING_BAND).unwrap_or(2).min(9) }; // (dedicated: no host; the RTT gate already passed)
                 score = (tier, gap, (9 - band) * 100 + same * 10 + active.len() as i64, ck.0);
             }
             if best.as_ref().is_none_or(|b| score_gt(&score, &b.0)) {
