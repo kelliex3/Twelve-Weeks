@@ -98,6 +98,9 @@ pub fn mm_region_group(r: &str) -> Option<&'static str> {
     match r {
         "EU" => Some("EU"),
         "NA-east" | "NA-west" => Some("NA"),
+        "APAC" => Some("APAC"),
+        "SA" => Some("SA"),
+        "ME-AF" => Some("ME-AF"),
         "other" => Some("other"),
         _ => None,
     }
