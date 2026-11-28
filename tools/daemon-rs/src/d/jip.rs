@@ -24,7 +24,7 @@ fn score_gt(a: &Score, b: &Score) -> bool {
     a.3 > b.3
 }
 
-// 11-28 JIP_FIRST offers running matches to many more searchers each pass (lobby members too): the team-choice notes of jip_pick
+// JIP_FIRST offers running matches to many more searchers each pass (lobby members too): the team-choice notes of jip_pick
 // would repeat for every searcher x match every second. One note per (match, searcher) per 60 s; without JIP_FIRST every note as before.
 static JIP_NOTE: LazyLock<Mutex<HashMap<(String, String), f64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 fn jip_note_ok(mid: &str, token: &str, now: f64) -> bool {
@@ -444,7 +444,7 @@ impl MMState {
             }
             let mut score: Score = (tier, same, if tier == 1 { active.len() as i64 } else { 0 }, ck.0);
             if tier == 1 && *JIP_FIRST {
-                // 11-28: short-handed team first (a 2 v 1 before a 3 v 3), then the lowest ping band to the host (a joiner far from the host
+                // JIP_FIRST: short-handed team first (a 2 v 1 before a 3 v 3), then the lowest ping band to the host (a joiner far from the host
                 // lags every fight; same region counts inside the band), then the fuller match (finish a 4 v 4), then the time left
                 let tgt = team_in(&mid, slot as i64, None).clamp(0, 1) as usize;
                 let gap = (cnt[1 - tgt] - cnt[tgt]).clamp(0, 3);
@@ -484,7 +484,7 @@ impl MatchMaker {
             ready.sort_by(|a, b| g.queue[a].partial_cmp(&g.queue[b]).unwrap_or(std::cmp::Ordering::Equal));
             let mut ready = g.rq_filter(ready, now, false);
             if book_on() {
-                // 11-28 JIP_FIRST: a member of a lobby still below the fill floor is offered a running match too (the lobby would start a
+                // JIP_FIRST: a member of a lobby still below the fill floor is offered a running match too (the lobby would start a
                 // small match or keep waiting; a short-handed running match needs it now). A lobby at the floor starts its own match.
                 ready.retain(|t| match g.book.lobby_of(t) {
                     None => true,

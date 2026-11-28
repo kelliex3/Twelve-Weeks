@@ -339,8 +339,8 @@ pub fn db_guard() -> String {
     if !std::path::Path::new(path).exists() {
         return "no db yet".into();
     }
-    // 11-28: PRAGMA quick_check of the 716 MB t2r.db took 36 s at the 03:10 restart (fra1 swapping), and TCP only listens after it:
-    // ~90 players in matches were sent back to the menu. A planned restart (go.sh) leaves <db>.skipcheck: one start without the check.
+    // PRAGMA quick_check of a large t2r.db can take tens of seconds on a busy host, and TCP only listens after it. A planned restart
+    // (the deploy script) leaves <db>.skipcheck: one start without the check.
     // A crash restart has no such file and checks as before.
     let skip = format!("{}.skipcheck", path);
     if std::path::Path::new(&skip).exists() {
