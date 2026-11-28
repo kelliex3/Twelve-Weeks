@@ -208,7 +208,7 @@ impl MMState {
                     }
                 }
             }
-            // 11-27 user: join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
+            // Join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
             if !back && *JIP_MAX_PROG > 0.0 {
                 let (p, _) = join_progress(Some(ck), lv, 0, now);
                 let p = p.max(INT.lead_frac(&mid).unwrap_or(0.0));

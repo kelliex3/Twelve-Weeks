@@ -542,9 +542,9 @@ impl MMState {
             let (x, y) = (self.queue.get(a).copied().unwrap_or(now), self.queue.get(b).copied().unwrap_or(now));
             x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
         });
-        // 11-27 (WreakHavoc, 11 min search): a party member that searches while a mate does not search at all (its party lead stayed on
+        // A party member that searches while a mate does not search at all (its party lead stayed on
         // the menu) can never start, and a lobby only launches when every member is ready. In a shared lobby it held every other member
-        // back without a log line (lobby Lc9324fcf: SnowLeopard, lead jayjayrobi10 on the menu, 6 others waited ~9 min). Such a member
+        // back without a log line (one live lobby waited ~9 min this way). Such a member
         // stays out of the book until its whole party searches. (A mate that searches but is held for a moment - requeue, a late poll -
         // does not count: the party keeps its lobby.)
         let party_off: HashSet<String> = sorted_pub
@@ -637,7 +637,7 @@ impl MMState {
             }
             let nr: Vec<String> = mem.iter().filter(|t| !rset.contains(*t)).cloned().collect();
             if !nr.is_empty() {
-                // 11-27: this wait had no log line; say who the lobby waits for (once per 60 s per lobby and set of names)
+                // This wait had no log line; say who the lobby waits for (once per 60 s per lobby and set of names)
                 if mem.len() >= 2 {
                     if self.party_split_log.len() > 500 {
                         self.party_split_log.clear();
