@@ -47,8 +47,8 @@ pub static FILL_FLOOR: LazyLock<i64> =
 /// Interrogation lead). A player going back into its own match is not limited. 0 = off (default: the Python parity runs);
 /// run-daemon.sh sets 0.6.
 pub static JIP_MAX_PROG: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_JIP_MAX_PROG", 0.0f64));
-/// 11-28 user: "we should encourage JIP's more instead of branching out new matches" (WreakHavoc's match a0efa035 ran 2 v 1 for 8.5 min
-/// while 20+ searchers sat in 5-7 player lobbies; only searchers alone in their lobby were offered a running match). 1 = a searcher in a
+/// Join in progress before new matches: a short-handed running match can wait minutes while searchers sit in lobbies of several players,
+/// because only searchers alone in their lobby were offered a running match. 1 = a searcher in a
 /// lobby that is still below the fill floor is offered running matches too, and a joiner's match choice prefers the short-handed team
 /// first, then the closest ping to the host, then the fuller match. 0 = off (default: the Python parity runs); run-daemon.sh sets 1.
 pub static JIP_FIRST: LazyLock<bool> = LazyLock::new(|| crate::env_str("T2R_JIP_FIRST", "0") == "1");
