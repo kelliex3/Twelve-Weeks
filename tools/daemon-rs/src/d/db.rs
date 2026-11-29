@@ -7,7 +7,7 @@
 //!   writers never wait for it. Without WAL the backup holds `DBLOCK` for the page copy like Python (a rollback-journal reader
 //!   would block the writer's commit past the busy timeout otherwise).
 use parking_lot::{Mutex, MutexGuard};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -502,7 +502,9 @@ pub fn db_maintenance(force: bool) -> String {
         c.execute_batch("PRAGMA optimize")?;
         let pages: i64 = c.query_row("PRAGMA page_count", [], |r| r.get(0))?;
         let free: i64 = c.query_row("PRAGMA freelist_count", [], |r| r.get(0))?;
-        if pages != 0 && (force || (pages >= 256 && free * 4 > pages)) {
+        // 11-29: no automatic VACUUM past 32768 pages (128 MB at 4 KB): it rewrites the whole file while DBLOCK is held (minutes at ~1 GB,
+        // every request waits). A big file is vacuumed offline, with the daemon stopped.
+        if pages != 0 && (force || (pages >= 256 && pages <= 32768 && free * 4 > pages)) {
             c.execute_batch("VACUUM")?;
             return Ok(format!("vacuumed ({} of {} pages were free)", free, pages));
         }
@@ -515,6 +517,46 @@ pub fn db_maintenance(force: bool) -> String {
 }
 
 static MAINT_LAST: Mutex<f64> = Mutex::new(0.0);
+
+// 11-29: clan_snap keeps one match-start snapshot per player (its clan, story, feed and A-Life rows: ~90 KB of JSON, up to 335 KB) and
+// snap_get only uses it for the same match id. Rows of matches long over were never deleted: 4149 rows, 372 MB of a 947 MB t2r.db.
+// Every 60 s, delete up to SNAP_BATCH rows older than T2R_SNAP_KEEP_S (default 6 h; a match + its re-book window is well under that).
+// Small batches keep each DBLOCK hold short; the freed pages are reused by new rows (the file itself only shrinks with a VACUUM).
+static SNAP_PRUNE_LAST: Mutex<f64> = Mutex::new(0.0);
+const SNAP_BATCH: i64 = 100;
+static SNAP_KEEP_S: LazyLock<f64> = LazyLock::new(|| env_parse("T2R_SNAP_KEEP_S", 6.0 * 3600.0));
+
+pub fn clan_snap_prune_tick(now: f64) {
+    {
+        let mut last = SNAP_PRUNE_LAST.lock();
+        if now - *last < 60.0 {
+            return;
+        }
+        *last = now;
+    }
+    if *SNAP_KEEP_S <= 0.0 {
+        return;
+    }
+    let cut = now - *SNAP_KEEP_S;
+    let r = with_write(|c| {
+        let has: bool = c
+            .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clan_snap'", [], |_| Ok(()))
+            .optional()?
+            .is_some();
+        if !has {
+            return Ok(0usize);
+        }
+        Ok(c.execute(
+            "DELETE FROM clan_snap WHERE rowid IN (SELECT rowid FROM clan_snap WHERE updated < ? LIMIT ?)",
+            rusqlite::params![cut, SNAP_BATCH],
+        )?)
+    });
+    match r {
+        Ok(0) => {}
+        Ok(n) => dlog!("CLAN-SNAP pruned", n, "old snapshots"),
+        Err(e) => dlog!("CLAN-SNAP prune failed", format!("{:?}", e)),
+    }
+}
 
 // py: daemon.py:873 db_maintenance_tick
 pub fn db_maintenance_tick(now: f64) -> Option<String> {

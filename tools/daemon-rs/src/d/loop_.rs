@@ -1687,6 +1687,7 @@ pub fn status_tick() {
             dlog!("LOSS-CHECK ERR", "panic");
         }
         db::db_maintenance_tick(clock::now());
+        db::clan_snap_prune_tick(clock::now());
         if HM.enabled {
             HM.tick();
             repick_tick();
