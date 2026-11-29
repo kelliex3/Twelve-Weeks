@@ -417,6 +417,8 @@ pub fn lookup_token(players: &[String]) -> String {
 /// py: daemon.py:7609 JIP_UNREACH: (token, mid) -> (time, host token) of an excused "could not reach the host" leave after a join in progress
 pub static JIP_UNREACH: LazyLock<Mutex<HashMap<(String, String), (f64, Option<String>)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 pub static JIP_UNREACH_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_JIP_UNREACH_S", 600.0));
+/// 11-29: this many other joiners that could not reach the current host close the match to join in progress (0 = off)
+pub static JIP_UNREACH_MATCH: LazyLock<usize> = LazyLock::new(|| crate::env_parse("T2R_JIP_UNREACH_MATCH", 2usize));
 
 // py: daemon.py:7611 _match_host_token
 pub fn match_host_token(mid: &str) -> Option<String> {

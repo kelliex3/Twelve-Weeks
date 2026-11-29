@@ -160,6 +160,15 @@ impl MMState {
                     continue;
                 }
             }
+            // 11-29: a host that several joiners could not reach takes no more joiners while it hosts (e4309134: 47 joiners in 12 min
+            // each hit "Could not reach host (timed out)"; the per-joiner memory above only stopped each one after its own failure)
+            if *JIP_UNREACH_MATCH > 0 {
+                let n = JIP_UNREACH.lock().iter().filter(|((t, m), v)| m == &mid && t != token && now - v.0 < *JIP_UNREACH_S && (v.1.is_none() || v.1.as_deref() == Some(host.as_str()))).count();
+                if n >= *JIP_UNREACH_MATCH {
+                    why_not.push(format!("{}: {} joiners could not reach its host (no joins while that host stays)", mid, n));
+                    continue;
+                }
+            }
             let joining: HashSet<String> = self.joining.keys().cloned().collect();
             let lim = if *MM_PING_GATE { ping_match_ms() } else { *PING_KICK_MS };
             if !back || PING_KICKED.lock().contains(&(token.to_string(), mid.clone())) {
