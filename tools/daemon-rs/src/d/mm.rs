@@ -194,7 +194,7 @@ pub fn book_fits(members: &[String], newcomers: &[String], rq: &Requeue, queue: 
 }
 
 // py: daemon.py:5060 _book_near
-/// Same region group (EU / NA / other), or one side unknown: the lobby book places by region first (never a block).
+/// Same region group (EU / NA / APAC / SA / ME-AF / other), or one side unknown: the lobby book places by region first (never a block).
 pub fn book_near(members: &[String], newcomers: &[String]) -> bool {
     let fresh: Vec<String> = newcomers.iter().filter(|t| !members.contains(t)).cloned().collect();
     match (region_group(members), region_group(&fresh)) {
@@ -529,7 +529,9 @@ impl MMState {
                 continue;
             }
             let joining: HashSet<String> = self.joining.keys().cloned().collect();
-            if *MM_PING_GATE && jip_ping_block(token, mid, &pl[0], &act, &joining, now).is_some() {
+            // 11-28: the current host (after a host migration pl[0] is the old one), like jip_pick
+            let hs = (if HM.enabled { HM.host_info(mid) } else { None }).map(|h| h.host).filter(|h| *h < pl.len()).unwrap_or(0);
+            if *MM_PING_GATE && jip_ping_block(token, mid, &pl[hs], &act, &joining, now).is_some() {
                 continue;
             }
             return true;
@@ -554,9 +556,9 @@ impl MMState {
             let (x, y) = (self.queue.get(a).copied().unwrap_or(now), self.queue.get(b).copied().unwrap_or(now));
             x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
         });
-        // 11-27 (WreakHavoc, 11 min search): a party member that searches while a mate does not search at all (its party lead stayed on
+        // A party member that searches while a mate does not search at all (its party lead stayed on
         // the menu) can never start, and a lobby only launches when every member is ready. In a shared lobby it held every other member
-        // back without a log line (lobby Lc9324fcf: SnowLeopard, lead jayjayrobi10 on the menu, 6 others waited ~9 min). Such a member
+        // back without a log line (one live lobby waited ~9 min this way). Such a member
         // stays out of the book until its whole party searches. (A mate that searches but is held for a moment - requeue, a late poll -
         // does not count: the party keeps its lobby.)
         let party_off: HashSet<String> = sorted_pub
@@ -649,7 +651,7 @@ impl MMState {
             }
             let nr: Vec<String> = mem.iter().filter(|t| !rset.contains(*t)).cloned().collect();
             if !nr.is_empty() {
-                // 11-27: this wait had no log line; say who the lobby waits for (once per 60 s per lobby and set of names)
+                // This wait had no log line; say who the lobby waits for (once per 60 s per lobby and set of names)
                 if mem.len() >= 2 {
                     if self.party_split_log.len() > 500 {
                         self.party_split_log.clear();
@@ -715,7 +717,8 @@ impl MMState {
         let ck = self.clock.get(mid);
         let joining: HashSet<String> = self.joining.keys().cloned().collect();
         if !self.started.contains(mid) {
-            if *MM_PING_GATE && !pl.is_empty() && ready.iter().all(|t| jip_ping_block(t, mid, &pl[0], pl, &joining, now).is_some()) {
+            let hs = (if HM.enabled { HM.host_info(mid) } else { None }).map(|h| h.host).filter(|h| *h < pl.len()).unwrap_or(0);
+            if *MM_PING_GATE && !pl.is_empty() && ready.iter().all(|t| jip_ping_block(t, mid, &pl[hs], pl, &joining, now).is_some()) {
                 return false;
             }
             return now - self.formed.get(mid).copied().unwrap_or(now) < 180.0;

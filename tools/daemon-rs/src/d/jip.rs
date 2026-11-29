@@ -168,6 +168,10 @@ impl MMState {
                     why_not.push(format!("{}: {} ms to the host, over the {} ms ping limit (it would be removed)", mid, pms, lim));
                     continue;
                 }
+                if jip_ping_unknown(token, &mid, &host, now) {
+                    why_not.push(format!("{}: ping to the host {} not measured yet (waits for it)", mid, tag(&host)));
+                    continue;
+                }
             }
             if ded && !in_pl {
                 // 11-27 (pre-mortem item 3): a joiner into a dedicated match needs the capability and a UDP answer from its region (a 201
@@ -189,6 +193,10 @@ impl MMState {
                     .collect();
                 if let Some((m, b)) = bad.first() {
                     why_not.push(format!("{}: party mate {} {} ms to the host, over the {} ms ping limit (the party stays together)", mid, tag(m), b, lim));
+                    continue;
+                }
+                if let Some(m) = mates.iter().find(|m| self.queue.contains_key(*m) && !pl.contains(*m) && jip_ping_unknown(m, &mid, &host, now)) {
+                    why_not.push(format!("{}: party mate {} ping to the host not measured yet (waits for it)", mid, tag(m)));
                     continue;
                 }
             }
@@ -221,7 +229,7 @@ impl MMState {
                     }
                 }
             }
-            // 11-27 user: join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
+            // Join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
             if !back && *JIP_MAX_PROG > 0.0 {
                 let (p, _) = join_progress(Some(ck), lv, 0, now);
                 let p = p.max(INT.lead_frac(&mid).unwrap_or(0.0));

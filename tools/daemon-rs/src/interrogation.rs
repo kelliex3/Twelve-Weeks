@@ -397,7 +397,7 @@ impl Interrogation {
         Some(([r.stage[0], r.stage[1]], [self.progress(r, 0), self.progress(r, 1)]))
     }
 
-    /// 11-27 (JIP 60 % rule): how far the leading team is, 0..1 (intel progress / need; 1 once a team is full). None = not an
+    /// (JIP progress rule): how far the leading team is, 0..1 (intel progress / need; 1 once a team is full). None = not an
     /// Interrogation match / not recorded / ended.
     pub fn lead_frac(&self, mid: &str) -> Option<f64> {
         let g = self.inner.lock();

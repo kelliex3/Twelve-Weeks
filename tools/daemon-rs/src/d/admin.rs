@@ -268,6 +268,44 @@ pub fn jip_ping_block(token: &str, mid: &str, host: &str, active: &[String], joi
     Some(ms)
 }
 
+/// 11-28: T2R_JIP_UNKNOWN_BLOCK=0 = off (join in progress takes a player with no pair ping to the host, as before)
+pub static JIP_UNKNOWN_BLOCK: LazyLock<bool> = LazyLock::new(|| crate::env_on("T2R_JIP_UNKNOWN_BLOCK", true));
+/// 11-28: how long join in progress waits for an unknown pair ping before it takes the player anyway (a pair whose Steam ping
+/// fails, or a host whose location never came, stays unknown; the mesh re-forwards locations every 60 s)
+pub static JIP_UNKNOWN_WAIT_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_JIP_UNKNOWN_WAIT_S", 45.0));
+/// (joiner, host) -> first time join in progress found their pair ping unknown
+static JIP_UNKNOWN_SINCE: LazyLock<Mutex<HashMap<(String, String), f64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 11-28: the joiner has no pair ping to the host yet. jip_ping_block lets an unknown ping through, so a fresh login or a player
+/// whose pair pings were just reset (region / connection change, drop_pings) was put on a host of any distance and only removed
+/// 60 s into the match. Formation already holds such players (PING-WAIT) and then leaves them out. When both run the helper the
+/// ping mesh measures the pair within seconds, so join in progress now waits for it. Without a helper on either side the ping can
+/// never be known: allowed as before. The wait ends after JIP_UNKNOWN_WAIT_S for that pair (no player stuck in the queue).
+pub fn jip_ping_unknown(token: &str, mid: &str, host: &str, now: f64) -> bool {
+    if !*JIP_UNKNOWN_BLOCK || !*MM_PING_GATE || world_only() || *PING_KICK_MS <= 0 || token == host || PRIV.rule(mid, "ping") == Some(0) {
+        return false;
+    }
+    if !(has_helper(token) && has_helper(host)) {
+        return false;
+    }
+    let key = (token.to_string(), host.to_string());
+    if _ping_gate(token, host, now).is_some() {
+        JIP_UNKNOWN_SINCE.lock().remove(&key); // known: a later reset (drop_pings) waits again from the start
+        return false;
+    }
+    let mut g = JIP_UNKNOWN_SINCE.lock();
+    if g.len() > 2000 {
+        g.retain(|_, t| now - *t < 600.0);
+    }
+    let since = *g.entry(key.clone()).or_insert(now);
+    if now - since > 600.0 {
+        // an old entry from an earlier search: start the wait again
+        g.insert(key, now);
+        return true;
+    }
+    now - since < *JIP_UNKNOWN_WAIT_S
+}
+
 // py: daemon.py:10537 ping_check (every status tick: the ping limit; returns the tokens removed)
 pub fn ping_check(now: Option<f64>) -> Vec<String> {
     let now = now.unwrap_or_else(clock::now);
