@@ -281,6 +281,22 @@ fn main() {
     dl.caps_report(&t[0], &caps_payload(1, &[(0, 200), (1, 20)], Some(0)));
     dl.caps_report(&t[1], &caps_payload(1, &[(0, 200), (1, 20)], Some(0)));
     check(names(&dl.pick_region(&lk)) == "x1", "nobody locked: a region of unknown area may host (and with no ping known it costs 0), unlike for a locked player");
+    // 11-29: ASIA-PACIFIC (pref 3) = the sgp box; a party member takes the leader's preference
+    let da = ded(2, "fra=203.0.113.10:7001:7003, nyc=198.51.100.20:7001:7003, sgp=192.0.2.30:7001:7003", sys_clock());
+    for r in &da.regions {
+        r.set_pong_age(0.0);
+    }
+    da.caps_report(&t[0], &caps_payload(1, &[(0, 20), (1, 30), (2, 180)], Some(3)));
+    da.caps_report(&t[1], &caps_payload(1, &[(0, 20), (1, 30), (2, 180)], Some(0)));
+    check(da.pref_of(&t[0]) == Some("APAC") && names(&da.pick_region(&lk)) == "sgp", "an APAC-locked player: only sgp, although fra / nyc ping lower");
+    check(region_area("sgp1") == Some("APAC") && region_area("SIN") == Some("APAC") && region_area("fra1") == Some("EU") && region_area("sfo3") == Some("NA"), "region_area: sgp / sin = APAC");
+    da.caps_report(&t[1], &caps_payload(1, &[(0, 20), (1, 30), (2, 180)], Some(2)));
+    check(da.pick_region(&lk).is_none(), "an APAC-locked and an EU-locked player: no region hosts both");
+    let (l0, m1) = (t[0].clone(), t[1].clone());
+    da.set_lead_of(Arc::new(move |x: &str| if x == m1 { l0.clone() } else { x.to_string() }));
+    check(da.pref_of(&t[1]) == Some("APAC") && names(&da.pick_region(&lk)) == "sgp", "a party member (own pick EU) takes the leader's APAC: the party gets sgp");
+    da.caps_report(&t[0], &caps_payload(1, &[(0, 20), (1, 30), (2, 180)], Some(0)));
+    check(da.pref_of(&t[1]).is_none() && names(&da.pick_region(&lk)) == "fra", "leader ANY: the whole party is ANY (lowest worst RTT, fra), the member's own EU pick does not count");
 
     // ---- plan: the ping limit drops far players, parties drop whole; lobby_cap
     let dp = ded(2, "EU=203.0.113.10:7001:7003", sys_clock());

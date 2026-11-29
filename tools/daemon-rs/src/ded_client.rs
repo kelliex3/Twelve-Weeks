@@ -32,7 +32,8 @@ pub const RESYNC_S: f64 = 30.0;
 /// py: dedicated.py:31 lock_on (T2R_REGION_LOCK=0: every preference is ignored)
 pub static REGION_LOCK_ON: LazyLock<bool> = LazyLock::new(|| crate::env_str("T2R_REGION_LOCK", "1") != "0");
 
-/// py: dedicated.py:45 region_area: area (EU / NA / None) of a T2R_REGIONS name: fra / eu / ams / lon = EU, nyc / sfo / tor / na / us = NA
+/// py: dedicated.py:45 region_area: area (EU / NA / APAC / None) of a T2R_REGIONS name: fra / eu / ams / lon = EU, nyc / sfo / tor / na / us = NA,
+/// sgp / sin / apac / tyo / syd = APAC (11-29: the Singapore box)
 pub fn region_area(name: &str) -> Option<&'static str> {
     let n = name.to_lowercase();
     if ["fra", "eu", "ams", "lon"].iter().any(|k| n.contains(k)) {
@@ -40,6 +41,9 @@ pub fn region_area(name: &str) -> Option<&'static str> {
     }
     if ["nyc", "sfo", "tor", "na", "us"].iter().any(|k| n.contains(k)) {
         return Some("NA");
+    }
+    if ["sgp", "sin", "apac", "tyo", "syd"].iter().any(|k| n.contains(k)) {
+        return Some("APAC");
     }
     None
 }
@@ -242,6 +246,8 @@ pub struct Dedicated {
     clock: Now,
     /// set by the daemon: players list -> session id (match_sid)
     pub sid_of: fn(&[String]) -> u32,
+    /// set by the daemon: the token whose REGION PREFERENCE counts for this player (the party leader; itself when not in a party)
+    lead_of: Mutex<Option<Arc<dyn Fn(&str) -> String + Send + Sync>>>,
     /// token -> region preference byte (1 NA / 2 EU) from its last op 0xC4; kept with T2R_DEDICATED=0 too
     pub prefs: Mutex<HashMap<String, u8>>,
     st: Mutex<St>,
@@ -267,6 +273,7 @@ impl Dedicated {
             clock,
             sid_of,
             prefs: Mutex::new(HashMap::new()),
+            lead_of: Mutex::new(None),
             st: Mutex::new(St::default()),
             on_result: Mutex::new(None),
             on_closed: Mutex::new(None),
@@ -277,6 +284,11 @@ impl Dedicated {
     pub fn set_hooks(&self, res: ResultHook, closed: ClosedHook) {
         *self.on_result.lock() = Some(res);
         *self.on_closed.lock() = Some(closed);
+    }
+
+    /// the party leader's preference counts for every member (11-29): `f` maps a token to its party leader (itself outside a party)
+    pub fn set_lead_of(&self, f: Arc<dyn Fn(&str) -> String + Send + Sync>) {
+        *self.lead_of.lock() = Some(f);
     }
 
     pub fn mode(&self) -> i64 {
@@ -327,7 +339,7 @@ impl Dedicated {
             if p.len() > 20000 {
                 p.clear();
             }
-            if pref == 1 || pref == 2 {
+            if (1..=3).contains(&pref) {
                 p.insert(token.to_string(), pref);
             } else {
                 p.remove(token); // ANY is not stored: an empty map lets matchmaking skip every lock check
@@ -360,14 +372,18 @@ impl Dedicated {
         self.st.lock().caps.get(token).map(|c| (c.0, c.1.clone()))
     }
 
-    // py: dedicated.py:230 pref_of: the area (EU / NA) the player is locked to, or None (ANY, no report, or T2R_REGION_LOCK=0)
+    // py: dedicated.py:230 pref_of: the area (EU / NA / APAC) the player is locked to, or None (ANY, no report, or T2R_REGION_LOCK=0).
+    // A party member takes the leader's preference (11-29), so a party is always locked to one area or to none.
     pub fn pref_of(&self, token: &str) -> Option<&'static str> {
         if !*REGION_LOCK_ON {
             return None;
         }
-        match self.prefs.lock().get(token).copied().unwrap_or(0) {
+        let f = self.lead_of.lock().clone();
+        let who = f.map(|f| f(token)).unwrap_or_else(|| token.to_string());
+        match self.prefs.lock().get(&who).copied().unwrap_or(0) {
             1 => Some("NA"),
             2 => Some("EU"),
+            3 => Some("APAC"),
             _ => None,
         }
     }

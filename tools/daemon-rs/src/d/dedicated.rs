@@ -18,6 +18,7 @@ pub static DED: LazyLock<Arc<Dedicated>> = LazyLock::new(|| {
     let mode = crate::env_str("T2R_DEDICATED", "0").trim().parse::<i64>().unwrap_or(0);
     let d = Dedicated::new(mode, parse_regions(&crate::env_str("T2R_REGIONS", "")), crate::env_str("T2R_MATCHD_SECRET", ""), sys_now(), match_sid);
     d.set_hooks(Arc::new(|sid, w, info| dedicated_result(sid, w, info)), Arc::new(|sid, why| dedicated_closed(sid, why)));
+    d.set_lead_of(Arc::new(|t: &str| PARTIES.leader(t).unwrap_or_else(|| t.to_string())));
     Arc::new(d)
 });
 

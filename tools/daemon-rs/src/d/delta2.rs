@@ -28,6 +28,7 @@ pub fn dedicated_caps_op(pl: &[u8]) -> Option<Vec<u8>> {
             0 => "ANY".to_string(),
             1 => "NA".to_string(),
             2 => "EU".to_string(),
+            3 => "APAC".to_string(),
             n => n.to_string(),
         };
         dlog!("REGIONPREF", tag(&token), "pref", p, format!("(region {})", opt_str(&mm_region(&token))));
