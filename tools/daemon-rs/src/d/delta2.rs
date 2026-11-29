@@ -300,6 +300,18 @@ pub fn lookup_token(players: &[String]) -> String {
 /// py: daemon.py:7609 JIP_UNREACH: (token, mid) -> (time, host token) of an excused "could not reach the host" leave after a join in progress
 pub static JIP_UNREACH: LazyLock<Mutex<HashMap<(String, String), (f64, Option<String>)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 pub static JIP_UNREACH_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_JIP_UNREACH_S", 600.0));
+/// 11-29: this many other joiners that could not reach the current host close the match to join in progress (0 = off)
+pub static JIP_UNREACH_MATCH: LazyLock<usize> = LazyLock::new(|| crate::env_parse("T2R_JIP_UNREACH_MATCH", 2usize));
+/// 11-29: host token -> (time, player) of recent "could not reach the host" leaves; the host pick skips a host with HOST_UNREACH_MIN
+/// distinct players in HOST_UNREACH_S when another candidate fits (T2R_HOST_UNREACH_MIN=0 = off)
+pub static HOST_UNREACH: LazyLock<Mutex<HashMap<String, Vec<(f64, String)>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+pub static HOST_UNREACH_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_HOST_UNREACH_S", 1800.0));
+pub static HOST_UNREACH_MIN: LazyLock<usize> = LazyLock::new(|| crate::env_parse("T2R_HOST_UNREACH_MIN", 2usize));
+pub fn host_unreach_n(host: &str, now: f64) -> usize {
+    let b = HOST_UNREACH.lock();
+    let Some(v) = b.get(host) else { return 0 };
+    v.iter().filter(|x| now - x.0 < *HOST_UNREACH_S).map(|x| x.1.as_str()).collect::<std::collections::HashSet<_>>().len()
+}
 
 // py: daemon.py:7611 _match_host_token
 pub fn match_host_token(mid: &str) -> Option<String> {
@@ -311,6 +323,15 @@ pub fn match_host_token(mid: &str) -> Option<String> {
 /// the body added to clan_leave_excuse (daemon.py:8539): remember the unreachable host, drop the stale entries
 pub fn jip_unreach_note(token: &str, mid: &str, now: f64) {
     let h = match_host_token(mid);
+    if let Some(ht) = h.as_deref() {
+        if ht != token {
+            let mut b = HOST_UNREACH.lock();
+            let v = b.entry(ht.to_string()).or_default();
+            v.push((now, token.to_string()));
+            v.retain(|x| now - x.0 < *HOST_UNREACH_S);
+            b.retain(|_, v| v.iter().any(|x| now - x.0 < *HOST_UNREACH_S));
+        }
+    }
     let mut u = JIP_UNREACH.lock();
     u.insert((token.to_string(), mid.to_string()), (now, h));
     u.retain(|_, v| !(now - v.0 > *JIP_UNREACH_S));

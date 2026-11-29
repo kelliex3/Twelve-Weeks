@@ -636,6 +636,9 @@ pub fn clan_leave_excuse(token: &str, mid: &str, why: &str, at: Option<f64>) -> 
     if let Some(st) = st_t.filter(|s| *s != 0.0) {
         if !restored_t_has(mid) && now - st < *CLAN_START_GRACE_S {
             // (a restored match has no true start time)
+            if *JIP_UNREACH_S > 0.0 {
+                jip_unreach_note(token, mid, now); // 11-29: a bad start counts against the host too (T2R_JIP_UNREACH_MATCH)
+            }
             return Some(format!("left {} s after the match start (< {} s: could not reach the host / bad start)", py::fixed(now - st, 0), py::fixed(*CLAN_START_GRACE_S, 0)));
         }
     }

@@ -95,6 +95,8 @@ pub fn is_write_sub(sub: i64) -> bool {
 }
 pub const PRESENCE_TTL: f64 = 60.0;
 pub const SEEN_WRITE_S: f64 = 30.0;
+/// 11-29: T2R_SOCIAL_RO=0 = every state poll takes the write lock again (as before)
+pub static SOCIAL_RO: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("T2R_SOCIAL_RO").map(|v| v.trim() != "0").unwrap_or(true));
 pub const INVITE_TTL: f64 = 300.0;
 pub const FRIEND_MAX: i64 = 100;
 pub const REQUEST_MAX: i64 = 30;
@@ -1100,6 +1102,10 @@ pub trait SocialHost: Send + Sync {
     /// `with h.db() as c`: open a connection, run `f`, commit on Ok, roll back and return the error on Err, close. It must NOT hold the
     /// daemon's database lock (steamid / name take it).
     fn with_db(&self, f: &mut dyn FnMut(&Connection) -> rusqlite::Result<()>) -> rusqlite::Result<()>;
+    /// A pure read (no writes in `f`): the host may run it on a read-only connection without the write lock. Default = `with_db`.
+    fn with_db_ro(&self, f: &mut dyn FnMut(&Connection) -> rusqlite::Result<()>) -> rusqlite::Result<()> {
+        self.with_db(f)
+    }
     /// Steam id of the token (0 = unknown).
     fn steamid(&self, token: &str) -> u64;
     /// The shown name (empty = none).
@@ -1983,10 +1989,27 @@ impl Social {
             }
             rows.push((key.clone(), name));
         }
+        // 11-29: the rows go in one transaction (seen() commits each row: ~200 commits under the write lock, DB-HOLD 2.4 s in the matchmaker loop)
+        let due: Vec<&(String, String)> = {
+            let mut s = self.st.lock();
+            rows.iter()
+                .filter(|(key, _)| {
+                    if now - s.seen_w.get(key).copied().unwrap_or(0.0) < SEEN_WRITE_S {
+                        return false;
+                    }
+                    s.seen_w.insert(key.clone(), now);
+                    true
+                })
+                .collect()
+        };
+        if due.is_empty() {
+            return 0;
+        }
         let r = self.h.with_db(&mut |c| {
             self.ensure(c)?;
-            for (key, name) in &rows {
-                self.seen(c, key, name, now, false)?;
+            n = 0;
+            for (key, name) in &due {
+                c.execute("INSERT INTO social_seen(acct,name,last) VALUES(?,?,?) ON CONFLICT(acct) DO UPDATE SET name=excluded.name,last=excluded.last", params![key, name, now])?;
                 n += 1;
             }
             Ok(())
@@ -2248,6 +2271,11 @@ impl Social {
         let mut res: Map<String, Value> = Map::new();
         res.insert("ok".into(), json!(1));
         res.insert("err".into(), json!(""));
+        if sub == S_STATE && *SOCIAL_RO {
+            if let Some(v) = self.state_ro(token, lang) {
+                return Some(v);
+            }
+        }
         let r = self.h.with_db(&mut |c| {
             self.ensure(c)?;
             let me = self.acct(token);
@@ -2337,6 +2365,46 @@ impl Social {
                 Some(json!({"ok": 0, "err": "db"}))
             }
         }
+    }
+
+    /// 11-29: a plain state poll (the launcher / in-game friends poll, ~25 a second) on a read-only connection without the write lock, when
+    /// it has nothing to write: tables made, the Steam adopt done, the last-seen row written less than SEEN_WRITE_S ago. None = take the
+    /// normal locked path (it writes what is due). The reply is the same as the locked path's for S_STATE.
+    fn state_ro(&self, token: &str, lang: i64) -> Option<Value> {
+        let me = self.acct(token);
+        {
+            let s = self.st.lock();
+            if !s.ensured || (me.starts_with("s:") && !s.adopt.contains(token)) || self.h.now() - s.seen_w.get(&me).copied().unwrap_or(0.0) >= SEEN_WRITE_S {
+                return None;
+            }
+        }
+        self.touch(token);
+        let mut om = self.online_map();
+        if !om.m.get(&me).map(|v| v.iter().any(|t| t == token)).unwrap_or(false) {
+            {
+                let mut s = self.st.lock();
+                s.acct_c.remove(token);
+                s.om = (0.0, Arc::new(Om { m: IndexMap::new(), g: HashSet::new() }));
+            }
+            om = self.online_map();
+        }
+        drop(om);
+        self.drain();
+        let mut res: Map<String, Value> = Map::new();
+        res.insert("ok".into(), json!(1));
+        res.insert("err".into(), json!(""));
+        let r = self.h.with_db_ro(&mut |c| {
+            for (k, v) in self.state(c, token, &me, lang)? {
+                res.insert(k, v);
+            }
+            Ok(())
+        });
+        if r.is_err() {
+            return None;
+        }
+        res.insert("mute".into(), json!(self.mute_left(&me)));
+        self.clog_flush(None, false);
+        Some(Value::Object(res))
     }
 
     // --- party chat + match / team log (memory only)
