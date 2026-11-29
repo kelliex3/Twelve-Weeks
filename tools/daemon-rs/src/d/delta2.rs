@@ -72,9 +72,10 @@ pub fn region_lock_ok(unit_a: &[String], unit_b: &[String], mut why: Option<&mut
     for (lock, other) in [(la, unit_b), (lb, unit_a)] {
         if let Some(lock) = lock {
             for t in other {
-                // (11-26 smoke) a player whose measured region is unknown counts in the area of their own pick
+                // (11-26 smoke) a player whose measured region is unknown counts in the area of their own pick; 11-29 (user: "not being put
+                // into the other guys queue despite setting region preference to NA"): an explicit pick is the player's area, whatever was measured
                 let r = mm_region(t);
-                let area = r.as_deref().and_then(mm_region_group).or_else(|| DED.pref_of(t));
+                let area = DED.pref_of(t).or_else(|| r.as_deref().and_then(mm_region_group));
                 if area != Some(lock) {
                     if let Some(w) = why.as_mut() {
                         w.push(format!("locked to {}, {} is {}", lock, tag(t), r.as_deref().filter(|s| !s.is_empty()).unwrap_or("unknown")));
