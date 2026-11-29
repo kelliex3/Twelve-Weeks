@@ -132,7 +132,20 @@ fn fake_kp() -> bool {
     K5_FAKE_K2.load(Ordering::Relaxed)
 }
 /// `is_banned(token, name=None, ip=None)` (daemon.py:1262)
+// 11-29 (user: "make a quick whitelist and block everyone from playing the test server other than ..."): T2R_ALLOW_FILE = a file of
+// player names, one per line (case and surrounding spaces ignored). When set, a player whose name is not in it counts as banned.
+// The file is read on every check, so an edit applies without a restart; an unreadable file lets nobody in.
+fn allow_listed(token: &str, name: Option<&str>) -> Option<bool> {
+    let f = std::env::var("T2R_ALLOW_FILE").ok().filter(|s| !s.is_empty())?;
+    let txt = std::fs::read_to_string(&f).unwrap_or_default();
+    let norm = |s: &str| s.trim().to_lowercase();
+    let want: HashSet<String> = txt.lines().map(norm).filter(|s| !s.is_empty() && !s.starts_with('#')).collect();
+    Some(want.contains(&norm(&tag(token))) || name.is_some_and(|n| want.contains(&norm(n))))
+}
 pub fn is_banned(token: &str, name: Option<&str>, ip: Option<&str>) -> bool {
+    if allow_listed(token, name) == Some(false) {
+        return true;
+    }
     if fake_kp() {
         let w = STUBS.lock();
         return w.banned.contains(token) || ip.is_some_and(|i| w.banned_ips.contains(i));
@@ -141,6 +154,9 @@ pub fn is_banned(token: &str, name: Option<&str>, ip: Option<&str>) -> bool {
 }
 /// `is_banned` with the ban key that matched (for the BAN-KICK log line)
 pub fn ban_key(token: &str, name: Option<&str>, ip: Option<&str>) -> Option<String> {
+    if allow_listed(token, name) == Some(false) {
+        return Some("not on the T2R_ALLOW_FILE list".to_string());
+    }
     if fake_kp() {
         let w = STUBS.lock();
         if w.banned.contains(token) {
