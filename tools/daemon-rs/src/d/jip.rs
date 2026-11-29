@@ -161,7 +161,7 @@ impl MMState {
                     continue;
                 }
             }
-            if !back {
+            if !back && !ded {
                 let stayers = active.iter().filter(|t| **t != host).count();
                 if let Some(n) = jip_badhost(&mid, &host, stayers, now) {
                     why_not.push(format!("{}: {} players could not reach its host {} lately and only {} others are in it (a dead host, nobody is sent there)", mid, n, tag(&host), stayers));

@@ -636,7 +636,7 @@ pub fn clan_leave_excuse(token: &str, mid: &str, why: &str, at: Option<f64>) -> 
     if let Some(st) = st_t.filter(|s| *s != 0.0) {
         if !restored_t_has(mid) && now - st < *CLAN_START_GRACE_S {
             // (a restored match has no true start time)
-            if *JIP_BADHOST_N > 0 && *JIP_UNREACH_S > 0.0 && match_host_token(mid).as_deref() != Some(token) {
+            if *JIP_BADHOST_N > 0 && *JIP_UNREACH_S > 0.0 && match_host_token(mid).as_deref() != Some(token) && !MM.players_of_mid(mid).is_some_and(|p| DED.is_dedicated(&p)) {
                 jip_unreach_note(token, mid, now); // (11-29: the main roster's bad starts count towards a dead host too)
             }
             return Some(format!("left {} s after the match start (< {} s: could not reach the host / bad start)", py::fixed(now - st, 0), py::fixed(*CLAN_START_GRACE_S, 0)));
