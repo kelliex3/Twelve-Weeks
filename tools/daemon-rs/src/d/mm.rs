@@ -715,6 +715,12 @@ impl MMState {
         if self.ended.contains(mid) || pl.iter().all(in_dep) {
             return false;
         }
+        // 11-29 test server: jimis222 (NA lock) was held for a match of an SA player that the region lock never lets them join (QUEUE-HOLD
+        // every 20 s, jip "region preference"): a match none of the ready players may share does not hold the queue
+        let stay: Vec<String> = pl.iter().filter(|t| !in_dep(t)).cloned().collect();
+        if !ready.iter().any(|t| region_lock_fits(&[vec![t.clone()]], &[stay.clone()], false)) {
+            return false;
+        }
         let ck = self.clock.get(mid);
         let joining: HashSet<String> = self.joining.keys().cloned().collect();
         if !self.started.contains(mid) {
