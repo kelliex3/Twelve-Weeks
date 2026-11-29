@@ -219,6 +219,14 @@ pub fn match_start_frame(tok: &str, players: &[String]) -> Vec<u8> {
     } else {
         build_player_record(slot, match_sid(players), map_index(players), &roster, relay, None)
     };
+    // 11-29: the owner's slot carries 'K' at +0x30 of its roster entry (ext cz_slot_owner: owner-only CUSTOMIZE items are worn only there)
+    let mut rec = rec;
+    for (k, (rslot, _)) in roster.iter().enumerate() {
+        let e = 0x1b + k * 0x32 + 0x30;
+        if e < rec.len() && usize::try_from(*rslot).ok().and_then(|i| players.get(i)).is_some_and(|t| is_owner_token(t)) {
+            rec[e] = b'K';
+        }
+    }
     let mut frame = msg(0x04, &rec);
     // 0x11 = notification text (shown via FUN_18000bc00), NOT a level loader.
     let note = crate::env_str("T2R_NOTE", "");

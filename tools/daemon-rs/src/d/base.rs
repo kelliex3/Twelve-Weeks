@@ -1054,8 +1054,64 @@ pub fn safe_name(nm: &str) -> String {
     }
 }
 
+// 11-29 (user: someone renamed themselves Kellie to get the owner's look): "Kellie" belongs to the owner's Steam account. The account is
+// recognised like the ext's cz_is_kellie: fnv64 of "t2r-kellie-1118:" + the decimal Steam id (the id itself is not in the source).
+const OWNER_HASH: u64 = 0x20644379c4ec6b9f;
+fn fnv64(s: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+/// The Steam id of a token: its players row, its Steam helper, its install (0 = unknown).
+pub fn token_sid_any(token: &str) -> u64 {
+    let a = token_steamid(token);
+    if a != 0 {
+        return a;
+    }
+    let b = BRIDGES.steamid(token);
+    if b != 0 {
+        return b;
+    }
+    install_steamid(token)
+}
+pub fn is_owner_sid(sid: u64) -> bool {
+    sid != 0 && fnv64(&format!("t2r-kellie-1118:{}", sid)) == OWNER_HASH
+}
+/// The token is the owner's account (match record mark 'K': the ext wears owner-only items only for that slot).
+pub fn is_owner_token(token: &str) -> bool {
+    is_owner_sid(token_sid_any(token))
+}
+/// "kellie" after case, look-alike letters (I/1/| for l, 3 for e, Cyrillic look-alikes), spaces, punctuation and a "[TAG] " prefix are taken away.
+pub fn reserved_owner_name(n: &str) -> bool {
+    let n = n.trim();
+    let n = if n.starts_with('[') { n.find(']').map(|i| &n[i + 1..]).unwrap_or(n) } else { n };
+    let k: String = n
+        .chars()
+        .flat_map(|c| c.to_lowercase())
+        .filter_map(|c| match c {
+            'i' | '1' | '|' | '!' | 'l' | '\u{0456}' | '\u{04cf}' | '\u{0131}' => Some('l'),
+            '3' | '\u{0435}' => Some('e'),
+            '\u{043a}' => Some('k'),
+            c if c.is_alphanumeric() => Some(c),
+            _ => None,
+        })
+        .collect();
+    k == "kellle"
+}
+pub const FAKE_OWNER_NAME: &str = "Kellie (fake)";
+
 // py: daemon.py:1298 get_name ("" = none)
 pub fn get_name(token: &str) -> String {
+    let v = get_name_raw(token);
+    if !v.is_empty() && reserved_owner_name(&v) && !is_owner_token(token) {
+        return FAKE_OWNER_NAME.to_string();
+    }
+    v
+}
+fn get_name_raw(token: &str) -> String {
     if WORLD_ON.load(Ordering::Relaxed) {
         return WORLD.lock().names.get(token).cloned().unwrap_or_default();
     }

@@ -1018,6 +1018,9 @@ pub fn jip_roster_op(pl: &[u8]) -> Option<Vec<u8>> {
         let nm: Vec<u8> = nm0.chars().filter(|c| (*c as u32) < 256).map(|c| c as u32 as u8).take(0x2e).collect();
         e[1..1 + nm.len()].copy_from_slice(&nm);
         e[0x31] = roster_team_in(mids, i as i64, Some(tok)) as u8;
+        if is_owner_token(tok) {
+            e[0x30] = b'K'; // 11-29: owner mark (see flow.rs)
+        }
         body.extend_from_slice(&e);
     }
     let late = flags & 4 != 0 && jip_is_late(&t);
