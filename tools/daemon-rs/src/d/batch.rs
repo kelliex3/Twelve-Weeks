@@ -392,7 +392,7 @@ pub fn maybe_game_start(token: &str) -> db::DbResult<bool> {
             JIP_STARTED.lock().insert(j.clone(), (mid.clone(), clock::now()));
             JIP_REPUSH.lock().remove(j);
             if !PRIV.is_private_mid(&mid) {
-                add_matches(std::slice::from_ref(j))?;
+                count_match(std::slice::from_ref(j), &mid)?;
             }
             clan_match_started(std::slice::from_ref(j), &mid);
             let after = clock::now() - done.map(|d| d.1).unwrap_or_else(clock::now);
@@ -425,7 +425,7 @@ pub fn maybe_game_start(token: &str) -> db::DbResult<bool> {
         evt!("game-start", mid, "map", map_level(map_index(&players)), "players", tags(&active));
         timing_summary(&players);
         if !PRIV.is_private_mid(&mid) {
-            add_matches(&active)?; // (11-17: a private match is not a played match on the leaderboard)
+            count_match(&active, &mid)?; // (11-17: a private match is not a played match on the leaderboard)
         }
         clan_match_started(&players, &mid);
         let ded = DED.is_dedicated(&players);

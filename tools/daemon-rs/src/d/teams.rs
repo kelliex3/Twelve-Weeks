@@ -890,6 +890,11 @@ pub static AUTO_BALANCE_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2
 pub const AUTO_BALANCE_MIN_LEFT: f64 = 30.0;
 /// daemon.py:7110 AUTO_BALANCE_INT_LATE (11-26): no move in an Interrogation match once either team has this much intel
 pub static AUTO_BALANCE_INT_LATE: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_AUTO_BALANCE_INT_LATE", 3i64));
+/// 11-29 (R-5VAE, R-C7YP: "5 ppl in my team", 3 v 5 for 3 minutes): the auto balance waited while any joiner was loading, and join in progress keeps a
+/// joiner loading nearly all the time, so a party-made 5 v 3 stayed. After T2R_AB_JOINING_MAX_S (120, 0 = never override) of an uneven match the
+/// balance runs anyway (never moving a player that is still loading). Per match: when it first found the match uneven.
+pub static AB_JOINING_MAX_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_AB_JOINING_MAX_S", 120.0));
+static AB_UNEVEN_SINCE: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 pub static AB_NEXT: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 // py: daemon.py:6448 auto_balance_tick
@@ -933,10 +938,14 @@ pub fn auto_balance_tick() {
         AB_NEXT.lock().insert(mid.clone(), now + *AUTO_BALANCE_S);
         let mut n = team_counts_in(&mid, &pl, &dep);
         if (n[0] - n[1]).abs() < 2 {
+            AB_UNEVEN_SINCE.lock().remove(&mid);
             continue;
         }
+        let since = *AB_UNEVEN_SINCE.lock().entry(mid.clone()).or_insert(now);
+        let override_joining = joining && *AB_JOINING_MAX_S > 0.0 && now - since >= *AB_JOINING_MAX_S;
+        let loading: HashSet<String> = if override_joining { MM.lock.lock().joining.iter().filter(|(_, v)| v.0 == mid).map(|(k, _)| k.clone()).collect() } else { HashSet::new() };
         let mut why: Option<String> = None;
-        if joining {
+        if joining && !override_joining {
             why = Some("a joiner is loading into it".to_string());
         } else if ck.is_some_and(|c| c.2 || (c.1 > 0.0 && c.0 - (now - c.3) < AUTO_BALANCE_MIN_LEFT)) {
             why = Some("the match is ending".to_string());
@@ -963,7 +972,7 @@ pub fn auto_balance_tick() {
             let sw: HashMap<String, i64> = TEAM_SWAP.lock().get(&mid).cloned().unwrap_or_default();
             let mut cands: Vec<(bool, i64, usize, String)> = Vec::new();
             for (i, t) in pl.iter().enumerate() {
-                if dep.contains(t) || t.starts_with(&ph) || team_in(&mid, i as i64, Some(t)) != big {
+                if dep.contains(t) || t.starts_with(&ph) || loading.contains(t) || team_in(&mid, i as i64, Some(t)) != big {
                     continue;
                 }
                 if i as i64 == hslot || now - TS_CAP.lock().get(t).copied().unwrap_or(0.0) >= TS_CAP_S {
@@ -1197,6 +1206,12 @@ impl SocialHost for SocialHostImpl {
             }
         }
         alive
+    }
+    fn mm_prestart(&self, token: &str) -> bool {
+        let Some(g) = MM.lock.try_lock_for(std::time::Duration::from_millis(50)) else { return false };
+        g.matches.iter().any(|(mid, pl)| {
+            pl.iter().any(|x| x == token) && !g.departed.get(mid).is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) && !g.started.contains(mid)
+        })
     }
     fn mm_state(&self, token: &str) -> Option<&'static str> {
         let g = MM.lock.try_lock_for(std::time::Duration::from_millis(50))?;
