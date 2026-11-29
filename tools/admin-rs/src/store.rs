@@ -910,7 +910,9 @@ impl Admin {
                 .or_else(|| pg.and_then(|pg| pg.list.iter().find(|x| x.alias.contains(&lname))));
             let mut q = po.clone();
             let pid = po.get("pid").map(py::to_str);
-            q.insert("ping".into(), pid.as_ref().and_then(|k| pings.get(k)).cloned().unwrap_or(Value::Null));
+            // 11-29: the daemon's own "ping" (RTT to the match server: its match region, else its best region) wins; the pair ping is the fallback
+            let own = po.get("ping").filter(|v| !v.is_null()).cloned();
+            q.insert("ping".into(), own.or_else(|| pid.as_ref().and_then(|k| pings.get(k)).cloned()).unwrap_or(Value::Null));
             if let Some(g) = g {
                 q.insert("playerId".into(), Value::String(g.id.clone()));
                 let clan = match &g.clan {

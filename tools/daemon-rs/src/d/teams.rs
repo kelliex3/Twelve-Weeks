@@ -1100,7 +1100,8 @@ pub static PARTIES: LazyLock<Arc<Parties>> = LazyLock::new(|| {
     Arc::new(Parties::new(Some(std::cmp::max(1, *MATCH_SIZE / 2)), Some(Box::new(|name: &[u8]| token_by_name(name)))))
 });
 
-static TID_SID_CACHE: LazyLock<Mutex<HashMap<String, (f64, u64)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static TID_SID_MAP: Mutex<Option<std::sync::Arc<(f64, HashMap<String, u64>)>>> = Mutex::new(None);
+static TID_SID_LOAD: Mutex<()> = Mutex::new(());
 const TID_SID_TTL: f64 = 30.0;
 
 // py: daemon.py:6580 install_steamid
@@ -1109,29 +1110,63 @@ pub fn install_steamid(token: &str) -> u64 {
     if tid.chars().count() != 24 {
         return 0;
     }
+    // 11-29 live: one query per token scanned all of `players` (substr(lower(token)) has no index; ~25 ms idle, seconds under load) and
+    // Social::online_map asks this for every online player inside DBLOCK: 118 threads sat in this scan. Now one scan builds the whole
+    // token id -> steam id map, at most every TID_SID_TTL s, by one thread; the others use the map they have (or wait for the first one).
     let now = clock::now();
-    if let Some(h) = TID_SID_CACHE.lock().get(&tid) {
-        if now - h.0 < TID_SID_TTL {
-            return h.1;
+    let cur = TID_SID_MAP.lock().clone();
+    let fresh = cur.as_ref().is_some_and(|m| now - m.0 < TID_SID_TTL);
+    if !fresh {
+        // (try_lock: one refresher; the rest keep the old map, or wait for it when there is none yet)
+        let g = if cur.is_some() { TID_SID_LOAD.try_lock() } else { Some(TID_SID_LOAD.lock()) };
+        if let Some(_g) = g {
+            let again = TID_SID_MAP.lock().as_ref().is_some_and(|m| clock::now() - m.0 < TID_SID_TTL);
+            if !again {
+                let rows = db::db_read(|c| {
+                    let mut s = c.prepare("SELECT token, steamid FROM players WHERE steamid>0")?;
+                    let v = s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+                    Ok(v)
+                });
+                if let Ok(rows) = rows {
+                    let mut m: HashMap<String, u64> = HashMap::with_capacity(rows.len());
+                    for (t, sid) in rows {
+                        // (the SQL substr(lower(token),41,24): characters 41-64, 1-based)
+                        let k: String = t.to_lowercase().chars().skip(40).take(24).collect();
+                        if k.chars().count() != 24 {
+                            continue;
+                        }
+                        let e = m.entry(k).or_insert(sid as u64);
+                        if *e != sid as u64 {
+                            *e = 0; // two steam ids for one token id: unknown, like the LIMIT 2 check
+                        }
+                    }
+                    *TID_SID_MAP.lock() = Some(std::sync::Arc::new((clock::now(), m)));
+                }
+            }
         }
     }
-    let rows = db::db_read(|c| {
-        let mut s = c.prepare("SELECT DISTINCT steamid FROM players WHERE substr(lower(token),41,24)=? AND steamid>0 LIMIT 2")?;
-        let v = s.query_map([&tid], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
-        Ok(v)
-    });
-    let Ok(rows) = rows else { return 0 };
-    let sid = if rows.len() == 1 { rows[0] as u64 } else { 0 };
-    let mut c = TID_SID_CACHE.lock();
-    if c.len() > 5000 {
-        c.clear();
-    }
-    c.insert(tid, (now, sid));
-    sid
+    let m = TID_SID_MAP.lock().clone();
+    m.and_then(|m| m.1.get(&tid).copied()).unwrap_or(0)
 }
 
 // py: daemon.py:6602 class _SocialHost
 pub struct SocialHostImpl;
+
+// 11-29 live: a social op runs inside DBLOCK and asks MM's state per friend (mm_state / mm_prestart / alive_tokens). While try_form holds
+// MM.lock and waits for the database, every such call waited its full 50 ms: one op with a long friend list held DBLOCK for 84-536 s, every
+// request behind DBLOCK piled up and new connections failed (TCP-THREAD-ERR os error 11). Now one op waits at most once: after the first
+// miss, the rest of the op only tries the lock without waiting. with_db / with_db_ro reset the flag.
+thread_local! { static SOC_MM_MISS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+fn soc_mm() -> Option<MmGuard<'static>> {
+    if SOC_MM_MISS.with(|m| m.get()) {
+        return MM.lock.try_lock_for(std::time::Duration::ZERO);
+    }
+    let g = MM.lock.try_lock_for(std::time::Duration::from_millis(50));
+    if g.is_none() {
+        SOC_MM_MISS.with(|m| m.set(true));
+    }
+    g
+}
 
 impl SocialHost for SocialHostImpl {
     fn now(&self) -> f64 {
@@ -1142,6 +1177,7 @@ impl SocialHost for SocialHostImpl {
         crate::log::line(&v);
     }
     fn with_db(&self, f: &mut dyn FnMut(&rusqlite::Connection) -> rusqlite::Result<()>) -> rusqlite::Result<()> {
+        SOC_MM_MISS.with(|m| m.set(false));
         // 11-27: through DBLOCK and its write connection, no connection of its own. The social ops (~25 a second live: launcher + in-game
         // friends polls) each held the SQLite write lock (BEGIN IMMEDIATE) on a separate connection; DBLOCK writers then failed their
         // read-to-write upgrade at once ("database is locked") or waited in SQLite's busy poll while holding DBLOCK, and every request behind
@@ -1172,6 +1208,7 @@ impl SocialHost for SocialHostImpl {
         }
     }
     fn with_db_ro(&self, f: &mut dyn FnMut(&rusqlite::Connection) -> rusqlite::Result<()>) -> rusqlite::Result<()> {
+        SOC_MM_MISS.with(|m| m.set(false));
         // 11-29: pooled read-only connection, no DBLOCK (db_read falls back to the locked path on any sqlite error)
         let cell = std::cell::RefCell::new(f);
         db::db_read(|c| (cell.borrow_mut())(c)).map_err(|e| match e {
@@ -1199,7 +1236,7 @@ impl SocialHost for SocialHostImpl {
     fn alive_tokens(&self) -> HashSet<String> {
         let mut alive: HashSet<String> = PRES_TOKENS().into_iter().collect();
         // (the Python reads MM's dicts without the lock: this runs inside a database transaction while try_form holds MM.lock and waits for the database)
-        if let Some(g) = MM.lock.try_lock_for(std::time::Duration::from_millis(50)) {
+        if let Some(g) = soc_mm() {
             alive.extend(g.queue.keys().cloned());
             for pl in g.matches.values() {
                 alive.extend(pl.iter().cloned());
@@ -1208,13 +1245,13 @@ impl SocialHost for SocialHostImpl {
         alive
     }
     fn mm_prestart(&self, token: &str) -> bool {
-        let Some(g) = MM.lock.try_lock_for(std::time::Duration::from_millis(50)) else { return false };
+        let Some(g) = soc_mm() else { return false };
         g.matches.iter().any(|(mid, pl)| {
             pl.iter().any(|x| x == token) && !g.departed.get(mid).is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) && !g.started.contains(mid)
         })
     }
     fn mm_state(&self, token: &str) -> Option<&'static str> {
-        let g = MM.lock.try_lock_for(std::time::Duration::from_millis(50))?;
+        let g = soc_mm()?;
         for (mid, pl) in &g.matches {
             if pl.iter().any(|x| x == token) && !g.departed.get(mid).is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) {
                 return Some("match");
