@@ -1253,7 +1253,20 @@ pub fn live_snapshot() -> Value {
         let queued = queue.contains_key(t);
         let ver = CLIENT_VERSIONS.lock().get(t).cloned().unwrap_or_default();
         let linux = LINUX_CLIENTS.lock().contains(t);
+        // 11-29 admin ping: the player's RTT (its own op 0xC4 report, fresh only) to every match server region; "ping" = the region of its
+        // dedicated match when it is in one, else its best region
+        let rtts: Vec<(String, i64)> = DED.regions.iter().filter_map(|r| DED.rtt(t, r).map(|ms| (r.name.clone(), ms))).collect();
+        let in_region = mid.and_then(|m| matches.get(m)).and_then(|pl| DED.region_of(match_sid(pl))).map(|r| r.name.clone());
+        let (ping, ping_region) = match in_region.as_ref().and_then(|n| rtts.iter().find(|(rn, _)| rn == n)) {
+            Some((n, ms)) => (Some(*ms), Some(n.clone())),
+            None => match rtts.iter().min_by_key(|(_, ms)| *ms) {
+                Some((n, ms)) => (Some(*ms), Some(n.clone())),
+                None => (None, None),
+            },
+        };
+        let pings: Map<String, Value> = rtts.iter().map(|(n, ms)| (n.clone(), json!(ms))).collect();
         out_p.push(json!({
+            "ping": ping, "ping_region": ping_region, "ping_in_match": in_region.is_some(), "pings": pings,
             "name": nm(t), "pid": pid(t), "steamid": BRIDGES.steamid(t),
             "state": if mid.is_some() { "match" } else if queued { "queue" } else { "menu" },
             "match": mid, "idle_s": jf(py::round_n(now - last, 1)),
