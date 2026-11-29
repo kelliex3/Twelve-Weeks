@@ -1190,6 +1190,12 @@ impl SocialHost for SocialHostImpl {
         }
         alive
     }
+    fn mm_prestart(&self, token: &str) -> bool {
+        let Some(g) = MM.lock.try_lock_for(std::time::Duration::from_millis(50)) else { return false };
+        g.matches.iter().any(|(mid, pl)| {
+            pl.iter().any(|x| x == token) && !g.departed.get(mid).is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) && !g.started.contains(mid)
+        })
+    }
     fn mm_state(&self, token: &str) -> Option<&'static str> {
         let g = MM.lock.try_lock_for(std::time::Duration::from_millis(50))?;
         for (mid, pl) in &g.matches {

@@ -37,6 +37,8 @@ cfg_on!(JIP_HOST_CAP = "T2R_JIP_HOST_CAP"; WAVE_RESPAWN = "T2R_WAVE_RESPAWN"; RE
 pub static JIP: LazyLock<bool> = LazyLock::new(|| crate::env_is1("T2R_JIP", true));
 pub static ENGINE_SLOTS: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_ENGINE_SLOTS", 8i64));
 pub static MATCH_SIZE: LazyLock<i64> = LazyLock::new(|| std::cmp::min(crate::env_parse("T2R_MATCH_SIZE", 8i64), *ENGINE_SLOTS));
+/// 11-29: seconds a PART I MAPS = ALWAYS searcher waits alone (fewer than 2 Part I owners searching) before he is matched with everybody (0 = never).
+pub static P1_ALWAYS_RELAX_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_P1_ALWAYS_RELAX_S", 120.0));
 pub static MIN_PLAYERS: LazyLock<i64> = LazyLock::new(|| crate::env_parse("T2R_MIN_PLAYERS", std::cmp::min(2, *MATCH_SIZE)));
 /// Full 4 v 4 matches first. A search (or a post-match lobby) does not step its wanted size below this until its
 /// oldest player waited the max wait (fast rule T2R_FAST_MAX_WAIT, else T2R_MAX_WAIT) or nobody else is online; then

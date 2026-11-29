@@ -316,6 +316,58 @@ pub fn jip_unreach_note(token: &str, mid: &str, now: f64) {
     u.retain(|_, v| !(now - v.0 > *JIP_UNREACH_S));
 }
 
+/// 11-29 (R-EHME e4309134, R-7YQT, R-YHZ5, R-LAXE): a host nobody can reach (Steam P2P path) kept a match alive for 15 minutes and the join in
+/// progress fed it 50 players in a row, 47 of them gone 30 s after their start ("could not reach the host"). JIP_UNREACH is per leaver, so the
+/// next joiner went in. When this many players (main roster and joiners) could not reach the SAME host of a match within JIP_UNREACH_S, and they
+/// outnumber the players still in it, nobody is sent there any more. 0 = off (T2R_JIP_BADHOST_N=0).
+pub static JIP_BADHOST_N: LazyLock<usize> = LazyLock::new(|| crate::env_parse("T2R_JIP_BADHOST_N", 3usize));
+
+/// How many players could not reach `host` of `mid` lately (JIP_UNREACH entries of that host).
+pub fn jip_unreach_count(mid: &str, host: &str, now: f64) -> usize {
+    JIP_UNREACH.lock().iter().filter(|(k, v)| k.1 == mid && now - v.0 < *JIP_UNREACH_S && v.1.as_deref().is_none_or(|h| h == host)).count()
+}
+
+/// Some(n) = the match is a dead host: n players could not reach it and only `stayers` other players are in it.
+pub fn jip_badhost(mid: &str, host: &str, stayers: usize, now: f64) -> Option<usize> {
+    if *JIP_BADHOST_N == 0 || *JIP_UNREACH_S <= 0.0 {
+        return None;
+    }
+    let n = jip_unreach_count(mid, host, now);
+    (n >= *JIP_BADHOST_N && n > stayers).then_some(n)
+}
+
+/// 11-29 (R-CD9D, R-EHME: "loaded into a match alone, it ended, it counts as a loss"): the leaderboard counts a played match at GAME-START
+/// (add_matches) and a loss is matches - wins, so a player whose match never worked (left within CLAN_START_GRACE_S, the excused "could not
+/// reach the host / bad start") got a loss. Remember who was counted per match and take that match back on the excused bad-start leave.
+/// T2R_REFUND_BADSTART=0 turns it off.
+pub static REFUND_BADSTART: LazyLock<bool> = LazyLock::new(|| crate::env_str("T2R_REFUND_BADSTART", "1") != "0");
+static COUNTED_MATCH: LazyLock<Mutex<HashSet<(String, String)>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+/// add_matches + the memory of who was counted for which match
+pub fn count_match(tokens: &[String], mid: &str) -> db::DbResult<()> {
+    add_matches(tokens)?;
+    let mut c = COUNTED_MATCH.lock();
+    if c.len() > 8192 {
+        c.clear();
+    }
+    for t in tokens {
+        c.insert((t.clone(), mid.to_string()));
+    }
+    Ok(())
+}
+
+/// Takes the counted match of `token` back (once). True when a match was taken back.
+pub fn refund_match(token: &str, mid: &str) -> bool {
+    if !*REFUND_BADSTART || !COUNTED_MATCH.lock().remove(&(token.to_string(), mid.to_string())) {
+        return false;
+    }
+    db::with_write(|c| {
+        c.execute("UPDATE players SET matches=MAX(matches-1,0) WHERE token=?", rusqlite::params![token])?;
+        Ok(())
+    })
+    .is_ok()
+}
+
 // py: daemon.py:4072 public_map_pool
 /// The pool as the launcher's map ids (MAPS image names) for /status.json map_pool: the launcher MAPS tab lists only these.
 pub fn public_map_pool() -> Vec<String> {

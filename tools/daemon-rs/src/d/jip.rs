@@ -161,6 +161,13 @@ impl MMState {
                     continue;
                 }
             }
+            if !back {
+                let stayers = active.iter().filter(|t| **t != host).count();
+                if let Some(n) = jip_badhost(&mid, &host, stayers, now) {
+                    why_not.push(format!("{}: {} players could not reach its host {} lately and only {} others are in it (a dead host, nobody is sent there)", mid, n, tag(&host), stayers));
+                    continue;
+                }
+            }
             let joining: HashSet<String> = self.joining.keys().cloned().collect();
             let lim = if *MM_PING_GATE { ping_match_ms() } else { *PING_KICK_MS };
             if !back || PING_KICKED.lock().contains(&(token.to_string(), mid.clone())) {

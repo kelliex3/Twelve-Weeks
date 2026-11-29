@@ -636,6 +636,9 @@ pub fn clan_leave_excuse(token: &str, mid: &str, why: &str, at: Option<f64>) -> 
     if let Some(st) = st_t.filter(|s| *s != 0.0) {
         if !restored_t_has(mid) && now - st < *CLAN_START_GRACE_S {
             // (a restored match has no true start time)
+            if *JIP_BADHOST_N > 0 && *JIP_UNREACH_S > 0.0 && match_host_token(mid).as_deref() != Some(token) {
+                jip_unreach_note(token, mid, now); // (11-29: the main roster's bad starts count towards a dead host too)
+            }
             return Some(format!("left {} s after the match start (< {} s: could not reach the host / bad start)", py::fixed(now - st, 0), py::fixed(*CLAN_START_GRACE_S, 0)));
         }
     }
@@ -708,6 +711,9 @@ pub fn leave_running_match(token: &str, why: &str) -> bool {
                 CLAN_EXCUSED.lock().insert(key.clone());
                 CLAN_EXCUSE_WHY.lock().insert(key, wx.clone());
                 dlog!("CLAN excuse", tag(token), "mid", pre_mid, format!("leaves ({}): {}", why, wx), "- no left-early penalty");
+                if wx.contains("could not reach the host / bad start") && !PRIV.is_private_mid(pre_mid) && refund_match(token, pre_mid) {
+                    dlog!("MATCH-REFUND", tag(token), "mid", pre_mid, "left within the bad-start window: the match is not counted (no loss on the leaderboard)");
+                }
             }
             None => {
                 CLAN_EXCUSED.lock().remove(&key);

@@ -90,6 +90,7 @@ pub fn in_match_in(matches: &IndexMap<String, Vec<String>>, departed: &HashMap<S
 }
 
 /// one throttled log line: true when `last` is at least `every` s old (and sets it)
+static P1_RELAX_LOGGED: LazyLock<Mutex<f64>> = LazyLock::new(|| Mutex::new(0.0));
 fn throttle(last: &mut f64, now: f64, every: f64) -> bool {
     if now - *last >= every {
         *last = now;
@@ -769,7 +770,23 @@ impl MMState {
         ready = r;
         let mut grp_p1 = false;
         if p1_pref_on() && !ready.is_empty() {
-            let (r, g) = map_packs::group_p1(&ready, &|t| p1_always(t, PARTIES.leader(t).as_deref()), &|t| p1_owner(t, PARTIES.leader(t).as_deref()));
+            // 11-29 (R-ZKDM, R-J8HF: searching 10 min, "can't find a match"): a PART I MAPS = ALWAYS searcher only meets owners of the Part I maps. With
+            // fewer than 2 of them searching, the ALWAYS group can never form, group_p1 serves the other group first and he waits for ever. After
+            // P1_ALWAYS_RELAX_S alone he is searched like everybody else (the match then has the maps all its players own). 0 = off.
+            let mut relaxed: HashSet<String> = HashSet::new();
+            if *P1_ALWAYS_RELAX_S > 0.0 && ready.iter().filter(|t| p1_owner(t, PARTIES.leader(t).as_deref())).count() < 2 {
+                for t in &ready {
+                    if p1_always(t, PARTIES.leader(t).as_deref()) && now - self.queue.get(t).copied().unwrap_or(now) >= *P1_ALWAYS_RELAX_S {
+                        relaxed.insert(t.clone());
+                    }
+                }
+                if !relaxed.is_empty() && throttle(&mut P1_RELAX_LOGGED.lock(), now, 20.0) {
+                    let mut v: Vec<String> = relaxed.iter().cloned().collect();
+                    v.sort();
+                    dlog!("P1-RELAX", tags(&v), format!("searched {} s with no other Part I owner searching: matched with the other searchers", py::fixed(*P1_ALWAYS_RELAX_S, 0)));
+                }
+            }
+            let (r, g) = map_packs::group_p1(&ready, &|t| p1_always(t, PARTIES.leader(t).as_deref()) && !relaxed.contains(t), &|t| p1_owner(t, PARTIES.leader(t).as_deref()));
             ready = r;
             grp_p1 = g;
         }
