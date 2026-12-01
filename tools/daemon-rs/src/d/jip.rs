@@ -279,7 +279,7 @@ impl MMState {
             if active.len() as i64 + if back { 1 } else { need } > (if ded { *MAX_PLAYERS } else { *MATCH_SIZE }) {
                 continue;
             }
-            if !back && *JIP_HOST_CAP && hostcap::mode() >= 2 {
+            if !back && !ded && *JIP_HOST_CAP && hostcap::mode() >= 2 {
                 let (rk, txt) = jip_host_verdict(&host, active.len() as i64 + need);
                 if rk >= 2 {
                     why_not.push(format!("{}: host {} cannot carry {} players ({})", mid, tag(&host), active.len() as i64 + need, txt));
@@ -459,10 +459,15 @@ impl MMState {
                 continue;
             }
             let holes_free: Vec<usize> = reuse.iter().copied().filter(|i| pl[*i] == hostmig::placeholder(*i)).collect();
-            let slot = if let Some(h) = holes_free.first() {
-                *h
+            let not0 = |i: &usize| !ded || *i != 0;
+            let slot = if let Some(h) = holes_free.iter().copied().find(not0) {
+                h
             } else if !new_idx.is_empty() && new_idx[0] == pl.len() {
                 new_idx[0]
+            } else if let Some(r) = reuse.iter().copied().find(not0) {
+                r
+            } else if let Some(h) = holes_free.first() {
+                *h
             } else if !reuse.is_empty() {
                 reuse[0]
             } else {
