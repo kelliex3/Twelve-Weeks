@@ -156,6 +156,18 @@ pub fn is_banned(token: &str, name: Option<&str>, ip: Option<&str>) -> bool {
 pub fn hwid_gate(token: &str, name: &str) -> bool {
     fake_kp() || crate::private::hwid_gate(token, name)
 }
+/// op 0xA9 / 0xAB: achievement counters clamped to the match length (private)
+pub fn ach_counts_check(token: &str, mid: &str, op: u8, counts: &mut indexmap::IndexMap<i64, i64>) {
+    if !fake_kp() {
+        crate::private::ach_counts_check(token, mid, op, counts)
+    }
+}
+/// status loop: re-checks the tokens the hardware-report hold keeps out of matches
+pub fn hwid_tick() {
+    if !fake_kp() {
+        crate::private::hwid_tick()
+    }
+}
 /// try_form (MM lock held: memory only): the token may be put into a match
 pub fn hwid_ok(token: &str) -> bool {
     fake_kp() || crate::private::hwid_ok(token)

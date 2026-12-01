@@ -113,6 +113,9 @@ pub fn hwid_gate(_token: &str, _name: &str) -> bool {
 pub fn hwid_ok(_token: &str) -> bool {
     true
 }
+pub fn hwid_tick() {}
+/// achievement counter caps (private build only)
+pub fn ach_counts_check(_token: &str, _mid: &str, _op: u8, _counts: &mut indexmap::IndexMap<i64, i64>) {}
 /// `t2r-daemon selftest kp` (private build only)
 pub fn selftest(_input: &mut dyn BufRead, _out: &mut dyn Write) -> i32 {
     eprintln!("selftest kp: private build only");
