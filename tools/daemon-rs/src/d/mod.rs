@@ -43,6 +43,7 @@ pub use restore::*;
 pub mod batch;
 pub use batch::*;
 pub mod texts;
+pub mod texts_x;
 pub mod sess;
 pub use sess::*;
 pub mod maps;
