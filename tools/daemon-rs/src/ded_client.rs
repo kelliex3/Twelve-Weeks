@@ -771,7 +771,7 @@ impl Dedicated {
     pub fn event(&self, region: &Arc<Region>, ev: &Value) {
         let kind = ev.get("ev").and_then(|v| v.as_str()).unwrap_or("");
         let sid = ev.get("sid").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| i64::from_str_radix(s, 16).ok()))).unwrap_or(0) as u32; // (a number, or 8 hex digits)
-        if kind == "result" || kind == "closed" {
+        if kind == "result" || kind == "closed" || kind == "ac" {
             let cur = self.st.lock().gen.get(&sid).copied();
             if let (Some(cur), Some(g)) = (cur, ev.get("gen").and_then(|v| v.as_i64())) {
                 if g as u32 != cur {
