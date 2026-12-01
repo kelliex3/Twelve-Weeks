@@ -118,6 +118,10 @@ pub fn hwid_tick() {}
 pub fn steam_ticket(_token: &str, _claimed: u64, _ticket: &[u8], _ip: &str) -> bool {
     true
 }
+/// op 0xA4: the game's ownership ticket (private build: checked with Steam) -> the 0xA5 reply
+pub fn steam_own_op(_pl: &[u8], _ip: &str) -> Vec<u8> {
+    msg(0xA5, b"ok=0")
+}
 /// unlock restore: the Steam id an account restores by (private build: a verified one only)
 pub fn steam_restore_id(_c: &rusqlite::Connection, _token: &str, sid: i64) -> i64 {
     sid
