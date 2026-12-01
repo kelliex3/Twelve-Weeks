@@ -627,10 +627,10 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         return Ok(());
     }
 
-    // --- (12-01) game ownership ticket from t2r-ext (op 0xA4 -> 0xA5; private: checked with Steam off the event loop) ---
-    if has(0xA4) {
+    // --- (12-01) game ownership ticket from t2r-ext (op 0xB8 -> 0xB9; private: checked with Steam off the event loop) ---
+    if has(0xB8) {
         for (op, pl) in batch.iter() {
-            if *op == 0xA4 {
+            if *op == 0xB8 {
                 conn.sendall(&crate::private::steam_own_op(pl, &ip))?;
             }
         }
