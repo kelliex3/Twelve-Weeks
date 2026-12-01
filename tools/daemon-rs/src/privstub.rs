@@ -114,6 +114,9 @@ pub fn hwid_ok(_token: &str) -> bool {
     true
 }
 pub fn hwid_tick() {}
+/// a finding of the match server about one player of a dedicated match (private build only)
+#[allow(clippy::too_many_arguments)]
+pub fn matchd_finding(_token: &str, _mid: &str, _sid: &str, _slot: i64, _kind: &str, _n: i64, _v1: f64, _v2: f64, _w: &str, _act: &str, _detail: &str) {}
 /// achievement counter caps (private build only)
 pub fn ach_counts_check(_token: &str, _mid: &str, _op: u8, _counts: &mut indexmap::IndexMap<i64, i64>) {}
 /// `t2r-daemon selftest kp` (private build only)

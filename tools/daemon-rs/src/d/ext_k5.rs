@@ -162,6 +162,13 @@ pub fn ach_counts_check(token: &str, mid: &str, op: u8, counts: &mut indexmap::I
         crate::private::ach_counts_check(token, mid, op, counts)
     }
 }
+/// a finding of the match server about one player of a dedicated match
+#[allow(clippy::too_many_arguments)]
+pub fn matchd_finding(token: &str, mid: &str, sid: &str, slot: i64, kind: &str, n: i64, v1: f64, v2: f64, w: &str, act: &str, detail: &str) {
+    if !fake_kp() {
+        crate::private::matchd_finding(token, mid, sid, slot, kind, n, v1, v2, w, act, detail)
+    }
+}
 /// status loop: re-checks the tokens the hardware-report hold keeps out of matches
 pub fn hwid_tick() {
     if !fake_kp() {
