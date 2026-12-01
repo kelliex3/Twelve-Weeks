@@ -869,6 +869,14 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
                 dlog!("BRIDGE", pa(addr), "refused: too many new identities from this address");
                 return Ok(());
             }
+            // (12-01) optional after the port: [u16 ticket len][Steam Web API ticket]; private: checked with Steam off the event loop
+            let tk: &[u8] = match pl.get(75 + nl..77 + nl) {
+                Some(l) => pl.get(77 + nl..77 + nl + u16::from_le_bytes([l[0], l[1]]) as usize).unwrap_or(&[]),
+                None => &[],
+            };
+            if !crate::private::steam_ticket(&t, steamid, tk, &ip) {
+                return Ok(()); // (a Steam id claim its own Steam ticket disproved)
+            }
             st.token = Some(t.clone());
             st.name = name.clone();
             st.is_bridge = true;

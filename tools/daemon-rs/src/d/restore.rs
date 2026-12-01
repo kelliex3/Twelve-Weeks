@@ -38,6 +38,7 @@ fn has_table(c: &Connection, t: &str) -> rusqlite::Result<bool> {
 /// (account key, steam id, the account's tokens, achievement keys to read)
 fn account(c: &Connection, token: &str) -> rusqlite::Result<Option<(String, i64, Vec<String>, Vec<String>)>> {
     let sid: i64 = c.query_row("SELECT steamid FROM players WHERE token=?", [token], |r| r.get::<_, Option<i64>>(0)).optional()?.flatten().unwrap_or(0);
+    let sid = crate::private::steam_restore_id(c, token, sid); // (private: a Steam id restores only once Steam verified it)
     let iid = crate::clan::clan::token_id(token);
     let mut toks: Vec<String> = if sid != 0 {
         col_s(c, "SELECT token FROM players WHERE steamid=?", [sid])?
