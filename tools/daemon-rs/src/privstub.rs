@@ -73,6 +73,10 @@ pub fn ac_tick() {}
 pub fn hwid_op(_pl: &[u8], _ip: Option<&str>) -> Vec<u8> {
     msg(0xB3, b"ok=0")
 }
+/// the TPM endorsement key attestation (ops 0xA4 / 0xA6): the reply (0xA5 kind 2 = result, 7 = off)
+pub fn tpm_op(_op: u8, _pl: &[u8], _ip: Option<&str>) -> Vec<u8> {
+    msg(0xA5, &[2, 7, b'o', b'f', b'f'])
+}
 /// acscan.py is not in the public build (Python: `acscan is None`: op 0xC2 falls through)
 pub const ACSCAN: bool = false;
 /// the anti-cheat scan report (op 0xC2): the reply

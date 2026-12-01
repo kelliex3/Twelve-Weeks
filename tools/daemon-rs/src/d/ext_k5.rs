@@ -250,6 +250,16 @@ pub fn attest_op(pl: &[u8], addr: &Addr) -> Vec<u8> {
     }
     crate::private::attest_op(pl, addr)
 }
+/// `tpm_op(op, pl, ip)`: the TPM endorsement key attestation reply (ops 0xA4 / 0xA6 -> 0xA5; private)
+pub fn tpm_op(op: u8, pl: &[u8], ip: Option<&str>) -> Vec<u8> {
+    if fake_kp() {
+        let mut v = b"TP".to_vec();
+        v.push(op);
+        v.extend_from_slice(ip.unwrap_or("").as_bytes());
+        return v;
+    }
+    crate::private::tpm_op(op, pl, ip)
+}
 /// the four anti-cheat ops (0xCC / 0xCE / 0xD4 / 0xD6): the reply, None = nothing
 pub fn ac_op(op: u8, pl: &[u8]) -> Option<Vec<u8>> {
     if fake_kp() {
