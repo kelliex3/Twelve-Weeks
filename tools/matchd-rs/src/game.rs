@@ -544,7 +544,7 @@ impl Match {
                     self.send(s, data.to_vec());
                 }
             }
-            W::GOODBYE => self.drop_peer(slot, "goodbye"),
+            W::GOODBYE => self.drop_peer(slot, "goodbye", now),
             _ => {}
         }
     }
@@ -630,9 +630,9 @@ impl Match {
         }
     }
 
-    fn drop_peer(&mut self, slot: u8, why: &str) {
+    fn drop_peer(&mut self, slot: u8, why: &str, now: f64) {
         if self.peers.remove(&slot).is_some() {
-            self.guard.on_leave(slot);
+            self.guard.on_leave(slot, now);
             self.thin.forget(slot);
             self.log.line(&format!("slot {} dropped ({}), {} connected", slot, why, self.peers.len()));
             self.broadcast_roster();
@@ -683,6 +683,7 @@ impl Match {
         let (pos, hp) = (sp.pos, sp.hp);
         let frame = sp.view.map(|v| {
             self.thin.note(slot, seq, pos, v.cam, v.aiming);
+            self.guard.on_view(slot, team_of(&self.roster, slot), seq, pos, v.cam, v.aiming, now);
             crate::thin::Frame { anim_key: v.anim_key, slow_full: v.slow_full, shots: v.shots, flags: v.flags }
         });
         let cap = self.state_hz > 0.0 && self.fmt == W::Fmt::Full;
@@ -1226,7 +1227,7 @@ impl Match {
         }
         let silent: Vec<u8> = self.peers.iter().filter(|(_, p)| now - p.last_recv > PEER_TIMEOUT_S).map(|(s, _)| *s).collect();
         for s in silent {
-            self.drop_peer(s, &format!("silent {:.0} s", PEER_TIMEOUT_S));
+            self.drop_peer(s, &format!("silent {:.0} s", PEER_TIMEOUT_S), now);
         }
         for st in self.ss.iter_mut() {
             st.grace = (st.grace - dt).max(0.0);

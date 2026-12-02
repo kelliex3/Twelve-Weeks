@@ -31,7 +31,9 @@ impl Guard {
     pub fn on_spawn(&mut self, _slot: u8, _now: f64) {}
     pub fn on_death(&mut self, _slot: u8, _now: f64) {}
     pub fn on_downed(&mut self, _slot: u8, _downed: bool, _now: f64) {}
-    pub fn on_leave(&mut self, _slot: u8) {}
+    pub fn on_leave(&mut self, _slot: u8, _now: f64) {}
+    #[allow(clippy::too_many_arguments)]
+    pub fn on_view(&mut self, _slot: u8, _team: u8, _seq: u32, _pos: [f64; 3], _cam: Option<([f64; 3], [f64; 4])>, _aiming: bool, _now: f64) {}
     pub fn on_event(&mut self, _slot: u8, _etype: u8, _target: u8, _data: &[u8], _now: f64) -> Verdict {
         Verdict::Pass
     }
