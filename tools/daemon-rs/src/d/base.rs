@@ -836,6 +836,8 @@ pub struct Bans {
     pub reason: HashMap<String, String>,
 }
 pub static BANS: LazyLock<Mutex<Bans>> = LazyLock::new(|| Mutex::new(Bans::default()));
+/// true in `t2r-daemon serve` (the live server), false in the selftests: gates that need real clients (the hardware-report hold)
+pub static SERVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// +1 on every (re)load of bans.txt: the ban sweep (admin::ban_sweep_tick) kicks the online players the new list covers
 pub static BANS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 

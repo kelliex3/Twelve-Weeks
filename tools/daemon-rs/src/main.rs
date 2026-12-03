@@ -175,6 +175,7 @@ fn run_replay_udp() -> i32 {
 
 fn run_serve() -> i32 {
     let _ = d::started_at();
+    d::SERVING.store(true, std::sync::atomic::Ordering::Relaxed);
     log::init(log_config("daemon.log"));
     d::serve()
 }

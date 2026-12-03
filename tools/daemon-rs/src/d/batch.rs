@@ -1045,6 +1045,7 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         }
         SESSIONS.register(rt, conn.clone()); // hold conn for match-start push
         PRES.touch(rt, &name_or(rt, &st.name));
+        hwid_gate(rt, &st.name); // (private: no hardware report yet = queued as usual but not put into a match until it comes)
         if MM.in_match(rt) && (loaded_has(rt) || MM.match_age(rt) > 120.0) {
             // (or: launched > 2 min ago and never loaded = crashed / killed while loading) searching again although its match already started
             dlog!("MATCHMAKE", pa(addr), "stale match (already started) dropped for", tag(rt));

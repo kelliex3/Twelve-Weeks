@@ -1,4 +1,4 @@
-//! dedicated.py: the daemon's client of the dedicated match servers (matchd): region links, region pick, capability + ping reports, the per-match
+//! dedicated.py: the daemon's client of the dedicated match serlet sid = ev.get("sid").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| i64::from_str_radix(s, 16).ok()))).unwrap_or(0) as u32;ers (matchd): region links, region pick, capability + ping reports, the per-match
 //! flag, the control commands. No daemon state in here (the daemon's side is d/dedicated.rs), so the verify/ded_test crate builds it on its own.
 //! Python names kept; `// py:` lines give the file and name of the Python (srv202-1126: dedicated.py, daemon.py).
 //!
@@ -777,8 +777,8 @@ impl Dedicated {
     /// py: dedicated.py:467 _event: an event line of a region's matchd
     pub fn event(&self, region: &Arc<Region>, ev: &Value) {
         let kind = ev.get("ev").and_then(|v| v.as_str()).unwrap_or("");
-        let sid = ev.get("sid").and_then(|v| v.as_i64()).unwrap_or(0) as u32;
-        if kind == "result" || kind == "closed" {
+        let sid = ev.get("sid").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| i64::from_str_radix(s, 16).ok()))).unwrap_or(0) as u32; // (a number, or 8 hex digits)
+        if kind == "result" || kind == "closed" || kind == "ac" {
             let cur = self.st.lock().gen.get(&sid).copied();
             if let (Some(cur), Some(g)) = (cur, ev.get("gen").and_then(|v| v.as_i64())) {
                 if g as u32 != cur {
@@ -815,6 +815,15 @@ impl Dedicated {
                 // the matchd does not know the match (restarted) or refused the slot: the next sync creates the match with the full roster
                 dlog!("DEDICATED", region.name, "refused the join of slot", ev.get("slot").map(|v| v.to_string()).unwrap_or_else(|| "None".into()), "in", format!("{:08x}", sid));
                 self.st.lock().sent.remove(&sid);
+            }
+            "ac" => {
+                // a finding of the match server about one slot (slot -> token through the match roster)
+                let slot = ev.get("slot").and_then(|v| v.as_i64()).unwrap_or(-1);
+                let num = |k: &str| ev.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let txt = |k: &str| ev.get(k).and_then(|v| v.as_str()).unwrap_or("");
+                let Some((mid, players)) = crate::d::dedicated_players(sid) else { return };
+                let Some(token) = usize::try_from(slot).ok().and_then(|i| players.get(i)) else { return };
+                crate::d::ext_k5::matchd_finding(token, &mid, &format!("{:08x}", sid), slot, txt("kind"), ev.get("n").and_then(|v| v.as_i64()).unwrap_or(1), num("v1"), num("v2"), txt("w"), txt("act"), txt("detail"));
             }
             "error" => {
                 dlog!("DEDICATED", region.name, "error:", ev.get("why").map(|v| v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string())).unwrap_or_else(|| "None".into()));

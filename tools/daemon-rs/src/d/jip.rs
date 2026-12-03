@@ -726,8 +726,8 @@ impl MatchMaker {
         let now = clock::now();
         let mut gd = self.lock.lock();
         let g = &mut *gd;
-        if g.in_match_locked(token) {
-            return None;
+        if g.in_match_locked(token) || !hwid_ok(token) {
+            return None; // (hwid_ok, private: no hardware report yet = no join either)
         }
         if !g.queue.contains_key(token) {
             if !unqueued {

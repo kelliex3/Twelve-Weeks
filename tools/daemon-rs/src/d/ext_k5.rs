@@ -152,6 +152,33 @@ pub fn is_banned(token: &str, name: Option<&str>, ip: Option<&str>) -> bool {
     }
     crate::private::is_banned(token, name, ip)
 }
+/// MATCHMAKE: true when `token` sent a hardware report (private: no report = held out of matchmaking, "HWID missing" after 60 s)
+pub fn hwid_gate(token: &str, name: &str) -> bool {
+    fake_kp() || crate::private::hwid_gate(token, name)
+}
+/// op 0xA9 / 0xAB: achievement counters clamped to the match length (private)
+pub fn ach_counts_check(token: &str, mid: &str, op: u8, counts: &mut indexmap::IndexMap<i64, i64>) {
+    if !fake_kp() {
+        crate::private::ach_counts_check(token, mid, op, counts)
+    }
+}
+/// a finding of the match server about one player of a dedicated match
+#[allow(clippy::too_many_arguments)]
+pub fn matchd_finding(token: &str, mid: &str, sid: &str, slot: i64, kind: &str, n: i64, v1: f64, v2: f64, w: &str, act: &str, detail: &str) {
+    if !fake_kp() {
+        crate::private::matchd_finding(token, mid, sid, slot, kind, n, v1, v2, w, act, detail)
+    }
+}
+/// status loop: re-checks the tokens the hardware-report hold keeps out of matches
+pub fn hwid_tick() {
+    if !fake_kp() {
+        crate::private::hwid_tick()
+    }
+}
+/// try_form (MM lock held: memory only): the token may be put into a match
+pub fn hwid_ok(token: &str) -> bool {
+    fake_kp() || crate::private::hwid_ok(token)
+}
 /// `is_banned` with the ban key that matched (for the BAN-KICK log line)
 pub fn ban_key(token: &str, name: Option<&str>, ip: Option<&str>) -> Option<String> {
     if allow_listed(token, name) == Some(false) {

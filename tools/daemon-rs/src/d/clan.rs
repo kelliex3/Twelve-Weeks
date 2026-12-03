@@ -655,6 +655,7 @@ pub fn ach_report_op(pl: &[u8]) -> Option<Vec<u8>> {
     let res = (|| -> DbR<()> {
         match mid.as_deref().filter(|m| !m.is_empty()) {
             Some(mid) if AC.as_ref().is_none_or(|a| a.rate_ok(&token)) => {
+                ach_counts_check(&token, mid, 0xA9, &mut a9);
                 let day = ACH_DAY.lock().get(&clan_tk(&token, mid)).cloned();
                 match day {
                     None => {
@@ -728,6 +729,7 @@ pub fn ach_live_op(pl: &[u8]) -> Option<Vec<u8>> {
                     l.insert(token.clone(), now);
                     ach_trim(&mut l);
                 }
+                ach_counts_check(&token, mid, 0xAB, &mut cnt);
                 let mut done = ach_done_take(&token, mid);
                 let mut got = Vec::new();
                 let r2 = db::with_write(|c| {
