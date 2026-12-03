@@ -1,4 +1,4 @@
-//! dedicated.py: the daemon's client of the dedicated match serlet sid = ev.get("sid").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| i64::from_str_radix(s, 16).ok()))).unwrap_or(0) as u32;ers (matchd): region links, region pick, capability + ping reports, the per-match
+//! dedicated.py: the daemon's client of the dedicated match servers (matchd): region links, region pick, capability + ping reports, the per-match
 //! flag, the control commands. No daemon state in here (the daemon's side is d/dedicated.rs), so the verify/ded_test crate builds it on its own.
 //! Python names kept; `// py:` lines give the file and name of the Python (srv202-1126: dedicated.py, daemon.py).
 //!
