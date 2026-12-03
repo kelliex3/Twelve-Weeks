@@ -114,6 +114,18 @@ pub fn hwid_ok(_token: &str) -> bool {
     true
 }
 pub fn hwid_tick() {}
+/// op 0xF0: the Steam Web API ticket of a helper registration (private build: checked with Steam); false = refuse the registration
+pub fn steam_ticket(_token: &str, _claimed: u64, _ticket: &[u8], _ip: &str) -> bool {
+    true
+}
+/// op 0xB8: the game's ownership ticket (private build: checked with Steam) -> the 0xB9 reply
+pub fn steam_own_op(_pl: &[u8], _ip: &str) -> Vec<u8> {
+    msg(0xB9, b"ok=0")
+}
+/// unlock restore: the Steam id an account restores by (private build: a verified one only)
+pub fn steam_restore_id(_c: &rusqlite::Connection, _token: &str, sid: i64) -> i64 {
+    sid
+}
 /// a finding of the match server about one player of a dedicated match (private build only)
 #[allow(clippy::too_many_arguments)]
 pub fn matchd_finding(_token: &str, _mid: &str, _sid: &str, _slot: i64, _kind: &str, _n: i64, _v1: f64, _v2: f64, _w: &str, _act: &str, _detail: &str) {}

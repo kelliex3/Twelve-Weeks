@@ -628,6 +628,16 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         return Ok(());
     }
 
+    // --- (12-01) game ownership ticket from t2r-ext (op 0xB8 -> 0xB9; private: checked with Steam off the event loop) ---
+    if has(0xB8) {
+        for (op, pl) in batch.iter() {
+            if *op == 0xB8 {
+                conn.sendall(&crate::private::steam_own_op(pl, &ip))?;
+            }
+        }
+        return Ok(());
+    }
+
     // --- the in-game CLAN page (to1/clan13): op 0xB6, see clan13_op ---
     if has(0xB6) {
         for (op, pl) in batch.iter() {
@@ -880,6 +890,14 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
             if !token_known(&t) && !NEW_TOKENS.allow(&ip, None) {
                 dlog!("BRIDGE", pa(addr), "refused: too many new identities from this address");
                 return Ok(());
+            }
+            // (12-01) optional after the port: [u16 ticket len][Steam Web API ticket]; private: checked with Steam off the event loop
+            let tk: &[u8] = match pl.get(75 + nl..77 + nl) {
+                Some(l) => pl.get(77 + nl..77 + nl + u16::from_le_bytes([l[0], l[1]]) as usize).unwrap_or(&[]),
+                None => &[],
+            };
+            if !crate::private::steam_ticket(&t, steamid, tk, &ip) {
+                return Ok(()); // (a Steam id claim its own Steam ticket disproved)
             }
             st.token = Some(t.clone());
             st.name = name.clone();
