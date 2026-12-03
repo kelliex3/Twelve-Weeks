@@ -16,7 +16,7 @@ path = "verify/udp_load.rs"
 default = []
 # The private modules (anti-cheat, identity, install check) live in ./private (never on GitHub).
 # Without this feature the daemon builds with neutral stubs (src/privstub.rs).
-private = []
+private = ["dep:rsa", "dep:p256", "dep:p384", "dep:p521", "dep:ecdsa", "dep:aes", "dep:cfb-mode", "dep:hmac", "dep:sha1"]
 # mimalloc as the global allocator (default: the libc malloc, counted; on glibc tuned + trimmed, see src/heap.rs).
 mimalloc = ["dep:mimalloc"]
 
@@ -30,7 +30,17 @@ t2r-clanstory = { path = "../clanstory-rs" }
 parking_lot = "0.12"
 mimalloc = { version = "0.1", default-features = false, optional = true }
 getrandom = "0.2"
-sha2 = "0.10"
+sha2 = { version = "0.10", features = ["oid"] }
+# (private: TPM EK attestation, the EK certificate chains + MakeCredential)
+rsa = { version = "0.9", default-features = false, features = ["std", "sha2"], optional = true }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "ecdh", "std"], optional = true }
+p384 = { version = "0.13", default-features = false, features = ["ecdsa", "std"], optional = true }
+p521 = { version = "0.13", default-features = false, features = ["ecdsa", "std"], optional = true }
+ecdsa = { version = "0.16", default-features = false, features = ["verifying", "std"], optional = true }
+aes = { version = "0.8", optional = true }
+cfb-mode = { version = "0.8", optional = true }
+hmac = { version = "0.12", optional = true }
+sha1 = { version = "0.10", features = ["oid"], optional = true }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case", "unicode-gencat"] }
 
 [profile.release]

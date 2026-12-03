@@ -467,6 +467,8 @@ pub const EXT_PRESENCE_OPS: [u8; 18] = [0xBC, 0xCC, 0xD6, 0xE0, 0xE2, 0xE3, 0xE4
 
 const OP_HWID: u8 = 0xB2;
 const OP_ATTEST_REQ: u8 = 0xA1;
+const OP_TPM_BEGIN: u8 = 0xA4;
+const OP_TPM_PROVE: u8 = 0xA6;
 const OP_ACSCAN_REQ: u8 = 0xC2;
 const OP_PRIV_REQ: u8 = 0xF8;
 
@@ -739,6 +741,15 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         for (op, pl) in batch.iter() {
             if *op == OP_ATTEST_REQ {
                 conn.sendall(&attest_op(pl, &addr))?;
+            }
+        }
+        return Ok(());
+    }
+    // --- TPM endorsement key attestation from t2r-ext tpmatt.c (its own short connection): ops 0xA4 / 0xA6, see tpm_op ---
+    if has(OP_TPM_BEGIN) || has(OP_TPM_PROVE) {
+        for (op, pl) in batch.iter() {
+            if *op == OP_TPM_BEGIN || *op == OP_TPM_PROVE {
+                conn.sendall(&tpm_op(*op, pl, Some(&ip)))?;
             }
         }
         return Ok(());
