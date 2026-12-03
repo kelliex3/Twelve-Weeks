@@ -1186,6 +1186,7 @@ pub fn clan_report(token: &str, parts: i64, flags: i64, counts: IndexMap<i64, i6
         dlog!("CLAN report re-sent for an already booked match", tag(token), "mid", mid, "- acknowledged, not booked again");
         return clan_state(token, 0);
     }
+    CLAN_REP_T.lock().insert(token.to_string(), (mid.clone(), clock::now()));
     let mut parts = parts.clamp(0, 100000).max(0);
     let mut counts = counts;
     if let Some(ac) = AC.as_ref() {
@@ -1243,7 +1244,8 @@ pub fn clan_report(token: &str, parts: i64, flags: i64, counts: IndexMap<i64, i6
     if CLAN_ENDED.lock().contains_key(&mid) || flags & 2 != 0 {
         clan_finalize(token)?;
     } else {
-        CLAN_DUE.lock().insert(token.to_string(), clock::now() + *CLAN_GRACE); // one scheduler thread (clan_scheduler), not a Timer thread per report
+        let due = rejoin_clan_due(token, &mid, clock::now() + *CLAN_GRACE); // (a held spot: the day waits for the player's return)
+        CLAN_DUE.lock().insert(token.to_string(), due); // one scheduler thread (clan_scheduler), not a Timer thread per report
         let start = {
             let _g = CLANLOCK.lock();
             !CLAN_SCHED.swap(true, Ordering::SeqCst)
