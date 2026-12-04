@@ -730,6 +730,7 @@ pub fn ach_live_op(pl: &[u8]) -> Option<Vec<u8>> {
                     ach_trim(&mut l);
                 }
                 ach_counts_check(&token, mid, 0xAB, &mut cnt);
+                ab_live_note(&token, mid, [1i64, 2, 3].iter().map(|k| cnt.get(k).copied().unwrap_or(0).max(0)).sum());
                 let mut done = ach_done_take(&token, mid);
                 let mut got = Vec::new();
                 let r2 = db::with_write(|c| {
