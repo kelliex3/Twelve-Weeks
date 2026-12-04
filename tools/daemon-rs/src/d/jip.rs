@@ -957,6 +957,13 @@ pub fn jip_start(token: &str, mid: &str, slot: i64, players: &[String]) -> bool 
     if HM.enabled {
         HM.add_player(mid, token, slot.max(0) as usize);
     }
+    // The list this join was booked with can be old by now (a second joiner is booked while this one waits for the clan write). The map, the P2P flag
+    // and the match server are looked up by the list: an old one misses, and map_index then picks another map for this player.
+    let now_list = MM.players_of_mid(mid).filter(|p| p.iter().any(|t| t == token));
+    if now_list.as_deref().is_some_and(|p| p != players) {
+        dlog!("jip: START-MATCH", tag(token), "uses the match's current player list (it changed since the booking)");
+    }
+    let players: &[String] = now_list.as_deref().unwrap_or(players);
     jip_push_peers(mid, players);
     LOADED.lock().remove(token);
     CD_GOT.lock().remove(token);
