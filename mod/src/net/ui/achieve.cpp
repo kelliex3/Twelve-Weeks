@@ -1066,4 +1066,36 @@ namespace net::ui::achieve {
         g.seenT = kSeenUnread;
     }
 
+    const core::Row* AchieveRow(const char* id)
+    {
+        if (!id || !id[0]) return nullptr;
+        const core::Table& t = CurrentTable();
+        if (!t.ok) return nullptr;
+        for (int i = 0; i < t.n; ++i)
+            if (std::strcmp(t.rows[i].id, id) == 0) return &t.rows[i];
+        return nullptr;
+    }
+
+#ifdef T2R_ACH_PROGRESS
+    int AchProgress(const char* id, int* prog, int* goal)
+    {
+        const core::Row* e = AchieveRow(id);
+        if (!e) return 0;
+        if (goal) *goal = e->goal;
+        if (prog) *prog = e->t ? e->goal : e->prog;   // unlocked reads goal/goal
+        return 1;
+    }
+#endif
+
+    bool AchText(const char* id, char* title, size_t titleCap, char* desc, size_t descCap)
+    {
+        const core::Row* e = AchieveRow(id);
+        if (!e) return 0;
+        if (e->hidden && !e->t) return 0;              // hidden + still locked
+        char k[96]; const char* x;
+        if (title && titleCap) { std::snprintf(k, sizeof k, "ach.%s.title", id); x = engine::locale::Translate(k); std::snprintf(title, titleCap, "%s", x && std::strcmp(x,k) ? x : e->title); }
+        if (desc && descCap)  { std::snprintf(k, sizeof k, "ach.%s.desc", id);  x = engine::locale::Translate(k); std::snprintf(desc, descCap, "%s", x && std::strcmp(x,k) ? x : e->desc); }
+        return 1;
+    }
+
 } // namespace net::ui::achieve

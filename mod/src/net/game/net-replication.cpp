@@ -68,6 +68,11 @@
 #include "net/match/nrbox.hpp"
 #include "net/match/placed-bomb.hpp"
 #include "net/match/revive2013.hpp"
+#include "net/match/skills.hpp"
+#include "net/match/hwid.hpp"
+#include "net/rpcstate.hpp"
+#include "net/match/supplybox.hpp"
+#include "net/match/stockpickup.hpp"
 #include "net/match/overtime.hpp"
 #include "net/ui/modepick.hpp"
 #include "net/ui/privlobby.hpp"
@@ -2579,6 +2584,11 @@ namespace net::replication {
             net::match::nrbox::Reset();
             net::match::placed_bomb::Reset();
             net::match::revive2013::Reset();
+            net::match::skills::Reset();
+            net::match::hwid::Reset();
+            net::rpcstate::Reset();
+            net::match::supplybox::Reset();
+            net::match::stockpickup::Reset();
             net::ui::privlobby::Reset();
             net::match::overtime::Reset();
             net::ui::modepick::Reset();

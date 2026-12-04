@@ -36,4 +36,16 @@ namespace net::ui::achieve {
     bool Active();            // the native owner currently owns the feature
     const core::Table& CurrentTable();
 
+    // **build-202 `T2R_ACH_PROGRESS`**. `Progress`: table has row; unlocked reads
+    // goal/goal; `*prog`/`*goal`. `AchText`: title + task line translated
+    // `ach.<id>.title` / `ach.<id>.desc` else English table; hidden+locked -> 0.
+    // `AchieveRow` finds a row. All no-op while the ext is loaded.
+    const core::Row* AchieveRow(const char* id);
+#ifdef T2R_ACH_PROGRESS
+    int AchProgress(const char* id, int* prog, int* goal);
+#else
+    inline int AchProgress(const char*, int*, int*) { return 0; }
+#endif
+    bool AchText(const char* id, char* title, size_t titleCap, char* desc, size_t descCap);
+
 } // namespace net::ui::achieve

@@ -112,6 +112,19 @@ namespace net::anim::paired {
     // Copy a shot schedule into the live state (the BeginGunExec* helpers call it).
     void SetShotSchedule(const uint16_t* shots, const uint8_t* aim, int nshot);
 
+    // build-202 `PS_END_ATT_OUT` = 0x41 (finrel-1123).
+    inline constexpr uint32_t kPsEndAttOut = 0x41;
+    bool HandoffYawOld();                       // `t2r-handoff-yaw-old.txt`
+    // keep shown facing on `att_end_handoff`: copy `l0` quaternion into `tgt+4`.
+    void KeepShownFacing(const float l0[8], float tgt[8]);
+    // `g_ps_pup_take_ms[s]`: stamp on `psync_pup_take`.
+    void NotePupTake(int slot);
+    uint64_t PupTakeMs(int slot);
+    // `psync_send_att_out`: two END copies `kPsEndAttOut`; `PsyncAttOut`.
+    void SendAttOut();                          // role==1; `net::session` native `MSG_PSYNC`
+    void OnAttOut(uint32_t uid, uint32_t from); // `psync_att_out` on receive `kPsEndAttOut`
+    void AttOut(double t);                      // `psync_att_out` fade seam
+
     // Next non-arrow shot index for the exec-gore owner, advancing shotI. -1 when
     // the schedule is exhausted (arrow rows are skipped, as in ext exec_gore).
     int NextShot();

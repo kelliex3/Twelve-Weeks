@@ -23,7 +23,15 @@ namespace engine::locale {
             { "en", nullptr, 0, nullptr, 0 },
             { "pl", kPolishEntries, kPolishEntryCount, kPolishProbes, kPolishProbeCount },
         };
-        constexpr int kLanguageCount = static_cast<int>(sizeof kLanguages / sizeof kLanguages[0]);
+        constexpr int kBuiltinLanguageCount = static_cast<int>(sizeof kLanguages / sizeof kLanguages[0]);
+        std::vector<Language> g_added;   // runtime-registered languages
+
+        int LangCount() { return kBuiltinLanguageCount + static_cast<int>(g_added.size()); }
+        const Language& Lang(int i)
+        {
+            return i < kBuiltinLanguageCount ? kLanguages[i]
+                : g_added[static_cast<size_t>(i - kBuiltinLanguageCount)];
+        }
 
         constexpr uint64_t kRecheckMs = 2000;   // the ext re-probed every 2 s
         constexpr int      kRing = 16;          // ring of translation buffers (ext LOC_RING)
@@ -114,7 +122,7 @@ namespace engine::locale {
             if (lang <= 0)
                 return;                        // English / no table
 
-            const Language& L = kLanguages[lang];
+            const Language& L = Lang(lang);
             g_entries = L.entries;
             size_t cap = 64;
             while (cap < static_cast<size_t>(L.count) * 2) cap <<= 1;
@@ -375,8 +383,8 @@ namespace engine::locale {
             for (; *s && *s != ' ' && *s != '\t' && *s != '\r' && *s != '\n' && n < sizeof buf - 1; n++)
                 buf[n] = static_cast<char>(Lower(*s++));
             if (!n || !std::strcmp(buf, "auto")) return -1;   // auto-detect
-            for (int i = 0; i < kLanguageCount; i++)
-                if (CodeEquals(buf, kLanguages[i].code)) return i;
+            for (int i = 0; i < LangCount(); i++)
+                if (CodeEquals(buf, Lang(i).code)) return i;
             return 0;                                          // unknown code -> English
         }
 
@@ -447,7 +455,7 @@ namespace engine::locale {
     const char* Code()
     {
         const int i = CurrentIndex();
-        return kLanguages[i].code;
+        return Lang(i).code;
     }
 
     bool IsEnglish() { return CurrentIndex() == 0; }
@@ -455,14 +463,14 @@ namespace engine::locale {
     bool IsPolish()
     {
         const int i = CurrentIndex();
-        return i > 0 && i < kLanguageCount && CodeEquals(kLanguages[i].code, "pl");
+        return i > 0 && i < LangCount() && CodeEquals(Lang(i).code, "pl");
     }
 
-    int LanguageCount() { return kLanguageCount; }
+    int LanguageCount() { return LangCount(); }
 
     const char* LanguageCode(int index)
     {
-        return (index >= 0 && index < kLanguageCount) ? kLanguages[index].code : "en";
+        return (index >= 0 && index < LangCount()) ? Lang(index).code : "en";
     }
 
     void SetOverride(const char* code)
@@ -476,6 +484,31 @@ namespace engine::locale {
     {
         g_overrideSet = false;
         g_at = 0;
+    }
+
+    bool RegisterLanguage(const Language& lang)
+    {
+        if (!lang.code || !lang.code[0]) return false;
+        if (std::strcmp(lang.code, "en") == 0) return false;   // English source
+        for (int i = 0; i < LangCount(); ++i)
+            if (CodeEquals(Lang(i).code, lang.code)) return false;
+        Language copy = lang;
+        g_added.push_back(copy);
+        g_at = 0;
+        return true;
+    }
+
+    bool RegisterLanguage(const char* code, const LocEntry* entries, int count,
+                          const LocProbe* probes, int probeCount)
+    {
+        if (!code || !code[0]) return false;
+        Language lang{};
+        lang.code = code;
+        lang.entries = entries;
+        lang.count = count;
+        lang.probes = probes;
+        lang.probeCount = probeCount;
+        return RegisterLanguage(lang);
     }
 
     void Reset()

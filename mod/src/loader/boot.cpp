@@ -9,6 +9,11 @@
 #include "net/match/nrbox.hpp"
 #include "net/match/placed-bomb.hpp"
 #include "net/match/revive2013.hpp"
+#include "net/match/skills.hpp"
+#include "net/match/hwid.hpp"
+#include "net/rpcstate.hpp"
+#include "net/match/supplybox.hpp"
+#include "net/match/stockpickup.hpp"
 #include "net/ui/privlobby.hpp"
 #include "net/match/overtime.hpp"
 #include "net/ui/modepick.hpp"
@@ -474,6 +479,11 @@ namespace boot {
 			net::match::nrbox::Tick(now);
 			net::match::placed_bomb::Tick(now);
 			net::match::revive2013::Tick(now);
+			net::match::skills::Tick();
+			net::match::hwid::Tick(now);
+			net::rpcstate::Tick(now);
+			net::match::supplybox::Tick();
+			net::match::stockpickup::Tick();
 			net::ui::privlobby::Tick(now);
 			net::match::overtime::Tick(now);
 			net::ui::modepick::Tick(now);

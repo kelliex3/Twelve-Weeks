@@ -52,6 +52,16 @@ namespace engine::locale {
     void        SetOverride(const char* code);
     void        ClearOverride();
 
+    // **Add a language**: register a generated `loc_table_<code>.hpp`. `lang`
+    // fields are copied; `entries`/`probes` must outlive the registration.
+    // `code` non-empty; duplicates rejected. Returns false on error. `t2r-lang`
+    // / `T2R_LANG` can then select it. Polish remains built-in.
+    bool        RegisterLanguage(const Language& lang);
+    // convenience: register `code` with `entries[count]`, optional probes.
+    bool        RegisterLanguage(const char* code,
+                                 const LocEntry* entries, int count,
+                                 const LocProbe* probes = nullptr, int probeCount = 0);
+
     // Re-read env/file and rebuild the lookup tables on the next call (test /
     // level-reload helper).
     void        Reset();

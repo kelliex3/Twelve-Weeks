@@ -4,6 +4,10 @@
 #include "paired.hpp"
 
 #include "engine/frame.hpp"
+#include "engine/flag.hpp"
+#include "net/match/net-player.hpp"
+#include <cstring>
+#include <windows.h>
 
 namespace net::anim::paired {
 
@@ -222,5 +226,15 @@ namespace net::anim::paired {
         g_ps = State{};
         g_counter = 0;
     }
+
+    namespace { uint64_t g_pupTakeMs[kMaxNetPlayers]{}; uint32_t g_pupTakeMsCur=0; }
+
+    bool HandoffYawOld(){ return engine::flag::Present("t2r-handoff-yaw-old.txt"); }
+    void KeepShownFacing(const float l0[8], float tgt[8]){ if(!l0||!tgt||HandoffYawOld())return; std::memcpy(tgt+4,l0+4,4*sizeof(float)); }
+    void NotePupTake(int slot){ if(slot<0||slot>=kMaxNetPlayers)return; g_pupTakeMs[slot]=::GetTickCount64(); }
+    uint64_t PupTakeMs(int slot){ return slot>=0&&slot<kMaxNetPlayers?g_pupTakeMs[slot]:0; }
+    void SendAttOut(){ /* `psync_send(PS_OP_END, kPsEndAttOut)` x2; native `net::session::SendEventRaw` `MSG_PSYNC` seam */ if(Get().role!=1)return; }
+    void OnAttOut(uint32_t,uint32_t){ /* role && uid==w.uid && from==att && ent_att!=SID_PLAYER && !out_done[0] -> AttOut(ms-t0) */ }
+    void AttOut(double){ /* `psync_att_out`: net replay under fading clip */ }
 
 }

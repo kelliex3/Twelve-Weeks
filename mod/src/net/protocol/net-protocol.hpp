@@ -361,6 +361,9 @@ enum class NetDaemonOp : uint8_t {
     kMissionPick    = 0xEF,   // [64B token][u8 mission id] -> kMetaReply (build-202 clan13 CHOOSE MISSION)
     // Achievements client half (tools/ext/achieve.c). Same ext bytes, added as
     // names only -- no existing opcode is moved during cutover.
+    // HWID report (tools/ext/hwid.c): [64B token][ver1][mask][12B per present bit] -> kHwidAck "ok=1".
+    kHwidReport     = 0xB2,
+    kHwidAck        = 0xB3,
     kAchReport      = 0xA9,   // [64B token][u32 seq][u8 n][n x (u8 label,u16 count)] -> table
     kAchTable       = 0xAA,   // [64B token] -> "ACH <unlocked> <tot>\n<rows>\n[LIVE 1]"
     kAchLive        = 0xAB,   // [64B token][u8 n][n x (u8 label,u16 count)] -> table
