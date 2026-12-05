@@ -148,11 +148,63 @@ fn restore_text(c: &Connection, toks: &[String], keys: &[String]) -> rusqlite::R
     Ok((out, k))
 }
 
-/// Op 0xAC [64B token][u8 ver=1] -> 0xAD the account's career counters (read only; cached 60 s per account; one request per token per 30 s)
+/// How much unlock progress a stored copy of the customization file holds: the numbers of its progress lines, a grant = 50.
+fn copy_score(text: &str) -> i64 {
+    let mut s = 0i64;
+    for l in text.lines() {
+        let k = l.split(' ').next().unwrap_or("");
+        if k == "grant" {
+            s += 50;
+        } else if matches!(k, "stat" | "mapwin" | "count") {
+            s += l.rsplit(' ').next().and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(0).clamp(0, 1_000_000);
+        }
+    }
+    s
+}
+
+/// The account's best stored copies (most progress first, at most COPIES_MAX, together <= COPIES_BYTES) as reply blocks
+/// "copy\t<bytes>\n<text>\n". The career counters raise only the faction played that day; a player whose file went missing got the
+/// other faction back at zero. The ext checks each copy's seal (only a file the mod sealed counts) and raises both factions to it.
+fn copies_text(c: &Connection, sid: i64, toks: &[String]) -> rusqlite::Result<(String, usize)> {
+    if !has_table(c, "cz_copy")? {
+        return Ok((String::new(), 0));
+    }
+    let rows: Vec<String> = if sid != 0 {
+        col_s(c, "SELECT text FROM cz_copy WHERE steamid=? ORDER BY at DESC", [sid])?
+    } else if !toks.is_empty() {
+        col_s(c, &format!("SELECT text FROM cz_copy WHERE steamid=0 AND token IN ({}) ORDER BY at DESC", in_list(toks.len())), rusqlite::params_from_iter(toks.iter()))?
+    } else {
+        Vec::new()
+    };
+    let mut scored: Vec<(i64, String)> = rows.into_iter().filter(|t| t.starts_with("T2RCZ1") && t.contains("\nseal ")).map(|t| (copy_score(&t), t)).collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0)); // (stable: equal scores keep the newest first)
+    let mut out = String::new();
+    let mut n = 0usize;
+    let mut seen: Vec<i64> = Vec::new();
+    for (s, t) in scored {
+        if n >= COPIES_MAX || s <= 0 || seen.contains(&s) {
+            continue; // (same score = almost always the same progress: one of them is enough)
+        }
+        let block = format!("copy\t{}\n{}\n", t.len(), t);
+        if out.len() + block.len() > COPIES_BYTES {
+            continue;
+        }
+        out.push_str(&block);
+        seen.push(s);
+        n += 1;
+    }
+    Ok((out, n))
+}
+const COPIES_MAX: usize = 3;
+const COPIES_BYTES: usize = 48 * 1024;
+
+/// Op 0xAC [64B token][u8 ver] -> 0xAD the account's career counters (read only; cached 60 s per account; one request per token per 30 s).
+/// ver 2: the reply also carries the account's best stored copies of the customization file (copies_text).
 pub fn restore_op(pl: &[u8]) -> Option<Vec<u8>> {
-    if pl.len() < 65 || pl[64] != 1 {
+    if pl.len() < 65 || (pl[64] != 1 && pl[64] != 2) {
         return None;
     }
+    let ver = pl[64];
     let token = tok64(pl).to_lowercase();
     if !is_token(&token) {
         return None;
@@ -170,12 +222,20 @@ pub fn restore_op(pl: &[u8]) -> Option<Vec<u8>> {
     }
     let r = db::db_read(|c| {
         let Some((akey, sid, toks, keys)) = account(c, &token)? else { return Ok(None) };
+        let akey = format!("{}#{}", akey, ver);
         if let Some((t, txt)) = RESTORE_CACHE.lock().get(&akey).cloned() {
             if now - t < RESTORE_CACHE_S {
                 return Ok(Some((sid, txt, 0usize, true)));
             }
         }
-        let (txt, k) = restore_text(c, &toks, &keys)?;
+        let (mut txt, k) = restore_text(c, &toks, &keys)?;
+        if ver >= 2 {
+            let (cp, nc) = copies_text(c, sid, &toks)?;
+            if nc > 0 {
+                txt.push('\n');
+                txt.push_str(&cp);
+            }
+        }
         {
             let mut m = RESTORE_CACHE.lock();
             if m.len() > 5000 {
@@ -188,8 +248,9 @@ pub fn restore_op(pl: &[u8]) -> Option<Vec<u8>> {
     let name = get_name(&token);
     match r {
         Ok(Some((sid, txt, k, cached))) => {
-            let k = if cached { txt.lines().count() } else { k };
-            dlog!("RESTORE", if name.is_empty() { tag(&token) } else { name }, sid, format!("lines={}", k), if cached { "(cached)" } else { "" });
+            let ncopy = txt.matches("\ncopy\t").count();
+            let k = if cached { txt.lines().take_while(|l| !l.starts_with("copy\t")).count() } else { k };
+            dlog!("RESTORE", if name.is_empty() { tag(&token) } else { name }, sid, format!("v={} lines={} copies={} bytes={}", ver, k, ncopy, txt.len()), if cached { "(cached)" } else { "" });
             Some(msg(OP_RESTORE_REPLY, txt.as_bytes()))
         }
         Ok(None) => {
@@ -216,6 +277,36 @@ static CZ_UP: LazyLock<Mutex<HashMap<String, Upload>>> = LazyLock::new(|| Mutex:
 /// token -> time its last upload started (1 per 4 min)
 static CZ_LAST: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
+fn cz_prune(c: &Connection, sid: i64, token: &str) -> rusqlite::Result<()> {
+    // newest 20 per account (steam id; a token without one is its own account), plus the sealed copy with the most progress: a
+    // file lost on a PC uploads 20 poorer copies within a day or two, and the good one must still be here for the restore (copies_text)
+    let rows: Vec<(i64, String)> = {
+        let q = if sid != 0 {
+            "SELECT rowid, text FROM cz_copy WHERE steamid=?1 ORDER BY at DESC"
+        } else {
+            "SELECT rowid, text FROM cz_copy WHERE steamid=0 AND token=?2 ORDER BY at DESC"
+        };
+        let mut st = c.prepare(q)?;
+        let f = |r: &rusqlite::Row<'_>| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?));
+        let v = if sid != 0 { st.query_map(params![sid], f)?.collect::<rusqlite::Result<Vec<_>>>()? } else { st.query_map(params![sid, token], f)?.collect::<rusqlite::Result<Vec<_>>>()? };
+        v
+    };
+    if rows.len() as i64 > CZCOPY_KEEP {
+        let best = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, t))| t.starts_with("T2RCZ1") && t.contains("\nseal "))
+            .max_by_key(|(i, (_, t))| (copy_score(t), std::cmp::Reverse(*i)))
+            .map(|(_, r)| r.0);
+        for (i, (id, _)) in rows.iter().enumerate() {
+            if i as i64 >= CZCOPY_KEEP && Some(*id) != best {
+                c.execute("DELETE FROM cz_copy WHERE rowid=?", [id])?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn cz_store(token: &str, text: &[u8]) -> db::DbResult<(i64, usize)> {
     let now = clock::now();
     db::with_write(|c| {
@@ -229,18 +320,7 @@ fn cz_store(token: &str, text: &[u8]) -> db::DbResult<(i64, usize)> {
         let sid = sid.unwrap_or(0);
         let txt = String::from_utf8_lossy(text).into_owned();
         c.execute("INSERT INTO cz_copy(steamid, token, at, bytes, text) VALUES(?,?,?,?,?)", params![sid, token, now, text.len() as i64, txt])?;
-        // newest 20 per account (steam id; a token without one is its own account)
-        if sid != 0 {
-            c.execute(
-                "DELETE FROM cz_copy WHERE steamid=?1 AND rowid NOT IN (SELECT rowid FROM cz_copy WHERE steamid=?1 ORDER BY at DESC LIMIT ?2)",
-                params![sid, CZCOPY_KEEP],
-            )?;
-        } else {
-            c.execute(
-                "DELETE FROM cz_copy WHERE steamid=0 AND token=?1 AND rowid NOT IN (SELECT rowid FROM cz_copy WHERE steamid=0 AND token=?1 ORDER BY at DESC LIMIT ?2)",
-                params![token, CZCOPY_KEEP],
-            )?;
-        }
+        cz_prune(c, sid, token)?;
         Ok((sid, text.len()))
     })
 }
@@ -315,4 +395,83 @@ pub fn restore_reset() {
     RESTORE_LAST.lock().clear();
     CZ_UP.lock().clear();
     CZ_LAST.lock().clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn db(rows: &[(i64, &str, f64, &str)]) -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("CREATE TABLE cz_copy(steamid INTEGER, token TEXT, at REAL, bytes INTEGER, text TEXT);").unwrap();
+        for (sid, tok, at, txt) in rows {
+            c.execute("INSERT INTO cz_copy VALUES(?,?,?,?,?)", params![sid, tok, at, txt.len() as i64, txt]).unwrap();
+        }
+        c
+    }
+
+    #[test]
+    fn score_counts_progress_and_grants() {
+        assert_eq!(copy_score("T2RCZ1\nlook wlf m 1 2 3\nstat wlf matches 40\nstat scar wins 7\nmapwin wlf resort 2\ncount wlf downs 100\nbest wlf downs 9\ngrant SKULL BEANIE\nseal ab"), 40 + 7 + 2 + 100 + 50);
+        assert_eq!(copy_score("T2RCZ1\nstat wlf matches nope\n"), 0);
+    }
+
+    #[test]
+    fn best_copies_first_unsealed_skipped_other_accounts_ignored() {
+        let low = "T2RCZ1\nstat wlf matches 10\nseal 00";
+        let high = "T2RCZ1\nstat wlf matches 99\nstat scar matches 83\nseal 11";
+        let mid = "T2RCZ1\nstat wlf matches 50\nseal 22";
+        let unsealed = "T2RCZ1\nstat wlf matches 9999\n";
+        let other = "T2RCZ1\nstat wlf matches 5000\nseal 33";
+        let c = db(&[(7, "a", 1.0, low), (7, "a", 2.0, high), (7, "b", 3.0, mid), (7, "a", 4.0, unsealed), (8, "x", 5.0, other), (7, "a", 6.0, low)]);
+        let (t, n) = copies_text(&c, 7, &[]).unwrap();
+        assert_eq!(n, 3);
+        let first = t.find(high).unwrap();
+        assert!(first < t.find(mid).unwrap() && t.find(mid).unwrap() < t.find(low).unwrap());
+        assert!(!t.contains("9999") && !t.contains("5000"));
+        assert!(t.starts_with(&format!("copy\t{}\n{}\n", high.len(), high)));
+    }
+
+    #[test]
+    fn token_accounts_and_size_cap() {
+        let big = format!("T2RCZ1\nstat wlf matches 3\n{}\nseal 44", "x".repeat(30_000));
+        let small = "T2RCZ1\nstat wlf matches 2\nseal 55";
+        let c = db(&[(0, "t1", 1.0, &big), (0, "t1", 2.0, small), (0, "t2", 3.0, "T2RCZ1\nstat wlf matches 1\nseal 66"), (0, "zz", 4.0, "T2RCZ1\nstat wlf matches 77\nseal 77")]);
+        let (t, n) = copies_text(&c, 0, &["t1".to_string(), "t2".to_string()]).unwrap();
+        assert_eq!(n, 3);
+        assert!(!t.contains("matches 77"));
+        let c2 = db(&[(9, "a", 1.0, &big), (9, "a", 2.0, &format!("T2RCZ1\nstat wlf matches 4\n{}\nseal 88", "y".repeat(30_000)))]);
+        let (t2, n2) = copies_text(&c2, 9, &[]).unwrap();
+        assert_eq!(n2, 1);
+        assert!(t2.len() <= COPIES_BYTES);
+        assert_eq!(copies_text(&db(&[]), 1, &[]).unwrap().1, 0);
+    }
+
+    #[test]
+    fn prune_keeps_newest_and_the_best() {
+        let good = "T2RCZ1\nstat wlf matches 99\nstat scar matches 83\ngrant HOODIE\nseal 11";
+        let mut rows: Vec<(i64, &str, f64, String)> = vec![(7, "a", 1.0, good.to_string()), (7, "a", 1.5, "T2RCZ1\nstat wlf matches 99999\n".to_string())];
+        for i in 0..25 {
+            rows.push((7, "a", 2.0 + i as f64, format!("T2RCZ1\nstat wlf matches {}\nseal 22", i)));
+        }
+        rows.push((8, "x", 0.5, "T2RCZ1\nseal 0".to_string()));
+        let r: Vec<(i64, &str, f64, &str)> = rows.iter().map(|(a, b, c, d)| (*a, *b, *c, d.as_str())).collect();
+        let c = db(&r);
+        cz_prune(&c, 7, "a").unwrap();
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM cz_copy WHERE steamid=7", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, CZCOPY_KEEP + 1);
+        let kept: i64 = c.query_row("SELECT COUNT(*) FROM cz_copy WHERE text=?", [good], |r| r.get(0)).unwrap();
+        assert_eq!(kept, 1);
+        let unsealed: i64 = c.query_row("SELECT COUNT(*) FROM cz_copy WHERE text LIKE '%99999%'", [], |r| r.get(0)).unwrap();
+        assert_eq!(unsealed, 0);
+        let oldest_new: f64 = c.query_row("SELECT MIN(at) FROM cz_copy WHERE steamid=7 AND at > 1.0", [], |r| r.get(0)).unwrap();
+        assert_eq!(oldest_new, 7.0);
+        assert_eq!(c.query_row("SELECT COUNT(*) FROM cz_copy WHERE steamid=8", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        cz_prune(&c, 7, "a").unwrap();
+        assert_eq!(c.query_row("SELECT COUNT(*) FROM cz_copy WHERE steamid=7", [], |r| r.get::<_, i64>(0)).unwrap(), CZCOPY_KEEP + 1);
+        // a token without a steam id is its own account
+        let c2 = db(&(0..30).map(|i| (0i64, if i % 2 == 0 { "t1" } else { "t2" }, i as f64, "T2RCZ1\nseal 1")).collect::<Vec<_>>());
+        cz_prune(&c2, 0, "t1").unwrap();
+        assert_eq!(c2.query_row("SELECT COUNT(*) FROM cz_copy WHERE token='t1'", [], |r| r.get::<_, i64>(0)).unwrap(), 15);
+    }
 }
