@@ -44,6 +44,8 @@ pub const S_MUTE: i64 = 20;
 pub const S_VSPAM: i64 = 21;
 /// 21 = S_VSPAM, the mic spam strike: own number so the branches merge
 pub const S_ACHAT: i64 = 22;
+/// the leader sets whether the other members may invite their own friends (arg "1" / "0")
+pub const S_POPEN: i64 = 23;
 /// `SUB_NAMES[sub]`
 pub fn sub_name(sub: i64) -> Option<&'static str> {
     Some(match sub {
@@ -69,6 +71,7 @@ pub fn sub_name(sub: i64) -> Option<&'static str> {
         20 => "mute",
         21 => "vspam",
         22 => "achat",
+        23 => "popen",
         _ => return None,
     })
 }
@@ -89,7 +92,7 @@ pub const VBAN_SHOW: usize = 12;
 /// slur mute seconds by strike (24 h, 7 days, 30 days)
 pub const SLUR_MUTE_S: [i64; 3] = [86400, 7 * 86400, 30 * 86400];
 /// `WRITE_SUBS`
-pub const WRITE_SUBS: [i64; 12] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY];
+pub const WRITE_SUBS: [i64; 13] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY, S_POPEN];
 pub fn is_write_sub(sub: i64) -> bool {
     WRITE_SUBS.contains(&sub)
 }
@@ -454,6 +457,8 @@ struct PInner {
     inv: IndexMap<String, IndexMap<String, f64>>,
     leaders: IndexMap<String, String>,
     ready: HashSet<String>,
+    /// party ids whose leader turned OFF "members can invite" (a new party lets every member invite its friends)
+    closed: HashSet<String>,
     events: Vec<PartyEvent>,
     grace: HashMap<String, f64>,
 }
@@ -487,6 +492,11 @@ impl PInner {
         }
     }
 
+    /// May `token` invite into party `pid`: its leader, or any member while the party is open (members invite their own friends).
+    fn may_invite(&self, pid: &str, token: &str) -> bool {
+        self.leader_of(pid).as_deref() == Some(token) || (!self.closed.contains(pid) && self.of.get(token).map(|p| p.as_str()) == Some(pid))
+    }
+
     fn ev(&mut self, to: &str, kind: &'static str, subject: Option<&str>) {
         self.events.push((to.to_string(), kind, subject.map(|s| s.to_string())));
     }
@@ -510,6 +520,7 @@ impl PInner {
                 self.ev(t, "pdis", Some(token));
             }
             self.leaders.shift_remove(&pid);
+            self.closed.remove(&pid);
             return Some(pid);
         } else {
             for t in &rest {
@@ -619,7 +630,7 @@ impl Parties {
                     continue;
                 }
                 if let Some(pid) = g.pid(inviter) {
-                    if g.leader_of(&pid).as_deref() != Some(inviter.as_str()) {
+                    if !g.may_invite(&pid, inviter) {
                         continue;
                     }
                 }
@@ -646,7 +657,7 @@ impl Parties {
         }
         let pid = g.pid(inviter);
         if let Some(pid) = &pid {
-            if g.leader_of(pid).as_deref() != Some(inviter) {
+            if !g.may_invite(pid, inviter) {
                 return Some("notleader");
             }
             if g.of.get(invitee).map(|p| p.as_str()) == Some(pid.as_str()) {
@@ -673,7 +684,7 @@ impl Parties {
         }
         let mut pid = g.pid(inviter);
         if let Some(p) = &pid {
-            if g.leader_of(p).as_deref() != Some(inviter) {
+            if !g.may_invite(p, inviter) {
                 return Err("expired");
             }
             if g.of.get(invitee).map(|x| x.as_str()) == Some(p.as_str()) {
@@ -798,6 +809,27 @@ impl Parties {
         None
     }
 
+    /// The leader turns "members can invite" on or off for its party.
+    pub fn set_open(&self, token: &str, on: bool) -> Option<&'static str> {
+        let mut g = self.g.lock();
+        let Some(pid) = g.pid(token) else { return Some("noparty") };
+        if g.leader_of(&pid).as_deref() != Some(token) {
+            return Some("notleader");
+        }
+        if on {
+            g.closed.remove(&pid);
+        } else {
+            g.closed.insert(pid);
+        }
+        None
+    }
+
+    /// Do the members of `token`'s party (besides the leader) may invite their friends.
+    pub fn is_open(&self, token: &str) -> bool {
+        let g = self.g.lock();
+        g.pid(token).map(|p| !g.closed.contains(&p)).unwrap_or(true)
+    }
+
     // py: social.py:381 Parties.export
     /// The parties as JSON-able data: members in join order, leaders, ready flags.
     pub fn export(&self) -> Value {
@@ -812,7 +844,9 @@ impl Parties {
         }
         let mut ready: Vec<&String> = g.ready.iter().filter(|t| g.of.contains_key(t.as_str())).collect();
         ready.sort();
-        json!({"of": of, "leaders": Value::Object(leaders), "ready": ready})
+        let mut closed: Vec<&String> = g.closed.iter().filter(|p| vals.contains(p)).collect();
+        closed.sort();
+        json!({"of": of, "leaders": Value::Object(leaders), "ready": ready, "closed": closed})
     }
 
     // py: social.py:388 Parties.restore
@@ -855,6 +889,15 @@ impl Parties {
             if let Some(l) = leaders.get(p).and_then(|x| x.as_str()) {
                 if mem.iter().any(|m| m == l) {
                     g.leaders.insert(p.clone(), l.to_string());
+                }
+            }
+        }
+        if let Value::Array(r) = get("closed") {
+            for p in &r {
+                if let Some(p) = p.as_str() {
+                    if g.of.values().any(|x| x == p) {
+                        g.closed.insert(p.to_string());
+                    }
                 }
             }
         }
@@ -2329,6 +2372,8 @@ impl Social {
                 self.p.leave(token);
             } else if sub == S_READY {
                 err = self.p.set_ready(token, strip(arg) != "0").map(|s| s.to_string());
+            } else if sub == S_POPEN {
+                err = self.p.set_open(token, strip(arg) != "0").map(|s| s.to_string());
             } else if (sub == S_MSG || sub == S_PSAY) && self.mute_left(&me) != 0 {
                 err = Some("muted".to_string());
             } else if sub == S_MSG && self.msg_slurred(token, &me, arg) {
@@ -3114,7 +3159,7 @@ impl Social {
                     _ => String::new(),
                 };
                 party = json!({
-                    "id": pid, "leader": lead_acct, "meLeader": lead.as_deref() == Some(token), "max": self.p.max,
+                    "id": pid, "leader": lead_acct, "meLeader": lead.as_deref() == Some(token), "max": self.p.max, "open": self.p.is_open(token),
                     "members": mem.into_iter().map(|x| x.3).collect::<Vec<_>>(), "searching": searching, "lsearch": lsearch
                 });
             }
