@@ -326,7 +326,7 @@ static DWORD WINAPI ded_worker(LPVOID arg) {
     if (ws && hm_server(&a) && t2r_net_load(&net, ws)) {
         int r = ded_caps_rpc(&net, &a, tok);
         if (r == -1 && srv_alive_within(30000)) {
-            if (++g_ded_fail == 3) xlog("dedicated: the server does not answer op 0xC4 (older daemon) - not asking again this session");
+            if (++g_ded_fail == 3) xlog("dedicated: the server does not answer op 0xC4 (older daemon or server outage) - asking every 2 min from now");
         } else if (r >= 0) {
             static int logged = -1;
             g_ded_fail = 0;
@@ -352,14 +352,16 @@ static void ded_region_tick(void) {
     static char tok[65];
     static uint64_t next;
     static int seen_pref = -1;
-    if (g_ded_fail >= 3 || DED_ROLE != 0 || match_substate() == 6) return;      // (t2r-no-dedicated.txt still sends the preference)
+    // after a daemon outage every game that missed 3 answers stopped reporting for the whole session, and the dedicated-only
+    // matchmaker held those players (and their parties) in the queue until they restarted the game. Now 3 misses only slow it to 2 min.
+    if (DED_ROLE != 0 || match_substate() == 6) return;      // (t2r-no-dedicated.txt still sends the preference)
     if (!g_settings_ok) return;                     // (smoke) not before t2r-settings.txt is read: the first report said ANY for a moment
     uint64_t now = GetTickCount64();
     int pref = (int)g_region_pref2;
     if (seen_pref < 0) seen_pref = pref;
     else if (pref != seen_pref) { seen_pref = pref; next = 0; }                 // the row changed: report now, not in up to 15 s
     if (now < next) return;
-    next = now + (g_ded_noreg ? 300000 : 15000);   // (no region: the report only carries the preference, which the daemon keeps)
+    next = now + (g_ded_fail >= 3 ? 120000 : g_ded_noreg ? 300000 : 15000);   // (no region: the report only carries the preference, which the daemon keeps)
     if (!tok[0] && !clan_token(tok)) { tok[0] = 0; return; }
     if (InterlockedCompareExchange(&g_ded_busy, 1, 0)) { next = now + 500; return; }     // (a report is in flight: the next one soon, a changed row must not wait 15 s)
     HANDLE h = CreateThread(NULL, 0, ded_worker, tok, 0, NULL);

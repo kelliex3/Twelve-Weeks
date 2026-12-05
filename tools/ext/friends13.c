@@ -1656,7 +1656,7 @@ static void fr_party_tick(uint64_t now, uint64_t top, uint64_t p_main) {
         if (fr_in_party() && !g_f13.me_leader)
             for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].leader && !g_f13.m[i].me) lpn = fr13_presence(g_f13.m[i].status);
         static uint64_t P_FM; if (!P_FM) P_FM = page_id("find-match-menu");
-        if (lp == 3 && lpn >= 0 && lpn < 3 && top == P_FM && *(volatile int *)VMA(0x180167968) == 3 && match_substate() != 6 && !g_mm_back) {
+        if ((lp == 3 || lp == 4) && lpn >= 0 && lpn < 3 && top == P_FM && *(volatile int *)VMA(0x180167968) == 3 && match_substate() != 6 && !g_mm_back) {
             g_mm_back = 1; lat = 0; in = 0;
             xlog("friendsui: the party leader left the search (now %s) - back to the MP menu with the party, ready kept", lpn == 2 ? "on the menu" : "out of the game");
         }
@@ -1665,7 +1665,12 @@ static void fr_party_tick(uint64_t now, uint64_t top, uint64_t p_main) {
     int r = fr_my_ready();
     if (r && !pr) lat = 0;
     pr = r;
-    int ls = mem && g_f13.lsearch;
+    // a READY member also follows a leader who is IN a match - the daemon's search gate lets a member search while its leader plays
+    // (party_lead_searching) and its party follow puts the member into the leader's running match when a slot is open. The leader going
+    // back to the menu pops us (above).
+    int lmatch = 0;
+    if (mem) for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].leader && !g_f13.m[i].me && fr13_presence(g_f13.m[i].status) == 4) lmatch = 1;
+    int ls = mem && (g_f13.lsearch || lmatch);
     if (!ls) { lat = 0; in = 0; return; }
     int st = *(volatile int *)VMA(0x180167968);
     if (in) {
@@ -1675,7 +1680,8 @@ static void fr_party_tick(uint64_t now, uint64_t top, uint64_t p_main) {
     if (lat || !r || top != p_main || st != 2 || match_substate() == 6) return;
     lat = 1; in = 1; pushed_at = now; g_pq_auto = now;
     push_page_now("to1/find-match-menu");
-    xlog("friendsui: the leader searches and we are ready - search page pushed (the party queues together)");
+    xlog(g_f13.lsearch ? "friendsui: the leader searches and we are ready - search page pushed (the party queues together)"
+                       : "friendsui: the leader is in a match and we are ready - search page pushed (the server sends us into its match)");
 }
 enum { TB_NONE, TB_GREY, TB_GREEN, TB_BLUE, TB_RED };
 static void fr_lobby_tabs(void) {
