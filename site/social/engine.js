@@ -2,7 +2,9 @@
 // preview and the export alike.
 
 export const SR = 48000;
-export const END_LEN = 2.6;
+export const END_LEN = 2.6, END_MIN = 1.5, END_MAX = 10;
+// end card length in seconds (st.endLen, set on the timeline or in the Look box)
+export const endLenOf = (st) => Math.min(END_MAX, Math.max(END_MIN, st.endLen ?? END_LEN));
 const DUCK_END = 0.35; // clip sound under the end card
 
 const beatsOf = (track, offset) => (track && track.beats && track.beats.length ? track.beats.map((b) => b - offset).filter((b) => b > 0.05) : []);
@@ -49,19 +51,20 @@ export function buildPlan(st, track) {
   }
   if (st.endCard && segs.length && segs[segs.length - 1].kind === 'clip') {
     // The end card starts st.endOffset seconds from the end of the last clip (dragged on the timeline): before the end = over the
-    // clip while it keeps playing (its sound ducked), 0 = after it. It shows at least END_LEN; past the clip's end it holds the
-    // clip's last frame.
-    const last = segs[segs.length - 1], len = last.t1 - last.t0, lastEnd = t;
-    const off = Math.min(0, Math.max(-(len - 0.3), st.endOffset ?? -END_LEN));
-    const endAt = lastEnd + off, T = Math.max(lastEnd, endAt + END_LEN);
+    // clip while it keeps playing (its sound ducked), 0 = after it. It shows for st.endLen seconds, or longer when it starts
+    // earlier than that before the clip's end (it always runs to the end of the video); past the clip's end it holds the clip's
+    // last frame.
+    const last = segs[segs.length - 1], len = last.t1 - last.t0, lastEnd = t, want = endLenOf(st);
+    const off = Math.min(0, Math.max(-(len - 0.3), st.endOffset ?? -want));
+    const endAt = lastEnd + off, T = Math.max(lastEnd, endAt + want);
     if (T > lastEnd + 1e-3) segs.push({ kind: 'end', t0: lastEnd, t1: T });
     return { segs, T, endAt, lastEnd, endOver: endAt < lastEnd - 1e-3 };
   }
   if (st.endCard && segs.length) {
-    segs.push({ kind: 'end', t0: t, t1: t + END_LEN });
-    t += END_LEN;
+    segs.push({ kind: 'end', t0: t, t1: t + endLenOf(st) });
+    t += endLenOf(st);
   }
-  return { segs, T: t, endAt: st.endCard && segs.length ? t - END_LEN : t };
+  return { segs, T: t, endAt: st.endCard && segs.length ? t - endLenOf(st) : t };
 }
 
 export function segAt(plan, t) {
