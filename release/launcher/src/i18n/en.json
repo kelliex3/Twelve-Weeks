@@ -1017,5 +1017,8 @@
  "weaver": "weaver",
  "WEAVER": "WEAVER",
  "survivor": "survivor",
- "SURVIVOR": "SURVIVOR"
+ "SURVIVOR": "SURVIVOR",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again."
 }
