@@ -33,16 +33,23 @@ HILITE_A = 16
 LX, LW = 148, 1676                                  # left column (PARTY), margin L0 148
 RX, RW = 2004, 1676                                 # right column (FRIENDS), ends at 3680; the scroll track stands at x 3694 (R1 3700)
 SCX = 3694
-NL, NR = 7, 7                                       # left rows (4 members + READY + LEAVE, then the PARTY SETTINGS row), right rows (ADD FRIEND + 6)
+NL, NR = 6, 7                                       # left rows (4 members + READY + LEAVE), right rows (ADD FRIEND + 6)
 NPM = 4
 SEC_Y = 470                                         # the section rows' centre line
 LY = [524 + 152 * i for i in range(NL)]             # build-time places; friends13.c fr_ly re-places the rows (the PARTY rows stack, PARTY SETTINGS follows them)
-SET_SEC_DY, SET_ROW_DY = 40, 94                     # PARTY SETTINGS: its section line 40 under the slot after the last PARTY row, its row 54 under that line
+SET_SEC_DY = 40                                     # PARTY SETTINGS: its section line 40 under the slot after the last PARTY row (group lSet, local y 0 = the line)
+NS, S_Y0, S_DY, S_H = 4, 54, 80, 72                 # its compact rows sRow0..3 (MEMBERS CAN INVITE, JOIN, REGION, AUTO-READY), group-local
+S_PT = nr.pt(22)
 
 
 def ly(i, pn):
-    """The top of left row i when the PARTY section holds pn rows (row pn = the settings row)."""
-    return 524 + 152 * i if i < pn else 524 + 152 * pn + SET_ROW_DY
+    """The top of left row i (the PARTY rows stack from 524)."""
+    return 524 + 152 * i
+
+
+def set_y(pn):
+    """The PARTY SETTINGS section line when the PARTY section holds pn rows."""
+    return 524 + 152 * pn + SET_SEC_DY
 LH = [136] * NL
 RY0, RDY, RH = 524, 152, 136
 MSG_Y, KEY_Y = 1730, 1830
@@ -179,8 +186,17 @@ def build_page(main):
     for i in range(NL):
         row(b, "l", i, lg, LX, LY[i], LW, LH[i])
     # PARTY SETTINGS: its own section row in a group friends13.c moves under the last PARTY row (group-local y 0 = the line)
-    sg = b.group("lSet", lg, b.tl(LX, LY[NL - 1] - 54, LW, 60), visible=0)["guid"]
+    sg = b.group("lSet", lg, b.tl(LX, set_y(3), LW, S_Y0 + S_DY * NS), visible=0)["guid"]
     nr.section(b, sg, "lSetSec", 0, LW, 0, "PARTY SETTINGS", "")
+    for k in range(NS):                                 # the leader's rows: name left, value right (friends13.c steps the value; "<  value  >" on the focused row)
+        r = b.group(f"sRow{k}", sg, b.tl(0, S_Y0 + S_DY * k, LW, S_H), visible=0)["guid"]
+        b.rect(f"sBg{k}", r, b.fill(), nr.TILE, nr.TILE_A)
+        b.rect(f"sFill{k}", r, b.fill(), 0xFFFFFFFF, HILITE_A, visible=0)
+        b.rect(f"sEd{k}", r, b.tl(0, 0, 6, S_H), nr.ACC, 255, visible=0)
+        b.text(f"sNm{k}", r, nr.lm(36, S_H / 2 - 26, 900, 52), "", S_PT, nr.WHITE, tracking=3)
+        b.text(f"sVa{k}", r, nr.lm(LW - 24 - 900, S_H / 2 - 26, 900, 52, right=1), "", S_PT, nr.WHITE, align=2, tracking=3)
+    # a member's copy: one read-only summary line (no tiles, nothing to press)
+    b.text("lSetSum", sg, nr.lm(0, S_Y0 - 10, LW, 110), "", SM_PT, nr.GREY, tracking=3, multiline=1, valign=0, visible=0)
     b.text("lNone", lg, nr.lm(LX, 524, LW - 80, 200), "", nr.pt(20), nr.GREY, tracking=3, multiline=1, valign=0, visible=0)
     # right: FRIENDS
     rg = b.group("rt", a, b.tl(0, 0, 3840, 2160))["guid"]
@@ -410,6 +426,41 @@ def _set_row(by, p, i, d, foc, hov=0):
     by[f"{p}Fill{i}"]["visible"] = int(bool(foc or hov))
 
 
+
+REGION_NAME = {"ANY": ("ANY REGION", "DOWOLNY REGION"), "NA": ("NORTH AMERICA", "AMERYKA PÓŁNOCNA"), "EU": ("EUROPE", "EUROPA"), "APAC": ("ASIA PACIFIC", "AZJA I PACYFIK")}
+
+
+def set_values(S, pl):
+    """[(name, value)] of the PARTY SETTINGS rows (= friends13.c fr_set_text)."""
+    T = (lambda en, pl_: pl_ if pl else en)
+    rg = S.get("pregion") or ""
+    lr = REGION_NAME.get(S.get("lregion") or "ANY", REGION_NAME["ANY"])
+    reg = (T("AUTO - %s", "AUTO - %s") % (lr[1] if pl else lr[0])) if not rg else REGION_NAME[rg][1 if pl else 0]
+    return [(T("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ"), T("ON", "WŁ.") if S.get("popen") else T("OFF", "WYŁ.")),
+            (T("JOIN", "DOŁĄCZANIE"), [T("OPEN", "OTWARTE"), T("ASK TO JOIN", "NA PROŚBĘ"), T("INVITE ONLY", "TYLKO ZAPROSZENIA")][S.get("pjoin", 1)]),
+            (T("REGION", "REGION"), reg),
+            (T("AUTO-READY", "AUTO-GOTOWOŚĆ"), T("ON", "WŁ.") if S.get("pauto") else T("OFF", "WYŁ."))]
+
+
+def set_on(S, k):
+    """The accent edge: a setting that is switched on / not the plain default."""
+    return [bool(S.get("popen")), S.get("pjoin", 1) == 0, bool(S.get("pregion")), bool(S.get("pauto"))][k]
+
+
+def set_help(S, pl, k):
+    """The PARTY SETTINGS section's right-hand line: what the focused setting does (= friends13.c fr_set_help)."""
+    T = (lambda en, pl_: pl_ if pl else en)
+    if k == 0:
+        return T("PARTY MEMBERS INVITE THEIR OWN FRIENDS", "CZŁONKOWIE ZAPRASZAJĄ SWOICH ZNAJOMYCH")
+    if k == 1:
+        return [T("FRIENDS OF THE PARTY JOIN WITHOUT ASKING", "ZNAJOMI GRUPY DOŁĄCZAJĄ BEZ PYTANIA"), T("FRIENDS OF THE PARTY ASK - YOU LET THEM IN", "ZNAJOMI GRUPY PROSZĄ - TY ICH WPUSZCZASZ"),
+                T("NOBODY JOINS WITHOUT AN INVITE", "NIKT NIE DOŁĄCZY BEZ ZAPROSZENIA")][S.get("pjoin", 1)]
+    if k == 2:
+        return T("YOUR PICK FROM OPTIONS - THE WHOLE PARTY USES IT", "TWÓJ WYBÓR Z OPCJI - CAŁA GRUPA GO UŻYWA") if not S.get("pregion") else T("THE WHOLE PARTY SEARCHES IN THIS REGION", "CAŁA GRUPA SZUKA W TYM REGIONIE")
+    if k == 3:
+        return T("YOUR FIND MATCH READIES EVERYONE", "TWOJE ZNAJDŹ MECZ USTAWIA WSZYSTKICH JAKO GOTOWYCH")
+    return ""
+
 def demo(page, S, pl=0):
     """S: me (name, id), party = [dict(name, rk, wk, me, leader, ready, pres)] or None, searching, pmax, friends = [dict(name, rk, wk, pres, party)], invites / requests / out = [dict(name, rk, wk)],
     foc = (col, row), off, typing = text or None, hover = (col, row) or None, msg."""
@@ -428,35 +479,28 @@ def demo(page, S, pl=0):
     typing = S.get("typing") is not None
     # left
     # PARTY: the members, READY UP (members only: the leader starts the search from FIND MATCH, the hint sits on the leader's own row), LEAVE / DISBAND.
-    # PARTY SETTINGS (own section under them): MEMBERS CAN INVITE while the daemon knows the switch (friends13.h fr13_open_row); S["popen"] True / False = on / off.
-    # The leader flips it; a member sees it read-only (no tile: it does not look like a button) and cannot focus it.
+    # PARTY SETTINGS (own section under them, friends13.h fr13_set_n): MEMBERS CAN INVITE, JOIN, REGION, AUTO-READY. The leader steps the values (compact rows,
+    # focus walks on into them); a member reads one summary line. S: popen / pjoin (0 open, 1 ask, 2 invite only) / pregion ("" = the leader's pick) / lregion / pauto.
     fcol, frow = S["foc"]
     me_leader = bool(party and any(m.get("me") and m.get("leader") for m in party))
     me_ready = bool(party and any(m.get("me") and m.get("ready") for m in party))
     nm = len(party) if party else 0
-    srow = bool(party) and S.get("popen") is not None
     pn = nm + (0 if me_leader else 1) + 1 if party else 0               # rows in the PARTY section
     rdy_i, lv_i = (-1 if me_leader else nm), nm + (0 if me_leader else 1)
-    set_i = pn if srow else -1
-    shown = pn + int(srow)
-    ln = pn + int(srow and me_leader)                                     # focusable rows
-    by["lNone"]["visible"] = int(not shown)
+    ns = (NS if S.get("pjoin") is not None else 1) if party and S.get("popen") is not None else 0
+    ln = pn + (ns if me_leader else 0)                                    # focusable rows
+    by["lNone"]["visible"] = int(not pn)
     by["lNone"]["text"] = T("NO PARTY YET. INVITE A FRIEND FROM THE LIST ON THE RIGHT - A PARTY QUEUES TOGETHER AND PLAYS ON ONE TEAM.",
                           "JESZCZE NIE MASZ GRUPY. ZAPROŚ ZNAJOMEGO Z LISTY PO PRAWEJ - GRUPA SZUKA MECZU RAZEM I GRA W JEDNEJ DRUŻYNIE.")
     right = ""
     if party:
         right = "%d / %d%s" % (len(party), S.get("pmax", 4), T("  |  SEARCHING", "  |  SZUKA MECZU") if S.get("searching") else "")
     nr.demo_section(by, "lSec", LX, LX + LW, T("PARTY", "GRUPA"), right)
-    by["lSet"]["visible"] = int(srow)
-    if srow:
-        by["lSet"]["pivotAs.y"] = float(524 + 152 * pn + SET_SEC_DY)
-        nr.demo_section(by, "lSetSec", 0, LW, T("PARTY SETTINGS", "USTAWIENIA GRUPY"), "" if me_leader else T("THE LEADER CHANGES THESE", "ZMIENIA JE LIDER"))
     for i in range(NL):
         foc = fcol == 0 and frow == i
         hov = S.get("hover") == (0, i)
         by[f"lRow{i}"]["pivotAs.y"] = float(ly(i, pn))
-        by[f"lBg{i}"]["visible"] = 1
-        if i >= shown:
+        if i >= pn:
             _set_row(by, "l", i, None, 0)
             continue
         if i < nm:
@@ -471,23 +515,34 @@ def demo(page, S, pl=0):
         elif i == rdy_i:
             d = dict(name=T("UNREADY", "NIEGOTOWY") if me_ready else T("READY UP", "GOTOWY"), wide=1, edge=me_ready,
                      st=T("THE LEADER STARTS THE SEARCH AND THE READY PARTY GOES IN TOGETHER", "LIDER ZACZYNA SZUKANIE, A GOTOWA GRUPA IDZIE RAZEM"))
-        elif i == lv_i:
+        else:
             d = dict(name=T("DISBAND PARTY", "ROZWIĄŻ GRUPĘ") if me_leader else T("LEAVE PARTY", "OPUŚĆ GRUPĘ"), wide=1,
                      st=T("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") if me_leader else T("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY"))
-        else:
-            on_ = bool(S["popen"])
-            if me_leader:
-                st = T("EVERYONE IN THE PARTY CAN INVITE THEIR OWN FRIENDS", "KAŻDY W GRUPIE MOŻE ZAPRASZAĆ SWOICH ZNAJOMYCH") if on_ else T("ONLY YOU CAN INVITE", "TYLKO TY MOŻESZ ZAPRASZAĆ")
-            else:
-                st = T("YOU CAN INVITE YOUR FRIENDS", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH") if on_ else T("ONLY THE LEADER INVITES", "ZAPRASZA TYLKO LIDER")
-                foc = hov = 0
-                by[f"lBg{i}"]["visible"] = 0
-            d = dict(name=T("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ"), wide=1, st=st, edge=on_ and me_leader,
-                     ac=(T("TURN OFF", "WYŁĄCZ") if on_ else T("TURN ON", "WŁĄCZ")) if me_leader else "",
-                     ca=T("ON", "WŁ.") if on_ else "", cg="" if on_ else T("OFF", "WYŁ."))
         _set_row(by, "l", i, d, foc, hov)
+    # PARTY SETTINGS
+    by["lSet"]["visible"] = int(ns > 0)
+    sk = frow - pn if fcol == 0 and me_leader and pn <= frow < pn + ns else -1
+    if ns:
+        by["lSet"]["pivotAs.y"] = float(set_y(pn))
+        vals = set_values(S, pl)
+        help_ = set_help(S, pl, sk) if me_leader else T("THE LEADER CHANGES THESE", "ZMIENIA JE LIDER")
+        nr.demo_section(by, "lSetSec", 0, LW, T("PARTY SETTINGS", "USTAWIENIA GRUPY"), help_)
+        by["lSetSum"]["visible"] = int(not me_leader)
+        if not me_leader:
+            by["lSetSum"]["text"] = "   |   ".join('%s: <font color="#F0F0F0">%s</font>' % (n_, v_) for n_, v_ in vals[:ns])
+        for k in range(NS):
+            on_ = me_leader and k < ns
+            by[f"sRow{k}"]["visible"] = int(on_)
+            if not on_:
+                continue
+            n_, v_ = vals[k]
+            f_ = k == sk or S.get("hover") == (0, pn + k)
+            by[f"sNm{k}"]["text"] = n_
+            by[f"sVa{k}"]["text"] = ("<   %s   >" % v_) if k == sk else v_
+            by[f"sFill{k}"]["visible"] = int(f_)
+            by[f"sEd{k}"]["visible"] = int(set_on(S, k))
     # right: row 0 ADD FRIEND, party invites, requests, friends (online first), requests sent
-    rows = [("add", None)] + [("pinv", x) for x in S.get("invites", [])] + [("req", x) for x in S.get("requests", [])] + \
+    rows = [("add", None)] + [("pinv", x) for x in S.get("invites", [])] + [("pask", x) for x in S.get("pasks", [])] + [("req", x) for x in S.get("requests", [])] + \
            [("fr", x) for x in S.get("friends", [])] + [("out", x) for x in S.get("out", [])]
     off = S.get("off", 0)
     on = sum(1 for x in S.get("friends", []) if x["pres"] > 0)
@@ -504,11 +559,16 @@ def demo(page, S, pl=0):
             d = None if typing else dict(name=T("ADD A FRIEND", "DODAJ ZNAJOMEGO"), st=T("BY PLAYER NAME OR STEAM ID", "PO NAZWIE GRACZA LUB ID STEAM"), ac=T("TYPE A NAME", "WPISZ NAZWĘ"))
         elif kind == "pinv":
             d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=T("INVITED YOU TO A PARTY", "ZAPRASZA CIĘ DO GRUPY"), cw=T("INVITE", "ZAPROSZENIE"), ac=T("JOIN PARTY", "DOŁĄCZ DO GRUPY"))
+        elif kind == "pask":
+            d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=T("ASKS TO JOIN YOUR PARTY", "PROSI O DOŁĄCZENIE DO GRUPY"), cw=T("REQUEST", "PROŚBA"), ac=T("LET IN", "WPUŚĆ"))
         elif kind == "req":
             d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=T("WANTS TO BE YOUR FRIEND", "CHCE ZOSTAĆ TWOIM ZNAJOMYM"), cw=T("REQUEST", "PROŚBA"), ac=T("ACCEPT", "PRZYJMIJ"))
         elif kind == "fr":
-            d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=stat(x["pres"]), cg=T("IN YOUR PARTY", "W TWOJEJ GRUPIE") if x.get("party") else "",
-                     ac=T("INVITE TO PARTY", "ZAPROŚ DO GRUPY") if x["pres"] > 0 and not x.get("party") else "")
+            pj = x.get("pj", 0) if x["pres"] > 0 and not x.get("party") and not x.get("pasked") else 0      # (= friends13.h fr13_friend_join)
+            d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=stat(x["pres"]),
+                     cg=T("IN YOUR PARTY", "W TWOJEJ GRUPIE") if x.get("party") else T("ASKED TO JOIN", "PROŚBA WYSŁANA") if x.get("pasked") else "",
+                     ac=T("JOIN PARTY", "DOŁĄCZ DO GRUPY") if pj == 1 else T("ASK TO JOIN", "POPROŚ O DOŁĄCZENIE") if pj == 2 else
+                     T("INVITE TO PARTY", "ZAPROŚ DO GRUPY") if x["pres"] > 0 and not x.get("party") else "")
         else:
             d = dict(name=x["name"], rk=x.get("rk", 0), wk=x.get("wk", 0), st=T("REQUEST SENT - WAITING FOR AN ANSWER", "ZAPROSZENIE WYSŁANE - CZEKA NA ODPOWIEDŹ"))
         _set_row(by, "r", i, d, foc, hov)
@@ -534,14 +594,19 @@ def demo(page, S, pl=0):
         if fcol == 1:
             nr.demo_frame(by, "frFo", RX, RY0 + RDY * (frow - off), RW, RH)
         else:
-            nr.demo_frame(by, "frFo", LX, ly(frow, pn), LW, RH)
+            if frow < pn:
+                nr.demo_frame(by, "frFo", LX, ly(frow, pn), LW, RH)
+            else:
+                nr.demo_frame(by, "frFo", LX, set_y(pn) + S_Y0 + S_DY * (frow - pn), LW, S_H)
     # prompts
     pri = sec = ""
     if fcol == 1 and frow < len(rows):
         k_, x_ = rows[frow]
-        pri = {"add": T("ADD A FRIEND", "DODAJ ZNAJOMEGO"), "pinv": T("JOIN PARTY", "DOŁĄCZ DO GRUPY"), "req": T("ACCEPT", "PRZYJMIJ"),
-               "fr": T("INVITE TO PARTY", "ZAPROŚ DO GRUPY") if k_ == "fr" and x_["pres"] > 0 and not x_.get("party") else "", "out": ""}[k_]
-        sec = {"add": "", "pinv": T("DECLINE", "ODRZUĆ"), "req": T("DECLINE", "ODRZUĆ"), "fr": T("REMOVE FRIEND", "USUŃ ZNAJOMEGO"), "out": T("CANCEL REQUEST", "ANULUJ ZAPROSZENIE")}[k_]
+        fpj = x_.get("pj", 0) if k_ == "fr" and x_["pres"] > 0 and not x_.get("party") and not x_.get("pasked") else 0
+        pri = {"add": T("ADD A FRIEND", "DODAJ ZNAJOMEGO"), "pinv": T("JOIN PARTY", "DOŁĄCZ DO GRUPY"), "pask": T("LET IN", "WPUŚĆ"), "req": T("ACCEPT", "PRZYJMIJ"),
+               "fr": T("JOIN PARTY", "DOŁĄCZ DO GRUPY") if fpj == 1 else T("ASK TO JOIN", "POPROŚ O DOŁĄCZENIE") if fpj == 2 else
+               T("INVITE TO PARTY", "ZAPROŚ DO GRUPY") if k_ == "fr" and x_["pres"] > 0 and not x_.get("party") else "", "out": ""}[k_]
+        sec = {"add": "", "pinv": T("DECLINE", "ODRZUĆ"), "pask": T("SAY NO", "ODMÓW"), "req": T("DECLINE", "ODRZUĆ"), "fr": T("REMOVE FRIEND", "USUŃ ZNAJOMEGO"), "out": T("CANCEL REQUEST", "ANULUJ ZAPROSZENIE")}[k_]
     elif fcol == 0 and party:
         if frow < len(party) and me_leader and not party[frow].get("me"):
             pri, sec = T("MAKE LEADER", "ZOSTAŃ LIDEREM"), T("KICK", "WYRZUĆ")
@@ -549,8 +614,8 @@ def demo(page, S, pl=0):
             pri = T("UNREADY", "NIEGOTOWY") if me_ready else T("READY UP", "GOTOWY")
         elif frow == lv_i:
             pri = T("DISBAND PARTY", "ROZWIĄŻ GRUPĘ") if me_leader else T("LEAVE PARTY", "OPUŚĆ GRUPĘ")
-        elif frow == set_i and me_leader:
-            pri = T("TURN OFF", "WYŁĄCZ") if S["popen"] else T("TURN ON", "WŁĄCZ")
+        elif sk >= 0:
+            pri, sec = T("CHANGE", "ZMIEŃ"), (T("PREVIOUS", "POPRZEDNIA") if sk == 2 else "")
     if typing:
         pri = sec = ""
     _prompts(by, [("menu:select", T("SEND", "WYŚLIJ") if typing else (pri or T("SELECT", "WYBIERZ")), typing or bool(pri), "menu:select"),

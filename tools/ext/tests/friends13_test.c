@@ -59,6 +59,19 @@ int main(int argc, char **argv) {
       CHECK(fr13_parse(&d, pl, strlen(pl)) && d.me_leader && fr13_party_rows(&d) == 3 && fr13_open_row(&d), "the leader's PARTY section: 2 members + DISBAND (no search row), settings shown"); }
     { static char pf[1024]; snprintf(pf, sizeof pf, "%s", pm); char *q = strstr(pf, "\"max\":4"); memcpy(q, "\"max\":2", 7);
       CHECK(fr13_parse(&d, pf, strlen(pf)) && fr13_open_row(&d), "a full party still shows its PARTY SETTINGS row"); }
+    // PARTY SETTINGS (daemon S_PSET / S_PASK / S_PANS): join mode, region, auto-ready, join requests, a friend's party we can join or ask to join
+    { const char *ps = "{\"ok\":1,\"me\":{\"id\":\"s:1\",\"name\":\"L\"},\"friends\":[{\"id\":\"s:7\",\"name\":\"A\",\"status\":\"menu\",\"party\":false,\"pj\":2,\"pasked\":false},"
+                         "{\"id\":\"s:8\",\"name\":\"B\",\"status\":\"menu\",\"party\":false,\"pj\":1,\"pasked\":true},{\"id\":\"s:6\",\"name\":\"C\",\"status\":\"off\",\"party\":false,\"pj\":1}],"
+                         "\"party\":{\"id\":\"p1\",\"leader\":\"s:1\",\"meLeader\":true,\"max\":4,\"open\":true,\"join\":0,\"region\":\"EU\",\"lregion\":\"NA\",\"auto\":true,"
+                         "\"asks\":[{\"id\":\"s:9\",\"name\":\"Q\",\"age\":3}],\"members\":[{\"id\":\"s:1\",\"name\":\"L\",\"status\":\"menu\",\"leader\":true,\"ready\":true,\"me\":true},"
+                         "{\"id\":\"s:2\",\"name\":\"M\",\"status\":\"menu\",\"leader\":false,\"ready\":false,\"me\":false}]},\"pinv\":[]}";
+      CHECK(fr13_parse(&d, ps, strlen(ps)) && d.has_pset && d.pjoin == 0 && d.pauto && !strcmp(d.pregion, "EU") && !strcmp(d.lregion, "NA"), "party settings parse");
+      CHECK(d.npa == 1 && !strcmp(d.pask[0].name, "Q") && fr13_badge(&d) == 1, "a join request is listed and counts on the badge");
+      fr_row_t rr[40]; int n = fr13_rows(&d, rr, 40);
+      CHECK(n == 1 + 1 + 3 && rr[1].kind == FR_K_PASK, "the request row comes right after ADD FRIEND / the invites");
+      CHECK(fr13_set_n(&d) == FR_NS && fr13_region_idx(d.pregion) == 3 && !strcmp(FR13_REGIONS[(3 + 1) % 5], "APAC"), "four settings rows, region steps EU -> APAC");
+      CHECK(fr13_friend_join(&d.f[0]) == 2 && fr13_friend_join(&d.f[1]) == 0 && fr13_friend_join(&d.f[2]) == 0, "ask to join a friend's party; not after asking, not offline");
+      CHECK(fr13_parse(&d, pm, strlen(pm)) && fr13_set_n(&d) == 1 && !d.has_pset, "a daemon without party settings: only MEMBERS CAN INVITE"); }
     CHECK(!fr13_parse(&d, "{\"ok\":1,\"me\":{\"id\":\"s:1\"", 24), "a truncated reply is refused");
     CHECK(!fr13_parse(&d, "garbage", 7), "garbage is refused");
     printf("%s\n", fails ? "FAILED" : "all ok");
