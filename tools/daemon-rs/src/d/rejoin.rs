@@ -115,7 +115,9 @@ pub fn rejoin_note_leave(token: &str, mid: &str, why: &str, lost_at: Option<f64>
     }
     {
         let g = MM.lock.lock();
-        if !g.started.contains(mid) || g.ended.contains(mid) || !g.launched.contains(mid) || g.move_team.contains_key(token) {
+        // 12-05 live (4633a50e): a game that crashed while the level loaded was removed at game start with no hold, and joiners took its
+        // slot (the player came back and kicked five of them to get in). A lost session holds the slot from the load on too.
+        if (!sure && !g.started.contains(mid)) || g.ended.contains(mid) || !g.launched.contains(mid) || g.move_team.contains_key(token) {
             return;
         }
     }

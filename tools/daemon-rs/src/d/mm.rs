@@ -1841,6 +1841,9 @@ impl MatchMaker {
                     // not ready from now on (a lead that really cancelled never starts a match), but kept in the queue and its lobby for
                     // QUEUE_TTL; a mate is made fresh again by its searching lead (party_carry), a lead by its own next search poll
                     g.seen.insert(token.to_string(), now - *QUEUE_FRESH - 0.001);
+                    // 12-05 live (9051fea9): three mates' games left the searching page 0-5 s before the match formed; their own search was
+                    // under T2R_CARRY_OWN_S old, so carry still counted them and the start reached only the lead. A left page = not searching.
+                    g.own_seen.remove(token);
                     if throttle(g.carry_log.entry(token.to_string()).or_insert(0.0), now, 30.0) {
                         dlog!("PARTY-CARRY:", tag(token), "left the searching page - kept in the search (party)");
                     }
