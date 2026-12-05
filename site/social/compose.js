@@ -343,6 +343,8 @@ export function drawFrame(ctx, st, src, seg, t, lastFrame) {
     }
     watermark(ctx, st, W, H, R);
     credit(ctx, st, W, H, R);
+    // keep the finished frame: an end card placed after the clip holds on its last one
+    if (lastFrame) lastFrame.getContext('2d').drawImage(ctx.canvas, 0, 0, W, H);
     if (st.endAt && t > st.endAt) {
       const k = endK(st, t);
       endPicture(ctx, ctx.canvas, W, H, k);

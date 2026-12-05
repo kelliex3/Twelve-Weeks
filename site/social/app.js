@@ -10,10 +10,10 @@ const fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - 
 
 const KICKERS = { clip: 'Twelve Weeks  ·  Clip of the day', montage: 'Twelve Weeks  ·  Montage', notes: 'Twelve Weeks  ·  Update', tip: 'Twelve Weeks  ·  Tip' };
 const SWEARS = /\b(f+u+c+k+\w*|s+h+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+\w*|a+s+s+h+o+l+e+\w*|n+i+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|w+h+o+r+e+\w*|p+u+s+s+y+\w*)\b/gi;
-const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate'];
+const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'endOffset', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate'];
 
 const st = {
-  template: 'clip', format: '9x16', frame: 'fit', cropX: 0.5, hookFont: 'rough', fps: 30, watermark: true, endCard: true,
+  template: 'clip', format: '9x16', frame: 'fit', cropX: 0.5, hookFont: 'rough', fps: 30, watermark: true, endCard: true, endOffset: -END_LEN,
   kicker: KICKERS.clip, hook: '', credit: '',
   clips: [],
   subsOn: true, mask: false, lang: 'auto', translate: false,
@@ -163,9 +163,11 @@ function frame() {
   }
   const [W, H] = SIZES[st.format];
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; lastFrame.width = W; lastFrame.height = H; lastDraw = -1; }
-  if (playing || lastDraw !== t || (src && src.seeking === false && lastDraw === -2)) {
+  const waiting = seg && seg.clip && seg.clip.pv && (!src || src.seeking);
+  if (playing || (lastDraw !== t && lastDraw !== -2) || (lastDraw === -2 && !waiting)) {
     drawFrame(ctx, st, src, seg, t, lastFrame);
-    lastDraw = playing ? -1 : t;
+    // paused on a frame the video is still seeking to: draw again once it arrives
+    lastDraw = playing ? -1 : waiting ? -2 : t;
     if (!plan.T) emptyStage();
   }
   $('#time').textContent = fmtT(t) + ' / ' + fmtT(plan.T);
@@ -195,14 +197,28 @@ function drawTimeline() {
   const W = tl.clientWidth;
   tlx.clearRect(0, 0, W, 130);
   if (!plan.T) return;
-  const X = (x) => TL.pad + (x / plan.T) * (W - 2 * TL.pad);
+  // While a clip edge is dragged the timeline keeps the scale and layout it had when the drag began, so the edge stays under the
+  // pointer and only the dragged side moves; the part being cut off is shown dimmed. It settles when the drag ends.
+  const F = drag && drag.frozen, TT = F ? F.T : plan.T;
+  const X = (x) => TL.pad + (x / TT) * (W - 2 * TL.pad);
   // ruler
   tlx.fillStyle = '#6f6b60'; tlx.font = '11px "Archivo Narrow"'; tlx.textBaseline = 'top';
-  const step = plan.T > 60 ? 10 : plan.T > 20 ? 5 : 1;
-  for (let s = 0; s <= plan.T; s += step) { tlx.fillRect(X(s), 0, 1, 6); tlx.fillText(s + 's', X(s) + 3, 1); }
+  const step = TT > 60 ? 10 : TT > 20 ? 5 : 1;
+  for (let s = 0; s <= TT; s += step) { tlx.fillRect(X(s), 0, 1, 6); tlx.fillText(s + 's', X(s) + 3, 1); }
   // segments
-  for (const sg of plan.segs) {
-    const a = X(sg.t0), b = X(sg.t1);
+  for (const sg of F ? F.segs : plan.segs) {
+    if (sg.kind === 'end' && plan.lastEnd != null) continue; // drawn below as the end card box
+    let a = X(sg.t0), b = X(sg.t1);
+    const dragged = F && sg.clip === drag.c && sg.kind === 'clip';
+    if (dragged) {
+      const was = [a, b];
+      if (drag.kind === 'in') a = X(sg.t0 + (drag.c.in - drag.base)); else b = X(sg.t1 + (drag.c.out - drag.base));
+      // the part being cut off
+      tlx.fillStyle = 'rgba(255,255,255,.10)'; tlx.strokeStyle = 'rgba(255,255,255,.35)'; tlx.setLineDash([4, 4]); tlx.lineWidth = 1;
+      if (a > was[0]) { tlx.fillRect(was[0] + 1, 18, a - was[0], 40); tlx.strokeRect(was[0] + 1.5, 18.5, a - was[0] - 1, 39); }
+      if (b < was[1]) { tlx.fillRect(b, 18, was[1] - b - 1, 40); tlx.strokeRect(b + 0.5, 18.5, was[1] - b - 2, 39); }
+      tlx.setLineDash([]);
+    }
     tlx.fillStyle = sg.kind === 'clip' ? '#2a2620' : sg.kind === 'end' ? '#3a2f18' : '#22262a';
     tlx.fillRect(a + 1, 18, Math.max(2, b - a - 2), 40);
     tlx.fillStyle = sg.kind === 'end' ? '#e8c46a' : '#e6dfcf';
@@ -211,17 +227,34 @@ function drawTimeline() {
     tlx.save(); tlx.beginPath(); tlx.rect(a + 1, 18, Math.max(2, b - a - 2), 40); tlx.clip();
     tlx.fillText(label, a + 6, 24);
     tlx.restore();
-    if (sg.kind === 'clip' && st.template !== 'notes') { tlx.fillStyle = '#e8c46a'; tlx.fillRect(a + 1, 18, 3, 40); tlx.fillRect(b - 4, 18, 3, 40); }
+    if (sg.kind === 'clip' && st.template !== 'notes') {
+      // trim handles: wider and white on the one under the pointer or being dragged
+      const hot = (side) => (dragged && drag.kind === side) || (!drag && tlHover && tlHover.c === sg.clip && tlHover.kind === side);
+      for (const [side, x] of [['in', a + 1], ['out', b - 4]]) {
+        const on = hot(side);
+        tlx.fillStyle = on ? '#fff' : '#e8c46a';
+        tlx.fillRect(on ? x - 2 : x, on ? 16 : 18, on ? 7 : 3, on ? 44 : 40);
+      }
+      if (dragged) {
+        const c = drag.c, x = drag.kind === 'in' ? a : b;
+        tlx.fillStyle = '#fff'; tlx.font = '600 11px "Archivo Narrow"'; tlx.textAlign = drag.kind === 'in' ? 'left' : 'right';
+        tlx.fillText((c.out - c.in).toFixed(1) + ' s', drag.kind === 'in' ? x + 8 : x - 8, 44);
+        tlx.textAlign = 'left';
+      }
+    }
   }
-  // end card over the end of the last clip
-  if (plan.endOver) {
-    const a = X(plan.endAt), b = X(plan.T);
-    tlx.fillStyle = 'rgba(232,196,106,.22)'; tlx.fillRect(a, 40, b - a - 4, 18);
-    tlx.fillStyle = '#e8c46a'; tlx.font = '600 11px "Archivo Narrow"';
-    tlx.save(); tlx.beginPath(); tlx.rect(a, 40, b - a - 4, 18); tlx.clip(); tlx.fillText('END CARD', a + 5, 44); tlx.restore();
+  // end card box: drag it to play over the end of the last clip or after it
+  const eb = endBox();
+  if (eb && (!F || drag.kind === 'end')) {
+    const a = X(eb.a), b = X(eb.b), hot = (drag && drag.kind === 'end') || (!drag && tlHover && tlHover.kind === 'end');
+    tlx.fillStyle = hot ? 'rgba(232,196,106,.45)' : 'rgba(232,196,106,.28)'; tlx.fillRect(a, 38, b - a - 2, 20);
+    tlx.strokeStyle = hot ? '#fff' : '#e8c46a'; tlx.lineWidth = 1; tlx.strokeRect(a + 0.5, 38.5, b - a - 3, 19);
+    tlx.fillStyle = hot ? '#fff' : '#e8c46a'; tlx.font = '600 11px "Archivo Narrow"';
+    const note = eb.a >= plan.lastEnd - 1e-3 ? 'END CARD (after clip)' : 'END CARD';
+    tlx.save(); tlx.beginPath(); tlx.rect(a, 38, b - a - 2, 20); tlx.clip(); tlx.fillText(note, a + 5, 43); tlx.restore();
   }
   // subtitles
-  for (const g of st.subGroups || []) {
+  for (const g of F ? [] : st.subGroups || []) {
     tlx.fillStyle = 'rgba(232,196,106,.35)';
     tlx.fillRect(X(g.t0), 64, Math.max(2, X(g.t1) - X(g.t0) - 1), 18);
   }
@@ -239,7 +272,7 @@ function drawTimeline() {
   const tr = trackById(st.musicId);
   if (tr && tr.beats && st.musicOn) {
     tlx.fillStyle = 'rgba(232,196,106,.5)';
-    tr.beats.forEach((b, i) => { const o = b - st.musicOffset; if (o > 0 && o < plan.T) tlx.fillRect(X(o), i % 4 ? 120 : 116, 1, i % 4 ? 4 : 8); });
+    tr.beats.forEach((b, i) => { const o = b - st.musicOffset; if (o > 0 && o < TT) tlx.fillRect(X(o), i % 4 ? 120 : 116, 1, i % 4 ? 4 : 8); });
   }
   tlx.fillStyle = '#6f6b60'; tlx.font = '10px "Archivo Narrow"';
   tlx.fillText('SUBTITLES', 4, 66 + 18); tlx.fillText('SOUND', 4, 122);
@@ -247,37 +280,73 @@ function drawTimeline() {
 
 function drawHead() {
   const el = $('#head');
-  if (!plan.T) { el.style.display = 'none'; return; }
+  if (!plan.T || (drag && drag.frozen)) { el.style.display = 'none'; return; }
   el.style.display = 'block';
   el.style.left = (TL.pad + (t / plan.T) * (tl.clientWidth - 2 * TL.pad)) + 'px';
 }
 
-let drag = null;
+let drag = null, tlHover = null;
+// the end card on the timeline: [a, b] in plan time (null when there is none or it cannot move)
+function endBox() {
+  if (!st.endCard || plan.lastEnd == null) return null;
+  return { a: plan.endAt, b: plan.T };
+}
+// clip edge under the pointer: inside the clip near its start = trim the start, near its end = trim the end
+function tlEdge(x, y) {
+  if (!plan.T || y < 14 || y > 62 || st.template === 'notes') return null;
+  const W = tl.clientWidth, X = (v) => TL.pad + (v / plan.T) * (W - 2 * TL.pad);
+  const eb = endBox();
+  if (eb && y >= 38 && x >= X(eb.a) && x <= X(eb.b)) return { kind: 'end' };
+  for (const sg of plan.segs) {
+    if (sg.kind !== 'clip') continue;
+    const a = X(sg.t0), b = X(sg.t1), z = Math.min(12, (b - a) / 3);
+    if (x >= a - 6 && x <= a + z) return { kind: 'in', c: sg.clip };
+    if (x <= b + 6 && x >= b - z) return { kind: 'out', c: sg.clip };
+  }
+  return null;
+}
 tl.addEventListener('pointerdown', (e) => {
   if (!plan.T) return;
   const r = tl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  const W = tl.clientWidth, X = (v) => TL.pad + (v / plan.T) * (W - 2 * TL.pad);
-  const T = (p) => ((p - TL.pad) / (W - 2 * TL.pad)) * plan.T;
-  if (y >= 18 && y <= 58 && st.template !== 'notes') {
-    for (const sg of plan.segs) {
-      if (sg.kind !== 'clip') continue;
-      if (Math.abs(x - X(sg.t0)) < 7) { drag = { kind: 'in', c: sg.clip, base: sg.clip.in, x0: x, T }; break; }
-      if (Math.abs(x - X(sg.t1)) < 7) { drag = { kind: 'out', c: sg.clip, base: sg.clip.out, x0: x, T }; break; }
-    }
-  }
-  if (!drag) drag = { kind: 'seek', T };
+  const W = tl.clientWidth, TT = plan.T;
+  const T = (p) => ((p - TL.pad) / (W - 2 * TL.pad)) * TT;
+  const h = tlEdge(x, y);
+  if (h && h.kind === 'end') {
+    // scale fixed at the longest the video can get (card fully after the clip), so the box follows the pointer
+    const FT = plan.lastEnd + END_LEN, FTx = (p) => ((p - TL.pad) / (W - 2 * TL.pad)) * FT;
+    drag = { kind: 'end', base: plan.endAt - plan.lastEnd, x0: x, T: FTx, frozen: { T: FT, segs: plan.segs.filter((s) => s.kind !== 'end').map((s) => ({ ...s })) } };
+  } else if (h) drag = { ...h, base: h.kind === 'in' ? h.c.in : h.c.out, x0: x, T, frozen: { T: TT, segs: plan.segs.map((s) => ({ ...s })) } };
+  else drag = { kind: 'seek', T };
   tl.setPointerCapture(e.pointerId);
   move(e);
 });
-tl.addEventListener('pointermove', (e) => { if (drag) move(e); });
-tl.addEventListener('pointerup', () => { if (drag && drag.kind !== 'seek') { renderClips(); changed(true); } drag = null; });
+tl.addEventListener('pointermove', (e) => {
+  if (drag) return move(e);
+  const r = tl.getBoundingClientRect(), h = tlEdge(e.clientX - r.left, e.clientY - r.top);
+  if ((h && h.kind) !== (tlHover && tlHover.kind) || (h && h.c) !== (tlHover && tlHover.c)) { tlHover = h; drawTimeline(); }
+  tl.style.cursor = h ? (h.kind === 'end' ? 'grab' : 'ew-resize') : 'pointer';
+});
+tl.addEventListener('pointerleave', () => { if (tlHover) { tlHover = null; drawTimeline(); } });
+tl.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.kind !== 'seek') { if (d.kind === 'end') save(); renderClips(); changed(true); } });
 function move(e) {
   const r = tl.getBoundingClientRect(), x = e.clientX - r.left;
   if (drag.kind === 'seek') { seekTo(drag.T(x)); return; }
+  if (drag.kind === 'end') {
+    // snaps to "after the clip" (0) and to the usual spot (its length before the end)
+    let off = Math.min(0, drag.base + drag.T(x) - drag.T(drag.x0));
+    for (const s of [0, -END_LEN]) if (Math.abs(off - s) < 0.15) off = s;
+    st.endOffset = off;
+    changed(false);
+    seekTo(plan.endAt + 0.05);
+    return;
+  }
   const dt = drag.T(x) - drag.T(drag.x0), c = drag.c;
   if (drag.kind === 'in') c.in = Math.min(Math.max(0, drag.base + dt), c.out - 0.3);
   else c.out = Math.max(Math.min(c.dur, drag.base + dt), c.in + 0.3);
   changed(false);
+  // show the frame at the edge being dragged
+  const sg = plan.segs.find((s) => s.clip === c && s.kind === 'clip');
+  if (sg) seekTo(drag.kind === 'in' ? sg.t0 : sg.t1 - 0.04);
 }
 
 // ---------- subtitles ----------
@@ -917,5 +986,5 @@ window.addEventListener('resize', drawTimeline);
   requestAnimationFrame(frame);
 })();
 
-void END_LEN; void px; void tx;
+void px; void tx;
 if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, get sel() { return capSel; }, get t() { return t; }, get plan() { return plan; } }; // local test hook

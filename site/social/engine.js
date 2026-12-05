@@ -48,9 +48,14 @@ export function buildPlan(st, track) {
     });
   }
   if (st.endCard && segs.length && segs[segs.length - 1].kind === 'clip') {
-    // the end card comes up over the last clip's final seconds while the clip keeps playing (its sound ducked under it)
-    const last = segs[segs.length - 1], len = last.t1 - last.t0;
-    return { segs, T: t, endAt: Math.max(last.t0 + Math.min(1, len / 2), t - END_LEN), endOver: true };
+    // The end card starts st.endOffset seconds from the end of the last clip (dragged on the timeline): before the end = over the
+    // clip while it keeps playing (its sound ducked), 0 = after it. It shows at least END_LEN; past the clip's end it holds the
+    // clip's last frame.
+    const last = segs[segs.length - 1], len = last.t1 - last.t0, lastEnd = t;
+    const off = Math.min(0, Math.max(-(len - 0.3), st.endOffset ?? -END_LEN));
+    const endAt = lastEnd + off, T = Math.max(lastEnd, endAt + END_LEN);
+    if (T > lastEnd + 1e-3) segs.push({ kind: 'end', t0: lastEnd, t1: T });
+    return { segs, T, endAt, lastEnd, endOver: endAt < lastEnd - 1e-3 };
   }
   if (st.endCard && segs.length) {
     segs.push({ kind: 'end', t0: t, t1: t + END_LEN });
