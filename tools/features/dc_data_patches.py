@@ -1279,6 +1279,11 @@ MP_LEVEL_ADDS.append("sound-bank gbl-fight")                             # taked
 # level already carries gbl-crafting (re/sp-parity.md); listing it here too is the same belt-and-braces as gbl-fight above. T2R_ENGINE_SFX_BANK=0 = off.
 if os.environ.get("T2R_ENGINE_SFX_BANK", "1") != "0":
     MP_LEVEL_ADDS.append("sound-bank gbl-crafting")
+# CUSTOMIZE WEAPONS: the knock of a gun put down on the bench (customize_weapons.c czw_down_sfx): the story workbench put-down events
+# sfx-wpn-workbench-{beretta-down,taurus-putdown,rifle-putdown,shotgun-putdown,bow-putdown} (gbl-workbench-ellie, 3.9 MB) and
+# sfx-wpn-workbench-{vepr,baserri}-*-gun-down (gbl-workbench-abby, 4.4 MB), both in sp-common. T2R_BENCH_SFX_BANK=0 = off.
+if os.environ.get("T2R_BENCH_SFX_BANK", "1") != "0":
+    MP_LEVEL_ADDS += ["sound-bank gbl-workbench-ellie", "sound-bank gbl-workbench-abby"]
 MP_LEVEL_ADDS.append("actor anim-shared-player-gestures")               # the placed pipe bomb: TLOU2's trap-mine plant gesture (4 MB)
 # The hit reactions (feel.c hrx_*, re/hit-reactions.md): the upper-body additive hit gestures ellie-idle-ub-hr-*-add / ellie-idle-crouch-ub-hr-*-add live in
 # anim-ellie-player-movement-combat.pak (9 MB, sp-common actor97). Whether the abby-player-fundamentals set MP loads already holds that pak is NOT known

@@ -68,6 +68,7 @@ static struct {
     float cd, cz; double cam_s;                  // the camera's eased distance (by the gun's length) / zoom, and when it last moved
     float cv[8];                                 // the rest of it, eased: distance, tan of half its view, pitch, yaw off the bench's, side, at x y z
     int drop_gun; uint64_t drop_wait; double drop_s; float h_sent;   // the gun that fell, when its fall may begin, when it began (0 = waits out of sight)
+    int drop_snd, snd_logs;                      // the fall's knock on the wood is heard (1), how many knocks were logged
 } CZWS = {.light = 1.0f, .drop_h = 0.14f, .proc = 1, .shown = -1, .drop_gun = -1, .ccat = CZ_TORSO};
 
 static int czw_oi(void) { return CZWS.gun * GM_NMODEL + CZWS.model; }
@@ -456,6 +457,19 @@ static float czw_drop(float t, int *over) {
     *over = 1;
     return 0.0f;
 }
+// the knock of a gun put down on the wood: the story's workbench sounds (banks gbl-workbench-ellie / -abby, MP_LEVEL_ADDS in dc_data_patches.py),
+// one per weight: a light pistol, the heavy revolver, a rifle, the full-auto/burst carbines (the story's VEPR), a shotgun, the double barrel,
+// the bow. The hit sits at the start of each sound, so it is played when the gun first meets the table
+static const char *czw_down_sfx(int g) {
+    const char *w = GM_GUN[g].weapon;
+    if (!strncmp(w, "bow-", 4)) return "sfx-wpn-workbench-bow-putdown";
+    if (!strncmp(w, "pistol-revolver", 15)) return "sfx-wpn-workbench-taurus-putdown";
+    if (!strncmp(w, "pistol-", 7)) return "sfx-wpn-workbench-beretta-down";
+    if (!strcmp(w, "shotgun-baserri-over-under") || strstr(w, "dbl-barrel")) return "sfx-wpn-workbench-baserri-disassemble-gun-down";
+    if (!strncmp(w, "shotgun-", 8)) return "sfx-wpn-workbench-shotgun-putdown";
+    if (!strcmp(w, "rifle-mpx5") || !strcmp(w, "rifle-burst")) return "sfx-wpn-workbench-vepr-dissasemble-gun-down";
+    return "sfx-wpn-workbench-rifle-putdown";
+}
 // this model lies on the bench from now on: it drops in, on its first side
 static void czw_show(int g, int m) {
     CZWS.gun = g; CZWS.model = m >= 0 && m < GM_GUN[g].n ? m : 0;
@@ -559,10 +573,17 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
         if (CZWS.g_obj[gi] && live_proc(CZWS.g_obj[gi])) { int ok = apply_bundle_proc(CZWS.g_obj[gi], LONG_BARREL_BUNDLE, &ret); xlog("customize: bench: long barrel %s", ok ? "given" : "NOT given"); }
     }
     // the fall begins when the picture is there (a new object a moment later: it is drawn late)
-    if (CZWS.drop_gun != gi) { CZWS.drop_gun = gi; CZWS.drop_s = 0; CZWS.drop_wait = now + (fresh ? 250 : 50); }
-    if (CZWS.drop_s == 0 && now >= CZWS.drop_wait && (!CZWS.show_at || now >= CZWS.show_at + 200)) CZWS.drop_s = czw_now_s();
+    if (CZWS.drop_gun != gi) { CZWS.drop_gun = gi; CZWS.drop_s = 0; CZWS.drop_snd = 0; CZWS.drop_wait = now + (fresh ? 250 : 50); }
+    if (CZWS.drop_s == 0 && now >= CZWS.drop_wait && (!CZWS.show_at || now >= CZWS.show_at + 200)) { CZWS.drop_s = czw_now_s(); CZWS.drop_snd = 0; }
     int over = 0;                                                     // (lying still: h stays 0, nothing more is sent)
     const float h = CZWS.drop_s == 0 ? CZS_HIDE_Y : czw_drop((float)(czw_now_s() - CZWS.drop_s), &over);
+    // the knock on the wood when it first meets the table (fall time sqrt(2h/g)); once per fall, the bounces stay quiet
+    if (CZWS.drop_s != 0 && !CZWS.drop_snd && czw_now_s() - CZWS.drop_s >= sqrtf(2.0f * CZWS.drop_h / CZW_DROP_G)) {
+        const char *snd = czw_down_sfx(CZWS.gun);
+        CZWS.drop_snd = 1;
+        ui_sfx(snd);
+        if (CZWS.snd_logs < 6) { CZWS.snd_logs++; xlog("customize: bench: %s put down -> %s", GM_GUN[CZWS.gun].weapon, snd); }
+    }
     const float f = czw_flip_at();
     const int moved = CZWS.shown != gi || f != CZWS.flip_sent || h != CZWS.h_sent;
     if (!moved && now - CZWS.t_place < 500) return;                   // (sent again twice a second: a fresh object takes its place late)
