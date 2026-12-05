@@ -158,18 +158,26 @@ function hook(ctx, st, W, H, R, t) {
   ctx.restore();
 }
 
-// Subtitles: up to 3 words at once, the word being spoken in gold. words = [{t0, t1, text}] in OUTPUT time.
+// Subtitles: a few words at once, the word being spoken in gold. words = [{t0, t1, text, br?, gs?, ge?}] in OUTPUT time.
+// Groups split by hand (br: true = this word starts a new group, false = it stays with the one before) or else automatically
+// (3 words / 20 letters / a pause / end of a sentence). gs / ge on a group's first / last word = when the group shows and goes.
 export function subGroups(words) {
   const groups = [];
   let cur = [];
   for (const w of words) {
     const last = cur[cur.length - 1];
     const chars = cur.reduce((n, x) => n + x.text.length + 1, 0) + w.text.length;
-    if (cur.length && (cur.length >= 3 || chars > 20 || w.t0 - last.t1 > 0.6 || /[.?!]$/.test(last.text))) { groups.push(cur); cur = []; }
+    const auto = cur.length && (cur.length >= 3 || chars > 20 || w.t0 - last.t1 > 0.6 || /[.?!]$/.test(last.text));
+    if (cur.length && (w.br != null ? w.br : auto)) { groups.push(cur); cur = []; }
     cur.push(w);
   }
   if (cur.length) groups.push(cur);
-  return groups.map((g, i) => ({ words: g, t0: g[0].t0, t1: Math.min(g[g.length - 1].t1 + 0.35, groups[i + 1] ? groups[i + 1][0].t0 : 1e9) }));
+  return groups.map((g, i) => {
+    const first = g[0], last = g[g.length - 1], next = groups[i + 1];
+    const t0 = first.gs != null ? Math.min(first.gs, first.t0) : first.t0;
+    const auto1 = Math.min(last.t1 + 0.35, next ? (next[0].gs != null ? next[0].gs : next[0].t0) : 1e9);
+    return { words: g, t0, t1: Math.max(last.ge != null ? last.ge : auto1, t0 + 0.1) };
+  });
 }
 
 function subtitles(ctx, st, W, H, R, t) {
@@ -195,7 +203,7 @@ function subtitles(ctx, st, W, H, R, t) {
   const pop = ease((t - g.t0) / 0.12);
   let x = W / 2 - total * k / 2;
   g.words.forEach((w, i) => {
-    const on = t >= w.t0 && t < Math.max(w.t1, (g.words[i + 1] || { t0: g.t1 }).t0);
+    const on = t >= w.t0 && t < (g.words[i + 1] ? g.words[i + 1].t0 : g.t1); // one word lit at a time, the last until the caption goes
     const s = Math.round(size * k * (0.92 + 0.08 * pop));
     text(ctx, words[i], x + ws[i] * k / 2, y, s + 'px "' + SUB + '"', on ? GOLD : '#fff', { stroke: Math.max(4, s * 0.05), blur: 20 });
     x += (ws[i] + sp) * k;

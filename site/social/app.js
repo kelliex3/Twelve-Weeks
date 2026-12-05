@@ -128,6 +128,7 @@ function play() {
   if (!plan.T) return;
   if (t >= plan.T - 0.05) t = 0;
   playing = true;
+  if (tapOn) tapStart();
   t0wall = performance.now() - t * 1000;
   if (ac && ac.state === 'suspended') ac.resume();
   startAudio();
@@ -169,6 +170,7 @@ function frame() {
   }
   $('#time').textContent = fmtT(t) + ' / ' + fmtT(plan.T);
   drawHead();
+  drawCap();
   requestAnimationFrame(frame);
 }
 
@@ -323,6 +325,253 @@ $('#subs-list').addEventListener('click', (e) => {
   const b = e.target.closest('.x'); if (!b) return;
   st.clips[+b.dataset.c].words.splice(+b.dataset.w, 1); renderSubs(); changed(false);
 });
+
+// ---------- caption editor: a zoomed strip under the timeline that follows the playhead ----------
+// Top row = caption groups (when each shows), bottom row = words (when each lights up). Everything edits the clip's own words
+// (source time) through the ref planWords() hands over, so trims and montages keep the hand timing.
+const cap = $('#cap'), capx = cap.getContext('2d');
+const CAP = { span: 6, view: 0, pad: 8, g: [8, 26], w: [44, 36] };
+let capDrag = null, tapOn = false, tapIdx = -1, undo = [];
+const capWords = () => (st.subGroups || []).flatMap((g) => g.words);
+const capW = () => cap.clientWidth;
+const cX = (v) => CAP.pad + ((v - CAP.view) / CAP.span) * (capW() - 2 * CAP.pad);
+const cT = (x) => CAP.view + ((x - CAP.pad) / (capW() - 2 * CAP.pad)) * CAP.span;
+
+function snapshot() {
+  undo.push(st.clips.map((c) => c.words && c.words.map((w) => ({ ...w }))));
+  if (undo.length > 60) undo.shift();
+}
+function undoCaps() {
+  const sn = undo.pop();
+  if (!sn) return;
+  st.clips.forEach((c, i) => { if (sn[i]) c.words = sn[i]; });
+  changed(false); renderSubs();
+}
+// Once captions are edited by hand the automatic grouping and timing stop: every caption keeps its words, its start and its end.
+function freezeGroups() {
+  (st.subGroups || []).forEach((g, gi) => {
+    g.words.forEach((w, i) => { w.ref.br = gi > 0 && i === 0; });
+    const f = g.words[0], l = g.words[g.words.length - 1];
+    if (f.ref.gs == null) setRef(f, 'gs', g.t0);
+    if (l.ref.ge == null) setRef(l, 'ge', g.t1);
+  });
+}
+const setRef = (w, k, v) => { w.ref[k] = v == null ? null : v - w.off; };
+
+function capView() {
+  const s = CAP.span;
+  if (playing || t < CAP.view || t > CAP.view + s) CAP.view = Math.max(0, Math.min(t - s * 0.3, Math.max(0, plan.T - s)));
+}
+
+// A word is lit from its start until the next word of its caption starts (the last one until the caption goes), same as the video
+function spans() {
+  const out = [];
+  (st.subGroups || []).forEach((g, gi) => g.words.forEach((w, i) => {
+    const nx = g.words[i + 1];
+    out.push({ w, g, gi, first: i === 0, last: !nx, a: w.t0, b: nx ? nx.t0 : g.t1 });
+  }));
+  return out;
+}
+
+function drawCap() {
+  const box = $('#capBox');
+  const has = capWords().length > 0 && st.template !== 'notes';
+  if (box.hidden === has) { box.hidden = !has; document.body.classList.toggle('has-caps', has); }
+  if (!has) return;
+  const dpr = window.devicePixelRatio || 1, W = capW(), H = 104;
+  if (cap.width !== Math.round(W * dpr) || cap.height !== H * dpr) { cap.width = Math.round(W * dpr); cap.height = H * dpr; }
+  capx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  capx.clearRect(0, 0, W, H);
+  capView();
+  capx.fillStyle = '#8a857a'; capx.font = '10px "Archivo Narrow"'; capx.textBaseline = 'bottom';
+  for (let s0 = Math.ceil(CAP.view * 2) / 2; s0 <= CAP.view + CAP.span; s0 += 0.5) {
+    const x = cX(s0), whole = Math.abs(s0 - Math.round(s0)) < 1e-6;
+    capx.fillRect(x, H - (whole ? 10 : 5), 1, whole ? 10 : 5);
+    if (whole) capx.fillText(fmtT(s0).replace(/\.0$/, ''), x + 3, H - 1);
+  }
+  const label = (txt, a, b, y, h, col, font) => {
+    capx.save(); capx.beginPath(); capx.rect(a, y, Math.max(0, b - a), h); capx.clip();
+    capx.fillStyle = col; capx.font = font; capx.textBaseline = 'middle'; capx.fillText(txt, a + 5, y + h / 2);
+    capx.restore();
+  };
+  // captions: when each one is on screen
+  for (const g of st.subGroups) {
+    const a = cX(g.t0), b = cX(g.t1);
+    if (b < 0 || a > W) continue;
+    const on = t >= g.t0 && t < g.t1;
+    capx.fillStyle = on ? 'rgba(232,196,106,.30)' : 'rgba(232,196,106,.12)';
+    capx.fillRect(a, CAP.g[0], Math.max(3, b - a), CAP.g[1]);
+    capx.fillStyle = '#e8c46a';
+    capx.fillRect(a, CAP.g[0], 3, CAP.g[1]); capx.fillRect(b - 3, CAP.g[0], 3, CAP.g[1]);
+    label(g.words.map((w) => w.text).join(' ').toUpperCase(), a + 3, b - 3, CAP.g[0], CAP.g[1], '#e6dfcf', '600 12px "Archivo Narrow"');
+  }
+  // words: when each one lights up
+  const sp = spans(), tw = capWords()[tapIdx];
+  for (const x of sp) {
+    const a = cX(x.a), b = cX(x.b);
+    if (b < 0 || a > W) continue;
+    const lit = t >= x.a && t < x.b;
+    capx.fillStyle = lit ? '#e8c46a' : '#2b2a26';
+    capx.fillRect(a, CAP.w[0], Math.max(2, b - a - 1), CAP.w[1]);
+    capx.fillStyle = x.first ? '#e8c46a' : 'rgba(255,255,255,.35)';
+    capx.fillRect(a, CAP.w[0] - (x.first ? 6 : 0), 2, CAP.w[1] + (x.first ? 6 : 0));
+    if (tapOn && x.w.ref === (tw && tw.ref)) { capx.strokeStyle = '#fff'; capx.lineWidth = 2; capx.strokeRect(a + 1, CAP.w[0] + 1, Math.max(2, b - a - 3), CAP.w[1] - 2); }
+    label(x.w.text, a + 1, b - 1, CAP.w[0], CAP.w[1], lit ? '#111' : '#e6dfcf', '600 13px "Archivo Narrow"');
+  }
+  capx.fillStyle = '#fff'; capx.fillRect(cX(t) - 1, 0, 2, H - 12);
+}
+
+function capHit(x, y) {
+  const groups = st.subGroups || [];
+  if (y >= CAP.g[0] - 2 && y <= CAP.g[0] + CAP.g[1] + 2) {
+    for (const g of groups) { const a = cX(g.t0), b = cX(g.t1); if (Math.abs(x - a) < 6) return { kind: 'gs', g }; if (Math.abs(x - b) < 6) return { kind: 'ge', g }; }
+    for (const g of groups) if (x > cX(g.t0) && x < cX(g.t1)) return { kind: 'gmove', g };
+  }
+  if (y >= CAP.w[0] - 6 && y <= CAP.w[0] + CAP.w[1] + 2) {
+    const sp = spans();
+    for (const s of sp) {
+      if (Math.abs(x - cX(s.a)) < 5) return { kind: 'w0', s };
+      if (s.last && Math.abs(x - cX(s.b)) < 5) return { kind: 'ge', g: s.g };
+    }
+    for (const s of sp) if (x > cX(s.a) && x < cX(s.b)) return { kind: 'wmove', s };
+  }
+  return { kind: 'seek' };
+}
+cap.addEventListener('pointermove', (e) => {
+  if (capDrag) return capMove(e);
+  const r = cap.getBoundingClientRect(), h = capHit(e.clientX - r.left, e.clientY - r.top);
+  cap.style.cursor = h.kind === 'seek' ? 'default' : h.kind.endsWith('move') ? 'grab' : 'ew-resize';
+});
+cap.addEventListener('pointerdown', (e) => {
+  const r = cap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const h = capHit(x, y);
+  capDrag = { ...h, x0: x, moved: false };
+  if (h.kind !== 'seek') {
+    snapshot(); freezeGroups();
+    // everything the drag needs, read once: values go stale while dragging (changed() rebuilds the caption list)
+    const groups = st.subGroups, g = h.g || h.s.g, gi = groups.indexOf(g);
+    const prevG = groups[gi - 1], nextG = groups[gi + 1];
+    Object.assign(capDrag, {
+      g, gt0: g.t0, gt1: g.t1, ws: g.words.map((w) => ({ w, t0: w.t0, t1: w.t1 })),
+      lo: prevG ? prevG.t1 : 0, hi: nextG ? nextG.t0 : plan.T,
+    });
+    if (h.s) {
+      const i = g.words.indexOf(h.s.w);
+      Object.assign(capDrag, { i, w: h.s.w, a: h.s.a, b: h.s.b, prev: g.words[i - 1], next: g.words[i + 1] });
+    }
+  }
+  cap.setPointerCapture(e.pointerId);
+  if (h.kind === 'seek') capMove(e);
+});
+cap.addEventListener('pointerup', () => {
+  const d = capDrag;
+  capDrag = null;
+  if (!d || d.kind === 'seek') return;
+  if (!d.moved) { undoCaps(); seekTo(d.w ? d.a : d.gt0); return; } // a click on a word or caption jumps there
+  renderSubs();
+});
+cap.addEventListener('dblclick', (e) => {
+  const r = cap.getBoundingClientRect(), h = capHit(e.clientX - r.left, e.clientY - r.top);
+  if (!h.s || (h.s.first && h.s.gi === 0)) return;
+  snapshot(); freezeGroups();
+  const g = h.s.g, gi = h.s.gi, i = g.words.indexOf(h.s.w);
+  if (h.s.first) {
+    // join to the caption before: it now runs to the end of this one
+    const pg = st.subGroups[gi - 1];
+    setRef(pg.words[pg.words.length - 1], 'ge', null);
+    setRef(h.s.w, 'gs', null);
+    h.s.w.ref.br = false;
+  } else {
+    // split: the new caption starts when this word lights up, the old one ends there
+    setRef(g.words[i - 1], 'ge', h.s.w.t0);
+    setRef(h.s.w, 'gs', h.s.w.t0);
+    h.s.w.ref.br = true;
+  }
+  changed(false); renderSubs();
+});
+function capMove(e) {
+  const r = cap.getBoundingClientRect(), x = e.clientX - r.left, T = cT(x), d = capDrag;
+  if (d.kind === 'seek') { seekTo(T); return; }
+  if (Math.abs(x - d.x0) > 2) d.moved = true;
+  if (!d.moved) return;
+  const dt = T - cT(d.x0), clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi)), M = 0.05;
+  const first = d.ws[0], last = d.ws[d.ws.length - 1];
+  if (d.kind === 'gs') {
+    // caption appears: never after its first word lights up
+    setRef(first.w, 'gs', clamp(d.gt0 + dt, d.lo, first.t0));
+  } else if (d.kind === 'ge') {
+    setRef(last.w, 'ge', clamp(d.gt1 + dt, last.t0 + 0.1, d.hi));
+  } else if (d.kind === 'gmove') {
+    const k = clamp(dt, d.lo - d.gt0, d.hi - d.gt1);
+    for (const b of d.ws) { setRef(b.w, 't0', b.t0 + k); setRef(b.w, 't1', b.t1 + k); }
+    setRef(first.w, 'gs', d.gt0 + k); setRef(last.w, 'ge', d.gt1 + k);
+  } else if (d.kind === 'w0') {
+    // the line between two words: the word on the right lights up from here
+    const lo = d.prev ? d.prev.t0 + M : Math.max(d.lo, 0), hi = d.b - M;
+    const v = clamp(d.a + dt, lo, hi);
+    setRef(d.w, 't0', v);
+    if (d.prev) setRef(d.prev, 't1', v);
+    if (!d.prev && v < d.gt0) setRef(d.w, 'gs', v); // first word earlier than the caption: the caption comes with it
+  } else if (d.kind === 'wmove') {
+    // slide the word: its start and its end (the next word's start, or the caption end) move together
+    const lo = (d.prev ? d.prev.t0 + M : d.lo) - d.a;
+    const hi = (d.next ? (d.ws[d.i + 2] ? d.ws[d.i + 2].t0 : d.gt1) - M : d.hi) - d.b;
+    const k = clamp(dt, lo, hi);
+    setRef(d.w, 't0', d.a + k); setRef(d.w, 't1', d.b + k);
+    if (d.prev) setRef(d.prev, 't1', d.a + k);
+    if (d.next) setRef(d.next, 't0', d.b + k); else setRef(d.w, 'ge', d.b + k);
+    if (!d.prev) setRef(d.w, 'gs', Math.min(d.gt0, d.a + k));
+  }
+  changed(false);
+}
+
+// Tap timing: play, press K (or the button) as each word is said; that word lights up from that moment
+function tapStart() {
+  const words = capWords();
+  tapIdx = words.findIndex((w) => w.t0 >= t - 0.05);
+  if (tapIdx < 0) tapIdx = words.length;
+  tapMsgSet();
+}
+function tapMsgSet() {
+  const w = capWords()[tapIdx];
+  $('#tapMsg').textContent = !tapOn ? '' : w ? `Play, then press K when you hear "${w.text}"` : 'All words timed. Press Tap timing to stop.';
+}
+function tap() {
+  if (!tapOn) return;
+  const words = capWords(), w = words[tapIdx];
+  if (!w) return;
+  snapshot();
+  freezeGroups();
+  const T = t;
+  const prev = words[tapIdx - 1];
+  if (prev && prev.t1 > T) setRef(prev, 't1', Math.max(prev.t0 + 0.05, T));
+  if (prev && prev.t0 >= T) setRef(prev, 't0', T - 0.1);
+  setRef(w, 't0', T); setRef(w, 't1', T + 0.4);
+  // the caption comes up with its first tapped word and goes a moment after its last one
+  const g = (st.subGroups || []).find((x) => x.words.some((y) => y.ref === w.ref));
+  if (g && g.words[0].ref === w.ref) setRef(w, 'gs', null);
+  if (g && g.words[g.words.length - 1].ref === w.ref) setRef(w, 'ge', null);
+  if (prev && g && g.words[0].ref === w.ref) { const pg = st.subGroups[st.subGroups.indexOf(g) - 1]; if (pg && pg.t1 > T) setRef(pg.words[pg.words.length - 1], 'ge', T); }
+  // words after it that now start too early move along behind it (they get tapped next)
+  let edge = T + 0.4;
+  for (let j = tapIdx + 1; j < words.length && words[j].t0 < edge; j++) { setRef(words[j], 't0', edge); setRef(words[j], 't1', edge + 0.3); edge += 0.3; }
+  const ng = g && st.subGroups[st.subGroups.indexOf(g) + 1];
+  if (ng && ng.t0 < T + 0.4) setRef(ng.words[0], 'gs', null); // the next caption must not cover the word just tapped
+  tapIdx++;
+  changed(false);
+  tapMsgSet();
+}
+$('#tap').addEventListener('click', (e) => {
+  e.currentTarget.blur(); // Space must play, not press the button again
+  tapOn = !tapOn;
+  $('#tap').classList.toggle('on', tapOn);
+  if (tapOn) tapStart(); else tapMsgSet();
+});
+$('#capUndo').addEventListener('click', undoCaps);
+$('#capIn').addEventListener('click', () => { CAP.span = Math.max(2, CAP.span / 1.5); });
+$('#capOut').addEventListener('click', () => { CAP.span = Math.min(30, CAP.span * 1.5); });
+cap.addEventListener('wheel', (e) => { e.preventDefault(); CAP.span = Math.min(30, Math.max(2, CAP.span * (e.deltaY > 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
+window.addEventListener('resize', drawCap);
 
 // ---------- right panel ----------
 function renderClips() {
@@ -504,6 +753,8 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
   if (e.code === 'ArrowLeft') seekTo(t - (e.shiftKey ? 1 : 1 / 30));
   if (e.code === 'ArrowRight') seekTo(t + (e.shiftKey ? 1 : 1 / 30));
+  if (e.code === 'KeyK') { e.preventDefault(); tap(); }
+  if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoCaps(); }
 });
 $('#guides').addEventListener('change', sync);
 $('#pick').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
@@ -536,3 +787,4 @@ window.addEventListener('resize', drawTimeline);
 })();
 
 void END_LEN; void px; void tx;
+if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, get t() { return t; } }; // local test hook

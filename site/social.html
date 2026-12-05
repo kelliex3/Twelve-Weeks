@@ -44,6 +44,18 @@
       </div>
     </div>
     <div class="tl-wrap"><canvas id="tl" height="130"></canvas><div id="head" class="head"></div></div>
+    <div id="capBox" class="cap-box" hidden>
+      <div class="cap-bar">
+        <b>Captions</b>
+        <button id="tap" title="Play, then press K on each word as it is said">Tap timing</button>
+        <span id="tapMsg" class="tap-msg"></span>
+        <span class="sp"></span>
+        <button id="capUndo" title="Ctrl+Z">Undo</button>
+        <button id="capOut" title="Show more time">−</button><button id="capIn" title="Show less time">+</button>
+      </div>
+      <canvas id="cap" height="104"></canvas>
+      <p class="hint">Top row = when each caption shows: drag it to move, drag its ends to change when it appears and goes. Bottom row = when each word lights up: drag a word or its ends. Double-click a word to start a new caption there (or join it to the one before).</p>
+    </div>
     <p class="hint">Space = play / pause, arrows = step a frame (Shift = 1 s). Drag the gold edges of a clip to trim it. In Crop, drag the picture to move it.</p>
   </section>
 

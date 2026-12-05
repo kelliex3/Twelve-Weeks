@@ -74,9 +74,12 @@ export function planWords(plan) {
   for (const s of plan.segs) {
     if (s.kind !== 'clip' || !s.clip.words) continue;
     const a = s.src0, b = s.src0 + (s.t1 - s.t0);
+    const off = s.t0 - a; // source time + off = output time
     for (const w of s.clip.words) {
       if (w.t1 <= a || w.t0 >= b || !w.text.trim()) continue;
-      out.push({ text: w.text.trim(), t0: Math.max(w.t0, a) - a + s.t0, t1: Math.min(w.t1, b) - a + s.t0 });
+      // ref = the clip's own word, so the caption editor can change it; br / gs / ge = hand-made group break, show start, show end
+      out.push({ text: w.text.trim(), t0: Math.max(w.t0, a) + off, t1: Math.min(w.t1, b) + off, ref: w, off,
+        br: w.br, gs: w.gs == null ? null : w.gs + off, ge: w.ge == null ? null : w.ge + off });
     }
   }
   return out;
