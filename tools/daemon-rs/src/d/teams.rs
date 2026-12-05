@@ -1244,6 +1244,9 @@ impl SocialHost for SocialHostImpl {
         }
         alive
     }
+    fn region_pref(&self, token: &str) -> Option<&'static str> {
+        DED.own_pref(token)
+    }
     fn mm_prestart(&self, token: &str) -> bool {
         let Some(g) = soc_mm() else { return false };
         g.matches.iter().any(|(mid, pl)| {
