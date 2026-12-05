@@ -81,13 +81,27 @@ pub fn table_text<F: FnOnce() -> Vec<Row>>(fetch: F) -> String {
 }
 
 /// `table_text` with the clock value given.
+/// One rebuild at a time: while one asker rebuilds the table, the others get the old one (live 12-05: every asker of an expired
+/// table rebuilt it at once, 300 rank lookups each, and the daemon's threads piled up behind them).
+static BUILDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn table_text_at<F: FnOnce() -> Vec<Row>>(fetch: F, now: f64) -> String {
     {
         let c = CACHE.lock();
         if c.t != 0.0 && now - c.t < table_ttl() {
             return c.text.clone();
         }
+        if BUILDING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+            return c.text.clone();
+        }
     }
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            BUILDING.store(false, Ordering::Release);
+        }
+    }
+    let _done = Done;
     let text = wire(&fetch());
     let mut c = CACHE.lock();
     c.t = now;

@@ -191,7 +191,7 @@ static RANK_TOK: LazyLock<Mutex<HashMap<String, (f64, i64, i64)>>> = LazyLock::n
 pub fn rank_of_token(token: &str) -> (i64, i64) {
     let now = clock::mono();
     if let Some(hit) = RANK_TOK.lock().get(token) {
-        if now - hit.0 < 15.0 {
+        if now - hit.0 < 120.0 { // (15 s until 12-05: every table rebuild missed all 300 rows)
             return (hit.1, hit.2);
         }
     }
