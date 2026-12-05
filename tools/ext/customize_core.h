@@ -495,7 +495,12 @@ CZ_API void cz_effective(int fac, int sex, const uint8_t *it, uint8_t *out) {
 // a pushed copy for the worn set: under the tactical set its tactical twin when the record has one (data without the twins: the shared copy)
 static int cz_take_copy(const cz_part_t *sup, uint8_t *keep, int n, const char *copy, int tac, int hidden) {
     char t[0x40];
-    if (tac && cz_tac_name(copy, t, sizeof t) && cz_take(sup, keep, n, t, hidden)) return 1;
+    if (tac && cz_tac_name(copy, t, sizeof t)) {
+        if (cz_take(sup, keep, n, t, hidden)) return 1;
+        // (data without this twin: the police copy of a HEAD has the triangles under the police helmet dropped - under the tactical helmet that
+        // is the back of the skull. No copy then: the stock head stays and cz_armour_pairs skips the pair. A torso / bag copy is only pushed deeper.)
+        if (strstr(copy, "-head-")) return 0;
+    }
     return cz_take(sup, keep, n, copy, hidden);
 }
 CZ_API int cz_select(int fac, int sex, const uint8_t *it0, const cz_part_t *sup, int n, const char *const *tx, const char *const *lx, uint8_t *keep) {

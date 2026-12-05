@@ -465,7 +465,9 @@ def compose_checks(L, T):
         k4, kept4, _, _ = run("wlf", "m", it, sup2, lx=["wlf-t2r-bkkydex-m11"])
         check(set(kept4) == set(kept), f"default armour row with twins in the record: extra {sorted(set(kept4) - set(kept))}")
         k5, kept5, _, _ = run("wlf", "m", it_t, base, lx=["wlf-t2r-bkkydex-m11"])
-        check(k5 > 0 and police <= {n for n, _ in kept5}, "tactical row without twins in the record: the police copies")
+        # (a missing twin: torso / bag keep the police copy; a HEAD keeps the stock head - the police head copy has no back of the skull under the tactical helmet)
+        heads = {n for n in police if "-head-" in n}
+        check(k5 > 0 and (police - heads) <= {n for n, _ in kept5} and not (heads & {n for n, _ in kept5}), f"tactical row without twins in the record: police torso / bag copies, stock heads (heads kept {sorted(heads & {n for n, _ in kept5})})")
     # Seraphite HOOD UP: the hood-up mesh shown, the hood-down one kept hidden (the hood switch / armour clash still find it)
     hats = [x["label"] for x in T[("scar", "m")]["hat"]]
     if "HOOD UP" in hats:

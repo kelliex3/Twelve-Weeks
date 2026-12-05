@@ -32,6 +32,31 @@ def tac_twins():
     apu = sys.modules.get("armour_push")
     out = set(apu.TWINS) if apu is not None else set()
     out |= {e["tac"] for e in ci.armor_fit().values() if e.get("tac")}
+    out |= stock_twins()
+    return out
+
+
+def stock_twins():
+    """The tactical twins of the game's OWN pushed copies (militia-arm1-NN-kit torsos + heads, bag copies, the female farm01 ones). armour_push.build /
+    armour_female.build_copies stage them (and fill armour_push.TWINS) LATER in the build than this module runs (build_dll.py: look patches first,
+    STEP armour_push after), so TWINS was empty here and only the armor_fit copies got a twin record: under TACTICAL ARMOR the game's own tops,
+    heads and bags fell back to the police copy (seen in a test build: 'militia-arm1-11-torso hidden -> shown' under t2rar-m-helmet; 28 twins in the wlf m
+    superset = the armor_fit ones only). The names are fixed by the source tables, so derive them (cloth props have none; Seraphite never wears the set)."""
+    if os.environ.get("T2R_ARMOUR_TAC_TWIN", "1") == "0":
+        return set()
+    srcs, props = dict(dp.ARMOUR_UNDER_SOURCES), set(dp.ARMOUR_UNDER_PROPS)
+    if dp.ARMOUR_RIG_FEMALE_ON:
+        srcs.update(dp.ARMOUR_UNDER_SOURCES_F)
+        props |= dp.ARMOUR_UNDER_PROPS_F
+    out = set()
+    for src, parts in srcs.items():
+        if src in props:
+            continue
+        for p in parts:
+            c = dp.armour_trimmed(p)
+            t = None if p.startswith("scar") else next((c.replace(a, b, 1) for a, b in _TAC_RULES if a in c), None)
+            if t:
+                out.add(t)
     return out
 
 

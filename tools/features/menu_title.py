@@ -115,13 +115,19 @@ def patch_registry(path):
     j = i + 1
     while j < len(lines) and not lines[j].startswith("level-name "):
         j += 1
-    if "sound-bank " + TITLE_BANK in lines[i:j]:
+    # the CUSTOMIZE WEAPONS bench stands in the menu world, not in the MP level: MP_LEVEL_ADDS banks never load there (the put-down knock was silent),
+    # so the story workbench banks ride on this kept menu level too (gbl-workbench-shared = light loop / shell sounds). T2R_BENCH_SFX_BANK=0 = off
+    banks = [TITLE_BANK]
+    if os.environ.get("T2R_BENCH_SFX_BANK", "1") != "0":
+        banks += ["gbl-workbench-ellie", "gbl-workbench-abby", "gbl-workbench-shared"]
+    banks = ["sound-bank " + x for x in banks if "sound-bank " + x not in lines[i:j]]
+    if not banks:
         return False
     k = i + 1
     while k < j and not lines[k].startswith("package "):
         k += 1
     while k + 1 < j and lines[k + 1].startswith("package "):
         k += 1
-    lines.insert(k + 1, "sound-bank " + TITLE_BANK)
+    lines[k + 1:k + 1] = banks
     open(path, "wb").write(nl.join(lines).encode("latin1"))
     return True

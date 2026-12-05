@@ -45648,6 +45648,14 @@ static void feature_test_kill(void) {
         uint64_t n = dc_call(fnv64("get-num-dropped-weapons"), 0, &none);
         xlog("test kill +%llu frames: dropped weapons %lld", (unsigned long long)(g_frame - killed_at), (long long)n);
     }
+#ifndef T2R_RELEASE
+    if (g_test_killkey && match_substate() == 6 && game_focused() && key_edge(VK_INSERT)) {
+        // dev test kit: Insert = +500 parts (store / upgrade / ammo tests without grinding). Dev ext only, never in a release.
+        uint32_t me = *(uint32_t *)VMA(0x180138090);
+        award_raw(500, me, "Test Parts");
+        xlog("test kit: +500 parts for slot %u (Insert)", me);
+    }
+#endif
     if (g_test_killkey && match_substate() == 6 && game_focused() && key_edge(VK_F12)) {
         // a "remote" molotov from the other slot, onto our own feet (friendly fire test)
         float b[16];
