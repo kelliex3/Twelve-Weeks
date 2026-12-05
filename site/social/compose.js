@@ -270,10 +270,9 @@ function titleCard(ctx, st, W, H, seg, t) {
   ctx.restore();
 }
 
-// End card: over the last clip's final moments (END_FADE before it ends) the picture blurs and darkens, then holds on its
-// last frame with TWELVE-WEEKS.COM on top. No cut.
-export const END_FADE = 0.7;
-const FADE_LEN = 1.2;
+// End card: over the last clip's final seconds (from st.endAt) the picture blurs and darkens while the clip keeps playing,
+// and PLAY FOR FREE NOW comes up on top. No cut. (Patch notes have no clip at the end: there it holds on the last frame.)
+const FADE_LEN = 1.0;
 
 function endLayer(ctx, st, W, H, k, l2) {
   const v = st.format === '9x16';
@@ -281,24 +280,37 @@ function endLayer(ctx, st, W, H, k, l2) {
   ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
   ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = l2;
-  text(ctx, 'TWELVE-WEEKS.COM', W / 2, H * 0.5, (v ? 112 : 120) + 'px ' + hf(st), '#fff', { blur: 30, dy: 8 });
+  const big = 'PLAY FOR FREE NOW';
+  let size = v ? 116 : 128;
+  ctx.font = size + 'px ' + hf(st);
+  const maxW = v ? 940 : 1500;
+  if (ctx.measureText(big).width > maxW) size = Math.floor(size * maxW / ctx.measureText(big).width);
+  const y = H * 0.48 - (1 - l2) * 16;
+  text(ctx, big, W / 2, y, size + 'px ' + hf(st), '#fff', { blur: 30, dy: 8 });
+  text(ctx, 'Requires The Last of Us Part II', W / 2, y + size * 0.62 + 34, '600 ' + (v ? 38 : 34) + 'px "Archivo Narrow"', 'rgba(255,255,255,.82)', { spacing: 1, blur: 10, dy: 3 });
   ctx.restore();
 }
 
-// picture under the end card: the composed clip frame, blurred and darkened by k
+// picture under the end card: the frame faded to a blurred copy (a tiny version stretched up: a blur filter costs ~100 ms a
+// frame at this size) and darkened by k. frame = what to blur; when it is ctx's own canvas the sharp picture is already there.
 function endPicture(ctx, frame, W, H, k) {
+  const sm = smallCanvas(Math.round(W / 16), Math.round(H / 16));
+  sm.ctx.filter = 'blur(1px)';
+  sm.ctx.drawImage(frame, 0, 0, sm.c.width, sm.c.height);
+  sm.ctx.filter = 'none';
   ctx.save();
-  ctx.fillStyle = '#070808';
+  if (frame !== ctx.canvas) ctx.drawImage(frame, 0, 0, W, H);
+  ctx.globalAlpha = k;
+  ctx.drawImage(sm.c, -40, -40, W + 80, H + 80);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = `rgba(0,0,0,${(0.45 * k).toFixed(3)})`;
   ctx.fillRect(0, 0, W, H);
-  ctx.filter = `blur(${(26 * k).toFixed(1)}px) brightness(${(1 - 0.45 * k).toFixed(3)})`;
-  const m = 50 * k; // a little larger so the blurred edge does not pull in a dark border
-  ctx.drawImage(frame, -m, -m, W + 2 * m, H + 2 * m);
   ctx.restore();
 }
 
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-const endK = (st, t) => smooth((t - (st.endAt - END_FADE)) / FADE_LEN);
-const endL2 = (st, t) => smooth((t - (st.endAt - END_FADE) - 0.5) / 0.6);
+const endK = (st, t) => smooth((t - st.endAt) / FADE_LEN);
+const endL2 = (st, t) => smooth((t - st.endAt - 0.35) / 0.6);
 
 // st = editor state + derived plan; src = the video element / image for this frame (or null); seg = the plan segment at time t.
 export function drawFrame(ctx, st, src, seg, t, lastFrame) {
@@ -329,16 +341,15 @@ export function drawFrame(ctx, st, src, seg, t, lastFrame) {
     }
     watermark(ctx, st, W, H, R);
     credit(ctx, st, W, H, R);
-    // keep the finished frame: the end card fades in over it and then holds on the last one
-    if (lastFrame) lastFrame.getContext('2d').drawImage(ctx.canvas, 0, 0, W, H);
-    if (st.endAt && t > st.endAt - END_FADE && lastFrame) {
+    if (st.endAt && t > st.endAt) {
       const k = endK(st, t);
-      endPicture(ctx, lastFrame, W, H, k);
+      endPicture(ctx, ctx.canvas, W, H, k);
       endLayer(ctx, st, W, H, k, endL2(st, t));
     }
   } else if (seg && seg.kind === 'card') {
     card(ctx, st, W, H, seg, t);
     watermark(ctx, { ...st, frame: 'crop' }, W, H, null);
+    if (lastFrame) lastFrame.getContext('2d').drawImage(ctx.canvas, 0, 0, W, H); // the end card after patch notes holds on this
   } else if (seg && seg.kind === 'title') {
     titleCard(ctx, st, W, H, seg, t);
   } else if (seg && seg.kind === 'end') {

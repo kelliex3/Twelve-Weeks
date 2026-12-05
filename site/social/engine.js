@@ -1,9 +1,9 @@
 // Twelve Weeks social editor: the timeline plan (what plays when) and the audio mix. Pure functions of the editor state, used by the
 // preview and the export alike.
-import { END_FADE } from './compose.js'; // the end card starts fading in this long before the last clip ends
 
 export const SR = 48000;
 export const END_LEN = 2.6;
+const DUCK_END = 0.35; // clip sound under the end card
 
 const beatsOf = (track, offset) => (track && track.beats && track.beats.length ? track.beats.map((b) => b - offset).filter((b) => b > 0.05) : []);
 
@@ -46,6 +46,11 @@ export function buildPlan(st, track) {
       segs.push({ kind: 'clip', t0: t, t1: e, clip: c, src0: c.in, flash: st.template === 'montage' && i > 0 });
       t = e;
     });
+  }
+  if (st.endCard && segs.length && segs[segs.length - 1].kind === 'clip') {
+    // the end card comes up over the last clip's final seconds while the clip keeps playing (its sound ducked under it)
+    const last = segs[segs.length - 1], len = last.t1 - last.t0;
+    return { segs, T: t, endAt: Math.max(last.t0 + Math.min(1, len / 2), t - END_LEN), endOver: true };
   }
   if (st.endCard && segs.length) {
     segs.push({ kind: 'end', t0: t, t1: t + END_LEN });
@@ -122,8 +127,8 @@ function clipEnvelope(plan, step) {
   return env;
 }
 
-// The whole soundtrack as one buffer: clip sound + music bed (ducked under the clip). The music plays on under the end card
-// and fades out with it; the last clip's sound fades out while the end card fades in.
+// The whole soundtrack as one buffer: clip sound + music bed (ducked under the clip). Under the end card the clip sound drops to
+// about a third (never silent) and the music comes up, then both fade out with the card.
 export async function mixAudio(st, plan, music) {
   const len = Math.max(1, Math.ceil(plan.T * SR));
   const ac = new OfflineAudioContext(2, len, SR);
@@ -136,10 +141,13 @@ export async function mixAudio(st, plan, music) {
       src.buffer = s.clip.audio;
       const g = ac.createGain();
       const d = s.t1 - s.t0, f = 0.012;
-      const fo = st.endCard && Math.abs(s.t1 - plan.endAt) < 1e-3 ? Math.min(END_FADE, d / 2) : f;
       g.gain.setValueAtTime(0, s.t0);
       g.gain.linearRampToValueAtTime(st.clipVol, s.t0 + f);
-      g.gain.setValueAtTime(st.clipVol, s.t0 + d - fo);
+      if (plan.endOver && plan.endAt > s.t0 && plan.endAt < s.t1) {
+        g.gain.setValueAtTime(st.clipVol, plan.endAt);
+        g.gain.linearRampToValueAtTime(st.clipVol * DUCK_END, Math.min(s.t1 - 0.2, plan.endAt + 0.8));
+        g.gain.setValueAtTime(st.clipVol * DUCK_END, s.t1 - 0.15);
+      } else g.gain.setValueAtTime(st.clipVol, s.t0 + d - f);
       g.gain.linearRampToValueAtTime(0, s.t0 + d);
       src.connect(g).connect(master);
       src.start(s.t0, s.src0, d);
@@ -156,7 +164,8 @@ export async function mixAudio(st, plan, music) {
     const curve = new Float32Array(Math.ceil(end / step) + 1);
     for (let i = 0; i < curve.length; i++) {
       const t = i * step;
-      let v = st.musicVol * (env ? 1 - 0.62 * env[Math.min(env.length - 1, i)] : 1);
+      const under = plan.endOver ? Math.min(1, Math.max(0, (t - plan.endAt) / 0.8)) : 0; // clip ducked under the end card: music comes up
+      let v = st.musicVol * (env ? 1 - 0.62 * env[Math.min(env.length - 1, i)] * (1 - under) : 1);
       v *= Math.min(1, t / 0.4); // short fade in
       const fo = end - t;
       const fl = st.endCard ? 1.6 : 0.9; // slower fade under the end card

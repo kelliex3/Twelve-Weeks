@@ -213,6 +213,13 @@ function drawTimeline() {
     tlx.restore();
     if (sg.kind === 'clip' && st.template !== 'notes') { tlx.fillStyle = '#e8c46a'; tlx.fillRect(a + 1, 18, 3, 40); tlx.fillRect(b - 4, 18, 3, 40); }
   }
+  // end card over the end of the last clip
+  if (plan.endOver) {
+    const a = X(plan.endAt), b = X(plan.T);
+    tlx.fillStyle = 'rgba(232,196,106,.22)'; tlx.fillRect(a, 40, b - a - 4, 18);
+    tlx.fillStyle = '#e8c46a'; tlx.font = '600 11px "Archivo Narrow"';
+    tlx.save(); tlx.beginPath(); tlx.rect(a, 40, b - a - 4, 18); tlx.clip(); tlx.fillText('END CARD', a + 5, 44); tlx.restore();
+  }
   // subtitles
   for (const g of st.subGroups || []) {
     tlx.fillStyle = 'rgba(232,196,106,.35)';
