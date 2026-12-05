@@ -273,7 +273,8 @@ static void padinj_watch_defaults(void) {
     g_padi.dg_w[0] = padinj_watch("evade"); g_padi.dg_w[1] = padinj_watch("dodge"); g_padi.dg_w[2] = padinj_watch("evade-start");
     static const char *const W[] = {"evade", "sprint", "aim", "fire", "crouch-press", "prone-toggle", "reload", "interact", "jump", "melee-attack-shiv",
                                     "weapon-cross-up", "weapon-cross-down", "weapon-cross-left", "weapon-cross-right",
-                                    "fire-press", "fire-hold", "aim-hold"};   // bow test: the bow draw never read 'fire' (bot fell back to the script wrapper)
+                                    "fire-press", "fire-hold", "aim-hold",
+                                    "shoulder-switch", "shoulder-switch-release"};   // bow test: the bow draw never read 'fire' (bot fell back to the script wrapper); the SHOULDER SWAP key (keybind.c)
     for (size_t i = 0; i < sizeof W / sizeof *W; i++) padinj_watch(W[i]);
 }
 // v5-pinpress: the device's melee-attack button on the read joypad, independent of any block (keyboard + every pad the engine reads). held = seen in the last 30 frames' Update;

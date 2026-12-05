@@ -80,10 +80,13 @@ static int kb_glyph(int vk, char *b, int n) {
     return 1;
 }
 static int kb_ptt_vk(void) { return g_ptt_vk ? g_ptt_vk : VC_KEYS[g_voice_key >= 0 && g_voice_key < 6 ? g_voice_key : 0]; }
-static int kb_cur_vk(int which) { return which == 0 ? kb_ptt_vk() : g_mark_vk; }      // (0 = MARK unset: the game's Flashlight key)
+#define KB_ROWS 3
+static const char *kb_what(int which) { return which == 0 ? "PUSH TO TALK" : which == 1 ? "MARK" : "SHOULDER SWAP"; }
+static int kb_cur_vk(int which) { return which == 0 ? kb_ptt_vk() : which == 1 ? g_mark_vk : g_swap_vk; }      // (0 = MARK unset: the game's Flashlight key)
 static void kb_cell_text(int which, char *b, int n) {
     if (which == 0) { kb_key_name(kb_ptt_vk(), b, n); return; }
-    if (g_mark_vk) kb_key_name(g_mark_vk, b, n); else snprintf(b, n, "FLASHLIGHT KEY");
+    int vk = kb_cur_vk(which);
+    if (vk) kb_key_name(vk, b, n); else snprintf(b, n, "%s", which == 1 ? "FLASHLIGHT KEY" : "NOT SET");
 }
 #define KB_CELL_WIDE 358.0f          // (names_widgets.py CELL_WIDE: the cell group; the 288 cell is centred in it)
 #define KB_CELL_H 108.0f
@@ -98,10 +101,10 @@ static struct {
     uint8_t held[256];               // down when the take began (or a key already used): ignored until released
 } g_kb;
 static void kb_save(int which, int vk) {
-    if (which == 0) g_ptt_vk = vk; else g_mark_vk = vk;
+    if (which == 0) g_ptt_vk = vk; else if (which == 1) g_mark_vk = vk; else g_swap_vk = vk;
     char b[48];
     kb_cell_text(which, b, sizeof b);
-    xlog("keybind: %s set to %s (vk 0x%02x)%s", which ? "MARK" : "PUSH TO TALK", b, vk, vk ? "" : " - the default");
+    xlog("keybind: %s set to %s (vk 0x%02x)%s", kb_what(which), b, vk, vk ? "" : " - the default");
     ui_sfx("sfx-select");
 }
 // the path of a cell part: the progress view's parts (Bar, Old / OldT, Arw, New / NewT) are children of <nm>Pg (key_cell)
@@ -171,7 +174,7 @@ static int kb_cell(const char *nm, const char *row, int which, float lx0, float 
     } else {
         kb_hide_key(nm, "Ic", "Tx"); kb_hide_key(nm, "IcN", "TxN");
         if (prog) {
-            static float last_fill[2] = {-1.0f, -1.0f};
+            static float last_fill[KB_ROWS] = {-1.0f, -1.0f, -1.0f};
             if (g_kb.fill != last_fill[which]) { last_fill[which] = g_kb.fill; w_scale(kb_partw(nm, "Bar"), g_kb.fill > 0.001f ? g_kb.fill : 0.001f, 1.0f); }
             float t = (float)(GetTickCount64() - g_kb.key_at) / (KB_SLIDE_S * 1000.0f);
             if (t > 1.0f) t = 1.0f;
@@ -182,7 +185,7 @@ static int kb_cell(const char *nm, const char *row, int which, float lx0, float 
             kb_show_key(nm, "New", "NewT", g_kb.vk, which);
         } else { kb_part(nm, "OldT", 0); kb_part(nm, "NewT", 0); }
     }
-    static int logged[2];
+    static int logged[KB_ROWS];
     if (!logged[which]) { logged[which] = 1; xlog("keybind: %s cell at canvas %.0f,%.0f (row %.0f,%.0f - %.0f,%.0f)", nm, cx, cy, x0, y0, x1, y1); }
     return 1;
 }
@@ -238,7 +241,7 @@ static int kb_any_down(void) {                     // any key or mouse button do
     return 0;
 }
 static void kb_end(const char *why, uint64_t now) {
-    xlog("keybind: %s rebind %s", g_kb.which ? "MARK" : "PUSH TO TALK", why);
+    xlog("keybind: %s rebind %s", kb_what(g_kb.which), why);
     g_kb.on = 0; g_kb.vk = 0; g_kb.fill = 0.0f;
     g_kb.post = 1; g_kb.post_until = now + 3000;    // (the gate stays until every key / button is up: no key repeat reaches the menu)
 }
@@ -269,7 +272,7 @@ static void kb_take_tick(uint64_t now) {           // one frame of "taking a key
         if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_APPS || vk == VK_SNAPSHOT || vk == VK_NUMLOCK || vk == VK_SCROLL) continue;
         if (!g_kb.vk) g_kb.key_at = now;                                      // (a key after an early release goes on from the bar's level)
         g_kb.vk = vk;
-        { static int n; if (LOGCAP(n, 12)) xlog("keybind: holding vk 0x%02x for %s (bar %.2f)", vk, g_kb.which ? "MARK" : "PUSH TO TALK", g_kb.fill); }
+        { static int n; if (LOGCAP(n, 12)) xlog("keybind: holding vk 0x%02x for %s (bar %.2f)", vk, kb_what(g_kb.which), g_kb.fill); }
         return;
     }
     if (g_kb.vk) {                                                            // released early: drain, then ask again
@@ -293,20 +296,21 @@ static void feature_keybind(void) {
         return;
     }
     if (g_kb.on && !game_focused()) kb_end("cancelled (the game lost focus)", now);
-    static const char *const ROW[2] = {"buttonPttKey", "buttonMarkKey"}, *const CELL[2] = {"kcPtt", "kcMark"};
-    int foc[2] = {kb_row_focused(ROW[0]), kb_row_focused(ROW[1])};
+    static const char *const ROW[KB_ROWS] = {"buttonPttKey", "buttonMarkKey", "buttonSwapKey"}, *const CELL[KB_ROWS] = {"kcPtt", "kcMark", "kcSwap"};
+    int foc[KB_ROWS];
+    for (int k = 0; k < KB_ROWS; k++) foc[k] = kb_row_focused(ROW[k]);
     int sel = menu_edge(0x6695c5b7921bb5ddULL /* menu-select */, &h_sel);
     if (g_kb.on) kb_take_tick(now);
     float lx0 = 0, ly0 = 0, lx1 = 0, ly1 = 0;
     uint64_t l = ui_w("anim-group.list");
     int hl = l && ui_rect_ss(l, &lx0, &ly0, &lx1, &ly1);
-    float r[2][4];
-    int shown[2];
-    for (int k = 0; k < 2; k++) shown[k] = kb_cell(CELL[k], ROW[k], k, lx0, ly0, lx1, ly1, hl, foc[k], &r[k][0], &r[k][1], &r[k][2], &r[k][3]);
+    float r[KB_ROWS][4];
+    int shown[KB_ROWS];
+    for (int k = 0; k < KB_ROWS; k++) shown[k] = kb_cell(CELL[k], ROW[k], k, lx0, ly0, lx1, ly1, hl, foc[k], &r[k][0], &r[k][1], &r[k][2], &r[k][3]);
     if (g_kb.on || g_kb.post || !game_focused()) { v_was = 1; return; }
     int v = (GetAsyncKeyState('V') & 0x8000) != 0, v_edge = v && !v_was;
     v_was = v;
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < KB_ROWS; k++) {
         if (!foc[k] || !shown[k]) continue;
         if (sel) {
             if (ui_select_is_mouse()) {            // a click selects the row under the cursor only (modepick.c /)
@@ -318,11 +322,11 @@ static void feature_keybind(void) {
             for (int vk = 1; vk < 256; vk++) g_kb.held[vk] = (KB_KEY(vk) & 0x8000) != 0;     // (the select key itself)
             kt_raw_install();
             g_kb_gate_until = now + 250;
-            xlog("keybind: %s rebind - HOLD NEW INPUT", k ? "MARK" : "PUSH TO TALK");
+            xlog("keybind: %s rebind - HOLD NEW INPUT", kb_what(k));
             return;
         }
         if (v_edge) {                               // the native page's V UNBIND: back to the default
-            if ((k == 0 && g_ptt_vk) || (k == 1 && g_mark_vk)) kb_save(k, 0);
+            if ((k == 0 && g_ptt_vk) || (k == 1 && g_mark_vk) || (k == 2 && g_swap_vk)) kb_save(k, 0);
             return;
         }
     }
@@ -336,6 +340,41 @@ static void keybind_mark_tick(void) {
         int ok = padinj_press("flashlight-toggle", 120);
         static int logged;
         if (logged < 6) { logged++; xlog("keybind: MARK key press -> flashlight-toggle %s", ok ? "injected" : "NOT injected (command bit not learned yet)"); }
+    }
+    was = d;
+}
+// SHOULDER SWAP key in a match: a press = the engine command shoulder-switch for ~120 ms, the command the game's own shoulder swap
+// key sends while aiming. The engine's TryShoulderSwap (exe 0x140ad3e80, called every frame; winmm wraps it for the mirrored pose, the
+// pistol hand and the hip camera) reads shoulder-switch (or shoulder-switch-release, by a setting) through the button read 0x141d9d2e0
+// and flips the side at player+0x4820 (0 = swapped), then sends the anim event shoulder-swap. Its other checks stay the engine's (a cooldown,
+// scoped in = no swap, and a camera check: [cam]->vtable[0x498](side)). Whether that camera check lets a swap through outside aiming is
+// NOT proven yet: the log says it ("keybind: SHOULDER SWAP key ... side 1 -> 0" or "... NOT swapped"). Works while aiming too (= the
+// native key). winmm sees the new side the same frame (mirror, pistol hand, hip camera follow it).
+static void keybind_swap_tick(void) {
+    typedef uint8_t *(*fn_me)(void);
+    static int was, pend, side0, nlog;
+    static uint64_t pend_at;
+    int vk = g_swap_vk;
+    int d = vk && game_focused() && !g_ch_ed.on && match_substate() == 6 && (GetAsyncKeyState(vk) & 0x8000);
+    uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL), *pl = NULL;
+    if ((d && !was) || pend) {
+        pl = ((fn_me)(exe + 0xdabea0))();
+        if (pl && IsBadReadPtr(pl + 0x4820, 4)) pl = NULL;
+    }
+    if (d && !was && pl && !pend) {
+        side0 = *(volatile int32_t *)(pl + 0x4820);
+        uint64_t none = 0, ar = dc_call(fnv64("player-is-aiming?"), 0, &none);
+        int ok = padinj_press("shoulder-switch", 120);                  // (the engine reads this one or shoulder-switch-release, by a setting:
+        ok |= padinj_press("shoulder-switch-release", 120) << 1;        //  each is injected once its bit is learned, the other is never read)
+        pend = 1; pend_at = GetTickCount64();
+        if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (%s, side %d) -> shoulder-switch %s", ar != ~0ULL && (ar & 0xff) ? "aiming" : "not aiming",
+                                   side0, ok == 3 ? "injected (both)" : ok == 1 ? "injected" : ok == 2 ? "injected (release form)" : "NOT injected (command bit not learned yet)");
+        if (!ok) pend = 0;
+    } else if (pend && (!pl || GetTickCount64() - pend_at > 400 || *(volatile int32_t *)(pl + 0x4820) != side0)) {
+        int now = pl ? *(volatile int32_t *)(pl + 0x4820) : -1;
+        if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP %s (side %d -> %d after %llu ms)", now != side0 && now >= 0 ? "swapped" : "NOT swapped", side0, now,
+                                   (unsigned long long)(GetTickCount64() - pend_at));
+        pend = 0;
     }
     was = d;
 }

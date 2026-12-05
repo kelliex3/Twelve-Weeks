@@ -69149,6 +69149,8 @@ static void voice_chat3_sync(void) {
 // PUSH TO TALK / MARK rebind cells on OPTIONS > MULTIPLAYER (keybind.c): fields 19-20 = a Windows
 // virtual-key code, 0 = the default (PUSH TO TALK: the VC_KEYS pick above, V; MARK: the game's own Flashlight binding)
 static volatile int32_t g_ptt_vk, g_mark_vk;
+// field 24: SHOULDER SWAP KEY rebind cell (keybind.c, 0 = not set)
+static volatile int32_t g_swap_vk;
 // fields 21-23: MICROPHONE (0 = the Windows default, n = waveIn device n - 1), MICROPHONE VOLUME and
 // VOICE CHAT VOLUME (steps 0..10 = 0..200 %, 5 = 100 %). Voice output is the game's own output device (in a match the voice plays inside the
 // game's audio engine, which is what places it on the talker), so there is no output device row.
@@ -69178,18 +69180,19 @@ static int32_t *settings_ptr(int i) {
     case 13: return (int32_t *)&g_p1m_pref;       // PART I MAPS (working row, forced 0 while locked - see p1m_locked)
     case 11: return (int32_t *)&g_region_pref;    // reserved (was the REGION PREFERENCE mockup), always 0
     case 23: return (int32_t *)&g_region_pref2;   // REGION PREFERENCE: 0 ANY, 1 NORTH AMERICA, 2 EUROPE, 3 ASIA-PACIFIC
+    case 24: return (int32_t *)&g_swap_vk;        // SHOULDER SWAP KEY rebind cell (virtual key, 0 = not set)
     case 12: return (int32_t *)&g_input_pref;     // INPUT PREFERENCE (mockup row, reserved: always 0 = ANY while MOCK_LOCKED)
     default: return (int32_t *)VMA(0x18013822C);  // 60 FPS LOCK = winmm to1-menu-fps-cap (range 0..1, default 1; the page's movss 60.0 at winmm 0x1800633cd)
     }
 }
-#define NSETTINGS 24
+#define NSETTINGS 25
 static int32_t g_settings_last[NSETTINGS];
 static int g_settings_ok;
 static void settings_save(void) {
     FILE *f = fopen(g_settings_path, "w");
     if (!f) return;
     for (int i = 0; i < NSETTINGS; i++) fprintf(f, "%d ", i == 13 ? p1m_store() : *settings_ptr(i));       // PART I MAPS: the kept choice while the row is locked
-    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref (t2r)\n", f);
+    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref swap-vk (t2r)\n", f);
     fclose(f);
 }
 static void apply_settings_defaults(void) {
@@ -69201,10 +69204,10 @@ static void apply_settings_defaults(void) {
     static const uint8_t expect[7] = {0x48, 0x8D, 0x05, 0x60, 0x82, 0x0D, 0x07};   // lea rax,[rip+0x70d8260]
     #endif
     if (memcmp(exe + 0x1c82c59, expect, 7)) { hook_miss(exe + 0x1c82c59, 7, "settings: exe build differs, skipped"); return; }
-    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0};
+    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0};
     FILE *f = fopen(g_settings_path, "r");
-    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
-                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
+    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
+                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23], &v[24]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
     int have = nf >= 5;
     if (f) fclose(f);
     if (v[5] != 0) v[5] = 1;
@@ -69222,6 +69225,7 @@ static void apply_settings_defaults(void) {
     if (v[20] < 0 || v[20] > 8) v[20] = 0;
     for (int i = 21; i < 23; i++) if (v[i] < 0 || v[i] > 10) v[i] = 5;
     if (v[23] < 0 || v[23] > 3) v[23] = 0;                       // REGION PREFERENCE (a file from before field 23: ANY)
+    if (v[24] < 2 || v[24] > 254 || v[24] == VK_ESCAPE) v[24] = 0;   // SHOULDER SWAP KEY (a file from before field 24: not set)
     g_p1m_keep = v[13];                                          // (the row reads 0 until the Part I maps are seen; the kept choice comes back then)
     for (int i = 0; i < NSETTINGS; i++) *settings_ptr(i) = v[i];
     if (!have || nf < NSETTINGS) settings_save();
@@ -69421,7 +69425,7 @@ static void feature_settings_persist(void) {
     static const char *const nm[NSETTINGS] = {"subtitles", "names", "colors", "reticle", "radar", "BOW AIM ARC", "60 FPS LOCK", "DISABLE MP UI", "DISABLE RADAR",
                                               "DISABLE LIVES COUNTER", "DISABLE SUPPLIES / PARTS", "REGION PREFERENCE", "INPUT PREFERENCE", "PART I MAPS", "DISABLE CHAT",
                                               "DISABLE VOICE CHAT", "VOICE CHAT MODE", "PUSH TO TALK KEY", "PUSH TO TALK CELL", "MARK CELL",
-                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE"};
+                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE", "SHOULDER SWAP KEY"};
     if (!g_settings_ok || (g_frame % 60)) return;
     voice_chat3_sync();
     int changed = 0;
@@ -75739,7 +75743,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(vc_tick());                          // voice chat (voice.c)
     PF(uid_tick());                         // dev: menu page dump (uidump.c)
     PF(feature_keybind());                  // PTT / MARK in-place rebind on OPTIONS > MULTIPLAYER (keybind.c)
-    PF(keybind_mark_tick()); PF(feature_lipsync());                // the MARK key in a match -> flashlight-toggle (keybind.c)
+    PF(keybind_mark_tick()); PF(keybind_swap_tick()); PF(feature_lipsync());                // the MARK key in a match -> flashlight-toggle (keybind.c)
 #ifndef T2R_RELEASE
     PF(vsp_tick());                         // dev: VOIP spike (t2r-voip-spike.txt)
 #endif
