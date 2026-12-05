@@ -418,7 +418,9 @@ def demo(page, S, pl=0):
     party = S.get("party")
     typing = S.get("typing") is not None
     # left
-    ln = len(party) + 2 if party else 0
+    # S["popen"]: the MEMBERS CAN INVITE row (friends13.h fr13_open_row: the daemon knows the switch, the party is not full); True / False = on / off
+    orow = bool(party) and S.get("popen") is not None and len(party) < S.get("pmax", 4)
+    ln = len(party) + 2 + int(orow) if party else 0
     by["lNone"]["visible"] = int(not ln)
     by["lNone"]["text"] = T("NO PARTY YET. INVITE A FRIEND FROM THE LIST ON THE RIGHT - A PARTY QUEUES TOGETHER AND PLAYS ON ONE TEAM.",
                           "JESZCZE NIE MASZ GRUPY. ZAPROŚ ZNAJOMEGO Z LISTY PO PRAWEJ - GRUPA SZUKA MECZU RAZEM I GRA W JEDNEJ DRUŻYNIE.")
@@ -449,6 +451,16 @@ def demo(page, S, pl=0):
             else:
                 d = dict(name=T("UNREADY", "NIEGOTOWY") if me_ready else T("READY UP", "GOTOWY"), wide=1, edge=me_ready,
                          st=T("THE LEADER STARTS THE SEARCH AND THE READY PARTY GOES IN TOGETHER", "LIDER ZACZYNA SZUKANIE, A GOTOWA GRUPA IDZIE RAZEM"))
+        elif orow and i == nm + 1:
+            on_ = bool(S["popen"])
+            if me_leader:
+                st = T("EVERYONE IN THE PARTY CAN INVITE THEIR OWN FRIENDS", "KAŻDY W GRUPIE MOŻE ZAPRASZAĆ SWOICH ZNAJOMYCH") if on_ else T("ONLY YOU CAN INVITE", "TYLKO TY MOŻESZ ZAPRASZAĆ")
+            else:
+                st = T("YOU CAN INVITE YOUR FRIENDS - THE LEADER CAN TURN THIS OFF", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH - LIDER MOŻE TO WYŁĄCZYĆ") if on_ else                      T("THE LEADER TURNED THIS OFF - ONLY THE LEADER INVITES", "LIDER TO WYŁĄCZYŁ - ZAPRASZA TYLKO LIDER")
+                foc = hov = 0
+            d = dict(name=T("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ"), wide=1, st=st, edge=on_,
+                     ac=(T("TURN OFF", "WYŁĄCZ") if on_ else T("TURN ON", "WŁĄCZ")) if me_leader else "",
+                     ca=T("ON", "WŁ.") if on_ else "", cg="" if on_ else T("OFF", "WYŁ."))
         else:
             d = dict(name=T("DISBAND PARTY", "ROZWIĄŻ GRUPĘ") if me_leader else T("LEAVE PARTY", "OPUŚĆ GRUPĘ"), wide=1,
                      st=T("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") if me_leader else T("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY"))

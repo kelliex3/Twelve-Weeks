@@ -130,7 +130,7 @@ static int fr_start(int sub, const char *arg) {       // 1 = a request went out
     return 1;
 }
 // ------------------------------------------------------------------ state
-enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD };
+enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD, A_POPEN };
 static struct {
     int have, fails, ok_once, dead, ver;
     uint64_t next_poll, ok_at;
@@ -567,7 +567,10 @@ static void ft_tick(uint64_t now, int panel, int on_page, int hud) {
     if (!(g_frame % 90)) { T13.qa = T13.qx = -1; }          // re-asserted twice a second (the engine's own page animations never fight it long)
 }
 // ------------------------------------------------------------------ rows
-static int fr_left_n(void) { return g_f13.has_party ? g_f13.nm + 2 : 0; }
+// PARTY rows: members, READY / YOU START THE SEARCH, [MEMBERS CAN INVITE], LEAVE
+static int fr_left_n(void) { return g_f13.has_party ? g_f13.nm + 2 + fr13_open_row(&g_f13) : 0; }
+static int fr_open_idx(void) { return fr13_open_row(&g_f13) ? g_f13.nm + 1 : -1; }
+static int fr_leave_idx(void) { return g_f13.nm + 1 + fr13_open_row(&g_f13); }
 static int fr_right_rows(fr_row_t *r) { return fr13_rows(&g_f13, r, 1 + FR_NPI + 2 * FR_RROWS + FR_NF); }
 static int fr_my_ready(void) { for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].me) return g_f13.m[i].ready; return 0; }
 // the actions of a row: *pri / *sec = A_* (A_NONE when there is none)
@@ -576,7 +579,8 @@ static void fr_row_actions(int col, int idx, const fr_row_t *rows, int nrows, in
     if (col == 0) {
         if (idx < g_f13.nm) { if (g_f13.me_leader && !g_f13.m[idx].me) { *pri = A_PROMOTE; *sec = A_KICK; } }
         else if (idx == g_f13.nm) *pri = g_f13.me_leader ? A_NONE : A_READY;       // (the leader starts the search, he has nothing to ready up)
-        else if (idx == g_f13.nm + 1) *pri = A_LEAVE;
+        else if (idx == fr_open_idx()) *pri = g_f13.me_leader ? A_POPEN : A_NONE;      // (only the leader flips it)
+        else if (idx == fr_leave_idx()) *pri = A_LEAVE;
         return;
     }
     if (idx < 0 || idx >= nrows) return;
@@ -601,6 +605,7 @@ static const char *fr_label(int a) {
     case A_KICK: return FRT("KICK", "WYRZUĆ");
     case A_READY: return fr_my_ready() ? FRT("UNREADY", "NIEGOTOWY") : FRT("READY UP", "GOTOWY");
     case A_LEAVE: return g_f13.me_leader ? FRT("DISBAND PARTY", "ROZWIĄŻ GRUPĘ") : FRT("LEAVE PARTY", "OPUŚĆ GRUPĘ");
+    case A_POPEN: return g_f13.popen ? FRT("TURN OFF", "WYŁĄCZ") : FRT("TURN ON", "WŁĄCZ");
     default: return "";
     }
 }
@@ -732,6 +737,18 @@ static void fr_fill(void) {
             if (g_f13.me_leader) { d.name = FRT("YOU START THE SEARCH", "TY ZACZYNASZ SZUKANIE"); d.st = FRT("FIND MATCH ON THE MP MENU - THE PARTY GOES IN ONCE EVERYONE IS READY", "ZNAJDŹ MECZ W MENU MP - GRUPA IDZIE RAZEM, GDY WSZYSCY SĄ GOTOWI"); }
             else { d.name = fr_label(A_READY); d.st = FRT("THE LEADER STARTS THE SEARCH AND THE READY PARTY GOES IN TOGETHER", "LIDER ZACZYNA SZUKANIE, A GOTOWA GRUPA IDZIE RAZEM"); d.edge = fr_my_ready(); }
             g_fr_player = 0; fr_set_row(0, i, &d, g_f13.me_leader ? 0 : foc, g_f13.me_leader ? 0 : hov); g_fr_player = 1;
+        } else if (i == fr_open_idx()) {
+            // (party members invite their own friends - friends of friends - unless the leader turns it off)
+            d.wide = 1;
+            d.name = FRT("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ");
+            d.st = g_f13.me_leader ? (g_f13.popen ? FRT("EVERYONE IN THE PARTY CAN INVITE THEIR OWN FRIENDS", "KAŻDY W GRUPIE MOŻE ZAPRASZAĆ SWOICH ZNAJOMYCH")
+                                                  : FRT("ONLY YOU CAN INVITE", "TYLKO TY MOŻESZ ZAPRASZAĆ"))
+                                   : (g_f13.popen ? FRT("YOU CAN INVITE YOUR FRIENDS - THE LEADER CAN TURN THIS OFF", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH - LIDER MOŻE TO WYŁĄCZYĆ")
+                                                  : FRT("THE LEADER TURNED THIS OFF - ONLY THE LEADER INVITES", "LIDER TO WYŁĄCZYŁ - ZAPRASZA TYLKO LIDER"));
+            d.ac = fr_label(pri);
+            d.edge = g_f13.popen;
+            if (g_f13.popen) d.ca = FRT("ON", "WŁ."); else d.cg = FRT("OFF", "WYŁ.");
+            g_fr_player = 0; fr_set_row(0, i, &d, g_f13.me_leader ? foc : 0, g_f13.me_leader ? hov : 0); g_fr_player = 1;
         } else {
             d.wide = 1;
             d.name = fr_label(A_LEAVE); d.st = g_f13.me_leader ? FRT("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") : FRT("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY");
@@ -1352,6 +1369,7 @@ static void fr_do(int code, int col, int idx, const fr_row_t *rows, int nr) {
     case A_KICK: fr_act_queue(code, 10, id); break;
     case A_READY: fr_act_queue(code, 12, fr_my_ready() ? "0" : "1"); break;
     case A_LEAVE: fr_act_queue(code, 9, ""); break;
+    case A_POPEN: fr_act_queue(code, 23, g_f13.popen ? "0" : "1"); break;     // (daemon S_POPEN)
     default: break;
     }
 }
@@ -1486,7 +1504,7 @@ static void fr_page_tick(uint64_t now, uint64_t top) {
     if (sel) { if (pri != A_NONE) fr_do(pri, col, F13.foc[col], rows, nr); else if (n) ui_sfx("sfx-menu-error"); }
     if (kx || pad_act) { if (sec != A_NONE) fr_do(sec, col, F13.foc[col], rows, nr); }
     if (kr && g_f13.has_party && !g_f13.me_leader) fr_do(A_READY, 0, g_f13.nm, rows, nr);
-    if (kl && g_f13.has_party) fr_do(A_LEAVE, 0, g_f13.nm + 1, rows, nr);
+    if (kl && g_f13.has_party) fr_do(A_LEAVE, 0, fr_leave_idx(), rows, nr);
     if (km && col == 1 && F13.foc[1] < nr && rows[F13.foc[1]].kind == FR_K_FRIEND) fm_open_id(g_f13.f[rows[F13.foc[1]].idx].id);     // M: a message to the focused friend
     if (sel || kx || pad_act || kr || kl || up || down || sw) F13.dirty = 1;
     }

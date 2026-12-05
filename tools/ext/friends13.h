@@ -23,6 +23,7 @@ typedef struct {
     int ok; char err[16];
     char me_id[40], me_name[36];
     int nf, ni, no, npi, nm, has_party, me_leader, pmax, searching, lsearch;
+    int has_popen, popen;                                     // the server says whether members may invite their friends ("open", daemon S_POPEN 23); absent = an older daemon: leader only
     fr_f_t f[FR_NF];
     fr_r_t in[FR_NR], out[FR_NR], pinv[FR_NPI];
     fr_m_t m[FR_NM];
@@ -231,6 +232,7 @@ static int fr13_parse(fr13_t *d, const char *text, size_t len) {
                 else if (!strcmp(k2, "searching")) d->searching = fj_int(&j);
                 else if (!strcmp(k2, "lsearch")) d->lsearch = fj_int(&j);      // the party LEADER is searching (members' clients follow, friends13.c fr_party_tick)
                 else if (!strcmp(k2, "max")) d->pmax = fj_int(&j);
+                else if (!strcmp(k2, "open")) { d->has_popen = 1; d->popen = fj_int(&j); }
                 else if (!strcmp(k2, "members")) {
                     if (!fj_eat(&j, '[')) { j.bad = 1; break; }
                     while (fj_more(&j)) { fr_m_t t; fr_rd_m(&j, &t); if (d->nm < FR_NM) d->m[d->nm++] = t; if (j.bad) break; }
@@ -268,6 +270,8 @@ static int fr13_rows(const fr13_t *d, fr_row_t *out, int cap) {
 static int fr13_badge(const fr13_t *d) { return d->ni + d->npi + d->unread_total; }      // requests + party invites + unread messages (chat)
 // the presence of a friend as the panel words it: 0 offline, 1 launcher, 2 menu, 3 searching, 4 in a match
 static int fr13_presence(const char *st) { return !strcmp(st, "match") ? 4 : !strcmp(st, "search") ? 3 : !strcmp(st, "menu") ? 2 : !strcmp(st, "launcher") ? 1 : 0; }
-// a friend can be invited when it is online (any presence but offline), is not in my party already, and I am the leader or have no party
-static int fr13_can_invite(const fr13_t *d, const fr_f_t *f) { return fr13_presence(f->status) > 0 && !f->party && (!d->has_party || d->me_leader) && (d->nm < (d->pmax ? d->pmax : 4)); }
+// a friend can be invited when it is online (any presence but offline), is not in my party already, and I am the leader, have no party, or the leader lets members invite
+static int fr13_can_invite(const fr13_t *d, const fr_f_t *f) { return fr13_presence(f->status) > 0 && !f->party && (!d->has_party || d->me_leader || d->popen) && (d->nm < (d->pmax ? d->pmax : 4)); }
+// the MEMBERS CAN INVITE row of the PARTY list: the daemon knows the switch and the party is not full (a full party invites nobody; the 6 row widgets fit 4 members + 2 actions)
+static int fr13_open_row(const fr13_t *d) { return d->has_party && d->has_popen && d->nm < (d->pmax ? d->pmax : 4); }
 #endif
