@@ -47,6 +47,13 @@ int main(int argc, char **argv) {
     for (int i = 0; i < len; i++) if (((unsigned char)d.f[0].name[i] & 0xC0) == 0x80 && (i == 0 || (unsigned char)d.f[0].name[i - 1] < 0x80)) okutf = 0;
     CHECK(len > 0 && len < 36 && okutf && ((unsigned char)d.f[0].name[len - 1] < 0x80 || ((unsigned char)d.f[0].name[len - 1] & 0xC0) == 0x80), "a long name is cut on a character boundary (%d bytes)", len);
     CHECK(fr13_presence("search") == 3 && fr13_presence("off") == 0 && fr13_can_invite(&d, &d.f[0]) == 1, "presence / can-invite");
+    // members can invite (daemon S_POPEN): a member invites only when the party says "open":true; an older daemon (no key) = leader only
+    const char *pm = "{\"ok\":1,\"me\":{\"id\":\"s:1\",\"name\":\"M\"},\"friends\":[{\"id\":\"s:9\",\"name\":\"F\",\"status\":\"menu\",\"party\":false}],\"party\":{\"id\":\"p1\",\"leader\":\"s:2\",\"meLeader\":false,\"max\":4,\"open\":true,\"members\":[{\"id\":\"s:2\",\"name\":\"L\",\"status\":\"menu\",\"leader\":true,\"ready\":true,\"me\":false},{\"id\":\"s:1\",\"name\":\"M\",\"status\":\"menu\",\"leader\":false,\"ready\":true,\"me\":true}]},\"pinv\":[]}";
+    CHECK(fr13_parse(&d, pm, strlen(pm)) && d.has_popen && d.popen && !d.me_leader && fr13_can_invite(&d, &d.f[0]) && fr13_open_row(&d), "a member of an open party can invite a friend (row shown)");
+    static char pc[1024]; snprintf(pc, sizeof pc, "%s", pm); char *o = strstr(pc, "\"open\":true"); memcpy(o, "\"open\":0   ", 11);
+    CHECK(fr13_parse(&d, pc, strlen(pc)) && d.has_popen && !d.popen && !fr13_can_invite(&d, &d.f[0]), "a closed party: the member cannot invite");
+    memcpy(o, "\"xxxx\":0   ", 11);
+    CHECK(fr13_parse(&d, pc, strlen(pc)) && !d.has_popen && !fr13_can_invite(&d, &d.f[0]) && !fr13_open_row(&d), "an older daemon (no open key): leader only, no row");
     CHECK(!fr13_parse(&d, "{\"ok\":1,\"me\":{\"id\":\"s:1\"", 24), "a truncated reply is refused");
     CHECK(!fr13_parse(&d, "garbage", 7), "garbage is refused");
     printf("%s\n", fails ? "FAILED" : "all ok");
