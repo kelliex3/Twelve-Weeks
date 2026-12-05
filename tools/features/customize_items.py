@@ -1519,6 +1519,7 @@ U_LABELS = {1: "downs", 2: "executions", 3: "revives", 4: "headshots", 5: "marks
             9: "nail-bomb-downs", 10: "gifts", 11: "melee-downs", 12: "shiv-kills", 13: "long-range-downs",
             14: "downs-9mm", 15: "downs-revolver", 16: "downs-shorty", 17: "downs-hunting-rifle", 18: "downs-semi-auto", 19: "downs-burst-rifle",
             20: "downs-bow",
+            34: "downs-vintage-rifle", 35: "downs-pump-shotgun", 36: "downs-double-barrel", 37: "exec-pump-shotgun", 38: "exec-double-barrel",
             40: "exec-variable-rifle", 41: "exec-hunting-rifle", 42: "exec-bow", 43: "exec-full-auto", 44: "exec-semi-auto", 45: "exec-tactical-shotgun",
             46: "exec-frontier-rifle", 47: "exec-burst-rifle", 48: "exec-9mm", 49: "exec-revolver", 50: "exec-burst-pistol", 51: "exec-enforcer",
             52: "exec-shorty",
@@ -1580,6 +1581,13 @@ U_CHAL = {
     "exec-burst-pistol": ("count", 50, "DOUBLE TAP", "EXECUTE %d ENEMIES WITH THE BURST PISTOL", _X, 1),
     "exec-enforcer": ("count", 51, "ENFORCER", "EXECUTE %d ENEMIES WITH THE ENFORCER", _X, 1),
     "exec-shorty": ("count", 52, "SAWN OFF", "EXECUTE %d ENEMIES WITH THE SHORTY", _X, 1),
+    # guns without a down / execution counter (for the gun model challenges). Ids 34..38 = no daily mission
+    # (t2r-ext.c mis_down_book / mis_exec_gun_id count them; the 0xE2 report never sends them: ids over 6 go only as the running mission)
+    "downs-vintage-rifle": ("count", 34, "BOLT ACTION", "DOWN %d ENEMIES WITH THE VINTAGE RIFLE", _W, 1),
+    "downs-pump-shotgun": ("count", 35, "PUMP ACTION", "DOWN %d ENEMIES WITH THE PUMP SHOTGUN", _W, 1),
+    "downs-double-barrel": ("count", 36, "BOTH BARRELS", "DOWN %d ENEMIES WITH THE DOUBLE BARREL", _W, 1),
+    "exec-pump-shotgun": ("count", 37, "CLOSE QUARTERS", "EXECUTE %d ENEMIES WITH THE PUMP SHOTGUN", _X, 1),
+    "exec-double-barrel": ("count", 38, "STACKED", "EXECUTE %d ENEMIES WITH THE DOUBLE BARREL", _X, 1),
     "assists": ("count", 54, "GOT YOUR BACK", "EARN %d ASSISTS", (10, 25, 50, 100, 150, 200, 300, 400, 500, 750), 1),
     "team-revenge": ("count", 55, "SETTLE THE SCORE", "AVENGE %d DOWNED TEAMMATES", _A, 1),
     "streaks-stopped": ("count", 56, "NOT TODAY", "END %d ENEMY KILL STREAKS", (1, 2, 3, 5, 8, 10, 15, 20, 25, 30), 2),
@@ -1803,6 +1811,11 @@ def _new_unlocks():
     with open(NEW_UNLOCKS_CSV, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if not (r.get("item") or "").strip():
+                continue
+            # category "gun" = a gun model of the CUSTOMIZE weapons page (gun_models.h; note = "gun <weapon id> <model key>"). No lock is
+            # coded for gun models yet: checked, then skipped here, so they never reach the clothes rows.
+            if r["category"].strip().lower() == "gun":
+                assert r["challenge"].strip() in U_CHAL and int(r["count"]) >= 1, f"{NEW_UNLOCKS_CSV}: gun row {r['item']}"
                 continue
             k = (r["faction"].strip().lower(), r["category"].strip().lower(), r["item"].strip().upper())
             ch, n = r["challenge"].strip(), int(r["count"])

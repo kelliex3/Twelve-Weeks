@@ -34,9 +34,9 @@ static const char *const CZ_CAT_LABEL[CZ_NCAT] = {"HEADWEAR", "TORSO", "LOWER", 
 #define CZK_N 15
 static const char *const CZK_KEY[CZK_N] = {"", "weeks", "rank", "survivors", "safes", "mapwins", "wins", "matches", "flawless", "streak", "count", "best", "og", "kellie", "ach"};
 #define CZ_NLBL 64          // per-match counters (t2r-ext.c g_mis_cnt, MIS_N): file key per counted id, NULL = not kept
-static const char *const CZ_LBL_KEY[CZ_NLBL] = {NULL, "downs", "executions", "revives", "headshots", "marks", "heals", "special-executions", "molotov-downs", "nail-bomb-downs", "gifts", "melee-downs", "shiv-kills", "long-range-downs", "downs-9mm", "downs-revolver", "downs-shorty", "downs-hunting-rifle", "downs-semi-auto", "downs-burst-rifle", "downs-bow", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, "exec-variable-rifle", "exec-hunting-rifle", "exec-bow", "exec-full-auto", "exec-semi-auto", "exec-tactical-shotgun", "exec-frontier-rifle", "exec-burst-rifle", "exec-9mm", "exec-revolver", "exec-burst-pistol", "exec-enforcer", "exec-shorty", NULL, "assists", "team-revenge", "streaks-stopped", "retaliations", "rapid-kills", "kills-while-hurt", "last-one-standing", "crafts", "interrogations-denied", "marked-target-kills"};
+static const char *const CZ_LBL_KEY[CZ_NLBL] = {NULL, "downs", "executions", "revives", "headshots", "marks", "heals", "special-executions", "molotov-downs", "nail-bomb-downs", "gifts", "melee-downs", "shiv-kills", "long-range-downs", "downs-9mm", "downs-revolver", "downs-shorty", "downs-hunting-rifle", "downs-semi-auto", "downs-burst-rifle", "downs-bow", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, "downs-vintage-rifle", "downs-pump-shotgun", "downs-double-barrel", "exec-pump-shotgun", "exec-double-barrel", NULL, "exec-variable-rifle", "exec-hunting-rifle", "exec-bow", "exec-full-auto", "exec-semi-auto", "exec-tactical-shotgun", "exec-frontier-rifle", "exec-burst-rifle", "exec-9mm", "exec-revolver", "exec-burst-pistol", "exec-enforcer", "exec-shorty", NULL, "assists", "team-revenge", "streaks-stopped", "retaliations", "rapid-kills", "kills-while-hurt", "last-one-standing", "crafts", "interrogations-denied", "marked-target-kills"};
 typedef struct { unsigned char kind, arg; const char *key, *title, *line; } cz_chal_t;   // kind CZK_*, arg = counter id (count / best)
-#define CZ_NCHAL 64
+#define CZ_NCHAL 69
 static const cz_chal_t CZ_CHAL[CZ_NCHAL] = {{0, 0, "", "", ""},
     {CZK_WEEKS, 0, "weeks", "THE LONG ROAD", "SURVIVE %u WEEKS"},
     {CZK_RANK, 0, "rank", "VETERAN", "REACH RANK %u"},
@@ -81,6 +81,11 @@ static const cz_chal_t CZ_CHAL[CZ_NCHAL] = {{0, 0, "", "", ""},
     {CZK_COUNT, 50, "exec-burst-pistol", "DOUBLE TAP", "EXECUTE %u ENEMIES WITH THE BURST PISTOL"},
     {CZK_COUNT, 51, "exec-enforcer", "ENFORCER", "EXECUTE %u ENEMIES WITH THE ENFORCER"},
     {CZK_COUNT, 52, "exec-shorty", "SAWN OFF", "EXECUTE %u ENEMIES WITH THE SHORTY"},
+    {CZK_COUNT, 34, "downs-vintage-rifle", "BOLT ACTION", "DOWN %u ENEMIES WITH THE VINTAGE RIFLE"},
+    {CZK_COUNT, 35, "downs-pump-shotgun", "PUMP ACTION", "DOWN %u ENEMIES WITH THE PUMP SHOTGUN"},
+    {CZK_COUNT, 36, "downs-double-barrel", "BOTH BARRELS", "DOWN %u ENEMIES WITH THE DOUBLE BARREL"},
+    {CZK_COUNT, 37, "exec-pump-shotgun", "CLOSE QUARTERS", "EXECUTE %u ENEMIES WITH THE PUMP SHOTGUN"},
+    {CZK_COUNT, 38, "exec-double-barrel", "STACKED", "EXECUTE %u ENEMIES WITH THE DOUBLE BARREL"},
     {CZK_COUNT, 54, "assists", "GOT YOUR BACK", "EARN %u ASSISTS"},
     {CZK_COUNT, 55, "team-revenge", "SETTLE THE SCORE", "AVENGE %u DOWNED TEAMMATES"},
     {CZK_COUNT, 56, "streaks-stopped", "NOT TODAY", "END %u ENEMY KILL STREAKS"},
@@ -143,13 +148,13 @@ static const cz_item_t cz_l_wlf_m_torso[] = {
     {"ROLLED-SLEEVE JACKET", 1, cz_s9, NULL, NULL, 4, 0, 15, NULL, 0},
     {"OVERSHIRT", 1, cz_s10, cz_s11, NULL, 17, 0, 9, NULL, 0},
     {"LEATHER JACKET", 1, cz_s12, NULL, NULL, 29, 0, 55, NULL, 0},
-    {"HENLEY, HARNESS", 1, cz_s13, NULL, NULL, 45, 0, 8, NULL, 0},
+    {"HENLEY, HARNESS", 1, cz_s13, NULL, NULL, 50, 0, 8, NULL, 0},
     {"WORN ZIP JACKET", 1, cz_s14, NULL, NULL, 7, 0, 3, NULL, 0},
-    {"M-65 JACKET", 1, cz_s15, NULL, NULL, 61, 0, 1, NULL, 0},
+    {"M-65 JACKET", 1, cz_s15, NULL, NULL, 66, 0, 1, NULL, 0},
     {"LONG SLEEVE, HARNESS", 1, cz_s16, NULL, NULL, 31, 0, 15, NULL, 0},
     {"HOODIE", 1, cz_s17, NULL, NULL, 0, 0, 0, NULL, 0},
-    {"BLACK LEATHER JACKET", 1, cz_s18, NULL, NULL, 54, 0, 9, NULL, 0},
-    {"THERMAL, HARNESS", 1, cz_s19, NULL, NULL, 49, 0, 8, NULL, 0},
+    {"BLACK LEATHER JACKET", 1, cz_s18, NULL, NULL, 59, 0, 9, NULL, 0},
+    {"THERMAL, HARNESS", 1, cz_s19, NULL, NULL, 54, 0, 8, NULL, 0},
     {"HOODED JACKET, HARNESS", 1, cz_s20, NULL, NULL, 2, 0, 3, NULL, 0},
     {"WORK JACKET", 1, cz_s21, NULL, NULL, 9, 0, 3, NULL, 0},
     {"UTILITY JACKET", 1, cz_s22, NULL, NULL, 34, 0, 9, NULL, 0},
@@ -159,9 +164,9 @@ static const char *const cz_s25[] = {"militia-male-b-legs", "militia-male-b-legs
 static const char *const cz_s26[] = {"militia-male-c-legs", "militia-male-c-legs-loleg-l", "militia-male-c-legs-loleg-r", "militia-male-c-legs-upleg-l", "militia-male-c-legs-upleg-r", "militia-male-1hmelee-holster", "militia-male-d-holster", NULL};
 static const char *const cz_s27[] = {"militia-male-d-legs", "militia-male-d-legs-loleg-l", "militia-male-d-legs-loleg-r", "militia-male-d-legs-upleg-l", "militia-male-d-legs-upleg-r", "militia-male-1hmelee-holster", "militia-male-d-holster", NULL};
 static const cz_item_t cz_l_wlf_m_lower[] = {
-    {"BROWN CARGO PANTS", 1, cz_s24, NULL, NULL, 44, 0, 20, NULL, 0},
+    {"BROWN CARGO PANTS", 1, cz_s24, NULL, NULL, 49, 0, 20, NULL, 0},
     {"OLIVE CARGO PANTS", 1, cz_s25, NULL, NULL, 24, 0, 25, NULL, 0},
-    {"FADED CARGO PANTS", 1, cz_s26, NULL, NULL, 48, 0, 6, NULL, 0},
+    {"FADED CARGO PANTS", 1, cz_s26, NULL, NULL, 53, 0, 6, NULL, 0},
     {"CARGO PANTS, DROP HOLSTER", 1, cz_s27, NULL, NULL, 0, 0, 0, NULL, 0}};
 static const char *const cz_s28[] = {"militia-t2r-bp-rigged-11", NULL};
 static const char *const cz_s29[] = {"militia-t2r-bp-rigged-12", NULL};
@@ -172,7 +177,7 @@ static const cz_item_t cz_l_wlf_m_backpack[] = {
     {"CANVAS DAYPACK", 1, cz_s28, NULL, NULL, 0, 0, 0, NULL, 0},
     {"PATCHED RUCKSACK", 1, cz_s29, NULL, NULL, 20, 0, 6, NULL, 0},
     {"FIELD PACK", 1, cz_s30, NULL, NULL, 16, 0, 20, NULL, 0},
-    {"TACTICAL PACK", 1, cz_s31, NULL, NULL, 51, 0, 175, NULL, 0},
+    {"TACTICAL PACK", 1, cz_s31, NULL, NULL, 56, 0, 175, NULL, 0},
     {"SCHOOL BAG", 1, cz_s32, NULL, NULL, 13, 0, 15, NULL, 0}};
 static const char *const cz_s33[] = {"militia-male-head-02", "scar-t2r-hfm-01-wm02x", NULL};
 static const char *const cz_s34[] = {"t2r-gm-m-bong-b", "t2r-gm-m-bong-c", NULL};
@@ -197,14 +202,14 @@ static const char *const cz_s52[] = {"t2r-gm-m-bong-a", "t2r-gm-m-bong-b", NULL}
 static const cz_item_t cz_l_wlf_m_face[] = {
     {"FACE 02", 1, cz_s33, NULL, cz_s34, 12, 0, 20, NULL, 0},
     {"FACE 03", 1, cz_s35, NULL, cz_s36, 4, 0, 20, NULL, 0},
-    {"FACE 04", 1, cz_s37, NULL, cz_s38, 50, 0, 3, NULL, 0},
+    {"FACE 04", 1, cz_s37, NULL, cz_s38, 55, 0, 3, NULL, 0},
     {"FACE 05", 1, cz_s39, NULL, cz_s40, 35, 0, 20, NULL, 0},
-    {"FACE 06", 1, cz_s41, NULL, cz_s42, 52, 0, 5, NULL, 0},
+    {"FACE 06", 1, cz_s41, NULL, cz_s42, 57, 0, 5, NULL, 0},
     {"FACE 12", 1, cz_s43, NULL, cz_s44, 36, 0, 40, NULL, 0},
     {"FACE 14", 1, cz_s45, NULL, cz_s46, 0, 0, 0, NULL, 0},
     {"FACE 15", 1, cz_s47, NULL, cz_s48, 1, 0, 6, NULL, 0},
     {"FACE 16", 1, cz_s49, NULL, cz_s50, 37, 0, 50, NULL, 0},
-    {"FACE 17", 1, cz_s51, NULL, cz_s52, 55, 0, 6, NULL, 0}};
+    {"FACE 17", 1, cz_s51, NULL, cz_s52, 60, 0, 6, NULL, 0}};
 static const cz_item_t cz_l_wlf_m_melee[] = {
     {"FISTS", 1, NULL, NULL, NULL, 0, 0, 0, NULL, 0},
     {"KNIFE", 1, NULL, NULL, NULL, 21, 0, 25, NULL, 0}};
@@ -226,10 +231,10 @@ static const cz_item_t cz_l_wlf_m_mask[] = {
     {"GAS MASK", 2, cz_s54, NULL, cz_s55, 32, 0, 15, NULL, 0},
     {"BLACK RESPIRATOR", 1, cz_s56, NULL, cz_s57, 13, 0, 25, NULL, 0},
     {"CLEAR RESPIRATOR", 1, cz_s58, NULL, cz_s59, 22, 0, 8, NULL, 0},
-    {"RUBBER GAS MASK", 1, cz_s60, NULL, cz_s61, 62, 0, 1, NULL, 0},
+    {"RUBBER GAS MASK", 1, cz_s60, NULL, cz_s61, 67, 0, 1, NULL, 0},
     {"CARTRIDGE RESPIRATOR", 1, cz_s62, NULL, cz_s63, 30, 0, 125, NULL, 0},
     {"BONG MASK", 1, cz_s64, NULL, cz_s65, 3, 0, 1, NULL, 0},
-    {"HALF MASK", 1, NULL, NULL, NULL, 57, 0, 3, NULL, 0}};
+    {"HALF MASK", 1, NULL, NULL, NULL, 62, 0, 3, NULL, 0}};
 static const cz_item_t cz_l_wlf_m_gloves[] = {
     {"NONE", 1, NULL, NULL, NULL, 0, 0, 0, NULL, 0}};
 static const cz_item_t cz_l_wlf_m_armor[] = {
@@ -267,12 +272,12 @@ static const cz_item_t cz_l_wlf_f_torso[] = {
     {"OPEN JACKET", 1, cz_s72, NULL, NULL, 42, 0, 15, NULL, 0},
     {"QUILTED VEST, HARNESS", 1, cz_s73, NULL, NULL, 11, 0, 80, NULL, 0},
     {"JACKET AND HOODIE", 1, cz_s74, NULL, NULL, 12, 0, 20, NULL, 0},
-    {"SHELL JACKET, HARNESS", 2, cz_s75, NULL, NULL, 54, 0, 11, NULL, 0},
+    {"SHELL JACKET, HARNESS", 2, cz_s75, NULL, NULL, 59, 0, 11, NULL, 0},
     {"PUFFER VEST", 1, cz_s76, NULL, NULL, 10, 0, 5, NULL, 0},
     {"SOFTSHELL JACKET", 1, cz_s77, NULL, NULL, 4, 0, 40, NULL, 0},
     {"CANVAS JACKET", 1, cz_s78, NULL, NULL, 17, 0, 45, NULL, 0},
     {"UTILITY VEST", 1, cz_s79, NULL, NULL, 29, 0, 40, NULL, 0},
-    {"DARK JACKET, HARNESS", 1, cz_s80, NULL, NULL, 45, 0, 35, NULL, 0},
+    {"DARK JACKET, HARNESS", 1, cz_s80, NULL, NULL, 50, 0, 35, NULL, 0},
     {"QUILTED VEST", 1, cz_s81, NULL, NULL, 0, 0, 0, NULL, 0},
     {"ZIP JACKET, HARNESS", 1, cz_s82, NULL, NULL, 7, 0, 15, NULL, 0},
     {"LIGHT JACKET", 1, cz_s83, NULL, NULL, 31, 0, 25, NULL, 0}};
@@ -318,14 +323,14 @@ static const char *const cz_s113[] = {"militia-female-head-15", "scar-t2r-hff-03
 static const char *const cz_s114[] = {"t2r-gm-f-bong-a", NULL};
 static const cz_item_t cz_l_wlf_f_face[] = {
     {"FACE 01", 1, cz_s91, NULL, cz_s92, 22, 0, 3, NULL, 0},
-    {"FACE 02", 1, cz_s93, NULL, cz_s94, 46, 0, 3, NULL, 0},
+    {"FACE 02", 1, cz_s93, NULL, cz_s94, 51, 0, 3, NULL, 0},
     {"FACE 03", 1, cz_s95, NULL, cz_s96, 19, 0, 4, NULL, 0},
     {"FACE 04", 1, cz_s97, NULL, cz_s98, 5, 0, 4, NULL, 0},
-    {"FACE 05", 1, cz_s99, NULL, cz_s100, 56, 0, 4, NULL, 0},
+    {"FACE 05", 1, cz_s99, NULL, cz_s100, 61, 0, 4, NULL, 0},
     {"FACE 06", 1, cz_s101, NULL, cz_s102, 8, 0, 20, NULL, 0},
     {"FACE 07", 2, cz_s103, NULL, cz_s104, 4, 0, 60, NULL, 0},
     {"FACE 09", 1, cz_s105, NULL, cz_s106, 39, 0, 40, NULL, 0},
-    {"FACE 10", 1, cz_s107, NULL, cz_s108, 58, 0, 7, NULL, 0},
+    {"FACE 10", 1, cz_s107, NULL, cz_s108, 63, 0, 7, NULL, 0},
     {"FACE 13", 1, cz_s109, NULL, cz_s110, 0, 0, 0, NULL, 0},
     {"FACE 14", 1, cz_s111, NULL, cz_s112, 40, 0, 50, NULL, 0},
     {"FACE 15", 1, cz_s113, NULL, cz_s114, 12, 0, 100, NULL, 0}};
@@ -350,10 +355,10 @@ static const cz_item_t cz_l_wlf_f_mask[] = {
     {"GAS MASK", 2, cz_s116, NULL, cz_s117, 33, 0, 15, NULL, 0},
     {"BLACK RESPIRATOR", 1, cz_s118, NULL, cz_s119, 13, 0, 25, NULL, 0},
     {"CLEAR RESPIRATOR", 1, cz_s120, NULL, cz_s121, 22, 0, 8, NULL, 0},
-    {"RUBBER GAS MASK", 1, cz_s122, NULL, cz_s123, 62, 0, 1, NULL, 0},
+    {"RUBBER GAS MASK", 1, cz_s122, NULL, cz_s123, 67, 0, 1, NULL, 0},
     {"CARTRIDGE RESPIRATOR", 1, cz_s124, NULL, cz_s125, 30, 0, 125, NULL, 0},
     {"BONG MASK", 1, cz_s126, NULL, cz_s127, 3, 0, 1, NULL, 0},
-    {"HALF MASK", 1, NULL, NULL, NULL, 53, 0, 9, NULL, 0}};
+    {"HALF MASK", 1, NULL, NULL, NULL, 58, 0, 9, NULL, 0}};
 static const cz_item_t cz_l_wlf_f_gloves[] = {
     {"NONE", 1, NULL, NULL, NULL, 0, 0, 0, NULL, 0}};
 static const cz_item_t cz_l_wlf_f_armor[] = {
@@ -396,9 +401,9 @@ static const cz_item_t cz_l_scar_m_torso[] = {
     {"RAGGED SHIRT", 2, cz_s138, NULL, cz_s139, 17, 0, 6, NULL, 0},
     {"OPEN RAGGED SHIRT", 2, cz_s140, NULL, cz_s141, 33, 0, 25, NULL, 0},
     {"SHIRT, KNIFE HARNESS", 2, cz_s142, NULL, cz_s143, 4, 0, 60, NULL, 0},
-    {"TORTURED", 2, cz_s144, NULL, cz_s145, 63, 0, 1, NULL, 0},
+    {"TORTURED", 2, cz_s144, NULL, cz_s145, 68, 0, 1, NULL, 0},
     {"ELDER TUNIC", 2, cz_s146, NULL, cz_s147, 27, 0, 175, NULL, 0},
-    {"HOODED ELDER COAT", 2, cz_s148, cz_s149, cz_s150, 59, 0, 1, NULL, 0},
+    {"HOODED ELDER COAT", 2, cz_s148, cz_s149, cz_s150, 64, 0, 1, NULL, 0},
     {"ISLANDER SHIRT", 2, cz_s151, NULL, cz_s152, 33, 0, 70, NULL, 0}};
 static const char *const cz_s153[] = {"scar-male-a-legs", "scar-male-a-legs-loleg-l", "scar-male-a-legs-loleg-r", "scar-male-a-legs-upleg-l", "scar-male-a-legs-upleg-r", NULL};
 static const char *const cz_s154[] = {"scar-male-b-legs", "scar-male-b-legs-loleg-l", "scar-male-b-legs-loleg-r", "scar-male-b-legs-upleg-l", "scar-male-b-legs-upleg-r", NULL};
@@ -408,7 +413,7 @@ static const cz_item_t cz_l_scar_m_lower[] = {
     {"LINEN TROUSERS", 1, cz_s153, NULL, NULL, 0, 0, 0, NULL, 0},
     {"FIELD TROUSERS", 1, cz_s154, NULL, NULL, 22, 0, 3, NULL, 0},
     {"WORK TROUSERS", 1, cz_s155, NULL, NULL, 33, 0, 15, NULL, 0},
-    {"RAGGED TROUSERS", 3, cz_s156, NULL, NULL, 47, 0, 10, NULL, 0}};
+    {"RAGGED TROUSERS", 3, cz_s156, NULL, NULL, 52, 0, 10, NULL, 0}};
 static const char *const cz_s157[] = {"scar-t2r-bp-rigged", NULL};
 static const cz_item_t cz_l_scar_m_backpack[] = {
     {"LEATHER RUCKSACK", 1, cz_s157, NULL, NULL, 0, 0, 0, NULL, 0}};
@@ -439,15 +444,15 @@ static const char *const cz_s181[] = {"t2r-gm-m-bong-a", "t2r-gm-m-bong-c", NULL
 static const char *const cz_s182[] = {"scar-male-head-13", "scar-t2r-hfm-05-sm13xxxxxxxxx", NULL};
 static const char *const cz_s183[] = {"t2r-gm-m-bong-a", "t2r-gm-m-bong-c", NULL};
 static const cz_item_t cz_l_scar_m_face[] = {
-    {"FACE 01", 1, cz_s158, NULL, cz_s159, 50, 0, 3, NULL, 0},
+    {"FACE 01", 1, cz_s158, NULL, cz_s159, 55, 0, 3, NULL, 0},
     {"FACE 02", 2, cz_s160, NULL, cz_s161, 5, 0, 15, NULL, 0},
     {"FACE 03", 1, cz_s162, NULL, cz_s163, 35, 0, 15, NULL, 0},
-    {"FACE 04", 1, cz_s164, NULL, cz_s165, 52, 0, 3, NULL, 0},
+    {"FACE 04", 1, cz_s164, NULL, cz_s165, 57, 0, 3, NULL, 0},
     {"FACE 05", 1, cz_s166, NULL, cz_s167, 36, 0, 20, NULL, 0},
     {"FACE 06", 1, cz_s168, NULL, cz_s169, 37, 0, 20, NULL, 0},
-    {"FACE 07", 1, cz_s170, NULL, cz_s171, 55, 0, 5, NULL, 0},
+    {"FACE 07", 1, cz_s170, NULL, cz_s171, 60, 0, 5, NULL, 0},
     {"FACE 08", 1, cz_s172, NULL, cz_s173, 22, 0, 5, NULL, 0},
-    {"FACE 09", 1, cz_s174, NULL, cz_s175, 46, 0, 6, NULL, 0},
+    {"FACE 09", 1, cz_s174, NULL, cz_s175, 51, 0, 6, NULL, 0},
     {"FACE 10", 1, cz_s176, NULL, cz_s177, 9, 0, 1, NULL, 0},
     {"FACE 11", 1, cz_s178, NULL, cz_s179, 2, 0, 2, NULL, 0},
     {"FACE 12", 1, cz_s180, NULL, cz_s181, 19, 0, 15, NULL, 0},
@@ -474,7 +479,7 @@ static const cz_item_t cz_l_scar_m_mask[] = {
     {"GAS MASK", 2, cz_s185, NULL, cz_s186, 14, 0, 15, NULL, 0},
     {"BLACK RESPIRATOR", 1, cz_s187, NULL, cz_s188, 13, 0, 25, NULL, 0},
     {"CLEAR RESPIRATOR", 1, cz_s189, NULL, cz_s190, 22, 0, 8, NULL, 0},
-    {"RUBBER GAS MASK", 1, cz_s191, NULL, cz_s192, 62, 0, 1, NULL, 0},
+    {"RUBBER GAS MASK", 1, cz_s191, NULL, cz_s192, 67, 0, 1, NULL, 0},
     {"CARTRIDGE RESPIRATOR", 1, cz_s193, NULL, cz_s194, 30, 0, 125, NULL, 0},
     {"BONG MASK", 1, cz_s195, NULL, cz_s196, 3, 0, 1, NULL, 0}};
 static const cz_item_t cz_l_scar_m_gloves[] = {
@@ -510,17 +515,17 @@ static const cz_item_t cz_l_scar_f_torso[] = {
     {"WORN LEATHER RAINCOAT", 1, cz_s201, cz_s202, NULL, 0, 0, 0, NULL, 0},
     {"STAINED SHIRT", 2, cz_s203, NULL, cz_s204, 10, 0, 4, NULL, 0},
     {"LINEN SHIRT", 2, cz_s205, NULL, cz_s206, 27, 0, 25, NULL, 0},
-    {"OPEN RAGGED SHIRT", 2, cz_s207, NULL, cz_s208, 50, 0, 4, NULL, 0},
-    {"TORN SLEEVELESS TOP", 2, cz_s209, NULL, cz_s210, 49, 0, 45, NULL, 0},
+    {"OPEN RAGGED SHIRT", 2, cz_s207, NULL, cz_s208, 55, 0, 4, NULL, 0},
+    {"TORN SLEEVELESS TOP", 2, cz_s209, NULL, cz_s210, 54, 0, 45, NULL, 0},
     {"HOODED RAINCOAT", 2, cz_s211, NULL, cz_s212, 32, 0, 70, NULL, 0},
-    {"ISLANDER LONG COAT", 2, cz_s213, cz_s214, cz_s215, 60, 0, 1, NULL, 0}};
+    {"ISLANDER LONG COAT", 2, cz_s213, cz_s214, cz_s215, 65, 0, 1, NULL, 0}};
 static const char *const cz_s216[] = {"scar-female-a-legs", "scar-female-a-legs-loleg-l", "scar-female-a-legs-loleg-r", "scar-female-a-legs-upleg-l", "scar-female-a-legs-upleg-r", NULL};
 static const char *const cz_s217[] = {"scar-female-b-legs", "scar-female-b-legs-loleg-l", "scar-female-b-legs-loleg-r", "scar-female-b-legs-upleg-l", "scar-female-b-legs-upleg-r", NULL};
 static const char *const cz_s218[] = {"scar-prisoner-female-legs-01", NULL};
 static const cz_item_t cz_l_scar_f_lower[] = {
     {"WOOL TROUSERS", 1, cz_s216, NULL, NULL, 0, 0, 0, NULL, 0},
     {"FIELD TROUSERS", 1, cz_s217, NULL, NULL, 27, 0, 20, NULL, 0},
-    {"RAGGED TROUSERS", 3, cz_s218, NULL, NULL, 44, 0, 55, NULL, 0}};
+    {"RAGGED TROUSERS", 3, cz_s218, NULL, NULL, 49, 0, 55, NULL, 0}};
 static const char *const cz_s219[] = {"scar-female-backpack", NULL};
 static const cz_item_t cz_l_scar_f_backpack[] = {
     {"LEATHER RUCKSACK", 1, cz_s219, NULL, NULL, 0, 0, 0, NULL, 0}};
@@ -545,14 +550,14 @@ static const char *const cz_s237[] = {"t2r-gm-f-bong-c", NULL};
 static const char *const cz_s238[] = {"scar-female-head-11", "scar-t2r-hff-05-sf11xxxxxxxxx", NULL};
 static const char *const cz_s239[] = {"t2r-gm-f-bong-c", NULL};
 static const cz_item_t cz_l_scar_f_face[] = {
-    {"FACE 02", 1, cz_s220, NULL, cz_s221, 56, 0, 3, NULL, 0},
+    {"FACE 02", 1, cz_s220, NULL, cz_s221, 61, 0, 3, NULL, 0},
     {"FACE 03", 1, cz_s222, NULL, cz_s223, 8, 0, 9, NULL, 0},
     {"FACE 04", 1, cz_s224, NULL, cz_s225, 39, 0, 20, NULL, 0},
-    {"FACE 05", 1, cz_s226, NULL, cz_s227, 58, 0, 6, NULL, 0},
+    {"FACE 05", 1, cz_s226, NULL, cz_s227, 63, 0, 6, NULL, 0},
     {"FACE 06", 1, cz_s228, NULL, cz_s229, 40, 0, 25, NULL, 0},
     {"FACE 07", 1, cz_s230, NULL, cz_s231, 12, 0, 75, NULL, 0},
     {"FACE 08", 1, cz_s232, NULL, cz_s233, 4, 0, 40, NULL, 0},
-    {"FACE 09", 1, cz_s234, NULL, cz_s235, 50, 0, 7, NULL, 0},
+    {"FACE 09", 1, cz_s234, NULL, cz_s235, 55, 0, 7, NULL, 0},
     {"FACE 10", 1, cz_s236, NULL, cz_s237, 35, 0, 70, NULL, 0},
     {"FACE 11", 1, cz_s238, NULL, cz_s239, 0, 0, 0, NULL, 0}};
 static const cz_item_t cz_l_scar_f_melee[] = {
@@ -574,10 +579,10 @@ static const char *const cz_s252[] = {"scar-t2r-hff-03-sf02", "scar-t2r-hff-03-s
 static const cz_item_t cz_l_scar_f_mask[] = {
     {"NONE", 1, NULL, NULL, cz_s240, 0, 0, 0, NULL, 0},
     {"HALF MASK", 1, NULL, NULL, NULL, 27, 0, 20, NULL, 0},
-    {"GAS MASK", 2, cz_s241, NULL, cz_s242, 57, 0, 4, NULL, 0},
+    {"GAS MASK", 2, cz_s241, NULL, cz_s242, 62, 0, 4, NULL, 0},
     {"BLACK RESPIRATOR", 1, cz_s243, NULL, cz_s244, 13, 0, 25, NULL, 0},
     {"CLEAR RESPIRATOR", 1, cz_s245, NULL, cz_s246, 22, 0, 8, NULL, 0},
-    {"RUBBER GAS MASK", 1, cz_s247, NULL, cz_s248, 62, 0, 1, NULL, 0},
+    {"RUBBER GAS MASK", 1, cz_s247, NULL, cz_s248, 67, 0, 1, NULL, 0},
     {"CARTRIDGE RESPIRATOR", 1, cz_s249, NULL, cz_s250, 30, 0, 125, NULL, 0},
     {"BONG MASK", 1, cz_s251, NULL, cz_s252, 3, 0, 1, NULL, 0}};
 static const cz_item_t cz_l_scar_f_gloves[] = {
