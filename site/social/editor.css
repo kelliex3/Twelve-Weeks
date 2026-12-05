@@ -88,8 +88,8 @@
 .sw input { padding: 3px 6px !important; font-size: 14px !important; }
 .sw .x { padding: 2px 8px !important; }
 
-.bar { height: 6px; background: #070808; border: 1px solid var(--line); margin: 10px 0 4px; }
-.bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.prog { height: 6px; background: #070808; border: 1px solid var(--line); margin: 10px 0 4px; }
+.prog div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .downloads { display: flex; flex-direction: column; gap: 4px; }
 .dl { color: var(--accent); font-size: 14px; text-decoration: underline; word-break: break-all; }
 #exp.busy #r916, #exp.busy #r169 { opacity: .4; pointer-events: none; }

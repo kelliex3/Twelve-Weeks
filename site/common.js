@@ -90,7 +90,9 @@ const api = async (path) => {
     if (!me.loggedIn) return;
     const l = document.getElementById('login');
     const name = (me.player && me.player.name) || 'My profile';
-    l.outerHTML = `<a href="/player.html?id=${esc(me.id)}" class="login me${page === 'me' ? ' on' : ''}">${esc(name)}</a><a href="/auth/logout" class="logout">Log out</a>`;
+    // the social media team (and admins) get a SOCIAL tab for the video editor
+    const social = me.social ? `<a href="/social.html"${page === 'social' ? ' class="on"' : ''}>Social</a>` : '';
+    l.outerHTML = social + `<a href="/player.html?id=${esc(me.id)}" class="login me${page === 'me' ? ' on' : ''}">${esc(name)}</a><a href="/auth/logout" class="logout">Log out</a>`;
   }).catch(() => {});
 
   // a section shows once its top is 12% into the screen: a ratio threshold never fired for a section taller than ~8 screens (the news list on a phone)
