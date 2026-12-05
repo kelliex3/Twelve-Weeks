@@ -7,6 +7,14 @@
  */
 'use strict';
 
+// window not focused (game or browser in front): body.blurred pauses the endless CSS motion (style.css), so the launcher idles for free
+{
+  const blur = () => document.body.classList.toggle('blurred', !document.hasFocus());
+  window.addEventListener('blur', blur);
+  window.addEventListener('focus', blur);
+  blur();
+}
+
 // ---------------------------------------------------------------- init
 /**
  * Start the renderer: load configuration and translations, bind UI, then run

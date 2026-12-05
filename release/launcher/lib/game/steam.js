@@ -178,19 +178,13 @@ const STEAM_MSG = 'Start Steam first - Twelve Weeks needs Steam running';
  * @returns {boolean}
  */
 async function steamRunning() {
-  const r = testHooks.steam
-    ? await testHooks.steam()
-    : await run(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          "if (Get-Process steam -ErrorAction SilentlyContinue) { 'yes' }",
-        ],
-        { low: true },
-      );
-  return /yes/.test(r.stdout) || !!r.err; // a failed probe is not "Steam is down"
+  if (testHooks.steam) {
+    const r = await testHooks.steam();
+    return /yes/.test(r.stdout) || !!r.err; // a failed probe is not "Steam is down"
+  }
+  // tasklist, not powershell: this runs every 4 s for the whole launcher life (see processes.js tasklistHas)
+  const r = await run('tasklist', ['/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq steam.exe'], { low: true });
+  return /^"steam\.exe"/im.test(r.stdout) || !!r.err; // a failed probe is not "Steam is down"
 }
 
 //   (Cr1tz0nly): steam.exe was up but nobody was logged in (helper: SteamAPI_Init failed, ActiveUser 0). The game started anyway under

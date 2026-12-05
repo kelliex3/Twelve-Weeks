@@ -280,11 +280,13 @@
     raf = 0;
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     if (!pads.length) return;
-    raf = requestAnimationFrame(poll);
     if (!document.hasFocus()) {
+      // (not focused: no 60 fps polling in the background, one look every 250 ms until the focus comes back)
       held.clear();
+      raf = setTimeout(() => { raf = requestAnimationFrame(poll); }, 250);
       return;
     }
+    raf = requestAnimationFrame(poll);
     const down = new Set();
     let sx = 0,
       sy = 0;

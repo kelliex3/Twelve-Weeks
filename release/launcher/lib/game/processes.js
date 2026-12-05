@@ -10,6 +10,15 @@ const { run } = require('./util');
 const { ctx, testHooks, startedPids } = require('./state');
 const { verifyWinmm } = require('./dll');
 
+// Is a process with this image name running? tasklist is cheap; powershell.exe costs a .NET start (about half a second of CPU) and the
+// launcher polls every few seconds, so the idle launcher spent its CPU starting powershell. tasklist CSV keeps the image name in English on
+// every Windows language ("INFO: No tasks..." is localized, so only the quoted name is matched). -> { found, err }
+async function tasklistHas(image, filter = image) {
+  const r = await run('tasklist', ['/FO', 'CSV', '/NH', '/FI', `IMAGENAME eq ${filter}`], { low: true });
+  const re = new RegExp('^"' + image.replace(/\./g, '\\.'), 'im'); // fixed names only: the dot is the one special character
+  return { found: re.test(r.stdout), err: r.err };
+}
+
 /**
  * List running game processes.
  * @param {string} [plat]
@@ -21,6 +30,9 @@ async function psGameProcs(plat = ctx.plat, ldeps = ctx.deps) {
   if (testHooks.procs) return testHooks.procs();
   if (plat === 'linux')
     return linux.gameProcs(ldeps.procDir).map((p) => ({ id: p.pid, window: true }));
+  // no game process (the usual idle case): no powershell start at all. A failed tasklist falls through to the full probe.
+  const pre = await tasklistHas('tlou-ii', 'tlou-ii*');
+  if (!pre.err && !pre.found) return [];
   const r = await run(
     'powershell.exe',
     [
@@ -79,17 +91,7 @@ async function killSteamHelpers(plat = ctx.plat, extra = ctx.extra || {}) {
 async function helperRunning() {
   if (testHooks.helper) return testHooks.helper();
   if (ctx.plat === 'linux') return false;
-  const r = await run(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      "if (Get-Process t2r-steam -ErrorAction SilentlyContinue) { 'yes' }",
-    ],
-    { low: true },
-  );
-  return /yes/.test(r.stdout);
+  return (await tasklistHas('t2r-steam.exe')).found;
 }
 // What a running game process is, for the "mod did not load" warning: exe path, command line, parent process and the winmm.dll it loaded.
 // A player whose game opens the plain single-player menu with every mod file in place cannot be told apart from the launcher log alone
@@ -211,6 +213,7 @@ async function gameStatus() {
 
 module.exports = {
   psGameProcs,
+  tasklistHas,
   gameProcDetails,
   parseProcDetails,
   killProc,
