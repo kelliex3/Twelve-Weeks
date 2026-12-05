@@ -912,3 +912,8 @@ e1730a	e2377a	medium	0	code-vtable-aligned; instructions differ; crash guard sig
 cee934	cfa004	high	1	same instructions checked; crash guards, second pass
 21446b3	2178ce3	high	1	same instructions checked; crash guards, second pass
 d9ac7c	da6d8c	high	1	same instructions checked; crash guards, second pass
+e7c3a9	e88f49	high	1	same instructions checked; crash guards, third pass
+15f8a47	1611d57	high	1	same instructions checked; crash guards, third pass
+dfa710	e06b80	high	1	same instructions checked; crash guards, third pass
+169b1ea	16b5fca	medium	0	signature found but its exit differs in -l; guard off there
+116a4a3	117b8c3	high	1	same instructions checked; crash guards, third pass
