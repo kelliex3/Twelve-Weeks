@@ -8,18 +8,54 @@ export function exportSupported() {
   return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
-// Software first: some graphics card encoders silently drop frames (an export came out with every other frame missing),
-// and the software one was as fast or faster in tests. `skip` = encoder setups that already dropped frames.
+// Encoder setups, best first. Each export is checked (frame count, frame order, stream header) and a setup that made a broken
+// file is skipped on the retry:
+// - some graphics card encoders silently drop frames (an export came out with every other frame missing);
+// - the Windows Media Foundation encoder writes B-frames (frames out of order) that mp4-muxer cannot store, adds frames and
+//   writes a corrupt header (a doubled SPS byte): phones and Discord could not play or save those files.
+// Baseline H.264 never uses B-frames, so it comes before High on the graphics card.
+const HIGH = ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.4d0033'], BASE = ['avc1.42e034', 'avc1.42e033', 'avc1.42e02a'];
+const SETUPS = [['prefer-software', HIGH], ['prefer-software', BASE], ['prefer-hardware', BASE], ['no-preference', BASE], ['prefer-hardware', HIGH]];
 async function pickVideo(W, H, fps, skip = []) {
   const bitrate = Math.round(W * H * fps * 0.2); // ~12 Mbps at 1080x1920/30, ~25 at 60
-  for (const hw of ['prefer-software', 'prefer-hardware', 'no-preference']) {
-    for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.4d0033', 'avc1.42003e']) {
-      if (skip.includes(hw)) continue;
+  for (const [hw, codecs] of SETUPS) {
+    const key = hw + ' ' + codecs[0];
+    if (skip.includes(key)) continue;
+    for (const codec of codecs) {
       const cfg = { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: hw, avc: { format: 'avc' }, latencyMode: 'quality' };
-      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* next */ }
+      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { cfg, key }; } catch (e) { /* next */ }
     }
   }
-  throw new Error('This browser cannot encode H.264 video. Use Chrome or Edge on a PC.');
+  throw new Error(skip.length ? 'Every video encoder in this browser made a broken file. Try Chrome on another PC.' : 'This browser cannot encode H.264 video. Use Chrome or Edge on a PC.');
+}
+
+const u8 = (x) => (x instanceof ArrayBuffer ? new Uint8Array(x) : new Uint8Array(x.buffer, x.byteOffset, x.byteLength));
+// avcC (the H.264 stream header) built from the SPS/PPS the encoder put in the key frame itself (4-byte NAL lengths)
+function avcFromFrame(d) {
+  let sps = null, pps = null;
+  for (let p = 0; p + 4 < d.length;) {
+    const L = ((d[p] << 24) | (d[p + 1] << 16) | (d[p + 2] << 8) | d[p + 3]) >>> 0;
+    if (!L || p + 4 + L > d.length) break;
+    const n = d.subarray(p + 4, p + 4 + L), type = n[0] & 31;
+    if (type === 7 && !sps) sps = n; else if (type === 8 && !pps) pps = n;
+    p += 4 + L;
+  }
+  if (!sps || !pps || sps.length < 4) return null;
+  const ext = [100, 110, 122, 144].includes(sps[1]) ? [0xfd, 0xf8, 0xf8, 0x00] : []; // 4:2:0, 8 bit
+  const out = new Uint8Array(11 + sps.length + pps.length + ext.length);
+  out.set([1, sps[1], sps[2], sps[3], 0xff, 0xe1, sps.length >> 8, sps.length & 255]);
+  out.set(sps, 8);
+  let o = 8 + sps.length;
+  out.set([1, pps.length >> 8, pps.length & 255], o); o += 3;
+  out.set(pps, o); o += pps.length;
+  out.set(ext, o);
+  return out;
+}
+// an encoder's own avcC is used only if it looks right (the Media Foundation one had a doubled SPS byte)
+function avcOk(a) {
+  if (!a || a.length < 11 || a[0] !== 1 || (a[4] & 3) !== 3 || !(a[5] & 31)) return false;
+  const L = (a[6] << 8) | a[7], sps = a.subarray(8, 8 + L);
+  return L >= 4 && sps.length === L && (sps[0] & 31) === 7 && sps[1] === a[1] && sps[3] === a[3];
 }
 
 // X / TikTok / Instagram only take AAC sound. null = this browser has no AAC encoder (Firefox, some Chrome installs): the video
@@ -85,8 +121,9 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled, onStat
   const skip = [];
   for (;;) {
     try { return await exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus); } catch (e) {
-      if (!e.dropped || skip.length >= 2) throw e;
-      skip.push(e.dropped); // this encoder lost frames: do it again with the next one
+      if (!e.dropped || skip.length >= SETUPS.length) throw e;
+      skip.push(e.dropped); // this encoder made a broken file: do it again with the next one
+      onStatus('Trying another video encoder...');
     }
   }
 }
@@ -94,7 +131,7 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled, onStat
 async function exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus) {
   const [W, H] = SIZES[st.format];
   const fps = st.fps;
-  const [vcfg, acfg] = [await pickVideo(W, H, fps, skip), await pickAudio(st)];
+  const [{ cfg: vcfg, key: vkey }, acfg] = [await pickVideo(W, H, fps, skip), await pickAudio(st)];
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
@@ -103,8 +140,24 @@ async function exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus
     fastStart: 'in-memory',
     firstTimestampBehavior: 'offset',
   });
-  let fail = null, outN = 0;
-  const venc = new VideoEncoder({ output: (c, m) => { outN++; muxer.addVideoChunk(c, m); }, error: (e) => { fail = e; } });
+  let fail = null, outN = 0, lastTs = -1, broken = '';
+  const venc = new VideoEncoder({
+    output: (c, m) => {
+      outN++;
+      if (broken) return;
+      if (c.timestamp <= lastTs) { broken = 'frames out of order'; return; } // B-frames
+      lastTs = c.timestamp;
+      if (m && m.decoderConfig) {
+        const d = new Uint8Array(c.byteLength); c.copyTo(d);
+        const own = m.decoderConfig.description && u8(m.decoderConfig.description);
+        const avc = avcFromFrame(d) || (avcOk(own) ? own : null);
+        if (!avc) { broken = 'bad stream header'; return; }
+        m = { ...m, decoderConfig: { ...m.decoderConfig, description: avc } };
+      }
+      try { muxer.addVideoChunk(c, m); } catch (e) { broken = String(e.message || e); }
+    },
+    error: (e) => { fail = e; },
+  });
   venc.configure(vcfg);
   const aenc = acfg && new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { fail = e; } });
   if (aenc) aenc.configure(acfg);
@@ -185,8 +238,11 @@ async function exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus
     }
   }
   await venc.flush();
-  if (outN < N * 0.98) { venc.close(); if (aenc) aenc.close(); for (const v of vids.values()) { v.removeAttribute('src'); v.load(); } }
-  if (outN < N * 0.98) throw Object.assign(new Error(`video encoder lost frames (${outN} of ${N})`), { dropped: vcfg.hardwareAcceleration });
+  if (!broken && outN !== N) broken = `${outN} frames out of ${N}`;
+  if (broken) {
+    venc.close(); if (aenc) aenc.close(); for (const v of vids.values()) { v.removeAttribute('src'); v.load(); }
+    throw Object.assign(new Error(`video encoder made a broken file (${broken})`), { dropped: vkey });
+  }
 
   // soundtrack: the mixed buffer, in 20 ms pieces
   const total = audio.length, block = 960;
