@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Editor - Twelve Weeks</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#c3a566">
+<link rel="icon" href="assets/icon-12.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="social/editor.css">
+</head>
+<body data-page="social">
+<main class="page social">
+<div id="gate"><p class="sub">Loading...</p></div>
+
+<div id="app" hidden>
+  <section class="ed-main">
+    <div class="ed-top">
+      <h1>Social editor</h1>
+      <div class="seg" role="group" aria-label="Template">
+        <button data-set="template=clip">Clip of the day</button>
+        <button data-set="template=montage">Montage</button>
+        <button data-set="template=notes">Patch notes</button>
+      </div>
+    </div>
+    <div class="stage-wrap">
+      <div id="stage" class="stage" data-format="9x16">
+        <canvas id="cv" width="1080" height="1920"></canvas>
+        <div id="safe" class="safe" hidden></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button id="play" class="btn-play">Play</button>
+      <span id="time" class="time">0:00.0 / 0:00.0</span>
+      <span class="sp"></span>
+      <label class="chk"><input type="checkbox" id="guides"> App UI guides</label>
+      <div class="seg sm" role="group" aria-label="Format">
+        <button data-set="format=9x16">9:16</button>
+        <button data-set="format=16x9">16:9</button>
+      </div>
+    </div>
+    <div class="tl-wrap"><canvas id="tl" height="130"></canvas><div id="head" class="head"></div></div>
+    <p class="hint">Space = play / pause, arrows = step a frame (Shift = 1 s). Drag the gold edges of a clip to trim it. In Crop, drag the picture to move it.</p>
+  </section>
+
+  <aside class="ed-side">
+    <details open>
+      <summary><b>1</b> Clips</summary>
+      <label class="pick">Add clips<input id="pick" type="file" accept="video/*" multiple hidden></label>
+      <div id="clips"></div>
+    </details>
+
+    <details open id="textBox">
+      <summary><b>2</b> Text</summary>
+      <label class="fld">Top line<input id="kicker" data-bind="kicker" maxlength="48"></label>
+      <label class="fld">Title (the hook, a few words)<input data-bind="hook" maxlength="60" placeholder="Ally down? Pick them up."></label>
+      <label class="fld">Credit<input data-bind="credit" maxlength="40" placeholder="clip: @name"></label>
+      <label class="fld">Title style<select id="hookFont" data-bind="hookFont"></select></label>
+    </details>
+
+    <details open id="notesBox" hidden>
+      <summary><b>2</b> Patch notes</summary>
+      <button id="loadNews" class="wide">Load the newest update from the site</button>
+      <label class="fld">Title<input id="notesTitle" data-bind="notesTitle" data-audio maxlength="30" placeholder="UPDATE 204"></label>
+      <label class="fld">One line per card (up to 12)<textarea id="notes" data-bind="notes" data-audio rows="8" placeholder="Party members join your match&#10;Hold your spot after a crash"></textarea></label>
+      <label class="chk"><input type="checkbox" data-bind="notesClipSound" data-audio> Keep the background clip's sound</label>
+    </details>
+
+    <details open>
+      <summary><b>3</b> Look</summary>
+      <div class="row"><span>Frame</span><div class="seg sm"><button data-set="frame=fit">Fit</button><button data-set="frame=crop">Crop</button></div></div>
+      <div class="row" id="cropRow"><span>Crop position</span><input type="range" id="cropX" data-bind="cropX" min="0" max="1" step="0.01"></div>
+      <div class="row"><span>Frame rate</span><select data-bind="fps" data-num><option value="30">30 fps</option><option value="60">60 fps</option></select></div>
+      <label class="chk"><input type="checkbox" data-bind="watermark"> Watermark</label>
+      <label class="chk"><input type="checkbox" data-bind="endCard" data-audio> End card</label>
+    </details>
+
+    <details open>
+      <summary><b>4</b> Subtitles</summary>
+      <label class="chk"><input type="checkbox" data-bind="subsOn"> Show subtitles</label>
+      <label class="chk"><input type="checkbox" data-bind="mask"> Hide swear words (f***)</label>
+      <div class="row"><span>Spoken language</span><select data-bind="lang">
+        <option value="auto">Detect</option><option value="english">English</option><option value="spanish">Spanish</option><option value="portuguese">Portuguese</option>
+        <option value="polish">Polish</option><option value="russian">Russian</option><option value="french">French</option><option value="german">German</option>
+        <option value="italian">Italian</option><option value="turkish">Turkish</option></select></div>
+      <label class="chk"><input type="checkbox" data-bind="translate"> Write the subtitles in English</label>
+      <p class="hint">Press Make subtitles on a clip. Fix any word below; the timing stays.</p>
+      <div id="subs-list" class="subs-list"></div>
+    </details>
+
+    <details open>
+      <summary><b>5</b> Music</summary>
+      <label class="chk"><input type="checkbox" id="musicOn" data-bind="musicOn" data-audio> Music</label>
+      <div id="music"></div>
+      <div class="row"><span>Music volume</span><input type="range" data-bind="musicVol" data-audio min="0" max="1" step="0.01"></div>
+      <div class="row"><span>Clip volume</span><input type="range" data-bind="clipVol" data-audio min="0" max="1.5" step="0.01"></div>
+      <div class="row"><span>Music start</span><input type="range" id="musicOffset" data-bind="musicOffset" data-audio min="0" max="60" step="0.1"><button id="musicNudge" title="Start the music on the next beat">Next beat</button></div>
+      <label class="chk"><input type="checkbox" data-bind="duck" data-audio> Lower the music when the clip is loud</label>
+      <label class="chk" id="beatRow"><input type="checkbox" data-bind="beatSync" data-audio> Cut clips on the beat</label>
+    </details>
+
+    <details open id="exp">
+      <summary><b>6</b> Export</summary>
+      <div class="row2"><button id="r916" class="gold">Render 9:16</button><button id="r169">Render 16:9</button><button id="rstop" class="stop">Stop</button></div>
+      <div class="bar"><div id="exp-bar"></div></div>
+      <p id="exp-msg" class="hint">9:16 for TikTok, Reels and Shorts. 16:9 for X and YouTube.</p>
+      <div id="downloads" class="downloads"></div>
+    </details>
+
+    <details open>
+      <summary><b>7</b> Post</summary>
+      <div id="post-tabs" class="seg sm tabs4"></div>
+      <textarea id="post-text" rows="8"></textarea>
+      <button id="copy" class="wide">Copy</button>
+    </details>
+
+    <div class="rules">
+      <b>House rules</b>
+      <ul>
+        <li>Credit the player whose clip it is.</li>
+        <li>Never post about the anticheat, bans or cheaters.</li>
+        <li>Nothing unreleased without the project lead's OK.</li>
+        <li>Twelve Weeks is a free fan project. Never mention money or sales.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+</main>
+<script src="common.js"></script>
+<script type="module" src="social/app.js"></script>
+</body>
+</html>

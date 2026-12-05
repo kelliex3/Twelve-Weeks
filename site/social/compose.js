@@ -1,0 +1,330 @@
+// Twelve Weeks social editor: draws one output frame. The preview and the export both call drawFrame, so the download is exactly
+// what the editor shows. All sizes are in output pixels (1080 x 1920 for 9:16, 1920 x 1080 for 16:9).
+
+export const GOLD = '#e8c46a';
+export const SIZES = { '9x16': [1080, 1920], '16x9': [1920, 1080] };
+// TikTok / Reels / Shorts draw their own UI here: tabs on top, caption + music bar at the bottom, buttons on the right.
+export const SAFE = { '9x16': { top: 230, bottom: 1500, right: 920, left: 60 }, '16x9': { top: 60, bottom: 1020, right: 1860, left: 60 } };
+
+const IMG = {};
+export function loadImages(base) {
+  // badge = the white rounded square with the black 12 (the logo we use everywhere)
+  const names = { wordmark: 'assets/wordmark.png', badge: 'assets/logo-12-bw.png', art: 'assets/seattle-city.jpg' };
+  return Promise.all(Object.entries(names).map(([k, src]) => new Promise((res) => {
+    const im = new Image();
+    im.onload = () => { IMG[k] = im; res(); };
+    im.onerror = () => res();
+    im.src = base + src;
+  })));
+}
+
+// TLOU-style type: titles in TLOU Rough (or Extreme / clean), subtitles in the clean TLOU face, small labels in Archivo Narrow.
+export const HOOK_FONTS = { rough: 'TLOU Rough', extreme: 'TLOU Extreme', clean: 'TLOU' };
+const SUB = 'TLOU';
+const hf = (st) => '"' + (HOOK_FONTS[st.hookFont] || HOOK_FONTS.rough) + '"';
+
+export async function loadFonts() {
+  await Promise.all(['TLOU', 'TLOU Rough', 'TLOU Extreme'].map((f) => document.fonts.load('100px "' + f + '"')).concat(
+    [document.fonts.load('600 34px "Archivo Narrow"'), document.fonts.load('700 34px "Archivo Narrow"')]));
+}
+
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
+function text(ctx, s, x, y, font, fill, opt = {}) {
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = opt.align || 'center';
+  ctx.textBaseline = 'middle';
+  if (opt.spacing) ctx.letterSpacing = opt.spacing + 'px';
+  if (opt.shadow !== false) {
+    ctx.shadowColor = 'rgba(0,0,0,.7)';
+    ctx.shadowBlur = opt.blur ?? 18;
+    ctx.shadowOffsetY = opt.dy ?? 6;
+  }
+  if (opt.stroke) {
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = opt.stroke * 2;
+    ctx.strokeStyle = '#000';
+    ctx.strokeText(s, x, y);
+    ctx.shadowColor = 'transparent';
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+
+// Balanced word wrap: as few lines as fit maxW, then the narrowest width that keeps that many lines (no lone last word).
+export function wrap(ctx, s, font, maxW) {
+  const greedy = wrapGreedy(ctx, s, font, maxW);
+  if (greedy.length < 2) return greedy;
+  let lo = maxW * 0.4, hi = maxW;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (wrapGreedy(ctx, s, font, mid).length <= greedy.length) hi = mid; else lo = mid;
+  }
+  return wrapGreedy(ctx, s, font, hi);
+}
+
+function wrapGreedy(ctx, s, font, maxW) {
+  ctx.save();
+  ctx.font = font;
+  const out = [];
+  let cur = '';
+  for (const w of s.split(/\s+/).filter(Boolean)) {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) out.push(cur);
+  ctx.restore();
+  return out;
+}
+
+// Where the video sits: FIT = the whole frame, sharp, on a blurred copy of itself; CROP = filled and cut to the format.
+function videoRect(fmt, frame, vw, vh, W, H, cropX) {
+  const vr = vw / vh, r = W / H;
+  if (fmt === '16x9' || frame === 'crop') {
+    if (vr > r) { const h = H, w = h * vr; return { x: -(w - W) * cropX, y: 0, w, h, fill: true }; }
+    const w = W, h = w / vr; return { x: 0, y: (H - h) / 2, w, h, fill: true };
+  }
+  const w = W, h = W / vr;
+  return { x: 0, y: Math.round(H * 0.333), w, h, fill: false };
+}
+
+function drawVideo(ctx, src, st, W, H) {
+  const vw = src.videoWidth || src.naturalWidth || src.width, vh = src.videoHeight || src.naturalHeight || src.height;
+  if (!vw || !vh) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return null; }
+  const R = videoRect(st.format, st.frame, vw, vh, W, H, st.cropX);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (!R.fill) {
+    // blurred fill behind the sharp frame
+    const bw = H * vw / vh;
+    ctx.save();
+    ctx.filter = 'blur(38px) brightness(.45) saturate(1.1)';
+    ctx.drawImage(src, (W - bw) / 2, -40, bw, H + 80);
+    ctx.restore();
+    const g = ctx.createLinearGradient(0, R.y - 30, 0, R.y + R.h + 30);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 40;
+    ctx.fillStyle = '#000'; ctx.fillRect(R.x, R.y, R.w, R.h);
+    ctx.restore();
+    void g;
+  }
+  ctx.save();
+  ctx.filter = 'contrast(1.08) saturate(1.06)';
+  ctx.drawImage(src, R.x, R.y, R.w, R.h);
+  ctx.restore();
+  return R;
+}
+
+function shade(ctx, W, H, st) {
+  if (st.format === '9x16' && st.frame === 'crop') {
+    let g = ctx.createLinearGradient(0, 0, 0, 560);
+    g.addColorStop(0, 'rgba(0,0,0,.66)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 560);
+    g = ctx.createLinearGradient(0, H - 700, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = g; ctx.fillRect(0, H - 700, W, 700);
+  } else if (st.format === '16x9') {
+    const g = ctx.createLinearGradient(0, 0, 0, 260);
+    g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    if (st.hook) { ctx.fillStyle = g; ctx.fillRect(0, 0, W, 260); }
+    const b = ctx.createLinearGradient(0, H - 300, 0, H);
+    b.addColorStop(0, 'rgba(0,0,0,0)'); b.addColorStop(1, 'rgba(0,0,0,.5)');
+    ctx.fillStyle = b; ctx.fillRect(0, H - 300, W, 300);
+  }
+}
+
+function hook(ctx, st, W, H, R, t) {
+  if (!st.hook && !st.kicker) return;
+  const a = 1; // fully there on frame 0: the first frame is often the post's cover
+  ctx.save();
+  ctx.globalAlpha = a;
+  if (st.format === '9x16') {
+    const font = '138px ' + hf(st);
+    const lines = wrap(ctx, st.hook.toUpperCase(), font, 880);
+    const block = 110 + lines.length * 140;
+    // FIT: centred in the space above the frame; CROP: under the top safe line
+    const top = R && !R.fill ? Math.max(SAFE['9x16'].top + 20, R.y - block - 40) : SAFE['9x16'].top + 70;
+    if (st.kicker) text(ctx, st.kicker.toUpperCase(), W / 2, top, '700 34px "Archivo Narrow"', GOLD, { spacing: 5, blur: 10, dy: 3 });
+    lines.forEach((ln, i) => text(ctx, ln, W / 2, top + 110 + i * 140 - (1 - a) * 14, font, '#fff', { blur: 24, dy: 8 }));
+  } else {
+    const x = SAFE['16x9'].left + 10;
+    if (st.kicker) text(ctx, st.kicker.toUpperCase(), x, 92, '700 30px "Archivo Narrow"', GOLD, { align: 'left', spacing: 5, blur: 10, dy: 3 });
+    const font = '112px ' + hf(st);
+    wrap(ctx, st.hook.toUpperCase(), font, 1150).forEach((ln, i) => text(ctx, ln, x, 175 + i * 112, font, '#fff', { align: 'left', blur: 22, dy: 7 }));
+  }
+  ctx.restore();
+}
+
+// Subtitles: up to 3 words at once, the word being spoken in gold. words = [{t0, t1, text}] in OUTPUT time.
+export function subGroups(words) {
+  const groups = [];
+  let cur = [];
+  for (const w of words) {
+    const last = cur[cur.length - 1];
+    const chars = cur.reduce((n, x) => n + x.text.length + 1, 0) + w.text.length;
+    if (cur.length && (cur.length >= 3 || chars > 20 || w.t0 - last.t1 > 0.6 || /[.?!]$/.test(last.text))) { groups.push(cur); cur = []; }
+    cur.push(w);
+  }
+  if (cur.length) groups.push(cur);
+  return groups.map((g, i) => ({ words: g, t0: g[0].t0, t1: Math.min(g[g.length - 1].t1 + 0.35, groups[i + 1] ? groups[i + 1][0].t0 : 1e9) }));
+}
+
+function subtitles(ctx, st, W, H, R, t) {
+  if (!st.subsOn || !st.subGroups) return;
+  const g = st.subGroups.find((x) => t >= x.t0 && t < x.t1);
+  if (!g) return;
+  const v = st.format === '9x16';
+  const size = v ? 118 : 92;
+  const font = size + 'px "' + SUB + '"';
+  let y;
+  if (!v) y = H - 150;
+  else if (R && !R.fill) y = Math.min(SAFE['9x16'].bottom - 80, R.y + R.h + 120);
+  else y = 1290;
+  ctx.save();
+  ctx.font = font;
+  const words = g.words.map((w) => w.text.toUpperCase());
+  const sp = size * 0.28;
+  const ws = words.map((w) => ctx.measureText(w).width);
+  let total = ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1);
+  const maxW = (v ? 900 : 1500);
+  const k = total > maxW ? maxW / total : 1;
+  ctx.restore();
+  const pop = ease((t - g.t0) / 0.12);
+  let x = W / 2 - total * k / 2;
+  g.words.forEach((w, i) => {
+    const on = t >= w.t0 && t < Math.max(w.t1, (g.words[i + 1] || { t0: g.t1 }).t0);
+    const s = Math.round(size * k * (0.92 + 0.08 * pop));
+    text(ctx, words[i], x + ws[i] * k / 2, y, s + 'px "' + SUB + '"', on ? GOLD : '#fff', { stroke: Math.max(4, s * 0.05), blur: 20 });
+    x += (ws[i] + sp) * k;
+  });
+}
+
+function watermark(ctx, st, W, H, R) {
+  const im = IMG.badge;
+  if (!im || !st.watermark) return;
+  const v = st.format === '9x16', s = v ? 104 : 96;
+  let x, y;
+  if (!v) { x = W - SAFE['16x9'].left - s; y = 52; } else if (R && !R.fill) { x = 40; y = R.y + R.h - s - 26; } else { x = 60; y = 1380; }
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+  ctx.drawImage(im, x, y, s, s);
+  ctx.restore();
+}
+
+function credit(ctx, st, W, H, R) {
+  if (!st.credit) return;
+  const v = st.format === '9x16';
+  let x, y;
+  if (!v) { x = W - SAFE['16x9'].left; y = H - 64; } else if (R && !R.fill) { x = W - 44; y = R.y + R.h - 46; } else { x = SAFE['9x16'].right - 10; y = 1440; }
+  text(ctx, st.credit, x, y, '600 30px "Archivo Narrow"', 'rgba(255,255,255,.85)', { align: 'right', spacing: 2, blur: 8, dy: 2 });
+}
+
+// Patch-notes card: big centred line over a darkened background, "03 / 08" counter in gold.
+function card(ctx, st, W, H, seg, t) {
+  const v = st.format === '9x16';
+  const a = ease((t - seg.t0) / 0.25) * (1 - ease((t - (seg.t1 - 0.18)) / 0.18));
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.5)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = a;
+  const size = v ? 124 : 116;
+  const cf = size + 'px ' + hf(st);
+  const lines = wrap(ctx, seg.text.toUpperCase(), cf, v ? 880 : 1500);
+  const mid = v ? H * 0.46 : H * 0.5;
+  const top = mid - (lines.length - 1) * size * 0.58;
+  text(ctx, seg.count, W / 2, top - size * 1.05, '700 34px "Archivo Narrow"', GOLD, { spacing: 6, blur: 10 });
+  lines.forEach((ln, i) => text(ctx, ln, W / 2, top + i * size * 1.02 + (1 - a) * 18, cf, '#fff', { blur: 22, dy: 7 }));
+  ctx.restore();
+}
+
+// Title card for patch notes ("UPDATE 204").
+function titleCard(ctx, st, W, H, seg, t) {
+  const v = st.format === '9x16';
+  const a = ease((t - seg.t0) / 0.35);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = a;
+  text(ctx, (st.kicker || 'TWELVE WEEKS').toUpperCase(), W / 2, H * 0.42 - (v ? 130 : 120), '700 36px "Archivo Narrow"', GOLD, { spacing: 7 });
+  const s = v ? 200 : 220;
+  const tf = s + 'px ' + hf(st);
+  wrap(ctx, seg.text.toUpperCase(), tf, v ? 900 : 1600).forEach((ln, i) => text(ctx, ln, W / 2, H * 0.42 + i * s * 1.0 + (1 - a) * 24, tf, '#fff', { blur: 26, dy: 8 }));
+  ctx.restore();
+}
+
+// End card: the last clip fades to black over its final moments (END_FADE before it ends), then the badge and the address
+// come up on black. No cut, no blur.
+export const END_FADE = 0.7;
+const FADE_LEN = 1.4;
+
+function endLayer(ctx, st, W, H, k, l2) {
+  // film-style: the picture fades to black, then the badge comes up alone, then the address under it. Nothing else.
+  const v = st.format === '9x16';
+  ctx.save();
+  ctx.fillStyle = `rgba(0,0,0,${k})`;
+  ctx.fillRect(0, 0, W, H);
+  const cy = H * (v ? 0.45 : 0.46);
+  const s = v ? 250 : 220;
+  ctx.globalAlpha = smooth((k - 0.8) / 0.2);
+  if (IMG.badge) ctx.drawImage(IMG.badge, W / 2 - s / 2, cy - s / 2, s, s);
+  ctx.globalAlpha = l2;
+  text(ctx, 'twelve-weeks.com', W / 2, cy + s / 2 + (v ? 100 : 88), (v ? 60 : 52) + 'px "TLOU"', 'rgba(255,255,255,.88)', {});
+  ctx.restore();
+}
+
+// picture under the end card: the composed clip frame, held (it is covered by the fade to black)
+function endPicture(ctx, frame, W, H) {
+  ctx.drawImage(frame, 0, 0, W, H);
+}
+
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const endK = (st, t) => smooth((t - (st.endAt - END_FADE)) / FADE_LEN);
+const endL2 = (st, t) => smooth((t - (st.endAt - END_FADE) - 1.45) / 0.5);
+
+// st = editor state + derived plan; src = the video element / image for this frame (or null); seg = the plan segment at time t.
+export function drawFrame(ctx, st, src, seg, t, lastFrame) {
+  const [W, H] = SIZES[st.format];
+  ctx.save();
+  ctx.fillStyle = '#070808';
+  ctx.fillRect(0, 0, W, H);
+  let R = null;
+  if (seg && (seg.kind === 'clip' || seg.kind === 'card' || seg.kind === 'title') && src) {
+    if (seg.kind === 'clip') R = drawVideo(ctx, src, st, W, H);
+    else {
+      ctx.save();
+      ctx.filter = 'blur(10px) brightness(.8)';
+      drawVideo(ctx, src, { ...st, frame: 'crop' }, W, H);
+      ctx.restore();
+    }
+  }
+  if (seg && seg.kind === 'clip') {
+    shade(ctx, W, H, st);
+    hook(ctx, st, W, H, R, t);
+    subtitles(ctx, st, W, H, R, t);
+    if (seg.flash) {
+      const f = 1 - (t - seg.t0) / 0.12;
+      if (f > 0) { ctx.fillStyle = `rgba(255,255,255,${0.55 * f})`; ctx.fillRect(0, 0, W, H); }
+    }
+    watermark(ctx, st, W, H, R);
+    credit(ctx, st, W, H, R);
+    // keep the finished frame: the end card fades in over it and then holds on the last one
+    if (lastFrame) lastFrame.getContext('2d').drawImage(ctx.canvas, 0, 0, W, H);
+    if (st.endAt && t > st.endAt - END_FADE && lastFrame) {
+      const k = endK(st, t);
+      endLayer(ctx, st, W, H, k, endL2(st, t));
+    }
+  } else if (seg && seg.kind === 'card') {
+    card(ctx, st, W, H, seg, t);
+    watermark(ctx, { ...st, frame: 'crop' }, W, H, null);
+  } else if (seg && seg.kind === 'title') {
+    titleCard(ctx, st, W, H, seg, t);
+  } else if (seg && seg.kind === 'end') {
+    const at = st.endAt || seg.t0, s2 = { ...st, endAt: at }, k = endK(s2, t);
+    if (lastFrame) endPicture(ctx, lastFrame, W, H);
+    endLayer(ctx, st, W, H, k, endL2(s2, t));
+  }
+  ctx.restore();
+}

@@ -114,6 +114,7 @@ struct App {
     wiki: Wiki,
     admins: IdFile,
     leads: IdFile,
+    social: IdFile,
     translators: LangFile,
     csp: String,
     origins: Vec<String>,
@@ -126,6 +127,11 @@ struct App {
 impl App {
     fn is_admin(&self, sid: i64) -> bool {
         sid != 0 && self.admins.get().contains(&sid)
+    }
+
+    /// The social media team (social-team.txt) and admins: the /social video editor and its game music.
+    fn is_social(&self, sid: i64) -> bool {
+        sid != 0 && (self.is_admin(sid) || self.social.get().contains(&sid))
     }
 
     /// Wiki languages this Steam id may translate (empty = not a translator). Admins may translate everything anyway.
@@ -174,6 +180,9 @@ fn get(app: &App, req: &Request) -> Response {
     let p = req.path();
     let q = parse_qs(req.query());
     let leads;
+    if p == "/api/social/music" || p.starts_with("/api/social/music/") {
+        return social_music(app, req, p);
+    }
     match p {
         "/api/news" => {
             site::send_shared(app.news.public_bytes(), "application/json; charset=utf-8", "public, max-age=120")
@@ -191,7 +200,7 @@ fn get(app: &App, req: &Request) -> Response {
             let cx = Ctx { snap: &snap, leads: &leads, site: &app.cfg.site };
             let id = format!("s{}", sid);
             let player = snap.get(&id).map_or(Value::Null, |pl| Value::Object(players::public(&cx, pl, true)));
-            json_resp(200, &json!({"loggedIn": true, "id": id, "player": player, "admin": app.is_admin(sid), "translator": app.tr_langs(sid)}), "no-store")
+            json_resp(200, &json!({"loggedIn": true, "id": id, "player": player, "admin": app.is_admin(sid), "social": app.is_social(sid), "translator": app.tr_langs(sid)}), "no-store")
         }
         "/api/admin/news" => {
             let (sid, mac) = match session_info(&app.secret, req.header("cookie")) {
@@ -305,6 +314,31 @@ fn get(app: &App, req: &Request) -> Response {
         }
         "/auth/logout" => redirect("/", vec![app.cookie("", 0, None), app.cookie("", 0, Some(""))]),
         _ => site::serve(req, &app.cfg.site, &app.csp),
+    }
+}
+
+/// /api/social/music = the bed list (tracks.json), /api/social/music/<id>.ogg = one bed. Game music, so social team + admins only;
+/// the files sit in <data dir>/social-music (made by tools/social/gen_social_music.py, never in git).
+fn social_music(app: &App, req: &Request, p: &str) -> Response {
+    match session_info(&app.secret, req.header("cookie")) {
+        Some((sid, _)) if app.is_social(sid) => {}
+        _ => return json_err(403, "social team only"),
+    }
+    let dir = app.data_dir.join("social-music");
+    if p == "/api/social/music" {
+        return match fs::read(dir.join("tracks.json")) {
+            Ok(b) => send(200, b, "application/json; charset=utf-8", "private, no-cache", Vec::new()),
+            Err(_) => json_err(404, "no music on this server yet"),
+        };
+    }
+    let name = &p["/api/social/music/".len()..];
+    let stem = name.strip_suffix(".ogg").unwrap_or("");
+    if stem.is_empty() || stem.len() > 40 || !stem.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+        return json_err(404, "not found");
+    }
+    match fs::read(dir.join(name)) {
+        Ok(b) => send(200, b, "audio/ogg", "private, max-age=86400", Vec::new()),
+        Err(_) => json_err(404, "not found"),
     }
 }
 
@@ -552,6 +586,7 @@ fn main() {
         wiki: Wiki::new(cfg.wiki.clone().unwrap_or_else(|| data_dir.join("wiki.json"))),
         admins: IdFile::new(data_dir.join("web-admins.txt"), util::admin_ids_parse),
         leads: IdFile::new(data_dir.join("devs.txt"), util::lead_ids_parse),
+        social: IdFile::new(data_dir.join("social-team.txt"), util::admin_ids_parse),
         translators: LangFile::new(data_dir.join("wiki-translators.txt")),
         csp,
         origins,

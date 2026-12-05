@@ -1,0 +1,153 @@
+// Twelve Weeks social editor: export to MP4 in the browser (WebCodecs H.264 + AAC/Opus, muxed with mp4-muxer). Clip frames come
+// from playing each clip once at normal speed (requestVideoFrameCallback), so a 30 s clip takes about 30 s to render.
+import { Muxer, ArrayBufferTarget } from 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm';
+import { drawFrame, SIZES } from './compose.js';
+import { segAt, srcTime, SR } from './engine.js';
+
+export function exportSupported() {
+  return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+}
+
+async function pickVideo(W, H, fps) {
+  const bitrate = Math.round(W * H * fps * 0.2); // ~12 Mbps at 1080x1920/30, ~25 at 60
+  for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.4d0033', 'avc1.42003e']) {
+    for (const hw of ['prefer-hardware', 'no-preference']) {
+      const cfg = { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: hw, avc: { format: 'avc' }, latencyMode: 'quality' };
+      try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* next */ }
+    }
+  }
+  throw new Error('This browser cannot encode H.264 video. Use Chrome or Edge on a PC.');
+}
+
+async function pickAudio() {
+  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    const cfg = { codec, sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
+    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return [cfg, mux]; } catch (e) { /* next */ }
+  }
+  throw new Error('This browser cannot encode audio. Use Chrome or Edge on a PC.');
+}
+
+function makeVideo(url) {
+  const v = document.createElement('video');
+  v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  return new Promise((res, rej) => {
+    v.onloadeddata = () => res(v);
+    v.onerror = () => rej(new Error('could not read a clip'));
+  });
+}
+
+const seek = (v, t) => new Promise((res) => {
+  if (Math.abs(v.currentTime - t) < 0.001 && v.readyState >= 2) return res();
+  v.onseeked = () => { v.onseeked = null; res(); };
+  v.currentTime = t;
+});
+
+export async function exportVideo(st, plan, audio, onProgress, cancelled) {
+  const [W, H] = SIZES[st.format];
+  const fps = st.fps;
+  const [vcfg, acfg] = [await pickVideo(W, H, fps), await pickAudio()];
+  const target = new ArrayBufferTarget();
+  const muxer = new Muxer({
+    target,
+    video: { codec: 'avc', width: W, height: H, frameRate: fps },
+    audio: { codec: acfg[1], sampleRate: SR, numberOfChannels: 2 },
+    fastStart: 'in-memory',
+    firstTimestampBehavior: 'offset',
+  });
+  let fail = null;
+  const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { fail = e; } });
+  venc.configure(vcfg);
+  const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { fail = e; } });
+  aenc.configure(acfg[0]);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const last = document.createElement('canvas');
+  last.width = W; last.height = H;
+  const lctx = last.getContext('2d');
+  const N = Math.max(1, Math.round(plan.T * fps));
+  const vids = new Map();
+  const getVid = async (clip) => {
+    if (!vids.has(clip)) vids.set(clip, await makeVideo(clip.url));
+    return vids.get(clip);
+  };
+
+  const emit = (k, src, seg) => {
+    const t = k / fps;
+    drawFrame(ctx, st, src, seg, t, last);
+    const vf = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    venc.encode(vf, { keyFrame: k % (fps * 2) === 0 });
+    vf.close();
+    onProgress(0.03 + 0.92 * (k + 1) / N);
+  };
+  const drain = async () => { while (venc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 4)); };
+
+  let k = 0;
+  while (k < N) {
+    if (cancelled()) throw new Error('cancelled');
+    if (fail) throw fail;
+    const seg = segAt(plan, k / fps);
+    // frames of this segment
+    let kEnd = k;
+    while (kEnd < N && segAt(plan, kEnd / fps) === seg) kEnd++;
+    if (seg && seg.kind === 'clip') {
+      const v = await getVid(seg.clip);
+      await seek(v, srcTime(seg, k / fps));
+      // Play at 1x and grab frames as they show. A hidden tab gets no frame callbacks, so if they stop the rest of the segment
+      // is done by seeking frame by frame (slower, but it finishes).
+      await new Promise((resolve, reject) => {
+        let paused = false, last = performance.now(), done = false;
+        const dog = setInterval(() => {
+          if (done || paused || performance.now() - last < 700) return;
+          done = true; clearInterval(dog); v.pause(); resolve();
+        }, 250);
+        const finish = (fn) => { done = true; clearInterval(dog); fn(); };
+        const step = async (now, meta) => {
+          if (done) return;
+          last = performance.now();
+          if (cancelled()) { v.pause(); return finish(() => reject(new Error('cancelled'))); }
+          const m = meta.mediaTime;
+          while (k < kEnd && srcTime(seg, k / fps) <= m + 0.5 / fps) { emit(k, v, seg); k++; }
+          if (k >= kEnd) { v.pause(); return finish(resolve); }
+          if (venc.encodeQueueSize > 12) { v.pause(); paused = true; await drain(); last = performance.now(); }
+          if (v.ended) { while (k < kEnd) { emit(k, v, seg); k++; } return finish(resolve); }
+          v.requestVideoFrameCallback(step);
+          if (paused) { paused = false; v.play().catch((e) => finish(() => reject(e))); }
+        };
+        v.requestVideoFrameCallback(step);
+        v.play().catch(() => { /* no autoplay: the watchdog switches to seeking */ });
+      });
+      for (; k < kEnd; k++) {
+        if (cancelled()) throw new Error('cancelled');
+        await seek(v, Math.min(srcTime(seg, k / fps), v.duration - 0.001));
+        emit(k, v, seg);
+        if (k % 4 === 0) await drain();
+      }
+    } else {
+      let src = null;
+      if (seg && seg.clip) { src = await getVid(seg.clip); await seek(src, srcTime(seg, seg.t0 + 0.05)); }
+      for (; k < kEnd; k++) { emit(k, src, seg); if (k % 8 === 0) await drain(); }
+    }
+  }
+  await venc.flush();
+
+  // soundtrack: the mixed buffer, in 20 ms pieces
+  const total = audio.length, block = 960;
+  for (let i = 0; i < total; i += block) {
+    const n = Math.min(block, total - i);
+    const data = new Float32Array(n * 2);
+    data.set(audio.getChannelData(0).subarray(i, i + n), 0);
+    data.set((audio.numberOfChannels > 1 ? audio.getChannelData(1) : audio.getChannelData(0)).subarray(i, i + n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i * 1e6 / SR), data });
+    aenc.encode(ad);
+    ad.close();
+    if (aenc.encodeQueueSize > 50) await new Promise((r) => setTimeout(r, 1));
+  }
+  await aenc.flush();
+  if (fail) throw fail;
+  muxer.finalize();
+  for (const v of vids.values()) { v.removeAttribute('src'); v.load(); }
+  onProgress(1);
+  return new Blob([target.buffer], { type: 'video/mp4' });
+}
