@@ -297,11 +297,12 @@ impl Dedicated {
         *self.on_closed.lock() = Some(closed);
     }
 
-    /// the party leader's preference counts for every member (11-29): `f` maps a token to its party leader (itself outside a party)
+    /// the party REGION setting (PARTY SETTINGS): `f` maps a token to its party's region code, `any` says whether any party sets one
     pub fn set_party_pref(&self, f: Arc<dyn Fn(&str) -> Option<u8> + Send + Sync>, any: Arc<dyn Fn() -> bool + Send + Sync>) {
         *self.party_pref.lock() = Some((f, any));
     }
 
+    /// the party leader's preference counts for every member (11-29): `f` maps a token to its party leader (itself outside a party)
     pub fn set_lead_of(&self, f: Arc<dyn Fn(&str) -> String + Send + Sync>) {
         *self.lead_of.lock() = Some(f);
     }
