@@ -52,6 +52,14 @@ fn name_or_player(t: &str) -> String {
     }
 }
 
+thread_local! {
+    /// 12-05 party follow: the token jip_pass is placing into its party's running match (jip_pick skips the stranger gates for it)
+    static FOLLOW: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+fn follow_on(token: &str) -> bool {
+    FOLLOW.with(|f| f.borrow().as_deref() == Some(token))
+}
+
 impl MMState {
     // py: daemon.py:5733 _jip_mates
     pub fn jip_mates(&self, token: &str) -> Vec<String> {
@@ -70,6 +78,9 @@ impl MMState {
         let mut best: Option<(Score, String, usize)> = None;
         let mids: Vec<String> = self.matches.keys().cloned().collect();
         let ld = PARTIES.leader(token);
+        // 12-05 (user): a party member always joins its party's running match while a slot is open - no mode / map / region / ping /
+        // progress / age / kept-seat gates. Still needed: a free slot, a live clock, a host or server it can reach (dedicated capability).
+        let follow = only_mid.is_some() && follow_on(token);
         for mid in mids {
             if only_mid.is_some_and(|o| o != mid) {
                 continue;
@@ -80,15 +91,15 @@ impl MMState {
             let pl: Vec<String> = self.matches[&mid].clone();
             let tpos = pl.iter().position(|x| x == token);
             let in_pl = tpos.is_some();
-            if !in_pl && !MODEQ.fits(token, &mid, ld.as_deref()) {
+            if !in_pl && !follow && !MODEQ.fits(token, &mid, ld.as_deref()) {
                 why_not.push(format!("{}: another game mode", mid));
                 continue;
             }
-            if !in_pl && !p1_fits(token, &mid, ld.as_deref()) {
+            if !in_pl && !follow && !p1_fits(token, &mid, ld.as_deref()) {
                 why_not.push(format!("{}: other PART I MAPS preference", mid));
                 continue;
             }
-            if !in_pl {
+            if !in_pl && !follow {
                 let unit: Vec<String> = std::iter::once(token.to_string()).chain(mates.iter().filter(|m| m.as_str() != token).cloned()).collect();
                 // (region_lock_by_server) a dedicated match runs on a server of a known area; a locked joiner needs that area, an ANY
                 // joiner may join whatever its home area (the RTT gate to the server still applies). A player-hosted match keeps the per-player rule.
@@ -106,7 +117,7 @@ impl MMState {
                     continue;
                 }
             }
-            if !in_pl && !PRIV.jip_ok(token, &mid) {
+            if !in_pl && !follow && !PRIV.jip_ok(token, &mid) {
                 why_not.push(format!("{}: private match / private lobby", mid));
                 continue;
             }
@@ -114,7 +125,7 @@ impl MMState {
             let active: Vec<String> = pl.iter().filter(|t| !dep.contains(*t)).cloned().collect();
             let ded = DED.is_dedicated(&pl); // (a dedicated match has no host: no host rules, any slot incl. 0 is free to take)
             let age = now - self.started_t.get(&mid).copied().unwrap_or(0.0);
-            if !in_pl && *JIP_MIN_AGE > 0.0 && self.started_t.contains_key(&mid) && age < *JIP_MIN_AGE {
+            if !in_pl && !follow && *JIP_MIN_AGE > 0.0 && self.started_t.contains_key(&mid) && age < *JIP_MIN_AGE {
                 why_not.push(format!("{}: only {} s past GAME-START (< {} s)", mid, py::fixed(age, 0), py::fixed(*JIP_MIN_AGE, 0)));
                 continue;
             }
@@ -194,7 +205,7 @@ impl MMState {
             }
             let joining: HashSet<String> = self.joining.keys().cloned().collect();
             let lim = if *MM_PING_GATE { ping_match_ms() } else { *PING_KICK_MS };
-            if !back || PING_KICKED.lock().contains(&(token.to_string(), mid.clone())) {
+            if !follow && (!back || PING_KICKED.lock().contains(&(token.to_string(), mid.clone()))) {
                 if let Some(pms) = jip_ping_block(token, &mid, &host, &active, &joining, now) {
                     why_not.push(format!("{}: {} ms to the host, over the {} ms ping limit (it would be removed)", mid, pms, lim));
                     continue;
@@ -261,7 +272,7 @@ impl MMState {
                 }
             }
             // Join in progress only while the match is less than JIP_MAX_PROG done (clock, lives used, Interrogation lead)
-            if !back && *JIP_MAX_PROG > 0.0 {
+            if !back && !follow && *JIP_MAX_PROG > 0.0 {
                 let (p, _) = join_progress(Some(ck), lv, 0, now);
                 let p = p.max(INT.lead_frac(&mid).unwrap_or(0.0));
                 if p >= *JIP_MAX_PROG {
@@ -269,7 +280,7 @@ impl MMState {
                     continue;
                 }
             }
-            if !back && *LOBBY_KEEP && *REQUEUE {
+            if !back && !follow && *LOBBY_KEEP && *REQUEUE {
                 let kept: Vec<String> = self.rq.kept(&mid, None).into_iter().filter(|k| k != token && !pl.contains(k)).collect();
                 if !kept.is_empty() && active.len() as i64 + need + kept.len() as i64 > *MATCH_SIZE {
                     why_not.push(format!("{}: {} seat(s) kept for its lobby members still on the post-match screens", mid, kept.len()));
@@ -532,6 +543,43 @@ impl MatchMaker {
     }
 
     // py: daemon.py:5713 jip_ready
+    /// 12-05 party follow: (searching token, its party's running match). A queued player whose party has a member playing a started,
+    /// not-ended match it is not in. The member that is playing must not have left that match.
+    pub fn follow_targets(&self) -> Vec<(String, String)> {
+        let now = clock::now();
+        let g = self.lock.lock();
+        let mut out = Vec::new();
+        for t in g.queue.keys() {
+            if g.in_match_locked(t) || now - g.own_seen.get(t).copied().unwrap_or(0.0) > *QUEUE_FRESH {
+                continue;
+            }
+            let mem = PARTIES.members(t);
+            if mem.len() < 2 {
+                continue;
+            }
+            let lead = PARTIES.leader(t);
+            let mut pick: Option<String> = None;
+            for (mid, pl) in &g.matches {
+                if !g.started.contains(mid) || g.ended.contains(mid) || pl.contains(t) {
+                    continue;
+                }
+                let dep = g.departed.get(mid);
+                let has = |m: &String| pl.contains(m) && !dep.is_some_and(|d| d.contains(m));
+                if lead.as_ref().is_some_and(|l| l != t && has(l)) {
+                    pick = Some(mid.clone()); // the leader's match first
+                    break;
+                }
+                if pick.is_none() && mem.iter().any(|m| m != t && has(m)) {
+                    pick = Some(mid.clone());
+                }
+            }
+            if let Some(mid) = pick {
+                out.push((t.clone(), mid));
+            }
+        }
+        out
+    }
+
     pub fn jip_ready(&self) -> Vec<String> {
         let now = clock::now();
         let ready = {
@@ -876,6 +924,36 @@ pub fn jip_pass() {
     }
     let ready = MM.jip_ready();
     let mut done: HashSet<String> = HashSet::new();
+    // 12-05 (user): party members are always sent into their party's running match while a slot is open (T2R_PARTY_FOLLOW=0 = off)
+    if crate::env_str("T2R_PARTY_FOLLOW", "1") != "0" {
+        for (token, mid) in MM.follow_targets() {
+            let mut why: Vec<String> = Vec::new();
+            FOLLOW.with(|f| *f.borrow_mut() = Some(token.clone()));
+            let res = MM.jip_join(&token, &mut why, 1, Some(&mid), None);
+            FOLLOW.with(|f| *f.borrow_mut() = None);
+            done.insert(token.clone());
+            match res {
+                Some((m2, slot, players, _)) => {
+                    JIP_LAST_WHY.lock().remove(&token);
+                    dlog!("PARTY-FOLLOW:", tag(&token), "joins its party's running match", m2, "slot", slot);
+                    if DED.is_dedicated(&players) {
+                        dedicated_join(&players, &token);
+                    }
+                    jip_start(&token, &m2, slot, &players);
+                }
+                None => {
+                    let w = format!("party match {}: {}", mid, if why.is_empty() { "full".to_string() } else { why.join("; ") });
+                    let wk: String = w.chars().filter(|c| !c.is_ascii_digit()).collect();
+                    let mut lw = JIP_LAST_WHY.lock();
+                    if lw.get(&token) != Some(&wk) {
+                        lw.insert(token.clone(), wk);
+                        drop(lw);
+                        dlog!("PARTY-FOLLOW:", tag(&token), "cannot join yet:", w);
+                    }
+                }
+            }
+        }
+    }
     for token in &ready {
         if done.contains(token) {
             continue;

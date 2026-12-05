@@ -66,6 +66,8 @@ pub struct MMState {
     /// (lobby, missing mates) -> last log time (R-5ZCJ wait line)
     pub party_split_log: HashMap<(String, Vec<String>), f64>,
     pub carry_log: HashMap<String, f64>,
+    /// token -> last search poll from the player's OWN game (enqueue / poll); party_carry's refresh does not touch it
+    pub own_seen: HashMap<String, f64>,
     // the getattr(self, '_x_logged', 0.0) throttles
     pub qhold_logged: f64,
     pub pwait_logged: f64,
@@ -298,6 +300,7 @@ impl MMState {
             late_prog: HashMap::new(),
             party_split_log: HashMap::new(),
             carry_log: HashMap::new(),
+            own_seen: HashMap::new(),
             qhold_logged: 0.0,
             pwait_logged: 0.0,
             pwait_out_logged: 0.0,
@@ -615,6 +618,9 @@ impl MMState {
         if self.carry_log.len() > 5000 {
             self.carry_log.clear();
         }
+        if self.own_seen.len() > 20000 {
+            self.own_seen.retain(|_, t| now - *t < 600.0);
+        }
         let leads: Vec<String> = self.queue.keys().filter(|t| PARTIES.is_leader(t)).cloned().collect();
         for l in leads {
             let lseen = self.seen.get(&l).copied().unwrap_or(0.0);
@@ -633,9 +639,26 @@ impl MMState {
                         dlog!("PARTY-CARRY:", tag(&m), "queued with party lead", tag(&l));
                     }
                 }
+                // 12-05 live: the lead searched and a match formed 1 s later with three mates whose games never opened the searching page;
+                // the match start goes out only on a searching game's session conn, so they never loaded (timed out, back in the lobby)
+                // while the lead loaded. A mate counts as fresh only while its OWN game searched within T2R_CARRY_OWN_S; else it stays
+                // queued but not ready, and the party waits (PARTY-WAIT) until its game follows the lead into the search.
+                let own = self.own_seen.get(&m).copied().unwrap_or(0.0);
                 let ms = self.seen.get(&m).copied().unwrap_or(0.0);
-                if lseen > ms {
-                    self.seen.insert(m.clone(), lseen);
+                if now - own <= carry_own_s() {
+                    if lseen > ms {
+                        self.seen.insert(m.clone(), lseen);
+                    }
+                } else {
+                    let stale = now - *QUEUE_FRESH - 0.001;
+                    if ms < stale {
+                        self.seen.insert(m.clone(), stale); // kept in the queue (not dropped by QUEUE_TTL), not ready
+                    } else if ms > stale && ms == lseen {
+                        self.seen.insert(m.clone(), stale); // undo an older carry refresh
+                    }
+                    if throttle(self.carry_log.entry(format!("~own {}", m)).or_insert(0.0), now, 30.0) {
+                        dlog!("PARTY-CARRY:", tag(&m), "not searching in its own game yet - the party waits for it");
+                    }
                 }
                 if self.settle.get(&m).copied().unwrap_or(0.0) > now {
                     self.settle.insert(m.clone(), now);
@@ -1495,6 +1518,7 @@ impl MatchMaker {
             }
             let now = clock::now();
             g.seen.insert(token.to_string(), now);
+            g.own_seen.insert(token.to_string(), now);
             if !g.queue.contains_key(token) {
                 g.settle.insert(token.to_string(), now + *QUEUE_SETTLE);
                 let (left, mut since) = g.left.get(token).copied().unwrap_or((0.0, now));
@@ -1765,7 +1789,10 @@ impl MatchMaker {
 
     // py: daemon.py:5657 poll
     pub fn poll(&self, token: &str) {
-        self.lock.lock().seen.insert(token.to_string(), clock::now());
+        let now = clock::now();
+        let mut g = self.lock.lock();
+        g.seen.insert(token.to_string(), now);
+        g.own_seen.insert(token.to_string(), now);
     }
 
     // py: daemon.py:5660 dequeue
@@ -1887,4 +1914,10 @@ impl MatchMaker {
         }
         0
     }
+}
+
+/// T2R_CARRY_OWN_S (default 20): how recent a party mate's own search poll must be for party carry to count it as searching
+fn carry_own_s() -> f64 {
+    static V: std::sync::LazyLock<f64> = std::sync::LazyLock::new(|| std::env::var("T2R_CARRY_OWN_S").ok().and_then(|v| v.parse().ok()).unwrap_or(20.0));
+    *V
 }
