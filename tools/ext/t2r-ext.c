@@ -507,7 +507,7 @@ static int g_pm_tally_n;           // (clan post-match page: the 2013 parts brea
 // The daily missions' counts of this match, by mission id (clan.py MISSIONS: 1 downs, 2 executions, 3 revives, 4 headshots, 5 marks, 6 heals). Their
 // own counters, not the tally rows above: that table holds 12 labels and the 12th row takes the rest, so a long match (assists, bonuses, bleed ...)
 // merged a label's count into another row or dropped it; and a Special Execution (every E execution) is an execution (audit).
-#define MIS_N 64                 // mission ids 1..20 (awards, downs by weapon class, gifts, heals) and 40..52 (executions with one specific gun, clan.py EXEC_POOL)
+#define MIS_N 64                 // mission ids 1..20 (awards, downs by weapon class, gifts, heals) and 40..52 (executions with one specific gun, clan.py EXEC_POOL); 34..38 = CUSTOMIZE-only gun counters, 54..63 = award counters
 #define MIS_X_FIRST 40
 static int g_mis_cnt[MIS_N];
 static int g_lms_chal_counted;   // lms.c: the LAST ONE STANDING challenge count (id 60) was taken when the popup showed; the +parts award at 10 s must not count it again
@@ -35956,6 +35956,8 @@ static int mis_exec_gun_id(uint64_t w) {      // the gun-execution mission id of
     if (!w || w == ~0ULL) return 0;
     uint64_t b = base_weapon(w);
     for (size_t i = 0; i < sizeof GUN / sizeof *GUN; i++) if (b == fnv64(GUN[i])) return MIS_X_FIRST + (int)i;
+    if (b == fnv64("shotgun-remington-pump")) return 37;          // CUSTOMIZE-only execution counters (no daily mission; customize_items.py U_LABELS)
+    if (b == fnv64("shotgun-baserri-over-under")) return 38;
     return 0;
 }
 static int mis_exec_id(void) {
@@ -35980,7 +35982,8 @@ static int mis_exec_id(void) {
 static void mis_down_book(uint64_t w, uint32_t victim) {
     static const char *const FISTS[] = {"abby-unarmed", "ellie-unarmed", "unarmed", "fists", "fist"};
     static const struct { const char *id; int mis; } G[] = {{"pistol-beretta", 14}, {"pistol-revolver-taurus", 15}, {"shotgun-shorty", 16},
-        {"rifle-remington-bolt", 17}, {"rifle-m14-semi", 18}, {"rifle-burst", 19}, {"bow-ellie", 20}};
+        {"rifle-remington-bolt", 17}, {"rifle-m14-semi", 18}, {"rifle-burst", 19}, {"bow-ellie", 20},
+        {"rifle-vintage", 34}, {"shotgun-remington-pump", 35}, {"shotgun-baserri-over-under", 36}};   // CUSTOMIZE-only counters (no daily mission; customize_items.py U_LABELS)
     int mis = 0, gun = 0;
     uint64_t b = base_weapon(w);
     if (w == 0x2a3164cb4a1c95d9ULL) mis = 8;
