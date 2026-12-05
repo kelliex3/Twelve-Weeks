@@ -330,8 +330,8 @@ $('#subs-list').addEventListener('click', (e) => {
 // Top row = caption groups (when each shows), bottom row = words (when each lights up). Everything edits the clip's own words
 // (source time) through the ref planWords() hands over, so trims and montages keep the hand timing.
 const cap = $('#cap'), capx = cap.getContext('2d');
-const CAP = { span: 6, view: 0, pad: 8, g: [8, 26], w: [44, 36] };
-let capDrag = null, tapOn = false, tapIdx = -1, undo = [];
+const CAP = { span: 6, view: 0, pad: 8, g: [8, 26], k: [35, 13], w: [50, 34] }; // rows: captions, caption breaks, words
+let capHover = null, capDrag = null, tapOn = false, tapIdx = -1, undo = [];
 const capWords = () => (st.subGroups || []).flatMap((g) => g.words);
 const capW = () => cap.clientWidth;
 const cX = (v) => CAP.pad + ((v - CAP.view) / CAP.span) * (capW() - 2 * CAP.pad);
@@ -418,11 +418,32 @@ function drawCap() {
     if (tapOn && x.w.ref === (tw && tw.ref)) { capx.strokeStyle = '#fff'; capx.lineWidth = 2; capx.strokeRect(a + 1, CAP.w[0] + 1, Math.max(2, b - a - 3), CAP.w[1] - 2); }
     label(x.w.text, a + 1, b - 1, CAP.w[0], CAP.w[1], lit ? '#111' : '#e6dfcf', '600 13px "Archivo Narrow"');
   }
+  // caption breaks: a handle at each one, drag it between words to move words from one caption to the next
+  const ws = capWords(), brk = breaks();
+  const tri = (x, col) => { capx.fillStyle = col; capx.beginPath(); capx.moveTo(x - 6, CAP.k[0]); capx.lineTo(x + 6, CAP.k[0]); capx.lineTo(x, CAP.k[0] + CAP.k[1]); capx.closePath(); capx.fill(); };
+  for (const k of brk) { const x = cX(ws[k].t0); if (x > -8 && x < W + 8) { tri(x, '#e8c46a'); capx.fillRect(x - 1, CAP.k[0], 2, CAP.w[0] + CAP.w[1] - CAP.k[0]); } }
+  const hv = capDrag ? null : capHover;
+  if (hv && hv.kind === 'addbrk') tri(cX(ws[hv.k].t0), 'rgba(232,196,106,.45)');
   capx.fillStyle = '#fff'; capx.fillRect(cX(t) - 1, 0, 2, H - 12);
 }
 
+// word indexes where a new caption starts (never 0)
+function breaks() {
+  const out = [];
+  let n = 0;
+  for (const g of st.subGroups || []) { if (n) out.push(n); n += g.words.length; }
+  return out;
+}
 function capHit(x, y) {
   const groups = st.subGroups || [];
+  if (y >= CAP.k[0] - 3 && y < CAP.w[0] - 1) {
+    const ws = capWords(), brk = breaks();
+    for (const k of brk) if (Math.abs(x - cX(ws[k].t0)) < 8) return { kind: 'brk', k };
+    let best = -1, bd = 1e9;
+    for (let k = 1; k < ws.length; k++) { const dd = Math.abs(x - cX(ws[k].t0)); if (dd < bd) { bd = dd; best = k; } }
+    if (best > 0 && bd < 24) return { kind: 'addbrk', k: best };
+    return { kind: 'seek' };
+  }
   if (y >= CAP.g[0] - 2 && y <= CAP.g[0] + CAP.g[1] + 2) {
     for (const g of groups) { const a = cX(g.t0), b = cX(g.t1); if (Math.abs(x - a) < 6) return { kind: 'gs', g }; if (Math.abs(x - b) < 6) return { kind: 'ge', g }; }
     for (const g of groups) if (x > cX(g.t0) && x < cX(g.t1)) return { kind: 'gmove', g };
@@ -440,13 +461,31 @@ function capHit(x, y) {
 cap.addEventListener('pointermove', (e) => {
   if (capDrag) return capMove(e);
   const r = cap.getBoundingClientRect(), h = capHit(e.clientX - r.left, e.clientY - r.top);
-  cap.style.cursor = h.kind === 'seek' ? 'default' : h.kind.endsWith('move') ? 'grab' : 'ew-resize';
+  capHover = h;
+  cap.style.cursor = h.kind === 'seek' ? 'default' : h.kind === 'addbrk' ? 'copy' : h.kind.endsWith('move') ? 'grab' : 'ew-resize';
 });
+cap.addEventListener('pointerleave', () => { capHover = null; });
+
+// Caption breaks. Moving one from word `from` to word `to` moves the words in between to the other caption; the left caption
+// stays up until the first word of the right one lights.
+function setBreak(ws, k, on) {
+  const w = ws[k], pv = ws[k - 1];
+  w.ref.br = on;
+  setRef(w, 'gs', on ? w.t0 : null);
+  setRef(pv, 'ge', on ? w.t0 : null);
+}
 cap.addEventListener('pointerdown', (e) => {
   const r = cap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const h = capHit(x, y);
   capDrag = { ...h, x0: x, moved: false };
-  if (h.kind !== 'seek') {
+  if (h.kind === 'brk' || h.kind === 'addbrk') {
+    snapshot(); freezeGroups();
+    const ws = capWords(), brk = breaks().filter((k) => k !== h.k);
+    if (h.kind === 'addbrk') { setBreak(ws, h.k, true); changed(false); }
+    const below = brk.filter((k) => k < h.k), above = brk.filter((k) => k > h.k);
+    Object.assign(capDrag, { kind: 'brk', added: h.kind === 'addbrk', ws, cur: h.k,
+      klo: below.length ? below[below.length - 1] + 1 : 1, khi: above.length ? above[0] - 1 : ws.length - 1 });
+  } else if (h.kind !== 'seek') {
     snapshot(); freezeGroups();
     // everything the drag needs, read once: values go stale while dragging (changed() rebuilds the caption list)
     const groups = st.subGroups, g = h.g || h.s.g, gi = groups.indexOf(g);
@@ -467,11 +506,13 @@ cap.addEventListener('pointerup', () => {
   const d = capDrag;
   capDrag = null;
   if (!d || d.kind === 'seek') return;
+  if (d.kind === 'brk') { if (!d.moved && !d.added) undo.pop(); renderSubs(); return; }
   if (!d.moved) { undoCaps(); seekTo(d.w ? d.a : d.gt0); return; } // a click on a word or caption jumps there
   renderSubs();
 });
 cap.addEventListener('dblclick', (e) => {
   const r = cap.getBoundingClientRect(), h = capHit(e.clientX - r.left, e.clientY - r.top);
+  if (h.kind === 'brk') { snapshot(); freezeGroups(); setBreak(capWords(), h.k, false); changed(false); renderSubs(); return; }
   if (!h.s || (h.s.first && h.s.gi === 0)) return;
   snapshot(); freezeGroups();
   const g = h.s.g, gi = h.s.gi, i = g.words.indexOf(h.s.w);
@@ -493,6 +534,12 @@ function capMove(e) {
   const r = cap.getBoundingClientRect(), x = e.clientX - r.left, T = cT(x), d = capDrag;
   if (d.kind === 'seek') { seekTo(T); return; }
   if (Math.abs(x - d.x0) > 2) d.moved = true;
+  if (d.kind === 'brk') {
+    let best = d.cur, bd = 1e9;
+    for (let k = d.klo; k <= d.khi; k++) { const dd = Math.abs(x - cX(d.ws[k].t0)); if (dd < bd) { bd = dd; best = k; } }
+    if (best !== d.cur) { setBreak(d.ws, d.cur, false); setBreak(d.ws, best, true); d.cur = best; changed(false); }
+    return;
+  }
   if (!d.moved) return;
   const dt = T - cT(d.x0), clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi)), M = 0.05;
   const first = d.ws[0], last = d.ws[d.ws.length - 1];
