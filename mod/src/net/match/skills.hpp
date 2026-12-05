@@ -17,6 +17,12 @@ namespace net::match::skills {
     int Skl(int id);                              // `skl`: effective level (Jack/LoneWolf)
     int Peer(int slot, int id);                   // `sk_peer`
 
+    // ext `sk_iron_free`: Iron Grip II breaks the first pin / pull-out / body
+    // shield grab on us for free, once per life. `what` only feeds the log.
+    // The owner of a grab asks at the moment its escape window opens.
+    bool IronFree(const char* what);
+    void ResetIronFree();                         // life start / spawn
+
     // **build-202 `sk_parts_hook`**: Collector +10%/+20% match parts rounded up
     // to 5, ALSO counted toward the day's supplies (`g_clan_parts`), `pm_tally`
     // "Collector", `popup_push`, `net::clan::NoteAward`. Returns bonus.

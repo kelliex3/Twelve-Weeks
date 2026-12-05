@@ -42,6 +42,10 @@
 #include "menu/sendoff.hpp"
 #include "menu/titlebg.hpp"
 #include "gameplay/barrel-check.hpp"
+#include "gameplay/bodyshield.hpp"
+#include "gameplay/dcounter.hpp"
+#include "net/anim/pairshift.hpp"
+#include "net/anim/psync.hpp"
 #include "gameplay/slowdown.hpp"
 #include "gameplay/stun-lock.hpp"
 #include "net/ui/notice.hpp"
@@ -334,8 +338,15 @@ namespace boot {
 			net::ui::pmunlock::Tick(now);  // match-start unlock snapshot (before the achievement reply)
 			net::match::downed_bridge::Install(); // native sink; yields entirely while the ext is loaded
 			net::match::downed_bridge::Tick();    // downed state + revive reach, after shared input is settled
+			net::anim::pairshift::Install(); // paired-move anti-wall shift (ext wins when loaded)
+			net::anim::pairshift::Tick(engine::frame::Count());
+			net::anim::psync::Tick();                       // paired-move psync wire resends + watchdog
 			net::match::melee_pullout_bridge::Install(); // native family-5 pull-out owner (ext wins when loaded)
 			net::match::melee_pullout_bridge::Tick();    // shared F / melee latch + counter edge + wire
+			gameplay::bodyshield::Install();             // native body-shield owner (ext wins when loaded)
+			gameplay::bodyshield::Tick();                // grab / escape QTE / aim shield / MSG_BS wire
+			gameplay::dcounter::Install();                 // native dodge-counter owner (ext wins when loaded)
+			gameplay::dcounter::Tick();
 			net::gift::Install();             // native gift stock / hand-out owner (ext wins when loaded)
 			net::gift::Tick();                // stock broadcast, ACK, inventory and prompt feeds
 			net::audio::bomb_roll::Install(); // one-shot throw-projectile hook for bomb impact / roll audio
@@ -364,6 +375,7 @@ namespace boot {
 			net::anim::paired::hold::Install(); // death-anim / clear-all / held-hp / peer-dead gates (ext paired.c)
 			net::match::skill_sync::Tick(); // MSG_SK_SYNC 0x50 keep-alive (after replication settles slots)
 			net::match::melee_pullout_bridge::PostNetTick(); // SP camera / pair placement after replication
+			gameplay::bodyshield::PostNetTick();             // deterministic pair placement after replication
 			net::audio::xcam_bridge::Tick(); // paired-move victim edge -> exec music / shiv sting (ext xcam_start routing)
 		}
 

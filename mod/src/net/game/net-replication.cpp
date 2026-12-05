@@ -44,6 +44,10 @@
 #include "engine/text-input.hpp"
 #include "gameplay/melee-hit-react.hpp"
 #include "gameplay/melee-dodge.hpp"
+#include "gameplay/bodyshield.hpp"
+#include "gameplay/dcounter.hpp"
+#include "net/anim/pairshift.hpp"
+#include "net/anim/psync.hpp"
 #include "net/match/downed-bridge.hpp"
 #include "net/match/bloodbuild.hpp"
 #include "net/match/bloodbuild-core.hpp"
@@ -1961,6 +1965,11 @@ namespace net::replication {
             uintptr_t local = NetPlayers::LocalPtr();
             uintptr_t attacker = sender.Ptr();
 
+            // A body-shield attacker lets go on damage from anyone but the victim.
+            gameplay::bodyshield::OnDamage(static_cast<int>(senderSlot), evt.damage);
+            // a hit from a third party breaks any paired move at once (ext psync_abort)
+            net::anim::psync::NoteThirdPartyHit(static_cast<int>(senderSlot));
+
             if (gameplay::melee::CommittedToExecutor()) {
                 TO1_LOG("[NET] %.1f damage from %s ignored -- a finisher owns this kill\n",
                     evt.damage, sender.name);
@@ -2305,6 +2314,13 @@ namespace net::replication {
             break;
         }
 
+        // ext MSG_BS 0x5C: a body-shield grab's ACC / AIM / END / KILL and the
+        // native kOpStart. The owner validates the uid and both participants.
+        case NEVT_BS: {
+            gameplay::bodyshield::OnEvent(senderSlot, data, size);
+            break;
+        }
+
         // ext MSG_DEATHREACT 0x72 / MSG_HITREACT 0x73: the native sole owners. Both
         // validate their own 5-byte / 2-byte bodies and yield while the ext is loaded,
         // so an ext client's announcement is still consumed by its own hook in cutover.
@@ -2546,6 +2562,10 @@ namespace net::replication {
             net::ui::sbteam::Reset();
             net::match::melee_bridge::Reset();
             net::match::melee_pullout_bridge::Reset();
+            gameplay::bodyshield::Reset();
+            gameplay::dcounter::Reset();
+            net::anim::pairshift::Reset();
+            net::anim::psync::Reset();
             net::match::downed_bridge::Reset();
             net::match::bloodbuild::Reset();
             net::anim::paired::hold::Reset();  // clears the deferred clear / held hp / limp latches

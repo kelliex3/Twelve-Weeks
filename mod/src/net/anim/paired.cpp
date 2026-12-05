@@ -6,6 +6,7 @@
 #include "engine/frame.hpp"
 #include "engine/flag.hpp"
 #include "net/match/net-player.hpp"
+#include "net/anim/psync.hpp"
 #include <cstring>
 #include <windows.h>
 
@@ -60,6 +61,13 @@ namespace net::anim::paired {
     {
         return g_ps.role != 0;
     }
+
+    uint32_t NextUidSeed() noexcept
+    {
+        return ++g_counter;
+    }
+
+    void SetKind(int kind) noexcept { g_ps.kind = kind; }
 
     void BeginAttacker(int attSlot, int vicSlot, uint64_t vicSid, uint64_t weapon, uint64_t move, float killS)
     {
@@ -134,6 +142,44 @@ namespace net::anim::paired {
         g_ps.role = 2;
         g_ps.kind = kCtxdown;
         g_ps.uid = static_cast<uint32_t>(uid ? uid : ++g_counter);
+        g_ps.att = attSlot;
+        g_ps.vic = vicSlot;
+        g_ps.entAtt = attSid;
+        g_ps.entVic = SID("player");
+        g_ps.flags = 0;
+        g_ps.move = move;
+        StampStart(g_ps);
+    }
+
+    void BeginCtxdown(int attSlot, int vicSlot, uint64_t vicSid, uint64_t move, float killS)
+    {
+        BeginAttacker(attSlot, vicSlot, vicSid, 0, move, killS);
+        g_ps.kind = kCtxdown;
+    }
+
+    void BeginBodyShieldAttacker(int attSlot, int vicSlot, uint64_t vicSid,
+                                 uint32_t uid, uint64_t move)
+    {
+        g_ps = State{};
+        g_ps.role = 1;
+        g_ps.kind = kBodyShield;
+        g_ps.uid = uid ? uid : ++g_counter;
+        g_ps.att = attSlot;
+        g_ps.vic = vicSlot;
+        g_ps.entAtt = SID("player");
+        g_ps.entVic = vicSid;
+        g_ps.flags = 0;
+        g_ps.move = move;
+        StampStart(g_ps);
+    }
+
+    void BeginBodyShieldVictim(int attSlot, int vicSlot, uint64_t attSid,
+                               uint32_t uid, uint64_t move)
+    {
+        g_ps = State{};
+        g_ps.role = 2;
+        g_ps.kind = kBodyShield;
+        g_ps.uid = uid ? uid : ++g_counter;
         g_ps.att = attSlot;
         g_ps.vic = vicSlot;
         g_ps.entAtt = attSid;
@@ -233,8 +279,8 @@ namespace net::anim::paired {
     void KeepShownFacing(const float l0[8], float tgt[8]){ if(!l0||!tgt||HandoffYawOld())return; std::memcpy(tgt+4,l0+4,4*sizeof(float)); }
     void NotePupTake(int slot){ if(slot<0||slot>=kMaxNetPlayers)return; g_pupTakeMs[slot]=::GetTickCount64(); }
     uint64_t PupTakeMs(int slot){ return slot>=0&&slot<kMaxNetPlayers?g_pupTakeMs[slot]:0; }
-    void SendAttOut(){ /* `psync_send(PS_OP_END, kPsEndAttOut)` x2; native `net::session::SendEventRaw` `MSG_PSYNC` seam */ if(Get().role!=1)return; }
-    void OnAttOut(uint32_t,uint32_t){ /* role && uid==w.uid && from==att && ent_att!=SID_PLAYER && !out_done[0] -> AttOut(ms-t0) */ }
+    void SendAttOut(){ net::anim::psync::SendAttOut(); }
+    void OnAttOut(uint32_t uid,uint32_t from){ net::anim::psync::OnAttOut(uid,from); }
     void AttOut(double){ /* `psync_att_out`: net replay under fading clip */ }
 
 }

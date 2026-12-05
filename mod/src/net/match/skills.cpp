@@ -1,5 +1,6 @@
 #include "skills.hpp"
 
+#include "log.hpp"
 #include "net/match/skill-sync.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/notify.hpp"
@@ -11,9 +12,28 @@ namespace net::match::skills {
     namespace core = net::match::skills::core;
     namespace sync = net::match::skill_sync;
 
-    void Reset() {}
+    void Reset() { ResetIronFree(); }
     void Tick() {}
-    void OnSpawn() {}
+    void OnSpawn() { ResetIronFree(); }
+
+    namespace {
+        bool g_ironUsed = false;
+    }
+
+    bool IronFree(const char* what)
+    {
+        if (g_ironUsed || Skl(net::match::skill_sync::core::kGrip) < 2)
+            return false;
+        g_ironUsed = true;
+        TO1_LOG("[skills] Iron Grip II broke the %s for free (once per life)",
+                what ? what : "grab");
+        return true;
+    }
+
+    void ResetIronFree()
+    {
+        g_ironUsed = false;
+    }
 
     void OnHit(int /*victimSlot*/, uint64_t /*weaponSid*/, bool /*headshot*/, bool /*lethal*/)
     {

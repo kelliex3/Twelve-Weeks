@@ -67,4 +67,80 @@ namespace gameplay::ctxdown {
     // ext CdChainTotal.
     float ChainTotal(int p);
 
-}
+    // ---- pure pick / classify / anchor -------------------------------------------------
+    // ext `cd_kind`: 1 wall, 2 low cover / ledge, 3+ dodge counters, 7 duel, 8 prone pull-out.
+    // `kind==0` = open ground (no contextual down).
+    enum class CtxKind : int {
+        kOpen = 0, kWall = 1, kLowCover = 2, kDodgeCounter = 3,
+        kWallCounter = 4, kLowCounter = 5, kDuel = 7, kPronePullOut = 8,
+    };
+
+    inline CtxKind KindOf(const Pair& p) noexcept
+    {
+        switch (p.kind) {
+        case 1: return CtxKind::kWall;
+        case 2: return CtxKind::kLowCover;
+        case 3: return CtxKind::kDodgeCounter;
+        case 4: return CtxKind::kWallCounter;
+        case 5: return CtxKind::kLowCounter;
+        case 7: return CtxKind::kDuel;
+        case 8: return CtxKind::kPronePullOut;
+        default: return CtxKind::kOpen;
+        }
+    }
+
+    inline const char* KindName(CtxKind k) noexcept
+    {
+        switch (k) {
+        case CtxKind::kWall: return "wall";
+        case CtxKind::kLowCover: return "low cover";
+        case CtxKind::kDodgeCounter: return "open ground";
+        case CtxKind::kWallCounter: return "high wall";
+        case CtxKind::kLowCounter: return "low cover";
+        case CtxKind::kDuel: return "duel";
+        case CtxKind::kPronePullOut: return "prone pull-out";
+        default: return "open";
+        }
+    }
+
+    // `cd_pick` per move: among same-move variants keep the one whose authored
+    // start distance `p0` is nearest `idealWallDist` (SP "ideal wall distance").
+    // `variantDmax` is each variant row's `dmax`. Returns the chosen row or -1.
+    inline int PickVariant(const int* rows, const float* variantDmax, int n,
+                           float idealWallDist) noexcept
+    {
+        if (!rows || n <= 0) return -1;
+        int best = -1; float bestErr = 1e30f;
+        for (int i = 0; i < n; ++i) {
+            const float err = variantDmax ?
+                (variantDmax[i] - idealWallDist) * (variantDmax[i] - idealWallDist) : 0.0f;
+            if (err < bestErr) { bestErr = err; best = rows[i]; }
+        }
+        return best;
+    }
+
+
+// ---- native owner seam --------------------------------------------------------------
+// `cd_go`: start a contextual down on `vicSlot`. Picks the row (name `name`, or a
+// same-move variant via PickVariant), asks net::anim::pairshift::PgGate for the
+// anti-wall shift, then `net::anim::psync::Start(kCtxdown)` + `paired::kCtxdown`.
+// Returns the started row, or -1 (no row / gate blocked / psync refused). Placement
+// + probes are the caller's native seam; `psync_pair_end` root-motion producer not
+// in checkout (falls back to the plain gate, no fabricated ap).
+int Start(int vicSlot, const char* name, const float ap7[7], const float pv[3],
+          const float ml[3], int gun);
+
+// A third-party hit breaks the ctxdown pair (psync::NoteThirdPartyHit passthrough).
+void NoteThirdPartyHit(int slot);
+
+
+    // ---- cd_spots (tools/ext/ctxdown.c) -----------------------------------------------
+    // `cd_offset_at`; `cd_spots_at`; `cd_variant_score`. `mv`/`da` xz carried dists;
+    // `saOut` attacker spot; `vyawOut` victim facing. false = clips' channels unreadable.
+    bool OffsetAt(uint64_t ent, const char* clip, float p0, float c[8]) noexcept;
+    struct Spots { bool ok=false; float mv=0, da=0; float sa[3]={}; float vyaw=0; };
+    Spots SpotsAt(int pair, uint64_t h, const float ap7[7], const float V[3], const float me[3], float p0) noexcept;
+    Spots SpotsSimple(int pair, uint64_t h, const float ap7[7], const float V[3], const float me[3]) noexcept;
+    inline float VariantScore(float mv, float da) noexcept { return mv + 0.5f * da; }
+
+} // namespace gameplay::ctxdown

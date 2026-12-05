@@ -10,6 +10,7 @@
 #include "log.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
+#include "net/anim/psync.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-replication.hpp"
 #include "net/match/hit-rel.hpp"
@@ -417,7 +418,8 @@ namespace net::match::melee_bridge {
             // The rollback netcore is engine-free via Mv3nIo; no bridge supplies it yet.
             break;
         case NEVT_PSYNC:
-            // The paired wire core (MSG_PSYNC 0x4B lifecycle) is not ported yet.
+            // ext MSG_PSYNC 0x4B: full paired-move wire lifecycle.
+            net::anim::psync::Recv(sender, data, size);
             break;
         default:
             break;
@@ -435,6 +437,7 @@ namespace net::match::melee_bridge {
         gameplay::melee_hit_react::Reset();
         gameplay::melee_exchange::OnLeftMatch();
         net::match::melee_pullout_bridge::Reset();
+        net::anim::psync::Reset();
     }
 
     bool Installed() noexcept { return g_installed; }

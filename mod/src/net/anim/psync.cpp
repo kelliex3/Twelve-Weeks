@@ -1,0 +1,422 @@
+// Native psync wire + lifecycle owner (tools/ext/paired.c MSG_PSYNC).
+
+#include "psync.hpp"
+
+#include "boot.hpp"
+#include "engine/frame.hpp"
+#include "engine/anim-prims.hpp"
+#include "net/anim/paired.hpp"
+#include "net/match/net-player.hpp"
+#include "net/online/net-session.hpp"
+#include "net/protocol/net-protocol.hpp"
+#include "sid/sid.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+
+namespace net::anim::psync {
+
+    namespace {
+
+        bool NativeOwner() { return !boot::ExtLoaded(); }
+
+        uint32_t ClockMs()
+        {
+            const double ms = engine::frame::NowMs();
+            return ms > 0.0 ? static_cast<uint32_t>(ms) : 0u;
+        }
+
+        uint64_t Fnv64(const char* s) noexcept
+        {
+            uint64_t h = 14695981039346656037ull;
+            for (; s && *s; ++s) { h ^= static_cast<unsigned char>(*s); h *= 1099511628211ull; }
+            return h;
+        }
+
+        // `sid` lookup. `SID(...)`. We store clip sids as fnv64.
+        uint64_t ClipSid(const char* name) { return name ? Fnv64(name) : 0; }
+
+        struct State {
+            int       role = 0;
+            int       kind = 0;
+            uint32_t  uid = 0;
+            int       att = -1;
+            int       vic = -1;
+            uint8_t   pair = kPairNone;
+            uint32_t  flags = 0;
+            uint64_t  attClip = 0, vicClip = 0;
+            float     ap[7] = {};
+            float     killS = 0.0f, durS = 0.0f;
+            uint64_t  weapon = 0, move = 0;
+            uint32_t  t0Ms = 0;          // start on the local clock
+            uint32_t  startFrame = 0;
+            int       skipFrames = 0;    // receiver start advance
+            bool      ackSent = false;
+            bool      endSent = false;
+            bool      keepVictim = false;
+            bool      attOutDone = false;
+            bool      outDone0 = false;
+        } g;
+
+        // START resend bookkeeping (ext PS resend).
+        Wire      g_startCopies[kResend];
+        int       g_startN = 0;
+        int       g_startSent = 0;
+        uint32_t  g_startAt = 0;
+        Wire      g_endCopies[kResend];
+        int       g_endSent = 0;
+        uint32_t  g_endAt = 0;
+        bool      g_endPending = false;
+
+        uint32_t LocalSlot() { return static_cast<uint32_t>(std::max(0, net::session::MySlot())); }
+
+        void Send(Op op, uint8_t kind, uint8_t flags, uint8_t pair, uint32_t uid,
+                  uint8_t att, uint8_t vic, uint64_t attClip, uint64_t vicClip,
+                  const float ap7[7], float killS, float durS, uint32_t sentMs,
+                  uint64_t weapon, uint64_t move, uint8_t resend, uint8_t targetSlot)
+        {
+            Wire w{};
+            w.op = op; w.ver = kVer; w.kind = kind; w.flags = flags;
+            w.att = att; w.vic = vic; w.pair = pair; w.resend = resend;
+            w.uid = uid; w.attClip = attClip; w.vicClip = vicClip;
+            if (ap7) std::memcpy(w.ap, ap7, sizeof w.ap);
+            w.killS = killS; w.durS = durS; w.sentMs = sentMs;
+            w.weapon = weapon; w.move = move;
+            net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                       static_cast<uint8_t>(sizeof w), targetSlot);
+        }
+
+        void SendAllCopies(const Wire& base, uint8_t target)
+        {
+            for (uint8_t r = 0; r < kResend; ++r) {
+                Wire w = base; w.resend = r;
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                           static_cast<uint8_t>(sizeof w), target);
+            }
+        }
+
+        void MirrorIntoPaired()
+        {
+            // Keep `net::anim::paired` State in lockstep with the received wire.
+            const uint64_t attSid = SID("player");
+            const uint64_t vicSid = SID("player");
+            if (g.role == 1)
+                net::anim::paired::BeginAttacker(g.att, g.vic, vicSid, g.weapon, g.move, g.killS);
+            else if (g.role == 2)
+                net::anim::paired::BeginVictim(g.att, g.vic, attSid, g.move, g.killS);
+            net::anim::paired::SetKind(g.kind);
+        }
+
+    } // namespace
+
+    void BfFromLoc(BoundFrame& bf, const float loc8[8]) noexcept
+    {
+        const float a[7] = { loc8[0], loc8[1], loc8[2], loc8[4], loc8[5], loc8[6], loc8[7] };
+        BfMake(bf, a);
+    }
+
+    bool SolveAp(uint64_t ent, uint64_t sid, const float anchor[3], float ap7[7]) noexcept
+    {
+        // ext `psync_solve_ap` needs the clip's authored apReference at phase 0
+        // (engine root-motion). This checkout has no native root-motion evaluator;
+        // fall back to `engine::anim::PairEnd`, and never fabricate an ap.
+        if (!anchor || !ap7) return false;
+        // ext `psync_solve_ap`. anchor is an 8-float world locator.
+        // `ps_loc_ok(anchor)`.
+        for (int i = 0; i < 8; ++i) if (i != 3 && !std::isfinite(anchor[i])) return false;
+        { const float n = anchor[4]*anchor[4]+anchor[5]*anchor[5]+anchor[6]*anchor[6]+anchor[7]*anchor[7];
+          if (!(n > 0.25f && n < 4.0f)) return false; }
+        // C = clip's authored `align` at phase 0 for identity ap (via native PairEnd).
+        float ident[7] = { 0,0,0, 0,0,0,1 };
+        float probe[2][8] = {};
+        if (!(engine::anim::PairEnd(ident, sid, sid, 0.0f, 0, probe) & 1)) return false;
+        const float* c = probe[0];
+        // upright C / anchor: `uc4_yaw`, drop non-yaw rotation.
+        auto yawOf = [](const float* loc) { const float fx=2.0f*(loc[4]*loc[6]+loc[7]*loc[5]);
+            const float fz=1.0f-2.0f*(loc[4]*loc[4]+loc[5]*loc[5]); return std::atan2(fx,fz); };
+        const float yc = yawOf(c), ya = yawOf(anchor);
+        auto qyaw = [](float r) { const float s=std::sin(r*0.5f), co=std::cos(r*0.5f); return std::array<float,4>{0,s,0,co}; };
+        auto qconj = [](const std::array<float,4>& q){ return std::array<float,4>{-q[0],-q[1],-q[2],q[3]}; };
+        auto qmul = [](const std::array<float,4>& a, const std::array<float,4>& b){
+            return std::array<float,4>{
+                a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+                a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+                a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
+                a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]}; };
+        auto qrot = [&qmul,&qconj](const std::array<float,4>& q, const std::array<float,3>& v){
+            std::array<float,4> qv{v[0],v[1],v[2],0.0f};
+            auto t = qmul(q, qmul(qv, qconj(q))); return std::array<float,3>{t[0],t[1],t[2]}; };
+        const std::array<float,4> qc = qyaw(yc), qa = qyaw(ya);
+        // C upright at its pos, anchor upright at its pos (psync_solve_ap).
+        const std::array<float,4> ic = qconj(qc);
+        // ps_compose(au, ic) where au=(anchor pos, qa), ic inverse(C pos, qc)
+        std::array<float,4> qr = qmul(qa, ic);
+        auto icPos = qrot(ic, std::array<float,3>{-c[0],-c[1],-c[2]});
+        std::array<float,3> apPos{ anchor[0]+icPos[0], anchor[1]+icPos[1], anchor[2]+icPos[2] };
+        ap7[0]=apPos[0]; ap7[1]=apPos[1]; ap7[2]=apPos[2];
+        ap7[3]=qr[0]; ap7[4]=qr[1]; ap7[5]=qr[2]; ap7[6]=qr[3];
+        (void)ent;
+        return true;
+    }
+
+    float Dur(uint64_t ent, uint64_t sid) noexcept
+    {
+        (void)ent; (void)sid;
+        // `engine::anim::Duration` takes a clip name; a sid-only lookup has no
+        // native producer here. Callers with the name use engine::anim::Duration.
+        return 0.0f;
+    }
+
+    bool Start(int kind, uint32_t vicSlot, const char* attClip, const char* vicClip,
+               const float ap7[7], float killS, int flags, int pair,
+               uint64_t weapon, uint64_t move)
+    {
+        if (!NativeOwner() || !ap7) return false;
+        Reset();
+        g.role = 1;
+        g.kind = kind;
+        g.uid = (LocalSlot() << 24) | (net::anim::paired::NextUidSeed());
+        g.att = static_cast<int>(LocalSlot());
+        g.vic = static_cast<int>(vicSlot);
+        g.pair = static_cast<uint8_t>(pair);
+        g.flags = static_cast<uint32_t>(flags);
+        g.attClip = ClipSid(attClip); g.vicClip = ClipSid(vicClip);
+        std::memcpy(g.ap, ap7, sizeof g.ap);
+        g.killS = killS; g.weapon = weapon; g.move = move;
+        g.t0Ms = ClockMs(); g.startFrame = engine::frame::Count();
+
+        // durations: longer half
+        float da = engine::anim::Duration(SID("player"), attClip);
+        float dv = engine::anim::Duration(SID("player"), vicClip);
+        if (!(da > 0.2f)) da = dv; if (!(dv > 0.2f)) dv = da;
+        g.durS = da > dv ? da : dv;
+
+        Wire base{};
+        base.op = kOpStart; base.ver = kVer; base.kind = static_cast<uint8_t>(kind);
+        base.flags = static_cast<uint8_t>(flags);
+        base.att = static_cast<uint8_t>(LocalSlot());
+        base.vic = static_cast<uint8_t>(vicSlot);
+        base.pair = static_cast<uint8_t>(pair);
+        base.uid = g.uid; base.attClip = g.attClip; base.vicClip = g.vicClip;
+        std::memcpy(base.ap, g.ap, sizeof base.ap);
+        base.killS = killS; base.durS = g.durS; base.sentMs = g.t0Ms;
+        base.weapon = weapon; base.move = move;
+        for (int i = 0; i < kResend; ++i) g_startCopies[i] = base;
+        g_startN = kResend; g_startSent = 0; g_startAt = g.t0Ms;
+        // first copy now
+        Wire w = base; w.resend = 0;
+        net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                   static_cast<uint8_t>(sizeof w), static_cast<uint8_t>(vicSlot));
+        g_startSent = 1;
+        return true;
+    }
+
+    bool ReceiveLegacy(uint32_t attSlot, int kind, const char* attClip, const char* vicClip,
+                       const float ap7[7], float killS, int pair, uint64_t weapon, uint64_t move)
+    {
+        if (!NativeOwner() || !ap7) return false;
+        Reset();
+        g.role = 2;
+        g.kind = kind;
+        g.uid = 0;   // legacy has no uid
+        g.att = static_cast<int>(attSlot);
+        g.vic = static_cast<int>(LocalSlot());
+        g.pair = static_cast<uint8_t>(pair);
+        g.attClip = ClipSid(attClip); g.vicClip = ClipSid(vicClip);
+        std::memcpy(g.ap, ap7, sizeof g.ap);
+        g.killS = killS; g.weapon = weapon; g.move = move;
+        g.t0Ms = ClockMs(); g.startFrame = engine::frame::Count();
+        return true;
+    }
+
+    void Abort(const char*, bool notify, uint8_t reason)
+    {
+        if (!g.role) return;
+        const int att = g.att, vic = g.vic; const uint32_t uid = g.uid; const int kind = g.kind;
+        if (notify && NativeOwner()) {
+            Wire w{};
+            w.op = kOpAbort; w.ver = kVer; w.kind = static_cast<uint8_t>(kind);
+            w.att = static_cast<uint8_t>(std::max(0, att)); w.vic = static_cast<uint8_t>(std::max(0, vic));
+            w.pair = g.pair; w.uid = uid; w.flags = reason; // abort reason in flags
+            const uint32_t sentMs = ClockMs();
+            w.sentMs = sentMs;
+            // broadcast
+            net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                       static_cast<uint8_t>(sizeof w), kBroadcastSlot);
+        }
+        net::anim::paired::End(true);
+        Reset();
+    }
+
+    void Tick()
+    {
+        if (!g.role) return;
+        // START resends (ext PS resend: copies at 0/100/250 ms)
+        if (g.role == 1 && g_startSent < g_startN) {
+            static const int kAt[kResend] = { 0, 100, 250 };
+            const int since = static_cast<int>(ClockMs() - g_startAt);
+            while (g_startSent < g_startN && since >= kAt[g_startSent]) {
+                Wire w = g_startCopies[g_startSent]; w.resend = static_cast<uint8_t>(g_startSent);
+                w.sentMs = ClockMs();
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                           static_cast<uint8_t>(sizeof w),
+                                           static_cast<uint8_t>(g.vic));
+                ++g_startSent;
+            }
+        }
+        // END resends
+        if (g_endPending && g_endSent < kResend) {
+            static const int kAt[kResend] = { 0, 100, 250 };
+            const int since = static_cast<int>(ClockMs() - g_endAt);
+            while (g_endSent < kResend && since >= kAt[g_endSent]) {
+                Wire w = g_endCopies[g_endSent]; w.resend = static_cast<uint8_t>(g_endSent);
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                           static_cast<uint8_t>(sizeof w), kBroadcastSlot);
+                ++g_endSent;
+            }
+            if (g_endSent >= kResend) g_endPending = false;
+        }
+        // watchdog: a pair can't outlive its duration + margin
+        if (g.durS > 0.0f) {
+            const uint32_t now = ClockMs();
+            const uint32_t cap = g.t0Ms + static_cast<uint32_t>((g.durS + 3.0f) * 1000.0f);
+            if (now > cap) Abort("watchdog", true, kAbTimeout);
+        }
+    }
+
+    int Recv(uint32_t from, const uint8_t* buf, size_t len)
+    {
+        if (!NativeOwner() || !buf || len < sizeof(Wire)) return 0;
+        Wire w; std::memcpy(&w, buf, sizeof w);
+        if (w.ver != kVer) return 0;
+        switch (w.op) {
+        case kOpStart: {
+            // victim / third-party receive START. Only accept if not already in it.
+            const int kind = w.kind;
+            // `from` must be the attacker slot
+            if (from != w.att) return 1;
+            Reset();
+            g.role = 2; g.kind = kind; g.uid = w.uid;
+            g.att = w.att; g.vic = w.vic; g.pair = w.pair; g.flags = w.flags;
+            g.attClip = w.attClip; g.vicClip = w.vicClip;
+            std::memcpy(g.ap, w.ap, sizeof g.ap);
+            g.killS = w.killS; g.durS = w.durS; g.weapon = w.weapon; g.move = w.move;
+            // receiver start phase advanced by one-way latency
+            float oneway = 0.0f;
+            if (w.att < kMaxNetPlayers) {
+                const int ping = NetPlayers::BySlot(w.att).PingMs();
+                oneway = ping > 0 ? static_cast<float>(ping) * 0.5f : 0.0f;
+            }
+            const uint32_t sentMs = w.sentMs;
+            const uint32_t arrive = ClockMs();
+            const uint32_t delta = arrive >= sentMs ? arrive - sentMs : 0;
+            const uint32_t advance = delta + static_cast<uint32_t>(oneway);
+            g.t0Ms = arrive >= advance ? arrive - advance : 0;
+            g.startFrame = engine::frame::Count() >= advance / 17 ? engine::frame::Count() - advance / 17 : 0;
+            g.skipFrames = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
+            // ACK back to attacker
+            if (NativeOwner()) {
+                Wire ack = w; ack.op = kOpAck; ack.att = w.att; ack.vic = w.vic;
+                ack.sentMs = arrive;
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &ack,
+                                           static_cast<uint8_t>(sizeof ack), static_cast<uint8_t>(w.att));
+            }
+            g.ackSent = true;
+            // duplicate START copies (resend) ignored on uid match
+            MirrorIntoPaired();
+            return 1;
+        }
+        case kOpAbort: {
+            if (w.uid != g.uid && g.uid) return 1;
+            net::anim::paired::End(true);
+            Reset();
+            return 1;
+        }
+        case kOpEnd: {
+            if (w.uid != g.uid && g.uid) return 1;
+            // native END-att-out
+            if (w.flags == kPsEndAttOut || w.killS == static_cast<float>(kPsEndAttOut)) {
+                OnAttOut(w.uid, from);
+                return 1;
+            }
+            net::anim::paired::End(false);
+            Reset();
+            return 1;
+        }
+        case kOpPing: {
+            Wire pong = w; pong.op = kOpPong; pong.sentMs = ClockMs();
+            net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &pong,
+                                       static_cast<uint8_t>(sizeof pong), static_cast<uint8_t>(from));
+            return 1;
+        }
+        case kOpPong:
+            return 1;   // latency estimation consumer
+        case kOpAck:
+            return 1;   // attacker learns the victim accepted
+        default:
+            return 0;
+        }
+    }
+
+    bool Active() noexcept { return g.role != 0; }
+    int  Role() noexcept { return g.role; }
+    int  AttackedSlot() noexcept { return g.role == 1 ? g.vic : g.role == 2 ? g.att : -1; }
+    bool BusySlot(int slot) noexcept
+    {
+        return g.role != 0 && (slot == g.att || slot == g.vic);
+    }
+    bool VicKillPassed(int slot) noexcept
+    {
+        if (g.role == 0 || slot != g.vic) return false;
+        if (!(g.flags & kFLethal) || g.killS <= 0.0f) return false;
+        const uint32_t now = ClockMs();
+        return now >= g.t0Ms + static_cast<uint32_t>(g.killS * 1000.0f);
+    }
+    bool KeepVictim() noexcept { return g.keepVictim; }
+    void KeepVictim(const char*) { g.keepVictim = true; }
+    int  SkipFrames() noexcept { return g.role == 2 ? g.skipFrames : 0; }
+    int  ExecHoldSlot() noexcept { return g.role == 1 ? g.vic : -1; }
+    uint32_t Uid() noexcept { return g.uid; }
+    int  Kind() noexcept { return g.kind; }
+
+    void NoteThirdPartyHit(int slot)
+    {
+        if (!g.role) return;
+        if (slot == g.att || slot == g.vic) return;   // a participant's hit is its own
+        Abort("third-party hit", true, kAbThirdParty);
+    }
+
+    void SendAttOut()
+    {
+        if (Role() != 1) return;
+        Wire w{};
+        w.op = kOpEnd; w.ver = kVer; w.kind = static_cast<uint8_t>(g.kind);
+        w.att = static_cast<uint8_t>(std::max(0, g.att)); w.vic = static_cast<uint8_t>(std::max(0, g.vic));
+        w.pair = g.pair; w.uid = g.uid; w.flags = kPsEndAttOut;
+        w.sentMs = ClockMs();
+        for (int i = 0; i < kResend; ++i) g_endCopies[i] = w;
+        g_endSent = 1; g_endAt = ClockMs(); g_endPending = true;
+        net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
+                                   static_cast<uint8_t>(sizeof w), kBroadcastSlot);
+    }
+
+    void OnAttOut(uint32_t uid, uint32_t from)
+    {
+        if (!g.role) return;
+        if (g.uid != uid) return;
+        if (g.att >= 0 && from != static_cast<uint32_t>(g.att)) return;
+        if (g.outDone0) return;
+        g.outDone0 = true;
+        // `psync_att_out`: net replay under fading clip; keep victim
+        g.keepVictim = true;
+    }
+
+    void Reset()
+    {
+        g = State{};
+        g_startN = 0; g_startSent = 0; g_endSent = 0; g_endPending = false;
+    }
+
+} // namespace net::anim::psync

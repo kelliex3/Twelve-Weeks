@@ -13,6 +13,7 @@
 #include "match.hpp"
 #include "gameplay/perks/perk-registry.hpp"
 #include "gameplay/barrel-check.hpp"
+#include "gameplay/bodyshield.hpp"
 #include "gameplay/melee.hpp"
 #include "gameplay/melee-hit-react.hpp"
 #include "net/match/bloodbuild.hpp"
@@ -870,7 +871,8 @@ namespace net::hooks {
                         static_cast<unsigned long long>(local), realDamage);
 
                     if (local && attacker == local) {
-                        if (NetPlayers::SlotIsFriendly(puppet->netSlot))
+                        if (NetPlayers::SlotIsFriendly(puppet->netSlot) &&
+                            !gameplay::bodyshield::FriendlyFireAllowed(puppet->netSlot))
                             return 0;
 
                         // The finisher deals its own (instantly lethal) damage as it plays.

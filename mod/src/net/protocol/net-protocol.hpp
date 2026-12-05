@@ -196,6 +196,11 @@ enum NetEventType : uint8_t {
     // Pinned to the ext's own byte 0x5B so the two transports interoperate during the cutover.
     NEVT_BACKPACK = 0x5B,
 
+    // Ported from tools/ext/bodyshield.c (MSG_BS): a BODYSHIELD grab's ACC / AIM / END / KILL
+    // ops on the 8-byte `gameplay::bodyshield::core::Wire` body. Pinned to the ext's exact
+    // byte for cutover interop; the native owner also sends its own kOpStart start wire.
+    NEVT_BS          = 0x5C,
+
     // ---- reserved ext opcodes (melee + downed + gift) ------------------------------------
     // These are the ext's own peer-message bytes, pinned here at their EXACT values so the
     // two transports interoperate during the cutover (never renumber the low 0..18 events

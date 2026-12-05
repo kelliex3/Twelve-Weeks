@@ -194,6 +194,10 @@ namespace NetPlayers {
 
     bool SlotIsFriendly(int netSlot);
 
+    // ext `own_female()`: our own life's sex from the session look string.
+    // true = Ellie (female set), false = Abby / unknown.
+    bool OwnFemale();
+
     NetPlayer& BySlot(int netSlot);
     NetPlayer* Local();
     uintptr_t  LocalPtr();

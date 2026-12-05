@@ -3,6 +3,7 @@
 #include "melee-dodge.hpp"
 
 #include "melee-tell.hpp"
+#include "dcounter.hpp"
 
 #include "engine/pad.hpp"
 #include "engine/window.hpp"
@@ -299,9 +300,10 @@ namespace gameplay::melee_dodge {
 
     void NoteDodged(uint64_t nowMs, int attackerSlot)
     {
-        (void)nowMs;
         if (g_sink && attackerSlot >= 0 && attackerSlot < kMaxPeers)
             g_sink->SendResult(static_cast<uint8_t>(attackerSlot));
+        // ext mdg_hit_dodged -> dc_arm: a blow we really dropped arms the dodge counter.
+        dcounter::Arm(attackerSlot, nowMs);
     }
 
     bool RecvSwing(int slot, uint64_t nowMs, const uint8_t* buf, size_t len)

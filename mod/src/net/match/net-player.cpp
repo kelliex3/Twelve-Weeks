@@ -14,6 +14,7 @@
 #include "engine/armor-rig.hpp"
 #include "net/social/clanperk.hpp"
 #include "net/ui/customize-compose.hpp"
+#include "net/online/net-session.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -24,6 +25,7 @@
 #include <format>
 #include <string>
 #include <random>
+#include <cstring>
 #include <gameplay/loadout/purchase.hpp>
 #include <gameplay/loadout/loadout.hpp>
 
@@ -980,6 +982,18 @@ namespace NetPlayers {
         if (myTeam < 0) return false;
         const int t = net::match::Get().TeamOf(netSlot);
         return t >= 0 && t == myTeam;
+    }
+
+    bool OwnFemale()
+    {
+        const char* look = net::session::LocalLook();
+        if (!look) return false;
+        // scar-* / militia-* are faction picks; the base name carries the sex.
+        const char* name = look;
+        while (*name == ' ') ++name;
+        const bool female = std::strstr(look, "female") != nullptr;
+        (void)name;
+        return female;
     }
 
     NetPlayer* Local()

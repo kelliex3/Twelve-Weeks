@@ -913,7 +913,9 @@ has one row per file; the mechanism-level split is:
   `ach_chime` / `choose_vox` / `choose_music` / `revive_nr` / `sendoff_pcm`.
 - **Gameplay / net:** `achieve` (daemon 0xA9 report / 0xAA table, `ach_live.h`), `privlobby`
   (0xF8/0xF9, `pm_*` rules), `dragon2013` (`MSG_DRAGON 0xB7`, now native via `net/match/dragon2013.*` with burn ticks entering through `hit-rel.cpp`), `bodyshield` (pure rules in
-  `bodyshield.h`, escape QTE / mash meter on the pad API), `levelcull` / `ldcwatch` / `netdiag`
+  `bodyshield.h`, escape QTE / mash meter on the pad API; **native `gameplay/bodyshield.{hpp,cpp}` owner + `bodyshield-core.hpp` + `NEVT_BS 0x5C` + `paired::kBodyShield` + `skills::IronFree` + `NetPlayers::OwnFemale`, wired `boot`/`net-replication`, `t2r-no-bodyshield.txt`**),
+  `dcounter` (**native `gameplay/dcounter.{hpp,cpp}` + `dcounter-core.hpp`, ctxdown `dc-*` rows, `melee_dodge` arm, `paired::kCtxdown`, `xcam` seam**),
+  `pairshift` (**native `net/anim/pairshift.{hpp,cpp}` + `pairshift-core.hpp`, `engine::raycast`, `engine::anim::PairEnd`, `t2r-no-pair-shift.txt`**), `levelcull` / `ldcwatch` / `netdiag`
   (diagnostics).
 - **Deleted dead layer:** `t2r-engine.c/.h/-symbols.def` — no publisher existed, main uses
   `VMA()` / `dc_call(fnv64(...))` / `hookreg.h`. Nothing to port or preserve.
@@ -923,7 +925,7 @@ has one row per file; the mechanism-level split is:
 `bp_look_prop` → `cz_bag_look_sid` hook in `t2r-ext.c`, not the module body — the hook **is** ported
 as the inert `engine::backpack_prop` composed-bag seam; its `customize_compose` producer is not),
 `ctxdown`
-(pin-victim weapon hiding, knife / female counters), `paired` (bodyshield / `revive_nr` /
+(pin-victim weapon hiding, knife / female counters), `paired` + **`net::anim::psync` full `NEVT_PSYNC 0x4B` wire/lifecycle** (bodyshield / `revive_nr` /
 duel-tail hooks), `revive2013` (kneel help-up), `clan13` (No Return frame), `gearup13`
 (scroll / classes, Flamethrower off sale), `modepick` (private row), `sbteam` (stat columns),
 `clancard` (pause layout), `clanend` (choose music), `melee_duel` (LOS gate),
@@ -1238,8 +1240,12 @@ which is the Phase-2 cutover pattern in miniature.
 | `mod/tests/clipfx_core_test.cpp` | **new** — standalone C++17 harness for the clip-effect entry / mask rules (`CLIPFX_CORE_TEST_OK`) |
 | `mod/src/engine/vfx.hpp` + `.cpp` | **new** — particle spawn + compute-entry / retry (ext `CfxSpawnRaw` / `ArmorFxSpawn` / `CfxRetryTick`) |
 | `mod/src/gameplay/melee2013.hpp` + `.cpp` | **new** — 2013 melee move table (ext `MELEE2013` / `MxMove` / `MxByMove`) |
-| `mod/src/gameplay/ctxdown.hpp` + `.cpp` + `ctxdown-rows/*.h` | **new** — contextual-down pair table (ext `ctxdown.c` `CD_PAIRS` + `mduel_*` / `pullout_rows.h`) |
-| `mod/src/net/anim/paired.hpp` + `.cpp` | **new** — psync paired-move surface + abort hook (ext `paired.c` `g_ps` subset), `BeginPulloutAttacker` / `BeginPulloutVictim` for the pull-out ctxdown pair, and `BeginGunExec*` / `SetShotSchedule` / `NextShot` for the gun-exec shot bridge |
+| `mod/src/gameplay/ctxdown.hpp` + `.cpp` + `ctxdown-rows/*.h` | **new** — contextual-down pair table (ext `ctxdown.c` `CD_PAIRS` + `mduel_*` / `pullout_rows.h`) + pure helpers + `CtxKind` / `PickVariant` + native `Start` owner (pairshift + `psync::Start(kCtxdown)` + `paired::BeginCtxdown`). Residual: `cd_spots` align-channel + `psync_pair_end`. |
+| `mod/src/gameplay/bodyshield.hpp` + `.cpp` + `bodyshield-core.hpp` + `mod/src/net/match/skills.*` | **new / modified** — native body-shield owner + pure rules, `NEVT_BS`, `kBodyShield`, `OwnFemale`, `IronFree`, `FriendlyFireAllowed`, `t2r-no-bodyshield.txt` |
+| `mod/src/gameplay/dcounter.hpp` + `.cpp` + `dcounter-core.hpp` | **new** — native dodge counter owner + pure rules, `t2r-no-dodge-counter.txt` |
+| `mod/src/net/anim/pairshift.hpp` + `.cpp` + `pairshift-core.hpp` + `engine/anim-prims.*` | **new / modified** — paired anti-wall shift owner + pure DP, `engine::raycast`, `engine::anim::PairEnd` seam, `t2r-no-pair-shift.txt`; native `PgGateBase` fallback + `psync` seams. Residual: engine root-motion `PairEnd` no producer. |
+| `mod/src/net/anim/psync.hpp` + `.cpp` | **new** — native `net::anim::psync` full `NEVT_PSYNC 0x4B` wire + lifecycle (84B `psync_wire`, `PS_OP_*`, `PS_*`, `PS_F_*`, `PS_AB_*`, `kPsEndAttOut`, resends, receiver phase advance, third-party abort, `psync_solve_ap`/`psync_pair_end`/`psync_dur` seams, `NEVT_PSYNC` dispatched, reset) |
+| `mod/src/net/anim/paired.hpp` + `.cpp` | **new** — psync paired-move surface + abort hook (ext `paired.c` `g_ps` subset), `BeginPulloutAttacker` / `BeginPulloutVictim` for the pull-out ctxdown pair, `BeginGunExec*` / `SetShotSchedule` / `NextShot`, **`kBodyShield=7` + `BeginBodyShield{Attacker,Victim}`**, `kCtxdown`, `NEVT_BS` carried by owner |
 | `mod/src/net/match/bloodbuild-core.hpp` | **new** — pure per-life blood / dirt escalation, wound / melee-kind and effect-budget rules (ext `bloodbuild.c`); standalone C++17 harness in `mod/tests/bloodbuild_core_test.cpp` |
 | `mod/src/net/match/bloodbuild.hpp` + `.cpp` | **modified** — per-life blood / dirt build-up (ext `bloodbuild.c`): melee wounds from `NEVT_TAKE_DAMAGE` and the attacker's puppet-hit hook, interrogation slam blood from `intvox::IgSlam`, gun-exec wound / pool from `net/match/exec-gore.cpp`, all effects behind `clipfx` / `vfx` / `ctxdown` / `paired`; private generated tables remain gated |
 | `mod/src/net/match/exec-gore.hpp` + `.cpp` | **new** — guarded native exec-gore producer: shot timing from the paired schedule, weapon class from `weapon+0x840`, pure gore rules feeding `bloodbuild::GunWound` / `GunPool`; inert until a `gunexec_aim.h` producer stamps the schedule |

@@ -4,12 +4,15 @@
 
 #include <cstdint>
 
-// Ported from tools/ext/paired.c's `g_ps` -- the psync paired-move surface, restricted to the
-// fields a per-client cosmetic feature reads: which paired move (if any) is playing here, on
-// which two bodies, how lethal it is and when it kills. The ext's full psync (the wire, the
-// per-half placement, the puppet gates) is NOT ported: the mod runs its own execution system
-// (gameplay::melee) and this module is the read-only view of it that other features consume,
-// plus the tiny bridge the execution system writes.
+// Ported from tools/ext/paired.c's `g_ps` psync paired-move surface. Which paired
+// move (if any) is playing here, on which two bodies, how lethal it is and when
+// it kills. The full psync WIRE + LIFECYCLE lives in `net::anim::psync`
+// (MSG_PSYNC 0x4B START/ACK/ABORT/END/PING/PONG, resends, receiver phase
+// advance, third-party abort, `psync_solve_ap`/`psync_pair_end`/`psync_dur`);
+// per-frame `psync_drive` PLACEMENT + puppet pose suspension is provided through
+// `net::hooks::PuppetTeleportScope` + `MEMORY::ALLOC_BOUND_FRAME`. The mod runs
+// its own execution system (gameplay::melee); producers write the State here, and
+// `psync` mirrors a received START into it.
 //
 // Paired moves are executions / finishers / tackles / revives / contextual downs: a move both
 // clients play at once. Because every client runs the same move, a feature that reacts to it
@@ -25,10 +28,17 @@ namespace net::anim::paired {
         kTackle    = 4,
         kRevive    = 5,
         kCtxdown   = 6,
+        kBodyShield = 7,   // ext PS_BODYSHIELD: a grabbed player held as a shield
     };
 
     // ext PS_F_LETHAL: the victim's client kills the victim at killS (owner-authorised death).
     inline constexpr uint32_t kFLethal = 0x01;
+
+    // Uid seed for the native psync wire (ext g_psCounter shared).
+    uint32_t NextUidSeed() noexcept;
+
+    // psync mirrors its received START into this State.
+    void SetKind(int kind) noexcept;
 
     // ext `g_ps` -- the fields bloodbuild (and the like) read. The ext's role 3 (third party)
     // is never produced here: the mod tracks only our own two roles.
@@ -90,6 +100,16 @@ namespace net::anim::paired {
                               uint64_t uid, uint64_t move);
     void BeginPulloutVictim(int attSlot, int vicSlot, uint64_t attSid,
                             uint64_t uid, uint64_t move);
+
+    // ext PS_CTXDOWN: the contextual-down / dodge-counter pair (kind kCtxdown).
+    void BeginCtxdown(int attSlot, int vicSlot, uint64_t vicSid, uint64_t move, float killS);
+
+    // The bodyshield owner publishes its grab the same way (kind kBodyShield).
+    // `uid` is the grab's wire uid, so both screens agree on the same move.
+    void BeginBodyShieldAttacker(int attSlot, int vicSlot, uint64_t vicSid,
+                                 uint32_t uid, uint64_t move);
+    void BeginBodyShieldVictim(int attSlot, int vicSlot, uint64_t attSid,
+                               uint32_t uid, uint64_t move);
 
     // The gun-execution feed the absent gunexec_aim.h producer would call. It is the
     // same State as BeginAttacker with kind kGunExec plus the filtered (non-arrow)

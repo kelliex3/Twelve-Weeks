@@ -21,7 +21,7 @@ namespace {
 
     void TableTests()
     {
-        Check(kSkillCount == 33 && kRows == 4 && kMsgLen == 9,
+        Check(kSkillCount == 34 && kRows == 4 && kMsgLen == 9,
               "the ext's skill table and pinned wire shape are unchanged");
         Check(Valid(kAgility, 2) && !Valid(kAgility, 3) && !Valid(0, 1)
               && !Valid(kSkillCount, 1),

@@ -18,7 +18,7 @@
 
 namespace net::match::skill_sync::core {
 
-    inline constexpr int      kSkillCount = 33;     // ext SK_COUNT (SK_NONE + 32)
+    inline constexpr int      kSkillCount = 34;     // ext SK_COUNT (SK_NONE + 32 + BODYSHIELD)
     inline constexpr int      kRows = 4;
     inline constexpr int      kMsgLen = 9;
     inline constexpr uint64_t kSendEveryMs = 1900;  // ext bw_every_ms(&sk_last, now, 1900)
@@ -33,7 +33,8 @@ namespace net::match::skill_sync::core {
         kHawk, kCrafter, kFat, kSharp, kMarathon, kCollector,
         kExec = 14, kDmgMark, kGunslinger, kBomb, kScav, kAware, kFort,
         kAgility, kLoneWolf, kSecond, kJack, kLucky, kLethal,
-        kRiposte = 27, kGrip, kBlade, kHeavy, kSteady, kFootwork
+        kRiposte = 27, kGrip, kBlade, kHeavy, kSteady, kFootwork,
+        kBodyShield                    // appended: keeps every earlier id on the wire
     };
 
     // ext SK[]: {number of levels, LP cost per level, level-availability bits}.
@@ -77,6 +78,7 @@ namespace net::match::skill_sync::core {
         { 2, { 2, 6 }, 3 },                   // SK_HEAVY
         { 2, { 1, 2 }, 3 },                   // SK_STEADY
         { 3, { 2, 4, 6 }, 7 },                // SK_FOOTWORK
+        { 3, { 4, 6, 8 }, 7 },                // SK_BODYSHIELD (tools/ext/skills_bodyshield.h)
     };
 
     inline constexpr bool Valid(int id, int lv) noexcept
@@ -321,6 +323,7 @@ namespace net::match::skill_sync::core {
         case kHeavy: return "SK_HEAVY";
         case kSteady: return "SK_STEADY";
         case kFootwork: return "SK_FOOTWORK";
+        case kBodyShield: return "SK_BODYSHIELD";
         default: return nullptr;
         }
     }
