@@ -835,7 +835,7 @@ def card_spec(cat, it):
             spec = [(x, "", "") for x in nk["bare"]]
     elif cat == "torso":
         spec = [(x, "", "head_grp") if x.endswith("-kit") else (x, "", "") for x in paks
-                if not (x.startswith(("scar-t2r-skn-", "scar-t2r-hand", "scar-t2r-masknet")) and x not in PORTED_SKIN_CARDS) and not (x in SERA and "hd-u" in x)]     # (a garment card: no arms in the sleeves)
+                if not (x.startswith(("scar-t2r-skn-", "scar-t2r-hand", "scar-t2r-masknet")) and x not in PORTED_SKIN_CARDS) and not (x in SERA and ("hd-u" in x or "hf-u" in x))]     # (a garment card: no arms in the sleeves)
     elif cat == "lower":
         spec = []
         hip = it.get("hip")                            # (the hip holster every row wears is not on the card: the cards show the trousers)

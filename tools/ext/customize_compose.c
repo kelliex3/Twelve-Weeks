@@ -287,7 +287,8 @@ static int cz_compose(int body, int fac, int sex, const uint8_t *it, char out[0x
         // a coat with a hood of its own raises THAT hood (customize_items.OWN_HOODS, the HOOD rows' own parts): the helmet hides the hood drawn
         for (const char *const *hp = hat && hat->parts ? hat->parts : NULL; hp && *hp; hp++) {
             const size_t hl = strlen(*hp);
-            if (strncmp(*hp, "scar-t2r-", 9) || hl < 13 || strcmp(*hp + hl - 4, "hd-u")) continue;
+            // (the women's coat hoods are "...hf-u", the HOODED RAINCOAT's is exactly 13 characters: both stayed up under the helmet before)
+            if (strncmp(*hp, "scar-t2r-", 9) || hl < 13 || (strcmp(*hp + hl - 4, "hd-u") && strcmp(*hp + hl - 4, "hf-u"))) continue;
             for (uint32_t i = 0; i < s->n; i++)
                 if (keep[i] && !sup[i].hidden && !strcmp(sup[i].name, *hp)) { snprintf(B->clash, sizeof B->clash, "%s", *hp); break; }
         }
