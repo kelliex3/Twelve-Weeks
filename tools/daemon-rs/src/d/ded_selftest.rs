@@ -195,6 +195,7 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
                 g.queue.insert(t.clone(), now - 10.0);
                 g.seen.insert(t.clone(), now);
                 g.settle.insert(t.clone(), now - 1.0);
+                g.own_seen.insert(t.clone(), now); // its own game is on the search page
             }
         };
         let _ = crate::log::take_captured();
@@ -202,6 +203,26 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
         let mut who = vec![sim[0].clone()];
         who.extend(sim[4..].iter().cloned());
         reset(&who);
+        // the mates' own games are not searching yet (still in the party lobby): the party waits
+        let f0 = MM.try_form();
+        let lg0 = crate::log::take_captured().join("\n");
+        check!(
+            !f0.as_ref().is_some_and(|(_, p)| p.contains(&sim[0])) && lg0.contains("not searching in its own game"),
+            "simple: carried mates whose games are not searching yet keep the party waiting",
+        );
+        if let Some((mid, _)) = &f0 {
+            MM.lock.lock().forget_locked(mid);
+        }
+        // the mates' games search too (lsearch follow): the full lobby starts
+        reset(&who);
+        {
+            let now = clock::now();
+            let mut g = MM.lock.lock();
+            for m in &sim[1..4] {
+                g.own_seen.insert(m.clone(), now);
+            }
+        }
+        let _ = crate::log::take_captured();
         let f = MM.try_form();
         let lg = crate::log::take_captured().join("\n");
         check!(
