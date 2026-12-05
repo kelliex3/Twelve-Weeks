@@ -10,7 +10,7 @@ const fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - 
 
 const KICKERS = { clip: 'Twelve Weeks  ·  Clip of the day', montage: 'Twelve Weeks  ·  Montage', notes: 'Twelve Weeks  ·  Update', tip: 'Twelve Weeks  ·  Tip' };
 const SWEARS = /\b(f+u+c+k+\w*|s+h+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+\w*|a+s+s+h+o+l+e+\w*|n+i+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|w+h+o+r+e+\w*|p+u+s+s+y+\w*)\b/gi;
-const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'endOffset', 'endLen', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate', 'voVol', 'voDuck'];
+const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'endOffset', 'endLen', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate', 'voVol', 'voDuck', 'post'];
 
 const st = {
   template: 'clip', format: '9x16', frame: 'fit', cropX: 0.5, hookFont: 'rough', fps: 30, watermark: true, endCard: true, endOffset: -END_LEN, endLen: END_LEN,
@@ -19,6 +19,7 @@ const st = {
   subsOn: true, mask: false, lang: 'auto', translate: false,
   musicOn: true, musicId: 'combat-watchtower', musicVol: 0.32, musicOffset: 0, clipVol: 1, duck: true, beatSync: true,
   notesTitle: '', notes: '', notesClipSound: false,
+  post: {}, // post text the team typed, per platform; the rest is written from the title and credit
   vo: null, voVol: 1, voDuck: true, // voiceover: { name, audio, dur, in, out, at, words, subsState }, stays in this tab
 };
 try { Object.assign(st, JSON.parse(localStorage.getItem('tw-social') || '{}')); } catch (e) { /* private window */ }
@@ -994,8 +995,13 @@ function renderPost() {
   const cur = $('#post-tabs .on');
   const k = cur ? cur.dataset.p : 'tiktok';
   const ta = $('#post-text');
-  if (document.activeElement !== ta) ta.value = caps[k];
+  if (!st.post || typeof st.post !== 'object') st.post = {};
+  if (document.activeElement !== ta) ta.value = st.post[k] != null ? st.post[k] : caps[k];
 }
+const postKey = () => { const cur = $('#post-tabs .on'); return cur ? cur.dataset.p : 'tiktok'; };
+// what the team types is kept (through renders, template changes and reloads) until they press Write again
+$('#post-text').addEventListener('input', () => { st.post[postKey()] = $('#post-text').value; save(); });
+$('#postReset').addEventListener('click', () => { delete st.post[postKey()]; save(); renderPost(); });
 $('#post-tabs').innerHTML = PLATFORMS.map(([k, n]) => `<button data-p="${k}"${k === 'tiktok' ? ' class="on"' : ''}>${n}</button>`).join('');
 $('#post-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
