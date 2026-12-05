@@ -104,4 +104,53 @@ static int cz_srv_merge(cz_profile_t *p, int fac, const cz_srv_t *s, char *log, 
     if (log && ln < cap) snprintf(log + ln, (size_t)(cap - ln), " counts %d, bests %d, map wins %d", nc, nb, nm);
     return n;
 }
+
+// ---- the account's own saved copies. The career counters above raise only the faction played that day, so a player
+// whose file went missing (new PC, reinstall, another Steam account's file, a file parked by SWITCH TO SP) got the other faction
+// back at zero and its clothes locked again. The daemon keeps the last 20 copies of the sealed file per account (op 0xAE); request
+// ver 2 adds the best ones to the reply as blocks "copy\t<bytes>\n<the file's bytes>\n". The caller checks each copy's seal
+// (cz_seal.h cz_seal_copy_ok: only a file this mod sealed counts, an uploaded fake raises nothing) and merges it with cz_copy_merge.
+// Next copy block of reply t (NUL-terminated) from *pos (NULL = the start): 1 = found (*at, *len = the file's bytes), 0 = no more.
+static int cz_copy_next(const char *t, const char **pos, const char **at, int *len) {
+    const char *p = *pos ? *pos : t;
+    while (p && *p) {
+        if ((p == t || p[-1] == '\n') && !strncmp(p, "copy\t", 5)) {
+            uint32_t n = czr_num(p + 5);
+            const char *e = strchr(p, '\n');
+            if (!e || n == 0 || n > strlen(e + 1)) return 0;   // (a cut reply: the last block is incomplete)
+            *at = e + 1;
+            *len = (int)n;
+            *pos = e + 1 + n;
+            return 1;
+        }
+        const char *e = strchr(p, '\n');
+        p = e ? e + 1 : NULL;
+    }
+    return 0;
+}
+// Raise every progress number of p, both factions, to the copy's, and add the copy's grants. Never lowers anything. The KELLIE
+// kind follows the account (customize.c sets it every tick) and is left alone. Returns the number of values raised.
+static int cz_copy_merge(cz_profile_t *p, const cz_profile_t *c) {
+    int n = 0;
+    for (int f = 0; f < CZ_NFAC; f++) {
+        cz_fstat_t *q = &p->fs[f];
+        const cz_fstat_t *o = &c->fs[f];
+        for (int k = 1; k < CZK_N; k++)
+            if (cz_scalar(k) && k != CZK_KELLIE && o->st[k] > q->st[k]) { q->st[k] = o->st[k]; n++; }
+        for (int m = 0; m < CZ_NUMAP; m++) if (o->mw[m] > q->mw[m]) { q->mw[m] = o->mw[m]; n++; }
+        for (int i = 1; i < CZ_NLBL; i++) {
+            if (!CZ_LBL_KEY[i]) continue;
+            if (o->cnt[i] > q->cnt[i]) { q->cnt[i] = o->cnt[i]; n++; }
+            if (o->best[i] > q->best[i]) { q->best[i] = o->best[i]; n++; }
+        }
+    }
+    for (int i = 0; i < CZ_NGRANT; i++) {
+        const char *lb = c->grant[i];
+        if (!lb) continue;
+        int have = 0, freei = -1;
+        for (int j = 0; j < CZ_NGRANT; j++) { if (p->grant[j] == lb) have = 1; if (!p->grant[j] && freei < 0) freei = j; }
+        if (!have && freei >= 0) { p->grant[freei] = lb; n++; }
+    }
+    return n;
+}
 #endif
