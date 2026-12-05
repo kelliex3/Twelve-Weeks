@@ -46,6 +46,12 @@ pub const S_VSPAM: i64 = 21;
 pub const S_ACHAT: i64 = 22;
 /// the leader sets whether the other members may invite their own friends (arg "1" / "0")
 pub const S_POPEN: i64 = 23;
+/// the leader changes a party setting: arg "join=0|1|2" (open / ask to join / invite only), "region=|ANY|NA|EU|APAC" ("" = the leader's own pick), "auto=0|1"
+pub const S_PSET: i64 = 24;
+/// ask to join (or, in an open party, join) the party of a friend: arg = the friend's id
+pub const S_PASK: i64 = 25;
+/// answer a join request: arg "id\n1" (let in) or "id\n0" (say no)
+pub const S_PANS: i64 = 26;
 /// `SUB_NAMES[sub]`
 pub fn sub_name(sub: i64) -> Option<&'static str> {
     Some(match sub {
@@ -72,6 +78,9 @@ pub fn sub_name(sub: i64) -> Option<&'static str> {
         21 => "vspam",
         22 => "achat",
         23 => "popen",
+        24 => "pset",
+        25 => "pask",
+        26 => "pans",
         _ => return None,
     })
 }
@@ -92,7 +101,7 @@ pub const VBAN_SHOW: usize = 12;
 /// slur mute seconds by strike (24 h, 7 days, 30 days)
 pub const SLUR_MUTE_S: [i64; 3] = [86400, 7 * 86400, 30 * 86400];
 /// `WRITE_SUBS`
-pub const WRITE_SUBS: [i64; 13] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY, S_POPEN];
+pub const WRITE_SUBS: [i64; 16] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY, S_POPEN, S_PSET, S_PASK, S_PANS];
 pub fn is_write_sub(sub: i64) -> bool {
     WRITE_SUBS.contains(&sub)
 }
@@ -146,6 +155,7 @@ fn note_tpl(kind: &str) -> Option<(&'static str, &'static str)> {
         "pkick" => ("PARTY: you were removed from the party.", "GRUPA: zostajesz usunięty z grupy."),
         "pdis" => ("PARTY: the party was disbanded.", "GRUPA: grupa została rozwiązana."),
         "plead" => ("PARTY: {n} is the party leader now.", "GRUPA: {n} jest teraz liderem grupy."),
+        "pask" => ("PARTY: {n} asks to join your party. Open the FRIENDS page to answer.", "GRUPA: {n} prosi o dołączenie do grupy. Otwórz stronę ZNAJOMI, aby odpowiedzieć."),
         "pq" => ("PARTY: leader {n} is searching. Press READY UP to join.", "GRUPA: lider {n} szuka meczu. Wciśnij GOTOWY, aby dołączyć."),
         "pqm" => ("PARTY: {n} is searching. Press READY UP to join.", "GRUPA: {n} szuka meczu. Wciśnij GOTOWY, aby dołączyć."),
         "kicked" => ("{n}", "{n}"),
@@ -167,6 +177,10 @@ fn note_tpl_ingame(kind: &str) -> Option<(&'static str, &'static str)> {
         "pinv" => (
             "PARTY: {n} invited you to a party. Press P to open FRIENDS and join.",
             "GRUPA: {n} zaprasza cię do grupy. Wciśnij P, aby otworzyć ZNAJOMYCH i dołączyć.",
+        ),
+        "pask" => (
+            "PARTY: {n} asks to join your party. Press P to open FRIENDS and answer.",
+            "GRUPA: {n} prosi o dołączenie do grupy. Wciśnij P, aby otworzyć ZNAJOMYCH i odpowiedzieć.",
         ),
         _ => return None,
     })
@@ -451,6 +465,25 @@ pub fn reply_json(d: &Value) -> Vec<u8> {
 /// A party event queued for Social: (to token, kind, subject token).
 pub type PartyEvent = (String, &'static str, Option<String>);
 
+/// The leader's party settings (PARTY SETTINGS on the friends page). A party without an entry has the defaults.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PSet {
+    /// 0 = open (a friend of a member joins without asking), 1 = ask to join (the leader or the friend lets them in), 2 = invite only
+    pub join: u8,
+    /// the matchmaking region lock of the whole party: "" = the leader's own pick (OPTIONS > MULTIPLAYER), "ANY", "NA", "EU", "APAC"
+    pub region: String,
+    /// auto-ready: the leader's FIND MATCH readies every member
+    pub auto: bool,
+}
+
+impl Default for PSet {
+    fn default() -> PSet {
+        PSet { join: 1, region: String::new(), auto: false }
+    }
+}
+
+pub const PSET_REGIONS: [&str; 4] = ["ANY", "NA", "EU", "APAC"];
+
 #[derive(Default)]
 struct PInner {
     of: IndexMap<String, String>,
@@ -459,6 +492,10 @@ struct PInner {
     ready: HashSet<String>,
     /// party ids whose leader turned OFF "members can invite" (a new party lets every member invite its friends)
     closed: HashSet<String>,
+    /// party id -> settings that differ from the defaults
+    pset: HashMap<String, PSet>,
+    /// join requests: party id -> {asking token: time}
+    asks: IndexMap<String, IndexMap<String, f64>>,
     events: Vec<PartyEvent>,
     grace: HashMap<String, f64>,
 }
@@ -497,6 +534,36 @@ impl PInner {
         self.leader_of(pid).as_deref() == Some(token) || (!self.closed.contains(pid) && self.of.get(token).map(|p| p.as_str()) == Some(pid))
     }
 
+    fn pset_of(&self, pid: &str) -> PSet {
+        self.pset.get(pid).cloned().unwrap_or_default()
+    }
+
+    /// A party id is gone: its settings and join requests go with it.
+    fn forget(&mut self, pid: &str) {
+        self.closed.remove(pid);
+        self.pset.remove(pid);
+        self.asks.shift_remove(pid);
+    }
+
+    /// `token` joins party `pid` (an accepted request or an open party): it leaves its own party, its invitations and requests are void.
+    fn join_inner(&mut self, token: &str, pid: &str) {
+        if self.of.contains_key(token) {
+            self.leave_inner(token, "left");
+        }
+        for t in self.mem(pid) {
+            if t != token {
+                self.ev(&t, "pjoin", Some(token));
+            }
+        }
+        self.of.insert(token.to_string(), pid.to_string());
+        self.inv.shift_remove(token);
+        for a in self.asks.values_mut() {
+            a.shift_remove(token);
+        }
+        self.asks.retain(|_, a| !a.is_empty());
+        self.ready.insert(token.to_string());
+    }
+
     fn ev(&mut self, to: &str, kind: &'static str, subject: Option<&str>) {
         self.events.push((to.to_string(), kind, subject.map(|s| s.to_string())));
     }
@@ -520,7 +587,7 @@ impl PInner {
                 self.ev(t, "pdis", Some(token));
             }
             self.leaders.shift_remove(&pid);
-            self.closed.remove(&pid);
+            self.forget(&pid);
             return Some(pid);
         } else {
             for t in &rest {
@@ -537,6 +604,7 @@ impl PInner {
                 self.ev(t, "pdis", Some(token));
             }
             self.leaders.shift_remove(&pid);
+            self.forget(&pid);
         }
         Some(pid)
     }
@@ -714,6 +782,10 @@ impl Parties {
         }
         g.of.insert(invitee.to_string(), pid.clone());
         g.inv.shift_remove(invitee);
+        for a in g.asks.values_mut() {
+            a.shift_remove(invitee);
+        }
+        g.asks.retain(|_, a| !a.is_empty());
         g.ready.insert(invitee.to_string());
         Ok(pid)
     }
@@ -830,6 +902,153 @@ impl Parties {
         g.pid(token).map(|p| !g.closed.contains(&p)).unwrap_or(true)
     }
 
+    /// The settings of `token`'s party (the defaults without a party).
+    pub fn settings(&self, token: &str) -> PSet {
+        let g = self.g.lock();
+        g.pid(token).map(|p| g.pset_of(&p)).unwrap_or_default()
+    }
+
+    /// The leader changes one setting: "join" 0..2, "region" "" / ANY / NA / EU / APAC, "auto" 0 / 1.
+    pub fn set_opt(&self, token: &str, key: &str, val: &str) -> Option<&'static str> {
+        let mut g = self.g.lock();
+        let Some(pid) = g.pid(token) else { return Some("noparty") };
+        if g.leader_of(&pid).as_deref() != Some(token) {
+            return Some("notleader");
+        }
+        let mut ps = g.pset_of(&pid);
+        match key {
+            "join" => match val {
+                "0" | "1" | "2" => ps.join = val.as_bytes()[0] - b'0',
+                _ => return Some("badarg"),
+            },
+            "region" => {
+                if !val.is_empty() && !PSET_REGIONS.contains(&val) {
+                    return Some("badarg");
+                }
+                ps.region = val.to_string();
+            }
+            "auto" => ps.auto = val != "0",
+            _ => return Some("badarg"),
+        }
+        if ps.join == 2 {
+            g.asks.shift_remove(&pid);
+        }
+        if ps == PSet::default() {
+            g.pset.remove(&pid);
+        } else {
+            g.pset.insert(pid, ps);
+        }
+        None
+    }
+
+    /// The region lock a party setting puts on `token` (0 ANY, 1 NA, 2 EU, 3 APAC); None = no party or the leader's own pick.
+    pub fn region_code(&self, token: &str) -> Option<u8> {
+        let g = self.g.lock();
+        let pid = g.pid(token)?;
+        let r = g.pset.get(&pid)?.region.clone();
+        PSET_REGIONS.iter().position(|x| *x == r).map(|i| i as u8)
+    }
+
+    /// Does any party set a region (the matchmaker's region lock then has work even when nobody picked one in OPTIONS).
+    pub fn any_region(&self) -> bool {
+        self.g.lock().pset.values().any(|p| !p.region.is_empty())
+    }
+
+    /// `token` asks to join the party of `member`. Ok(true) = joined at once (an open party), Ok(false) = the request waits for an answer.
+    pub fn ask(&self, token: &str, member: &str) -> Result<bool, &'static str> {
+        let now = (self.now)();
+        let mut g = self.g.lock();
+        let Some(pid) = g.pid(member) else { return Err("noparty") };
+        if g.of.get(token).map(|p| p.as_str()) == Some(pid.as_str()) {
+            return Err("already");
+        }
+        let join = g.pset_of(&pid).join;
+        if join == 2 {
+            return Err("closed");
+        }
+        if g.mem(&pid).len() as i64 >= self.max {
+            return Err("full");
+        }
+        match join {
+            0 => {
+                g.join_inner(token, &pid);
+                Ok(true)
+            }
+            1 => {
+                g.asks.entry(pid.clone()).or_default().insert(token.to_string(), now);
+                let lead = g.leader_of(&pid);
+                if let Some(l) = &lead {
+                    g.ev(l, "pask", Some(token));
+                }
+                if lead.as_deref() != Some(member) && g.may_invite(&pid, member) {
+                    g.ev(member, "pask", Some(token));
+                }
+                Ok(false)
+            }
+            _ => Err("closed"),
+        }
+    }
+
+    /// [(asking token, age s)] of the live join requests `token` may answer (its leader, or a member while members can invite), oldest first.
+    pub fn asks_for(&self, token: &str) -> Vec<(String, f64)> {
+        let now = (self.now)();
+        let g = self.g.lock();
+        let Some(pid) = g.pid(token) else { return Vec::new() };
+        if !g.may_invite(&pid, token) {
+            return Vec::new();
+        }
+        g.asks.get(&pid).map(|a| a.iter().filter(|(_, tm)| now - **tm <= INVITE_TTL).map(|(t, tm)| (t.clone(), now - tm)).collect()).unwrap_or_default()
+    }
+
+    /// The party ids `token` has a live join request at.
+    pub fn asked_pids(&self, token: &str) -> HashSet<String> {
+        let now = (self.now)();
+        let g = self.g.lock();
+        g.asks.iter().filter(|(_, a)| a.get(token).is_some_and(|tm| now - tm <= INVITE_TTL)).map(|(p, _)| p.clone()).collect()
+    }
+
+    /// `token` answers the join request of `asker`: yes lets it in.
+    pub fn answer(&self, token: &str, asker: &str, yes: bool) -> Option<&'static str> {
+        let now = (self.now)();
+        let mut g = self.g.lock();
+        let Some(pid) = g.pid(token) else { return Some("noparty") };
+        if !g.may_invite(&pid, token) {
+            return Some("notleader");
+        }
+        let tm = g.asks.get(&pid).and_then(|a| a.get(asker)).copied();
+        if !tm.is_some_and(|tm| now - tm <= INVITE_TTL) {
+            return Some("expired");
+        }
+        if let Some(a) = g.asks.get_mut(&pid) {
+            a.shift_remove(asker);
+        }
+        g.asks.retain(|_, a| !a.is_empty());
+        if !yes {
+            return None;
+        }
+        if g.mem(&pid).len() as i64 >= self.max {
+            return Some("full");
+        }
+        g.join_inner(asker, &pid);
+        None
+    }
+
+    /// Auto-ready: the leader's search readies every member. Returns the members it readied.
+    pub fn auto_ready(&self, leader: &str) -> Vec<String> {
+        let mut g = self.g.lock();
+        let Some(pid) = g.pid(leader) else { return Vec::new() };
+        if g.leader_of(&pid).as_deref() != Some(leader) || !g.pset_of(&pid).auto {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for t in g.mem(&pid) {
+            if g.ready.insert(t.clone()) {
+                out.push(t);
+            }
+        }
+        out
+    }
+
     // py: social.py:381 Parties.export
     /// The parties as JSON-able data: members in join order, leaders, ready flags.
     pub fn export(&self) -> Value {
@@ -846,7 +1065,13 @@ impl Parties {
         ready.sort();
         let mut closed: Vec<&String> = g.closed.iter().filter(|p| vals.contains(p)).collect();
         closed.sort();
-        json!({"of": of, "leaders": Value::Object(leaders), "ready": ready, "closed": closed})
+        let mut pset = Map::new();
+        for (p, ps) in &g.pset {
+            if vals.contains(p) {
+                pset.insert(p.clone(), json!({"join": ps.join, "region": ps.region, "auto": ps.auto}));
+            }
+        }
+        json!({"of": of, "leaders": Value::Object(leaders), "ready": ready, "closed": closed, "pset": Value::Object(pset)})
     }
 
     // py: social.py:388 Parties.restore
@@ -901,6 +1126,20 @@ impl Parties {
                 }
             }
         }
+        if let Value::Object(ps) = get("pset") {
+            for (p, v) in &ps {
+                if !g.of.values().any(|x| x == p) {
+                    continue;
+                }
+                let join = v.get("join").and_then(|x| x.as_i64()).filter(|j| (0..=2).contains(j)).unwrap_or(1) as u8;
+                let region = v.get("region").and_then(|x| x.as_str()).filter(|r| PSET_REGIONS.contains(r)).unwrap_or("").to_string();
+                let auto = v.get("auto").and_then(|x| x.as_bool()).unwrap_or(false);
+                let s = PSet { join, region, auto };
+                if s != PSet::default() {
+                    g.pset.insert(p.clone(), s);
+                }
+            }
+        }
         if let Value::Array(r) = get("ready") {
             for t in &r {
                 if let Some(t) = t.as_str() {
@@ -938,6 +1177,15 @@ impl Parties {
         for p in gone {
             g.leaders.shift_remove(&p);
         }
+        let live: HashSet<String> = g.of.values().cloned().collect();
+        let before: usize = g.asks.values().map(|a| a.len()).sum();
+        g.asks.retain(|p, _| live.contains(p));
+        for a in g.asks.values_mut() {
+            a.retain(|t, tm| now - *tm <= INVITE_TTL && keep.contains(t.as_str()));
+        }
+        g.asks.retain(|_, a| !a.is_empty());
+        g.pset.retain(|p, _| live.contains(p));
+        n += (before - g.asks.values().map(|a| a.len()).sum::<usize>()) as i64;
         let invitees: Vec<String> = g.inv.keys().cloned().collect();
         for invitee in invitees {
             let (cnt, empty) = match g.inv.get_mut(&invitee) {
@@ -967,6 +1215,9 @@ impl Parties {
             for i in d.keys() {
                 s.insert(i.clone());
             }
+        }
+        for a in g.asks.values() {
+            s.extend(a.keys().cloned());
         }
         s
     }
@@ -1163,6 +1414,10 @@ pub trait SocialHost: Send + Sync {
     /// true while the token's match is formed but not started yet (the pre-start lobby: vote, loadout, load)
     fn mm_prestart(&self, _token: &str) -> bool {
         false
+    }
+    /// The player's own region lock from OPTIONS > MULTIPLAYER ("NA" / "EU" / "APAC"; None = ANY or unknown), party settings left out
+    fn region_pref(&self, _token: &str) -> Option<&'static str> {
+        None
     }
 }
 
@@ -2238,6 +2493,11 @@ impl Social {
         if self.p.members(token).len() < 2 {
             return 0;
         }
+        // auto-ready (PARTY SETTINGS): the leader's search readies every member, so they follow it without pressing READY UP
+        let auto = self.p.auto_ready(token);
+        if !auto.is_empty() {
+            self.log(&["party", "auto-ready:", &auto.len().to_string(), "member(s) readied by the leader's search"]);
+        }
         let now = self.h.now();
         {
             let mut s = self.st.lock();
@@ -2366,7 +2626,7 @@ impl Social {
                 err = self.accept(c, token, &me, arg, &om)?;
             } else if sub == S_REMOVE {
                 err = self.remove(c, &me, arg)?;
-            } else if matches!(sub, S_INVITE | S_JOIN | S_DECLINE | S_KICK | S_PROMOTE) {
+            } else if matches!(sub, S_INVITE | S_JOIN | S_DECLINE | S_KICK | S_PROMOTE | S_PASK | S_PANS) {
                 err = self.party_op(c, token, &me, sub, arg)?;
             } else if sub == S_LEAVE {
                 self.p.leave(token);
@@ -2374,6 +2634,10 @@ impl Social {
                 err = self.p.set_ready(token, strip(arg) != "0").map(|s| s.to_string());
             } else if sub == S_POPEN {
                 err = self.p.set_open(token, strip(arg) != "0").map(|s| s.to_string());
+            } else if sub == S_PSET {
+                let a = strip(arg);
+                let (k, v) = a.split_once('=').unwrap_or((a, ""));
+                err = self.p.set_opt(token, strip(k), strip(v)).map(|s| s.to_string());
             } else if (sub == S_MSG || sub == S_PSAY) && self.mute_left(&me) != 0 {
                 err = Some("muted".to_string());
             } else if sub == S_MSG && self.msg_slurred(token, &me, arg) {
@@ -3073,6 +3337,24 @@ impl Social {
             let Some(t) = self.token_for(key) else { return Ok(Some("offline".into())) };
             return Ok(self.p.invite_token(token, &t).map(|s| s.to_string()));
         }
+        if sub == S_PASK {
+            if self.rel(c, me, key)? != Some("friend") {
+                return Ok(Some("notfriend".into()));
+            }
+            let Some(t) = self.token_for(key) else { return Ok(Some("offline".into())) };
+            return Ok(self.p.ask(token, &t).err().map(|s| s.to_string()));
+        }
+        if sub == S_PANS {
+            let (who, yes) = match key.split_once('\n') {
+                Some((w, y)) => (strip(w), strip(y) != "0"),
+                None => (key, true),
+            };
+            let Some(asker) = self.p.asks_for(token).into_iter().map(|(t, _)| t).find(|t| self.acct(t) == who) else { return Ok(Some("expired".into())) };
+            if yes && !self.p.is_leader(token) && self.rel(c, me, who)? != Some("friend") {
+                return Ok(Some("notfriend".into()));
+            }
+            return Ok(self.p.answer(token, &asker, yes).map(|s| s.to_string()));
+        }
         if sub == S_JOIN || sub == S_DECLINE {
             let inviter = self.p.invites_for(token).into_iter().map(|(i, _)| i).find(|i| self.acct(i) == key);
             let Some(inviter) = inviter else { return Ok(Some("expired".into())) };
@@ -3099,6 +3381,8 @@ impl Social {
         let mut out: Vec<(i64, Value)> = Vec::new();
         let mut fset: HashSet<String> = HashSet::new();
         let mates: HashMap<String, String> = if self.p.pid(token).is_some() { self.p.members(token).into_iter().map(|t| (self.acct(&t), t)).collect() } else { HashMap::new() };
+        let my_pid = self.p.pid(token);
+        let asked = self.p.asked_pids(token);
         let rows: Vec<(String, String, Option<i64>, Option<f64>)> = {
             let mut stmt = c.prepare("SELECT a, b, state, since FROM social_friends WHERE a=? OR b=?")?;
             let r = stmt
@@ -3123,10 +3407,27 @@ impl Social {
                     }
                 };
                 let lname = name.to_lowercase();
+                // pj: the friend's party takes us (1 = open: JOIN PARTY, 2 = ask to join), 0 = no party / ours / full / invite only; pasked: our request waits there
+                let (mut pj, mut pasked) = (0i64, false);
+                if status != "off" && !mates.contains_key(&other) {
+                    if let Some(ft) = self.token_for(&other) {
+                        if let Some(fp) = self.p.pid(&ft).filter(|p| Some(p) != my_pid.as_ref()) {
+                            if (self.p.size(&ft) as i64) < self.p.max {
+                                pj = match self.p.settings(&ft).join {
+                                    0 => 1,
+                                    1 => 2,
+                                    _ => 0,
+                                };
+                            }
+                            pasked = asked.contains(&fp);
+                        }
+                    }
+                }
                 friends.push((
                     rank(status),
                     lname,
-                    json!({"id": other, "name": name, "status": status, "seen": seen, "party": mates.contains_key(&other) && other != me, "since": sn.unwrap_or(0.0).trunc() as i64}),
+                    json!({"id": other, "name": name, "status": status, "seen": seen, "party": mates.contains_key(&other) && other != me, "since": sn.unwrap_or(0.0).trunc() as i64,
+                        "pj": pj, "pasked": pasked}),
                 ));
             } else if a == me {
                 out.push(((now - sn.unwrap_or(now)).trunc() as i64, json!({"id": other, "name": name, "age": (now - sn.unwrap_or(now)).trunc() as i64})));
@@ -3158,9 +3459,22 @@ impl Social {
                     Some(l) if !l.is_empty() => self.acct(l),
                     _ => String::new(),
                 };
+                let ps = self.p.settings(token);
+                let lregion = lead.as_deref().and_then(|l| self.h.region_pref(l)).unwrap_or("ANY");
+                let is_lead = lead.as_deref() == Some(token);
+                let mut asks = Vec::new();
+                for (t, age) in self.p.asks_for(token) {
+                    let k = self.acct(&t);
+                    if !is_lead && !fset.contains(&k) {
+                        continue; // (a member answers its own friends only)
+                    }
+                    let n = self.h.name(&t);
+                    asks.push(json!({"id": k, "name": if n.is_empty() { "PLAYER".to_string() } else { n }, "age": age.trunc() as i64}));
+                }
                 party = json!({
-                    "id": pid, "leader": lead_acct, "meLeader": lead.as_deref() == Some(token), "max": self.p.max, "open": self.p.is_open(token),
-                    "members": mem.into_iter().map(|x| x.3).collect::<Vec<_>>(), "searching": searching, "lsearch": lsearch
+                    "id": pid, "leader": lead_acct, "meLeader": is_lead, "max": self.p.max, "open": self.p.is_open(token),
+                    "members": mem.into_iter().map(|x| x.3).collect::<Vec<_>>(), "searching": searching, "lsearch": lsearch,
+                    "join": ps.join, "region": ps.region, "lregion": lregion, "auto": ps.auto, "asks": asks
                 });
             }
         }
