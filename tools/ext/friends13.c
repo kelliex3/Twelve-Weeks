@@ -19,7 +19,7 @@
 // t2r-no-ingame-friends.txt next to the exe: off (no button, no page, no poll).
 #include "friends13.h"
 static void ntf_sound(void);                           // notify.c: the toast chime
-#define FR_NL 7
+#define FR_NL 6
 #define FR_RROWS 7
 #define FR_NPM 4
 static int g_fr_off = -1;
@@ -130,7 +130,7 @@ static int fr_start(int sub, const char *arg) {       // 1 = a request went out
     return 1;
 }
 // ------------------------------------------------------------------ state
-enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD, A_POPEN };
+enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD, A_POPEN, A_SETNEXT, A_SETPREV, A_PJOIN, A_PASK, A_PLET, A_PNO };
 static struct {
     int have, fails, ok_once, dead, ver;
     uint64_t next_poll, ok_at;
@@ -568,13 +568,14 @@ static void ft_tick(uint64_t now, int panel, int on_page, int hud) {
 }
 // ------------------------------------------------------------------ rows
 // PARTY rows: the members, READY UP (members only: the leader starts the search from FIND MATCH, the hint sits on the leader's own row), LEAVE / DISBAND.
-// Then the PARTY SETTINGS section: MEMBERS CAN INVITE, the leader flips it, a member sees it read-only (not focusable).
+// Then the PARTY SETTINGS section (friends13.h fr13_set_n): MEMBERS CAN INVITE, JOIN, REGION, AUTO-READY as compact rows the leader steps through (focus walks on
+// into them after the PARTY rows); a member reads one summary line (nothing to press).
 static int fr_party_n(void) { return fr13_party_rows(&g_f13); }
 static int fr_ready_idx(void) { return g_f13.has_party && !g_f13.me_leader ? g_f13.nm : -1; }
 static int fr_leave_idx(void) { return fr_party_n() - 1; }
-static int fr_open_idx(void) { return fr13_open_row(&g_f13) ? fr_party_n() : -1; }
-static int fr_left_shown(void) { return fr_party_n() + fr13_open_row(&g_f13); }
-static int fr_left_n(void) { return fr_party_n() + (fr13_open_row(&g_f13) && g_f13.me_leader); }      // the rows focus / the mouse walk over
+static int fr_set_n(void) { return fr13_set_n(&g_f13); }
+static int fr_set_k(int idx) { int k = idx - fr_party_n(); return g_f13.me_leader && k >= 0 && k < fr_set_n() ? k : -1; }     // the settings row of a left focus index, -1 = none
+static int fr_left_n(void) { return fr_party_n() + (g_f13.me_leader ? fr_set_n() : 0); }                                        // the rows focus / the mouse walk over
 static int fr_right_rows(fr_row_t *r) { return fr13_rows(&g_f13, r, 1 + FR_NPI + 2 * FR_RROWS + FR_NF); }
 static int fr_my_ready(void) { for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].me) return g_f13.m[i].ready; return 0; }
 // the actions of a row: *pri / *sec = A_* (A_NONE when there is none)
@@ -584,15 +585,20 @@ static void fr_row_actions(int col, int idx, const fr_row_t *rows, int nrows, in
         if (idx < g_f13.nm) { if (g_f13.me_leader && !g_f13.m[idx].me) { *pri = A_PROMOTE; *sec = A_KICK; } }
         else if (idx == fr_ready_idx()) *pri = A_READY;
         else if (idx == fr_leave_idx()) *pri = A_LEAVE;
-        else if (idx == fr_open_idx()) *pri = g_f13.me_leader ? A_POPEN : A_NONE;      // (only the leader flips it)
+        else { int k = fr_set_k(idx); if (k >= 0) { *pri = A_SETNEXT; if (k == FR_S_JOIN || k == FR_S_REGION) *sec = A_SETPREV; } }      // (only the leader steps them)
         return;
     }
     if (idx < 0 || idx >= nrows) return;
     switch (rows[idx].kind) {
     case FR_K_ADD: *pri = A_TYPE; break;
     case FR_K_PINV: *pri = A_JOIN; *sec = A_DECLINE_P; break;
+    case FR_K_PASK: *pri = A_PLET; *sec = A_PNO; break;
     case FR_K_REQ: *pri = A_ACCEPT; *sec = A_DECLINE_R; break;
-    case FR_K_FRIEND: *pri = fr13_can_invite(&g_f13, &g_f13.f[rows[idx].idx]) ? A_INVITE : A_NONE; *sec = A_REMOVE; break;
+    case FR_K_FRIEND: {                                   // a friend in a party that takes us: JOIN PARTY (open) / ASK TO JOIN first, else INVITE TO PARTY
+        const fr_f_t *f = &g_f13.f[rows[idx].idx];
+        int fj = fr13_friend_join(f);
+        *pri = fj == 1 ? A_PJOIN : fj == 2 ? A_PASK : fr13_can_invite(&g_f13, f) ? A_INVITE : A_NONE; *sec = A_REMOVE; break;
+    }
     case FR_K_OUT: *sec = A_CANCEL; break;
     }
 }
@@ -610,6 +616,12 @@ static const char *fr_label(int a) {
     case A_READY: return fr_my_ready() ? FRT("UNREADY", "NIEGOTOWY") : FRT("READY UP", "GOTOWY");
     case A_LEAVE: return g_f13.me_leader ? FRT("DISBAND PARTY", "ROZWIĄŻ GRUPĘ") : FRT("LEAVE PARTY", "OPUŚĆ GRUPĘ");
     case A_POPEN: return g_f13.popen ? FRT("TURN OFF", "WYŁĄCZ") : FRT("TURN ON", "WŁĄCZ");
+    case A_SETNEXT: return FRT("CHANGE", "ZMIEŃ");
+    case A_SETPREV: return FRT("PREVIOUS", "POPRZEDNIA");
+    case A_PJOIN: return FRT("JOIN PARTY", "DOŁĄCZ DO GRUPY");
+    case A_PASK: return FRT("ASK TO JOIN", "POPROŚ O DOŁĄCZENIE");
+    case A_PLET: return FRT("LET IN", "WPUŚĆ");
+    case A_PNO: return FRT("SAY NO", "ODMÓW");
     default: return "";
     }
 }
@@ -627,8 +639,45 @@ static const char *fr_label(int a) {
 #define FR_NAME_PT 39.0f
 #define FR_SM_PT 24.0f
 #define FR_SET_SEC_DY 40.0f                           // PARTY SETTINGS: its section line 40 under the slot after the last PARTY row (= friends13_widgets SET_SEC_DY)
-#define FR_SET_ROW_DY 94.0f                           // its row 54 under that line (= SET_ROW_DY)
-static float fr_ly(int i) { int pn = fr_party_n(); return i < pn ? FR_RY0 + FR_RDY * (float)i : FR_RY0 + FR_RDY * (float)pn + FR_SET_ROW_DY; }
+#define FR_S_Y0 54.0f                                 // its compact rows sRow0..3, group-local (= S_Y0, S_DY, S_H)
+#define FR_S_DY 80.0f
+#define FR_S_H 72.0f
+static float fr_ly(int i) { return FR_RY0 + FR_RDY * (float)i; }
+static float fr_set_y(void) { return FR_RY0 + FR_RDY * (float)fr_party_n() + FR_SET_SEC_DY; }
+// the PARTY SETTINGS texts (= friends13_widgets set_values / set_help)
+static const char *fr_region_name(const char *r) {
+    return !strcmp(r, "NA") ? FRT("NORTH AMERICA", "AMERYKA PÓŁNOCNA") : !strcmp(r, "EU") ? FRT("EUROPE", "EUROPA") : !strcmp(r, "APAC") ? FRT("ASIA PACIFIC", "AZJA I PACYFIK") : FRT("ANY REGION", "DOWOLNY REGION");
+}
+static const char *fr_set_name(int k) {
+    switch (k) {
+    case FR_S_INVITE: return FRT("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ");
+    case FR_S_JOIN: return FRT("JOIN", "DOŁĄCZANIE");
+    case FR_S_REGION: return FRT("REGION", "REGION");
+    default: return FRT("AUTO-READY", "AUTO-GOTOWOŚĆ");
+    }
+}
+static void fr_set_value(int k, char *out, size_t n) {
+    switch (k) {
+    case FR_S_INVITE: snprintf(out, n, "%s", g_f13.popen ? FRT("ON", "WŁ.") : FRT("OFF", "WYŁ.")); break;
+    case FR_S_JOIN: snprintf(out, n, "%s", g_f13.pjoin == 0 ? FRT("OPEN", "OTWARTE") : g_f13.pjoin == 2 ? FRT("INVITE ONLY", "TYLKO ZAPROSZENIA") : FRT("ASK TO JOIN", "NA PROŚBĘ")); break;
+    case FR_S_REGION:
+        if (g_f13.pregion[0]) snprintf(out, n, "%s", fr_region_name(g_f13.pregion));
+        else snprintf(out, n, "AUTO - %s", fr_region_name(g_f13.lregion));
+        break;
+    default: snprintf(out, n, "%s", g_f13.pauto ? FRT("ON", "WŁ.") : FRT("OFF", "WYŁ.")); break;
+    }
+}
+static int fr_set_on(int k) { return k == FR_S_INVITE ? g_f13.popen : k == FR_S_JOIN ? g_f13.pjoin == 0 : k == FR_S_REGION ? g_f13.pregion[0] != 0 : g_f13.pauto; }
+static const char *fr_set_help(int k) {
+    switch (k) {
+    case FR_S_INVITE: return FRT("PARTY MEMBERS INVITE THEIR OWN FRIENDS", "CZŁONKOWIE ZAPRASZAJĄ SWOICH ZNAJOMYCH");
+    case FR_S_JOIN: return g_f13.pjoin == 0 ? FRT("FRIENDS OF THE PARTY JOIN WITHOUT ASKING", "ZNAJOMI GRUPY DOŁĄCZAJĄ BEZ PYTANIA")
+                         : g_f13.pjoin == 2 ? FRT("NOBODY JOINS WITHOUT AN INVITE", "NIKT NIE DOŁĄCZY BEZ ZAPROSZENIA") : FRT("FRIENDS OF THE PARTY ASK - YOU LET THEM IN", "ZNAJOMI GRUPY PROSZĄ - TY ICH WPUSZCZASZ");
+    case FR_S_REGION: return g_f13.pregion[0] ? FRT("THE WHOLE PARTY SEARCHES IN THIS REGION", "CAŁA GRUPA SZUKA W TYM REGIONIE") : FRT("YOUR PICK FROM OPTIONS - THE WHOLE PARTY USES IT", "TWÓJ WYBÓR Z OPCJI - CAŁA GRUPA GO UŻYWA");
+    case FR_S_AUTO: return FRT("YOUR FIND MATCH READIES EVERYONE", "TWOJE ZNAJDŹ MECZ USTAWIA WSZYSTKICH JAKO GOTOWYCH");
+    default: return "";
+    }
+}
 static uint64_t g_fr_lw[FR_NL + 1]; static float g_fr_lyw[FR_NL + 1];      // the handle / y last written per left row (+ the lSet group), so the pivot is written only on a change
 static void fr_place(int k, const char *g, float y) {
     uint64_t w = ui_w(g);
@@ -728,20 +777,12 @@ static void fr_fill(void) {
     { int un = fr13_unread_total(); if (g_f13.has_party && un > 0) { size_t l = strlen(a); snprintf(a + l, sizeof a - l, FRT("  |  %d NEW MESSAGES - TAB", "  |  NOWE WIADOMOŚCI: %d - TAB"), un); } }
     nr_section("anim-group.lf.lSec", FR_LX, FR_LX + FR_COLW, FR_SEC_Y, FRT("PARTY", "GRUPA"), g_f13.has_party ? a : "", 36.0f);
     ui_text("anim-group.lf.lNone", FRT("NO PARTY YET. INVITE A FRIEND FROM THE LIST ON THE RIGHT - A PARTY QUEUES TOGETHER AND PLAYS ON ONE TEAM.", "JESZCZE NIE MASZ GRUPY. ZAPROŚ ZNAJOMEGO Z LISTY PO PRAWEJ - GRUPA SZUKA MECZU RAZEM I GRA W JEDNEJ DRUŻYNIE."));
-    ui_visible("anim-group.lf.lNone", !fr_left_shown());
-    {
-        int so = fr13_open_row(&g_f13);
-        ui_visible("anim-group.lf.lSet", so);
-        if (so) {
-            fr_place(FR_NL, "anim-group.lf.lSet", FR_RY0 + FR_RDY * (float)fr_party_n() + FR_SET_SEC_DY);
-            nr_section("anim-group.lf.lSet.lSetSec", 0.0f, FR_COLW, 0.0f, FRT("PARTY SETTINGS", "USTAWIENIA GRUPY"), g_f13.me_leader ? "" : FRT("THE LEADER CHANGES THESE", "ZMIENIA JE LIDER"), 36.0f);
-        }
-    }
+    ui_visible("anim-group.lf.lNone", !fr_party_n());
     fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF];
     int nr = fr_right_rows(rows);
     for (int i = 0; i < FR_NL; i++) {
         int foc = F13.col == 0 && F13.foc[0] == i, hov = F13.hv_col == 0 && F13.hv_row == i;
-        if (i >= fr_left_shown()) { fr_set_row(0, i, NULL, 0, 0); continue; }
+        if (i >= fr_party_n()) { fr_set_row(0, i, NULL, 0, 0); continue; }
         int pri, sec; fr_row_actions(0, i, rows, nr, &pri, &sec);
         fr_rd_t d;
         memset(&d, 0, sizeof d);
@@ -762,18 +803,32 @@ static void fr_fill(void) {
             d.wide = 1;
             d.name = fr_label(A_LEAVE); d.st = g_f13.me_leader ? FRT("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") : FRT("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY");
             g_fr_player = 0; fr_set_row(0, i, &d, foc, hov); g_fr_player = 1;
-        } else {
-            // PARTY SETTINGS: party members invite their own friends (friends of friends) unless the leader turns it off
-            d.wide = 1;
-            d.name = FRT("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ");
-            d.st = g_f13.me_leader ? (g_f13.popen ? FRT("EVERYONE IN THE PARTY CAN INVITE THEIR OWN FRIENDS", "KAŻDY W GRUPIE MOŻE ZAPRASZAĆ SWOICH ZNAJOMYCH")
-                                                  : FRT("ONLY YOU CAN INVITE", "TYLKO TY MOŻESZ ZAPRASZAĆ"))
-                                   : (g_f13.popen ? FRT("YOU CAN INVITE YOUR FRIENDS", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH") : FRT("ONLY THE LEADER INVITES", "ZAPRASZA TYLKO LIDER"));
-            d.ac = fr_label(pri);
-            d.edge = g_f13.popen && g_f13.me_leader;
-            d.flat = !g_f13.me_leader;                                                // (a member's copy is a read-only line, not a button)
-            if (g_f13.popen) d.ca = FRT("ON", "WŁ."); else d.cg = FRT("OFF", "WYŁ.");
-            g_fr_player = 0; fr_set_row(0, i, &d, g_f13.me_leader ? foc : 0, g_f13.me_leader ? hov : 0); g_fr_player = 1;
+        }
+    }
+    // ---- PARTY SETTINGS: the leader's compact rows (name left, value right, "<  value  >" on the focused one, what it does on the section line); a member's summary line
+    {
+        int ns = fr_set_n(), lead = g_f13.me_leader, fk = F13.col == 0 ? fr_set_k(F13.foc[0]) : -1;
+        ui_visible("anim-group.lf.lSet", ns > 0);
+        if (ns > 0) {
+            char v[64], p[96], sum[400];
+            fr_place(FR_NL, "anim-group.lf.lSet", fr_set_y());
+            nr_section("anim-group.lf.lSet.lSetSec", 0.0f, FR_COLW, 0.0f, FRT("PARTY SETTINGS", "USTAWIENIA GRUPY"), lead ? (fk >= 0 ? fr_set_help(fk) : "") : FRT("THE LEADER CHANGES THESE", "ZMIENIA JE LIDER"), 36.0f);
+            sum[0] = 0;
+            for (int k = 0; k < FR_NS; k++) {
+                int on = lead && k < ns, foc = on && k == fk, hov = on && F13.hv_col == 0 && F13.hv_row == fr_party_n() + k;
+                snprintf(p, sizeof p, "anim-group.lf.lSet.sRow%d", k); ui_visible(p, on);
+                if (k < ns) fr_set_value(k, v, sizeof v);
+                if (!lead && k < ns) { size_t l = strlen(sum); snprintf(sum + l, sizeof sum - l, "%s%s: <font color=\"#F0F0F0\">%s</font>", l ? "   |   " : "", fr_set_name(k), v); }
+                if (!on) continue;
+                char t[96];
+                snprintf(t, sizeof t, foc ? "<   %s   >" : "%s", v);
+                snprintf(p, sizeof p, "anim-group.lf.lSet.sRow%d.sNm%d", k, k); gu_fit(p, fr_set_name(k), 900.0f, 33.0f);
+                snprintf(p, sizeof p, "anim-group.lf.lSet.sRow%d.sVa%d", k, k); gu_fit(p, t, 900.0f, 33.0f);
+                snprintf(p, sizeof p, "anim-group.lf.lSet.sRow%d.sEd%d", k, k); ui_visible(p, fr_set_on(k));
+                snprintf(p, sizeof p, "anim-group.lf.lSet.sRow%d.sFill%d", k, k); gu_fade(p, foc || hov);
+            }
+            ui_visible("anim-group.lf.lSet.lSetSum", !lead);
+            if (!lead) ui_text("anim-group.lf.lSet.lSetSum", sum);
         }
     }
     // ---- right: FRIENDS
@@ -798,12 +853,14 @@ static void fr_fill(void) {
             continue;
         } else if (r->kind == FR_K_PINV) {
             d.name = g_f13.pinv[r->idx].name; d.st = FRT("INVITED YOU TO A PARTY", "ZAPRASZA CIĘ DO GRUPY"); d.cw = FRT("INVITE", "ZAPROSZENIE");
+        } else if (r->kind == FR_K_PASK) {
+            d.name = g_f13.pask[r->idx].name; d.st = FRT("ASKS TO JOIN YOUR PARTY", "PROSI O DOŁĄCZENIE DO GRUPY"); d.cw = FRT("REQUEST", "PROŚBA");
         } else if (r->kind == FR_K_REQ) {
             d.name = g_f13.in[r->idx].name; d.st = FRT("WANTS TO BE YOUR FRIEND", "CHCE ZOSTAĆ TWOIM ZNAJOMYM"); d.cw = FRT("REQUEST", "PROŚBA");
         } else if (r->kind == FR_K_FRIEND) {
             const fr_f_t *x = &g_f13.f[r->idx];
             fr_status_word(x->status, b, sizeof b);
-            d.name = x->name; d.st = b; d.cg = x->party ? FRT("IN YOUR PARTY", "W TWOJEJ GRUPIE") : "";
+            d.name = x->name; d.st = b; d.cg = x->party ? FRT("IN YOUR PARTY", "W TWOJEJ GRUPIE") : x->pasked ? FRT("ASKED TO JOIN", "PROŚBA WYSŁANA") : "";
         } else {
             d.name = g_f13.out[r->idx].name; d.st = FRT("REQUEST SENT - WAITING FOR AN ANSWER", "ZAPROSZENIE WYSŁANE - CZEKA NA ODPOWIEDŹ");
         }
@@ -824,7 +881,12 @@ static void fr_fill(void) {
             else if (M13.ed.on) { fx = FM_X + FM_PX; fy = my + FM_FY; fw = FM_PW; fh = FM_FH; fon = 1; }
             else { int s = fi - F13.off[2]; if (s < 0 || s >= FM_NV) fon = 0; else fy = my + FM_TY + FM_TDY * (float)s; }
         } else if (fc) { int s = fi - F13.off[1]; if (s < 0 || s >= FR_RROWS) fon = 0; else fy = FR_RY0 + FR_RDY * (float)s; }
-        else { if (fi < 0 || fi >= FR_NL) fon = 0; else fy = fr_ly(fi); }
+        else {
+            int k = fr_set_k(fi);
+            if (k >= 0) { fy = fr_set_y() + FR_S_Y0 + FR_S_DY * (float)k; fh = FR_S_H; }
+            else if (fi < 0 || fi >= fr_party_n()) fon = 0;
+            else fy = fr_ly(fi);
+        }
         nr_frame_at("anim-group.frFo", fx, fy, fw, fh, fon);
     }
     // ---- status line, key hints, prompts
@@ -874,7 +936,11 @@ static void fr_scan(void) {
         if (M13.with[0] && lx >= FM_PX && lx <= FM_PX + FM_PW && ly >= FM_FY && ly <= FM_FY + FM_FH) M13.hv_fld = 1;
         if (g_f13.has_party) ln = 0;                             // (the PARTY rows are hidden under it)
     }
-    if (cx >= FR_LX && cx <= FR_LX + FR_COLW) for (int i = 0; i < ln && i < FR_NL; i++) if (cy >= fr_ly(i) && cy <= fr_ly(i) + FR_ROWH) F13.hv_col = 0, F13.hv_row = i;
+    if (cx >= FR_LX && cx <= FR_LX + FR_COLW) for (int i = 0; i < ln; i++) {
+        int k = fr_set_k(i);
+        float y = k >= 0 ? fr_set_y() + FR_S_Y0 + FR_S_DY * (float)k : fr_ly(i), h = k >= 0 ? FR_S_H : FR_ROWH;
+        if (cy >= y && cy <= y + h) F13.hv_col = 0, F13.hv_row = i;
+    }
     if (cx >= FR_RX && cx <= FR_RX + FR_COLW) for (int i = 0; i < FR_RROWS; i++) if (cy >= FR_RY0 + FR_RDY * (float)i && cy <= FR_RY0 + FR_RDY * (float)i + FR_ROWH) F13.hv_col = 1, F13.hv_row = i;
     if (F13.hv_col == 1) { fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF]; if (F13.off[1] + F13.hv_row >= fr_right_rows(rows)) F13.hv_col = F13.hv_row = -1; }
     int ph = nr_prompt_hover();                                  // the boxed prompts are the action buttons (select only moves, like gear up)
@@ -1375,6 +1441,7 @@ static void fr_do(int code, int col, int idx, const fr_row_t *rows, int nr) {
     else if (col == 1 && idx >= 0 && idx < nr) {
         const fr_row_t *r = &rows[idx];
         if (r->kind == FR_K_PINV) snprintf(id, sizeof id, "%s", g_f13.pinv[r->idx].id);
+        else if (r->kind == FR_K_PASK) snprintf(id, sizeof id, "%s", g_f13.pask[r->idx].id);
         else if (r->kind == FR_K_REQ) snprintf(id, sizeof id, "%s", g_f13.in[r->idx].id);
         else if (r->kind == FR_K_FRIEND) snprintf(id, sizeof id, "%s", g_f13.f[r->idx].id);
         else if (r->kind == FR_K_OUT) snprintf(id, sizeof id, "%s", g_f13.out[r->idx].id);
@@ -1391,6 +1458,17 @@ static void fr_do(int code, int col, int idx, const fr_row_t *rows, int nr) {
     case A_READY: fr_act_queue(code, 12, fr_my_ready() ? "0" : "1"); break;
     case A_LEAVE: fr_act_queue(code, 9, ""); break;
     case A_POPEN: fr_act_queue(code, 23, g_f13.popen ? "0" : "1"); break;     // (daemon S_POPEN)
+    case A_PJOIN: case A_PASK: fr_act_queue(code, 25, id); break;            // (daemon S_PASK: an open party takes us at once, else the request waits)
+    case A_PLET: case A_PNO: { char a[64]; snprintf(a, sizeof a, "%s\n%d", id, code == A_PLET); fr_act_queue(code, 26, a); break; }      // (daemon S_PANS)
+    case A_SETNEXT: case A_SETPREV: {                                          // (daemon S_PSET, MEMBERS CAN INVITE = S_POPEN)
+        int k = col == 0 ? fr_set_k(idx) : -1, dir = code == A_SETNEXT ? 1 : -1;
+        char a[32];
+        if (k == FR_S_INVITE) fr_act_queue(code, 23, g_f13.popen ? "0" : "1");
+        else if (k == FR_S_JOIN) { snprintf(a, sizeof a, "join=%d", (g_f13.pjoin + dir + 3) % 3); fr_act_queue(code, 24, a); }
+        else if (k == FR_S_REGION) { snprintf(a, sizeof a, "region=%s", FR13_REGIONS[(fr13_region_idx(g_f13.pregion) + dir + 5) % 5]); fr_act_queue(code, 24, a); }
+        else if (k == FR_S_AUTO) fr_act_queue(code, 24, g_f13.pauto ? "auto=0" : "auto=1");
+        break;
+    }
     default: break;
     }
 }

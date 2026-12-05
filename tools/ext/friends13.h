@@ -11,7 +11,7 @@
 #define FR_NR 30
 #define FR_NPI 8
 #define FR_NM 8
-typedef struct { char id[40], name[36], status[12]; int party; } fr_f_t;
+typedef struct { char id[40], name[36], status[12]; int party, pj, pasked; } fr_f_t;      // pj: the friend's party takes us (1 open = JOIN PARTY, 2 = ASK TO JOIN), pasked: our request waits there
 typedef struct { char id[40], name[36]; } fr_r_t;
 typedef struct { char id[40], name[36], status[12]; int leader, ready, me; } fr_m_t;
 // private messages (social.py "recent" + "chat", chat): the newest conversations and the open one
@@ -24,8 +24,11 @@ typedef struct {
     char me_id[40], me_name[36];
     int nf, ni, no, npi, nm, has_party, me_leader, pmax, searching, lsearch;
     int has_popen, popen;                                     // the server says whether members may invite their friends ("open", daemon S_POPEN 23); absent = an older daemon: leader only
+    int has_pset, pjoin, pauto;                               // PARTY SETTINGS (daemon S_PSET 24): join 0 open / 1 ask to join / 2 invite only, auto-ready; absent = an older daemon
+    char pregion[8], lregion[8];                              // the party REGION ("" = the leader's own pick) and that pick ("ANY" / "NA" / "EU" / "APAC")
+    int npa;                                                  // join requests this player may answer (daemon S_PANS 26)
     fr_f_t f[FR_NF];
-    fr_r_t in[FR_NR], out[FR_NR], pinv[FR_NPI];
+    fr_r_t in[FR_NR], out[FR_NR], pinv[FR_NPI], pask[FR_NPI];
     fr_m_t m[FR_NM];
     int nrc, unread_total, has_chat, nth;
     fr_rc_t rc[FR_NRC];
@@ -137,6 +140,8 @@ static void fr_rd_f(fj_t *j, fr_f_t *f) {
         else if (!strcmp(k, "name")) fj_str(j, f->name, sizeof f->name);
         else if (!strcmp(k, "status")) fj_str(j, f->status, sizeof f->status);
         else if (!strcmp(k, "party")) f->party = fj_int(j);
+        else if (!strcmp(k, "pj")) f->pj = fj_int(j);
+        else if (!strcmp(k, "pasked")) f->pasked = fj_int(j);
         else fj_skip(j);
     }
 }
@@ -233,6 +238,14 @@ static int fr13_parse(fr13_t *d, const char *text, size_t len) {
                 else if (!strcmp(k2, "lsearch")) d->lsearch = fj_int(&j);      // the party LEADER is searching (members' clients follow, friends13.c fr_party_tick)
                 else if (!strcmp(k2, "max")) d->pmax = fj_int(&j);
                 else if (!strcmp(k2, "open")) { d->has_popen = 1; d->popen = fj_int(&j); }
+                else if (!strcmp(k2, "join")) { d->has_pset = 1; d->pjoin = fj_int(&j); }
+                else if (!strcmp(k2, "auto")) d->pauto = fj_int(&j);
+                else if (!strcmp(k2, "region")) fj_str(&j, d->pregion, sizeof d->pregion);
+                else if (!strcmp(k2, "lregion")) fj_str(&j, d->lregion, sizeof d->lregion);
+                else if (!strcmp(k2, "asks")) {
+                    if (!fj_eat(&j, '[')) { j.bad = 1; break; }
+                    while (fj_more(&j)) { fr_r_t t; fr_rd_r(&j, &t); if (d->npa < FR_NPI) d->pask[d->npa++] = t; if (j.bad) break; }
+                }
                 else if (!strcmp(k2, "members")) {
                     if (!fj_eat(&j, '[')) { j.bad = 1; break; }
                     while (fj_more(&j)) { fr_m_t t; fr_rd_m(&j, &t); if (d->nm < FR_NM) d->m[d->nm++] = t; if (j.bad) break; }
@@ -255,25 +268,34 @@ static int fr13_parse(fr13_t *d, const char *text, size_t len) {
 }
 
 // ---- the right-hand list: ADD FRIEND, party invites, friend requests, friends (the daemon already sorts them online first), requests you sent
-enum { FR_K_ADD, FR_K_PINV, FR_K_REQ, FR_K_FRIEND, FR_K_OUT };
+enum { FR_K_ADD, FR_K_PINV, FR_K_REQ, FR_K_FRIEND, FR_K_OUT, FR_K_PASK };       // FR_K_PASK: a friend of the party asks to join (listed right after the invites)
 typedef struct { int kind, idx; } fr_row_t;
 static int fr13_rows(const fr13_t *d, fr_row_t *out, int cap) {
     int n = 0;
     if (n < cap) { out[n].kind = FR_K_ADD; out[n].idx = 0; n++; }
     for (int i = 0; i < d->npi && n < cap; i++) { out[n].kind = FR_K_PINV; out[n].idx = i; n++; }
+    for (int i = 0; i < d->npa && n < cap; i++) { out[n].kind = FR_K_PASK; out[n].idx = i; n++; }
     for (int i = 0; i < d->ni && n < cap; i++) { out[n].kind = FR_K_REQ; out[n].idx = i; n++; }
     for (int i = 0; i < d->nf && n < cap; i++) { out[n].kind = FR_K_FRIEND; out[n].idx = i; n++; }
     for (int i = 0; i < d->no && n < cap; i++) { out[n].kind = FR_K_OUT; out[n].idx = i; n++; }
     return n;
 }
 // the red badge on the button: friend requests + party invites waiting for the player
-static int fr13_badge(const fr13_t *d) { return d->ni + d->npi + d->unread_total; }      // requests + party invites + unread messages (chat)
+static int fr13_badge(const fr13_t *d) { return d->ni + d->npi + d->npa + d->unread_total; }      // requests + party invites + unread messages (chat)
 // the presence of a friend as the panel words it: 0 offline, 1 launcher, 2 menu, 3 searching, 4 in a match
 static int fr13_presence(const char *st) { return !strcmp(st, "match") ? 4 : !strcmp(st, "search") ? 3 : !strcmp(st, "menu") ? 2 : !strcmp(st, "launcher") ? 1 : 0; }
 // a friend can be invited when it is online (any presence but offline), is not in my party already, and I am the leader, have no party, or the leader lets members invite
 static int fr13_can_invite(const fr13_t *d, const fr_f_t *f) { return fr13_presence(f->status) > 0 && !f->party && (!d->has_party || d->me_leader || d->popen) && (d->nm < (d->pmax ? d->pmax : 4)); }
 // the PARTY SETTINGS section (its own section under the PARTY rows) shows the MEMBERS CAN INVITE row while the daemon knows the switch, full party or not
-static int fr13_open_row(const fr13_t *d) { return d->has_party && d->has_popen; }
+static int fr13_open_row(const fr13_t *d) { return d->has_party && (d->has_popen || d->has_pset); }
+// PARTY SETTINGS rows: MEMBERS CAN INVITE, JOIN, REGION, AUTO-READY (an older daemon without "join": only MEMBERS CAN INVITE)
+enum { FR_S_INVITE, FR_S_JOIN, FR_S_REGION, FR_S_AUTO, FR_NS };
+static int fr13_set_n(const fr13_t *d) { return !fr13_open_row(d) ? 0 : d->has_pset ? FR_NS : 1; }
+// the REGION values in the order the leader steps through them ("" = the leader's own pick)
+static const char *const FR13_REGIONS[5] = {"", "ANY", "NA", "EU", "APAC"};
+static int fr13_region_idx(const char *r) { for (int i = 0; i < 5; i++) if (!strcmp(r, FR13_REGIONS[i])) return i; return 0; }
+// a friend's party we can join or ask to join: 1 = JOIN PARTY (open), 2 = ASK TO JOIN, 0 = none (offline, no party, ours, full, invite only, already asked)
+static int fr13_friend_join(const fr_f_t *f) { return fr13_presence(f->status) > 0 && !f->party && !f->pasked && (f->pj == 1 || f->pj == 2) ? f->pj : 0; }
 // rows in the PARTY section: the members, READY UP (members only: the leader starts the search from FIND MATCH), LEAVE / DISBAND
 static int fr13_party_rows(const fr13_t *d) { return d->has_party ? d->nm + (d->me_leader ? 0 : 1) + 1 : 0; }
 #endif
