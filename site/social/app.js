@@ -281,6 +281,7 @@ function onSubs(e) {
     if (m.type === 'progress') c.subsState = `Downloading the speech model ${Math.round(100 * m.loaded / m.total)}%`;
     else if (m.type === 'ready') c.subsState = 'Model ready (' + m.device + ')';
     else if (m.type === 'working') c.subsState = 'Listening...';
+    else if (m.type === 'step') c.subsState = m.text + '...';
     else if (m.type === 'done') {
       pending.delete(m.id);
       // worker times are from the trimmed start of the clip
@@ -288,13 +289,18 @@ function onSubs(e) {
       c.subsState = !c.words.length ? 'No speech found.' : `${c.words.length} words` + (m.timing === 'exact' ? '' : ' (some timing guessed, check it)');
       if (c.words.length) st.subsOn = true;
       renderSubs(); changed(false); sync();
-    } else if (m.type === 'error') { pending.delete(m.id); c.subsState = 'Failed: ' + m.message; }
+    } else if (m.type === 'error') { for (const [k, v] of pending) if (v === c) pending.delete(k); c.subsState = 'Failed: ' + m.message; }
   }
   renderClips();
 }
 function transcribe(c) {
   if (!c.audio) { c.subsState = 'This clip has no sound.'; renderClips(); return; }
-  if (!worker) { worker = new Worker('social/subs-worker.js', { type: 'module' }); worker.onmessage = onSubs; }
+  if (!worker) {
+    worker = new Worker('social/subs-worker.js', { type: 'module' });
+    worker.onmessage = onSubs;
+    // a worker that dies (out of memory, blocked download) sends no message: fail every waiting clip instead of hanging
+    worker.onerror = (e) => { onSubs({ data: { type: 'error', message: e.message || 'the speech worker stopped' } }); worker = null; };
+  }
   const id = ++wid;
   pending.set(id, c);
   c.subsState = 'Loading the speech model (first time ~100 MB)...';

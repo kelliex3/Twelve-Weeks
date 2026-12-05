@@ -9,7 +9,8 @@ export const SAFE = { '9x16': { top: 230, bottom: 1500, right: 920, left: 60 }, 
 const IMG = {};
 export function loadImages(base) {
   // badge = the white rounded square with the black 12 (the logo we use everywhere)
-  const names = { wordmark: 'assets/wordmark.png', badge: 'assets/logo-12-bw.png', art: 'assets/seattle-city.jpg' };
+  // sq = the black 12 on a white square (square corners), the watermark
+  const names = { wordmark: 'assets/wordmark.png', sq: 'assets/logo-12-sq.png', art: 'assets/seattle-city.jpg' };
   return Promise.all(Object.entries(names).map(([k, src]) => new Promise((res) => {
     const im = new Image();
     im.onload = () => { IMG[k] = im; res(); };
@@ -202,14 +203,13 @@ function subtitles(ctx, st, W, H, R, t) {
 }
 
 function watermark(ctx, st, W, H, R) {
-  const im = IMG.badge;
+  const im = IMG.sq;
   if (!im || !st.watermark) return;
-  const v = st.format === '9x16', s = v ? 104 : 96;
+  const v = st.format === '9x16', s = v ? 96 : 88;
   let x, y;
   if (!v) { x = W - SAFE['16x9'].left - s; y = 52; } else if (R && !R.fill) { x = 40; y = R.y + R.h - s - 26; } else { x = 60; y = 1380; }
   ctx.save();
-  ctx.globalAlpha = 0.9;
-  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+  ctx.globalAlpha = 0.5; // see-through: the picture shows through the square
   ctx.drawImage(im, x, y, s, s);
   ctx.restore();
 }
@@ -255,34 +255,35 @@ function titleCard(ctx, st, W, H, seg, t) {
   ctx.restore();
 }
 
-// End card: the last clip fades to black over its final moments (END_FADE before it ends), then the badge and the address
-// come up on black. No cut, no blur.
+// End card: over the last clip's final moments (END_FADE before it ends) the picture blurs and darkens, then holds on its
+// last frame with TWELVE-WEEKS.COM on top. No cut.
 export const END_FADE = 0.7;
-const FADE_LEN = 1.4;
+const FADE_LEN = 1.2;
 
 function endLayer(ctx, st, W, H, k, l2) {
-  // film-style: the picture fades to black, then the badge comes up alone, then the address under it. Nothing else.
   const v = st.format === '9x16';
   ctx.save();
-  ctx.fillStyle = `rgba(0,0,0,${k})`;
+  ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
   ctx.fillRect(0, 0, W, H);
-  const cy = H * (v ? 0.45 : 0.46);
-  const s = v ? 250 : 220;
-  ctx.globalAlpha = smooth((k - 0.8) / 0.2);
-  if (IMG.badge) ctx.drawImage(IMG.badge, W / 2 - s / 2, cy - s / 2, s, s);
   ctx.globalAlpha = l2;
-  text(ctx, 'twelve-weeks.com', W / 2, cy + s / 2 + (v ? 100 : 88), (v ? 60 : 52) + 'px "TLOU"', 'rgba(255,255,255,.88)', {});
+  text(ctx, 'TWELVE-WEEKS.COM', W / 2, H * 0.5, (v ? 112 : 120) + 'px ' + hf(st), '#fff', { blur: 30, dy: 8 });
   ctx.restore();
 }
 
-// picture under the end card: the composed clip frame, held (it is covered by the fade to black)
-function endPicture(ctx, frame, W, H) {
-  ctx.drawImage(frame, 0, 0, W, H);
+// picture under the end card: the composed clip frame, blurred and darkened by k
+function endPicture(ctx, frame, W, H, k) {
+  ctx.save();
+  ctx.fillStyle = '#070808';
+  ctx.fillRect(0, 0, W, H);
+  ctx.filter = `blur(${(26 * k).toFixed(1)}px) brightness(${(1 - 0.45 * k).toFixed(3)})`;
+  const m = 50 * k; // a little larger so the blurred edge does not pull in a dark border
+  ctx.drawImage(frame, -m, -m, W + 2 * m, H + 2 * m);
+  ctx.restore();
 }
 
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const endK = (st, t) => smooth((t - (st.endAt - END_FADE)) / FADE_LEN);
-const endL2 = (st, t) => smooth((t - (st.endAt - END_FADE) - 1.45) / 0.5);
+const endL2 = (st, t) => smooth((t - (st.endAt - END_FADE) - 0.5) / 0.6);
 
 // st = editor state + derived plan; src = the video element / image for this frame (or null); seg = the plan segment at time t.
 export function drawFrame(ctx, st, src, seg, t, lastFrame) {
@@ -314,6 +315,7 @@ export function drawFrame(ctx, st, src, seg, t, lastFrame) {
     if (lastFrame) lastFrame.getContext('2d').drawImage(ctx.canvas, 0, 0, W, H);
     if (st.endAt && t > st.endAt - END_FADE && lastFrame) {
       const k = endK(st, t);
+      endPicture(ctx, lastFrame, W, H, k);
       endLayer(ctx, st, W, H, k, endL2(st, t));
     }
   } else if (seg && seg.kind === 'card') {
@@ -323,7 +325,7 @@ export function drawFrame(ctx, st, src, seg, t, lastFrame) {
     titleCard(ctx, st, W, H, seg, t);
   } else if (seg && seg.kind === 'end') {
     const at = st.endAt || seg.t0, s2 = { ...st, endAt: at }, k = endK(s2, t);
-    if (lastFrame) endPicture(ctx, lastFrame, W, H);
+    if (lastFrame) endPicture(ctx, lastFrame, W, H, k);
     endLayer(ctx, st, W, H, k, endL2(s2, t));
   }
   ctx.restore();

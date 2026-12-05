@@ -1,12 +1,12 @@
 // Speech to text for the social editor, in a worker so the page stays responsive.
 //
 // Game clips are loud (gunfire, music) and Whisper's word timing breaks on them: the text comes out right but every word lands
-// on one spot. So: a speech detector (Silero VAD) first finds where someone is actually talking, then Whisper reads each of
-// those pieces on its own. On a short clean piece its word times are exact. If a piece still comes back without usable times,
-// its words are spread over the talking parts of that piece only, so a word is never more than a piece away from its spot.
+// on one spot. So: a speech detector (Silero VAD) first finds where someone is actually talking, the talking pieces are glued
+// together without the noise in batches of up to 12 s, and Whisper reads each batch once. On clean speech its word times are
+// exact and map straight back to the clip. If a batch still comes back without usable times, its words are spread over the
+// talking frames of that batch.
 //
-// Whisper base (multilingual) through transformers.js: WebGPU when the browser has it, else WebAssembly. Models (~100 MB)
-// download once and are cached by the browser.
+// Whisper base (multilingual) through transformers.js, WebAssembly 8-bit. Models (~80 MB) download once and are cached.
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.wasm.min.mjs';
 
@@ -15,35 +15,37 @@ ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/di
 const MODEL = 'onnx-community/whisper-base_timestamped';
 const VAD_MODEL = 'https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.22/dist/silero_vad_v5.onnx';
 const SR = 16000, HOP = 512, FR = HOP / SR; // VAD frame = 32 ms
-let asr = null, vad = null, device = 'wasm';
+let asr = null, vad = null;
+const device = 'wasm';
 
 async function load() {
   if (asr) return asr;
-  let f16 = false;
-  try {
-    const ad = navigator.gpu && (await navigator.gpu.requestAdapter());
-    if (ad) { device = 'webgpu'; f16 = ad.features.has('shader-f16'); }
-  } catch (e) { device = 'wasm'; }
-  const opts = {
+  // WebAssembly, 8-bit: on test PCs it read faster than WebGPU (the 30 s encoder pass dominates) and downloads far less
+  asr = await pipeline('automatic-speech-recognition', MODEL, {
     device,
-    // the 4-bit decoder mishears more; half precision where the card has it
-    dtype: device === 'webgpu' ? { encoder_model: 'fp32', decoder_model_merged: f16 ? 'fp16' : 'q4' } : { encoder_model: 'q8', decoder_model_merged: 'q8' },
+    dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' },
     progress_callback: (p) => { if (p.status === 'progress' && p.total) self.postMessage({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total }); },
-  };
-  try {
-    asr = await pipeline('automatic-speech-recognition', MODEL, opts);
-  } catch (e) {
-    if (device !== 'webgpu') throw e;
-    device = 'wasm';
-    asr = await pipeline('automatic-speech-recognition', MODEL, { ...opts, device, dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' } });
-  }
+  });
   vad = await ort.InferenceSession.create(VAD_MODEL);
   self.postMessage({ type: 'ready', device });
   return asr;
 }
 
+// Whisper can get stuck repeating one token ("M M M M ..."): keep a word at most 3 times in a row
+function unloop(chunks) {
+  const out = [];
+  let run = 0;
+  for (const c of chunks) {
+    const w = c.text.trim().toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+    const prev = out.length ? out[out.length - 1].text.trim().toLowerCase().replace(/[^\p{L}\p{N}']/gu, '') : null;
+    run = w && w === prev ? run + 1 : 0;
+    if (run < 3) out.push(c);
+  }
+  return out;
+}
+
 // speech probability per 32 ms frame
-async function speechProb(audio) {
+async function speechProb(audio, id) {
   let state = new ort.Tensor('float32', new Float32Array(256), [2, 1, 128]);
   const sr = new ort.Tensor('int64', BigInt64Array.from([BigInt(SR)]), []);
   const out = new Float32Array(Math.floor(audio.length / HOP));
@@ -51,6 +53,7 @@ async function speechProb(audio) {
     const r = await vad.run({ input: new ort.Tensor('float32', audio.slice(i * HOP, (i + 1) * HOP), [1, HOP]), state, sr });
     out[i] = r.output.data[0];
     state = r.stateN;
+    if (i % 300 === 0) self.postMessage({ type: 'step', id, text: `Finding speech ${Math.round(100 * i / out.length)}%` });
   }
   return out;
 }
@@ -98,6 +101,19 @@ function sane(chunks, dur) {
   return back <= chunks.length / 5;
 }
 
+// Across a glued gap Whisper sometimes pins the first words of a piece to the end of the one before ("oh my" 10 s early).
+// A word that sits on no speech, with a long jump to the next word, belongs right before that next word: move it there.
+function slid(words, prob) {
+  const talk = (a, b) => { for (let i = Math.floor(a / FR); i <= Math.min(prob.length - 1, Math.ceil(b / FR)); i++) if (prob[i] > 0.4) return true; return false; };
+  for (let i = words.length - 2; i >= 0; i--) {
+    const w = words[i], nx = words[i + 1];
+    if (nx.t0 - w.t1 > 1.2 && !talk(w.t0, w.t1)) {
+      const d = Math.min(0.4, Math.max(0.12, w.t1 - w.t0));
+      w.t1 = nx.t0; w.t0 = nx.t0 - d;
+    }
+  }
+}
+
 // words spread over the talking frames between a and b (seconds), by length
 function spread(text, a, b, prob) {
   const ws = text.trim().split(/\s+/).filter(Boolean);
@@ -121,24 +137,56 @@ self.onmessage = async (e) => {
     const m = await load();
     self.postMessage({ type: 'working', id });
     const dur = audio.length / SR;
-    const prob = await speechProb(audio);
+    const prob = await speechProb(audio, id);
     const list = pieces(prob, dur);
     const base = { language: language === 'auto' ? null : language, task };
+    // Whisper always works on a 30 s window, so one call per piece is slow. Glue the talking pieces (noise cut out, a short
+    // silence between them) into batches of up to 12 s (longer ones drift), read each batch once and map the times back to the clip.
+    const GAP = Math.round(0.25 * SR), groups = [];
+    for (const [a, b] of list) {
+      const len = Math.ceil(b * SR) - Math.floor(a * SR);
+      let g = groups[groups.length - 1];
+      if (!g || g.len + GAP + len > 12 * SR) { g = { parts: [], len: 0 }; groups.push(g); }
+      if (g.parts.length) g.len += GAP;
+      g.parts.push({ a, b, at: g.len, len });
+      g.len += len;
+    }
     const words = [];
     let exact = 0;
-    for (const [a, b] of list) {
-      const part = audio.slice(Math.floor(a * SR), Math.ceil(b * SR));
+    for (const [n, g] of groups.entries()) {
+      self.postMessage({ type: 'step', id, text: `Reading speech ${n + 1} / ${groups.length}` });
+      const buf = new Float32Array(g.len);
+      for (const p of g.parts) buf.set(audio.subarray(Math.floor(p.a * SR), Math.floor(p.a * SR) + p.len), p.at);
+      // batch time -> clip time: inside a piece keep the offset, in a gap snap to the nearest piece edge
+      const back = (t) => {
+        const x = t * SR;
+        for (let i = 0; i < g.parts.length; i++) {
+          const p = g.parts[i], next = g.parts[i + 1];
+          if (x < p.at) return p.a; // before the first piece
+          if (x <= p.at + p.len) return p.a + (x - p.at) / SR;
+          if (next && x < next.at) return x - (p.at + p.len) < next.at - x ? p.b : next.a; // in a gap: the nearer edge
+        }
+        const p = g.parts[g.parts.length - 1];
+        return p.b;
+      };
       // translated words do not line up with the sound, so translation always uses the spread
-      const out = await m(part, { ...base, return_timestamps: task === 'translate' ? false : 'word' });
-      const chunks = clean(out.chunks || []);
-      if (task !== 'translate' && sane(chunks, b - a)) {
+      // token cap from the amount of speech (fast talkers ~4 tokens/s): a model stuck repeating stops early, unloop() trims the rest
+      const out = await m(buf, { ...base, return_timestamps: task === 'translate' ? false : 'word',
+        max_new_tokens: Math.min(440, Math.ceil(6 * g.len / SR) + 12) });
+      const chunks = unloop(clean(out.chunks || []));
+      if (task !== 'translate' && sane(chunks, g.len / SR)) {
         exact++;
-        for (const c of chunks) words.push({ text: c.text.trim(), t0: a + c.timestamp[0], t1: a + (c.timestamp[1] ?? c.timestamp[0] + 0.3) });
+        for (const c of chunks) {
+          const t0 = back(c.timestamp[0]);
+          words.push({ text: c.text.trim(), t0, t1: Math.max(t0 + 0.08, back(c.timestamp[1] ?? c.timestamp[0] + 0.3)) });
+        }
       } else {
-        words.push(...spread(stripNotes(out.text || chunks.map((c) => c.text).join(' ')), a, b, prob));
+        const text = unloop(stripNotes(out.text || chunks.map((c) => c.text).join(' ')).split(/\s+/).map((t) => ({ text: t }))).map((c) => c.text).join(' ');
+        words.push(...spread(text, g.parts[0].a, g.parts[g.parts.length - 1].b, prob));
       }
     }
-    const timing = !list.length ? 'none' : exact === list.length ? 'exact' : exact ? 'mixed' : 'estimated';
+    slid(words, prob);
+    const timing = !groups.length ? 'none' : exact === groups.length ? 'exact' : exact ? 'mixed' : 'estimated';
     self.postMessage({ type: 'done', id, words: words.filter((w) => w.text), device, timing });
   } catch (err) {
     self.postMessage({ type: 'error', id, message: String((err && err.message) || err) });
