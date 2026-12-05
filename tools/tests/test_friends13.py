@@ -51,7 +51,7 @@ need = set()
 for lit in re.findall(r'"(anim-group\.[A-Za-z0-9_.]+)"', src):
     if lit.startswith(("anim-group.friendsBtn", "anim-group.frToast", "anim-group.lobbyPanel", "anim-group.menuList")):      # (the button / toast / the main menu's own widgets)
         continue
-    if lit in ("anim-group.frFo", "anim-group.lf.lSec", "anim-group.rt.rSec", "anim-group.rt.rSc", "anim-group.msg.msSec"):             # bases of the nrui.c helpers: nr_frame_at / nr_section / nr_scroll_v
+    if lit in ("anim-group.frFo", "anim-group.lf.lSec", "anim-group.lf.lSet.lSetSec", "anim-group.rt.rSec", "anim-group.rt.rSc", "anim-group.msg.msSec"):             # bases of the nrui.c helpers: nr_frame_at / nr_section / nr_scroll_v
         suf = {"anim-group.frFo": "TBLR", "anim-group.rt.rSc": "TH"}.get(lit)
         for sfx in ([c for c in suf] if suf else ["Tx", "Rt", "Rl"]):
             need.add(lit + sfx)

@@ -272,6 +272,8 @@ static int fr13_badge(const fr13_t *d) { return d->ni + d->npi + d->unread_total
 static int fr13_presence(const char *st) { return !strcmp(st, "match") ? 4 : !strcmp(st, "search") ? 3 : !strcmp(st, "menu") ? 2 : !strcmp(st, "launcher") ? 1 : 0; }
 // a friend can be invited when it is online (any presence but offline), is not in my party already, and I am the leader, have no party, or the leader lets members invite
 static int fr13_can_invite(const fr13_t *d, const fr_f_t *f) { return fr13_presence(f->status) > 0 && !f->party && (!d->has_party || d->me_leader || d->popen) && (d->nm < (d->pmax ? d->pmax : 4)); }
-// the MEMBERS CAN INVITE row of the PARTY list: the daemon knows the switch and the party is not full (a full party invites nobody; the 6 row widgets fit 4 members + 2 actions)
-static int fr13_open_row(const fr13_t *d) { return d->has_party && d->has_popen && d->nm < (d->pmax ? d->pmax : 4); }
+// the PARTY SETTINGS section (its own section under the PARTY rows) shows the MEMBERS CAN INVITE row while the daemon knows the switch, full party or not
+static int fr13_open_row(const fr13_t *d) { return d->has_party && d->has_popen; }
+// rows in the PARTY section: the members, READY UP (members only: the leader starts the search from FIND MATCH), LEAVE / DISBAND
+static int fr13_party_rows(const fr13_t *d) { return d->has_party ? d->nm + (d->me_leader ? 0 : 1) + 1 : 0; }
 #endif

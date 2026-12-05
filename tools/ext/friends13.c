@@ -19,7 +19,7 @@
 // t2r-no-ingame-friends.txt next to the exe: off (no button, no page, no poll).
 #include "friends13.h"
 static void ntf_sound(void);                           // notify.c: the toast chime
-#define FR_NL 6
+#define FR_NL 7
 #define FR_RROWS 7
 #define FR_NPM 4
 static int g_fr_off = -1;
@@ -567,10 +567,14 @@ static void ft_tick(uint64_t now, int panel, int on_page, int hud) {
     if (!(g_frame % 90)) { T13.qa = T13.qx = -1; }          // re-asserted twice a second (the engine's own page animations never fight it long)
 }
 // ------------------------------------------------------------------ rows
-// PARTY rows: members, READY / YOU START THE SEARCH, [MEMBERS CAN INVITE], LEAVE
-static int fr_left_n(void) { return g_f13.has_party ? g_f13.nm + 2 + fr13_open_row(&g_f13) : 0; }
-static int fr_open_idx(void) { return fr13_open_row(&g_f13) ? g_f13.nm + 1 : -1; }
-static int fr_leave_idx(void) { return g_f13.nm + 1 + fr13_open_row(&g_f13); }
+// PARTY rows: the members, READY UP (members only: the leader starts the search from FIND MATCH, the hint sits on the leader's own row), LEAVE / DISBAND.
+// Then the PARTY SETTINGS section: MEMBERS CAN INVITE, the leader flips it, a member sees it read-only (not focusable).
+static int fr_party_n(void) { return fr13_party_rows(&g_f13); }
+static int fr_ready_idx(void) { return g_f13.has_party && !g_f13.me_leader ? g_f13.nm : -1; }
+static int fr_leave_idx(void) { return fr_party_n() - 1; }
+static int fr_open_idx(void) { return fr13_open_row(&g_f13) ? fr_party_n() : -1; }
+static int fr_left_shown(void) { return fr_party_n() + fr13_open_row(&g_f13); }
+static int fr_left_n(void) { return fr_party_n() + (fr13_open_row(&g_f13) && g_f13.me_leader); }      // the rows focus / the mouse walk over
 static int fr_right_rows(fr_row_t *r) { return fr13_rows(&g_f13, r, 1 + FR_NPI + 2 * FR_RROWS + FR_NF); }
 static int fr_my_ready(void) { for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].me) return g_f13.m[i].ready; return 0; }
 // the actions of a row: *pri / *sec = A_* (A_NONE when there is none)
@@ -578,9 +582,9 @@ static void fr_row_actions(int col, int idx, const fr_row_t *rows, int nrows, in
     *pri = *sec = A_NONE;
     if (col == 0) {
         if (idx < g_f13.nm) { if (g_f13.me_leader && !g_f13.m[idx].me) { *pri = A_PROMOTE; *sec = A_KICK; } }
-        else if (idx == g_f13.nm) *pri = g_f13.me_leader ? A_NONE : A_READY;       // (the leader starts the search, he has nothing to ready up)
-        else if (idx == fr_open_idx()) *pri = g_f13.me_leader ? A_POPEN : A_NONE;      // (only the leader flips it)
+        else if (idx == fr_ready_idx()) *pri = A_READY;
         else if (idx == fr_leave_idx()) *pri = A_LEAVE;
+        else if (idx == fr_open_idx()) *pri = g_f13.me_leader ? A_POPEN : A_NONE;      // (only the leader flips it)
         return;
     }
     if (idx < 0 || idx >= nrows) return;
@@ -622,8 +626,15 @@ static const char *fr_label(int a) {
 #define FR_NAME_CY 46.0f
 #define FR_NAME_PT 39.0f
 #define FR_SM_PT 24.0f
-static const float FR_LY[FR_NL] = {524.0f, 676.0f, 828.0f, 980.0f, 1176.0f, 1328.0f};
-typedef struct { const char *name, *st, *ac, *cg, *ca, *cw; int me, edge, wide; } fr_rd_t;       // wide: no action text on the row, the status line may run long
+#define FR_SET_SEC_DY 40.0f                           // PARTY SETTINGS: its section line 40 under the slot after the last PARTY row (= friends13_widgets SET_SEC_DY)
+#define FR_SET_ROW_DY 94.0f                           // its row 54 under that line (= SET_ROW_DY)
+static float fr_ly(int i) { int pn = fr_party_n(); return i < pn ? FR_RY0 + FR_RDY * (float)i : FR_RY0 + FR_RDY * (float)pn + FR_SET_ROW_DY; }
+static uint64_t g_fr_lw[FR_NL + 1]; static float g_fr_lyw[FR_NL + 1];      // the handle / y last written per left row (+ the lSet group), so the pivot is written only on a change
+static void fr_place(int k, const char *g, float y) {
+    uint64_t w = ui_w(g);
+    if (w && (w != g_fr_lw[k] || y != g_fr_lyw[k])) { w_pivot(w, FR_LX, y); g_fr_lw[k] = w; g_fr_lyw[k] = y; }
+}
+typedef struct { const char *name, *st, *ac, *cg, *ca, *cw; int me, edge, wide, flat; } fr_rd_t;       // wide: no action text on the row, the status line may run long; flat: no tile (a read-only line)
 static void fr_status_word(const char *st, char *out, size_t n) {
     int p = fr13_presence(st);
     const char *w = p == 4 ? FRT("IN A MATCH", "W MECZU") : p == 3 ? FRT("SEARCHING FOR A MATCH", "SZUKA MECZU") : p == 2 ? FRT("IN THE MENU", "W MENU") : p == 1 ? FRT("IN THE LAUNCHER", "W LAUNCHERZE") : FRT("OFFLINE", "OFFLINE");
@@ -648,6 +659,8 @@ static void fr_set_row(int col, int i, const fr_rd_t *d, int foc, int hov) {    
     ui_visible(g, vis);
     F13.rw[col][i] = vis ? ui_w(g) : 0;
     if (!vis) return;
+    if (!col) { fr_place(i, g, fr_ly(i)); }
+    snprintf(p, sizeof p, "%s.%cBg%d", g, col ? 'r' : 'l', i); ui_visible(p, !d->flat);
     snprintf(p, sizeof p, "%s.%cEd%d", g, col ? 'r' : 'l', i); ui_visible(p, d->edge);
     // rank badge (rankbadge.c; widgets rank_badge_widgets.py, a 39 pt name): a PLAYER row shows the badge and its name moves right by the badge's width; an action row ("ADD A FRIEND" ...) keeps the plain layout
     int rk = -1, wk = 0, has = d->name && rkb_lookup(d->name, &rk, &wk);
@@ -715,44 +728,52 @@ static void fr_fill(void) {
     { int un = fr13_unread_total(); if (g_f13.has_party && un > 0) { size_t l = strlen(a); snprintf(a + l, sizeof a - l, FRT("  |  %d NEW MESSAGES - TAB", "  |  NOWE WIADOMOŚCI: %d - TAB"), un); } }
     nr_section("anim-group.lf.lSec", FR_LX, FR_LX + FR_COLW, FR_SEC_Y, FRT("PARTY", "GRUPA"), g_f13.has_party ? a : "", 36.0f);
     ui_text("anim-group.lf.lNone", FRT("NO PARTY YET. INVITE A FRIEND FROM THE LIST ON THE RIGHT - A PARTY QUEUES TOGETHER AND PLAYS ON ONE TEAM.", "JESZCZE NIE MASZ GRUPY. ZAPROŚ ZNAJOMEGO Z LISTY PO PRAWEJ - GRUPA SZUKA MECZU RAZEM I GRA W JEDNEJ DRUŻYNIE."));
-    ui_visible("anim-group.lf.lNone", !ln);
+    ui_visible("anim-group.lf.lNone", !fr_left_shown());
+    {
+        int so = fr13_open_row(&g_f13);
+        ui_visible("anim-group.lf.lSet", so);
+        if (so) {
+            fr_place(FR_NL, "anim-group.lf.lSet", FR_RY0 + FR_RDY * (float)fr_party_n() + FR_SET_SEC_DY);
+            nr_section("anim-group.lf.lSet.lSetSec", 0.0f, FR_COLW, 0.0f, FRT("PARTY SETTINGS", "USTAWIENIA GRUPY"), g_f13.me_leader ? "" : FRT("THE LEADER CHANGES THESE", "ZMIENIA JE LIDER"), 36.0f);
+        }
+    }
     fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF];
     int nr = fr_right_rows(rows);
     for (int i = 0; i < FR_NL; i++) {
         int foc = F13.col == 0 && F13.foc[0] == i, hov = F13.hv_col == 0 && F13.hv_row == i;
-        if (i >= ln) { fr_set_row(0, i, NULL, 0, 0); continue; }
+        if (i >= fr_left_shown()) { fr_set_row(0, i, NULL, 0, 0); continue; }
         int pri, sec; fr_row_actions(0, i, rows, nr, &pri, &sec);
         fr_rd_t d;
         memset(&d, 0, sizeof d);
         if (i < g_f13.nm) {
             const fr_m_t *m = &g_f13.m[i];
             fr_status_word(m->status, b, sizeof b);
+            if (m->me && m->leader) { size_t l = strlen(b); snprintf(b + l, sizeof b - l, "%s", FRT("  |  YOU START THE SEARCH FROM FIND MATCH", "  |  SZUKANIE ZACZYNASZ W ZNAJDŹ MECZ")); }
             d.name = m->name; d.st = b; d.ac = fr_label(pri); d.me = m->me;
             d.edge = m->ready || m->leader || m->me;                                  // no edge = not ready
             d.cg = m->leader ? FRT("LEADER", "LIDER") : m->ready ? "" : FRT("NOT READY", "NIEGOTOWY");
             d.ca = m->ready && !m->leader ? FRT("READY", "GOTOWY") : "";
             fr_set_row(0, i, &d, foc, hov);
-        } else if (i == g_f13.nm) {
+        } else if (i == fr_ready_idx()) {
             d.wide = 1;
-            if (g_f13.me_leader) { d.name = FRT("YOU START THE SEARCH", "TY ZACZYNASZ SZUKANIE"); d.st = FRT("FIND MATCH ON THE MP MENU - THE PARTY GOES IN ONCE EVERYONE IS READY", "ZNAJDŹ MECZ W MENU MP - GRUPA IDZIE RAZEM, GDY WSZYSCY SĄ GOTOWI"); }
-            else { d.name = fr_label(A_READY); d.st = FRT("THE LEADER STARTS THE SEARCH AND THE READY PARTY GOES IN TOGETHER", "LIDER ZACZYNA SZUKANIE, A GOTOWA GRUPA IDZIE RAZEM"); d.edge = fr_my_ready(); }
-            g_fr_player = 0; fr_set_row(0, i, &d, g_f13.me_leader ? 0 : foc, g_f13.me_leader ? 0 : hov); g_fr_player = 1;
-        } else if (i == fr_open_idx()) {
-            // (party members invite their own friends - friends of friends - unless the leader turns it off)
+            d.name = fr_label(A_READY); d.st = FRT("THE LEADER STARTS THE SEARCH AND THE READY PARTY GOES IN TOGETHER", "LIDER ZACZYNA SZUKANIE, A GOTOWA GRUPA IDZIE RAZEM"); d.edge = fr_my_ready();
+            g_fr_player = 0; fr_set_row(0, i, &d, foc, hov); g_fr_player = 1;
+        } else if (i == fr_leave_idx()) {
+            d.wide = 1;
+            d.name = fr_label(A_LEAVE); d.st = g_f13.me_leader ? FRT("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") : FRT("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY");
+            g_fr_player = 0; fr_set_row(0, i, &d, foc, hov); g_fr_player = 1;
+        } else {
+            // PARTY SETTINGS: party members invite their own friends (friends of friends) unless the leader turns it off
             d.wide = 1;
             d.name = FRT("MEMBERS CAN INVITE", "CZŁONKOWIE MOGĄ ZAPRASZAĆ");
             d.st = g_f13.me_leader ? (g_f13.popen ? FRT("EVERYONE IN THE PARTY CAN INVITE THEIR OWN FRIENDS", "KAŻDY W GRUPIE MOŻE ZAPRASZAĆ SWOICH ZNAJOMYCH")
                                                   : FRT("ONLY YOU CAN INVITE", "TYLKO TY MOŻESZ ZAPRASZAĆ"))
-                                   : (g_f13.popen ? FRT("YOU CAN INVITE YOUR FRIENDS - THE LEADER CAN TURN THIS OFF", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH - LIDER MOŻE TO WYŁĄCZYĆ")
-                                                  : FRT("THE LEADER TURNED THIS OFF - ONLY THE LEADER INVITES", "LIDER TO WYŁĄCZYŁ - ZAPRASZA TYLKO LIDER"));
+                                   : (g_f13.popen ? FRT("YOU CAN INVITE YOUR FRIENDS", "MOŻESZ ZAPRASZAĆ SWOICH ZNAJOMYCH") : FRT("ONLY THE LEADER INVITES", "ZAPRASZA TYLKO LIDER"));
             d.ac = fr_label(pri);
-            d.edge = g_f13.popen;
+            d.edge = g_f13.popen && g_f13.me_leader;
+            d.flat = !g_f13.me_leader;                                                // (a member's copy is a read-only line, not a button)
             if (g_f13.popen) d.ca = FRT("ON", "WŁ."); else d.cg = FRT("OFF", "WYŁ.");
             g_fr_player = 0; fr_set_row(0, i, &d, g_f13.me_leader ? foc : 0, g_f13.me_leader ? hov : 0); g_fr_player = 1;
-        } else {
-            d.wide = 1;
-            d.name = fr_label(A_LEAVE); d.st = g_f13.me_leader ? FRT("THE PARTY ENDS FOR EVERYONE", "GRUPA KOŃCZY SIĘ DLA WSZYSTKICH") : FRT("YOU STAY A FRIEND OF EVERYONE IN IT", "ZOSTAJESZ ZNAJOMYM WSZYSTKICH Z GRUPY");
-            g_fr_player = 0; fr_set_row(0, i, &d, foc, hov); g_fr_player = 1;
         }
     }
     // ---- right: FRIENDS
@@ -803,7 +824,7 @@ static void fr_fill(void) {
             else if (M13.ed.on) { fx = FM_X + FM_PX; fy = my + FM_FY; fw = FM_PW; fh = FM_FH; fon = 1; }
             else { int s = fi - F13.off[2]; if (s < 0 || s >= FM_NV) fon = 0; else fy = my + FM_TY + FM_TDY * (float)s; }
         } else if (fc) { int s = fi - F13.off[1]; if (s < 0 || s >= FR_RROWS) fon = 0; else fy = FR_RY0 + FR_RDY * (float)s; }
-        else { if (fi < 0 || fi >= FR_NL) fon = 0; else fy = FR_LY[fi]; }
+        else { if (fi < 0 || fi >= FR_NL) fon = 0; else fy = fr_ly(fi); }
         nr_frame_at("anim-group.frFo", fx, fy, fw, fh, fon);
     }
     // ---- status line, key hints, prompts
@@ -853,7 +874,7 @@ static void fr_scan(void) {
         if (M13.with[0] && lx >= FM_PX && lx <= FM_PX + FM_PW && ly >= FM_FY && ly <= FM_FY + FM_FH) M13.hv_fld = 1;
         if (g_f13.has_party) ln = 0;                             // (the PARTY rows are hidden under it)
     }
-    if (cx >= FR_LX && cx <= FR_LX + FR_COLW) for (int i = 0; i < ln && i < FR_NL; i++) if (cy >= FR_LY[i] && cy <= FR_LY[i] + FR_ROWH) F13.hv_col = 0, F13.hv_row = i;
+    if (cx >= FR_LX && cx <= FR_LX + FR_COLW) for (int i = 0; i < ln && i < FR_NL; i++) if (cy >= fr_ly(i) && cy <= fr_ly(i) + FR_ROWH) F13.hv_col = 0, F13.hv_row = i;
     if (cx >= FR_RX && cx <= FR_RX + FR_COLW) for (int i = 0; i < FR_RROWS; i++) if (cy >= FR_RY0 + FR_RDY * (float)i && cy <= FR_RY0 + FR_RDY * (float)i + FR_ROWH) F13.hv_col = 1, F13.hv_row = i;
     if (F13.hv_col == 1) { fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF]; if (F13.off[1] + F13.hv_row >= fr_right_rows(rows)) F13.hv_col = F13.hv_row = -1; }
     int ph = nr_prompt_hover();                                  // the boxed prompts are the action buttons (select only moves, like gear up)
