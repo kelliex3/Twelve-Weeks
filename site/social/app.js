@@ -857,7 +857,7 @@ async function render(fmt) {
     const audio = await mixAudio(snap, p, await buf(st.musicOn ? st.musicId : ''));
     msg.textContent = 'Rendering... keep this tab open and visible.';
     const t1 = performance.now();
-    const blob = await exportVideo(snap, p, audio, (f) => { bar.style.width = (f * 100).toFixed(1) + '%'; }, () => cancel);
+    const blob = await exportVideo(snap, p, audio, (f) => { bar.style.width = (f * 100).toFixed(1) + '%'; }, () => cancel, (m) => { msg.textContent = m; });
     const name = `twelve-weeks-${st.template}-${fmt}-${new Date().toISOString().slice(0, 10)}.mp4`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.textContent = name + ' (' + (blob.size / 1048576).toFixed(1) + ' MB)';

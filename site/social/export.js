@@ -22,12 +22,48 @@ async function pickVideo(W, H, fps, skip = []) {
   throw new Error('This browser cannot encode H.264 video. Use Chrome or Edge on a PC.');
 }
 
-async function pickAudio() {
-  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
-    const cfg = { codec, sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
-    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return [cfg, mux]; } catch (e) { /* next */ }
-  }
-  throw new Error('This browser cannot encode audio. Use Chrome or Edge on a PC.');
+// X / TikTok / Instagram only take AAC sound. null = this browser has no AAC encoder (Firefox, some Chrome installs): the video
+// is then made without sound and ffmpeg (WebAssembly, ~32 MB, downloaded once) adds the sound as AAC.
+async function pickAudio(st) {
+  if (st.noAac) return null; // local tests of the ffmpeg path
+  const cfg = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: 2, bitrate: 192000 };
+  try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* no AAC */ }
+  return null;
+}
+
+// 16-bit PCM WAV of the mixed soundtrack
+function wav(audio) {
+  const n = audio.length, ch = [audio.getChannelData(0), audio.getChannelData(audio.numberOfChannels > 1 ? 1 : 0)];
+  const buf = new ArrayBuffer(44 + n * 4), dv = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); dv.setUint32(4, 36 + n * 4, true); str(8, 'WAVE'); str(12, 'fmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, audio.sampleRate, true);
+  dv.setUint32(28, audio.sampleRate * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, n * 4, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) { const v = Math.max(-1, Math.min(1, ch[c][i])); dv.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+  return new Uint8Array(buf);
+}
+
+// silent MP4 + soundtrack -> MP4 with AAC sound (the video is copied, not re-encoded)
+async function addAacSound(mp4, audio, onStatus) {
+  onStatus('Adding the sound (first time: downloading the converter, ~32 MB)...');
+  const { FFmpeg } = await import('./vendor/ffmpeg/index.js');
+  const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/';
+  const blobURL = async (u, type) => {
+    const res = await fetch(u);
+    if (!res.ok) throw new Error('could not download the sound converter');
+    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }));
+  };
+  const ff = new FFmpeg();
+  try {
+    await ff.load({ coreURL: await blobURL(base + 'ffmpeg-core.js', 'text/javascript'), wasmURL: await blobURL(base + 'ffmpeg-core.wasm', 'application/wasm') });
+    onStatus('Adding the sound...');
+    await ff.writeFile('v.mp4', new Uint8Array(mp4));
+    await ff.writeFile('a.wav', wav(audio));
+    const code = await ff.exec(['-i', 'v.mp4', '-i', 'a.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', 'out.mp4']);
+    if (code !== 0) throw new Error('could not convert the sound');
+    return await ff.readFile('out.mp4');
+  } finally { ff.terminate(); }
 }
 
 function makeVideo(url) {
@@ -45,33 +81,33 @@ const seek = (v, t) => new Promise((res) => {
   v.currentTime = t;
 });
 
-export async function exportVideo(st, plan, audio, onProgress, cancelled) {
+export async function exportVideo(st, plan, audio, onProgress, cancelled, onStatus = () => {}) {
   const skip = [];
   for (;;) {
-    try { return await exportOnce(st, plan, audio, onProgress, cancelled, skip); } catch (e) {
+    try { return await exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus); } catch (e) {
       if (!e.dropped || skip.length >= 2) throw e;
       skip.push(e.dropped); // this encoder lost frames: do it again with the next one
     }
   }
 }
 
-async function exportOnce(st, plan, audio, onProgress, cancelled, skip) {
+async function exportOnce(st, plan, audio, onProgress, cancelled, skip, onStatus) {
   const [W, H] = SIZES[st.format];
   const fps = st.fps;
-  const [vcfg, acfg] = [await pickVideo(W, H, fps, skip), await pickAudio()];
+  const [vcfg, acfg] = [await pickVideo(W, H, fps, skip), await pickAudio(st)];
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
     video: { codec: 'avc', width: W, height: H, frameRate: fps },
-    audio: { codec: acfg[1], sampleRate: SR, numberOfChannels: 2 },
+    ...(acfg ? { audio: { codec: 'aac', sampleRate: SR, numberOfChannels: 2 } } : {}),
     fastStart: 'in-memory',
     firstTimestampBehavior: 'offset',
   });
   let fail = null, outN = 0;
   const venc = new VideoEncoder({ output: (c, m) => { outN++; muxer.addVideoChunk(c, m); }, error: (e) => { fail = e; } });
   venc.configure(vcfg);
-  const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { fail = e; } });
-  aenc.configure(acfg[0]);
+  const aenc = acfg && new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { fail = e; } });
+  if (aenc) aenc.configure(acfg);
 
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -149,12 +185,12 @@ async function exportOnce(st, plan, audio, onProgress, cancelled, skip) {
     }
   }
   await venc.flush();
-  if (outN < N * 0.98) { venc.close(); aenc.close(); for (const v of vids.values()) { v.removeAttribute('src'); v.load(); } }
+  if (outN < N * 0.98) { venc.close(); if (aenc) aenc.close(); for (const v of vids.values()) { v.removeAttribute('src'); v.load(); } }
   if (outN < N * 0.98) throw Object.assign(new Error(`video encoder lost frames (${outN} of ${N})`), { dropped: vcfg.hardwareAcceleration });
 
   // soundtrack: the mixed buffer, in 20 ms pieces
   const total = audio.length, block = 960;
-  for (let i = 0; i < total; i += block) {
+  for (let i = 0; aenc && i < total; i += block) {
     const n = Math.min(block, total - i);
     const data = new Float32Array(n * 2);
     data.set(audio.getChannelData(0).subarray(i, i + n), 0);
@@ -164,11 +200,12 @@ async function exportOnce(st, plan, audio, onProgress, cancelled, skip) {
     ad.close();
     if (aenc.encodeQueueSize > 50) await new Promise((r) => setTimeout(r, 1));
   }
-  await aenc.flush();
+  if (aenc) await aenc.flush();
   if (fail) throw fail;
   muxer.finalize();
   for (const v of vids.values()) { v.removeAttribute('src'); v.load(); }
-  venc.close(); aenc.close();
+  venc.close(); if (aenc) aenc.close();
+  const out = aenc ? target.buffer : await addAacSound(target.buffer, audio, onStatus);
   onProgress(1);
-  return new Blob([target.buffer], { type: 'video/mp4' });
+  return new Blob([out], { type: 'video/mp4' });
 }
