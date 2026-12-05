@@ -436,6 +436,28 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
         CLAN_LINK_EXCUSES.lock().remove(&f);
         CLAN_DONE.lock().remove(&f);
     }
+    {
+        // Members can invite their own friends while the party is open (the default); the leader can close it (S_POPEN).
+        let (l, m, x, y) = (tok("pinv-l"), tok("pinv-m"), tok("pinv-x"), tok("pinv-y"));
+        for t in [&l, &m, &x, &y] {
+            PARTIES.leave(t);
+        }
+        PARTIES.invite_token(&l, &m);
+        let _ = PARTIES.accept_token(&m, &l);
+        check!(PARTIES.is_open(&m), "party: a new party lets members invite");
+        check!(PARTIES.invite_token(&m, &x).is_none() && PARTIES.accept_token(&x, &m).is_ok() && PARTIES.pid(&x) == PARTIES.pid(&l),
+               "party: a member's friend joins the leader's party");
+        check!(PARTIES.set_open(&m, false) == Some("notleader") && PARTIES.is_open(&m), "party: only the leader closes member invites");
+        check!(PARTIES.set_open(&l, false).is_none() && !PARTIES.is_open(&x), "party: the leader closes member invites");
+        check!(PARTIES.invite_token(&m, &y) == Some("notleader") && PARTIES.invite_token(&l, &y).is_none(), "party: closed = only the leader invites");
+        let _ = PARTIES.set_open(&l, true);
+        PARTIES.invite_token(&m, &y);
+        let _ = PARTIES.set_open(&l, false);
+        check!(PARTIES.accept_token(&y, &m) == Err("expired"), "party: a member's invite dies when the leader closes the party");
+        for t in [&l, &m, &x, &y] {
+            PARTIES.leave(t);
+        }
+    }
     DED.stop_links();
     WORLD_ON.store(false, std::sync::atomic::Ordering::Relaxed);
     let _ = writeln!(out, "{} checks, {} FAIL(s)", n, fails);
