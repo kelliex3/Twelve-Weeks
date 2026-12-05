@@ -411,6 +411,31 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
         *MM.lock.lock() = MMState::new();
         let _ = crate::log::take_captured();
     }
+    {
+        // A dropped link, as seen live: the game sends its leave (0x02, logged as a deliberate leave first), then its report with flag 4
+        // (own link lost) and earned parts. The day must not be booked: no day, nothing drawn, no penalty (CLAN_DROP_NODAY).
+        let f = tok("dropday");
+        let mid = "dd01";
+        let key = (f.clone(), mid.to_string());
+        CLAN_EXCUSED.lock().remove(&key);
+        CLAN_EXCUSE_WHY.lock().remove(&key);
+        CLAN_LINK_EXCUSES.lock().remove(&f);
+        let _ = crate::log::take_captured();
+        CLAN_PENDING.lock().insert(f.clone(), (mid.to_string(), 132, 4, indexmap::IndexMap::new()));
+        let r = clan_finalize(&f);
+        let lg = crate::log::take_captured().join("\n");
+        check!(
+            r.is_ok() && lg.contains("excused (its own link was lost (report flag 4)) - dropped connection: no day") && !lg.contains("parts count, deficit forgiven"),
+            "clan: a dropped link after a leave op books no day"
+        );
+        if !lg.contains("dropped connection: no day") {
+            let _ = writeln!(out, "     log {}", lg.replace('\n', " | "));
+        }
+        CLAN_EXCUSED.lock().remove(&key);
+        CLAN_EXCUSE_WHY.lock().remove(&key);
+        CLAN_LINK_EXCUSES.lock().remove(&f);
+        CLAN_DONE.lock().remove(&f);
+    }
     DED.stop_links();
     WORLD_ON.store(false, std::sync::atomic::Ordering::Relaxed);
     let _ = writeln!(out, "{} checks, {} FAIL(s)", n, fails);
