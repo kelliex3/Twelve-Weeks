@@ -255,6 +255,9 @@ pub struct Dedicated {
     pub sid_of: fn(&[String]) -> u32,
     /// set by the daemon: the token whose REGION PREFERENCE counts for this player (the party leader; itself when not in a party)
     lead_of: Mutex<Option<Arc<dyn Fn(&str) -> String + Send + Sync>>>,
+    /// the party REGION setting of a token (0 ANY, 1 NA, 2 EU, 3 APAC; None = the leader's own pick) and "does any party set one"
+    #[allow(clippy::type_complexity)]
+    party_pref: Mutex<Option<(Arc<dyn Fn(&str) -> Option<u8> + Send + Sync>, Arc<dyn Fn() -> bool + Send + Sync>)>>,
     /// token -> region preference byte (1 NA / 2 EU) from its last op 0xC4; kept with T2R_DEDICATED=0 too
     pub prefs: Mutex<HashMap<String, u8>>,
     st: Mutex<St>,
@@ -281,6 +284,7 @@ impl Dedicated {
             sid_of,
             prefs: Mutex::new(HashMap::new()),
             lead_of: Mutex::new(None),
+            party_pref: Mutex::new(None),
             st: Mutex::new(St::default()),
             on_result: Mutex::new(None),
             on_closed: Mutex::new(None),
@@ -294,6 +298,10 @@ impl Dedicated {
     }
 
     /// the party leader's preference counts for every member (11-29): `f` maps a token to its party leader (itself outside a party)
+    pub fn set_party_pref(&self, f: Arc<dyn Fn(&str) -> Option<u8> + Send + Sync>, any: Arc<dyn Fn() -> bool + Send + Sync>) {
+        *self.party_pref.lock() = Some((f, any));
+    }
+
     pub fn set_lead_of(&self, f: Arc<dyn Fn(&str) -> String + Send + Sync>) {
         *self.lead_of.lock() = Some(f);
     }
@@ -385,6 +393,11 @@ impl Dedicated {
         if !*REGION_LOCK_ON {
             return None;
         }
+        // the party's REGION setting (PARTY SETTINGS) beats every member's own pick; "the leader's pick" falls through to the leader below
+        let pp = self.party_pref.lock().clone();
+        if let Some(code) = pp.and_then(|(f, _)| f(token)) {
+            return Self::area_of_code(code);
+        }
         let f = self.lead_of.lock().clone();
         let who = f.map(|f| f(token)).unwrap_or_else(|| token.to_string());
         match self.prefs.lock().get(&who).copied().unwrap_or(0) {
@@ -395,9 +408,26 @@ impl Dedicated {
         }
     }
 
-    /// `DED.prefs` truthiness
+    fn area_of_code(code: u8) -> Option<&'static str> {
+        match code {
+            1 => Some("NA"),
+            2 => Some("EU"),
+            3 => Some("APAC"),
+            _ => None,
+        }
+    }
+
+    /// The player's own pick (OPTIONS > MULTIPLAYER), parties left out (the friends page shows it as the party's AUTO region).
+    pub fn own_pref(&self, token: &str) -> Option<&'static str> {
+        if !*REGION_LOCK_ON {
+            return None;
+        }
+        Self::area_of_code(self.prefs.lock().get(token).copied().unwrap_or(0))
+    }
+
+    /// `DED.prefs` truthiness (or a party that sets a region)
     pub fn has_prefs(&self) -> bool {
-        !self.prefs.lock().is_empty()
+        !self.prefs.lock().is_empty() || self.party_pref.lock().clone().is_some_and(|(_, any)| any())
     }
 
     // py: dedicated.py:236 region_ok: may a match server of `region` host these players: every locked player needs a region of its area

@@ -810,6 +810,43 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
             PARTIES.leave(t);
         }
     }
+    {
+        // PARTY SETTINGS: join mode (ask to join by default, open, invite only), the party REGION lock, auto-ready.
+        let (l, m, a, b, c) = (tok("pset-l"), tok("pset-m"), tok("pset-a"), tok("pset-b"), tok("pset-c"));
+        for t in [&l, &m, &a, &b, &c] {
+            PARTIES.leave(t);
+        }
+        PARTIES.invite_token(&l, &m);
+        let _ = PARTIES.accept_token(&m, &l);
+        check!(PARTIES.settings(&m) == crate::social::PSet::default() && PARTIES.settings(&m).join == 1, "pset: a new party asks to join, region from the leader, no auto-ready");
+        check!(PARTIES.ask(&a, &m) == Ok(false) && PARTIES.pid(&a).is_none(), "pset: asking to join waits for an answer");
+        check!(PARTIES.asks_for(&l).iter().any(|x| x.0 == a) && PARTIES.asked_pids(&a).contains(&PARTIES.pid(&l).unwrap_or_default()), "pset: the leader sees the request");
+        check!(PARTIES.answer(&l, &a, true).is_none() && PARTIES.pid(&a) == PARTIES.pid(&l) && PARTIES.asks_for(&l).is_empty(), "pset: a yes lets the friend in");
+        let _ = PARTIES.ask(&b, &m);
+        check!(PARTIES.answer(&l, &b, false).is_none() && PARTIES.pid(&b).is_none() && PARTIES.answer(&l, &b, true) == Some("expired"), "pset: a no drops the request");
+        check!(PARTIES.set_opt(&m, "join", "0") == Some("notleader") && PARTIES.set_opt(&l, "join", "9") == Some("badarg"), "pset: only the leader, only known values");
+        check!(PARTIES.set_opt(&l, "join", "0").is_none() && PARTIES.ask(&b, &m) == Ok(true) && PARTIES.pid(&b) == PARTIES.pid(&l), "pset: an open party takes a friend at once");
+        let _ = PARTIES.set_opt(&l, "join", "2");
+        check!(PARTIES.ask(&c, &m) == Err("closed"), "pset: invite only refuses a request");
+        check!(PARTIES.ask(&c, &l) == Err("closed") && PARTIES.ask(&c, &a) == Err("closed"), "pset: invite only through any member");
+        let _ = PARTIES.set_opt(&l, "join", "1");
+        check!(PARTIES.ask(&c, &m) == Err("full"), "pset: a full party refuses a request");
+        check!(PARTIES.region_code(&m).is_none() && PARTIES.set_opt(&l, "region", "EU").is_none() && PARTIES.region_code(&b) == Some(2) && DED.pref_of(&b) == Some("EU"),
+               "pset: the party region locks every member");
+        check!(PARTIES.set_opt(&l, "region", "ANY").is_none() && DED.pref_of(&m).is_none() && PARTIES.set_opt(&l, "region", "XX") == Some("badarg"), "pset: region ANY unlocks");
+        let _ = PARTIES.set_opt(&l, "region", "");
+        let _ = PARTIES.set_ready(&m, false);
+        check!(PARTIES.auto_ready(&l).is_empty() && !PARTIES.is_ready(&m), "pset: no auto-ready by default");
+        let _ = PARTIES.set_opt(&l, "auto", "1");
+        check!(PARTIES.auto_ready(&m).is_empty() && PARTIES.auto_ready(&l).contains(&m) && PARTIES.is_ready(&m), "pset: auto-ready readies members on the leader's search");
+        let ex = PARTIES.export();
+        check!(ex["pset"][PARTIES.pid(&l).unwrap_or_default()]["auto"] == serde_json::json!(true), "pset: settings are saved with the parties");
+        PARTIES.leave(&l);
+        check!(PARTIES.pid(&m).is_none() && !PARTIES.any_region(), "pset: a disbanded party forgets its settings");
+        for t in [&l, &m, &a, &b, &c] {
+            PARTIES.leave(t);
+        }
+    }
     DED.stop_links();
     WORLD_ON.store(false, std::sync::atomic::Ordering::Relaxed);
     let _ = writeln!(out, "{} checks, {} FAIL(s)", n, fails);
