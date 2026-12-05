@@ -54,7 +54,7 @@ static int gm_model_loaded(int g, int m) { uint64_t s = gm_sid(g, m); return !s 
 static int gm_pick(int slot, int g) {
     if (g < 0 || gm_off()) return 0;
     int m;
-    if (slot < 0) { cz_load(); m = g_cz.gun[g]; }
+    if (slot < 0) { cz_load(); m = g_cz.gun[g]; if (m && cz_locked(0, 0, CZ_NCAT + g, m)) m = 0; }     // (a locked model: STANDARD)
     else {
         char nm[0x19];
         if (slot >= T2R_MAX_PEERS || !g_gm_rx[slot].ok) return 0;
@@ -181,8 +181,9 @@ static void gm_changed(void) { g_gm_tx++; }
 static void gm_net_send(uint8_t to) {
     if (!g_send_tramp || gm_off()) return;
     cz_load();
-    uint8_t b[GM_MSG_LEN];
-    g_send_tramp(MSG_GUN_MODELS, b, (uint64_t)gm_msg(g_cz.gun, g_gm_tx, b), to);
+    uint8_t b[GM_MSG_LEN], pk[GM_NGUN_C];
+    for (int g = 0; g < GM_NGUN_C; g++) pk[g] = g_cz.gun[g] && cz_locked(0, 0, CZ_NCAT + g, g_cz.gun[g]) ? 0 : g_cz.gun[g];   // (others see STANDARD for a locked pick)
+    g_send_tramp(MSG_GUN_MODELS, b, (uint64_t)gm_msg(pk, g_gm_tx, b), to);
 }
 static void gm_net_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
     if (slot >= T2R_MAX_PEERS || !buf) return;

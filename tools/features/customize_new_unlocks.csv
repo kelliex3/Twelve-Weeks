@@ -49,3 +49,20 @@ scar,gloves,TAN LEATHER GLOVES,both,retaliations,5,DOWN THE ENEMY WHO DOWNED YOU
 scar,armor,SERAPHITE ARMOR,both,team-revenge,4,AVENGE 4 DOWNED TEAMMATES,SETTLE THE SCORE,,"female had interrogations-denied 3, now the male's"
 scar,backpack,BUCK HEAD PACK,both,downs-hunting-rifle,55,DOWN 55 ENEMIES WITH THE HUNTING RIFLE,ONE BREATH,,
 scar,backpack,WORN BUCK HEAD PACK,both,exec-bow,40,EXECUTE 40 ENEMIES WITH THE BOW,THE OLD WAYS,,
+any,gun,9MM PISTOL - BERETTA,both,downs-9mm,60,DOWN 60 ENEMIES WITH THE 9MM PISTOL,SIDEARM,,gun pistol-beretta beretta
+any,gun,9MM PISTOL - CZ75,both,exec-9mm,35,EXECUTE 35 ENEMIES WITH THE 9MM PISTOL,STANDARD ISSUE,,gun pistol-beretta cz75
+any,gun,REVOLVER - SHORT BARREL,both,downs-revolver,45,DOWN 45 ENEMIES WITH THE REVOLVER,SIX CHAMBERS,,gun pistol-revolver-taurus short
+any,gun,REVOLVER - SERAPHITE,both,exec-revolver,30,EXECUTE 30 ENEMIES WITH THE REVOLVER,HIGH NOON,,gun pistol-revolver-taurus scar
+any,gun,ENFORCER - 1911 SILVER,both,exec-enforcer,20,EXECUTE 20 ENEMIES WITH THE ENFORCER,ENFORCER,,gun pistol-cz75-enforcer 1911-silver; no downs counter for the Enforcer
+any,gun,ENFORCER - 1911 DARK,both,exec-enforcer,45,EXECUTE 45 ENEMIES WITH THE ENFORCER,ENFORCER,,gun pistol-cz75-enforcer 1911-dark; no downs counter for the Enforcer
+any,gun,SEMI-AUTO RIFLE - MODEL 81,both,downs-semi-auto-jacket,30,DOWN 30 ENEMIES WITH THE SEMI-AUTO RIFLE WEARING THE SHEARLING JACKET,BORROWED JACKET,,gun rifle-m14-semi model-81; Dina's rifle (Remington Model 81): only downs while wearing her jacket (WLF female SHEARLING JACKET) count
+any,gun,SEMI-AUTO RIFLE - MINI-14,both,exec-semi-auto,30,EXECUTE 30 ENEMIES WITH THE SEMI-AUTO RIFLE,MEASURED,,gun rifle-m14-semi mini-14
+any,gun,SEMI-AUTO RIFLE - MARKSMAN,both,downs-semi-auto,120,DOWN 120 ENEMIES WITH THE SEMI-AUTO RIFLE,MARKSMAN,,gun rifle-m14-semi marksman
+any,gun,FRONTIER RIFLE - LONG BARREL,both,exec-frontier-rifle,30,EXECUTE 30 ENEMIES WITH THE FRONTIER RIFLE,FRONTIER JUSTICE,,gun rifle-frontier long; no downs counter for the Frontier
+any,gun,VINTAGE RIFLE - M24,both,downs-vintage-rifle,60,DOWN 60 ENEMIES WITH THE VINTAGE RIFLE,BOLT ACTION,,gun rifle-vintage m24; NEW COUNTER: this gun has no counter yet
+any,gun,TACTICAL SHOTGUN - FULL STOCK,both,exec-tactical-shotgun,30,EXECUTE 30 ENEMIES WITH THE TACTICAL SHOTGUN,BREACHER,,gun shotgun-tactical old; no downs counter for the Tactical Shotgun
+any,gun,PUMP SHOTGUN - SAWED-OFF,both,downs-pump-shotgun,45,DOWN 45 ENEMIES WITH THE PUMP SHOTGUN,PUMP ACTION,,gun shotgun-remington-pump sawed-off; NEW COUNTER: this gun has no counter yet
+any,gun,PUMP SHOTGUN - FULL STOCK,both,exec-pump-shotgun,25,EXECUTE 25 ENEMIES WITH THE PUMP SHOTGUN,CLOSE QUARTERS,,gun shotgun-remington-pump stock; NEW COUNTER: this gun has no counter yet
+any,gun,DOUBLE BARREL - SERAPHITE,both,downs-double-barrel,45,DOWN 45 ENEMIES WITH THE DOUBLE BARREL,BOTH BARRELS,,gun shotgun-baserri-over-under scar; NEW COUNTER: this gun has no counter yet
+any,gun,DOUBLE BARREL - OVER-UNDER,both,exec-double-barrel,25,EXECUTE 25 ENEMIES WITH THE DOUBLE BARREL,STACKED,,gun shotgun-baserri-over-under over-under; NEW COUNTER: this gun has no counter yet
+any,gun,BOW - SERAPHITE,both,downs-bow,100,DOWN 100 ENEMIES WITH THE BOW,SILENT STRING,,gun bow-ellie lev

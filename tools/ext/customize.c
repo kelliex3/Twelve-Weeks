@@ -201,7 +201,8 @@ static int cz_tier_hidden(const cz_item_t *it) {
     if (show < 0) show = GetFileAttributesA("t2r-cz-show-tier.txt") != INVALID_FILE_ATTRIBUTES;
     return it->tier > 1 && !show;
 }
-// the rows of the page's categories: the outfit lists (customize_items.h), a gun's models as items of the same kind (free: no challenge)
+// the rows of the page's categories: the outfit lists (customize_items.h), a gun's models as items of the same kind (with the
+// challenge of their customize_new_unlocks.csv row, CZ_GUN_UNLOCK; a model without a row is free)
 static int gm_model_loaded(int g, int m);        // gun_models.c
 static const cz_item_t *cz_pitem(int fac, int sex, int cat, int k) {
     static cz_item_t it[GM_NGUN_C][GM_NMODEL];
@@ -212,6 +213,10 @@ static const cz_item_t *cz_pitem(int fac, int sex, int cat, int k) {
     if (!it[g][k].label) {                       // (the card: a 3D render of the model, tools/models/gun_cards.py)
         snprintf(pic[g][k], sizeof pic[g][k], "czw-%s-%s", GM_GUN[g].weapon, GM_GUN[g].m[k].key);
         it[g][k].tier = 1; it[g][k].pic = pic[g][k]; it[g][k].label = GM_GUN[g].m[k].label;
+        for (int u = 0; u < CZ_NGUNU && k > 0; u++)
+            if (!strcmp(CZ_GUN_UNLOCK[u].weapon, GM_GUN[g].weapon) && !strcmp(CZ_GUN_UNLOCK[u].key, GM_GUN[g].m[k].key)) {
+                it[g][k].uk = CZ_GUN_UNLOCK[u].uk; it[g][k].un = CZ_GUN_UNLOCK[u].un;
+            }
     }
     return &it[g][k];
 }
@@ -1022,6 +1027,14 @@ static void cz_close(const char *how) {
     if (strcmp(how, "menu-back") && top_page() == cz_page_id()) { pop_page(); CZ.closing = 1; CZ.back_f = 0; }
 }
 #include "customize_compose.c"       // the outfit worn in a match (t2r-cz-* records, spawn hooks, MSG_CUSTOM_LOOK)
+// our own body (this life's composed outfit) wears the TORSO item with this list label (t2r-ext.c mis_down_book: counter 39, the Semi-Auto
+// downs in the SHEARLING JACKET). 0 when the CUSTOMIZE outfit is not on our body (pool look, looks off).
+static int cz_own_torso_is(const char *label) {
+    const cz_body_t *B = &g_czb[T2R_US];
+    if (!B->on || B->fac < 0 || B->fac >= CZ_NFAC || B->sex < 0 || B->sex >= CZ_NSEX) return 0;
+    const cz_item_t *it = cz_item(B->fac, B->sex, CZ_TORSO, B->it_torso);
+    return it && !strcmp(it->label, label);
+}
 #include "gun_models.c"              // the picked gun models in a match (MSG_GUN_MODELS, the weapon set-up hook)
 #include "customize_challenges.c"   // CUSTOMIZE | CHALLENGES + the first-visit tip (uses CZ / g_cz / cz_* above)
 #include "customize_stage.c"         // the stage: fade, two live models, the exchange, rotate (re/customize-1117.md "The stage")

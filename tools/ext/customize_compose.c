@@ -28,6 +28,7 @@ typedef struct { uint64_t *arr; uint32_t n; uint64_t m[CZ_SUP_MAX]; uint64_t *pa
 static cz_snap_t g_czs[CZ_NFAC][CZ_NSEX][CZB_N];
 typedef struct {
     int on, fac, sex, row_torso, row_lower, row_bag;
+    int it_torso;       // the TORSO list index this body wears (customize.c cz_own_torso_is: worn-item challenges)
     uint64_t sid;
     int npair;
     armor_body_t pair[ARMOR_RIG_BODY_N];
@@ -328,7 +329,7 @@ static int cz_compose(int body, int fac, int sex, const uint8_t *it, char out[0x
         if (keep[i] && !sup[i].hidden && (cz_in(mk ? mk->parts : NULL, sup[i].name) || strstr(sup[i].name, "-burlap-") || strstr(sup[i].name, "-masknet-")))
             snprintf(B->hair[B->nhair++], sizeof B->hair[0], "%s", sup[i].name);
     if (B->head_fit[0]) CZ_LOG("customize look: %s - under the helmet the stock head %s replaces the hat-fitted %s", name, B->head_stock, B->head_fit);
-    B->on = 1; B->fac = fac; B->sex = sex; B->row_torso = rt; B->row_lower = rl; B->row_bag = rb;
+    B->on = 1; B->fac = fac; B->sex = sex; B->row_torso = rt; B->row_lower = rl; B->row_bag = rb; B->it_torso = it[CZ_TORSO];
     B->sid = fnv64(name);
     snprintf(B->name, sizeof B->name, "%s", name);
     memcpy(out, name, strlen(name) + 1);

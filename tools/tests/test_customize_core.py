@@ -233,6 +233,7 @@ def core_checks():
     want_kinds = set(CI.U_KINDS) - (set() if CI.KELLIE else {"kellie"})        # (the KELLIE rows exist only with their list file + paks)
     check(seen == want_kinds, f"every challenge kind is on some item ({sorted(want_kinds - seen)} missing)")
     used = {it["unlock"][0] for cats in T.values() for its in cats.values() for it in its if it.get("unlock")}
+    used |= {ch for ch, _n in CI.NEW_GUN_UNLOCKS.values()}                       # (the gun model locks, customize.c cz_pitem)
     check(used == set(CI.U_CHAL), f"every feat is on some item ({sorted(set(CI.U_CHAL) - used)} unused)")
     maps = {it["unlock"][2] for cats in T.values() for its in cats.values() for it in its if it.get("unlock") and it["unlock"][0] == "mapwins"}
     # (a win on one map sits only on the top items now - it takes about 18 matches for that map to come up and be won)

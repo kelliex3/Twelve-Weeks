@@ -100,7 +100,8 @@ check(cw is not None and tuple(float(x) for x in cw.groups()) == (CW._cw(" "), C
 check("lim = w * 0.96f" in cz and "1.06f" in cz, "cz_req_lines uses the same slack (4 %) and tracking (+6 %)")
 
 # ---- the old hint line, the tip
-check(re.search(r'ui_text\("anim-group\.pHint", msg \? CZ\.msg : ""\)', cz) is not None, "pHint shows only refusals / notes now")
+check(re.search(r'ui_text\("anim-group\.pHint", msg \? CZ\.msg : (""|g_pad_mode && !wp \? loc_tr\("RIGHT STICK  TURN"\) : "")\)', cz) is not None,
+      "pHint shows only refusals / notes now (and the pad's turn hint)")
 check("cz_lock_text(fac, sex, cat, foc, b" not in cz, "the one-line requirement is no longer written to pHint")
 check('"pHint", "req",' in czc, "the CHALLENGES tip hides the card")
 check("!g_czc_tip" in cz, "cz_fill keeps the card hidden while the tip is up")

@@ -35961,6 +35961,7 @@ static int mis_exec_id(void) {
 // Melee = any melee weapon or fists. Long range: the 2013 data holds no distance (no award / stat in the decode carries one), so the threshold is ours:
 // a gun / bow down from MIS_LONG_RANGE_M metres or more (3-D distance between our locator and the victim's puppet), never a melee / bomb / molotov down.
 #define MIS_LONG_RANGE_M 30.0f
+static int cz_own_torso_is(const char *label);       // customize.c: our body wears that TORSO item
 static void mis_down_book(uint64_t w, uint32_t victim) {
     static const char *const FISTS[] = {"abby-unarmed", "ellie-unarmed", "unarmed", "fists", "fist"};
     static const struct { const char *id; int mis; } G[] = {{"pistol-beretta", 14}, {"pistol-revolver-taurus", 15}, {"shotgun-shorty", 16},
@@ -35980,6 +35981,9 @@ static void mis_down_book(uint64_t w, uint32_t victim) {
         }
     }
     if (mis) { g_mis_cnt[mis]++; xlog("mission: down of slot %u with weapon %llx counted for mission id %d (now %d this match)", victim, (unsigned long long)w, mis, g_mis_cnt[mis]); }
+    if (mis == 18 && cz_own_torso_is("SHEARLING JACKET")) {      // Dina's rifle (MODEL 81) challenge - Semi-Auto downs in her jacket (customize_items.py id 39)
+        g_mis_cnt[39]++; xlog("mission: Semi-Auto down in the SHEARLING JACKET counted for id 39 (now %d this match)", g_mis_cnt[39]);
+    }
     if (gun) {
         float mb[16], vp[3];
         const float *me = player_locator(mb);

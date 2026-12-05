@@ -1520,6 +1520,7 @@ U_LABELS = {1: "downs", 2: "executions", 3: "revives", 4: "headshots", 5: "marks
             14: "downs-9mm", 15: "downs-revolver", 16: "downs-shorty", 17: "downs-hunting-rifle", 18: "downs-semi-auto", 19: "downs-burst-rifle",
             20: "downs-bow",
             34: "downs-vintage-rifle", 35: "downs-pump-shotgun", 36: "downs-double-barrel", 37: "exec-pump-shotgun", 38: "exec-double-barrel",
+            39: "downs-semi-auto-jacket",
             40: "exec-variable-rifle", 41: "exec-hunting-rifle", 42: "exec-bow", 43: "exec-full-auto", 44: "exec-semi-auto", 45: "exec-tactical-shotgun",
             46: "exec-frontier-rifle", 47: "exec-burst-rifle", 48: "exec-9mm", 49: "exec-revolver", 50: "exec-burst-pistol", 51: "exec-enforcer",
             52: "exec-shorty",
@@ -1588,6 +1589,9 @@ U_CHAL = {
     "downs-double-barrel": ("count", 36, "BOTH BARRELS", "DOWN %d ENEMIES WITH THE DOUBLE BARREL", _W, 1),
     "exec-pump-shotgun": ("count", 37, "CLOSE QUARTERS", "EXECUTE %d ENEMIES WITH THE PUMP SHOTGUN", _X, 1),
     "exec-double-barrel": ("count", 38, "STACKED", "EXECUTE %d ENEMIES WITH THE DOUBLE BARREL", _X, 1),
+    # Dina's rifle (MODEL 81): Semi-Auto Rifle downs while our
+    # body wears the SHEARLING JACKET (WLF female). t2r-ext.c mis_down_book counts it (customize.c cz_own_torso_is). No daily mission.
+    "downs-semi-auto-jacket": ("count", 39, "BORROWED JACKET", "DOWN %d ENEMIES WITH THE SEMI-AUTO RIFLE WEARING THE SHEARLING JACKET", _W, 1),
     "assists": ("count", 54, "GOT YOUR BACK", "EARN %d ASSISTS", (10, 25, 50, 100, 150, 200, 300, 400, 500, 750), 1),
     "team-revenge": ("count", 55, "SETTLE THE SCORE", "AVENGE %d DOWNED TEAMMATES", _A, 1),
     "streaks-stopped": ("count", 56, "NOT TODAY", "END %d ENEMY KILL STREAKS", (1, 2, 3, 5, 8, 10, 15, 20, 25, 30), 2),
@@ -1803,6 +1807,9 @@ U_ADDED = {"WAXED RAINCOAT": ("downs-bow", 5), "NOMAD PONCHO": ("weeks", 8), "BU
 NEW_UNLOCKS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "customize_new_unlocks.csv")
 
 
+NEW_GUN_UNLOCKS = {}      # (weapon id, model key) -> (challenge, count): the gun model locks (customize_new_unlocks.csv, category gun)
+
+
 def _new_unlocks():
     import csv
     if not os.path.exists(NEW_UNLOCKS_CSV):
@@ -1812,10 +1819,14 @@ def _new_unlocks():
         for r in csv.DictReader(f):
             if not (r.get("item") or "").strip():
                 continue
-            # category "gun" = a gun model of the CUSTOMIZE weapons page (gun_models.h; note = "gun <weapon id> <model key>"). No lock is
-            # coded for gun models yet: checked, then skipped here, so they never reach the clothes rows.
+            # category "gun" = a gun model of the CUSTOMIZE weapons page (gun_models.h; note = "gun <weapon id> <model key>"): its lock
+            # goes to NEW_GUN_UNLOCKS (header CZ_GUN_UNLOCK), never to the clothes rows.
             if r["category"].strip().lower() == "gun":
                 assert r["challenge"].strip() in U_CHAL and int(r["count"]) >= 1, f"{NEW_UNLOCKS_CSV}: gun row {r['item']}"
+                w = (r.get("note") or "").split(";")[0].split()
+                assert len(w) == 3 and w[0] == "gun", f"{NEW_UNLOCKS_CSV}: gun row {r['item']}: note must start with 'gun <weapon id> <model key>'"
+                assert (w[1], w[2]) not in NEW_GUN_UNLOCKS, f"{NEW_UNLOCKS_CSV}: gun {w[1]} {w[2]} listed twice"
+                NEW_GUN_UNLOCKS[(w[1], w[2])] = (r["challenge"].strip(), int(r["count"]))
                 continue
             k = (r["faction"].strip().lower(), r["category"].strip().lower(), r["item"].strip().upper())
             ch, n = r["challenge"].strip(), int(r["count"])
@@ -1991,6 +2002,11 @@ def header():
     for ch, (kind, arg, title, line, _lv, _lo) in U_CHAL.items():
         L.append("    {CZK_%s, %d, %s, %s, %s}," % (kind.upper(), arg, cstr(ch), cstr(title), cstr(line.replace("%d", "%u"))))
     L.append("};")
+    L.append("// gun model locks (customize_new_unlocks.csv category gun): weapon id + model key of gun_models.h, uk = CZ_CHAL index, un = the number")
+    L.append("typedef struct { const char *weapon, *key; unsigned char uk; unsigned short un; } cz_gun_unlock_t;")
+    L.append("#define CZ_NGUNU %d" % len(NEW_GUN_UNLOCKS))
+    L.append("static const cz_gun_unlock_t CZ_GUN_UNLOCK[CZ_NGUNU + 1] = {%s{NULL, NULL, 0, 0}};" % "".join(
+        "{%s, %s, %d, %d}, " % (cstr(w), cstr(k), list(U_CHAL).index(ch) + 1, n) for (w, k), (ch, n) in NEW_GUN_UNLOCKS.items()))
     L.append("#define CZ_NUMAP %d" % len(U_MAPS))
     L.append("static const char *const CZ_UMAP_KEY[CZ_NUMAP] = {%s};" % ", ".join(cstr(k) for k, _ in U_MAPS))
     L.append("static const char *const CZ_UMAP_NAME[CZ_NUMAP] = {%s};" % ", ".join(cstr(n) for _, n in U_MAPS))

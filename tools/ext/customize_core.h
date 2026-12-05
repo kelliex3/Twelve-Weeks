@@ -88,16 +88,31 @@ CZ_API int cz_item_fac(const cz_item_t *it) {
             }
     return 0;
 }
-CZ_API uint32_t cz_progress(const cz_profile_t *p, const cz_item_t *it) {
-    if (!it || !it->uk || it->uk >= CZ_NCHAL) return 0;
-    const cz_chal_t *c = &CZ_CHAL[it->uk];
-    const cz_fstat_t *q = &p->fs[cz_item_fac(it)];
+static uint32_t cz_fprogress(const cz_fstat_t *q, const cz_chal_t *c, const cz_item_t *it) {
     switch (c->kind) {
     case CZK_MAPWINS: return it->um < CZ_NUMAP ? q->mw[it->um] : 0;
     case CZK_COUNT: return c->arg < CZ_NLBL ? q->cnt[c->arg] : 0;
     case CZK_BEST: return c->arg < CZ_NLBL ? q->best[c->arg] : 0;
     default: return cz_scalar(c->kind) ? q->st[c->kind] : 0;
     }
+}
+CZ_API int cz_in_lists(const cz_item_t *it) {
+    for (int f = 0; f < CZ_NFAC; f++)
+        for (int s = 0; s < CZ_NSEX; s++)
+            for (int c = 0; c < CZ_NCAT; c++) {
+                const cz_list_t *L = &CZ_LISTS[f][s][c];
+                if (it >= L->items && it < L->items + L->n) return 1;
+            }
+    return 0;
+}
+CZ_API uint32_t cz_progress(const cz_profile_t *p, const cz_item_t *it) {
+    if (!it || !it->uk || it->uk >= CZ_NCHAL) return 0;
+    const cz_chal_t *c = &CZ_CHAL[it->uk];
+    if (!cz_in_lists(it)) {            // a gun model (customize.c cz_pitem): shared by both factions, so both factions' play counts
+        uint32_t a = cz_fprogress(&p->fs[0], c, it), b = cz_fprogress(&p->fs[1], c, it);
+        return c->kind == CZK_BEST ? (a > b ? a : b) : (a + b < a ? 0xFFFFFFFFu : a + b);
+    }
+    return cz_fprogress(&p->fs[cz_item_fac(it)], c, it);
 }
 static int cz_granted(const cz_profile_t *p, const cz_item_t *it) {
     if (it->uk < CZ_NCHAL && (CZ_CHAL[it->uk].kind == CZK_OG || CZ_CHAL[it->uk].kind == CZK_KELLIE)) return 0;
