@@ -1812,6 +1812,8 @@ impl MatchMaker {
                     // not ready from now on (a lead that really cancelled never starts a match), but kept in the queue and its lobby for
                     // QUEUE_TTL; a mate is made fresh again by its searching lead (party_carry), a lead by its own next search poll
                     g.seen.insert(token.to_string(), now - *QUEUE_FRESH - 0.001);
+                    // a left page = not searching: the match must not form while this game cannot take the match start
+                    g.own_seen.remove(token);
                     if throttle(g.carry_log.entry(token.to_string()).or_insert(0.0), now, 30.0) {
                         dlog!("PARTY-CARRY:", tag(token), "left the searching page - kept in the search (party)");
                     }
