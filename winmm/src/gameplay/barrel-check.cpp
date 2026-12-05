@@ -30,6 +30,12 @@ namespace gameplay::barrelcheck {
     // stays the hand + lift): the target has to be in sight of a point near the head, i.e. some of the body must show. 0 = the right hand as
     // before. t2r-no-peek-rule.txt next to the exe = 0.
     float g_bodyPull = 0.70f;
+    // Second ray, from the head itself (x/z of the headb joint, not interpolated towards the hand), same height as the barrel ray. Both
+    // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
+    // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
+    // t2r-no-peek-rule.txt switches both the pull and the head ray off.
+    bool  g_headRay   = true;
+    float g_headSlack = 0.08f;
 
     namespace {
 
@@ -53,6 +59,10 @@ namespace gameplay::barrelcheck {
         Vector3  s_barrelFrom;
         Vector3  s_barrelTarget;
         uint64_t s_targetObj = 0;
+
+        uint64_t s_headRayId = 0;
+        bool     s_headPending = false;
+        Vector3  s_headFrom;
 
         bool    s_lastBlockValid = false;
         Vector3 s_lastBlockPos;
@@ -400,6 +410,8 @@ namespace gameplay::barrelcheck {
             s_barrelRayId = 0;
             s_barrelPending = false;
             s_targetObj = 0;
+            s_headRayId = 0;
+            s_headPending = false;
         }
 
         bool RayHit(uint64_t rayId)
@@ -409,7 +421,18 @@ namespace gameplay::barrelcheck {
             return std::bit_cast<float>(static_cast<uint32_t>(raw)) >= 0.0f;
         }
 
-        uint64_t RightHandLocator(Vector3& outPos)
+        bool PeekRuleOn()
+        {
+            static bool on = true;
+            static ULONGLONG at = 0;
+            if (const ULONGLONG now = GetTickCount64(); now - at > 2000) {
+                at = now;
+                on = GetFileAttributesA("t2r-no-peek-rule.txt") == INVALID_FILE_ATTRIBUTES;
+            }
+            return on;
+        }
+
+        uint64_t RightHandLocator(Vector3& outPos, Vector3& rawHand)
         {
             Vector3 rootPos{};
             const uint64_t rootLoc = DC::Call<"get-object-locator">(SID("player"));
@@ -418,13 +441,9 @@ namespace gameplay::barrelcheck {
             const uint64_t loc = DC::Call<"get-joint-locator">(SID("player"),
                 SID("r_hand_prop_attachment"));
             if (!ReadLocatorPos(loc, outPos)) return 0;
+            rawHand = outPos;
 
-            static float pull = g_bodyPull;
-            static ULONGLONG pullAt = 0;
-            if (const ULONGLONG now = GetTickCount64(); now - pullAt > 2000) {
-                pullAt = now;
-                pull = GetFileAttributesA("t2r-no-peek-rule.txt") != INVALID_FILE_ATTRIBUTES ? 0.0f : g_bodyPull;
-            }
+            const float pull = PeekRuleOn() ? g_bodyPull : 0.0f;
             Vector3 pulled = outPos;
             if (pull > 0.0f) {
                 Vector3 head{};
@@ -460,6 +479,50 @@ namespace gameplay::barrelcheck {
             }
 
             return loc;
+        }
+
+        // The ray from `from` to `target` (read one tick after it was kicked) stopped more than kAlignTolerance short, on something that is not
+        // the object the camera ray hit.
+        bool EvalRay(uint64_t rayId, const Vector3& target, Vector3& hitPos, float& miss)
+        {
+            if (!RayHit(rayId)) return false;
+            const uint64_t loc = DC::Call<"wait-raycast">(rayId);
+            Vector3 q;
+            if (!loc || !ReadLocatorPos(loc, q)) return false;
+            const uint64_t hitObj = DC::Call<"wait-raycast-get-object">(rayId);
+            miss = Dist(q, target);
+            if (hitObj && hitObj == s_targetObj) return false;
+            if (miss <= kAlignTolerance) return false;
+            hitPos = q;
+            return true;
+        }
+
+        // Start of the head ray: the headb joint's x/z (moved g_headSlack towards the hand), height = the barrel ray's height (it already
+        // follows the camera for counters and ledges, ext barrel_lift_tick) but never below the head joint. Uses the head joint's locator
+        // the way the hand's is used: move it, then kick from it.
+        uint64_t HeadLocator(const Vector3& handStart, const Vector3& handRaw, Vector3& outPos)
+        {
+            const uint64_t hl = DC::Call<"get-joint-locator">(SID("player"), SID("headb"));
+            Vector3 head{};
+            if (!hl || !ReadLocatorPos(hl, head)) return 0;
+            const float dx = handRaw.x - head.x, dz = handRaw.z - head.z;
+            const float d2 = dx * dx + dz * dz;
+            if (d2 >= 1.0f) return 0;                                  // not a sane pair of joints (over 1 m apart)
+            Vector3 p = head;
+            if (d2 > 1e-6f && g_headSlack > 0.0f) {
+                const float d = std::sqrt(d2);
+                const float s = g_headSlack < d ? g_headSlack : d;
+                p.x += dx / d * s;
+                p.z += dz / d * s;
+            }
+            p.y = handStart.y > head.y ? handStart.y : head.y;
+            const uint64_t pt = DC::Call<"alloc-point">(p.x, p.y, p.z, 0);
+            if (!pt || pt == static_cast<uint64_t>(-1)) return 0;
+            DC::Call<"set-locator-position">(hl, pt);
+            Vector3 check{};
+            if (!ReadLocatorPos(hl, check)) return 0;
+            outPos = check;
+            return hl;
         }
     }
 
@@ -572,41 +635,49 @@ namespace gameplay::barrelcheck {
         }
 
         bool    blocked = false;
+        bool    headBlocked = false;
         Vector3 blockPos{};
         float   blockMiss = 0.0f;
         float   blockDist = 0.0f;
+        Vector3 blockFrom{};
         if (s_barrelRayId && s_barrelPending) {
-            const bool barrelMissed = !RayHit(s_barrelRayId);
-            if (!barrelMissed) {
-                if (const uint64_t loc = DC::Call<"wait-raycast">(s_barrelRayId)) {
-                    Vector3 q;
-                    if (ReadLocatorPos(loc, q)) {
-                        const uint64_t hitObj =
-                            DC::Call<"wait-raycast-get-object">(s_barrelRayId);
-                        blockMiss = Dist(q, s_barrelTarget);
-                        const bool sameObject = hitObj && hitObj == s_targetObj;
-                        if (!sameObject && blockMiss > kAlignTolerance) {
-                            blocked = true;
-                            blockPos = q;
-                            const Vector3 back = s_barrelFrom - q;
-                            blockDist= Dist(s_barrelFrom, q);
-                            if (blockDist > 1e-3f) {
-                                s_lastBlockPos = q;
-                                s_lastBlockDir = back / blockDist;
-                                s_lastBlockValid = true;
-                            }
-                        }
-                    }
-                }
+            Vector3 q{};
+            float miss = 0.0f;
+            if (EvalRay(s_barrelRayId, s_barrelTarget, q, miss)) {
+                blocked = true;
+                blockPos = q;
+                blockMiss = miss;
+                blockFrom = s_barrelFrom;
+            }
+        }
+        if (!blocked && s_headRayId && s_headPending) {
+            Vector3 q{};
+            float miss = 0.0f;
+            if (EvalRay(s_headRayId, s_barrelTarget, q, miss)) {
+                blocked = true;
+                headBlocked = true;
+                blockPos = q;
+                blockMiss = miss;
+                blockFrom = s_headFrom;
+            }
+        }
+        if (blocked) {
+            const Vector3 back = blockFrom - blockPos;
+            blockDist = Dist(blockFrom, blockPos);
+            if (blockDist > 1e-3f) {
+                s_lastBlockPos = blockPos;
+                s_lastBlockDir = back / blockDist;
+                s_lastBlockValid = true;
             }
         }
 
         const bool wasBlocked = s_blocked.exchange(blocked, std::memory_order_relaxed);
         if (wasBlocked != blocked) {
             if (blocked) {
-                TO1_LOG("[BARREL] BLOCKED  ray origin=r-hand (%.2f %.2f %.2f) stopped at "
+                TO1_LOG("[BARREL] BLOCKED  ray origin=%s (%.2f %.2f %.2f) stopped at "
                         "(%.2f %.2f %.2f), %.2fm short of camera hit (%.2f %.2f %.2f)\n",
-                    s_barrelFrom.x, s_barrelFrom.y, s_barrelFrom.z,
+                    headBlocked ? "head" : "r-hand",
+                    blockFrom.x, blockFrom.y, blockFrom.z,
                     blockPos.x, blockPos.y, blockPos.z, blockMiss,
                     s_barrelTarget.x, s_barrelTarget.y, s_barrelTarget.z);
             }
@@ -723,9 +794,11 @@ namespace gameplay::barrelcheck {
         s_barrelRayId = 0;
         s_barrelPending = false;
         s_targetObj = 0;
+        s_headRayId = 0;
+        s_headPending = false;
         if (camHitValid && camHitLoc) {
-            Vector3 castFromPos{};
-            const uint64_t castFrom = RightHandLocator(castFromPos);
+            Vector3 castFromPos{}, rawHand{};
+            const uint64_t castFrom = RightHandLocator(castFromPos, rawHand);
             if (castFrom) {
                 s_barrelRayId = DC::Call<"kick-raycast">(castFrom, camHitLoc,
                     SID("player"), kRaycastMask);
@@ -734,6 +807,17 @@ namespace gameplay::barrelcheck {
                     s_barrelFrom = castFromPos;
                     s_barrelTarget = camHit;
                     s_targetObj = camHitObj;
+                }
+                if (g_headRay && PeekRuleOn()) {
+                    Vector3 headFromPos{};
+                    if (const uint64_t headLoc = HeadLocator(castFromPos, rawHand, headFromPos)) {
+                        s_headRayId = DC::Call<"kick-raycast">(headLoc, camHitLoc,
+                            SID("player"), kRaycastMask);
+                        if (s_headRayId) {
+                            s_headPending = true;
+                            s_headFrom = headFromPos;
+                        }
+                    }
                 }
             }
         }

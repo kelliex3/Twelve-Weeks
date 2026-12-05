@@ -9,6 +9,8 @@ namespace gameplay::barrelcheck {
     extern float g_rHandVOffset;
     extern float g_rHandHOffset;
     extern float g_bodyPull;
+    extern bool g_headRay;
+    extern float g_headSlack;
 
     void Tick();
 

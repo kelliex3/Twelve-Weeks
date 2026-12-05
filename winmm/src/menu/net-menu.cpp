@@ -125,6 +125,14 @@ void ToggleMenu() {
         "BODY PULL", gameplay::barrelcheck::g_bodyPull, 0.0f, 1.0f, 0.05f, []() {},
         "Share of the way from the right hand to the head where the barrel-check ray starts (corner peeking)."));
 
+    menu->AddMenuItem(std::make_unique<BooleanMenuItem>(
+        "HEAD RAY", gameplay::barrelcheck::g_headRay, []() {},
+        "A second barrel-check ray from the head must also see the aimed point (corner peeking)."));
+
+    menu->AddMenuItem(std::make_unique<FloatScrollerMenuItem>(
+        "HEAD RAY SLACK", gameplay::barrelcheck::g_headSlack, 0.0f, 0.3f, 0.01f, []() {},
+        "Metres the head ray start moves towards the gun hand. Higher = easier to shoot with part of the head hidden."));
+
     menu->AddMenuItem(std::make_unique<ActionMenuItem>("PRINT HEALTH KIT COUNT", []() {
         uint64_t healthKitCount = DC::Call_V2<"player-inventory-get-item-quantity">(SID("health-kit"));
 		TO1_LOG("[NET] Health kit count: %llu\n", healthKitCount);
