@@ -225,7 +225,28 @@ static const uint8_t cg_accall_mid[] = {0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x50,
 static const uint8_t cg_accall_exit[] = {0x48,0x8b,0x4c,0x24,0x50,0x48,0x33,0xcc};       // ret + 0x8b: mov rcx, [rsp+0x50]; xor rcx, rsp
 #define CG_ACCALL_EXIT 0x8b
 
-#define CG_N 55
+// Third crash pass. Same family: an object freed by a puppet respawn, our own respawn or a death.
+// exe+e7c3a9: twin of "melee query" (exe+e6bbab): the same script query on a freed object faulted here right after that guard recovered
+// (fault exe+e7c3b6). Resume = its own "no result" store (exe+e7c3cc, rbx = 0 from the xor in the signature).
+static const uint8_t cg_sig_melee2[] = {0x48,0x8b,0xc8,0x33,0xdb,0x48,0x85,0xc0,0x74,0x19,0x48,0x8b,0x00,0xff,0x90,0x90,0x0e,0x00,0x00,0x48,0x85,0xc0,0x74,0x0b,0x48,0x8b,0xc8};
+// exe+15f8a47: anim layer blend update prefetches its element list with a garbage count (fault exe+15f8a50, read of the list, in the
+// frame of a puppet respawn). Resume = the function's epilogue (exe+15f8d6c): it restores exactly what the prologue saved (rbx, rbp, rdi,
+// r12, r14, xmm6, xmm10, xmm11); xmm7 is saved later in the body and is not restored there. The caller does not use rax.
+static const uint8_t cg_sig_lyrpref[] = {0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x48,0x8b,0x01,0x0f,0x18,0x08,0x48,0x8d,0x49,0x08,0x48,0x83,0xea,0x01,0x75,0xf0,0x49,0x8b,0xce,0xe8};
+static const uint8_t cg_lyrpref_exit[] = {0x4c,0x8d,0x9c,0x24,0x00,0x01,0x00,0x00,0x49,0x8b,0x5b,0x30};
+// exe+dfa710: jump probe update calls an interface of a freed object (call [r10+0x10] with r10 = 0, exe+dfa75f, after a puppet
+// respawn). Resume = the function's exit (exe+dfa85b, stack cookie check, xmm6, pops, ret). rbx and rbp were saved in the frame at
+// exe+dfa71f / dfa72a and changed after it; the normal path restores them before that exit (exe+dfa824), so the guard does the same (cg_veh).
+// A template twin has the same bytes: armed by address only.
+static const uint8_t cg_sig_jprobe[] = {0x83,0x7f,0x08,0x00,0x0f,0x84,0x41,0x01,0x00,0x00,0x49,0x8b,0x07,0x33,0xd2,0x48,0x89,0x9c,0x24,0xa8,0x00,0x00,0x00,0x49,0x8b,0xcf,0x48,0x89,0x6c,0x24,0x60,0xff,0x50,0x10,0x4c,0x8b,0x57,0x10,0x48,0x8d,0x4f,0x10,0x0f,0xaf,0x47,0x08,0x33,0xdb,0x44,0x0f,0xb7,0x8f,0xf0,0x01,0x00,0x00,0x89,0x5c,0x24,0x30,0x48,0x89,0x5c,0x24,0x28,0x44,0x8d,0x43,0x01,0xc7,0x44,0x24,0x20,0x07,0x00,0x00,0x00,0x8b,0xd0,0x41,0xff,0x52,0x10};
+static const uint8_t cg_jprobe_exit[] = {0x48,0x8b,0x4c,0x24,0x48,0x48,0x33,0xcc};
+// exe+169b1ea: anim command evaluator reads a record whose pointer field holds a float (freed record; fault exe+169b1f1). Resume =
+// the end of the function (exe+169caa0): the scoped temp allocator opened at exe+169ae05 is closed there, then the cookie check and the
+// epilogue (rbp / r13 frame, not changed after the prologue). Off in the -l exes (that exit sits elsewhere).
+static const uint8_t cg_sig_animcmd[] = {0x8b,0x59,0x50,0x49,0x8b,0x46,0x10,0x8b,0x78,0x34,0x40,0x32,0xf6};
+static const uint8_t cg_animcmd_exit[] = {0x48,0x8d,0x8d,0xd8,0x02,0x00,0x00,0xe8};
+
+#define CG_N 59
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -344,6 +365,14 @@ static const cg_site g_cg_sites[CG_N] = {
      "notify of a freed listener skipped (was exe+d9ac90)"},
     {"anim control caller", 0x1b01fd0, cg_sig_acget, sizeof cg_sig_acget, {{0, 0}}, 1, CG_CALLEE, 0, 0, 0,
      "Player component update with a garbage object: skipped at its exit (was exe+1b01fd0 from exe+d6d336, own spawn)"},
+    {"melee query 2", 0xe7c3a9, cg_sig_melee2, sizeof cg_sig_melee2, {{0xa, 0}, {0xd, 0}}, 2, CG_SKIP, 0x23, 0x13, 0,
+     "script query on a freed object returns none (was exe+e7c3b6, after the melee query guard)"},
+    {"layer prefetch", 0x15f8a47, cg_sig_lyrpref, sizeof cg_sig_lyrpref, {{9, 0}}, 1, CG_SKIP, 0x325, 0, 0,
+     "anim layer element list with a broken count: blend update ends (was exe+15f8a50)"},
+    {"jump probe", 0xdfa710, cg_sig_jprobe, sizeof cg_sig_jprobe, {{0x4f, 0}}, 1, CG_SKIP, 0x14b, 0, 0,
+     "jump probe call on a freed interface skipped, function exit (was exe+dfa75f)"},
+    {"anim command", 0x169b1ea, cg_sig_animcmd, sizeof cg_sig_animcmd, {{7, 0}}, 1, CG_SKIP, 0x18b6, 0, 0,
+     "anim command record that was freed: evaluation ends (was exe+169b1f1)"},
 };
 // bytes outside a signature that must be there too (an exit or a fault instruction the signature does not hold); else the site is not armed
 typedef struct { const uint8_t *sig; int off; const uint8_t *b; int n; } cg_chk;
@@ -353,6 +382,9 @@ static const cg_chk g_cg_chk[] = {
     {cg_sig_owner, -0x24, cg_owner_head, sizeof cg_owner_head},
     {cg_sig_aictl, -0x123, cg_aictl_top, sizeof cg_aictl_top},
     {cg_sig_listen, 0x4f, cg_listen_exit, sizeof cg_listen_exit},
+    {cg_sig_lyrpref, 0x325, cg_lyrpref_exit, sizeof cg_lyrpref_exit},
+    {cg_sig_jprobe, 0x14b, cg_jprobe_exit, sizeof cg_jprobe_exit},
+    {cg_sig_animcmd, 0x18b6, cg_animcmd_exit, sizeof cg_animcmd_exit},
 };
 static uint64_t g_cg_at[CG_N];          // armed site address (0 = not armed)
 static volatile LONG g_cg_n[CG_N];
@@ -388,7 +420,10 @@ static const uint8_t cg_sig_vc_144[] = {0x48,0x8b,0x01, 0xff,0x50,0x08, 0xff,0xc
 static const uint8_t cg_sig_vc_1608[] = {0x48,0x8b,0x4b,0x10, 0x48,0x85,0xc9, 0x74,0x24, 0x48,0x8b,0x01, 0x4c,0x8b,0xc6, 0xff,0x50,0x08,
                                          0x48,0x8b,0x4b,0x10, 0x48,0x85,0xc9, 0x74,0x12, 0x48,0x3b,0xce, 0x72,0x0d, 0x48,0x3b,0xcf, 0x73,0x08,
                                          0x48,0x8d,0x04,0x29, 0x48,0x89,0x43,0x10};
-#define CGV_N 8
+// exe+116a4a3: float query of a freed player layer object (vtable 0: call [rax+0x28] faults, exe+116a4a9, after our own respawn).
+// The result goes to xmm7; 0.0 is taken for that frame.
+static const uint8_t cg_sig_vc_116a[] = {0x49,0x8b,0x07,0x49,0x8b,0xcf,0xff,0x50,0x28,0xc5,0xfa,0x10,0x35};
+#define CGV_N 9
 static const cg_call g_cgv[CGV_N] = {
     {"vcall reloc ptrs", 0x662cde, cg_sig_vc_662, sizeof cg_sig_vc_662, {0xf}, 1,
      "pointer relocate of a freed sub-object skipped (was rip 0, return exe+662ced)"},
@@ -406,6 +441,8 @@ static const cg_call g_cgv[CGV_N] = {
      "notify of a freed listener skipped, loop goes on (was rip 0 / 10000, return exe+14453ca, at our own respawn, 3 players)"},
     {"vcall relocate child", 0x1608ad6, cg_sig_vc_1608, sizeof cg_sig_vc_1608, {0x12}, 1,
      "relocate of a freed child skipped (was exe+1608ae5, vtable = data)"},
+    {"vcall player layer", 0x116a4a3, cg_sig_vc_116a, sizeof cg_sig_vc_116a, {9}, 1,
+     "float query of a freed player layer reads 0 (was exe+116a4a9, after our own respawn)"},
 };
 static uint64_t g_cgv_at[CGV_N];
 static volatile LONG g_cgv_n[CGV_N];
@@ -593,6 +630,11 @@ static LONG CALLBACK cg_veh(EXCEPTION_POINTERS *ep) {
             if (jumped) c->Rsp += 8;
             c->Rip = at + (uint64_t)s->resume;
             if (s->sig == cg_sig_lyrnode && (IsBadReadPtr((void *)(c->Rbx + 0x90), 4) || *(uint32_t *)(c->Rbx + 0x90) > 64)) c->Rip = at + CG_LYRNODE_END;
+            if (s->sig == cg_sig_jprobe) {          // rbx / rbp from the frame, as the normal path does before the exit
+                if (IsBadReadPtr((void *)c->Rsp, 0xb0)) return EXCEPTION_CONTINUE_SEARCH;
+                c->Rbx = *(uint64_t *)(c->Rsp + 0xa8);
+                c->Rbp = *(uint64_t *)(c->Rsp + 0x60);
+            }
             if (s->mode == CG_SKIPZ) c->Rax = s->ret;
         }
         LONG n = InterlockedIncrement(&g_cg_n[i]);
