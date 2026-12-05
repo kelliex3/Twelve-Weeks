@@ -1,5 +1,5 @@
 /* Twelve Weeks social editor */
-#app [hidden] { display: none !important; }
+#app[hidden], #app [hidden] { display: none !important; }
 @font-face { font-family: 'TLOU'; src: url('../assets/fonts/tlou.ttf') format('truetype'); font-display: block; }
 @font-face { font-family: 'TLOU Rough'; src: url('../assets/fonts/tlou-rough.ttf') format('truetype'); font-display: block; }
 @font-face { font-family: 'TLOU Extreme'; src: url('../assets/fonts/tlou-extreme.ttf') format('truetype'); font-display: block; }
