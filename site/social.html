@@ -101,12 +101,22 @@
         <option value="polish">Polish</option><option value="russian">Russian</option><option value="french">French</option><option value="german">German</option>
         <option value="italian">Italian</option><option value="turkish">Turkish</option></select></div>
       <label class="chk"><input type="checkbox" data-bind="translate"> Write the subtitles in English</label>
-      <p class="hint">Press Make subtitles on a clip. Fix any word below; the timing stays.</p>
+      <p class="hint">Press Make subtitles on a clip (the voiceover is written out too). Fix any word below; the timing stays.</p>
       <div id="subs-list" class="subs-list"></div>
     </details>
 
     <details open>
-      <summary><b>5</b> Music</summary>
+      <summary><b>5</b> Voiceover</summary>
+      <label class="pick">Add voiceover<input id="voPick" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" hidden></label>
+      <div id="vo"></div>
+      <div id="voCtl" hidden>
+        <div class="row"><span>Voice volume</span><input type="range" data-bind="voVol" data-audio min="0" max="2" step="0.01"></div>
+        <label class="chk"><input type="checkbox" data-bind="voDuck" data-audio> Lower the clip and music under the voice</label>
+      </div>
+    </details>
+
+    <details open>
+      <summary><b>6</b> Music</summary>
       <label class="chk"><input type="checkbox" id="musicOn" data-bind="musicOn" data-audio> Music</label>
       <div id="music"></div>
       <div class="row"><span>Music volume</span><input type="range" data-bind="musicVol" data-audio min="0" max="1" step="0.01"></div>
@@ -117,7 +127,7 @@
     </details>
 
     <details open id="exp">
-      <summary><b>6</b> Export</summary>
+      <summary><b>7</b> Export</summary>
       <div class="row2"><button id="r916" class="gold">Render 9:16</button><button id="r169">Render 16:9</button><button id="rstop" class="stop">Stop</button></div>
       <div class="prog"><div id="exp-bar"></div></div>
       <p id="exp-msg" class="hint">9:16 for TikTok, Reels and Shorts. 16:9 for X and YouTube.</p>

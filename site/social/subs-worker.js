@@ -131,7 +131,10 @@ function spread(text, a, b, prob) {
   });
 }
 
-self.onmessage = async (e) => {
+// one job at a time: the speech model sessions cannot run two at once ("Session already started"), so later jobs wait their turn
+let queue = Promise.resolve();
+self.onmessage = (e) => { queue = queue.then(() => job(e)); };
+async function job(e) {
   const { id, audio, language, task } = e.data;
   try {
     const m = await load();
@@ -191,4 +194,4 @@ self.onmessage = async (e) => {
   } catch (err) {
     self.postMessage({ type: 'error', id, message: String((err && err.message) || err) });
   }
-};
+}

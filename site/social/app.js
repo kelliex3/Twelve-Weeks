@@ -10,7 +10,7 @@ const fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - 
 
 const KICKERS = { clip: 'Twelve Weeks  ·  Clip of the day', montage: 'Twelve Weeks  ·  Montage', notes: 'Twelve Weeks  ·  Update', tip: 'Twelve Weeks  ·  Tip' };
 const SWEARS = /\b(f+u+c+k+\w*|s+h+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+\w*|a+s+s+h+o+l+e+\w*|n+i+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|w+h+o+r+e+\w*|p+u+s+s+y+\w*)\b/gi;
-const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'endOffset', 'endLen', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate'];
+const SAVED = ['template', 'format', 'frame', 'hookFont', 'fps', 'watermark', 'endCard', 'endOffset', 'endLen', 'musicId', 'musicVol', 'clipVol', 'duck', 'beatSync', 'subsOn', 'mask', 'lang', 'translate', 'voVol', 'voDuck'];
 
 const st = {
   template: 'clip', format: '9x16', frame: 'fit', cropX: 0.5, hookFont: 'rough', fps: 30, watermark: true, endCard: true, endOffset: -END_LEN, endLen: END_LEN,
@@ -19,6 +19,7 @@ const st = {
   subsOn: true, mask: false, lang: 'auto', translate: false,
   musicOn: true, musicId: 'combat-watchtower', musicVol: 0.32, musicOffset: 0, clipVol: 1, duck: true, beatSync: true,
   notesTitle: '', notes: '', notesClipSound: false,
+  vo: null, voVol: 1, voDuck: true, // voiceover: { name, audio, dur, in, out, at, words, subsState }, stays in this tab
 };
 try { Object.assign(st, JSON.parse(localStorage.getItem('tw-social') || '{}')); } catch (e) { /* private window */ }
 st.kicker = KICKERS[st.template] || KICKERS.clip;
@@ -65,8 +66,12 @@ async function buf(id) {
 }
 
 // ---------- clips ----------
+const isAudio = (f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac)$/i.test(f.name);
 async function addFiles(files) {
+  const voice = files.find(isAudio);
+  if (voice) setVoice(voice);
   for (const f of files) {
+    if (isAudio(f)) continue;
     if (!f.type.startsWith('video/') && !/\.(mp4|mov|webm|mkv)$/i.test(f.name)) continue;
     const c = { name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), ready: false, in: 0, out: 0, dur: 0, audio: null, words: null, subsState: '' };
     st.clips.push(c);
@@ -82,6 +87,62 @@ async function addFiles(files) {
     changed(true);
   }
 }
+
+// ---------- voiceover (the team's own recording; decoded here, never uploaded) ----------
+async function setVoice(f) {
+  const v = { name: f.name.replace(/\.[^.]+$/, ''), audio: null, dur: 0, in: 0, out: 0, at: 0, words: null, subsState: 'Reading...' };
+  st.vo = v; renderVoice();
+  v.audio = await decodeAudio(await f.arrayBuffer());
+  if (st.vo !== v) return;
+  if (!v.audio) { st.vo = null; renderVoice(); $('#vo-msg').textContent = 'Could not read that audio file. Use mp3, wav, ogg or m4a.'; return; }
+  v.dur = v.audio.duration; v.out = v.dur; v.subsState = '';
+  v.at = plan.T && t < plan.T - 0.5 ? t : 0; // starts at the playhead
+  renderVoice(); changed(true); seekTo(v.at);
+}
+// loudest sample per 10 ms, for the waveform on the timeline
+function voPeaks(v) {
+  if (v.peaks) return v.peaks;
+  const d = v.audio.getChannelData(0), per = Math.max(1, Math.floor(v.audio.sampleRate / 100));
+  const p = new Float32Array(Math.ceil(d.length / per));
+  for (let i = 0; i < p.length; i++) { let m = 0; for (let k = i * per; k < Math.min(d.length, (i + 1) * per); k += 4) m = Math.max(m, Math.abs(d[k])); p[i] = m; }
+  return (v.peaks = p);
+}
+function renderVoice() {
+  const box = $('#vo'), v = st.vo;
+  $('#voCtl').hidden = !v || !v.audio;
+  if (!v) { box.innerHTML = '<p class="hint" id="vo-msg">Add a recording (mp3, wav, ogg, m4a). It stays in this browser. It goes on its own row on the timeline: drag it to move it, drag its ends to trim it.</p>'; return; }
+  box.innerHTML = `<div class="clip${v.audio ? '' : ' wait'}">
+    <div class="ct"><b>${esc(v.name)}</b><span>${v.audio ? fmtT(v.out - v.in) + ' of ' + fmtT(v.dur) : 'reading...'}</span></div>
+    ${v.audio ? `<div class="cr">
+      <label>Starts at <input type="number" step="0.1" min="0" data-vk="at" value="${v.at.toFixed(1)}"></label>
+      <button data-va="here" title="Start the voiceover at the playhead">at playhead</button>
+    </div>
+    <div class="cr">
+      <label>In <input type="number" step="0.1" min="0" data-vk="in" value="${v.in.toFixed(1)}"></label>
+      <label>Out <input type="number" step="0.1" min="0" data-vk="out" value="${v.out.toFixed(1)}"></label>
+    </div>
+    <div class="cr">
+      <button data-va="subs" class="gold">Make subtitles</button>
+      <span class="st">${esc(v.subsState || '')}</span>
+      <span class="sp"></span>
+      <button data-va="rm" title="Remove">Remove</button>
+    </div>` : ''}</div>`;
+}
+$('#vo').addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-vk]'), v = st.vo; if (!inp || !v) return;
+  const x = parseFloat(inp.value) || 0, k = inp.dataset.vk;
+  if (k === 'at') v.at = Math.max(0, x);
+  if (k === 'in') v.in = Math.min(Math.max(0, x), v.out - 0.3);
+  if (k === 'out') v.out = Math.max(Math.min(v.dur, x), v.in + 0.3);
+  renderVoice(); changed(true);
+});
+$('#vo').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-va]'), v = st.vo; if (!b || !v) return;
+  if (b.dataset.va === 'rm') { st.vo = null; renderVoice(); renderSubs(); changed(true); return; }
+  if (b.dataset.va === 'here') { v.at = t; renderVoice(); changed(true); return; }
+  if (b.dataset.va === 'subs') transcribe(v);
+});
+$('#voPick').addEventListener('change', (e) => { if (e.target.files[0]) setVoice(e.target.files[0]); e.target.value = ''; });
 
 // ---------- plan / audio ----------
 function changed(audio) {
@@ -186,17 +247,18 @@ function emptyStage() {
 
 // ---------- timeline ----------
 const tl = $('#tl'), tlx = tl.getContext('2d');
-const TL = { pad: 10, rows: { clips: [18, 40], subs: [64, 18], music: [88, 34] } };
+const TL = { pad: 10, rows: { clips: [18, 40], subs: [64, 18], music: [88, 34], voice: [132, 24] } };
 const px = (x) => TL.pad + (x / Math.max(plan.T, 1)) * (tl.width - 2 * TL.pad);
 const tx = (p) => ((p - TL.pad) / (tl.width - 2 * TL.pad)) * Math.max(plan.T, 1);
 
 function drawTimeline() {
   const dpr = window.devicePixelRatio || 1;
-  const w = tl.clientWidth * dpr, h = 130 * dpr;
+  const TH = tlH(), w = tl.clientWidth * dpr, h = TH * dpr;
+  if (tl.style.height !== TH + 'px') tl.style.height = TH + 'px';
   if (tl.width !== w || tl.height !== h) { tl.width = w; tl.height = h; }
   tlx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const W = tl.clientWidth;
-  tlx.clearRect(0, 0, W, 130);
+  tlx.clearRect(0, 0, W, TH);
   if (!plan.T) return;
   // While a clip edge is dragged the timeline keeps the scale and layout it had when the drag began, so the edge stays under the
   // pointer and only the dragged side moves; the part being cut off is shown dimmed. It settles when the drag ends.
@@ -280,9 +342,34 @@ function drawTimeline() {
     tlx.fillStyle = 'rgba(232,196,106,.5)';
     tr.beats.forEach((b, i) => { const o = b - st.musicOffset; if (o > 0 && o < TT) tlx.fillRect(X(o), i % 4 ? 120 : 116, 1, i % 4 ? 4 : 8); });
   }
+  // voiceover row
+  const vo = plan.vo;
+  if (st.vo && st.vo.audio) {
+    const [y0, hh] = TL.rows.voice;
+    tlx.fillStyle = '#6f6b60'; tlx.font = '10px "Archivo Narrow"'; tlx.fillText('VOICE', 4, y0 + hh - 10);
+  }
+  if (vo) {
+    const [y0, hh] = TL.rows.voice, a = X(vo.t0), b = X(vo.t1), v = vo.v, edge = drag ? drag.kind : tlHover && tlHover.kind;
+    const hot = /^vo/.test(edge || '');
+    tlx.fillStyle = hot ? '#2f4552' : '#26363f'; tlx.fillRect(a, y0, Math.max(2, b - a - 1), hh);
+    const pk = voPeaks(v), mid = y0 + hh / 2;
+    tlx.fillStyle = '#86b9d1';
+    for (let x = Math.ceil(a); x < b - 1; x++) {
+      const s0 = vo.src0 + ((x - a) / (b - a)) * (vo.t1 - vo.t0), s1 = vo.src0 + ((x + 1 - a) / (b - a)) * (vo.t1 - vo.t0);
+      let m = 0; for (let i = Math.floor(s0 * 100); i <= Math.floor(s1 * 100) && i < pk.length; i++) m = Math.max(m, pk[i]);
+      const y = Math.min(hh / 2 - 1, m * hh * 0.8 * (st.voVol ?? 1)); tlx.fillRect(x, mid - y, 1, Math.max(1, y * 2));
+    }
+    tlx.strokeStyle = hot ? '#fff' : '#86b9d1'; tlx.lineWidth = 1; tlx.strokeRect(a + 0.5, y0 + 0.5, Math.max(1, b - a - 2), hh - 1);
+    tlx.fillStyle = edge === 'voIn' ? '#fff' : '#86b9d1'; tlx.fillRect(a, y0, edge === 'voIn' ? 4 : 3, hh);
+    tlx.fillStyle = edge === 'voOut' ? '#fff' : '#86b9d1'; tlx.fillRect(b - (edge === 'voOut' ? 5 : 4), y0, edge === 'voOut' ? 4 : 3, hh);
+    tlx.fillStyle = '#e6dfcf'; tlx.font = '600 11px "Archivo Narrow"';
+    tlx.save(); tlx.beginPath(); tlx.rect(a, y0, b - a - 2, hh); tlx.clip(); tlx.fillText(v.name, a + 6, y0 + 2); tlx.restore();
+  }
   tlx.fillStyle = '#6f6b60'; tlx.font = '10px "Archivo Narrow"';
   tlx.fillText('SUBTITLES', 4, 66 + 18); tlx.fillText('SOUND', 4, 122);
 }
+// the timeline gets a voiceover row under the sound when there is one
+function tlH() { return st.vo && st.vo.audio ? 160 : 130; }
 
 function drawHead() {
   const el = $('#head');
@@ -299,8 +386,17 @@ function endBox() {
 }
 // clip edge under the pointer: inside the clip near its start = trim the start, near its end = trim the end
 function tlEdge(x, y) {
-  if (!plan.T || y < 14 || y > 62 || st.template === 'notes') return null;
   const W = tl.clientWidth, X = (v) => TL.pad + (v / plan.T) * (W - 2 * TL.pad);
+  const [vy, vh] = TL.rows.voice;
+  if (plan.T && plan.vo && y >= vy - 2 && y <= vy + vh + 2) {
+    // voiceover: ends trim it (the sound stays where it is), the middle moves it
+    const a = X(plan.vo.t0), b = X(plan.vo.t1), z = Math.min(8, (b - a) / 4);
+    if (x >= a - 5 && x <= a + z) return { kind: 'voIn' };
+    if (x >= b - z - 2 && x <= b + 5) return { kind: 'voOut' };
+    if (x >= a && x <= b) return { kind: 'voMove' };
+    return null;
+  }
+  if (!plan.T || y < 14 || y > 62 || st.template === 'notes') return null;
   const eb = endBox();
   if (eb && y >= 38) {
     const a = X(eb.a), b = X(eb.b), z = Math.min(7, (b - a) / 4);
@@ -332,7 +428,8 @@ tl.addEventListener('pointerdown', (e) => {
     const FT = h.kind === 'endR' ? Math.max(plan.T, plan.endAt + END_MAX * 0.5) + 1 : TT, FTx = (p) => ((p - TL.pad) / (W - 2 * TL.pad)) * FT;
     const lastClip = plan.segs.filter((s) => s.kind === 'clip').pop();
     drag = { kind: h.kind, start: plan.endAt, end: plan.T, min0: lastClip ? lastClip.t0 + 0.3 : 0, T: FTx, frozen: { T: FT, segs: plan.segs.filter((s) => s.kind !== 'end').map((s) => ({ ...s })) } };
-  } else if (h) drag = { ...h, base: h.kind === 'in' ? h.c.in : h.c.out, x0: x, T, frozen: { T: TT, segs: plan.segs.map((s) => ({ ...s })) } };
+  } else if (h && /^vo/.test(h.kind)) drag = { kind: h.kind, x0: x, T, base: { at: st.vo.at, in: st.vo.in, out: st.vo.out } };
+  else if (h) drag = { ...h, base: h.kind === 'in' ? h.c.in : h.c.out, x0: x, T, frozen: { T: TT, segs: plan.segs.map((s) => ({ ...s })) } };
   else drag = { kind: 'seek', T };
   tl.setPointerCapture(e.pointerId);
   move(e);
@@ -341,10 +438,10 @@ tl.addEventListener('pointermove', (e) => {
   if (drag) return move(e);
   const r = tl.getBoundingClientRect(), h = tlEdge(e.clientX - r.left, e.clientY - r.top);
   if ((h && h.kind) !== (tlHover && tlHover.kind) || (h && h.c) !== (tlHover && tlHover.c)) { tlHover = h; drawTimeline(); }
-  tl.style.cursor = h ? (h.kind === 'end' ? 'grab' : 'ew-resize') : 'pointer';
+  tl.style.cursor = h ? (h.kind === 'end' || h.kind === 'voMove' ? 'grab' : 'ew-resize') : 'pointer';
 });
 tl.addEventListener('pointerleave', () => { if (tlHover) { tlHover = null; drawTimeline(); } });
-tl.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.kind !== 'seek') { if (/^end/.test(d.kind)) save(); renderClips(); changed(true); } });
+tl.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.kind !== 'seek') { if (/^end/.test(d.kind)) save(); if (/^vo/.test(d.kind)) renderVoice(); renderClips(); changed(true); } });
 function move(e) {
   const r = tl.getBoundingClientRect(), x = e.clientX - r.left;
   if (drag.kind === 'seek') { seekTo(drag.T(x)); return; }
@@ -355,6 +452,15 @@ function move(e) {
     st.endOffset = off;
     changed(false);
     seekTo(plan.endAt + 0.05);
+    return;
+  }
+  if (/^vo/.test(drag.kind)) {
+    const v = st.vo, b = drag.base, dT = drag.T(x) - drag.T(drag.x0);
+    if (drag.kind === 'voMove') { v.at = Math.max(0, Math.min(plan.T - 0.2, b.at + dT)); if (v.at < 0.1) v.at = 0; }
+    if (drag.kind === 'voIn') { v.in = Math.min(b.out - 0.3, Math.max(0, b.in - b.at, b.in + dT)); v.at = b.at + (v.in - b.in); }
+    if (drag.kind === 'voOut') v.out = Math.max(b.in + 0.3, Math.min(v.dur, b.out + dT));
+    changed(false);
+    if (plan.vo) seekTo(drag.kind === 'voOut' ? plan.vo.t1 - 0.05 : plan.vo.t0);
     return;
   }
   if (drag.kind === 'endL') {
@@ -401,12 +507,15 @@ function onSubs(e) {
       c.subsState = !c.words.length ? 'No speech found.' : `${c.words.length} words` + (m.timing === 'exact' ? '' : ' (some timing guessed, check it)');
       if (c.words.length) st.subsOn = true;
       renderSubs(); changed(false); sync();
+      if (c === st.vo) renderVoice();
     } else if (m.type === 'error') { for (const [k, v] of pending) if (v === c) pending.delete(k); c.subsState = 'Failed: ' + m.message; }
   }
   renderClips();
+  if (st.vo && all.includes(st.vo)) renderVoice();
 }
 function transcribe(c) {
   if (!c.audio) { c.subsState = 'This clip has no sound.'; renderClips(); return; }
+  if (c.out - c.in > 600) { c.subsState = 'Too long to write out (over 10 minutes): trim it first.'; renderClips(); renderVoice(); return; }
   if (!worker) {
     worker = new Worker('social/subs-worker.js', { type: 'module' });
     worker.onmessage = onSubs;
@@ -416,24 +525,26 @@ function transcribe(c) {
   const id = ++wid;
   pending.set(id, c);
   c.subsState = 'Loading the speech model (first time ~100 MB)...';
-  renderClips();
+  renderClips(); if (c === st.vo) renderVoice();
   speech16k(c.audio, c.in, c.out).then((audio) => worker.postMessage({ id, audio, language: st.lang, task: st.translate ? 'translate' : 'transcribe' }, [audio.buffer]));
 }
 
 function renderSubs() {
   const box = $('#subs-list');
   const rows = [];
-  st.clips.forEach((c, ci) => (c.words || []).forEach((w, wi) => rows.push({ c, ci, w, wi })));
-  if (!rows.length) { box.innerHTML = '<p class="hint">No subtitles yet. Press Make subtitles on a clip.</p>'; return; }
-  box.innerHTML = rows.map(({ ci, w, wi }) => `<div class="sw"><span class="tm">${fmtT(w.t0)}</span><input data-c="${ci}" data-w="${wi}" value="${esc(w.text)}"><button class="x" data-c="${ci}" data-w="${wi}" title="Remove">×</button></div>`).join('');
+  if (st.vo && st.vo.words) st.vo.words.forEach((w, wi) => rows.push({ ci: 'vo', w, wi, tag: 'VO ' }));
+  st.clips.forEach((c, ci) => (c.words || []).forEach((w, wi) => rows.push({ c, ci, w, wi, tag: '' })));
+  if (!rows.length) { box.innerHTML = '<p class="hint">No subtitles yet. Press Make subtitles on a clip or the voiceover.</p>'; return; }
+  box.innerHTML = rows.map(({ ci, w, wi, tag }) => `<div class="sw"><span class="tm">${tag}${fmtT(w.t0)}</span><input data-c="${ci}" data-w="${wi}" value="${esc(w.text)}"><button class="x" data-c="${ci}" data-w="${wi}" title="Remove">×</button></div>`).join('');
 }
+const wordsOf = (c) => (c === 'vo' ? st.vo.words : st.clips[+c].words);
 $('#subs-list').addEventListener('input', (e) => {
   const i = e.target.closest('input'); if (!i) return;
-  st.clips[+i.dataset.c].words[+i.dataset.w].text = i.value; changed(false);
+  wordsOf(i.dataset.c)[+i.dataset.w].text = i.value; changed(false);
 });
 $('#subs-list').addEventListener('click', (e) => {
   const b = e.target.closest('.x'); if (!b) return;
-  st.clips[+b.dataset.c].words.splice(+b.dataset.w, 1); renderSubs(); changed(false);
+  wordsOf(b.dataset.c).splice(+b.dataset.w, 1); renderSubs(); changed(false);
 });
 
 // ---------- caption editor: a zoomed strip under the timeline that follows the playhead ----------
@@ -841,7 +952,11 @@ $('#clips').addEventListener('click', (e) => {
   if (a === 'up') { st.clips.splice(i - 1, 0, st.clips.splice(i, 1)[0]); }
   if (a === 'inhere' && here != null) c.in = Math.min(here, c.out - 0.3);
   if (a === 'outhere' && here != null) c.out = Math.max(here, c.in + 0.3);
-  if (a === 'subs') { transcribe(c); return; }
+  if (a === 'subs') {
+    // the voiceover is written out too (first, so its lines win over the game sound where both talk)
+    if (st.vo && st.vo.audio && !st.vo.words && ![...pending.values()].includes(st.vo)) transcribe(st.vo);
+    transcribe(c); return;
+  }
   renderClips(); renderSubs(); changed(true);
 });
 
@@ -1024,11 +1139,11 @@ window.addEventListener('resize', drawTimeline);
   await Promise.all([loadFonts(), loadImages(''), loadTracks()]);
   $('#musicOffset').max = 60;
   bindAll();
-  renderMusic(); renderClips(); renderSubs();
+  renderMusic(); renderClips(); renderSubs(); renderVoice();
   if (!exportSupported()) $('#exp-msg').textContent = 'Exporting needs Chrome or Edge on a PC.';
   sync(); changed(true);
   requestAnimationFrame(frame);
 })();
 
 void px; void tx;
-if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, get sel() { return capSel; }, get t() { return t; }, get plan() { return plan; } }; // local test hook
+if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, setVoice, get sel() { return capSel; }, get t() { return t; }, get plan() { return plan; } }; // local test hook
