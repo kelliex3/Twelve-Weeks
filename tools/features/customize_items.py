@@ -495,15 +495,14 @@ SERA_LIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 SERA_DIR = os.environ.get("T2R_CZ_SERA_DIR", "../t2r-wt/cz-sera1")
 SERA_COATS = {
     "m": (("WAXED RAINCOAT", dict(kit="scar-t2r-waxcoat-m", cloth="scar-t2r-wxcoatm-jkcloth", hoods=("scar-t2r-waxhood-d", "scar-t2r-waxhd-u"))),
-          ("NOMAD PONCHO", dict(kit="scar-t2r-nomadpo-m", cloth="scar-t2r-nomadpm-jkcloth", hoods=("scar-t2r-nomhood-d", "scar-t2r-nomhd-u"),
-                                net="scar-t2r-masknet-m01")),
-          ("DARK NOMAD PONCHO", dict(kit="scar-t2r-nodrkpo-m", cloth="scar-t2r-nodrkpm-jkcloth", hoods=("scar-t2r-ndkhood-d", "scar-t2r-ndkhd-u"),
-                                     net="scar-t2r-masknet-m01")),
+          # (the plain NOMAD PONCHO is cut; ISLANDER NOMAD PONCHO is the 12 weeks reward. The olive one is an item of its own. GREEN ROBE cut:
+          # the same robe as the GREY ROBE with another tabard)
+          ("OLIVE NOMAD PONCHO", dict(kit="scar-t2r-nomadpo-m", cloth="scar-t2r-nomadpm-jkcloth", hoods=("scar-t2r-nomhood-d", "scar-t2r-nomhd-u"),
+                                      net="scar-t2r-masknet-m01")),
           # (the Nomad Poncho and the long poncho in the ISLANDER LONG COAT's cloth and material)
           ("ISLANDER NOMAD PONCHO", dict(kit="scar-t2r-noislpo-m", cloth="scar-t2r-noislpm-jkcloth", hoods=("scar-t2r-nishood-d", "scar-t2r-nishd-u"),
                                          net="scar-t2r-masknet-m01")),
           ("ISLANDER PONCHO", dict(kit="scar-t2r-hbponch-m", cloth="scar-t2r-hbponcm-jkcloth", hoods=("scar-t2r-hbphood-d", "scar-t2r-hbphd-u"))),
-          ("GREEN ROBE", dict(kit="scar-t2r-rgnrobe-m", cloth="scar-t2r-rgnrobe-jkcloth", hoods=("scar-t2r-rgnhood-d", "scar-t2r-rgnhd-u"))),
           ("GREY ROBE", dict(kit="scar-t2r-rgyrobe-m", cloth="scar-t2r-rgyrobe-jkcloth", hoods=("scar-t2r-rgyhood-d", "scar-t2r-rgyhd-u"))),
           ("BROWN ROBE", dict(kit="scar-t2r-rbrrobe-m", cloth="scar-t2r-rbrrobe-jkcloth", hoods=("scar-t2r-rbrhood-d", "scar-t2r-rbrhd-u"))),
           ("OLIVE BELTED COAT", dict(kit="scar-t2r-colcoat-m", cloth="scar-t2r-colcoat-jkcloth", hoods=("scar-t2r-colhood-d", "scar-t2r-colhd-u"))),
@@ -1794,11 +1793,11 @@ if KELLIE:
 
 
 # rows added after release: a feat of their own (feat, level), off the ladder (a row on it moves the feats of every row behind it)
-U_ADDED = {"WAXED RAINCOAT": ("downs-bow", 5), "NOMAD PONCHO": ("weeks", 8), "BUCK HEAD PACK": ("downs-hunting-rifle", 4),
+U_ADDED = {"WAXED RAINCOAT": ("downs-bow", 5), "BUCK HEAD PACK": ("downs-hunting-rifle", 4),
            "WORN BUCK HEAD PACK": ("exec-bow", 5), "NOMAD GAS MASK": ("molotov-downs", 5), "BURLAP MASK": ("shiv-kills", 4),
            "GREY ROBE": ("shiv-kills", 3), "BROWN ROBE": ("survivors", 4), "OLIVE BELTED COAT": ("streak", 4),
            "DARK BELTED COAT": ("long-range-downs", 5), "OLIVE NOMAD PONCHO": ("last-one-standing", 4), "CORD BELTED COAT": ("exec-hunting-rifle", 4),
-           "ISLANDER PONCHO": ("downs-bow", 6), "ISLANDER NOMAD PONCHO": ("exec-bow", 6)}
+           "ISLANDER PONCHO": ("exec-bow", 6)}   # swapped with ISLANDER NOMAD PONCHO, which is SURVIVE 12 WEEKS (csv)
 # THE NEW ROWS' CHALLENGES (a list of all the new clothes and their challenges, editable by hand; shared items such as one character's gloves
 # unlock together for both body types): customize_new_unlocks.csv, one
 # line per (faction, category, item) = the same challenge and count for both body types. A listed row is off the ladder (U_ADDED rule) and

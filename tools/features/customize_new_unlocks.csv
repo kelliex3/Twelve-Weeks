@@ -19,7 +19,7 @@ wlf,gloves,WORK GLOVES,both,interrogations-denied,3,DENY 3 INTERROGATIONS,NOT ON
 wlf,gloves,WORN LEATHER GLOVES,both,assists,40,EARN 40 ASSISTS,GOT YOUR BACK,ABBY'S GLOVES,"female had crafts 50, now the male's"
 wlf,gloves,WRAPPED FINGERLESS GLOVES,both,downs-9mm,40,DOWN 40 ENEMIES WITH THE 9MM PISTOL,SIDEARM,,"female had survivors 25, now the male's"
 wlf,gloves,YELLOW WORK GLOVES,both,revives,15,REVIVE 15 TEAMMATES,NOBODY GETS LEFT BEHIND,,"female had executions 25, now the male's"
-wlf,armor,TACTICAL ARMOR,both,survivors,15,REACH 15 SURVIVORS,SAFE HAVEN,,"female had retaliations 4, now the male's"
+wlf,armor,TACTICAL ARMOR,both,survivors,75,REACH 75 SURVIVORS,SAFE HAVEN,,"15 was too easy: hard but not insane"
 wlf,lower,BELTED WORK PANTS,male,assists,55,EARN 55 ASSISTS,GOT YOUR BACK,NICK'S PANTS,
 wlf,lower,"CARGO PANTS, THIGH HOLSTER",male,downs-revolver,55,DOWN 55 ENEMIES WITH THE REVOLVER,SIX CHAMBERS,JORDAN'S PANTS,
 wlf,lower,GREY TROUSERS,female,rank,3,REACH RANK 3,VETERAN,MARIA'S PANTS,
@@ -37,7 +37,7 @@ scar,torso,CORD BELTED COAT,both,exec-hunting-rifle,25,EXECUTE 25 ENEMIES WITH T
 scar,torso,DARK BELTED COAT,both,long-range-downs,25,DOWN 25 ENEMIES FROM 30 M OR MORE,FROM AFAR,,
 scar,torso,OLIVE NOMAD PONCHO,both,last-one-standing,4,BE YOUR TEAM'S LAST ONE STANDING 4 TIMES,LAST ONE STANDING,,
 scar,torso,GREY ROBE,both,shiv-kills,4,SHIV 4 ENEMIES,QUIET WORK,,
-scar,torso,NOMAD PONCHO,both,weeks,12,SURVIVE 12 WEEKS,THE LONG ROAD,,
+scar,torso,ISLANDER NOMAD PONCHO,both,weeks,12,SURVIVE 12 WEEKS,THE LONG ROAD,,"plain NOMAD PONCHO cut, its reward moved here"
 scar,torso,OLIVE BELTED COAT,both,streak,6,DOWN 6 ENEMIES WITHOUT DYING,ON A ROLL,,
 scar,torso,WAXED RAINCOAT,both,downs-bow,75,DOWN 75 ENEMIES WITH THE BOW,SILENT STRING,,
 scar,gloves,BLOODY HAND WRAPS,both,assists,25,EARN 25 ASSISTS,GOT YOUR BACK,,"female had downs-burst-rifle 25, now the male's"
