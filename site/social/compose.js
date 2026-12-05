@@ -91,6 +91,13 @@ function videoRect(fmt, frame, vw, vh, W, H, cropX) {
   return { x: 0, y: Math.round(H * 0.333), w, h, fill: false };
 }
 
+const SMALL = {};
+function smallCanvas(w, h) {
+  const key = w + 'x' + h;
+  if (!SMALL[key]) { const c = document.createElement('canvas'); c.width = w; c.height = h; SMALL[key] = { c, ctx: c.getContext('2d') }; }
+  return SMALL[key];
+}
+
 function drawVideo(ctx, src, st, W, H) {
   const vw = src.videoWidth || src.naturalWidth || src.width, vh = src.videoHeight || src.naturalHeight || src.height;
   if (!vw || !vh) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return null; }
@@ -98,23 +105,23 @@ function drawVideo(ctx, src, st, W, H) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   if (!R.fill) {
-    // blurred fill behind the sharp frame
+    // blurred fill behind the sharp frame. A canvas blur filter on a full 1080x1920 picture costs ~100 ms a frame, so the frame is
+    // shrunk to a tiny picture and stretched back up (smoothing does the blur), then darkened with a plain fill.
     const bw = H * vw / vh;
-    ctx.save();
-    ctx.filter = 'blur(38px) brightness(.45) saturate(1.1)';
-    ctx.drawImage(src, (W - bw) / 2, -40, bw, H + 80);
-    ctx.restore();
-    const g = ctx.createLinearGradient(0, R.y - 30, 0, R.y + R.h + 30);
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 40;
-    ctx.fillStyle = '#000'; ctx.fillRect(R.x, R.y, R.w, R.h);
-    ctx.restore();
-    void g;
+    const sm = smallCanvas(Math.max(8, Math.round(bw / 24)), Math.round((H + 80) / 24));
+    sm.ctx.filter = 'blur(1.5px)';
+    sm.ctx.drawImage(src, 0, 0, sm.c.width, sm.c.height);
+    sm.ctx.filter = 'none';
+    ctx.drawImage(sm.c, (W - bw) / 2, -40, bw, H + 80);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+    // soft shadow above and below the sharp frame (gradients: shadowBlur is slow too)
+    for (const [y0, y1] of [[R.y, R.y - 60], [R.y + R.h, R.y + R.h + 60]]) {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, Math.min(y0, y1), W, 60);
+    }
   }
-  ctx.save();
-  ctx.filter = 'contrast(1.08) saturate(1.06)';
-  ctx.drawImage(src, R.x, R.y, R.w, R.h);
-  ctx.restore();
+  ctx.drawImage(src, R.x, R.y, R.w, R.h); // no contrast filter: a filter on the full picture costs ~30 ms a frame
   return R;
 }
 
@@ -303,10 +310,13 @@ export function drawFrame(ctx, st, src, seg, t, lastFrame) {
   if (seg && (seg.kind === 'clip' || seg.kind === 'card' || seg.kind === 'title') && src) {
     if (seg.kind === 'clip') R = drawVideo(ctx, src, st, W, H);
     else {
-      ctx.save();
-      ctx.filter = 'blur(10px) brightness(.8)';
-      drawVideo(ctx, src, { ...st, frame: 'crop' }, W, H);
-      ctx.restore();
+      // blurred, darker picture behind a card: drawn small and stretched back up (a blur filter is slow)
+      const sm = smallCanvas(Math.round(W / 8), Math.round(H / 8));
+      sm.ctx.save(); sm.ctx.scale(1 / 8, 1 / 8);
+      drawVideo(sm.ctx, src, { ...st, frame: 'crop' }, W, H);
+      sm.ctx.restore();
+      ctx.drawImage(sm.c, 0, 0, W, H);
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(0, 0, W, H);
     }
   }
   if (seg && seg.kind === 'clip') {

@@ -4,12 +4,16 @@
 @font-face { font-family: 'TLOU Rough'; src: url('../assets/fonts/tlou-rough.ttf') format('truetype'); font-display: block; }
 @font-face { font-family: 'TLOU Extreme'; src: url('../assets/fonts/tlou-extreme.ttf') format('truetype'); font-display: block; }
 
-.page.social { max-width: none; padding: 84px clamp(12px, 2vw, 28px) 32px; }
+.page.social { max-width: none; padding: 84px clamp(12px, 2vw, 28px) 12px; }
 #gate { max-width: 640px; margin: 10vh auto; text-align: center; }
 #gate .btn { display: inline-block; border: 1px solid var(--accent); color: var(--accent); padding: 10px 22px; font-family: var(--ui); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 
+/* editor and settings scroll on their own, so the timeline and captions are always reachable without scrolling the settings */
 #app { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 22px; align-items: start; }
-.ed-main { position: sticky; top: 84px; min-width: 0; }
+.ed-main, .ed-side { max-height: calc(100vh - 100px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ed-main { min-width: 0; padding-right: 4px; }
+.ed-side { padding-right: 4px; }
+@media (max-width: 1000px) { .ed-main, .ed-side { max-height: none; overflow: visible; } }
 .ed-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
 .ed-top h1 { font-family: 'TLOU Rough', var(--head); font-weight: 400; font-size: 46px; letter-spacing: .01em; margin: 0; line-height: 1; }
 
@@ -44,8 +48,8 @@
 .cap-bar button.on { background: var(--accent); color: #111; border-color: var(--accent); }
 .tap-msg { font-size: 13px; color: var(--dim); }
 #cap { width: 100%; height: 104px; display: block; cursor: default; touch-action: none; }
-.has-caps .stage { height: calc(100vh - 520px); }
-.has-caps .stage[data-format='16x9'] { max-height: calc(100vh - 520px); }
+.has-caps .stage { height: calc(100vh - 600px); min-height: 300px; }
+.has-caps .stage[data-format='16x9'] { max-height: calc(100vh - 600px); }
 .hint { color: var(--faint); font-size: 13px; margin: 8px 0; line-height: 1.45; }
 
 .ed-side { display: flex; flex-direction: column; gap: 10px; }

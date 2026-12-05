@@ -418,6 +418,13 @@ function drawCap() {
     if (tapOn && x.w.ref === (tw && tw.ref)) { capx.strokeStyle = '#fff'; capx.lineWidth = 2; capx.strokeRect(a + 1, CAP.w[0] + 1, Math.max(2, b - a - 3), CAP.w[1] - 2); }
     label(x.w.text, a + 1, b - 1, CAP.w[0], CAP.w[1], lit ? '#111' : '#e6dfcf', '600 13px "Archivo Narrow"');
   }
+  // selected item: white outline with grips on both edges
+  const sel = selSpan() ? [cX(selSpan().a), cX(selSpan().b), CAP.w] : selGroup() ? [cX(selGroup().t0), cX(selGroup().t1), CAP.g] : null;
+  if (sel) {
+    const [a, b, [y, h]] = sel;
+    capx.strokeStyle = '#fff'; capx.lineWidth = 2; capx.strokeRect(a + 1, y + 1, Math.max(2, b - a - 2), h - 2);
+    capx.fillStyle = '#fff'; capx.fillRect(a - 3, y - 2, 6, h + 4); capx.fillRect(b - 3, y - 2, 6, h + 4);
+  }
   // caption breaks: a handle at each one, drag it between words to move words from one caption to the next
   const ws = capWords(), brk = breaks();
   const tri = (x, col) => { capx.fillStyle = col; capx.beginPath(); capx.moveTo(x - 6, CAP.k[0]); capx.lineTo(x + 6, CAP.k[0]); capx.lineTo(x, CAP.k[0] + CAP.k[1]); capx.closePath(); capx.fill(); };
@@ -434,8 +441,26 @@ function breaks() {
   for (const g of st.subGroups || []) { if (n) out.push(n); n += g.words.length; }
   return out;
 }
+// The item last clicked (a word or a caption) is selected: its edges are drawn as big grips and win over anything next to them.
+let capSel = null; // { kind: 'w' | 'g', ref } (ref = the word, or the caption's first word)
+const selSpan = () => capSel && capSel.kind === 'w' ? spans().find((s) => s.w.ref === capSel.ref) : null;
+const selGroup = () => capSel && capSel.kind === 'g' ? (st.subGroups || []).find((g) => g.words[0].ref === capSel.ref) : null;
+const zone = (a, b) => Math.max(3, Math.min(8, (b - a) / 4)); // grab distance from an edge: smaller on narrow items
+
 function capHit(x, y) {
   const groups = st.subGroups || [];
+  const inG = y >= CAP.g[0] - 2 && y <= CAP.g[0] + CAP.g[1] + 2, inW = y >= CAP.w[0] - 6 && y <= CAP.w[0] + CAP.w[1] + 2;
+  // the selected item's edges first, with a wide grab area
+  const sg = selGroup(), ss = selSpan();
+  if (sg && inG) { if (Math.abs(x - cX(sg.t0)) < 12) return { kind: 'gs', g: sg }; if (Math.abs(x - cX(sg.t1)) < 12) return { kind: 'ge', g: sg }; }
+  if (ss && inW) {
+    if (Math.abs(x - cX(ss.a)) < 12) return { kind: 'w0', s: ss };
+    if (Math.abs(x - cX(ss.b)) < 12) {
+      if (ss.last) return { kind: 'ge', g: ss.g };
+      const sp = spans(), nx = sp[sp.findIndex((x) => x.w.ref === ss.w.ref) + 1];
+      return { kind: 'w0', s: nx };
+    }
+  }
   if (y >= CAP.k[0] - 3 && y < CAP.w[0] - 1) {
     const ws = capWords(), brk = breaks();
     for (const k of brk) if (Math.abs(x - cX(ws[k].t0)) < 8) return { kind: 'brk', k };
@@ -444,15 +469,26 @@ function capHit(x, y) {
     if (best > 0 && bd < 24) return { kind: 'addbrk', k: best };
     return { kind: 'seek' };
   }
-  if (y >= CAP.g[0] - 2 && y <= CAP.g[0] + CAP.g[1] + 2) {
-    for (const g of groups) { const a = cX(g.t0), b = cX(g.t1); if (Math.abs(x - a) < 6) return { kind: 'gs', g }; if (Math.abs(x - b) < 6) return { kind: 'ge', g }; }
+  if (inG) {
+    // where two captions touch, the side the pointer is on decides: inside the right one = its start, inside the left one = its end
+    for (const g of groups) {
+      const a = cX(g.t0), b = cX(g.t1), z = zone(a, b);
+      if (x >= a && x <= a + z) return { kind: 'gs', g };
+      if (x <= b && x >= b - z) return { kind: 'ge', g };
+    }
+    for (const g of groups) {
+      const a = cX(g.t0), b = cX(g.t1), z = zone(a, b);
+      if (x < a && x >= a - z) return { kind: 'gs', g };
+      if (x > b && x <= b + z) return { kind: 'ge', g };
+    }
     for (const g of groups) if (x > cX(g.t0) && x < cX(g.t1)) return { kind: 'gmove', g };
   }
-  if (y >= CAP.w[0] - 6 && y <= CAP.w[0] + CAP.w[1] + 2) {
+  if (inW) {
     const sp = spans();
     for (const s of sp) {
-      if (Math.abs(x - cX(s.a)) < 5) return { kind: 'w0', s };
-      if (s.last && Math.abs(x - cX(s.b)) < 5) return { kind: 'ge', g: s.g };
+      const a = cX(s.a), b = cX(s.b), z = zone(a, b);
+      if (Math.abs(x - a) < z) return { kind: 'w0', s };
+      if (s.last && Math.abs(x - b) < z) return { kind: 'ge', g: s.g };
     }
     for (const s of sp) if (x > cX(s.a) && x < cX(s.b)) return { kind: 'wmove', s };
   }
@@ -474,6 +510,68 @@ function setBreak(ws, k, on) {
   setRef(w, 'gs', on ? w.t0 : null);
   setRef(pv, 'ge', on ? w.t0 : null);
 }
+// Read once everything an edit of caption g needs: values go stale while dragging (changed() rebuilds the caption list).
+function beginEdit(h) {
+  snapshot(); freezeGroups();
+  const groups = st.subGroups, g = h.g || h.s.g, gi = groups.indexOf(g);
+  const prevG = groups[gi - 1], nextG = groups[gi + 1];
+  const d = {
+    kind: h.kind, g, gt0: g.t0, gt1: g.t1, ws: g.words.map((w) => ({ w, t0: w.t0, t1: w.t1 })),
+    // a caption can push the one next to it, up to that one's own nearest word
+    prevLast: prevG && prevG.words[prevG.words.length - 1], pt1: prevG ? prevG.t1 : 0,
+    nextFirst: nextG && nextG.words[0], nt0: nextG ? nextG.t0 : plan.T,
+  };
+  d.lo = d.prevLast ? d.prevLast.t0 + 0.1 : 0;
+  d.hi = d.nextFirst ? d.nextFirst.t0 : plan.T;
+  if (h.s) {
+    const i = g.words.indexOf(h.s.w);
+    Object.assign(d, { i, w: h.s.w, a: h.s.a, b: h.s.b, prev: g.words[i - 1], next: g.words[i + 1] });
+  }
+  return d;
+}
+// move an edit by dt seconds from where it started
+function applyEdit(d, dt) {
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi)), M = 0.05, G = 0.08;
+  const first = d.ws[0], last = d.ws[d.ws.length - 1], n = d.ws.length;
+  const pushPrev = (v) => { if (d.prevLast) setRef(d.prevLast, 'ge', Math.min(d.pt1, v)); };
+  const pushNext = (v) => { if (d.nextFirst) setRef(d.nextFirst, 'gs', Math.max(d.nt0, v)); };
+  if (d.kind === 'gs') {
+    // caption appears: words that would light up before it move along
+    const v = clamp(d.gt0 + dt, d.lo, d.gt1 - G * n);
+    setRef(first.w, 'gs', v); pushPrev(v);
+    let at = v;
+    d.ws.forEach((b, i) => { const nt = Math.max(b.t0, i ? at + G : v); setRef(b.w, 't0', nt); setRef(b.w, 't1', Math.max(b.t1, nt + M)); at = nt; });
+  } else if (d.kind === 'ge') {
+    // caption goes: words that would light up after it move back
+    const v = clamp(d.gt1 + dt, d.gt0 + G * n, d.hi);
+    setRef(last.w, 'ge', v); pushNext(v);
+    let at = v;
+    for (let i = n - 1; i >= 0; i--) { const b = d.ws[i], nt = Math.min(b.t0, at - G); setRef(b.w, 't0', nt); setRef(b.w, 't1', Math.min(b.t1, at)); at = nt; }
+  } else if (d.kind === 'gmove') {
+    const k = clamp(dt, d.lo - d.gt0, d.hi - d.gt1);
+    for (const b of d.ws) { setRef(b.w, 't0', b.t0 + k); setRef(b.w, 't1', b.t1 + k); }
+    setRef(first.w, 'gs', d.gt0 + k); setRef(last.w, 'ge', d.gt1 + k);
+    pushPrev(d.gt0 + k); pushNext(d.gt1 + k);
+  } else if (d.kind === 'w0') {
+    // the line between two words: the word on the right lights up from here
+    const v = clamp(d.a + dt, d.prev ? d.prev.t0 + M : d.lo, d.b - M);
+    setRef(d.w, 't0', v);
+    if (d.prev) setRef(d.prev, 't1', v);
+    else { setRef(d.w, 'gs', Math.min(d.gt0, v)); pushPrev(Math.min(d.gt0, v)); } // first word earlier than the caption: the caption comes with it
+  } else if (d.kind === 'wmove') {
+    // slide the word: its start and its end (the next word's start, or the caption end) move together
+    const lo = (d.prev ? d.prev.t0 + M : d.lo) - d.a;
+    const hi = (d.next ? (d.ws[d.i + 2] ? d.ws[d.i + 2].t0 : d.gt1) - M : d.hi) - d.b;
+    const k = clamp(dt, lo, hi);
+    setRef(d.w, 't0', d.a + k); setRef(d.w, 't1', d.b + k);
+    if (d.prev) setRef(d.prev, 't1', d.a + k);
+    else { setRef(d.w, 'gs', Math.min(d.gt0, d.a + k)); pushPrev(Math.min(d.gt0, d.a + k)); }
+    if (d.next) setRef(d.next, 't0', d.b + k);
+    else { setRef(d.w, 'ge', Math.max(d.gt1, d.b + k)); pushNext(Math.max(d.gt1, d.b + k)); }
+  }
+  changed(false);
+}
+
 cap.addEventListener('pointerdown', (e) => {
   const r = cap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const h = capHit(x, y);
@@ -486,19 +584,11 @@ cap.addEventListener('pointerdown', (e) => {
     Object.assign(capDrag, { kind: 'brk', added: h.kind === 'addbrk', ws, cur: h.k,
       klo: below.length ? below[below.length - 1] + 1 : 1, khi: above.length ? above[0] - 1 : ws.length - 1 });
   } else if (h.kind !== 'seek') {
-    snapshot(); freezeGroups();
-    // everything the drag needs, read once: values go stale while dragging (changed() rebuilds the caption list)
-    const groups = st.subGroups, g = h.g || h.s.g, gi = groups.indexOf(g);
-    const prevG = groups[gi - 1], nextG = groups[gi + 1];
-    Object.assign(capDrag, {
-      g, gt0: g.t0, gt1: g.t1, ws: g.words.map((w) => ({ w, t0: w.t0, t1: w.t1 })),
-      lo: prevG ? prevG.t1 : 0, hi: nextG ? nextG.t0 : plan.T,
-    });
-    if (h.s) {
-      const i = g.words.indexOf(h.s.w);
-      Object.assign(capDrag, { i, w: h.s.w, a: h.s.a, b: h.s.b, prev: g.words[i - 1], next: g.words[i + 1] });
-    }
-  }
+    Object.assign(capDrag, beginEdit(h), { x0: x, moved: false });
+    // grabbing a word or a caption selects it
+    if (h.s) capSel = { kind: 'w', ref: h.s.w.ref };
+    else if (h.kind === 'gmove' || !selSpan()) capSel = { kind: 'g', ref: h.g.words[0].ref };
+  } else capSel = null;
   cap.setPointerCapture(e.pointerId);
   if (h.kind === 'seek') capMove(e);
 });
@@ -507,7 +597,7 @@ cap.addEventListener('pointerup', () => {
   capDrag = null;
   if (!d || d.kind === 'seek') return;
   if (d.kind === 'brk') { if (!d.moved && !d.added) undo.pop(); renderSubs(); return; }
-  if (!d.moved) { undoCaps(); seekTo(d.w ? d.a : d.gt0); return; } // a click on a word or caption jumps there
+  if (!d.moved) { undo.pop(); if (d.kind.endsWith('move')) seekTo(d.w ? d.a : d.gt0); return; } // a click selects and jumps there
   renderSubs();
 });
 cap.addEventListener('dblclick', (e) => {
@@ -540,36 +630,22 @@ function capMove(e) {
     if (best !== d.cur) { setBreak(d.ws, d.cur, false); setBreak(d.ws, best, true); d.cur = best; changed(false); }
     return;
   }
-  if (!d.moved) return;
-  const dt = T - cT(d.x0), clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi)), M = 0.05;
-  const first = d.ws[0], last = d.ws[d.ws.length - 1];
-  if (d.kind === 'gs') {
-    // caption appears: never after its first word lights up
-    setRef(first.w, 'gs', clamp(d.gt0 + dt, d.lo, first.t0));
-  } else if (d.kind === 'ge') {
-    setRef(last.w, 'ge', clamp(d.gt1 + dt, last.t0 + 0.1, d.hi));
-  } else if (d.kind === 'gmove') {
-    const k = clamp(dt, d.lo - d.gt0, d.hi - d.gt1);
-    for (const b of d.ws) { setRef(b.w, 't0', b.t0 + k); setRef(b.w, 't1', b.t1 + k); }
-    setRef(first.w, 'gs', d.gt0 + k); setRef(last.w, 'ge', d.gt1 + k);
-  } else if (d.kind === 'w0') {
-    // the line between two words: the word on the right lights up from here
-    const lo = d.prev ? d.prev.t0 + M : Math.max(d.lo, 0), hi = d.b - M;
-    const v = clamp(d.a + dt, lo, hi);
-    setRef(d.w, 't0', v);
-    if (d.prev) setRef(d.prev, 't1', v);
-    if (!d.prev && v < d.gt0) setRef(d.w, 'gs', v); // first word earlier than the caption: the caption comes with it
-  } else if (d.kind === 'wmove') {
-    // slide the word: its start and its end (the next word's start, or the caption end) move together
-    const lo = (d.prev ? d.prev.t0 + M : d.lo) - d.a;
-    const hi = (d.next ? (d.ws[d.i + 2] ? d.ws[d.i + 2].t0 : d.gt1) - M : d.hi) - d.b;
-    const k = clamp(dt, lo, hi);
-    setRef(d.w, 't0', d.a + k); setRef(d.w, 't1', d.b + k);
-    if (d.prev) setRef(d.prev, 't1', d.a + k);
-    if (d.next) setRef(d.next, 't0', d.b + k); else setRef(d.w, 'ge', d.b + k);
-    if (!d.prev) setRef(d.w, 'gs', Math.min(d.gt0, d.a + k));
-  }
-  changed(false);
+  if (d.moved) applyEdit(d, T - cT(d.x0));
+}
+
+// [ and ] = the selected word or caption starts / ends at the playhead
+function edgeAtPlayhead(end) {
+  const ss = selSpan(), sg = selGroup();
+  if (!ss && !sg) return false;
+  let h;
+  if (sg) h = { kind: end ? 'ge' : 'gs', g: sg };
+  else if (!end) h = { kind: 'w0', s: ss };
+  else if (ss.last) h = { kind: 'ge', g: ss.g };
+  else { const sp = spans(); h = { kind: 'w0', s: sp[sp.findIndex((x) => x.w.ref === ss.w.ref) + 1] }; }
+  const d = beginEdit(h);
+  applyEdit(d, t - (h.kind === 'w0' ? d.a : h.kind === 'gs' ? d.gt0 : d.gt1));
+  renderSubs();
+  return true;
 }
 
 // Tap timing: play, press K (or the button) as each word is said; that word lights up from that moment
@@ -801,6 +877,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowLeft') seekTo(t - (e.shiftKey ? 1 : 1 / 30));
   if (e.code === 'ArrowRight') seekTo(t + (e.shiftKey ? 1 : 1 / 30));
   if (e.code === 'KeyK') { e.preventDefault(); tap(); }
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') { if (edgeAtPlayhead(e.code === 'BracketRight')) e.preventDefault(); }
   if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoCaps(); }
 });
 $('#guides').addEventListener('change', sync);
@@ -834,4 +911,4 @@ window.addEventListener('resize', drawTimeline);
 })();
 
 void END_LEN; void px; void tx;
-if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, get t() { return t; } }; // local test hook
+if (location.hostname === 'localhost') window.__ed = { st, changed, renderSubs, seekTo, CAP, capHit, cX, get sel() { return capSel; }, get t() { return t; }, get plan() { return plan; } }; // local test hook

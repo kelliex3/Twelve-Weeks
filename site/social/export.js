@@ -1,5 +1,5 @@
 // Twelve Weeks social editor: export to MP4 in the browser (WebCodecs H.264 + AAC/Opus, muxed with mp4-muxer). Clip frames come
-// from playing each clip once at normal speed (requestVideoFrameCallback), so a 30 s clip takes about 30 s to render.
+// from playing each clip once (requestVideoFrameCallback), at normal speed or slower if this PC cannot draw every frame in time.
 import { Muxer, ArrayBufferTarget } from 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm';
 import { drawFrame, SIZES } from './compose.js';
 import { segAt, srcTime, SR } from './engine.js';
@@ -8,10 +8,13 @@ export function exportSupported() {
   return typeof VideoEncoder !== 'undefined' && typeof AudioEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 }
 
-async function pickVideo(W, H, fps) {
+// Software first: some graphics card encoders silently drop frames (an export came out with every other frame missing),
+// and the software one was as fast or faster in tests. `skip` = encoder setups that already dropped frames.
+async function pickVideo(W, H, fps, skip = []) {
   const bitrate = Math.round(W * H * fps * 0.2); // ~12 Mbps at 1080x1920/30, ~25 at 60
-  for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.4d0033', 'avc1.42003e']) {
-    for (const hw of ['prefer-hardware', 'no-preference']) {
+  for (const hw of ['prefer-software', 'prefer-hardware', 'no-preference']) {
+    for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.4d0033', 'avc1.42003e']) {
+      if (skip.includes(hw)) continue;
       const cfg = { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: hw, avc: { format: 'avc' }, latencyMode: 'quality' };
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* next */ }
     }
@@ -43,9 +46,19 @@ const seek = (v, t) => new Promise((res) => {
 });
 
 export async function exportVideo(st, plan, audio, onProgress, cancelled) {
+  const skip = [];
+  for (;;) {
+    try { return await exportOnce(st, plan, audio, onProgress, cancelled, skip); } catch (e) {
+      if (!e.dropped || skip.length >= 2) throw e;
+      skip.push(e.dropped); // this encoder lost frames: do it again with the next one
+    }
+  }
+}
+
+async function exportOnce(st, plan, audio, onProgress, cancelled, skip) {
   const [W, H] = SIZES[st.format];
   const fps = st.fps;
-  const [vcfg, acfg] = [await pickVideo(W, H, fps), await pickAudio()];
+  const [vcfg, acfg] = [await pickVideo(W, H, fps, skip), await pickAudio()];
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
@@ -54,8 +67,8 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled) {
     fastStart: 'in-memory',
     firstTimestampBehavior: 'offset',
   });
-  let fail = null;
-  const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { fail = e; } });
+  let fail = null, outN = 0;
+  const venc = new VideoEncoder({ output: (c, m) => { outN++; muxer.addVideoChunk(c, m); }, error: (e) => { fail = e; } });
   venc.configure(vcfg);
   const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { fail = e; } });
   aenc.configure(acfg[0]);
@@ -73,12 +86,14 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled) {
     return vids.get(clip);
   };
 
+  let cost = 1000 / fps / 2; // average ms to draw + hand over one frame
   const emit = (k, src, seg) => {
-    const t = k / fps;
+    const t = k / fps, t0 = performance.now();
     drawFrame(ctx, st, src, seg, t, last);
     const vf = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
     venc.encode(vf, { keyFrame: k % (fps * 2) === 0 });
     vf.close();
+    cost = cost * 0.8 + (performance.now() - t0) * 0.2;
     onProgress(0.03 + 0.92 * (k + 1) / N);
   };
   const drain = async () => { while (venc.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 4)); };
@@ -110,6 +125,9 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled) {
           const m = meta.mediaTime;
           while (k < kEnd && srcTime(seg, k / fps) <= m + 0.5 / fps) { emit(k, v, seg); k++; }
           if (k >= kEnd) { v.pause(); return finish(resolve); }
+          // a slow PC cannot draw every frame at full speed: play the clip slower so no frame is skipped
+          const rate = Math.max(0.1, Math.min(1, (1000 / fps) / (cost * 1.6 + 6)));
+          if (Math.abs(v.playbackRate - rate) > 0.08) v.playbackRate = rate;
           if (venc.encodeQueueSize > 12) { v.pause(); paused = true; await drain(); last = performance.now(); }
           if (v.ended) { while (k < kEnd) { emit(k, v, seg); k++; } return finish(resolve); }
           v.requestVideoFrameCallback(step);
@@ -131,6 +149,8 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled) {
     }
   }
   await venc.flush();
+  if (outN < N * 0.98) { venc.close(); aenc.close(); for (const v of vids.values()) { v.removeAttribute('src'); v.load(); } }
+  if (outN < N * 0.98) throw Object.assign(new Error(`video encoder lost frames (${outN} of ${N})`), { dropped: vcfg.hardwareAcceleration });
 
   // soundtrack: the mixed buffer, in 20 ms pieces
   const total = audio.length, block = 960;
@@ -148,6 +168,7 @@ export async function exportVideo(st, plan, audio, onProgress, cancelled) {
   if (fail) throw fail;
   muxer.finalize();
   for (const v of vids.values()) { v.removeAttribute('src'); v.load(); }
+  venc.close(); aenc.close();
   onProgress(1);
   return new Blob([target.buffer], { type: 'video/mp4' });
 }
