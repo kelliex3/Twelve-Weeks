@@ -54,6 +54,11 @@ int main(int argc, char **argv) {
     CHECK(fr13_parse(&d, pc, strlen(pc)) && d.has_popen && !d.popen && !fr13_can_invite(&d, &d.f[0]), "a closed party: the member cannot invite");
     memcpy(o, "\"xxxx\":0   ", 11);
     CHECK(fr13_parse(&d, pc, strlen(pc)) && !d.has_popen && !fr13_can_invite(&d, &d.f[0]) && !fr13_open_row(&d), "an older daemon (no open key): leader only, no row");
+    CHECK(fr13_parse(&d, pm, strlen(pm)) && fr13_party_rows(&d) == 4, "a member's PARTY section: 2 members + READY UP + LEAVE");
+    { static char pl[1024]; snprintf(pl, sizeof pl, "%s", pm); char *q = strstr(pl, "\"meLeader\":false"); memcpy(q, "\"meLeader\":true ", 16);
+      CHECK(fr13_parse(&d, pl, strlen(pl)) && d.me_leader && fr13_party_rows(&d) == 3 && fr13_open_row(&d), "the leader's PARTY section: 2 members + DISBAND (no search row), settings shown"); }
+    { static char pf[1024]; snprintf(pf, sizeof pf, "%s", pm); char *q = strstr(pf, "\"max\":4"); memcpy(q, "\"max\":2", 7);
+      CHECK(fr13_parse(&d, pf, strlen(pf)) && fr13_open_row(&d), "a full party still shows its PARTY SETTINGS row"); }
     CHECK(!fr13_parse(&d, "{\"ok\":1,\"me\":{\"id\":\"s:1\"", 24), "a truncated reply is refused");
     CHECK(!fr13_parse(&d, "garbage", 7), "garbage is refused");
     printf("%s\n", fails ? "FAILED" : "all ok");
