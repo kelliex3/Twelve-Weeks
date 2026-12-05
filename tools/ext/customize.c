@@ -92,6 +92,7 @@ static int g_cz_reseal; static int cz_is_kellie(void); static void cz_drop_progr
 static int cz_seal_check(char *buf, const char **why, const char *fname) { (void)buf; (void)fname; *why = "no seal in this build"; return 1; }
 static const char *cz_seal_acct(char *b) { (void)b; return NULL; }
 static const char *cz_seal_key_now(const char *tok, int have_tok, char *acct) { (void)tok; (void)have_tok; (void)acct; return NULL; }
+static int cz_seal_copy_ok(char *buf) { (void)buf; return 1; }
 #endif
 static void cz_save(void);
 static void cz_upload_mark(const char *buf, int n);
@@ -463,7 +464,7 @@ static void cz_ach_tick(void) {
 }
 #include "cz_restore.h"         // unlock progress restore from the server (re/restore-1126/SPEC.md)
 // The worker thread (clan_worker) copies the reply here; cz_restore_tick applies it on the thread that owns g_cz.
-static char g_czr_txt[8192];
+static char g_czr_txt[65536];                       // (ver 2: the career lines + up to 3 copies of the file, each <= 16 KB)
 static volatile LONG g_czr_ready, g_czr_done, g_czr_tries, g_czr_dead;
 static void cz_restore_ingest(const char *t) {      // worker thread: reply op CZR_REPLY
     if (g_czr_done || g_czr_ready) return;
@@ -536,15 +537,38 @@ static void cz_restore_tick(uint64_t now) {         // from cz_stats_tick (every
         cz_srv_t s;
         char log[400];
         int ok = cz_srv_parse(&s, g_czr_txt);
+        // first the account's own sealed copies (both factions + grants: a file lost on this PC comes back whole),
+        // then the career counters for the faction played now (they count what the copies already gave back)
+        int nc = 0, ncopy = 0, nbad = 0;
+        if (ok) {
+            static char cb[16384 + 128];
+            static cz_profile_t cp;
+            const char *pos = NULL, *at;
+            int len;
+            while (cz_copy_next(g_czr_txt, &pos, &at, &len)) {
+                if (len >= (int)sizeof cb) { nbad++; continue; }
+                memcpy(cb, at, (size_t)len);
+                cb[len] = 0;
+#ifdef T2R_RELEASE
+                if (!cz_seal_copy_ok(cb)) { nbad++; continue; }
+#else
+                (void)cz_seal_copy_ok(cb);                   // (dev build: no seal key, every copy counts)
+#endif
+                if (!cz_parse(&cp, cb)) { nbad++; continue; }
+                ncopy++;
+                nc += cz_copy_merge(&g_cz, &cp);
+            }
+        }
         int n = ok ? cz_srv_merge(&g_cz, fac, &s, log, sizeof log) : 0;
         InterlockedExchange(&g_czr_done, 1);
         if (!ok) { xlog("customize: restore reply not understood (%.60s)", g_czr_txt); return; }
-        if (n) { g_cz_gen++; cz_save(); }
-        xlog("customize: restore from the server for %s: %d line(s), %d counter(s) raised%s", CZ_FAC_NAME[fac], s.lines, n, n ? log : "");
+        if (n || nc) { g_cz_gen++; cz_save(); }
+        xlog("customize: restore from the server: %d saved cop%s (%d not accepted), %d value(s) raised from them; %s: %d line(s), %d counter(s) raised%s",
+             ncopy, ncopy == 1 ? "y" : "ies", nbad, nc, CZ_FAC_NAME[fac], s.lines, n, n ? log : "");
         return;
     }
     if (g_czr_dead >= 2 || g_czr_tries >= 3 || now < next) return;
-    static const uint8_t ver = 1;
+    const uint8_t ver = g_czr_dead ? 1 : 2;          // 2 = with the saved copies; an older daemon answers only 1
     if (clan_send(CZR_OP, &ver, 1)) { InterlockedIncrement(&g_czr_tries); next = now + 10000; }
 }
 static void cz_stats_tick(void) {

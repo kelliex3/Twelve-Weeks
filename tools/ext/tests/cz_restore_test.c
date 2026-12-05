@@ -104,6 +104,44 @@ int main(void) {
     CHECK(cz_srv_merge(&p, 0, &bad, log, sizeof log) == 0);
     CHECK(cz_srv_parse(&s, "v=1\ncount\t1\t99999999999\n") && s.cnt[1] == 1000000);   // capped like cz_parse
 
+    // 7. ver 2: the account's saved copies. The local file lost scar entirely (seen on the server: 83 scar matches -> 0).
+    {
+        char a[1024], b[1024], rep[4096];
+        const char *gl = cz_label("HOODIE");
+        CHECK(gl != NULL);
+        snprintf(a, sizeof a, "T2RCZ1\nstat wlf matches 99\nstat scar matches 83\nstat scar wins 44\nstat wlf kellie 1\nmapwin scar %s 6\ncount scar %s 300\nbest scar %s 12\ngrant HOODIE\n",
+                 CZ_UMAP_KEY[0], CZ_LBL_KEY[1], CZ_LBL_KEY[1]);
+        snprintf(b, sizeof b, "T2RCZ1\nstat wlf matches 120\nstat scar matches 20\n");
+        snprintf(rep, sizeof rep, "v=1\nmatches\t200\ncopy\t%d\n%s\ncopy\t%d\n%s\ncopy\t999\nshort", (int)strlen(a), a, (int)strlen(b), b);
+        CHECK(cz_srv_parse(&s, rep) == 1 && s.matches == 200);            // the copy blocks do not disturb the career lines
+        const char *pos = NULL, *at; int len, nb = 0;
+        cz_profile_t loc, cp;
+        memset(&loc, 0, sizeof loc);
+        loc.fs[0].st[CZK_MATCHES] = 110;                                   // wlf kept locally (more than copy a, less than copy b)
+        int raised = 0;
+        while (cz_copy_next(rep, &pos, &at, &len)) {
+            char buf[1100];
+            CHECK(len < (int)sizeof buf);
+            memcpy(buf, at, (size_t)len); buf[len] = 0;
+            CHECK(cz_parse(&cp, buf) == 1);
+            raised += cz_copy_merge(&loc, &cp);
+            nb++;
+        }
+        CHECK(nb == 2);                                                     // the cut third block is skipped
+        CHECK(loc.fs[0].st[CZK_MATCHES] == 120);                           // max over local and both copies
+        CHECK(loc.fs[1].st[CZK_MATCHES] == 83 && loc.fs[1].st[CZK_WINS] == 44);
+        CHECK(loc.fs[1].mw[0] == 6 && loc.fs[1].cnt[1] == 300 && loc.fs[1].best[1] == 12);
+        CHECK(loc.fs[0].st[CZK_KELLIE] == 0);                               // KELLIE follows the account, never a copy
+        int g = 0; for (int i = 0; i < CZ_NGRANT; i++) if (loc.grant[i] == gl) g++;
+        CHECK(g == 1);
+        CHECK(raised > 0 && cz_copy_merge(&loc, &cp) == 0);                // merging the last copy again changes nothing
+        // the career rule afterwards on scar: server 200 - wlf 120 = 80 < the 83 already there: not lowered
+        cz_srv_merge(&loc, 1, &s, log, sizeof log);
+        CHECK(loc.fs[1].st[CZK_MATCHES] == 83);
+        pos = NULL;
+        CHECK(cz_copy_next("v=1\nmatches\t3\n", &pos, &at, &len) == 0);   // no copies at all
+    }
+
     printf(fails ? "cz_restore_test: %d FAILED\n" : "cz_restore_test: all ok\n", fails);
     return fails ? 1 : 0;
 }
