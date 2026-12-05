@@ -271,7 +271,7 @@ function titleCard(ctx, st, W, H, seg, t) {
 }
 
 // End card: over the last clip's final seconds (from st.endAt) the picture blurs and darkens while the clip keeps playing,
-// and PLAY FOR FREE NOW comes up on top. No cut. (Patch notes have no clip at the end: there it holds on the last frame.)
+// and PLAY FOR FREE NOW + TWELVE-WEEKS.COM come up on top. No cut. (Patch notes have no clip at the end: there it holds on the last frame.)
 const FADE_LEN = 1.0;
 
 function endLayer(ctx, st, W, H, k, l2) {
@@ -287,7 +287,9 @@ function endLayer(ctx, st, W, H, k, l2) {
   if (ctx.measureText(big).width > maxW) size = Math.floor(size * maxW / ctx.measureText(big).width);
   const y = H * 0.48 - (1 - l2) * 16;
   text(ctx, big, W / 2, y, size + 'px ' + hf(st), '#fff', { blur: 30, dy: 8 });
-  text(ctx, 'Requires The Last of Us Part II', W / 2, y + size * 0.62 + 34, '600 ' + (v ? 38 : 34) + 'px "Archivo Narrow"', 'rgba(255,255,255,.82)', { spacing: 1, blur: 10, dy: 3 });
+  const y2 = y + size * 0.62 + 46;
+  text(ctx, 'TWELVE-WEEKS.COM', W / 2, y2, '700 ' + (v ? 60 : 54) + 'px "Archivo Narrow"', GOLD, { spacing: 4, blur: 12, dy: 3 });
+  text(ctx, 'Requires The Last of Us Part II', W / 2, y2 + (v ? 64 : 58), '600 ' + (v ? 36 : 32) + 'px "Archivo Narrow"', 'rgba(255,255,255,.78)', { spacing: 1, blur: 10, dy: 3 });
   ctx.restore();
 }
 
