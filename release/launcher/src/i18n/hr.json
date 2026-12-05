@@ -1017,5 +1017,8 @@
  "survivor": "preživjeli",
  "SURVIVOR": "PREŽIVJELI",
  "s": "s",
- "{n} s": "{n} s"
+ "{n} s": "{n} s",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "Ovo je verzija igre s Epic Gamesa, a ova modificirana verzija za nju još nema datoteke. Pritisni Ažuriraj klijent i pokušaj ponovno; ako i dalje piše ovo, jednom pritisni PRIJAVI GREŠKU.",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "Nedostaje Steam pomoćnik (t2r-steam.exe): antivirus ga je vjerojatno uklonio. Bez njega podudaranja ne rade. Otvori povijest zaštite svog antivirusa (Windows sigurnost > Zaštita od virusa i prijetnji > Povijest zaštite), vrati t2r-steam.exe i dodaj ovu mapu u iznimke: {dir}. Zatim pritisni Provjeri / Popravi u Settings > Files i ponovno igraj.",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows nije dopustio pokretanje Steam pomoćnika (t2r-steam.exe): antivirus ili Smart App Control ga je vjerojatno blokirao. Bez njega podudaranja ne rade. Otvori povijest zaštite svog antivirusa (Windows sigurnost > Zaštita od virusa i prijetnji > Povijest zaštite), dopusti t2r-steam.exe i dodaj ovu mapu u iznimke: {dir}. Zatim ponovno pokreni računalo i ponovno pritisni Igraj."
 }

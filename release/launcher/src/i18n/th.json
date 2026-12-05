@@ -1017,5 +1017,8 @@
  "survivor": "ผู้รอดชีวิต",
  "SURVIVOR": "ผู้รอดชีวิต",
  "s": "วินาที",
- "{n} s": "{n} วินาที"
+ "{n} s": "{n} วินาที",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "นี่คือเวอร์ชัน Epic Games ของเกม และเวอร์ชันมอดนี้ยังไม่มีไฟล์สำหรับเวอร์ชันนี้ กด Update client แล้วลองอีกครั้ง หากยังแสดงข้อความนี้ โปรดกด REPORT A BUG หนึ่งครั้ง",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "ไม่พบตัวช่วย Steam (t2r-steam.exe) อาจเป็นเพราะโปรแกรมป้องกันไวรัสลบออกไป การจับคู่จะใช้งานไม่ได้หากไม่มีไฟล์นี้ เปิดประวัติการป้องกันของโปรแกรมป้องกันไวรัส (Windows Security > Virus & threat protection > Protection history) กู้คืน t2r-steam.exe และเพิ่มโฟลเดอร์นี้ในรายการยกเว้น: {dir} จากนั้นกด Verify / Repair ใน Settings > Files แล้วกดเล่นอีกครั้ง",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows ไม่ยอมเริ่มตัวช่วย Steam (t2r-steam.exe) อาจเป็นเพราะโปรแกรมป้องกันไวรัสหรือ Smart App Control บล็อกไว้ การจับคู่จะใช้งานไม่ได้หากไม่มีตัวช่วยนี้ เปิดประวัติการป้องกันของโปรแกรมป้องกันไวรัส (Windows Security > Virus & threat protection > Protection history) อนุญาต t2r-steam.exe และเพิ่มโฟลเดอร์นี้ในรายการยกเว้น: {dir} จากนั้นรีสตาร์ทเครื่องแล้วกดเล่นอีกครั้ง"
 }

@@ -1017,5 +1017,8 @@
  "survivor": "生还者",
  "SURVIVOR": "生还者",
  "s": "秒",
- "{n} s": "{n}秒"
+ "{n} s": "{n}秒",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "这是游戏的 Epic Games 版本，而本模组版本尚未提供相应文件。请点击“更新客户端”后重试；如果仍然显示此提示，请点击一次“报告错误”。",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "找不到 Steam 辅助程序 (t2r-steam.exe)，可能已被杀毒软件删除。没有它将无法进行比赛。请打开杀毒软件的保护历史记录（Windows 安全中心 > 病毒和威胁防护 > 保护历史记录），还原 t2r-steam.exe，并将此文件夹添加到排除项：{dir}。然后在“设置 > 文件”中点击“验证/修复”，再重新开始游戏。",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows 无法启动 Steam 辅助程序 (t2r-steam.exe)，可能是杀毒软件或智能应用控制阻止了它。没有它将无法进行比赛。请打开杀毒软件的保护历史记录（Windows 安全中心 > 病毒和威胁防护 > 保护历史记录），允许 t2r-steam.exe 运行，并将此文件夹添加到排除项：{dir}。然后重启电脑，再次点击“开始游戏”。"
 }

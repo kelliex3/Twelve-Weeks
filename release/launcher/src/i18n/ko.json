@@ -1017,5 +1017,8 @@
  "survivor": "생존자",
  "SURVIVOR": "생존자",
  "s": "초",
- "{n} s": "{n}초"
+ "{n} s": "{n}초",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "이것은 게임의 Epic Games 버전이며, 이 모드 버전에는 아직 해당 파일이 없습니다. UPDATE CLIENT를 누른 후 다시 시도하십시오. 그래도 같은 내용이 표시되면 REPORT A BUG 버튼을 한 번 눌러 주십시오.",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "Steam 도우미(t2r-steam.exe)가 없습니다. 백신이 삭제했을 가능성이 높습니다. 이것이 없으면 매치를 할 수 없습니다. Windows 보안 > 바이러스 및 위협 방지 > 보호 기록에서 백신 기록을 열고, t2r-steam.exe를 복원한 후 이 폴더를 예외에 추가하십시오: {dir}. 그런 다음 설정 > 파일에서 확인 / 복구를 누르고 다시 플레이하십시오.",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows가 Steam 도우미(t2r-steam.exe)의 실행을 거부했습니다. 백신이나 스마트 앱 컨트롤이 차단했을 가능성이 높습니다. 이것이 없으면 매치를 할 수 없습니다. Windows 보안 > 바이러스 및 위협 방지 > 보호 기록에서 백신 기록을 열고, t2r-steam.exe를 허용한 후 이 폴더를 예외에 추가하십시오: {dir}. PC를 다시 시작한 후 플레이를 다시 누르십시오."
 }

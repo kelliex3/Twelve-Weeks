@@ -1017,5 +1017,8 @@
  "survivor": "SURVIVOR",
  "SURVIVOR": "生存者",
  "s": "秒",
- "{n} s": "{n}秒"
+ "{n} s": "{n}秒",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "これは Epic Games 版のゲームですが、このMOD版にはまだそのファイルがありません。「クライアントを更新」を押して再試行してください。それでも同じメッセージが表示される場合は、「バグを報告」を一度押してください。",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "Steam ヘルパー（t2r-steam.exe）が見つかりません。アンチウイルスが削除した可能性があります。これがないとマッチは機能しません。アンチウイルスの保護履歴（Windows セキュリティ > ウイルスと脅威の防止 > 保護の履歴）を開き、t2r-steam.exe を復元して、このフォルダを除外に追加してください：{dir}。その後、設定 > ファイルで「検証／修復」を押し、再度プレイしてください。",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows が Steam ヘルパー（t2r-steam.exe）の起動を拒否しました。アンチウイルスまたはスマート アプリ コントロールがブロックした可能性があります。これがないとマッチは機能しません。アンチウイルスの保護履歴（Windows セキュリティ > ウイルスと脅威の防止 > 保護の履歴）を開き、t2r-steam.exe を許可して、このフォルダを除外に追加してください：{dir}。その後PCを再起動し、再度プレイを押してください。"
 }

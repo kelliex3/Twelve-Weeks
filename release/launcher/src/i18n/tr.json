@@ -1017,5 +1017,8 @@
  "survivor": "afetzede",
  "SURVIVOR": "AFETZEDE",
  "s": "sn",
- "{n} s": "{n} sn"
+ "{n} s": "{n} sn",
+ "This is the Epic Games version of the game, and this mod version has no files for it yet. Press Update client and try again; if it still says this, please press REPORT A BUG once.": "Bu, oyunun Epic Games sürümü; bu mod sürümünün bu sürüm için henüz dosyası yok. UPDATE CLIENT'a bas ve tekrar dene; yine bu mesajı görürsen lütfen bir kez HATA BİLDİR'e bas.",
+ "The Steam helper (t2r-steam.exe) is missing: an antivirus probably removed it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), restore t2r-steam.exe and add this folder to the exclusions: {dir}. Then press Verify / Repair in Settings > Files and Play again.": "Steam yardımcısı (t2r-steam.exe) eksik: büyük ihtimalle bir antivirüs kaldırmış. Bu olmadan karşılaşmalar çalışmaz. Antivirüsünün koruma geçmişini aç (Windows Güvenliği > Virüs ve tehdit koruması > Koruma geçmişi), t2r-steam.exe'yi geri yükle ve bu klasörü istisnalara ekle: {dir}. Sonra Ayarlar > Dosyalar bölümünden Doğrula / Onar'a bas ve tekrar oynamayı dene.",
+ "Windows refused to start the Steam helper (t2r-steam.exe): an antivirus or Smart App Control probably blocked it. Matches do not work without it. Open the protection history of your antivirus (Windows Security > Virus & threat protection > Protection history), allow t2r-steam.exe and add this folder to the exclusions: {dir}. Then restart the PC and press Play again.": "Windows Steam yardımcısını (t2r-steam.exe) başlatmayı reddetti: bir antivirüs ya da Akıllı Uygulama Denetimi büyük ihtimalle engelledi. Bu olmadan karşılaşmalar çalışmaz. Antivirüsünün koruma geçmişini aç (Windows Güvenliği > Virüs ve tehdit koruması > Koruma geçmişi), t2r-steam.exe'ye izin ver ve bu klasörü istisnalara ekle: {dir}. Sonra bilgisayarını yeniden başlat ve tekrar Oyna'ya bas."
 }
