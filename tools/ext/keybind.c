@@ -364,10 +364,26 @@ static void keybind_swap_tick(void) {
     if (d && !was && pl && !pend) {
         side0 = *(volatile int32_t *)(pl + 0x4820);
         uint64_t none = 0, ar = dc_call(fnv64("player-is-aiming?"), 0, &none);
+        int aiming = ar != ~0ULL && (ar & 0xff);
+        if (!aiming) {
+            // Outside aiming the engine's TryShoulderSwap never flips (its camera check refuses: 7 of 7 "NOT swapped"), and the
+            // injected shoulder-switch reaches the melee read instead (the pad's shoulder swap is Square = melee outside aim) = a melee
+            // prompt. So outside aiming: no command at all, flip the side word by hand. winmm's hk_TryShoulderSwap reads player+0x4820
+            // every frame after the engine's call and moves the mirror, the pistol hand and the hip camera onto it; the next aim starts
+            // on that side (the engine keeps the word between aims). Not while a melee / finisher / down / ragdoll owns the body.
+            if (hrx_busy_own() || (side0 != 0 && side0 != 1)) {
+                if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (not aiming, side %d) - body busy, no swap", side0);
+            } else {
+                *(volatile int32_t *)(pl + 0x4820) = side0 ? 0 : 1;
+                if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (not aiming) -> side %d -> %d by hand", side0, side0 ? 0 : 1);
+            }
+            was = d;
+            return;
+        }
         int ok = padinj_press("shoulder-switch", 120);                  // (the engine reads this one or shoulder-switch-release, by a setting:
         ok |= padinj_press("shoulder-switch-release", 120) << 1;        //  each is injected once its bit is learned, the other is never read)
         pend = 1; pend_at = GetTickCount64();
-        if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (%s, side %d) -> shoulder-switch %s", ar != ~0ULL && (ar & 0xff) ? "aiming" : "not aiming",
+        if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (aiming, side %d) -> shoulder-switch %s",
                                    side0, ok == 3 ? "injected (both)" : ok == 1 ? "injected" : ok == 2 ? "injected (release form)" : "NOT injected (command bit not learned yet)");
         if (!ok) pend = 0;
     } else if (pend && (!pl || GetTickCount64() - pend_at > 400 || *(volatile int32_t *)(pl + 0x4820) != side0)) {
