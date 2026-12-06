@@ -39,6 +39,7 @@
 @tu 14 winmm/src/net/game/net-engine.cpp
 @tu 15 winmm/src/gameplay/perks/definitions/agility.cpp
 @tu 16 winmm/src/net/match/match.cpp
+@tu 17 winmm/src/gameplay/barrel-check.cpp
 
 0 | 0x18000A190 | FUNC | 0 | DcManager::Lookup | &DcManager::Lookup | asserts "DcManager::Lookup_ == nullptr" / "Function pointer was not set!" with line 0x1e (engine/script.cpp:30), then tail-jumps through the pattern pointer 0x180139cd8 with edx = 0
 0 | 0x18004BF70 | FUNC | 0 | net::match::Get | &net::match::Get | lea rax,[0x180135388]; ret (match.cpp: `Match& Get() { return g_theMatch; }`)
@@ -128,7 +129,7 @@
 - | 0x1800106D0 | FUNC | 0 | DC::detail::Invoke<fixed_string<12>{"alloc-color"}> | pdb:DC::detail::Invoke<fixed_string<12>{"alloc-color"}> | map_ext: v1.08 function paired with the source function (aligned-call); ext use: call
 - | 0x1800123D0 | FUNC | 0 | DC::detail::Invoke<fixed_string<16>{"cipher-get-text"}> | pdb:DC::detail::Invoke<fixed_string<16>{"cipher-get-text"}> | map_ext: v1.08 function paired with the source function (callgraph); ext use: call
 - | 0x180015930 | FUNC | 0 | gameplay::barrelcheck::ImpactBlocked | pdb:gameplay::barrelcheck::ImpactBlocked | disasm: v1.08 0x180015930 cmp rcx,0x6c0 (kProjectileBulletArgs) + latch mutex + latch loop; called from hk_BulletHitVictim's barrel gate at 0x18002e753 (flags set, then tail jump to 0x180015a60 = NotifyDeniedImpact); ext use: call (hit forward gate a)
-- | 0x180015A70 | FUNC | 0 | gameplay::barrelcheck::Tick | pdb:gameplay::barrelcheck::Tick | map_ext: v1.08 function paired with the source function (callgraph); ext use: code
+17 | 0x180015A70 | SLOT | 0 | gameplay::barrelcheck::Tick | T2R_SLOT(&gameplay::barrelcheck::TickImpl) | map_ext: v1.08 function paired with the source function (callgraph); the ext hooks it at its entry (install_marker_draw_hook: its HUD draws follow it each frame)
 - | 0x1800171E0 | FUNC | 0 | gameplay::barrelcheck::`anonymous namespace'::ReadLocatorPos | pdb:gameplay::barrelcheck::`anonymous namespace'::ReadLocatorPos | map_ext: v1.08 function paired with the source function (callgraph); ext use: call
 - | 0x1800189A0 | FUNC | 0 | gameplay::loadout::Selected | pdb:gameplay::loadout::Selected | map_ext: v1.08 function paired with the source function (code); ext use: call
 - | 0x180018B00 | FUNC | 0 | gameplay::loadout::IsEquipped | pdb:gameplay::loadout::IsEquipped | map_ext: v1.08 function paired with the source function (aligned-call); ext use: call

@@ -182,3 +182,7 @@ T2R_ABI(0x18004C1A0ull, kSlot, 0x0u, "net::match::Match::Reset", T2R_SLOT(&net::
 T2R_ABI(0x18004C2B0ull, kData, 0x8u, "g_menuTaskNodeAfterMatch", &g_menuTaskNodeAfterMatch)
 T2R_ABI(0x18004C2BAull, kData, 0x8u, "g_menuTaskSubAfterMatch", &g_menuTaskSubAfterMatch)
 #endif
+
+#if T2R_ABI_TU == 17   // winmm/src/gameplay/barrel-check.cpp
+T2R_ABI(0x180015A70ull, kSlot, 0x0u, "gameplay::barrelcheck::Tick", T2R_SLOT(&gameplay::barrelcheck::TickImpl))
+#endif

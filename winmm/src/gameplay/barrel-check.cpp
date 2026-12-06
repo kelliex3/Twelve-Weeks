@@ -17,6 +17,7 @@
 #include <iterator>
 #include <mutex>
 #include "loader/exe-build.hpp"
+#include "loader/t2r-hook.hpp"
 
 namespace gameplay::barrelcheck {
 
@@ -594,7 +595,7 @@ namespace gameplay::barrelcheck {
         s_pendingFx.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void Tick()
+    static void TickImpl()
     {
         if (!g_enabled || !ENTITY::DOES_EXIST(SID("player"))) {
             ResetPending();
@@ -822,4 +823,11 @@ namespace gameplay::barrelcheck {
             }
         }
     }
+
+    // t2r-ext draws its HUD right after this (v1.08 FUN_180015a70, the per-frame marker draw): a hook slot, as loader/t2r-hook.hpp.
+    T2R_HOOK_ENTRY void Tick() { T2R_HOOKABLE(&TickImpl)(); }
 }
+
+// t2r-ext address table: this file's entries (tools/winmm_abi/abi_map.txt, loader/t2r-abi.hpp)
+#define T2R_ABI_TU 17
+#include "loader/t2r-abi-tu.inc"
