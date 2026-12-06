@@ -187,7 +187,7 @@ public static class CollisionCatalog
 		{
 			return (LevelObjectPath.ArtGroupVisualOnly, null, $"Art group '{bare}' exists but has no catalogued collision: a copy would be VISUAL ONLY (players walk through it, no vault / cover).");
 		}
-		return (LevelObjectPath.LevelEditOnly, null, "Baked level geometry. Its collision is part of the level's -phys.pak triangle soup (no per-object body) and its climb / cover edges are in the level's FEATURE_DB. It cannot be spawned as a prop. It can be moved / yaw-rotated / removed in place only by tools/maps/level_edit.py (render matrix + the collision triangles inside its box, obb_of).");
+		return (LevelObjectPath.LevelEditOnly, null, "Baked level geometry: its collision lives in the level's collision, not on the object. Moving it (Enable editing, yaw only) and deleting it (Del) take the collision inside its box along in the build. A copy needs new records in the level, which native maps cannot take yet.");
 	}
 
 	private static string DescribeCollision(string c)

@@ -1398,6 +1398,23 @@ public partial class MainWindow
 
 	private List<MapKit.Issue> RunChecks()
 	{
+		if (_viewport == null)
+		{
+			return RunChecksCore();
+		}
+		_viewport.CollisionOnlyProbes = true;   // grass / trees / wires in the drawn meshes gave tens of false errors
+		try
+		{
+			return RunChecksCore();
+		}
+		finally
+		{
+			_viewport.CollisionOnlyProbes = false;
+		}
+	}
+
+	private List<MapKit.Issue> RunChecksCore()
+	{
 		List<MapKit.Issue> l = MapKit.Check(_document.Spawners.ToList(), _viewport == null || !_viewport.HasSurfaceData ? null : _viewport.SurfaceProbe);
 		if (_viewport == null || !_viewport.HasSurfaceData)
 		{

@@ -216,10 +216,11 @@ public sealed partial class ViewportHost
 				continue;
 			}
 			(Vector3 Lo, Vector3 Hi) box = kv.Value.UsesArtGroupMesh && _artBox.TryGetValue(MapKit.PreviewArt(s), out var b) ? b : (new Vector3(-0.3f), new Vector3(0.3f));
-			Quaternion inv = Quaternion.Conjugate(s.EffectiveRotationQuaternion);
+			(Vector3 sp, Quaternion sq) = SpawnerSpace.World(s);
+			Quaternion inv = Quaternion.Conjugate(sq);
 			Vector3 sc = s.Scale * kv.Value.BaseScale;
 			Vector3 lo = Vector3.Min(box.Lo * sc, box.Hi * sc) - new Vector3(0.02f), hi = Vector3.Max(box.Lo * sc, box.Hi * sc) + new Vector3(0.02f);
-			Vector3 lo2 = Vector3.Transform(o - s.Position, inv), ld = Vector3.Transform(d, inv);
+			Vector3 lo2 = Vector3.Transform(o - sp, inv), ld = Vector3.Transform(d, inv);
 			if (RayBox(lo2, ld, lo, hi) is float tb && tb < best)
 			{
 				best = tb;

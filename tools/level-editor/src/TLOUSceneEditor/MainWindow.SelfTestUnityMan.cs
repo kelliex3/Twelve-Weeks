@@ -248,7 +248,7 @@ public partial class MainWindow
 		_document.Select(sp[0]);
 		CreateEmptyChild();
 		Spawner? child = _document.Selected;
-		Check("Alt+Shift+N creates a child", child != null && child != sp[0] && child.Parent == sp[0] && _document.Spawners.Count == n0 + 1 && Vector3.Distance(child.Position, sp[0].Position) < 1E-4f);
+		Check("Alt+Shift+N creates a child", child != null && child != sp[0] && child.Parent == sp[0] && _document.Spawners.Count == n0 + 1 && Vector3.Distance(SpawnerSpace.WorldPosition(child), SpawnerSpace.WorldPosition(sp[0])) < 1E-4f && child.Position.Length() < 1E-4f);   // stored in the parent's space
 		Undo_Click(this, null!);
 		Check("empty child undoes", _document.Spawners.Count == n0);
 		_document.SelectMany(new List<Spawner> { sp[1], sp[2] }, sp[2]);

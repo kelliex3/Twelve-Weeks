@@ -787,6 +787,7 @@ public partial class MainWindow
 				// level geometry is still streaming in (incremental upload) then; items registered later were never hidden
 				_viewport.MapGeometryCompleted += ApplyGeoEditsToViewport;
 				_viewport.MapGeometryCompleted += () => LoadCollisionSurfaces(false);
+				_viewport.MapGeometryCompleted += GpRegisterLevelMeshes;   // painted grass draws with the level's own meshes
 				_viewport.SkippedMapGroupsChanged += UpdateWarnBar;
 				_viewport.ArtGroupLoadProgress += (n, name) => SetSceneStatus(n > 0 ? $"Loading art groups: {n} left ({name})" : "");
 				// scene draw mode (Shaded / Wireframe / Textured): level meshes are rebuilt a slice per frame
@@ -970,6 +971,10 @@ public partial class MainWindow
 			return;
 		}
 		Point p = e.GetPosition(SceneView);
+		if (GpMouseDown(e))   // grass painter (MainWindow.GrassPaint.cs)
+		{
+			return;
+		}
 		if (DesignMouseDown(p, e))   // design-tools fork: measure tool points (MainWindow.Overlays.cs)
 		{
 			return;
@@ -1060,6 +1065,10 @@ public partial class MainWindow
 
 	private void Scene_PreviewMouseMove(object sender, MouseEventArgs e)
 	{
+		if (GpMouseMove(e))
+		{
+			return;
+		}
 		if (_pxMode && _viewport != null && PxMouseMove(e.GetPosition(SceneView), e))
 		{
 			return;
@@ -1150,6 +1159,10 @@ public partial class MainWindow
 
 	private void Scene_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
 	{
+		if (GpMouseUp(e))
+		{
+			return;
+		}
 		if (_yawDrag != null)
 		{
 			YawDragMove(e.GetPosition(SceneView));
@@ -1375,6 +1388,18 @@ public partial class MainWindow
 		case Key.Escape when _geoMode:
 			_geoWin?.Close();
 			return true;
+		case Key.Escape when _gpMode:
+			_gpWin?.Close();
+			return true;
+		case Key.OemOpenBrackets when _gpMode && _gpRadius != null:
+			_gpRadius.Value = Math.Max(_gpRadius.Minimum, _gpRadius.Value / 1.25);
+			return true;
+		case Key.OemCloseBrackets when _gpMode && _gpRadius != null:
+			_gpRadius.Value = Math.Min(_gpRadius.Maximum, _gpRadius.Value * 1.25);
+			return true;
+		case Key.B when ctrl && shift:
+			if (_gpMode) { _gpWin?.Close(); } else { SetGrassMode(true); }
+			return true;
 		case Key.Escape when _viewport != null && _viewport.SceneFilterActive:
 			_unityHierarchy?.ClearSearch();
 			return true;
@@ -1482,7 +1507,7 @@ public partial class MainWindow
 			foreach (Spawner s in _document.Selection.Where(s => s.Parent != null).ToList())
 			{
 				Spawner before = s.Clone();
-				s.Parent = null;
+				SpawnerSpace.SetParentKeepWorld(s, null);   // stays where it stands
 				undo.Add((s, before));
 			}
 			_document.RecordSnapshotEdits(undo, "Unparent");
@@ -1679,6 +1704,13 @@ public partial class MainWindow
 			break;
 		case "bakedremove-write":
 			WriteBakedEdit(it, remove: true);
+			break;
+		case "leveldelete":
+			if (_viewport != null && !_viewport.IsMapItemSelected(it))
+			{
+				_viewport.SelectMapItem(it);
+			}
+			DeleteSelectedLevelItems();
 			break;
 		case "prefab-save":
 			PxOpen(it);   // MainWindow.PrefabEdit.cs

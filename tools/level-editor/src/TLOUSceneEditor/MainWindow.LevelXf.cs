@@ -392,6 +392,22 @@ public partial class MainWindow
 		g.DeltaMatrix = total;
 		g.CollisionTriangles = LxCollIdx(it)?.Length ?? 0;
 		g.Active = true;
+		if (!LxYawOnly(total) && _lxTiltWarned != it)
+		{
+			_lxTiltWarned = it;
+			NoticeKit($"{it.Name}: the game build can only turn level objects about the up axis and move them. Tilt (rotation X / Z) and scale show here but the build refuses them: set rotation X / Z and scale back to the original.");
+		}
+	}
+
+	private MapItem? _lxTiltWarned;
+
+	/// <summary>The move is a turn about +Y and an offset (what tools/maps/geoedit.py can build).</summary>
+	private static bool LxYawOnly(Matrix4x4 m)
+	{
+		double a = Math.Atan2(m.M31, m.M11), c = Math.Cos(a), s = Math.Sin(a);
+		double e = Math.Max(Math.Max(Math.Abs(m.M11 - c), Math.Abs(m.M13 + s)), Math.Max(Math.Abs(m.M31 - s), Math.Abs(m.M33 - c)));
+		e = Math.Max(e, Math.Max(Math.Max(Math.Abs(m.M12), Math.Abs(m.M21)), Math.Max(Math.Abs(m.M23), Math.Abs(m.M32))));
+		return Math.Max(e, Math.Abs(m.M22 - 1)) <= 2e-3;
 	}
 
 	/// <summary>Called by ApplyOne: a saved "transform" entry is applied to (apply = true) or taken off (false) the viewport item.</summary>

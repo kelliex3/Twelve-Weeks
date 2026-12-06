@@ -287,6 +287,21 @@ public sealed partial class ViewportHost
 		return false;
 	}
 
+	private static readonly HashSet<string> PlantTokens = new HashSet<string> { "tree", "trees", "bush", "bushes", "shrub", "shrubs", "hedge", "hedges", "fern", "ferns", "ivy", "vine", "vines", "foliage", "vegetation", "leaf", "leaves", "moss", "branch", "branches", "grass", "weed", "weeds", "plant", "plants" };
+
+	/// <summary>plants by asset name, whole words only ("street" is not a tree): never part of the render ground (snapping, Map check before collision loads).</summary>
+	internal static bool IsPlantName(string name)
+	{
+		foreach (string t in name.ToLowerInvariant().Split('-', '_', ' ', '.'))
+		{
+			if (PlantTokens.Contains(t))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/// <summary>grass / weed / plant / leaf-card props by asset name (the editor skipped these placements before; planters are props).</summary>
 	internal static bool IsVegetationCard(string name)
 	{

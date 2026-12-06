@@ -880,12 +880,18 @@ public sealed class InspectorUnity
 			bt.Text = "⚠ A copy would be VISUAL ONLY: collision cannot follow";
 			break;
 		default:
-			badge.Background = new SolidColorBrush(Color.FromRgb(0x50, 0x24, 0x24));
-			bt.Foreground = ConsolePanel.ErrorBrush;
-			bt.Text = "⚠ Cannot be duplicated: collision is baked into the level";
+			badge.Background = new SolidColorBrush(Color.FromRgb(0x4E, 0x40, 0x1C));
+			bt.Foreground = ConsolePanel.WarnBrush;
+			bt.Text = "Level object: move it (Enable editing), delete it (Del) or cut it (Geometry edit). No copies yet";
 			break;
 		}
 		col.Body.Children.Add(badge);
+		if (cls.Path != LevelObjectPath.ActorWithCollision && it.RecordOffset >= 0)
+		{
+			Button del = new Button { Content = "Delete (Del)", Margin = new Thickness(0, 2, 0, 4), ToolTip = "Removes the object and its collision from the level. Ctrl+Z brings it back." };
+			del.Click += (_, _) => MapAction?.Invoke("leveldelete", it);
+			col.Body.Children.Add(del);
+		}
 		col.Body.Children.Add(new TextBlock { Text = cls.Explanation, TextWrapping = TextWrapping.Wrap, Foreground = HierarchyPanel.SecondaryBrush, FontSize = 11, Margin = new Thickness(0, 0, 0, 6) });
 		if (cls.Path == LevelObjectPath.ActorWithCollision)
 		{

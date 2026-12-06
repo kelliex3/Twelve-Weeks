@@ -346,6 +346,16 @@ public class EditorDocument
 		Undo.Record(new CompositeCommand($"Delete {value} spawners", ((IEnumerable<List<Spawner>>)list).Select((Func<List<Spawner>, IEditorCommand>)((List<Spawner> subtree) => new DeleteSubtreeCommand(this, subtree))).ToList()));
 	}
 
+	/// <summary>One undo step for spawners that were already added (added) or removed (!added) without undo, e.g. one grass brush stroke.</summary>
+	public void RecordBatch(IReadOnlyList<Spawner> added, IReadOnlyList<Spawner> removed, string description)
+	{
+		List<IEditorCommand> cmds = added.Select(s => (IEditorCommand)new AddRemoveCommand(this, s, isAdd: true)).Concat(removed.Select(s => (IEditorCommand)new AddRemoveCommand(this, s, isAdd: false))).ToList();
+		if (cmds.Count > 0)
+		{
+			Undo.Record(new CompositeCommand(description, cmds));
+		}
+	}
+
 	public void AddSpawners(IReadOnlyList<Spawner> spawners)
 	{
 		foreach (Spawner spawner in spawners)

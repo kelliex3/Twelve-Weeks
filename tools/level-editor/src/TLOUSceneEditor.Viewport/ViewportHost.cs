@@ -1329,6 +1329,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			SetMapItemColor(sel, MapSelectedColor);
 		}
+		UpdateMapSelBoxes();
 		if (item != null)
 		{
 			bool wasSyncing = _syncingSelection;
@@ -1373,6 +1374,20 @@ public sealed partial class ViewportHost : IDisposable
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 dir = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		return RaycastMapItems(origin, dir, out _, exactOnly: false, skipLocked: true);
+	}
+
+	/// <summary>Distance to the level object exactly under the cursor (null = none).</summary>
+	private float? PickMapItemDepth()
+	{
+		if (_mapItems.Count == 0)
+		{
+			return null;
+		}
+		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
+		Vector3 dir = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
+		float len = dir.Length();
+		return RaycastMapItems(origin, dir, out float t, exactOnly: true, skipLocked: true) != null && len > 0 ? t : null;
 	}
 
 	/// <summary>Ray from a render-surface pixel (camera ray).</summary>
@@ -1477,16 +1492,18 @@ public sealed partial class ViewportHost : IDisposable
 			return null;
 		}
 		candidates.Sort((a, b) => a.T.CompareTo(b.T));
-		MapItem? best = null;
-		float bestT = float.MaxValue;
+		MapItem? best = null, solid = null;
+		float bestT = float.MaxValue, solidT = float.MaxValue;
 		int tested = 0;
+		long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
 		foreach (var (tEnter, item) in candidates)
 		{
-			if (tEnter > bestT)
+			// no fixed cap (big merged meshes around the camera filled the old 64 slots, small props behind them were never tested); a time limit instead
+			if (tEnter > solidT || tEnter > bestT + (best != null && best.VegCard ? 2f : 0f))
 			{
 				break;
 			}
-			if (++tested > 64)
+			if (++tested > 64 && System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds > 250)
 			{
 				break;
 			}
@@ -1523,15 +1540,32 @@ public sealed partial class ViewportHost : IDisposable
 							bestT = worldT;
 							best = item;
 						}
+						if (!item.VegCard && worldT < solidT)
+						{
+							solidT = worldT;
+							solid = item;
+						}
 					}
 				}
 			}
 		}
+		// a grass / leaf card is a see-through quad: a solid object up to 2 m behind it wins the click
+		if (best != null && best.VegCard && solid != null && solidT < bestT + 2f)
+		{
+			best = solid;
+			bestT = solidT;
+		}
 		hitT = bestT;
 		if (best == null && !exactOnly)
 		{
-			hitT = candidates[0].T;
-			return candidates[0].Item;
+			// no triangle under the cursor: the smallest box the ray passes through (never a whole merged level mesh around the camera)
+			(float T, MapItem Item)? small = candidates.Where(c => c.T > 0f).OrderBy(c => Vector3.Distance(c.Item.BoundsMin, c.Item.BoundsMax)).Select(c => ((float, MapItem)?)c).FirstOrDefault();
+			if (small != null && Vector3.Distance(small.Value.Item.BoundsMin, small.Value.Item.BoundsMax) < 8f)
+			{
+				hitT = small.Value.T;
+				return small.Value.Item;
+			}
+			return null;
 		}
 		return best;
 	}
@@ -1705,7 +1739,7 @@ public sealed partial class ViewportHost : IDisposable
 			_mapWorldPositions.Add(worldMatrix.Translation);
 		}
 		RegisterMapItem(meshGroup, num3, groupInstances);
-		foreach (MeshData mesh2 in vegCard ? new List<MeshData>() : meshGroup.Meshes)
+		foreach (MeshData mesh2 in vegCard || IsPlantName(meshGroup.Name) ? new List<MeshData>() : meshGroup.Meshes)   // bushes / trees / ivy are not ground either
 		{
 			int count = mesh2.Vertices.Count;
 			for (int i = 0; i + 2 < mesh2.Indices.Count; i += 3)
@@ -1871,7 +1905,8 @@ public sealed partial class ViewportHost : IDisposable
 
 	private static Location LabelPosition(Spawner spawner)
 	{
-		return new Location(spawner.Position.X, spawner.Position.Y + 0.55f, spawner.Position.Z);
+		Vector3 w = SpawnerSpace.WorldPosition(spawner);   // a child stands in its parent's space
+		return new Location(w.X, w.Y + 0.55f, w.Z);
 	}
 
 	public void AttachNavMeshes(NavMeshDocument navDoc)
@@ -2679,15 +2714,43 @@ public sealed partial class ViewportHost : IDisposable
 			MoveSkin(spawner, value2.Instance);
 		}
 		UpdatePropCollision(spawner);
+		MoveChildren(spawner, 0);
+	}
+
+	/// <summary>children stand in their parent's space: they follow when it moves.</summary>
+	private void MoveChildren(Spawner parent, int depth)
+	{
+		if (depth > 8)
+		{
+			return;
+		}
+		foreach (Spawner c in _document.Spawners)
+		{
+			if (!ReferenceEquals(c.Parent, parent) || ReferenceEquals(c, parent))
+			{
+				continue;
+			}
+			if (_markers.TryGetValue(c, out var m))
+			{
+				ApplyMarkerTransform(c, m);
+				MoveSkin(c, m.Instance);
+			}
+			if (_labels.TryGetValue(c, out var l))
+			{
+				UpdateLabel(c, l);
+			}
+			MoveChildren(c, depth + 1);
+		}
 	}
 
 	private void ApplyMarkerTransform(Spawner spawner, MarkerEntry entry)
 	{
-		Quaternion effectiveRotationQuaternion = spawner.EffectiveRotationQuaternion;
+		// a spawner with a parent is stored in the parent's space (window papers / posters / drawer pickups stood near the world origin)
+		(Vector3 worldPos, Quaternion effectiveRotationQuaternion) = SpawnerSpace.World(spawner);
 		Vector3 vector = spawner.Scale * entry.BaseScale;
 		var (restQ, restLift) = entry.UsesArtGroupMesh ? RestOf(spawner) : (Quaternion.Identity, 0f);
 		Vector3 safeOff = entry.UsesArtGroupMesh && MapKit.IsLockbox(spawner) ? MapKit.SafeOffset(effectiveRotationQuaternion) : Vector3.Zero;   // the safe mesh's origin is its corner, the marker is the candidate p
-		entry.Instance.SetTransform(new Transform(new Vect(spawner.Position.X + safeOff.X, spawner.Position.Y + (entry.UsesArtGroupMesh ? (restLift > 0f ? restLift : MapKit.Lift(spawner)) : 0f), spawner.Position.Z + safeOff.Z), effectiveRotationQuaternion * restQ, new Vect(vector.X, vector.Y, vector.Z)));
+		entry.Instance.SetTransform(new Transform(new Vect(worldPos.X + safeOff.X, worldPos.Y + (entry.UsesArtGroupMesh ? (restLift > 0f ? restLift : MapKit.Lift(spawner)) : 0f), worldPos.Z + safeOff.Z), effectiveRotationQuaternion * restQ, new Vect(vector.X, vector.Y, vector.Z)));
 		MoveSkin(spawner, entry.Instance);
 	}
 
@@ -2926,6 +2989,18 @@ public sealed partial class ViewportHost : IDisposable
 				int num4 = PickFeatureEdge(out bestT2);
 				float bestT3;
 				TLOUSceneEditor.Core.RegionInfo regionInfo = PickRegion(out bestT3);
+				if ((num4 >= 0 || regionInfo != null) && PickMapItemDepth() is float mapT)
+				{
+					// a level object in front of the edge / region wins (both used to win from any depth)
+					if (num4 >= 0 && bestT2 > mapT + 0.5f)
+					{
+						num4 = -1;
+					}
+					if (regionInfo != null && bestT3 > mapT + 0.5f)
+					{
+						regionInfo = null;
+					}
+				}
 				if (num4 >= 0 && (regionInfo == null || bestT2 <= bestT3 + 0.5f))
 				{
 					SelectExclusive(null, null, -1, -1, null, num4);
@@ -3370,13 +3445,21 @@ public sealed partial class ViewportHost : IDisposable
 			// rotating a safe turns it about its marker (the candidate p, like the game and every other marker): the gizmo pivots about the mesh corner, which made p orbit
 			// and the safe look pinned to one spot. Rotation mode keeps p and re-places the mesh from the new yaw below.
 			bool safeTurn = value2.UsesArtGroupMesh && MapKit.IsLockbox(value) && _gizmo.Mode == GizmoMode.Rotation;
-			if (!safeTurn)
+			Vector3 gizmoPos = new Vector3(position.X - safeOff2.X, position.Y - (value2.UsesArtGroupMesh ? (restLift2 > 0f ? restLift2 : MapKit.Lift(value)) : 0f), position.Z - safeOff2.Z);   // the instance stands MapKit.Lift above the marker
+			if (value.Parent != null)
 			{
-				value.Position = new Vector3(position.X - safeOff2.X, position.Y - (value2.UsesArtGroupMesh ? (restLift2 > 0f ? restLift2 : MapKit.Lift(value)) : 0f), position.Z - safeOff2.Z);   // the instance stands MapKit.Lift above the marker
+				SpawnerSpace.SetWorld(value, safeTurn ? SpawnerSpace.WorldPosition(value) : gizmoPos, rotationQuaternion);   // stored in the parent's space
 			}
-			if (MathF.Abs(Quaternion.Dot(rotationQuaternion, value.EffectiveRotationQuaternion)) < 0.9999999f)
+			else
 			{
-				value.RotationEuler = EulerMath.QuaternionToEulerDegrees(rotationQuaternion);
+				if (!safeTurn)
+				{
+					value.Position = gizmoPos;
+				}
+				if (MathF.Abs(Quaternion.Dot(rotationQuaternion, value.EffectiveRotationQuaternion)) < 0.9999999f)
+				{
+					value.RotationEuler = EulerMath.QuaternionToEulerDegrees(rotationQuaternion);
+				}
 			}
 			if (_gizmo.Mode == GizmoMode.Scaling)
 			{
@@ -3801,7 +3884,7 @@ public sealed partial class ViewportHost : IDisposable
 		}
 		if (selection.Count == 1)
 		{
-			Vector3 position = selection[0].Position;
+			Vector3 position = SpawnerSpace.WorldPosition(selection[0]);
 			CameraController.Frame(new Location(position.X, position.Y, position.Z), 2.5f);
 			return;
 		}
@@ -3809,8 +3892,8 @@ public sealed partial class ViewportHost : IDisposable
 		Vector3 vector2 = new Vector3(float.MinValue);
 		foreach (Spawner item in selection)
 		{
-			vector = Vector3.Min(vector, item.Position - Vector3.One);
-			vector2 = Vector3.Max(vector2, item.Position + Vector3.One);
+			vector = Vector3.Min(vector, SpawnerSpace.WorldPosition(item) - Vector3.One);
+			vector2 = Vector3.Max(vector2, SpawnerSpace.WorldPosition(item) + Vector3.One);
 		}
 		Vector3 vector3 = (vector + vector2) * 0.5f;
 		float radius = MathF.Max((vector2 - vector).Length() * 0.5f, 2.5f);

@@ -714,8 +714,8 @@ public partial class MainWindow
 			CreateFromHierarchy("empty");
 			return;
 		}
-		Spawner c = NewEmpty(parent.Position);
-		c.Parent = parent;
+		Spawner c = NewEmpty(SpawnerSpace.WorldPosition(parent));
+		SpawnerSpace.SetParentKeepWorld(c, parent);   // stored in the parent's space
 		RunWithTicksSuspended(() =>
 		{
 			_document.AddSpawner(c);
@@ -733,11 +733,11 @@ public partial class MainWindow
 			CreateFromHierarchy("empty");
 			return;
 		}
-		Vector3 c = sel.Aggregate(Vector3.Zero, (a, s) => a + s.Position) / sel.Count;
+		Vector3 c = sel.Aggregate(Vector3.Zero, (a, s) => a + SpawnerSpace.WorldPosition(s)) / sel.Count;
 		Spawner? common = sel.All(s => s.Parent == sel[0].Parent) ? sel[0].Parent : null;
 		int mark = _document.Undo.UndoCount;
 		Spawner p = NewEmpty(c);
-		p.Parent = common;
+		SpawnerSpace.SetParentKeepWorld(p, common);
 		RunWithTicksSuspended(() =>
 		{
 			_document.AddSpawner(p);
@@ -749,7 +749,7 @@ public partial class MainWindow
 					continue;
 				}
 				Spawner before = s.Clone();
-				s.Parent = p;
+				SpawnerSpace.SetParentKeepWorld(s, p);
 				undo.Add((s, before));
 			}
 			if (undo.Count > 0)
@@ -788,7 +788,7 @@ public partial class MainWindow
 		foreach (Spawner s in pasted.Where(s => s.Parent == null || !ps.Contains(s.Parent)))
 		{
 			Spawner before = s.Clone();
-			s.Parent = target;
+			SpawnerSpace.SetParentKeepWorld(s, target);
 			undo.Add((s, before));
 		}
 		if (undo.Count > 0)

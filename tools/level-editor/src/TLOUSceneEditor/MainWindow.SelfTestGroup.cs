@@ -127,6 +127,10 @@ public partial class MainWindow
 		{
 			return;
 		}
+		if (MaybeRunLevelDeleteTest())   // T2R_EDITOR_SELFTEST=leveldelete (MainWindow.LevelDeleteTest.cs)
+		{
+			return;
+		}
 		if (MaybeRunBakeLightTest())   // T2R_EDITOR_SELFTEST=bakelight (MainWindow.BakeLightTest.cs)
 		{
 			return;

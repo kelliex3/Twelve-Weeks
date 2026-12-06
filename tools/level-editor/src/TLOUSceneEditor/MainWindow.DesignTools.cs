@@ -18,7 +18,7 @@ namespace TLOUSceneEditor;
 /// </summary>
 public partial class MainWindow
 {
-	private Button? _geoModeBtn, _colModeBtn, _pxModeBtn;
+	private Button? _geoModeBtn, _colModeBtn, _pxModeBtn, _gpModeBtn;
 
 	/// <summary>Called from BuildToolsOverlay: a separator and the two mode buttons under Hand / Move / Rotate / Scale.</summary>
 	private void AddModeButtons(StackPanel strip)
@@ -35,6 +35,7 @@ public partial class MainWindow
 		}
 		_geoModeBtn = M("", "Geometry edit (Ctrl+Shift+G): select level triangles, remove, move vertices, detach, snow", () => { if (_geoMode) { _geoWin?.Close(); } else { SetGeoMode(true); } });
 		_colModeBtn = M("", "Collision edit (Ctrl+Shift+L): select collision triangles, move, flatten, delete, add boxes", () => SetColMode(!_colMode));
+		_gpModeBtn = M("", "Grass painter (Ctrl+Shift+B): paint grass, bushes or junk of this level onto the ground", () => { if (_gpMode) { _gpWin?.Close(); } else { SetGrassMode(true); } });
 		_pxModeBtn = M("", "Prefab editor: choose objects, cut parts off like in Blender's Edit mode, save", () => { if (_pxMode) { _pxWin?.Close(); } else { PxOpen(_viewport?.SelectedMapItem); } });
 	}
 
@@ -45,6 +46,7 @@ public partial class MainWindow
 			SetActive(_geoModeBtn, _geoMode);
 			SetActive(_colModeBtn, _colMode);
 			SetActive(_pxModeBtn, _pxMode);
+			SetActive(_gpModeBtn, _gpMode);
 		}
 		catch
 		{
@@ -265,6 +267,7 @@ public partial class MainWindow
 			}
 			Hit("Tool", _geoMode ? "Leave Geometry edit" : "Geometry edit", "Ctrl+Shift+G", () => { if (_geoMode) { _geoWin?.Close(); } else { SetGeoMode(true); } });
 			Hit("Tool", _colMode ? "Leave Collision edit" : "Collision edit", "Ctrl+Shift+L", () => SetColMode(!_colMode));
+			Hit("Tool", _gpMode ? "Leave Grass painter" : "Grass painter (paint grass / bushes / junk of this level)", "Ctrl+Shift+B", () => { if (_gpMode) { _gpWin?.Close(); } else { SetGrassMode(true); } });
 			Hit("Tool", _pxMode ? "Leave Prefab editor" : "Prefab editor (choose objects, cut, save)", "", () => { if (_pxMode) { _pxWin?.Close(); } else { PxOpen(_viewport?.SelectedMapItem); } });
 			Hit("Overlay", _measureMode ? "Measure off" : "Measure (two points: distance, height, slope)", "M", () => SetMeasureMode(!_measureMode));
 			Hit("Overlay", (_mannequinOn ? "Hide" : "Show") + " player mannequin + height ruler", "", ToggleMannequin);

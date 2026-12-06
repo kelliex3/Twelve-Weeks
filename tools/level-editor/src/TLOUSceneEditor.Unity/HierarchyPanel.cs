@@ -1360,7 +1360,7 @@ public sealed class HierarchyPanel : DockPanel
 					continue;
 				}
 				Spawner before = s.Clone();
-				s.Parent = parent;
+				SpawnerSpace.SetParentKeepWorld(s, parent);   // children are stored in the parent's space
 				undo.Add((s, before));
 			}
 			_expanded.Add("sp:" + parent.SpawnerName);
@@ -1373,7 +1373,7 @@ public sealed class HierarchyPanel : DockPanel
 				if (s.Parent != null)
 				{
 					Spawner before = s.Clone();
-					s.Parent = null;
+					SpawnerSpace.SetParentKeepWorld(s, null);
 					undo.Add((s, before));
 				}
 				_folders.Assign[s.SpawnerName] = target.Key;
@@ -1390,7 +1390,7 @@ public sealed class HierarchyPanel : DockPanel
 				if (s.Parent != null)
 				{
 					Spawner before = s.Clone();
-					s.Parent = null;
+					SpawnerSpace.SetParentKeepWorld(s, null);
 					undo.Add((s, before));
 				}
 			}

@@ -2105,7 +2105,11 @@ public partial class MainWindow : Window, IComponentConnector, IStyleConnector
 		List<Spawner> selection = _document.Selection.ToList();
 		if (selection.Count == 0)
 		{
-			if (_navDoc.SelectedMesh != null && (_navDoc.SelectedPolyIndex >= 0 || _navDoc.SelectedEdgeIndex >= 0))
+			if (DeleteSelectedLevelItems())
+			{
+				// selected level objects removed (MainWindow.LevelDelete.cs)
+			}
+			else if (_navDoc.SelectedMesh != null && (_navDoc.SelectedPolyIndex >= 0 || _navDoc.SelectedEdgeIndex >= 0))
 			{
 				NavDeletePoly_Click(sender, e);
 			}

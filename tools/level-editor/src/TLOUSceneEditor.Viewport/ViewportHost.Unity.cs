@@ -296,6 +296,10 @@ public sealed partial class ViewportHost
 	{
 		item.Transform = world;
 		PreviewMapItemTransform(item, world);
+		if (_mapSel.Contains(item))
+		{
+			UpdateMapSelBoxes();
+		}
 		var (lmin, lmax, _) = LocalBoundsOf(item.Meshes);
 		Vector3 wmin = new Vector3(float.MaxValue);
 		Vector3 wmax = new Vector3(float.MinValue);
@@ -308,6 +312,89 @@ public sealed partial class ViewportHost
 		}
 		item.BoundsMin = wmin;
 		item.BoundsMax = wmax;
+	}
+
+	private readonly List<ScenePrimitive> _brushRing = new List<ScenePrimitive>();
+
+	private static readonly PrimitivePaintbrush BrushRingGreen = new PrimitivePaintbrush(ColorVect.FromRgb24(0x7CE05A), null, null);
+
+	private static readonly PrimitivePaintbrush BrushRingRed = new PrimitivePaintbrush(ColorVect.FromRgb24(0xE85A4A), null, null);
+
+	/// <summary>grass painter: a ring on the ground around the brush (null = none); red while erasing.</summary>
+	public void SetBrushRing(Vector3? centre, float radius, bool erase)
+	{
+		foreach (ScenePrimitive p in _brushRing)
+		{
+			p.Dispose();
+		}
+		_brushRing.Clear();
+		if (centre is not Vector3 c)
+		{
+			return;
+		}
+		const int N = 40;
+		Vector3[] pts = new Vector3[N];
+		for (int i = 0; i < N; i++)
+		{
+			float a = i * MathF.Tau / N;
+			float x = c.X + MathF.Cos(a) * radius, z = c.Z + MathF.Sin(a) * radius;
+			float y = SurfaceBelow(x, c.Y + 1.5f, z, 1.5f, 4f, out _) ?? c.Y;
+			pts[i] = new Vector3(x, y + 0.04f, z);
+		}
+		PrimitivePaintbrush pb = erase ? BrushRingRed : BrushRingGreen;
+		for (int i = 0; i < N; i++)
+		{
+			Vector3 p0 = pts[i], p1 = pts[(i + 1) % N];
+			_brushRing.Add(_scene.MirrorLine(new BoundedRay(new Location(p0.X, p0.Y, p0.Z), new Location(p1.X, p1.Y, p1.Z)), in pb, 0.003f, includeEndpoints: false, constantScreenSize: true));
+		}
+	}
+
+	private readonly List<ScenePrimitive> _mapSelBoxes = new List<ScenePrimitive>();
+
+	/// <summary>The marker draws the spawner's art mesh, not a placeholder (self-test).</summary>
+	public bool MarkerUsesArt(Spawner s) => _markers.TryGetValue(s, out var m) && m.UsesArtGroupMesh;
+
+	/// <summary>Where a spawner's marker is drawn (self-test).</summary>
+	public Vector3? MarkerPosition(Spawner s) => _markers.TryGetValue(s, out var m) ? new Vector3(m.Instance.Position.X, m.Instance.Position.Y, m.Instance.Position.Z) : null;
+
+	/// <summary>Lines of the selection boxes now drawn (self-test).</summary>
+	public int MapSelBoxLines => _mapSelBoxes.Count;
+
+	private static readonly PrimitivePaintbrush MapSelBoxBrush = new PrimitivePaintbrush(ColorVect.FromRgb24(0xFFE14D), null, null);
+
+	/// <summary>A thin wire box around every selected level object, so a selected piece stands out from the meshes around it (the orange recolour alone blends in).</summary>
+	private void UpdateMapSelBoxes()
+	{
+		foreach (ScenePrimitive p in _mapSelBoxes)
+		{
+			p.Dispose();
+		}
+		_mapSelBoxes.Clear();
+		foreach (MapItem it in _mapSel.Take(64))
+		{
+			var (lo, hi) = MapItemLocalBounds(it);
+			if (lo.X > hi.X)
+			{
+				continue;
+			}
+			Matrix4x4 w = it.Transform;
+			Vector3 At(int i) => Vector3.Transform(new Vector3((i & 1) != 0 ? hi.X : lo.X, (i & 2) != 0 ? hi.Y : lo.Y, (i & 4) != 0 ? hi.Z : lo.Z), w);
+			for (int i = 0; i < 8; i++)
+			{
+				foreach (int bit in new[] { 1, 2, 4 })
+				{
+					if ((i & bit) != 0)
+					{
+						continue;
+					}
+					Vector3 p0 = At(i), p1 = At(i | bit);
+					if ((p1 - p0).LengthSquared() > 1e-8f)
+					{
+						_mapSelBoxes.Add(_scene.MirrorLine(new BoundedRay(new Location(p0.X, p0.Y, p0.Z), new Location(p1.X, p1.Y, p1.Z)), in MapSelBoxBrush, 0.003f, includeEndpoints: false, constantScreenSize: true));
+					}
+				}
+			}
+		}
 	}
 
 	/// <summary>Local bounding box of the item's meshes (the oriented box the pipeline's obb_of uses for the collision).</summary>
@@ -409,7 +496,7 @@ public sealed partial class ViewportHost
 			_collisionMeshes.Add(mesh.Value);
 			ModelInstance inst = _factory.ObjectBuilder.CreateModelInstance(mesh.Value, null, null, null, null, (level + "-follow").AsSpan());
 			inst.Shade(DefaultMaterialShadingStyle.Plain3D);
-			inst.Paint(ColorVect.FromRgb24(0xFF9F2E));
+			inst.Paint(ColorVect.FromRgb24(0x3FB6E8));   // blue, the selection is orange (the two blended)
 			_scene.Add(inst);
 			_follow.Add(inst);
 		}
@@ -508,6 +595,10 @@ public sealed partial class ViewportHost
 
 	private static List<MeshData> LoadArtGroupMeshData(string artGroup, string gameMain)
 	{
+		if (LevelMeshArt.IsArt(artGroup))
+		{
+			return LevelMeshArt.Meshes(artGroup);   // grass painter: a mesh of the open level
+		}
 		if (LevelPrefabs.IsArt(artGroup))
 		{
 			lock (ArtGroupIoLock)
@@ -1362,6 +1453,10 @@ public sealed partial class ViewportHost
 			fromCollision = true;
 			return h;
 		}
+		if (CollisionOnlyProbes && _collIndex != null)
+		{
+			return null;
+		}
 		return _renderIndex?.Down(x, y, z, up, down);
 	}
 
@@ -1369,6 +1464,10 @@ public sealed partial class ViewportHost
 
 	/// <summary>Any ray against the surfaces (collision first, else render geometry).</summary>
 	public int RayColl, RayRender;
+
+	/// <summary>While set (Map check): once collision is loaded, a probe that misses collision misses (no fall back to the drawn meshes:
+	/// trees, bushes and wires above a spawn gave false "no headroom" errors; the game only tests collision).</summary>
+	public bool CollisionOnlyProbes { get; set; }
 
 	public (float T, Vector3 N)? SurfaceRay(Vector3 o, Vector3 d, float maxT)
 	{
@@ -1378,6 +1477,10 @@ public sealed partial class ViewportHost
 		{
 			RayColl++;
 			return h;
+		}
+		if (CollisionOnlyProbes && _collIndex != null)
+		{
+			return null;
 		}
 		var r = _renderIndex?.Ray(o, d, maxT);
 		if (r.HasValue)
@@ -1400,19 +1503,20 @@ public sealed partial class ViewportHost
 			{
 				continue;
 			}
-			float? h = SurfaceBelow(s.Position.X, s.Position.Y, s.Position.Z, 0.25f, 60f, out bool fromColl);
+			Vector3 wp = SpawnerSpace.WorldPosition(s);   // a child is stored in its parent's space
+			float? h = SurfaceBelow(wp.X, wp.Y, wp.Z, 0.25f, 60f, out bool fromColl);
 			if (!h.HasValue)
 			{
 				missed++;
 				continue;
 			}
 			coll |= fromColl;
-			if (MathF.Abs(h.Value - s.Position.Y) < 0.0005f)
+			if (MathF.Abs(h.Value - wp.Y) < 0.0005f)
 			{
 				continue;
 			}
 			edits.Add((s, s.Position, s.RotationEuler, s.Scale, s.SourceRotationQuaternion));
-			s.Position = new Vector3(s.Position.X, h.Value, s.Position.Z);
+			SpawnerSpace.SetWorld(s, new Vector3(wp.X, h.Value, wp.Z), null);
 			_document.NotifyChanged(s);
 		}
 		if (edits.Count > 0)
