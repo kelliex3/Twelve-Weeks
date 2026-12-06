@@ -4,10 +4,10 @@
 // script: a blocked or failed script left href="#" and the button only reloaded the page). download = the home page's download panel.
 const LINKS = {
   download: '/#download',
-  win: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.54.exe',
-  linux: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.54.AppImage',
+  win: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.60.exe',
+  linux: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.60.AppImage',
   source: 'https://github.com/kelliex3/Twelve-Weeks',
-  mirror: 'https://github.com/kelliex3/twelve-weeks-releases/releases/tag/launcher-0.1.54',
+  mirror: 'https://github.com/kelliex3/twelve-weeks-releases/releases/tag/launcher-0.1.60',
   discord: 'https://discord.gg/wmVgW2wxge',
 };
 
