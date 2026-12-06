@@ -220,7 +220,7 @@ def render(page, out, show=(), hide=(), scale=0.5, bg=None):
                     m_ = MOD_ICONS[path[20:-4]]
                     src = m_() if callable(m_) else getattr(make_icons, m_)()
                 f = min(sw / src.width, sh / src.height)            # StretchAspect-like fit, centred
-                if path.endswith("team-grad.png"):                  # the team band is Stretch: fills its rect
+                if path.endswith("team-grad.png") or g(i, "scaleMode") == "Stretch":   # Stretch (the team band, soft panels): fills its rect
                     iw, ih = max(1, int(sw * S)), max(1, int(sh * S))
                     ic = src.resize((iw, ih), Image.BILINEAR)
                     ch = [c.point(lambda v, t=t: v * t // 255) for c, t in zip(ic.split()[:3], col)]
