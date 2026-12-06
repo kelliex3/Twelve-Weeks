@@ -94,6 +94,14 @@ static void gift_clear(const char *why) {
     g_gift_kind = -1; g_gift_pend_slot = 99; g_gift_anim_until = 0; g_gift_qn = 0;
     gift_item_set(0);
 }
+// Gifts belong to one match. gift_tick has a "not in a match" clear, but skills_tick returns before it runs outside a match, so the carried
+// gift and the queue behind it (up to 1 + GIFT_QMAX) went into the next match and gift_tick re-granted them after the first spawn: a fresh
+// match started with gifts to hand out for parts. State only: between matches there is no player to take the item from (a new match
+// builds a new player without it).
+static void gift_match_reset(const char *why) {
+    if (g_gift_kind >= 0 || g_gift_qn) xlog("gift: %d gift(s) dropped (%s)", (g_gift_kind >= 0 ? 1 : 0) + g_gift_qn, why);
+    g_gift_kind = -1; g_gift_qn = 0; g_gift_pend_slot = 99; g_gift_anim_until = 0; InterlockedExchange(&g_gift_ack, 0);
+}
 static void gift_on_spawn(void) {    // The spawn routine strips the item; the gifts (kind + queue) are kept and gift_tick re-grants the item once the life is up
     if (g_gift_kind >= 0) xlog("gift: new life - %d gift(s) kept (re-granted after the spawn)", 1 + g_gift_qn);
     g_gift_pend_slot = 99; g_gift_anim_until = 0;

@@ -719,6 +719,7 @@ static int gift_recv(uint32_t slot, uint32_t type, const uint8_t *buf, uint64_t 
 static void gift_tick(void);
 static void dpadlog_tick(void);      // dpadlog.c: the weapon cross / wheel logger
 static void gift_on_spawn(void);
+static void gift_match_reset(const char *why);   // gift.c: drop every gift at a match start / end (skills_tick returns before gift_tick outside a match)
 static int g_gift_block_heal;
 static uint64_t g_gift_anim_until;
 static void sk_crafter_gift(void) {
@@ -2556,11 +2557,11 @@ static void skills_tick(void) {
     uint64_t top = top_page();
     if (match_substate() != 6) {
         if (g_lo_state == LO_EDIT && top == PAGE_ROOT) sk_edit_page();
-        if (was_match) { sk_upgrades(0); sk_bomb_fuse(0); g_sk_aware_until = 0; memset(g_peer_sk_frame, 0, sizeof g_peer_sk_frame); memset(g_peer_agi, 0, sizeof g_peer_agi); memset(g_peer_covert2, 0, sizeof g_peer_covert2); g_sk_death_streak = 0; g_sk_craft_n = 0; g_sk_brawler_craft = 0; g_sk_fort_kits = -1; sk_movement_reset(); sk_sprint_meter_reset(); }
+        if (was_match) { gift_match_reset("match ended"); sk_upgrades(0); sk_bomb_fuse(0); g_sk_aware_until = 0; memset(g_peer_sk_frame, 0, sizeof g_peer_sk_frame); memset(g_peer_agi, 0, sizeof g_peer_agi); memset(g_peer_covert2, 0, sizeof g_peer_covert2); g_sk_death_streak = 0; g_sk_craft_n = 0; g_sk_brawler_craft = 0; g_sk_fort_kits = -1; sk_movement_reset(); sk_sprint_meter_reset(); }
         was_match = 0;
         return;
     }
-    if (!was_match) { was_match = 1; g_sk_death_streak = 0; if (sd_off()) xlog("slowdown: off (t2r-no-slowdown.txt)"); else xlog("slowdown: move x%.2f, %d systems calmed", (double)SD_MOVE, SD_SYSTEMS + 1); }
+    if (!was_match) { was_match = 1; gift_match_reset("match start"); g_sk_death_streak = 0; if (sd_off()) xlog("slowdown: off (t2r-no-slowdown.txt)"); else xlog("slowdown: move x%.2f, %d systems calmed", (double)SD_MOVE, SD_SYSTEMS + 1); }
     if (!(g_frame % 30)) SUBP("skills: alone + upgrades (1/30)", sk_alone(); sk_upgrades(1); sk_bomb_fuse(1));
     if (!(g_frame % 120)) { static uint64_t sk_last; if (bw_every_ms(&sk_last, GetTickCount64(), 1900)) sk_sync_send(); }   // wall clock (bwpolicy.h): every 120 frames was 0.83 s at 144 fps
     SUBP("skills: aware", sk_aware());
