@@ -595,12 +595,12 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
     // the knock on the wood when it first meets the table (fall time sqrt(2h/g)); once per fall, the bounces stay quiet
     if (CZWS.drop_s != 0 && !CZWS.drop_snd && czw_now_s() - CZWS.drop_s >= sqrtf(2.0f * CZWS.drop_h / CZW_DROP_G)) {
         CZWS.drop_snd = 1;
-        czw_knock(0.45f, "put down");
+        if (CZWS.bench) czw_knock(0.45f, "put down");        // (only on the weapon page: the bench also stands in the scene of the other CUSTOMIZE pages)
     }
     // a flip's knock when it lands on its other side: the turn eases out, so it meets the table about 9/10 into it (5 degrees off flat)
     if (CZWS.flip_s != 0 && !CZWS.flip_snd && czw_now_s() - CZWS.flip_s >= 0.9 * czw_flip_len()) {
         CZWS.flip_snd = 1;
-        czw_knock(0.35f, "flipped");
+        if (CZWS.bench) czw_knock(0.35f, "flipped");
     }
     const float f = czw_flip_at();
     const int moved = CZWS.shown != gi || f != CZWS.flip_sent || h != CZWS.h_sent;
