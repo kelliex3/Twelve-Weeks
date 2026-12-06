@@ -11134,6 +11134,7 @@ static int g_tac_sent_by_fix[T2R_MAX_PEERS];
 typedef void (*fn_hit_tick)(uint8_t *, uint64_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t,
                             uint64_t, int32_t, uint64_t, uint64_t);
 static fn_hit_tick g_hit_tick_tramp;           // the original ShowHitTickWidget (install_hit_tick_hook), 0 = not hooked
+static void hm_tick_sound(int head);             // the hit cue (with the hit marker hook below)
 static void tac_hit_marker(uint8_t *proc, int head, uint64_t w, float dmg) {
     static int off = -1, nl;
     if (dmg < 1.0f) return;    // a Tac hit that does no damage (out of range) shows no marker
@@ -11150,6 +11151,7 @@ static void tac_hit_marker(uint8_t *proc, int head, uint64_t w, float dmg) {
     uint64_t victim_id = 0;
     if (proc && !IsBadReadPtr(proc + 0xc0, 8)) victim_id = *(uint64_t *)(proc + 0xc0);
     ((g_hit_tick_tramp ? g_hit_tick_tramp : (fn_hit_tick)(exe + 0xf7c1b0)))(root, w, head ? 1 : 0, 0, 0, 0, 0, 1, 0, (int32_t)dmg, 0, victim_id);
+    if (proc) hm_tick_sound(head);              // (the original is called, not the hook: the cue here; molotov / stun bomb ticks (no proc) stay silent)
     if (LOGCAP(nl, 40)) xlog("tac hit: marker %s (%.0f dmg)", head ? "headshot" : "bodyshot", dmg);
 }
 // 2013: a molotov that hurt someone (blast or burn) and a stun bomb that stunned someone gave the thrower the hit marker
@@ -11191,8 +11193,10 @@ static int psync_hit_tick_ok(uint64_t i0, uint64_t i1);   // paired.c (build bre
 //   f2 KILL  -> pure red (1, 0, 0) + sfx-mp-hitmarker-kill
 //   f3 DOWN  -> light red (1, .2, .2) + sfx-mp-hitmarker-kill
 // The sfx-mp-hitmarker-* events are in NO sound bank of the PC build (every soundbank4 bank of common / sp-common / core searched), so
-// the MP script's sounds play nothing. The down / kill tick plays TLOU2's own kill cue instead: sfx-ui-acc-hitmarker-kill-sweetener
-// (gbl-accessibility, common.psarc: the bank the armour hit's sfx-ui-acc-hitmarker-armor already plays from in MP).
+// the MP script's sounds play nothing. hm_tick_sound plays SP's hit cues instead (gbl-accessibility, common.psarc, already heard in MP):
+// sfx-ui-acc-hitmarker on a hit, plus sfx-ui-acc-hitmarker-headshot-sweetener on a headshot (SP layers the two the same way). An armour
+// hit keeps its own sound (armor_hit_feedback: the 2013 armour hit, sfx-ui-acc-hitmarker-armor as its fallback), so no plain cue on top.
+// Not used: the kill sweetener and the stun sweetener (the spawn shield marker's own cue). Down / kill = colour only.
 //   f4 stun, f5 the victim is a character (bodyshot); the shape follows head / armour / body, the colour kill / down / white.
 // The engine's damage path (exe 0x1411a0280) sets f2 / f3 from the victim's local health: f3 = this hit takes a standing target's health
 // to 0, f2 = the target already sits at 0 and the hit empties its downed pool (or it is dead after the apply). Our puppets do not carry
@@ -11210,6 +11214,20 @@ static void hm_note(uint32_t slot, int kind) {
     if (kind > g_hm_kind[slot]) g_hm_kind[slot] = (uint8_t)kind;
 }
 static uint64_t esfx_play(const char *ev, uint64_t ent, const char *joint);   // engine sound event on a body (defined with the armour hit feedback)
+static int armor_sfx_off(void);
+static uint64_t g_armor_hit_ms;                   // (tentative: defined with the armour hit feedback) GetTickCount64 of our last armour-absorbed hit
+static void hm_tick_sound(int head) {
+    static int off = -1, nl;
+    static uint64_t last;
+    if (off < 0) { FILE *f = exe_side_open("t2r-no-hit-sound.txt", "r"); off = f != NULL; if (f) fclose(f); }
+    uint64_t now = GetTickCount64();
+    if (off || armor_sfx_off() || now - last < 90) return;          // shotgun pellets / a burst in one frame: one cue per volley
+    int armour = g_armor_hit_ms && now - g_armor_hit_ms < 150;
+    last = now;
+    uint64_t a = armour ? 1 : esfx_play("sfx-ui-acc-hitmarker", SID_PLAYER, "headb");
+    uint64_t h = head ? esfx_play("sfx-ui-acc-hitmarker-headshot-sweetener", SID_PLAYER, "headb") : 0;
+    if (LOGCAP(nl, 40)) xlog("hit marker sound: %s%s%s", armour ? "armour hit (its own sound)" : a ? "hit cue" : "hit cue NOT played", head ? " + headshot sweetener " : "", head ? (h ? "played" : "NOT played") : "");
+}
 static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
     static int off = -1, nl;
     typedef void *(*fn_proc)(uint64_t);
@@ -11226,10 +11244,7 @@ static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
     int k = g_hm_kind[slot];
     g_hm_kind[slot] = 0;                              // one tick per noted hit
     if (k == 2) { *f2 = 1; *f3 = 0; } else if (!*f2) *f3 = 1;
-    static uint64_t last_snd;
-    uint64_t now = GetTickCount64(), snd = 0;
-    if (now - last_snd >= 250) { last_snd = now; snd = esfx_play("sfx-ui-acc-hitmarker-kill-sweetener", SID_PLAYER, "headb"); }
-    if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick, kill cue %s", slot, k == 2 ? "KILL (red)" : "DOWN (light red)", snd ? "played" : "not played");
+    if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick", slot, k == 2 ? "KILL (red)" : "DOWN (light red)");
 }
 static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uint8_t f2, uint8_t f3, uint8_t f4, uint8_t f5,
                           uint64_t pos, int32_t dmg, uint64_t i0, uint64_t i1) {
@@ -11241,6 +11256,7 @@ static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uin
     }
     if (dmg > 0) music_event(3.0f, "we hit an enemy");
     hm_kind_flags(i1, &f2, &f3);
+    if (dmg > 0 && f5) hm_tick_sound(f0);
     g_hit_tick_tramp(root, w, f0, f1, f2, f3, f4, f5, pos, dmg, i0, i1);
 }
 static void install_hit_tick_hook(void) {
