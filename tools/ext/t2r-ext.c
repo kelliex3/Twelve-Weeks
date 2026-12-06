@@ -4157,6 +4157,8 @@ static volatile int g_rig_own_want = -1, g_rig_own_look = -1;   // own armour ma
 // logged "by something else" with the context), and a real change is logged with who asked. Parts are mesh instances of the character's
 // draw control (set-mesh-visible); the cloth coat PROPS log their own "coat: ..." lines. idx = body (0-3 puppet slot, 4 = us).
 // Logs "garment: ..." (first 600 lines).
+static float mhr_vert_span(void);       // melee_hitreact.c: vertical root motion over the last 250 ms (execute gate)
+static int nae_latched(void);          // wpnbreak.c: melee break latch (nothing drawn since a melee weapon broke)
 static int psync_active(void);
 static int psync_own(void);                 // paired.c: OUR body is a half of the running paired move (psync_active() is also true for a bystander pair)
 static int psync_kind_now(void);          // paired.c: g_ps.kind of the running move (0 = none)
@@ -34663,6 +34665,14 @@ static void execute_enemy_tick(const float *mp) {
             static uint64_t lg_log; if (g_t60 - lg_log > 60) { lg_log = g_t60; xlog("execute prompt: slot %u kept %.2f s after it stopped qualifying (2013 150-tick hysteresis), %.2f m", sl, (st_until - g_t60) / 60.0f, d); }
         }
         g_exec_prompt_t60 = g_t60; g_exec_prompt_slot = sl;
+        {   // Execute + drawer at once could leave the player frozen. E is also the game's own interact. While an Execute
+            // target is up and a known container is within 3 m, the game's interactables are off (the revive rule), so one press is one
+            // action; paired.c keeps them off for the whole move. t2r-exec-drawer-old.txt = the old rule.
+            static int xd_old = -1; static uint64_t xd_at;
+            if (xd_old < 0 || g_t60 - xd_at > 120) { xd_at = g_t60; xd_old = GetFileAttributesA("t2r-exec-drawer-old.txt") != INVALID_FILE_ATTRIBUTES; }
+            if (!xd_old && cl_container_near(mp, 3.0f)) { uint64_t none = 0; dc_call(fnv64("disable-interact-one-frame"), 0, &none);
+                static uint64_t xd_log; if (g_t60 - xd_log > 600) { xd_log = g_t60; xlog("execute prompt: container within 3 m of the Execute target slot %u - game interactables off (one action per E)", sl); } }
+        }
         if (!edge) {
             // the game's world interact prompt "Execute" next to the victim, only while the gate holds
             int ix_ = r13_int_mode() && match_substate() == 6;      // Interrogation: E on a downed enemy IS the interrogation
@@ -34720,6 +34730,19 @@ static void execute_enemy_tick(const float *mp) {
                 gun = 0;
                 g_mx_fists = 1;      // 2013: the FIST execution, not the carried melee weapon (a hatchet execution with the El Diablo in the hand)
                 xlog("execute: melee-percent-chance(0.8) failed for class %d - the fist execution plays", gc);
+            }
+        }
+        {   // E pressed while a vault was still in the air (root 0.5 m over the floor) - the pair sank our body through the floor and out of the
+            // map. Like the path gate: the press is held and tried again next frame, so the execution starts once the body has landed.
+            static uint64_t vhold_t60;      // first held frame of this press; held at most 1.5 s, then the press is dropped (a long fall)
+            float vs = mhr_vert_span();
+            if (!retry_edge) vhold_t60 = 0;
+            if (vs > 0.12f && vhold_t60 && g_t60 - vhold_t60 > S60(1.5f)) { xlog("execute: E on downed slot %u dropped - still moving vertically after 1.5 s", sl); vhold_t60 = 0; busy_until = g_t60 + S60(0.5f); g_gx_family = 0; g_mx_fists = 0; exec_variety_clear(); return; }
+            if (vs > 0.12f && GetFileAttributesA("t2r-exec-vert-old.txt") == INVALID_FILE_ATTRIBUTES) {
+                if (!vhold_t60) vhold_t60 = g_t60;
+                static uint64_t vlog; if (g_t60 - vlog > 60) { vlog = g_t60; xlog("execute: E on downed slot %u held - our root moved %.2f m vertically in 250 ms (vault / mantle / jump still running), tried again next frame", sl, (double)vs); }
+                busy_until = 0; g_pg_retry_f = g_frame + 1; g_pg_hold_f = g_frame + 1; g_gx_family = 0; g_mx_fists = 0; exec_variety_clear();
+                return;
             }
         }
         xlog("execute: E on downed slot %u (%.2f m), %s held (%llx)", sl, d, gun ? "gun" : "melee / fists", (unsigned long long)cur);
@@ -41796,17 +41819,21 @@ static void female_knife_item(void) {
     }
     if (phase == 2 && !g_fem_knife_off) {                       // a picked-up melee weapon BREAKS (or is dropped) -> the engine falls back to the fists id; the knife stays in the inventory but is not drawn: 5-6 dead presses, then the fists-for-life fallback below
         static uint64_t fist_t60, redraw_t60;
-        int fist = cw == fists && !g_unarm_exec && !g_exec_until && !psync_active();
+        // After a two-handed blunt weapon broke the engine left NOTHING in the hand (current weapon 0, not the fists id), so this never armed and
+        // the player stood empty-handed. While the break latch holds (wpnbreak.c: the broken item left the hand, nothing drawn
+        // since), "nothing held" counts as the fists, after the drop gesture (0.67 s for the 2h one).
+        int empty_brk = (cw == 0 || cw == ~0ULL) && (gw == 0 || gw == ~0ULL) && nae_latched();
+        int fist = (cw == fists || empty_brk) && !g_unarm_exec && !g_exec_until && !psync_active();
         if (!fist) fist_t60 = 0; else if (!fist_t60) fist_t60 = g_t60;
-        if (fist && g_t60 - fist_t60 >= S60(0.1f) && g_t60 - redraw_t60 > S60(0.5f)) {
+        if (fist && g_t60 - fist_t60 >= (empty_brk ? S60(0.7f) : S60(0.1f)) && g_t60 - redraw_t60 > S60(0.5f)) {
             redraw_t60 = g_t60;
             uint64_t has = dc_call(fnv64("has-weapon?"), 1, &id);
             if (has == ~0ULL || !(has & 0xff)) { uint64_t ret[64] = {0}, give[4] = {id, 0, 0, 1}; g_give_orig(ret, 4, give, 0); }
             fu_t z = {0.0f}; uint64_t a[2] = {id, z.u};
             uint64_t r = dc_call(fnv64("player-draw-weapon-by-name"), 2, a);
             fails = 0; press_t60 = 0; swings_at_draw = g_fem_swing_t60; knife_hits_at_draw = g_fem_knife_hits;
-            xlog("female: knife back after the melee weapon went (current fists %llx, held %llx, had knife %lld): player-draw-weapon-by-name %llx -> %llx",
-                 (unsigned long long)cw, (unsigned long long)gw, (long long)(has == ~0ULL ? -1 : (has & 0xff)), (unsigned long long)id, (unsigned long long)r);
+            xlog("female: knife back after the melee weapon went (current %s %llx, held %llx, had knife %lld): player-draw-weapon-by-name %llx -> %llx",
+                 empty_brk ? "nothing" : "fists", (unsigned long long)cw, (unsigned long long)gw, (long long)(has == ~0ULL ? -1 : (has & 0xff)), (unsigned long long)id, (unsigned long long)r);
         }
     }
     if (phase == 2) {                                           // never without melee: a melee press that starts no swing twice = back to fists
@@ -50831,6 +50858,32 @@ static int ui_cursor_canvas(float *cx, float *cy) {   // the cursor in canvas un
         float bw = rc.bottom * (16.0f / 9.0f), bh = (float)rc.bottom;
         if (bw > rc.right) { bw = (float)rc.right; bh = rc.right * (9.0f / 16.0f); }
         *cx = (pt.x - (rc.right - bw) * 0.5f) * UI_CANVAS_W / bw; *cy = (pt.y - (rc.bottom - bh) * 0.5f) * UI_CANVAS_H / bh;
+    }
+    // Customize cursor off on 4:3 screens: the letter box above was never seen in game for screens narrower than 16:9.
+    // The engine's own hover test (0x141e5de60) maps its cursor (input+0xe5e0/e5e4) into the same screen space as the widget quads ui_rect_ss reads:
+    // p = cursor * scale (FUN_1413ac990(.., 1)); then, when h / w (FUN_14137ddd0 on the resolution block) is above 9 / 16, y = y * (h / w) / 0.5625 minus
+    // the y of FUN_1413ac890(.., 0) (wider screens scale x instead: the ultrawide case, left as it is). At those aspects that engine mapping is used, so
+    // the cursor sits where the engine itself hit-tests. Logged once per aspect next to the old box. t2r-cursor-narrow-old.txt = the box always.
+    if (g_hud_asp < 16.0f / 9.0f - 0.01f) {
+        static int nold = -1; static float lasp;
+        if (nold < 0) { FILE *f = exe_side_open("t2r-cursor-narrow-old.txt", "r"); nold = f != NULL; if (f) fclose(f); }
+        uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+        uint8_t *in = nold ? NULL : ((uint8_t *(*)(unsigned, unsigned))(exe + 0x1270a80))(1, 0);
+        if (in && !IsBadReadPtr(in + 0xe5e0, 8)) {
+            float ux = *(const float *)(in + 0xe5e0), uy = *(const float *)(in + 0xe5e4);
+            float s = ((float (*)(void *, int))(exe + 0x13ac990))(NULL, 1);
+            float r = ((float (*)(void *))(exe + 0x137ddd0))(exe + 0x3614600);
+            float off[2] = {0, 0}; ((float *(*)(void *, float *, int))(exe + 0x13ac890))(NULL, off, 0);
+            float ex = ux * s, ey = uy * s;
+            int ok = __builtin_isfinite(ex) && __builtin_isfinite(ey) && __builtin_isfinite(r) && __builtin_isfinite(off[1]) && s > 0.0f && r > 0.5625f && r < 2.0f;
+            if (ok) ey = ey * (r / 0.5625f) - off[1];
+            ok = ok && ex > -UI_CANVAS_W && ex < 2.0f * UI_CANVAS_W && ey > -UI_CANVAS_H && ey < 2.0f * UI_CANVAS_H;
+            if (lasp != g_hud_asp) { lasp = g_hud_asp;
+                xlog("mouse nav: narrow screen (aspect %.3f, client %ldx%ld): engine cursor (%.0f,%.0f) [raw %.4f %.4f, scale %.1f, h/w %.3f, y off %.1f]%s, letter box gave (%.0f,%.0f)",
+                     (double)g_hud_asp, (long)rc.right, (long)rc.bottom, (double)ex, (double)ey, (double)ux, (double)uy, (double)s, (double)r, (double)off[1],
+                     ok ? " - used" : " - NOT plausible, letter box kept", (double)*cx, (double)*cy); }
+            if (ok) { *cx = ex; *cy = ey; }
+        }
     }
     return 1;
 }
@@ -68747,6 +68800,23 @@ static int jip_pick_step(uint64_t held_ms, float *pos, float *fwd) {
     }
     return 0;
 }
+// A late joiner could spawn next to an enemy when the hold ran out in stage 1: the sight rays of stage 1 run one
+// candidate per frame pair, and the first frames after a level load are slow, so the hold can run out before the last candidate. The distances
+// (stage 0) are known for every candidate by then: finish the pick now, a candidate whose rays did not run counts as seen (the -6 m penalty).
+// 1 = pos / fwd set (same as jip_pick_step), 0 = nothing to pick from.
+static int jip_timeout_pick(uint64_t held_ms, float *pos, float *fwd) {
+    if (g_jp.stage != 1 || g_jp.n < 2) return 0;
+    if (g_jp.nr && g_frame > g_jp.kick_frame) {     // the rays kicked last frame are ready: read them
+        for (int r = 0; r < g_jp.nr; r++) { float t = ray_t(g_jp.jobs[r]); if (t == -1.0f) continue; if (t < 0.0f || t >= 0.95f) g_jp.seen[g_jp.ci] = 1; }
+        g_jp.nr = 0; g_jp.ci++;
+    }
+    int done = g_jp.ci < g_jp.n ? g_jp.ci : g_jp.n;
+    for (int c = done; c < g_jp.n; c++) g_jp.seen[c] = 1;
+    g_jp.nr = 0; g_jp.ci = g_jp.n;
+    xlog("jip intro: out of time in the sight rays after %llu ms - %d of %d candidates checked, the rest count as seen; picking by distance now",
+         (unsigned long long)held_ms, done, g_jp.n);
+    return jip_pick_step(held_ms, pos, fwd) == 1;
+}
 // Match-start intro point of THIS client as winmm's FUN_1800336f0 computes it: n = 1 + teammates (roster entries of our team) with a lower id.
 // Roster in the match context 0x180135388: +0x19 local slot, +0x1a count, +0x1c team, entries +0x1d + i*0x32 ([0] id, [0x31] team).
 // Our slot from the roster itself (a player spawned on the same intro point as a teammate; our own slot global still reads 255
@@ -69123,6 +69193,15 @@ static void feature_match_intro_inner(void) {
             }
         }
         if (jip && !jp_done && jp_conn && now - s0 - jp_base >= JIP_HOLD_MAX - (LS_BLACK_MS + LS_FADE_MS + 100)) {   // out of time (never verified / rays / teleport too slow): the team's own point
+            float fp[3], ff[2];
+            if (!jp_tp_ok && g_jp.stage == 1 && GetFileAttributesA("t2r-jip-timeout-old.txt") == INVALID_FILE_ATTRIBUTES && jip_timeout_pick(now - s0 - jp_base, fp, ff)) {
+                float yaw = __builtin_atan2f(ff[0], ff[1]);     // the pick finished on distance alone, moved while the screen is still black
+                float rot[4] = {0, __builtin_sinf(yaw * 0.5f), 0, __builtin_cosf(yaw * 0.5f)};
+                teleport_player_to(fp, rot);
+                dir[0] = ff[0]; dir[1] = 0; dir[2] = ff[1];
+                stepped_back = 0; g_intro_bpos_ok = 0; jp_tp_ok = 1; jp_tp_at = now;
+                xlog("jip intro: out of time after %llu ms (stage 1) - teleported to %s (%.2f %.2f %.2f) on the distance pick", (unsigned long long)(now - s0), g_jp.name[g_jp.pick], fp[0], fp[1], fp[2]);
+            } else
             xlog("jip intro: out of time after %llu ms (stage %d%s) - keeping where we stand", (unsigned long long)(now - s0), g_jp.stage, jp_tp_ok ? ", teleport sent" : "");
             jp_done = 1; jp_wait = 0; hold_end = now + LS_BLACK_MS + LS_FADE_MS + 200; t0 = hold_end - 400;
         }

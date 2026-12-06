@@ -4763,6 +4763,14 @@ static void psync_tick(void) {
 #endif
     dr_tick();                      // deathreact.c: directional death clip on our body / the puppets (every frame)
     psync_gun_keep();
+    // The game's interactables (drawers, cabinets, pickups) stay off while we play either half of a pair. Only the revive did this
+    // (revive2013.c); a drawer opened under an execution left the player frozen. t2r-exec-drawer-old.txt = revive only, as before.
+    if ((g_ps.role == 1 || g_ps.role == 2) && g_ps.kind != PS_REVIVE) {
+        static int old = -1; static uint64_t at; uint64_t n = GetTickCount64();
+        if (old < 0 || n - at > 2000) { at = n; old = GetFileAttributesA("t2r-exec-drawer-old.txt") != INVALID_FILE_ATTRIBUTES; }
+        if (!old) { uint64_t none = 0; dc_call(fnv64("disable-interact-one-frame"), 0, &none);
+            static uint32_t luid; if (luid != g_ps.uid) { luid = g_ps.uid; xlog("psync: u%08x game interactables off for the whole move (role %d kind %d)", g_ps.uid, g_ps.role, g_ps.kind); } }
+    }
     // ps42 J1 bisect switch (OPT-IN, not a fix: the cause of the floating victim body is not proven): t2r-pair-vic-legik-off.txt = the engine's per-frame
     // native player-disable-leg-ik on our own body while it plays a victim half. Compare the "own pose:" ankles of the victim root lines with and without.
     if (g_ps.role == 2 && g_ps.ent_vic == SID_PLAYER) {
