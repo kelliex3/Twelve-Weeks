@@ -8,6 +8,8 @@
 // Mouse: the replay is a spectator, so the pointer is free; the camera looks only while the right button is held (or with the right
 // stick). Our wrappers of the exe's SetCursorPos / ClipCursor keep the engine from re-centring / clipping the pointer meanwhile. When the
 // system cursor stays hidden (the engine hid it for the match), rCursor draws the pointer.
+// M (or the middle mouse button) locks the cursor: the mouse then always turns the camera (the engine re-centres and clips the pointer
+// as in a match), no pointer, no hover; the buttons keep the pad / keyboard focus. M again unlocks it: the pointer is free for the buttons.
 // Pad: d-pad left / right moves the focus along the row, up / down between the row and the timeline (on the timeline left / right
 // skip 5 s, held: repeats), A presses, B drops the focus. Keyboard: the old keys (replay.c) keep working; Enter presses the focus.
 // Without the widgets (an older data build) replay.c's text line is drawn instead (rh_ready() = 0). Log "replay hud:".
@@ -38,6 +40,7 @@ static struct {
     float mcx, mcy; int lb, rb, pa, pb_, pl, pr, pu, pd, ent;   // last pointer, held flags (edges)
     uint64_t rep_at;                                    // timeline skip repeat (d-pad held)
     int look, ptr;                                      // the camera looks now (right button / stick), the pointer is ours
+    int lock; uint64_t lock_at;                         // cursor locked (M / middle button): the mouse always looks; when it last changed
     POINT look_from;                                    // the pointer where the right button went down (put back on release)
     float rect[RH_NB][4]; uint64_t rect_fr;             // button rects (canvas units), this frame
     struct { float t; int kind, actor, victim; } mk[RH_MARKS]; int nmk, marks_have; uint64_t marks_ask;
@@ -257,7 +260,13 @@ static void rh_seek(double t) {
 static void rh_input(void) {
     uint64_t now = GetTickCount64();
     int foc = game_focused();
-    int rb = foc && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
+    if (fc_edge('M') | fc_edge(VK_MBUTTON)) {              // cursor lock toggle
+        RH.lock = !RH.lock; RH.lock_at = now; RH.drag = 0;
+        if (!RH.lock) { RECT wr; HWND hw = GetForegroundWindow(); if (hw && GetWindowRect(hw, &wr)) { g_rh_ptr = 1; SetCursorPos((wr.left + wr.right) / 2, (wr.top + wr.bottom) * 3 / 4); } }
+        ui_sfx("sfx-cycle");
+        xlog("replay hud: cursor %s (M)", RH.lock ? "LOCKED - the mouse turns the camera" : "UNLOCKED - the pointer is free for the buttons");
+    }
+    int rb = foc && !RH.lock && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
     WORD pbtn = 0; BYTE lt = 0, rt = 0; SHORT lx = 0, ly = 0;
     pad_state(&pbtn, &lt, &rt, &lx, &ly);
     int stick = abs(g_pad_rs[0]) > 8000 || abs(g_pad_rs[1]) > 8000;
@@ -265,11 +274,11 @@ static void rh_input(void) {
     if (rb && !RH.rb) { GetCursorPos(&RH.look_from); }
     if (!rb && RH.rb) { g_rh_ptr = 1; SetCursorPos(RH.look_from.x, RH.look_from.y); }
     RH.rb = rb;
-    RH.look = rb || stick;
-    g_rh_ptr = foc && !rb;
+    RH.look = RH.lock || rb || stick;
+    g_rh_ptr = foc && !rb && !RH.lock;
     if (g_rh_ptr && g_rh_clip) g_rh_clip(NULL);
     float cx = -1, cy = -1;
-    int have = !rb && ui_cursor_canvas(&cx, &cy);
+    int have = !rb && !RH.lock && ui_cursor_canvas(&cx, &cy);
     if (have && (fabsf(cx - RH.mcx) > 2.0f || fabsf(cy - RH.mcy) > 2.0f)) { RH.mouse_at = now; RH.focus_vis = 0; RH.tl_focus = 0; }
     RH.mcx = cx; RH.mcy = cy;
     // hover: a button or the timeline under the pointer
@@ -443,9 +452,15 @@ static void rh_draw(void) {
         rh_pos(RH_BAR "rFocus.rFocusL", fr[0], fr[1]);            rh_scale(RH_BAR "rFocus.rFocusL", 1.0f, bh / 100.0f);
         rh_pos(RH_BAR "rFocus.rFocusR", fr[2] - 4.0f, fr[1]);     rh_scale(RH_BAR "rFocus.rFocusR", 1.0f, bh / 100.0f);
     }
-    // tooltip under the hovered / focused button: its name and its key
+    // tooltip under the hovered / focused button: its name and its key; for 2.5 s after M, the cursor state over the row's middle
     int ti = RH.hover >= 0 ? RH.hover : foc_i;
-    rh_vis(RH_BAR "rTip", ti >= 0 && RH.rect[ti][2] > RH.rect[ti][0]);
+    if (RH.lock_at && now - RH.lock_at < 2500) {
+        rh_vis(RH_BAR "rTip", 1);
+        rh_pos(RH_BAR "rTip.rTipBg", 1920.0f - 220.0f, 2018.0f + 48.0f + 10.0f);
+        rh_pos(RH_BAR "rTip.rTipTx", 1920.0f - 220.0f, 2018.0f + 48.0f + 6.0f);
+        rh_text(RH_BAR "rTip.rTipTx", RH.lock ? "CURSOR LOCKED  (M)" : "CURSOR UNLOCKED  (M)");
+        ti = -1;
+    } else rh_vis(RH_BAR "rTip", ti >= 0 && RH.rect[ti][2] > RH.rect[ti][0]);
     if (ti >= 0 && RH.rect[ti][2] > RH.rect[ti][0]) {
         char tip[64];
         const char *nm = RH_BTN[ti].tip;

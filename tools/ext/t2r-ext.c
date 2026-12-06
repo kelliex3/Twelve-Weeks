@@ -59430,17 +59430,18 @@ static void ls_enable(int on) {
 #define RP_TY 1900.0f
 #define RP_KY 2040.0f
 #define RP_KPT 24.0f
+#define RP_NK 9                                 // viewer keys on the loading screen (= matchflow_widgets.RP_KEYS)
 static int g_ls_rpl;                            // the loading screen shows a replay
 static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_layout: the key row centred on RP_CX (translated labels measured here)
-    static const char *const K[8][2] = {{"K", "PAUSE"}, {"J  L", "SKIP 5 S"}, {"SHIFT", "SKIP 30 S"}, {"[  ]", "SPEED"}, {"TAB", "NEXT PLAYER"}, {"1 - 8", "FOLLOW"}, {"V", "VIEW"}, {"HOME", "RESTART"}};
-    float kw[8], lw[8], tot = 0.0f;
-    for (int i = 0; i < 8; i++) {
+    static const char *const K[RP_NK][2] = {{"K", "PAUSE"}, {"J  L", "SKIP 5 S"}, {"SHIFT", "SKIP 30 S"}, {"[  ]", "SPEED"}, {"TAB", "NEXT PLAYER"}, {"1 - 8", "FOLLOW"}, {"V", "VIEW"}, {"M", "CURSOR"}, {"HOME", "RESTART"}};
+    float kw[RP_NK], lw[RP_NK], tot = 0.0f;
+    for (int i = 0; i < RP_NK; i++) {
         kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 84.0f) kw[i] = 84.0f;
         lw[i] = nr_tw(loc_tr(K[i][1]), RP_KPT);
         tot += kw[i] + 20.0f + lw[i] + (i ? 72.0f : 0.0f);
     }
     float x = RP_CX - tot / 2.0f;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < RP_NK; i++) {
         char p[48]; uint64_t w; float px, py;
         snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) { w_pivot(w, x, py); w_scale(w, kw[i] / 100.0f, 1.0f); }
         snprintf(p, sizeof p, "t2r.rpl.rpKt%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] / 2.0f, py);

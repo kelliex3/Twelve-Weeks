@@ -330,7 +330,7 @@ RP_TOPB, RP_BOTB, RP_CX = 232, 1792, 1920
 RP_GAP, RP_TW, RP_HY = 300, 760, 970            # half gap around the middle column, team column width, team header line
 RP_NP = 4                                       # names per team
 RP_TY, RP_KY, RP_KH = 1900, 2040, 64            # timeline, key row middle, key box height
-RP_KEYS = (("K", "PAUSE"), ("J  L", "SKIP 5 S"), ("SHIFT", "SKIP 30 S"), ("[  ]", "SPEED"), ("TAB", "NEXT PLAYER"), ("1 - 8", "FOLLOW"), ("V", "VIEW"), ("HOME", "RESTART"))
+RP_KEYS = (("K", "PAUSE"), ("J  L", "SKIP 5 S"), ("SHIFT", "SKIP 30 S"), ("[  ]", "SPEED"), ("TAB", "NEXT PLAYER"), ("1 - 8", "FOLLOW"), ("V", "VIEW"), ("M", "CURSOR"), ("HOME", "RESTART"))
 RP_KEY_PT, RP_KEY_GAP, RP_ITEM_GAP = nr.pt(16), 20, 72
 RP_BLUE, RP_RED = 0xFF3FA9F5, 0xFFFD6D51
 

@@ -1329,6 +1329,7 @@ static const loc_ent_t LOC_PL[] = {
     {"NEXT PLAYER", "NASTĘPNY GRACZ"},
     {"FOLLOW", "ŚLEDŹ"},
     {"RESTART", "OD POCZĄTKU"},
+    {"CURSOR", "KURSOR"},
     {"TWELVE WEEKS IS OUT, BUT IT IS STILL", "TWELVE WEEKS JEST JUŻ DOSTĘPNE, ALE WCIĄŻ"},
     {"UNFINISHED", "NIEUKOŃCZONE"},
     {". THIS IS AN EARLY, WORK-IN-PROGRESS RELEASE,", ". TO WCZESNA, ROZWOJOWA WERSJA,"},
@@ -2258,7 +2259,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2250
+#define LOC_PL_N 2251
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},
