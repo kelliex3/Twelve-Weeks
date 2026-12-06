@@ -585,9 +585,12 @@ RADAR_GLOW = 600.0                 # make_icons.radar_glow size (the old soft ha
 # what ONE counter row draws (icon + number), in its row's own space (partsRow top-left = 200, 1860 on the 4K page; supplyRow is the same
 # row SUPPLY_ROW_DY lower): measured in game on a 2000 px wide screenshot (x 1.92 to 4K) - the icon and the digits sit 9 px above
 # the row's centre line, "300" ends at 182, "12/9" about 186 (left-aligned numbers: a longer number reaches further right).
+# The digits drew 9 px below their icon's centre (cog 975..1001 vs "300" 980..1005 on the screenshot), so the numbers move up
+# AMOUNT_DY; icon + number then cover y 12..62.
 # Each row has its own backdrop (partsBd / supplyBd, like the game's separate bgParts / bgQuickThrow boxes), so the supply box goes away
 # with its row outside clan matches.
-COUNTER_CONTENT = (3.0, 12.0, 186.0, 70.0)
+COUNTER_CONTENT = (3.0, 12.0, 186.0, 62.0)
+AMOUNT_DY = -9.0
 SUPPLY_ROW_DY = 20.0                         # gap between the parts row and the supply row (the two backdrops keep a clear gap)
 
 
@@ -619,6 +622,7 @@ def add_hud_counters(wdir):
         if am:
             am["tint.start"] = am["tint.end"] = argb
             am["pivotAs.x"] = 72.0
+            am["pivotAs.y"] = AMOUNT_DY      # the digits' centre on the icon's centre (measured in game)
             am["pointSize"] = 54
             n += 1
     root = next(i for i in items if i["name"] == "root")
