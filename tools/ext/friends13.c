@@ -259,6 +259,10 @@ static void fr13_note_poke(int tag) {
     g_fr_poke = 1; N13.next_poll = 0;
     xlog("friendsui: note tag %d from the clock poll - notice line + friends state asked now", tag);
 }
+// (a DISBAND that got no answer from the server, a member stuck unready that could not leave): LEAVE / DISBAND (sub 9) and READY UP /
+// UNREADY (sub 12, its value fixed when pressed) are safe to send again: a lost answer is retried twice before the error shows. (The
+// daemon answers both without the database write lock, Social::party_fast.)
+static int g_fr_act_retry;
 static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
     LONG have = InterlockedExchange(&g_fr_have, 0);
     if (have == 1) {
@@ -266,6 +270,7 @@ static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
         if (fr13_parse(&tmp, g_fr_rep, (size_t)g_fr_replen)) {
             for (int i = 0; i < tmp.nrc; i++) ch_censor(tmp.rc[i].t);          // chat.h slur filter: friend messages too
             for (int i = 0; i < tmp.nth; i++) ch_censor(tmp.th[i].t);
+            g_fr_act_retry = 0;
             if (N13.act_inflight) {
                 if (!tmp.ok) { fr_msg(fr_err(tmp.err), 0); ui_sfx("sfx-menu-error"); xlog("friendsui: action %d refused: %s", N13.act_inflight, tmp.err); if (!panel_up && fr_toast_enabled()) ft_push(FT_BAD, "", "", fr_err(tmp.err), 5.5f, 0); }
                 else { const char *ok_t = fr_ok_text(N13.act_code, tmp.nf > N13.nf_before); fr_msg(ok_t, 1); xlog("friendsui: action %d ok", N13.act_inflight); if (!panel_up && fr_toast_enabled() && ok_t[0]) ft_push(FT_GOOD, "", "", ok_t, 4.5f, 0); }
@@ -284,7 +289,11 @@ static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
         } else { xlog("friendsui: the reply did not parse (%ld bytes)", (long)g_fr_replen); N13.act_inflight = 0; M13.inflight = 0; N13.next_poll = now + 10000; }
     } else if (have == 2 || have == 3) {
         N13.fails++;
-        if (N13.act_inflight) { fr_msg(FRT("NO ANSWER FROM THE SERVER", "SERWER NIE ODPOWIADA"), 0); if (!panel_up && fr_toast_enabled()) ft_push(FT_BAD, "", "", FRT("NO ANSWER FROM THE SERVER", "SERWER NIE ODPOWIADA"), 5.5f, 0); N13.act_inflight = 0; }
+        if (N13.act_inflight && (N13.act_inflight == 9 || N13.act_inflight == 12) && g_fr_act_retry < 2) {
+            g_fr_act_retry++; N13.act_pending = 1; N13.act_inflight = 0;
+            xlog("friendsui: action sub %d got no answer - sent again (%d of 2)", N13.act_sub, g_fr_act_retry);
+        }
+        if (N13.act_inflight) { g_fr_act_retry = 0; fr_msg(FRT("NO ANSWER FROM THE SERVER", "SERWER NIE ODPOWIADA"), 0); if (!panel_up && fr_toast_enabled()) ft_push(FT_BAD, "", "", FRT("NO ANSWER FROM THE SERVER", "SERWER NIE ODPOWIADA"), 5.5f, 0); N13.act_inflight = 0; }
         if (M13.inflight) { fr_msg(FRT("MESSAGE NOT SENT - NO ANSWER FROM THE SERVER", "NIE WYSŁANO - SERWER NIE ODPOWIADA"), 0); M13.inflight = 0; }
         N13.next_poll = now + (N13.fails < 3 ? 6000 : 20000);
         // (no "older server - not asking again" latch any more. Every live server answers op 0xD8; the latch fired on a game started
@@ -314,7 +323,7 @@ static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
 }
 static void fr_act_queue(int code, int sub, const char *arg) {
     N13.act_sub = sub; snprintf(N13.act_arg, sizeof N13.act_arg, "%s", arg ? arg : "");
-    N13.act_code = code; N13.act_pending = 1; N13.nf_before = g_f13.nf;
+    N13.act_code = code; N13.act_pending = 1; N13.nf_before = g_f13.nf; g_fr_act_retry = 0;
     ui_sfx("sfx-select");
     xlog("friendsui: action %d (sub %d %s)", code, sub, sub == 3 ? "<typed>" : N13.act_arg);
 }

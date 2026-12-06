@@ -419,6 +419,19 @@ pub fn searching_frame(self_tok: Option<&str>) -> Vec<u8> {
                 .collect();
         }
     }
+    // a mate shown in the leader's queue that is not searching on its own end: a party mate the leader's search carries in the
+    // queue whose own game is not on the search page is listed as not searching (the party gate waits for it), not as a searcher
+    if *PARTY_GATE {
+        if let Some(st) = self_tok.filter(|st| PARTIES.pid(st).is_some()) {
+            let off: HashSet<String> = {
+                let g = MM.lock.lock();
+                PARTIES.members(st).into_iter().filter(|m| m != st && !g.on_page.contains(m)).collect()
+            };
+            if !off.is_empty() {
+                ents.retain(|(t, _, _)| !off.contains(t));
+            }
+        }
+    }
     // user 11-02: the " [T1]" / " [T2]" text after a searcher's name is gone for the player - t2r-ext strips it from the row and draws a blue / red tab instead.
     // The marker is RELATIVE to the viewer here: [T1] = our team, [T2] = the enemy.
     let mine: Option<Vec<u8>> = self_tok.and_then(|st| {

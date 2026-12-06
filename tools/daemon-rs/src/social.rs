@@ -120,6 +120,8 @@ pub fn is_write_sub(sub: i64) -> bool {
 }
 pub const PRESENCE_TTL: f64 = 60.0;
 pub const SEEN_WRITE_S: f64 = 30.0;
+/// T2R_PARTY_FAST=0 = party leave / ready / settings go through the write lock again (Social::party_fast)
+pub static PARTY_FAST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("T2R_PARTY_FAST").map(|v| v.trim() != "0").unwrap_or(true));
 /// T2R_SOCIAL_RO=0 = every state poll takes the write lock again (as before)
 pub static SOCIAL_RO: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("T2R_SOCIAL_RO").map(|v| v.trim() != "0").unwrap_or(true));
 pub static SOCIAL_STATE_RO: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("T2R_SOCIAL_STATE_RO").map(|v| v.trim() != "0").unwrap_or(true));
@@ -2637,6 +2639,11 @@ impl Social {
             self.clog_flush(None, false);
             return Some(res);
         }
+        if matches!(sub, S_LEAVE | S_READY | S_POPEN | S_PSET) && *PARTY_FAST {
+            if let Some(v) = self.party_fast(token, lang, sub, arg) {
+                return Some(v);
+            }
+        }
         let mut res: Map<String, Value> = Map::new();
         res.insert("ok".into(), json!(1));
         res.insert("err".into(), json!(""));
@@ -2792,6 +2799,49 @@ impl Social {
     /// a plain state poll (the launcher / in-game friends poll, ~25 a second) on a read-only connection without the write lock, when
     /// it has nothing to write: tables made, the Steam adopt done, the last-seen row written less than SEEN_WRITE_S ago. None = take the
     /// normal locked path (it writes what is due). The reply is the same as the locked path's for S_STATE.
+    /// (a DISBAND that got no answer from the server, a member stuck unready that could not leave the party, so the party could not
+    /// search): LEAVE / DISBAND, READY UP / UNREADY and the leader's party settings change the party in memory at once, without the write
+    /// lock. They went through with_db (the seen write, the rate table) like every social write, and in a database jam the game timed out
+    /// before the change was made. The reply's state comes from the read-only connection. LEAVE and READY are never rate limited (a player
+    /// pressing again after a lost answer must not be locked in its party). None = the normal path (state tables not set up yet).
+    fn party_fast(&self, token: &str, lang: i64, sub: i64, arg: &str) -> Option<Value> {
+        let me = self.acct(token);
+        if !self.st.lock().ensured {
+            return None;
+        }
+        let mut err: Option<String> = None;
+        if matches!(sub, S_POPEN | S_PSET) && self.limited(&me, RateTab::Rate, OPS_PER_MIN) {
+            err = Some("rate".to_string());
+        } else if sub == S_LEAVE {
+            self.p.leave(token);
+        } else if sub == S_READY {
+            err = self.p.set_ready(token, strip(arg) != "0").map(|s| s.to_string());
+        } else if sub == S_POPEN {
+            err = self.p.set_open(token, strip(arg) != "0").map(|s| s.to_string());
+        } else {
+            let a = strip(arg);
+            let (k, v) = a.split_once('=').unwrap_or((a, ""));
+            err = self.p.set_opt(token, strip(k), strip(v)).map(|s| s.to_string());
+        }
+        self.touch(token);
+        self.drain();
+        let mut res: Map<String, Value> = Map::new();
+        res.insert("ok".into(), json!(if err.is_some() { 0 } else { 1 }));
+        res.insert("err".into(), json!(err.unwrap_or_default()));
+        let r = self.h.with_db_ro(&mut |c| {
+            for (k, v) in self.state(c, token, &me, lang)? {
+                res.insert(k, v);
+            }
+            Ok(())
+        });
+        if r.is_err() {
+            // the change is made; only the state rows are missing (the game's next state poll brings them)
+            self.log(&["SOCIAL party op", &sub.to_string(), "applied, state read failed (read-only)"]);
+        }
+        res.insert("mute".into(), json!(self.mute_left(&me)));
+        Some(Value::Object(res))
+    }
+
     fn state_ro(&self, token: &str, lang: i64) -> Option<Value> {
         let me = self.acct(token);
         {

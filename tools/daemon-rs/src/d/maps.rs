@@ -448,6 +448,9 @@ pub fn map_index(players: &[String]) -> i64 {
     if let Some(v) = MATCH_MAP.lock().get(&key) {
         return *v;
     }
+    if let Some(v) = map_of_running(players, &key) {
+        return v;
+    }
     let want = crate::env_str("T2R_MAP", "rotate");
     let pool = map_pool(players, None);
     let maps = &MAPLIST.maps;
@@ -474,6 +477,20 @@ pub fn map_index(players: &[String]) -> i64 {
         dlog!("MAP", map_level(idx), py::list_str(&players.iter().map(|p| tag(p)).collect::<Vec<_>>()));
     }
     idx
+}
+
+/// Late join on the wrong map: a START built from a player list that a join in progress changed in the same second (the keepalive START,
+/// dedicated_sync) missed MATCH_MAP (re-keyed to the new list) and map_index picked a rotation map: the client loaded one map while the
+/// match server stayed on another. A list whose players are in a running match uses that match's stored map.
+fn map_of_running(players: &[String], key: &Key) -> Option<i64> {
+    let cur: Vec<String> = MM.lock.peek(|g| players.iter().filter(|t| !is_placeholder(t)).find_map(|t| g.mid_locked(t).and_then(|m| g.matches.get(&m).cloned())))?;
+    let ck = key_of(&cur);
+    if &ck == key {
+        return None;
+    }
+    let v = MATCH_MAP.lock().get(&ck).copied()?;
+    dlog!("MAP: a stale player list - the running match's map", map_level(v), "(not a new pick)", py::list_str(&players.iter().map(|p| tag(p)).collect::<Vec<_>>()));
+    Some(v)
 }
 
 // ---------------------------------------------------------------- MATCH FLOW (2013 find match): the map vote
