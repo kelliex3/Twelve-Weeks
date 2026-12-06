@@ -823,9 +823,73 @@ static void czs_pose_pick(czs_model_t *m) {
     }
     CZS_LOG("%s pose: %s (tried %s)", CZ_FAC_NAME[m->fac], m->clip[0] ? m->clip : "NONE - bind pose", tried[0] ? tried : "nothing");
 }
+// ---- cloth reset after a stage model is moved: a new cloth item spawned fine, then one flap blew the same way every time, like wind.
+// The coats, robes and ponchos are cloth PROPS with a world-space solver (t2r-ext.c "armour coat switch"). A changed outfit's model is
+// posed CZS_HIDE_Y over its place and then put on the place in ONE frame (czs_place, blend 0), and a model back from the pool comes down
+// the same way: the cloth is dragged 40 m in a frame and stays flung - the same bug the match had (a coat flung up
+// as if blown from below), which coat_jump_check fixes with the engine's reboot-cloth event. That check only runs in a match, so the
+// stage now sends the same event (coat_reboot_prop) to every cloth prop of a stage model after a move >= COAT_JUMP_M or its first pose:
+// one frame after the move (the clip's new place applies in the next frame) and again CZS_CLOTH_AGAIN frames later. Not before the model
+// is CZS_CLOTH_MIN_AGE_MS old: the match only reboots a body whose cloth is 2 s old ("new body settled"), so a fresh preview's cloth is
+// reset when it reaches that age. t2r-no-coat-reboot.txt = off, as in the match. Logs "cloth reset ...".
+#define CZS_CLOTH_N 6
+#define CZS_CLOTH_AGAIN 4
+#define CZS_CLOTH_MIN_AGE_MS 2000
+static struct { uint64_t proc, t_spawn, due; int left; char why[24]; } g_czs_cloth[CZS_CLOTH_N];
+static void czs_cloth_later(const czs_model_t *m, const char *why) {
+    if (!czs_alive(m)) return;
+    int k = -1;
+    for (int i = 0; i < CZS_CLOTH_N && k < 0; i++) if (g_czs_cloth[i].proc == m->proc) k = i;
+    for (int i = 0; i < CZS_CLOTH_N && k < 0; i++) if (!g_czs_cloth[i].proc) k = i;
+    if (k < 0) k = 0;
+    g_czs_cloth[k].proc = m->proc; g_czs_cloth[k].t_spawn = m->t_spawn; g_czs_cloth[k].due = g_frame + 1; g_czs_cloth[k].left = 2;
+    snprintf(g_czs_cloth[k].why, sizeof g_czs_cloth[k].why, "%s", why);
+}
+// reboot-cloth to every prop of the character whose props.bin art group name holds "cloth" (stock coats, our -jkcloth props, armour copies)
+static int czs_cloth_reboot(uint8_t *chr) {
+    int disp = coat_set_disp(chr);
+    if (disp < 0 || IsBadReadPtr(chr + disp, 8)) return 0;
+    uint8_t *ps = *(uint8_t **)(chr + disp);
+    if (!ps || IsBadReadPtr(ps + 0xa0, 16)) return 0;
+    uint32_t n = *(uint32_t *)(ps + 0xa0);
+    uint8_t *e = *(uint8_t **)(ps + 0xa8);
+    if (!n || n > 64 || !e || IsBadReadPtr(e, (size_t)n * 0x28)) return 0;
+    int done = 0;
+    for (uint32_t i = 0; i < n; i++, e += 0x28) {
+        uint8_t *rec = *(uint8_t **)(e + 0x20);
+        if (!rec || IsBadReadPtr(rec + 0x20, 8)) continue;
+        const char *nm = *(const char **)(rec + 0x20);
+        if (!nm || IsBadReadPtr(nm, 0x40) || !memchr(nm, 0, 0x40) || !strstr(nm, "cloth")) continue;
+        uint8_t *slot = *(uint8_t **)(e + 8);
+        uint32_t id = *(uint32_t *)(e + 0x10);
+        if (!slot || !id || IsBadReadPtr(slot, 16)) continue;
+        uint8_t *p = *(uint8_t **)(slot + 8);
+        if (!p || IsBadReadPtr(p, 0x98) || *(uint32_t *)(p + 0x94) != id) continue;
+        coat_prop_t cp = {p, NULL, id, 0};
+        done += coat_reboot_prop(&cp);
+    }
+    return done;
+}
+static void czs_cloth_tick(void) {
+    uint64_t now = czs_now();
+    for (int i = 0; i < CZS_CLOTH_N; i++) {
+        if (!g_czs_cloth[i].proc || g_frame < g_czs_cloth[i].due) continue;
+        int on = -1;                                         // only a model that stands on the stage now
+        for (int f = 0; f < 2; f++) if (CZS.m[f].proc == g_czs_cloth[i].proc && czs_alive(&CZS.m[f])) on = f;
+        if (on < 0 || !coat_reboot_allowed()) { g_czs_cloth[i].proc = 0; continue; }
+        if (now - g_czs_cloth[i].t_spawn < CZS_CLOTH_MIN_AGE_MS) continue;     // (its cloth is not 2 s old yet: wait for that)
+        int n = czs_cloth_reboot((uint8_t *)g_czs_cloth[i].proc);
+        static int nl; if (LOGCAP(nl, 200)) CZS_LOG("cloth reset: reboot-cloth to %d cloth prop(s) of the %s model (%s, %llu ms old, %d to go)", n,
+                                                     CZ_FAC_NAME[CZS.m[on].fac & 1], g_czs_cloth[i].why, (unsigned long long)(now - g_czs_cloth[i].t_spawn), g_czs_cloth[i].left - 1);
+        if (--g_czs_cloth[i].left <= 0 || !n) g_czs_cloth[i].proc = 0;
+        else g_czs_cloth[i].due = g_frame + CZS_CLOTH_AGAIN;
+    }
+}
 static void czs_place(czs_model_t *m, const float *pos, float yaw) {
     if (!czs_alive(m)) return;
     int same = fabsf(pos[0] - m->pos[0]) + fabsf(pos[1] - m->pos[1]) + fabsf(pos[2] - m->pos[2]) < 0.002f && fabsf(yaw - m->yaw) < 0.002f;
+    const float mdx = pos[0] - m->pos[0], mdy = pos[1] - m->pos[1], mdz = pos[2] - m->pos[2];
+    const int jump = mdx * mdx + mdy * mdy + mdz * mdz >= COAT_JUMP_M * COAT_JUMP_M;     // (the cloth props are left behind: czs_cloth_later)
     if (m->clip[0]) {                                        // posed: the clip's ap places and turns it (a teleport would stop the clip)
         uint64_t now = czs_now();
         // (re-issued every 2 s standing still: a 1-frame pose holds; a longer idle plays to its end first, then again with a blend)
@@ -835,6 +899,7 @@ static void czs_place(czs_model_t *m, const float *pos, float yaw) {
         uint64_t r = czs_pose_play(m, pos, yaw, m->t_pose && !(lng && same) ? 0.0f : m->blend_next > 0.0f ? m->blend_next : 0.2f);
         m->blend_next = 0.0f;
         if (!m->t_pose) CZS_LOG("%s pose %s started -> %llx", CZ_FAC_NAME[m->fac], m->clip, (unsigned long long)r);
+        if (jump || !m->t_pose) czs_cloth_later(m, jump ? "moved onto its place" : "first pose");
         m->t_pose = now;
         memcpy(m->pos, pos, 12); m->yaw = yaw;
         return;
@@ -845,6 +910,7 @@ static void czs_place(czs_model_t *m, const float *pos, float yaw) {
     uint64_t a[2] = {m->id, bf};
     uint64_t r = dc_call(fnv64("npc-teleport"), 2, a);
     static int nl; if (LOGCAP(nl, 6)) CZS_LOG("npc-teleport %s -> %llx", CZ_FAC_NAME[m->fac], (unsigned long long)r);
+    if (jump) czs_cloth_later(m, "teleported");
     memcpy(m->pos, pos, 12); m->yaw = yaw;
 }
 // A model leaves the stage: off it at once (its clip re-issued CZS_HIDE_Y over the place), REMOVED only once it is CZS_KILL_AGE_MS old.
@@ -1287,6 +1353,7 @@ static int czs_fc_tick(int sc, const float *cam, float yaw) {
 static void czs_tick(int page_up, int edit_fac) {
     g_czs_clock = GetTickCount64();
     czs_grave_tick();
+    czs_cloth_tick();
     czs_read_file();
     int sc = g_ms_cur;
     if (!page_up || CZS.off || sc < 1 || sc > 2) { czs_off(!page_up ? "page left" : CZS.off ? "t2r-no-customize-stage.txt" : "no faction scene", page_up && !CZS.off ? 0 : 1); return; }
