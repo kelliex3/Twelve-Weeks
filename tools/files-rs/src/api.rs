@@ -6,10 +6,41 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const DB_POOL: usize = 2;
+
+/// At most this many requests read t2r.db at once (T2R_FILES_DB_MAX, default 6). Without a cap the launcher polls ran ~500 reads at once on a
+/// busy host: some read was always open, so SQLite could never restart the daemon's WAL (it grew past 600 MB) and every daemon commit slowed
+/// down until its connection cap was full.
+static DB_MAX: LazyLock<usize> = LazyLock::new(|| std::env::var("T2R_FILES_DB_MAX").ok().and_then(|v| v.trim().parse().ok()).filter(|n| *n > 0).unwrap_or(6));
+/// How long a request waits for a free read slot before it is answered "busy"
+pub const DB_WAIT: Duration = Duration::from_secs(4);
+static DB_GATE: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// One of the DB_MAX read slots; freed on drop
+pub struct DbSlot(());
+
+impl Drop for DbSlot {
+    fn drop(&mut self) {
+        let mut n = DB_GATE.0.lock().unwrap_or_else(|e| e.into_inner());
+        *n = n.saturating_sub(1);
+        DB_GATE.1.notify_one();
+    }
+}
+
+/// a read slot, or None after `wait` (all busy)
+pub fn db_slot(wait: Duration) -> Option<DbSlot> {
+    let end = Instant::now() + wait;
+    let mut n = DB_GATE.0.lock().unwrap_or_else(|e| e.into_inner());
+    while *n >= *DB_MAX {
+        let left = end.checked_duration_since(Instant::now())?;
+        n = DB_GATE.1.wait_timeout(n, left).unwrap_or_else(|e| e.into_inner()).0;
+    }
+    *n += 1;
+    Some(DbSlot(()))
+}
 const DB_CACHE_KIB: i64 = 512;
 const DB_MAX_AGE: Duration = Duration::from_secs(60);
 
@@ -373,6 +404,9 @@ impl Api {
         if self.db.is_none() {
             return reply(503, &json!({"ok": false, "error": "no database configured (--db)"}));
         }
+        let Some(_slot) = db_slot(DB_WAIT) else {
+            return reply(503, &json!({"ok": false, "error": "busy, try again"}));
+        };
         let pooled = {
             let mut g = self.pool.lock().unwrap_or_else(|e| e.into_inner());
             g.retain(|(t, _)| t.elapsed() < DB_MAX_AGE);
@@ -409,7 +443,10 @@ impl Api {
     }
 
     pub fn ban_check(&self, q: &Query, path: &str) -> Reply {
-        let v = crate::ban::route(self.db.as_deref(), q);
+        // (a busy database = the file-list bans only, like a database that cannot be opened)
+        let slot = self.db.as_ref().and_then(|_| db_slot(DB_WAIT));
+        let v = crate::ban::route(if slot.is_some() { self.db.as_deref() } else { None }, q);
+        drop(slot);
         if v["banned"] == json!(true) {
             log!("ban-check: BANNED {}", path.chars().take(200).collect::<String>());
         }
