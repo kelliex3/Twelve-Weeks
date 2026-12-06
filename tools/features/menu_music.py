@@ -117,3 +117,59 @@ def make_cues_ps4(root, out_dir):
             o.write(b)
         res.append((cue + ".xvag", len(b)))
     return res
+
+
+# --- the NEW menu music: three score cues with their long silences cut ----------------------------------------------------------------------
+# Three TLOU2 score cues as three more cues of the same donor playlist (chunks 5..7); the credits-in-menu playlist plays these by default and
+# the ext's OPTIONS > MULTIPLAYER row MENU MUSIC (CLASSIC) points it back at chunks 0..4 (the five 2013 lobby tracks). The sources are already
+# the mod's format (XVAG 0xe4 header, ATRAC9 4 ch / 48 kHz, frame 640 B = 1024 samples, delay 256), so the silences are cut by dropping whole
+# frames: every cut lies inside a stretch more than 50 dB under the track's loudest 0.1 s (found by decoding the cue), where the
+# decoder's overlap from the dropped frame cannot be heard. Ranges are seconds of the decoded cue; gain = the chunk's dB (half float at +8 of its
+# playlist entry) so the three sit at the lobby tracks' loudness (-20 LUFS; measured -17.5 / -40.0 / -23.3 LUFS after the cuts - the theater cue is
+# a quiet cinematic stem, peak -26 dBFS, so +20 dB still leaves 6 dB of headroom; the donor's own chunks carry -9 .. +4 dB the same way).
+NEW_CUES = ("020_t2r_no-return_encounter_success_15", "020_t2r_no-return_encounter_success_16", "020_t2r_no-return_encounter_success_17")
+NEW_TRACKS = (
+    # end credits score: 5 s pause at 10:58 shortened to ~1 s, the 30 s of silence at the end dropped
+    ("706_credits_restart_extended_add_silence", ((0.0, 658.3), (661.9, 923.4)), -2.5),
+    # Abby arrives at the theater: 71 s of silence before the music
+    ("324_the-theater-arrival_031_mx", ((70.6, 282.6),), 20.0),
+    # finding Owen (aquarium): 48 s of silence before, 108 s in the middle (the cutscene's talk), 2.5 s after
+    ("422_ski-aquarium-finding-owen_mx", ((47.8, 155.6), (262.6, 357.6)), 3.5),
+)
+
+
+def splice_xvag(d, ranges):
+    """the XVAG made of the frames covering each (start s, end s) range of the decoded cue, in order (no re-encode)"""
+    assert d[:4] == b"XVAG" and struct.unpack_from("<I", d, 4)[0] == HDR
+    fsz, spf = struct.unpack_from("<II", d, 0xc4)
+    assert (fsz, spf) == (640, FRAME_SAMPLES) and struct.unpack_from("<I", d, 0xd4)[0] == DELAY
+    nframes = (len(d) - HDR) // fsz
+    parts, frames = [], 0
+    for a, b in ranges:
+        f0 = max(0, int((a * RATE + DELAY) // spf))
+        f1 = min(nframes, -(-int(b * RATE + DELAY) // spf))
+        assert f1 > f0, (a, b)
+        parts.append(d[HDR + f0 * fsz: HDR + f1 * fsz])
+        frames += f1 - f0
+    data = b"".join(parts)
+    keep = frames * spf - DELAY
+    h = bytearray(d[:HDR])
+    for off in (0x30, 0x34, 0xd0):
+        struct.pack_into("<I", h, off, keep)
+    struct.pack_into("<I", h, 0x40, len(data))
+    h[0xac:0xbc] = hashlib.md5(data).digest()
+    return bytes(h) + data
+
+
+def make_cues_new(psarc, out_dir):
+    """cuts the three NEW tracks out of the game's common.psarc (music1) into out_dir; returns [(cue file name, bytes)]"""
+    import dsar_list
+    d, ent, bs, bsz = dsar_list.open_files(psarc)
+    os.makedirs(out_dir, exist_ok=True)
+    res = []
+    for cue, (src, ranges, _gain) in zip(NEW_CUES, NEW_TRACKS):
+        b = splice_xvag(dsar_list.extract(d, ent, bs, bsz, "music1/%s.xvag" % src), ranges)
+        with open(os.path.join(out_dir, cue + ".xvag"), "wb") as o:
+            o.write(b)
+        res.append((cue + ".xvag", len(b)))
+    return res

@@ -106,6 +106,10 @@ MOCK_NAMES = tuple(r[0] for r in MOCK_ROWS)
 # this player's vote and the matchmaker only groups ALWAYS players together (daemon: 0xC8 flags byte).
 P1_ROWS = (("selectorPartIMaps", "TO1_P1_MAPS", "to1-p1-pref"),)
 P1_NAMES = tuple(r[0] for r in P1_ROWS)
+# MENU MUSIC: NEW / CLASSIC, a plain selector in the INTERFACE block under the DISABLE MP UI rows; t2r-ext settings field 25
+# (menu_music_apply switches the lobby playlist's set)
+MUSIC_ROWS = (("selectorMenuMusic", "TO1_MENU_MUSIC", "to1-menu-music"),)
+MUSIC_NAMES = tuple(r[0] for r in MUSIC_ROWS)
 # VOICE CHAT (voice t2r-ext voice.c + settings fields 16-18): DISABLE VOICE CHAT (OFF / ON), VOICE CHAT MODE (PUSH TO TALK / OPEN MIC),
 # PUSH TO TALK KEY (V / B / T / CAPS LOCK / MOUSE 4 / MOUSE 5): plain selectors after the DISABLE MP UI block
 # the PUSH TO TALK KEY selector became a native-style rebind cell: KEY_ROWS are button-default rows
@@ -212,6 +216,7 @@ def add_options_hint(wdir, main):
       - last: REGION PREFERENCE (ANY / NORTH AMERICA / EUROPE, a working selector, REGION_ROWS) and INPUT PREFERENCE
         (ANY / CONTROLLER / KEYBOARD AND MOUSE, MOCKUP: MOCK_ROWS, greyed out and locked at ANY by t2r-ext)
       - then PART I MAPS (DEFAULT / ALWAYS), P1_ROWS: a working row (greyed out only when no Part I maps are installed)
+      - MENU MUSIC (NEW / CLASSIC, MUSIC_ROWS): a plain selector right after the DISABLE MP UI child rows
     `contents` gets the summed row height and `list` the stock long-page height (page-options-v3-gameplay: 1650) once the rows no
     longer fit the subtitles-page size spec copied (766 / 1043), so the scroll container sees every row.
     The old mouse-only changeName* / bowArc* widgets are removed. Texts: dc_data_patches.patch_text_ciphers. Returns 1 if changed."""
@@ -221,11 +226,11 @@ def add_options_hint(wdir, main):
     w = json.load(open(path, encoding="utf-8"))
     items = w["items"]
     names = {i["name"] for i in items}
-    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and BLOCK_ROW in names and names.issuperset(UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
+    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and BLOCK_ROW in names and names.issuperset(UI_SUBNAMES + MUSIC_NAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
             and not names.intersection(OLD_ROWS)):
         return 0
     cell_parts = tuple(c + s for c in KEY_CELLS for s in ("", "Bg", "Hv", "O", "OT", "OB", "OL", "OR", "Tx") + CELL_PARTS)
-    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW, BLOCK_ROW) + UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
+    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW, BLOCK_ROW) + UI_SUBNAMES + MUSIC_NAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
     last = next(k for k, i in enumerate(items) if i["name"] == "selectorRadarMode")
     sel = items[last]
     bow = copy.deepcopy(sel)
@@ -246,6 +251,11 @@ def add_options_hint(wdir, main):
     for nm, ci, ds in UI_SUBROWS:
         r = copy.deepcopy(sel)
         r.update(guid=t2guid.guid(), name=nm, cipherId=ci, source="menu/components/selector-dependent.widget")
+        r["tags"] = {"dataSource": ds}
+        subs.append(r)
+    for nm, ci, ds in MUSIC_ROWS:
+        r = copy.deepcopy(sel)
+        r.update(guid=t2guid.guid(), name=nm, cipherId=ci)
         r["tags"] = {"dataSource": ds}
         subs.append(r)
     voice = []

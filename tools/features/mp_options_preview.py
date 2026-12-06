@@ -36,7 +36,7 @@ COL = {"normal": (189, 189, 189), "focused": (255, 255, 255), "disabled": (92, 9
 # shown values (the ext's / winmm's sources): the spec rows' defaults from t2r-settings.txt, our rows OFF, the mockups ANY
 VALUES = {"to1-reticle-mode": "MENU_ON", "to1-menu-fps-cap": "MENU_ON", "to1-radar-mode": "MENU_ON", "to1-bow-arc": "MENU_ON",
           "to1-mp-ui-off": "MENU_OFF", "to1-mp-radar-off": "MENU_OFF", "to1-mp-lives-off": "MENU_OFF", "to1-mp-supplies-off": "MENU_OFF",
-          "to1-region-pref": "TO1_PREF_ANY", "to1-input-pref": "TO1_PREF_ANY", "to1-p1-pref": "TO1_P1_DEFAULT"}
+          "to1-region-pref": "TO1_PREF_ANY", "to1-input-pref": "TO1_PREF_ANY", "to1-p1-pref": "TO1_P1_DEFAULT", "to1-menu-music": "TO1_MUSIC_NEW"}
 MOCK_SOURCES = {r[2] for r in names_widgets.MOCK_ROWS}
 SLIDER_VALUES = {"to1-mic-vol": (100.0, 200.0), "to1-voice-vol": (100.0, 200.0)}   # slider rows: (shown value, max), min 0
 P1_SOURCES = {r[2] for r in names_widgets.P1_ROWS}      # PART I MAPS: a working row, greyed out only in the "locked" variant (no Part I maps installed)

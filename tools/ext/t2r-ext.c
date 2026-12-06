@@ -56053,12 +56053,62 @@ static uint64_t music_play(const char *name, const char *why) {
 // when the front end shows; the build's music-settings.bin overlay (dc_data_patches.make_menu_music_overlay) gives that playlist five
 // cues (one per track, tools/features/menu_music.py slices them), which the engine plays once each in random order like any other
 // multi-chunk playlist. Nothing here selects a track: this only logs when the playlist starts / ends (to time a visit, polled 0.5 s).
+// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 25,
+// 0 = NEW (the default: end credits score / theater arrival / finding Owen, tools/features/menu_music.py NEW_TRACKS), 1 = CLASSIC (the five 2013
+// lobby tracks). The build's music-settings.bin overlay puts all eight cues in one row of the donor playlist's chunk array (0..4 classic, 5..7 new)
+// and points *music-playlist-t2r-credits-in-menu* (the playlist winmm fires and re-fires) at chunk 5 with count 3. CLASSIC = the same playlist
+// object with count 5 and chunk 0: winmm keeps firing the same sid, nothing fights it. The object is the symbol's value (DC lookup record +8, the
+// *weapon-gameplay-defs* layout; +0x10 tried second); it is only written after its chunk names read back as the overlay's ('_15' new / '_09'
+// classic), else the row does nothing and the log says why. A change while the menu music plays restarts it with the other set.
+static volatile int32_t g_menu_music;      // 0 NEW, 1 CLASSIC (the row's value)
+static void menu_music_apply(uint64_t now) {
+    static uint64_t chk; static int last = -1, fails; static uint8_t *obj, *arr_new;
+    if (now - chk < 500) return;
+    chk = now;
+    int want = g_menu_music ? 1 : 0;
+    if (want == last && obj) {
+        if (*(volatile uint32_t *)(obj + 0x68) == (want ? 5u : 3u) && *(uint8_t *volatile *)(obj + 0x70) == (want ? arr_new - 5 * 24 : arr_new)) return;
+        last = -1;                                   // the module was reloaded / reset: write again
+    }
+    uint64_t sid = music_sid("music-playlist-t2r-credits-in-menu");
+    if (!obj) {
+        if (fails > 3) return;
+        uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(sid);
+        static const int OFF[2] = {8, 0x10};
+        for (int k = 0; k < 2 && rec && !obj && !IsBadReadPtr(rec, 0x18); k++) {
+            uint8_t *o = *(uint8_t **)(rec + OFF[k]);
+            if (!o || IsBadReadPtr(o, 0x78)) continue;
+            uint32_t n = *(uint32_t *)(o + 0x68); uint8_t *a = *(uint8_t **)(o + 0x70);
+            if ((n != 3 && n != 5) || !a || IsBadReadPtr(a - 5 * 24, 8 * 24)) continue;
+            uint8_t *an = n == 3 ? a : a + 5 * 24;   // chunk 5 = the first NEW cue
+            const char *c0 = *(const char **)(an - 5 * 24), *c5 = *(const char **)an;
+            if (!c0 || !c5 || IsBadReadPtr(c0, 40) || IsBadReadPtr(c5, 40) || strcmp(c0, "020_t2r_no-return_encounter_success_09") ||
+                strcmp(c5, "020_t2r_no-return_encounter_success_15")) continue;
+            obj = o; arr_new = an;
+            xlog("menu music: playlist object %p (symbol record %p +0x%x), %u chunks now, NEW set at %p", (void *)o, (void *)rec, OFF[k], n, (void *)an);
+        }
+        if (!obj) {
+            if (++fails > 3) xlog("menu music: credits-in-menu playlist object not found or not the 8-cue overlay (record %p) - MENU MUSIC row has no effect", (void *)rec);
+            return;
+        }
+    }
+    DWORD old;
+    if (!VirtualProtect(obj + 0x68, 0x10, PAGE_READWRITE, &old)) { xlog("menu music: playlist object not writable"); obj = NULL; fails = 9; return; }
+    *(volatile uint32_t *)(obj + 0x68) = want ? 5u : 3u;
+    *(uint8_t *volatile *)(obj + 0x70) = want ? arr_new - 5 * 24 : arr_new;
+    VirtualProtect(obj + 0x68, 0x10, old, &old);
+    int playing = music_current() == sid;
+    xlog("menu music: %s set (%d tracks)%s", want ? "CLASSIC" : "NEW", want ? 5 : 3, last >= 0 && playing ? " - restarting the menu music" : "");
+    if (last >= 0 && playing && match_substate() != 6) music_play("music-playlist-t2r-credits-in-menu", "MENU MUSIC changed");
+    last = want;
+}
 static void feature_menu_music_log(void) {
     static uint64_t chk, since;
     static uint64_t prev = ~0ULL;
     uint64_t now = GetTickCount64();
     ch_music_step(now);                       // choose.c: the picker music's fades / hand-over (keeps running after the picker is gone)
     ce_lobby_tick(now);                       // clanend.c: the lobby music stays cut under the clan end page and its music
+    menu_music_apply(now);                    // MENU MUSIC row: NEW / CLASSIC set of the lobby playlist
     if (match_substate() == 6 || now - chk < 500) return;
     chk = now;
     uint64_t cur = music_current();
@@ -56250,6 +56300,14 @@ typedef struct { const char *loop[6], *end[6], *up[6], *down[6], *bed, *bed_end,
                  music_grid_t g_loop[6], g_bed; float up_len[6], down_len[6];
                  // music bed: the idle tension bed (tier 0, no fight), its build-up stage, its end tag; the set's name
                  const char *amb, *amb2, *amb_end; music_grid_t g_amb, g_amb2; const char *name; } music_theme_t;
+// Sudden Death: our team out of lives = tier 4, last man standing = tier 5 - the Rat King fight of the hospital basement (music1
+// 559_shamblerfight_ratking_*, 90 bpm, streamed loops: the silence watch re-queues them). Tier 4 = its first fight loop, tier 5 = the
+// double-clicker fight after the split (the more frantic stem), the fight's own end tag out of it. Was the theater fight round 3 loop /
+// prefight chase loop (v4), and in v5 the fight's own combat loop (no Sudden Death music at all). These files are not in any combat set.
+#define MUS_SD_LOOP "music-playlist-med-hospital-basement-ratking-fight1-loop"
+#define MUS_SD_LAST "music-playlist-med-hospital-basement-ratking-split-loop"
+#define MUS_SD_END  "music-playlist-med-hospital-basement-ratking-endtag"
+#define MUS_SD_GRID {90, 0}, {90, 0}
 #define MP(x) "music-playlist-" x
 // The bed of the OST: WLF = Infected Warehouse (480_infected_horde: quiet 'unaware' chunks 13 x 19.2 s at 100 bpm; its 'search' chunks are the
 // aggressive part), Seraphites = the forest (nor-scar-forest unaware 14 chunks / search 16 x 16 s at 120 bpm). Chunk totals x 0.97.
@@ -56259,30 +56317,30 @@ typedef struct { const char *loop[6], *end[6], *up[6], *down[6], *bed, *bed_end,
 static const music_theme_t MUSIC_THEME[2] = {
     {   // 0 WLF (militia)
         {NULL, "music-playlist-rogue-militia-rd2-combat", "music-playlist-rogue-militia-rd3-combat", "music-playlist-rogue-militia-rd4-combat",
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, "music-playlist-rogue-militia-rd2-combat-endtag", "music-playlist-rogue-militia-rd3-combat-endtag",
-         "music-playlist-rogue-militia-rd4-combat-endtag", "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         "music-playlist-rogue-militia-rd4-combat-endtag", MUS_SD_END, MUS_SD_END},
         {NULL, "music-playlist-med-flooded-street-infected-fight-transitions-UP", "music-playlist-rogue-militia-rd3-transition-up",
          "music-playlist-rogue-militia-rd4-transition-up", NULL, NULL},
         {NULL, "music-playlist-rogue-militia-rd2-transitions-DOWN", "music-playlist-rogue-militia-rd3-transition-down",
          "music-playlist-rogue-militia-rd4-transition-down", NULL, NULL},
         "music-playlist-rogue-militia-rd3-search", "music-playlist-rogue-militia-rd3-search-endtag",
         "music-playlist-rogue-militia-rd4-beg-for-life",
-        {{0, 0}, {120, 192.0f}, {151, 152.6f}, {75, 467.2f}, {134, 0}, {134, 0}}, {151, 152.6f},
+        {{0, 0}, {120, 192.0f}, {151, 152.6f}, {75, 467.2f}, MUS_SD_GRID}, {151, 152.6f},
         {0, 1.0f, 2.0f, 1.6f, 0, 0}, {0, 10.0f, 14.3f, 14.4f, 0, 0},
         MB_WLF_AMB, "militia (rd2 / rd3 / rd4)"},
     {   // 1 Seraphites (scars)
         {NULL, "music-playlist-nor-scar-intro-combat", "music-playlist-rogue-scar-rd3-combat", "music-playlist-fob-hostile-territory-scars-combat",
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, "music-playlist-rogue-scar-rd1-combat-end", "music-playlist-rogue-scar-rd3-combat-endtag",
-         "music-playlist-rogue-scar-rd5-combat-end", "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         "music-playlist-rogue-scar-rd5-combat-end", MUS_SD_END, MUS_SD_END},
         {NULL, "music-playlist-nor-scar-intro-trans-up", "music-playlist-rogue-scar-rd3-transition-up",
          "music-playlist-fob-hostile-territory-scars-trans-up", NULL, NULL},
         {NULL, "music-playlist-rogue-scar-rd1-trans-down", "music-playlist-rogue-scar-rd3-transition-down",
          "music-playlist-rogue-scar-rd5-trans-down", NULL, NULL},
         "music-playlist-rogue-scar-rd3-search", "music-playlist-rogue-scar-rd3-search-endtag",
         "music-playlist-fob-hostile-territory-scars-beg-for-life",
-        {{0, 0}, {75, 0}, {120, 232.0f}, {95, 282.9f}, {134, 0}, {134, 0}}, {120, 177.0f},
+        {{0, 0}, {75, 0}, {120, 232.0f}, {95, 282.9f}, MUS_SD_GRID}, {120, 177.0f},
         {0, 3.2f, 2.0f, 2.53f, 0, 0}, {0, 3.2f, 18.0f, 12.63f, 0, 0},
         MB_SERA_AMB, "scars (rd1 / rd3 / rd5)"},
 };
@@ -56292,70 +56350,70 @@ static const music_theme_t MUSIC_THEME[2] = {
 static const music_theme_t MUSIC_SETS_WLF[] = {
     {   // Train Tracks (466_AbbyBreweryFight, 184 bpm; also the Boat Shop's boat-yard fight)
         {NULL, MP("fob-on-foot-trains-search"), MP("fob-on-foot-trains-combat"), MP("fob-on-foot-trains-combat"),
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("fob-on-foot-trains-search-end"), MP("fob-on-foot-trains-combat-end"), MP("fob-on-foot-trains-combat-end"),
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("fob-on-foot-trains-trans-up"), MP("fob-on-foot-trains-trans-up"), MP("fob-on-foot-trains-trans-up"), NULL, NULL},
         {NULL, MP("fob-on-foot-trains-trans-down"), MP("fob-on-foot-trains-trans-down"), MP("fob-on-foot-trains-trans-down"), NULL, NULL},
         MP("fob-on-foot-trains-search"), MP("fob-on-foot-trains-search-end"), MP("fob-on-foot-trains-beg-for-life"),
-        {{0, 0}, {184, 255.5f}, {184, 278.3f}, {184, 278.3f}, {134, 0}, {134, 0}}, {184, 255.5f},
+        {{0, 0}, {184, 255.5f}, {184, 278.3f}, {184, 278.3f}, MUS_SD_GRID}, {184, 255.5f},
         {0, 1.3f, 1.3f, 1.3f, 0, 0}, {0, 5.22f, 5.22f, 5.22f, 0, 0},
         MB_WLF_AMB, "Train Tracks"},
     {   // Gas Station Defense (669_AbbyInEnemyTerritory, 227 bpm)
         {NULL, MP("fob-on-foot-defend-search"), MP("fob-on-foot-defend-combat"), MP("fob-on-foot-defend-combat"),
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("fob-hostile-territory-sniper-search-endtag"), MP("fob-hostile-territory-sniper-combat-endtag"), MP("fob-hostile-territory-sniper-combat-endtag"),
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("fob-on-foot-defend-trans-up"), MP("fob-on-foot-defend-trans-up"), MP("fob-on-foot-defend-trans-up"), NULL, NULL},
         {NULL, MP("fob-on-foot-defend-trans-down"), MP("fob-on-foot-defend-trans-down"), MP("fob-on-foot-defend-trans-down"), NULL, NULL},
         MP("fob-on-foot-defend-search"), MP("fob-hostile-territory-sniper-search-endtag"), MP("fob-on-foot-defend-beg-for-life"),
-        {{0, 0}, {227, 272.0f}, {227, 315.0f}, {227, 315.0f}, {134, 0}, {134, 0}}, {227, 272.0f},
+        {{0, 0}, {227, 272.0f}, {227, 315.0f}, {227, 315.0f}, MUS_SD_GRID}, {227, 272.0f},
         {0, 2.11f, 2.11f, 2.11f, 0, 0}, {0, 6.34f, 6.34f, 6.34f, 0, 0},
         MB_WLF_AMB, "Gas Station Defense"},
     {   // Humvee Rescue (647_fob-on-foot-defend jeep stem as the top tier over the Gas Station stems, 227 bpm)
         {NULL, MP("fob-on-foot-defend-search"), MP("fob-on-foot-defend-combat"), MP("fob-on-foot-defend-jeep-loop"),
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("fob-hostile-territory-sniper-search-endtag"), MP("fob-hostile-territory-sniper-combat-endtag"), MP("fob-on-foot-defend-jeep-end"),
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("fob-on-foot-defend-trans-up"), MP("fob-on-foot-defend-trans-up"), MP("fob-on-foot-defend-trans-up"), NULL, NULL},
         {NULL, MP("fob-on-foot-defend-trans-down"), MP("fob-on-foot-defend-trans-down"), MP("fob-on-foot-defend-trans-down"), NULL, NULL},
         MP("fob-on-foot-defend-search"), MP("fob-hostile-territory-sniper-search-endtag"), MP("fob-on-foot-defend-beg-for-life"),
-        {{0, 0}, {227, 272.0f}, {227, 315.0f}, {227, 0}, {134, 0}, {134, 0}}, {227, 272.0f},
+        {{0, 0}, {227, 272.0f}, {227, 315.0f}, {227, 0}, MUS_SD_GRID}, {227, 272.0f},
         {0, 2.11f, 2.11f, 2.11f, 0, 0}, {0, 6.34f, 6.34f, 6.34f, 0, 0},
         MB_WLF_AMB, "Humvee Rescue"},
     {   // Infected Warehouse (480_infected_horde, 100 bpm): search = build, combat on top
         {NULL, MP("fob-on-foot-store-appliances-search"), MP("fob-on-foot-store-appliances-combat"), MP("fob-on-foot-store-appliances-combat"),
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("fob-on-foot-store-appliances-search-end"), MP("fob-on-foot-store-appliances-combat-end"), MP("fob-on-foot-store-appliances-combat-end"),
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("fob-on-foot-store-appliances-trans-up"), MP("fob-on-foot-store-appliances-trans-up"), MP("fob-on-foot-store-appliances-trans-up"), NULL, NULL},
         {NULL, MP("fob-on-foot-store-appliances-trans-down"), MP("fob-on-foot-store-appliances-trans-down"), MP("fob-on-foot-store-appliances-trans-down"), NULL, NULL},
         MP("fob-on-foot-store-appliances-search"), MP("fob-on-foot-store-appliances-search-end"), MP("fob-on-foot-trains-beg-for-life"),
-        {{0, 0}, {100, 242.1f}, {100, 223.5f}, {100, 223.5f}, {134, 0}, {134, 0}}, {100, 242.1f},
+        {{0, 0}, {100, 242.1f}, {100, 223.5f}, {100, 223.5f}, MUS_SD_GRID}, {100, 242.1f},
         {0, 2.4f, 2.4f, 2.4f, 0, 0}, {0, 10.2f, 10.2f, 10.2f, 0, 0},
         MB_WLF_AMB, "Infected Warehouse"},
 };
 static const music_theme_t MUSIC_SETS_SERA[] = {
     {   // The forest (nor-scar-forest, 120 bpm) under the usual Seraphite top tier
         {NULL, MP("nor-scar-forest-search"), MP("nor-scar-forest-combat"), "music-playlist-fob-hostile-territory-scars-combat",
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("nor-scar-forest-search-endtag"), MP("nor-scar-forest-combat-endtag"), "music-playlist-rogue-scar-rd5-combat-end",
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("nor-scar-forest-transition-up"), MP("nor-scar-forest-transition-up"), "music-playlist-fob-hostile-territory-scars-trans-up", NULL, NULL},
         {NULL, MP("nor-scar-forest-transition-down"), MP("nor-scar-forest-transition-down"), "music-playlist-rogue-scar-rd5-trans-down", NULL, NULL},
         MP("nor-scar-forest-search"), MP("nor-scar-forest-search-endtag"), MP("nor-scar-forest-beg-for-life"),
-        {{0, 0}, {120, 248.0f}, {120, 279.0f}, {95, 282.9f}, {134, 0}, {134, 0}}, {120, 248.0f},
+        {{0, 0}, {120, 248.0f}, {120, 279.0f}, {95, 282.9f}, MUS_SD_GRID}, {120, 248.0f},
         {0, 2.0f, 2.0f, 2.53f, 0, 0}, {0, 10.0f, 10.0f, 12.63f, 0, 0},
         MB_SERA_AMB, "Forest"},
     {   // Abby's forest (661_MinimalTension2, 130 bpm; stalkers / hammer): streamed taffied loops (no known length: the silence watch re-queues)
         {NULL, MP("ski-forest-restaurant-unaware-and-search"), MP("ski-forest-restaurant-combat"), "music-playlist-fob-hostile-territory-scars-combat",
-         "music-playlist-rogue-theatre-boss-loop", "music-playlist-aef-fight-ellie-chase-loop"},
+         MUS_SD_LOOP, MUS_SD_LAST},
         {NULL, MP("ski-forest-restaurant-unaware-and-search-endtag"), MP("ski-forest-restaurant-combat-endtag"), "music-playlist-rogue-scar-rd5-combat-end",
-         "music-playlist-rogue-theatre-boss-endtag", "music-playlist-rogue-theatre-boss-endtag"},
+         MUS_SD_END, MUS_SD_END},
         {NULL, MP("ski-forest-restaurant-trans-up"), MP("ski-forest-restaurant-trans-up"), "music-playlist-fob-hostile-territory-scars-trans-up", NULL, NULL},
         {NULL, MP("ski-forest-restaurant-trans-down"), MP("ski-forest-restaurant-trans-down"), "music-playlist-rogue-scar-rd5-trans-down", NULL, NULL},
         MP("ski-forest-restaurant-unaware-and-search"), MP("ski-forest-restaurant-unaware-and-search-endtag"), "music-playlist-fob-hostile-territory-scars-beg-for-life",
-        {{0, 0}, {130, 0}, {130, 0}, {95, 282.9f}, {134, 0}, {134, 0}}, {130, 0},
+        {{0, 0}, {130, 0}, {130, 0}, {95, 282.9f}, MUS_SD_GRID}, {130, 0},
         {0, 1.85f, 1.85f, 2.53f, 0, 0}, {0, 5.4f, 5.4f, 12.63f, 0, 0},
         MP("ski-forest-hill-idle"), MP("ski-forest-restaurant-unaware-and-search"), MP("ski-forest-restaurant-unaware-and-search-endtag"), {0, 0}, {130, 0}, "Hammer Forest"},
 };
@@ -56404,6 +56462,11 @@ static int music_v5_fill(const music_family_t *F) {
         g_v5.g_loop[t].bpm = F->bpm; g_v5.g_loop[t].total = F->total;
         g_v5.up_len[t] = F->up_len; g_v5.down_len[t] = F->down_len;
     }
+    // Sudden Death (tiers 4 / 5): the Rat King fight, whatever set the fight has
+    g_v5.loop[4] = MUS_SD_LOOP; g_v5.loop[5] = MUS_SD_LAST; g_v5.end[4] = g_v5.end[5] = MUS_SD_END;
+    g_v5.up[4] = g_v5.up[5] = g_v5.down[4] = g_v5.down[5] = NULL;
+    g_v5.g_loop[4].bpm = g_v5.g_loop[5].bpm = 90.0f; g_v5.g_loop[4].total = g_v5.g_loop[5].total = 0.0f;
+    g_v5.up_len[4] = g_v5.up_len[5] = g_v5.down_len[4] = g_v5.down_len[5] = 0.0f;
     g_v5.bed = bed; g_v5.bed_end = bed_end ? bed_end : F->down; g_v5.g_bed = gs;
     g_v5.beg = F->beg;
     g_v5.amb = amb; g_v5.amb2 = F->search ? F->search : amb; g_v5.amb_end = amb_end ? amb_end : g_v5.bed_end;
@@ -69414,17 +69477,18 @@ static int32_t *settings_ptr(int i) {
     case 23: return (int32_t *)&g_region_pref2;   // REGION PREFERENCE: 0 ANY, 1 NORTH AMERICA, 2 EUROPE, 3 ASIA-PACIFIC
     case 24: return (int32_t *)&g_swap_vk;        // SHOULDER SWAP KEY rebind cell (virtual key, 0 = not set)
     case 12: return (int32_t *)&g_input_pref;     // INPUT PREFERENCE (mockup row, reserved: always 0 = ANY while MOCK_LOCKED)
+    case 25: return (int32_t *)&g_menu_music;     // MENU MUSIC: 0 NEW, 1 CLASSIC
     default: return (int32_t *)VMA(0x18013822C);  // 60 FPS LOCK = winmm to1-menu-fps-cap (range 0..1, default 1; the page's movss 60.0 at winmm 0x1800633cd)
     }
 }
-#define NSETTINGS 25
+#define NSETTINGS 26
 static int32_t g_settings_last[NSETTINGS];
 static int g_settings_ok;
 static void settings_save(void) {
     FILE *f = fopen(g_settings_path, "w");
     if (!f) return;
     for (int i = 0; i < NSETTINGS; i++) fprintf(f, "%d ", i == 13 ? p1m_store() : *settings_ptr(i));       // PART I MAPS: the kept choice while the row is locked
-    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref swap-vk (t2r)\n", f);
+    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref swap-vk menu-music (t2r)\n", f);
     fclose(f);
 }
 static void apply_settings_defaults(void) {
@@ -69436,10 +69500,10 @@ static void apply_settings_defaults(void) {
     static const uint8_t expect[7] = {0x48, 0x8D, 0x05, 0x60, 0x82, 0x0D, 0x07};   // lea rax,[rip+0x70d8260]
     #endif
     if (memcmp(exe + 0x1c82c59, expect, 7)) { hook_miss(exe + 0x1c82c59, 7, "settings: exe build differs, skipped"); return; }
-    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0};
+    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0};
     FILE *f = fopen(g_settings_path, "r");
-    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
-                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23], &v[24]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
+    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
+                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23], &v[24], &v[25]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
     int have = nf >= 5;
     if (f) fclose(f);
     if (v[5] != 0) v[5] = 1;
@@ -69458,6 +69522,7 @@ static void apply_settings_defaults(void) {
     for (int i = 21; i < 23; i++) if (v[i] < 0 || v[i] > 10) v[i] = 5;
     if (v[23] < 0 || v[23] > 3) v[23] = 0;                       // REGION PREFERENCE (a file from before field 23: ANY)
     if (v[24] < 2 || v[24] > 254 || v[24] == VK_ESCAPE) v[24] = 0;   // SHOULDER SWAP KEY (a file from before field 24: not set)
+    if (v[25] != 0) v[25] = 1;                                   // MENU MUSIC (a file from before field 25: NEW)
     g_p1m_keep = v[13];                                          // (the row reads 0 until the Part I maps are seen; the kept choice comes back then)
     for (int i = 0; i < NSETTINGS; i++) *settings_ptr(i) = v[i];
     if (!have || nf < NSETTINGS) settings_save();
@@ -69502,6 +69567,7 @@ static volatile int32_t *bds_ours(void *ds) {
     if (sid == fnv64("to1-voice-key")) return &g_voice_key;
     if (sid == fnv64("to1-voice-mic")) return &g_mic_dev;
     if (bds_p1(ds)) return &g_p1m_pref;
+    if (sid == fnv64("to1-menu-music")) return &g_menu_music;
     int m = bds_mock(ds);
     return m == 1 ? &g_region_pref2 : m == 2 ? &g_input_pref : NULL;
 }
@@ -69515,6 +69581,7 @@ static uint64_t bds_item_sid(void *ds, int index) {
     if (m == 1) return fnv64(REG[index >= 0 && index <= 3 ? index : 0]);
     if (m) return fnv64(INP[index >= 0 && index <= 2 ? index : 0]);
     if (bds_p1(ds)) return fnv64(index == 1 ? "TO1_P1_ALWAYS" : "TO1_P1_DEFAULT");
+    if (bds_ds_sid(ds) == fnv64("to1-menu-music")) return fnv64(index == 1 ? "TO1_MUSIC_CLASSIC" : "TO1_MUSIC_NEW");
     if (bds_ds_sid(ds) == fnv64("to1-voice-mode")) return fnv64(index == 1 ? "TO1_VOICE_OPEN" : "TO1_VOICE_PTT");
     if (bds_ds_sid(ds) == fnv64("to1-voice-chat")) return fnv64(index == 2 ? "TO1_VOICE_OPEN" : index == 1 ? "TO1_VOICE_PTT" : "MENU_OFF");
     if (bds_ds_sid(ds) == fnv64("to1-voice-key")) return fnv64(VC_KEY_CI[index >= 0 && index < 6 ? index : 0]);
@@ -69619,6 +69686,8 @@ static void bds_ensure_hook(void) {
     // the mockup rows: greyed out by bds_state_hook; the vtable each got is logged (expected exe+0x2f4cb68, the slot wrapped)
     uint64_t rp1 = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-p1-pref"), fnv64("TO1_P1_MAPS"), 0, 0);
     xlog("settings: PART I MAPS data source to1-p1-pref created (%p), value %s", (void *)rp1, g_p1m_pref ? "ALWAYS" : "DEFAULT");
+    uint64_t rmm = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-menu-music"), fnv64("TO1_MENU_MUSIC"), 0, 0);   // MENU MUSIC
+    xlog("settings: MENU MUSIC data source to1-menu-music created (%p), value %s", (void *)rmm, g_menu_music ? "CLASSIC" : "NEW");
     uint64_t rm[2] = {create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-region-pref"), fnv64("TO1_REGION_PREF"), 0, 0),
                       create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-input-pref"), fnv64("TO1_INPUT_PREF"), 0, 0)};
     for (int k = 0; k < 2; k++) {
@@ -69659,7 +69728,7 @@ static void feature_settings_persist(void) {
     static const char *const nm[NSETTINGS] = {"subtitles", "names", "colors", "reticle", "radar", "BOW AIM ARC", "60 FPS LOCK", "DISABLE MP UI", "DISABLE RADAR",
                                               "DISABLE LIVES COUNTER", "DISABLE SUPPLIES / PARTS", "REGION PREFERENCE", "INPUT PREFERENCE", "PART I MAPS", "DISABLE CHAT",
                                               "DISABLE VOICE CHAT", "VOICE CHAT MODE", "PUSH TO TALK KEY", "PUSH TO TALK CELL", "MARK CELL",
-                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE", "SHOULDER SWAP KEY"};
+                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE", "SHOULDER SWAP KEY", "MENU MUSIC"};
     if (!g_settings_ok || (g_frame % 60)) return;
     voice_chat3_sync();
     int changed = 0;
@@ -69668,7 +69737,7 @@ static void feature_settings_persist(void) {
             g_settings_last[i] = *settings_ptr(i); changed = 1;
             if (i == 13 && !p1m_locked()) g_p1m_keep = g_p1m_pref ? 1 : 0;
             if (i == 23) xlog("regionpref: set to %s", g_settings_last[i] == 2 ? "EUROPE" : g_settings_last[i] == 1 ? "NORTH AMERICA" : "ANY");
-            xlog("settings: option row %s -> %d%s", nm[i], g_settings_last[i], ((i >= 5 && i < 11) || i == 14 || i == 15) ? (g_settings_last[i] ? " (ON)" : " (OFF)") : i == 16 ? (g_settings_last[i] ? " (OPEN MIC)" : " (PUSH TO TALK)") : i == 13 ? (g_settings_last[i] ? " (ALWAYS)" : " (DEFAULT)") : "");
+            xlog("settings: option row %s -> %d%s", nm[i], g_settings_last[i], ((i >= 5 && i < 11) || i == 14 || i == 15) ? (g_settings_last[i] ? " (ON)" : " (OFF)") : i == 16 ? (g_settings_last[i] ? " (OPEN MIC)" : " (PUSH TO TALK)") : i == 13 ? (g_settings_last[i] ? " (ALWAYS)" : " (DEFAULT)") : i == 25 ? (g_settings_last[i] ? " (CLASSIC)" : " (NEW)") : "");
         }
     if (changed) { settings_save(); xlog("settings: saved the player's change (fps lock %s)", g_settings_last[6] ? "on" : "off"); }
 }

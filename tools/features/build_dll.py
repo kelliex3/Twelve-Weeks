@@ -378,6 +378,9 @@ def stage_modfs(salt=0):
             cues = menu_music.make_cues_ps4(ROOT, os.path.join(STAGE, "music1"))
         else:
             cues = menu_music.make_cues(os.path.join(STAGE, "music1", "022_t2r_credits_in_menu.xvag"), os.path.join(STAGE, "music1"))
+        if os.environ.get("T2R_MENU_MUSIC_NEW", "1") != "0":      # the NEW set: three TLOU2 score cues, silences cut (menu_music.NEW_TRACKS)
+            import p1_guns
+            cues = cues + menu_music.make_cues_new(os.path.join(p1_guns.game_dir(), "build", "pc", "main", "common.psarc"), os.path.join(STAGE, "music1"))
         for name, size in cues:
             print(f"menu music: music1/{name} ({size} bytes)")
             if "music1/" + name not in paths:

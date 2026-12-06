@@ -434,6 +434,8 @@ def patch_text_ciphers(path, add=(("TO1_BOW_ARC", "BOW AIM ARC"), ("TO1_CHANGE_N
                                      ("TO1_INPUT_KBM", "KEYBOARD AND MOUSE"),
                                      # PART I MAPS preference (working row): label + its two values (t2r-ext bds_item_sid)
                                      ("TO1_P1_MAPS", "PART I MAPS"), ("TO1_P1_DEFAULT", "DEFAULT"), ("TO1_P1_ALWAYS", "ALWAYS"),
+                                     # MENU MUSIC row: label + its two values (t2r-ext bds_item_sid)
+                                     ("TO1_MENU_MUSIC", "MENU MUSIC"), ("TO1_MUSIC_NEW", "NEW"), ("TO1_MUSIC_CLASSIC", "CLASSIC"),
                                      # VOICE CHAT rows (voice t2r-ext voice.c): labels + values (t2r-ext bds_item_sid)
                                      ("TO1_VOICE_CHAT", "VOICE CHAT"), ("TO1_VOICE_MIC", "MICROPHONE"), ("TO1_HDR_INTERFACE", "INTERFACE"), ("TO1_HDR_VOICE", "VOICE CHAT"), ("TO1_HDR_CONTROLS", "CONTROLS"), ("TO1_HDR_MATCHMAKING", "MATCHMAKING"), ("TO1_HDR_ACCOUNT", "ACCOUNT"), ("TO1_MIC_VOL", "MICROPHONE VOLUME"), ("TO1_VOICE_VOL", "VOICE CHAT VOLUME"), ("TO1_VOICE_OFF", "DISABLE VOICE CHAT"), ("TO1_VOICE_MODE", "VOICE CHAT MODE"), ("TO1_VOICE_PTT", "PUSH TO TALK"),
                                      ("TO1_VOICE_OPEN", "OPEN MIC"), ("TO1_VOICE_KEY", "PUSH TO TALK KEY"), ("TO1_VOICE_KEY_V", "V"), ("TO1_VOICE_KEY_B", "B"),
@@ -6698,7 +6700,22 @@ def make_menu_music_overlay(gamebin_dc1, overlay_dc1):
     assert f.is_ptr(rec + 0x70)
     struct.pack_into("<I", D, rec + 0x68, len(menu_music.CUES))
     f.set_ptr(rec + 0x70, darr)
+    # NEW menu music: donor chunks 5..7 = menu_music.NEW_CUES (three TLOU2 score cues, silences cut), each with its own gain (half
+    # float dB at +8, the donor's own encoding). The playlist winmm starts plays them (count 3, the array from chunk 5); the ext's MENU MUSIC
+    # row (CLASSIC) sets count 5 / chunk 0 at run time and back - it finds chunk 0 at the array - 5 entries (feature_menu_music_set).
+    # T2R_MENU_MUSIC_NEW=0 = the five lobby tracks only (the row then has nothing to switch to and says so in the log).
+    if os.environ.get("T2R_MENU_MUSIC_NEW", "1") != "0":
+        k0 = len(menu_music.CUES)
+        assert dcnt >= k0 + len(menu_music.NEW_CUES), f"menu music: donor playlist {dcnt} chunks"
+        for k, (cue, (_src, _rng, gain)) in enumerate(zip(menu_music.NEW_CUES, menu_music.NEW_TRACKS)):
+            e = darr + 24 * (k0 + k)
+            assert f.is_ptr(e) and _cstr(f, f.q(e)) == cue, f"menu music: donor chunk {k0 + k} is {_cstr(f, f.q(e))}, not {cue}"
+            D[e + 8:e + 24] = D[arr + 8:arr + 24]
+            struct.pack_into("<e", D, e + 8, gain)
+        struct.pack_into("<I", D, rec + 0x68, len(menu_music.NEW_CUES))
+        f.set_ptr(rec + 0x70, darr + 24 * k0)
     data = f.save()
     assert len(data) == len(raw), "music-settings size changed"
     open(out, "wb").write(data)
-    print(f"menu music: {MENU_MUSIC_PLAYLIST} = {len(menu_music.CUES)} chunks (the five lobby tracks, random order)")
+    n = struct.unpack_from("<I", D, rec + 0x68)[0]
+    print(f"menu music: {MENU_MUSIC_PLAYLIST} = {n} chunks ({'the NEW set: credits / theater arrival / finding Owen' if n == len(menu_music.NEW_CUES) else 'the five lobby tracks'}, random order)")
