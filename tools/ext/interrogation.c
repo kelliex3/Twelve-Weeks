@@ -610,10 +610,12 @@ static int int_released(void) {
 // Everything below is derived from the server reply (g_int) on every client and fires once per change: banners (centre, gold) for the big moments, feed lines (the toast) for the
 // rest. A change is only ever an increase (the optimistic local stage count can be one reply ahead of the server). Seeded from the first reply of the match (no replay).
 static struct { int init, full[2], rev[2], st[2], p[2], act[2], sp, win; uint64_t open_at, warn_at; } g_inn;
+static uint64_t g_lb_hold_frame;                   // g_frame of the last frame the unlock hold ran (lb_hold_running)
 static int g_lb_holding;                           // 1 = the unlock hold ran this frame (E held in range at the revealed enemy lockbox)
 static uint64_t g_lb_rel_t60;
 // letting go (or leaving range / being interrupted): the stage progress drains back at 6x the unlock rate (2013 lockbox update: unlock-time += dt * 6 against dt * 3 while unlocking),
 // never below the start of the current stage - completed stages are kept by the server, the running stage only decays
+static int lb_hold_running(void) { return g_lb_holding && g_frame - g_lb_hold_frame <= 2; }
 static void lb_release(void) {
     g_lb_holding = 0; g_lb_hold_last = 0;
     uint64_t d = g_lb_rel_t60 && g_t60 > g_lb_rel_t60 ? g_t60 - g_lb_rel_t60 : 0;
@@ -930,6 +932,15 @@ static void feature_interrogation(void) {
     float dx = lb[0] - mp[0], dy = lb[1] - mp[1], dz = lb[2] - mp[2];
     if (dx * dx + dz * dz > LB_RANGE * LB_RANGE || dy < -2.0f || dy > 2.0f) { if (g_lbp.on) { static int nr; if (LOGCAP(nr, 10)) xlog("lockbox: hold lost - out of range (%.2f m, dy %.2f)", (double)__builtin_sqrtf(dx * dx + dz * dz), (double)dy); } lb_release(); return; }
     (void)prompt_frame;
+    // a downed teammate in revive reach takes a NEW press (t2r-ext.c g_rv_reach_frame's note): no Unlock prompt, no unlock hold. A hold that is already
+    // running goes on (the revive stands back for it). t2r-lockbox-revive-both.txt = both on the same press, as before.
+    if (!g_lb_holding && g_rv_reach_frame && g_frame - g_rv_reach_frame <= 2) {
+        static int both = -1; static uint64_t bchk; if (both < 0 || GetTickCount64() - bchk > 3000) { bchk = GetTickCount64(); both = GetFileAttributesA("t2r-lockbox-revive-both.txt") != INVALID_FILE_ATTRIBUTES; }
+        if (!both) {
+            if (held) { static uint64_t lgr; if (g_t60 - lgr > 300) { lgr = g_t60; xlog("lockbox: a downed teammate is in revive reach - the press revives, no unlock hold (team %d safe)", enemy); } }
+            lb_release(); return;
+        }
+    }
     // the interaction prompt beside a DISCOVERED enemy safe = the engine's own interactable prompt (the revive / crate hold prompt: the key glyph, pad = its own button, + the hold ring) with
     // "Unlock"; shown while in range and not unlocking (the hold itself replaces it), gone out of range / unrevealed (those paths return above)
     if (!held && g_lb_obj[enemy]) world_prompt(g_lb_obj[enemy], "Unlock", 0.0f);
@@ -944,7 +955,7 @@ static void feature_interrogation(void) {
     if (!held) { lb_release(); return; }          // (no "Hold E to break into..." text - the safe's marker ring and the native prompt are the cue)
     float hold = g_int.hold > 0.5f ? g_int.hold : 18.0f;
     int fresh = !g_lb_holding;
-    g_lb_holding = 1; g_lb_rel_t60 = 0;
+    g_lb_holding = 1; g_lb_rel_t60 = 0; g_lb_hold_frame = g_frame;
     lb_pose_tick(enemy, mp);                      // smooth onto the spot + SP's safe-dial idle while E is held
     // as in 2013: the safe dial spun fast (hud-mp.bnk safe-lock-spin, tools/rip_safe_lock_spin.py), repeated while E is held, and the safe's own dial-anim
     // when a stage starts. No bar / text any more (the unlock needs the long hold, the server's `hold`: 20 s at the start -> 8 s after 12 min).

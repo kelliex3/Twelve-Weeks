@@ -750,7 +750,14 @@ static uint64_t g_down_end[T2R_MAX_PEERS + 1];     // frame a player's down ende
 // revive in progress (re/revive.md): MSG_UC4_REACH [downed slot, on, revive secs x10] goes out whether or not the UC4
 // reach clip plays - everyone learns who is being revived (bleed-out paused, buddy ring shows the revive progress)
 static uint64_t g_bleed_pause;     // frames our bleed-out stood still this down (a teammate was reviving us)
-static uint32_t g_rev_by = 99;     // slot reviving us right now (99 = nobody)
+static uint32_t g_rev_by = 99;
+// Revive vs the Interrogation safe: both read the same E / interact hold, so one press next to a downed teammate lying by the enemy safe started
+// the revive AND the unlock - the unlock's walk onto the safe pulled the body out of the revive pair (body 1.45 m off the pair's spot), the revive
+// restarted, and the unlock took it again. The press now goes to one of them: the frame a downed teammate was last in revive reach (set by the
+// revive pick) makes a NEW unlock hold stand back (no Unlock prompt), and a running unlock hold makes a NEW revive hold stand back.
+// t2r-lockbox-revive-both.txt = the old behaviour (both on the same press).
+static uint64_t g_rv_reach_frame;
+static int lb_hold_running(void);                   // interrogation.c: the unlock hold ran this frame or the last     // slot reviving us right now (99 = nobody)
 static uint64_t g_rev_by_at;       // ... since this frame
 static uint64_t g_rev_start[T2R_MAX_PEERS];    // a revive of slot N runs since this frame (0 = none; ours or a teammate's)
 // Real-time clocks for the downed timers (revive took too long): g_frame counts rendered frames, so every
@@ -26886,6 +26893,7 @@ static void feature_downed(void) {
             }
         }
     }
+    if (nslot != 99) g_rv_reach_frame = g_frame ? g_frame : 1;     // (the safe unlock reads it: a downed teammate in reach takes a new press)
     if (nslot == 99) {
         if (revive_slot < T2R_MAX_PEERS) { if (revive_frames) xlog("revive: slot %u out of reach / not revivable any more - hold ended", revive_slot); rv_set(revive_slot, *(uint32_t *)VMA(0x180138090), 0, 0, 0); if (g_uc4_reach_on) uc4_reach(revive_slot, 0); }
         revive_frames = 0; revive_slot = 99; if (g_uc4_reach_on) uc4_reach(99, 0);
@@ -26905,6 +26913,14 @@ static void feature_downed(void) {
         if (on && (ball || revive_frames || cl_container_near(mp, 3.0f))) { uint64_t none = 0; dc_call(fnv64("disable-interact-one-frame"), 0, &none); static uint64_t lg; if (g_t60 - lg > 600) { lg = g_t60; xlog("revive: game interactables off while slot %u is in revive reach (cabinet + revive crash guard)", nslot); } }
     }
     int held = interact_down();    // the game's interact command (E / controller button), hold prompt "Revive"
+    if (!revive_frames && lb_hold_running()) {     // the same press is unlocking the enemy safe: no new revive hold on top of it (g_rv_reach_frame's note)
+        static int both = -1; static uint64_t bchk2; if (both < 0 || GetTickCount64() - bchk2 > 3000) { bchk2 = GetTickCount64(); FILE *bf = exe_side_open("t2r-lockbox-revive-both.txt", "r"); both = bf != NULL; if (bf) fclose(bf); }
+        if (!both) {
+            static uint64_t lgy; if (g_t60 - lgy > 300) { lgy = g_t60; xlog("revive: slot %u in reach, but the press is unlocking the enemy safe - no revive hold until E is let go", nslot); }
+            if (g_uc4_reach_on) uc4_reach(nslot, 0);
+            return;
+        }
+    }
     uint64_t rev_h = puppet_handle(nslot);
     if (wait_release) { if (held) return; wait_release = 0; }
     if (nslot != revive_slot) {
@@ -65272,7 +65288,15 @@ static struct {
     uint64_t ray; int rs; float rlen;                // main thread: the ray job (kick one frame, read the next)
     float ob[4][4][3]; volatile int on;              // main thread (mvid1126): other players' bodies near us - root +0.15, pelvis, chest, head; count (0 = t2r-down-lens-others-old.txt)
     volatile uint32_t n_other; volatile float other_max;
+    volatile double hit_t;                           // main thread: gsh_now of the last ray that hit a wall (the release hold)
+    volatile uint32_t n_flip, n_hold;                // last ~1 s: ray hit <-> clear changes (main thread), frames the release was held (render thread)
 } g_dlg;
+// Downed next to a lamp post / thin pillar (a player clip + log: "lens pulled in front of a wall 55 frame(s) ... let go at 4.0 m/s on +29 frames" in the
+// same second): the wall ray grazes the thin edge and comes back hit / clear on alternate frames as the downed sway and the crawl move the lens target.
+// Each hit pulls the lens in at once, each clear lets go at 4 m/s (ps45 D3), so the view flipped between the pillar a few cm from the lens and the
+// normal view several times a second. Now a wall hit holds the pull-in for DLG_HOLD_S after the last hit before the release starts.
+// t2r-down-lens-hold-old.txt = no hold.
+#define DLG_HOLD_S 0.6
 static void *dlg_filter(uint8_t *dst, void *r) {
     static float buf[2][32] __attribute__((aligned(16)));
     uint8_t *m = icam_manager();
@@ -65291,7 +65315,10 @@ static void *dlg_filter(uint8_t *dst, void *r) {
         tgt = tgt < 0.35f ? 0.35f : tgt;
         if (k == 0) {
             float st = g_dlg.lim_ok ? (float)(now - g_dlg.last) : 0.0f; st = st < 0.0f ? 0.0f : st > 0.05f ? 0.05f : st;
+            static int hold_old = -1; static uint64_t hchk;
+            if (hold_old < 0 || GetTickCount64() - hchk > 3000) { hchk = GetTickCount64(); hold_old = GetFileAttributesA("t2r-down-lens-hold-old.txt") != INVALID_FILE_ATTRIBUTES; }
             if (!g_dlg.lim_ok || tgt <= g_dlg.lim) g_dlg.lim = tgt;
+            else if (!hold_old && g_dlg.hit_t > 0.0 && now - g_dlg.hit_t < DLG_HOLD_S) g_dlg.n_hold++;     // a wall seen in the last DLG_HOLD_S: the pull-in stays (g_dlg's note)
             else {      // (ps45 D3, the note at S45D_REL: a clear ray lets go at S45D_REL)
                 float rl45 = g_ps45d && wd < 0.0f ? S45D_REL : 1.5f;
                 if (rl45 > 1.5f && g_dlg.lim < 3.0f) InterlockedIncrement(&g_s45d_n);
