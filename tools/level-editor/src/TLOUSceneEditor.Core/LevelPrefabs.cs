@@ -31,6 +31,16 @@ public static class LevelPrefabs
 	/// <summary>The level was cut out: it can be drawn and built.</summary>
 	public static bool IsReady(string name) => CacheRoot.Length > 0 && File.Exists(JsonPath(name)) && File.Exists(PakPath(name));
 
+	/// <summary>Names of every level prefab that is cut out and can be placed.</summary>
+	public static List<string> ReadyNames()
+	{
+		if (CacheRoot.Length == 0 || !Directory.Exists(CacheRoot))
+		{
+			return new List<string>();
+		}
+		return Directory.GetDirectories(CacheRoot).Select(Path.GetFileName).Where(n => n != null && !n.StartsWith("selftest", StringComparison.OrdinalIgnoreCase) && IsReady(n)).Select(n => n!).ToList();
+	}
+
 	/// <summary>The Project asset (.prefab) of a level prefab.</summary>
 	public static JObject Asset(string name, string sourceAsset, string fromMap) => new JObject
 	{

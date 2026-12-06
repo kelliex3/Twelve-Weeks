@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using Egodystonic.TinyFFR;
 using Egodystonic.TinyFFR.World;
@@ -48,7 +49,8 @@ public sealed partial class ViewportHost
 		if (_gameView != null)
 		{
 			IReadOnlyCollection<(string, Matrix4x4)> copies = LevelPrefabCopies();
-			_gameView.UseBakedSurroundings = copies.Count > 0 && _gameView.BakeOutOfDate(copies) == 0;
+			string sig = LevelEditSig();
+			_gameView.UseBakedSurroundings = (copies.Count > 0 || sig.Length > 0) && _gameView.BakeOutOfDate(copies) == 0 && _gameView.BakedSig() == sig;
 		}
 		return _gameView != null;
 	}
@@ -68,12 +70,76 @@ public sealed partial class ViewportHost
 		return r;
 	}
 
-	/// <summary>Bakes this map's light onto the placed level prefabs (worker thread). "" = done.</summary>
-	public string BakeLight(IReadOnlyCollection<(string Art, Matrix4x4 World)> copies, Action<int, string> say)
+	/// <summary>Level objects removed for good (whole-object Geometry edits; set by the main window). Objects only hidden in the view are not in it.</summary>
+	public Func<IReadOnlyCollection<MapItem>>? RemovedLevelItems { get; set; }
+
+	/// <summary>Name of the level changes the Game view shows now: removed objects, moved objects, removed / moved triangles. "" = the level as it was.</summary>
+	public string LevelEditSig()
+	{
+		List<string> parts = new List<string>();
+		static string Key(MapItem it) => $"{Path.GetFileName(it.Source)}|{it.PlacementOffset:x}|{it.RecordOffset:x}|{MathF.Round(it.BaseTransform.M41 * 100)}|{MathF.Round(it.BaseTransform.M42 * 100)}|{MathF.Round(it.BaseTransform.M43 * 100)}";
+		static string M(Matrix4x4 m) => string.Join(",", new[] { m.M11, m.M12, m.M13, m.M21, m.M22, m.M23, m.M31, m.M32, m.M33, m.M41, m.M42, m.M43 }.Select(f => MathF.Round(f * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+		foreach (MapItem it in RemovedLevelItems?.Invoke() ?? Array.Empty<MapItem>())
+		{
+			parts.Add("x " + Key(it));
+		}
+		foreach (MapItem it in _mapItems)
+		{
+			if (it.Moved)
+			{
+				parts.Add("m " + Key(it) + " " + M(it.Transform));
+			}
+		}
+		foreach (KeyValuePair<MapItem, Dictionary<MeshData, (List<Vector3> V, List<int> I)>> e in _liveEdits)
+		{
+			foreach (KeyValuePair<MeshData, (List<Vector3> V, List<int> I)> q in e.Value)
+			{
+				ulong h = 14695981039346656037UL;
+				void Mix(long x) => h = (h ^ (ulong)x) * 1099511628211UL;
+				foreach (int x in q.Value.I)
+				{
+					Mix(x);
+				}
+				if (!ReferenceEquals(q.Value.V, q.Key.Vertices))
+				{
+					foreach (Vector3 v in q.Value.V)
+					{
+						Mix((long)MathF.Round(v.X * 1000));
+						Mix((long)MathF.Round(v.Y * 1000));
+						Mix((long)MathF.Round(v.Z * 1000));
+					}
+				}
+				parts.Add($"e {Key(e.Key)} {e.Key.Meshes.IndexOf(q.Key)} {h:x16}");
+			}
+		}
+		if (parts.Count == 0)
+		{
+			return "";
+		}
+		parts.Sort(StringComparer.Ordinal);
+		ulong s = 14695981039346656037UL;
+		foreach (char c in string.Join("|", parts))
+		{
+			s = (s ^ c) * 1099511628211UL;
+		}
+		return $"{parts.Count}-{s:x16}";
+	}
+
+	/// <summary>The bake light job for what the Game view shows now (window thread). null = the Game view is off.</summary>
+	public string? BakeJob(IReadOnlyCollection<(string Art, Matrix4x4 World)> copies)
+	{
+		return _gameView?.WriteBakeJob(copies, RemovedLevelItems?.Invoke() ?? Array.Empty<MapItem>(), LevelEditSig());
+	}
+
+	/// <summary>Bakes this map's light onto the placed level prefabs and the changed level pieces (worker thread). "" = done.</summary>
+	public string BakeLight(string job, Action<int, string> say)
 	{
 		_bakeView = _gameView;   // the bake goes on when the Game view is closed
-		return _bakeView?.Bake(copies, say) ?? "the Game view is off";
+		return _bakeView?.Bake(job, say) ?? "the Game view is off";
 	}
+
+	/// <summary>The Game view shows level changes the last bake was not made for.</summary>
+	public bool LevelEditsOutOfDate => _gameView != null && _gameView.BakedSig() != LevelEditSig();
 
 	private GameView? _bakeView;
 

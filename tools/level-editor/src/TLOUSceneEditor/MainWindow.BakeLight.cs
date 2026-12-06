@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using System.Windows;
@@ -14,9 +15,21 @@ using U = TLOUSceneEditor.Unity.UnityLook;
 namespace TLOUSceneEditor;
 
 /// <summary>Scene toolbar > Bake Light: every placed level prefab (a house from another map) gets the light of the place it stands in, and the level
-/// around it gets its shade (sdk/lightbake). The result shows in the Game view.</summary>
+/// around it gets its shade; where level objects were removed or moved (Geometry edit, Enable editing) the light and shadows are redone too (sdk/lightbake).
+/// The result shows in the Game view.</summary>
 public partial class MainWindow
 {
+	/// <summary>Level objects removed for good (an active whole-object Geometry edit), not the ones only hidden in the view.</summary>
+	private IReadOnlyCollection<MapItem> RemovedLevelItems()
+	{
+		if (_viewport == null)
+		{
+			return Array.Empty<MapItem>();
+		}
+		HashSet<string> rec = _geoEdits.Where(e => e.Active && e.Kind == "instance").Select(e => e.Level + "|" + e.Record.ToLowerInvariant()).ToHashSet();
+		return rec.Count == 0 ? Array.Empty<MapItem>() : _viewport.MapItems.Where(i => i.Hidden && rec.Contains(LevelOf(i) + "|0x" + i.RecordOffset.ToString("x"))).ToList();
+	}
+
 	private bool _bakingLight;
 	private Button? _bakeBtn;
 	private Border? _bakeBar, _bakeFill;
@@ -210,9 +223,13 @@ public partial class MainWindow
 			return "busy";
 		}
 		IReadOnlyCollection<(string Art, Matrix4x4 World)> copies = _viewport.LevelPrefabCopies();
-		if (copies.Count == 0)
+		if (copies.Count == 0 && _viewport.LevelEditSig().Length == 0)
 		{
-			NoticeKit("Nothing to bake: place a level prefab (Save as Prefab on a house) first.");
+			// Bake Light only lights houses / objects cut out of a level with the Prefab editor and placed in this map
+			List<string> ready = LevelPrefabs.ReadyNames();
+			NoticeKit(ready.Count == 0
+				? "Nothing to bake: no level object is removed or moved, and no house from another map is placed. Bake Light redoes the light where you removed or moved level objects (Geometry edit, Inspector > Enable editing), and lights houses you bring in: right-click a house > Save as Prefab..., wait until it says 'ready' (about 2 minutes), drag it from Project > Exported Prefabs into the scene, then Bake Light."
+				: $"Nothing to bake: no level object is removed or moved, and no level prefab is placed in this map. Remove or move a level object, or drag a prefab ({string.Join(", ", ready.Take(3))}{(ready.Count > 3 ? ", ..." : "")}) from Project > Exported Prefabs into the scene, then Bake Light.");
 			return "nothing to bake";
 		}
 		_bakingLight = true;
@@ -240,7 +257,8 @@ public partial class MainWindow
 			{
 				copies = _viewport.LevelPrefabCopies();
 				Log.Phase($"bake light: {copies.Count} object(s) in {key}");
-				Task<string> run = Task.Run(() => _viewport.BakeLight(copies, (p, t) => Dispatcher.BeginInvoke(() => BakeProgress(p, t))));
+				string job = _viewport.BakeJob(copies) ?? "";
+				Task<string> run = Task.Run(() => _viewport.BakeLight(job, (p, t) => Dispatcher.BeginInvoke(() => BakeProgress(p, t))));
 				await Task.WhenAny(run, Task.Delay(1500));   // the job file is written, the bake has started
 				if (!run.IsCompleted)
 				{
@@ -272,7 +290,7 @@ public partial class MainWindow
 		if (end.Length == 0)
 		{
 			Log.Info($"Bake light: done, {copies.Count} object(s), {(DateTime.Now - _bakeStart).TotalSeconds:0} s.");
-			NoticeKit($"Light baked for {copies.Count} object(s).");
+			NoticeKit(copies.Count > 0 ? $"Light baked for {copies.Count} object(s) and the level around them." : "Light baked where level objects were removed or moved.");
 		}
 		else
 		{

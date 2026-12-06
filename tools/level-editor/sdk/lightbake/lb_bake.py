@@ -1,6 +1,6 @@
 """One-button bake for the editor: every object cut out of another map gets this map's light at its place.
-python lb_bake.py <map> <job.json> [samples]     job as in lb_prefab.py (add: id, pack, m)
- Objects that stand near each other are baked together.  The lights near a group are found once and kept (<cache>/<map>/lb/rig-<n>.npz).
+python lb_bake.py <map> <job.json> [samples]     job as in lb_prefab.py (add: id, pack, m; hide, move, edit_file: level pieces removed / moved in the editor)
+ Objects and changed level pieces that stand near each other are baked together.  The lights near a group are found once and kept (<cache>/<map>/lb/rig-<n>.npz).
  Lines "P <percent> <text>" tell the editor how far it is."""
 import os,sys,json,glob,time,subprocess,numpy as np; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import lb_core as C,lb_scene as L,lb_rig as R,lb_prefab as P,lb_sky
@@ -36,12 +36,25 @@ def rig_for(name,S,lo,hi,tick):
     if not at: raise RuntimeError('no baked light around the object: move it to a place with light in the level')
     f=D+'rig-%d.npz'%len(glob.glob(D+'rig-*.npz')); r=R.find(name,tuple((lo+hi)/2),atlases=at,box=(a,b),out=f,S=S,tick=tick); r.update(lo=a,hi=b); np.savez(f,**r); return f,r
 def run(name,jf,spp=192):
-    J=json.load(open(jf)); add=J['add']; out=L.CACHE+name+'/bake/'; os.makedirs(out,exist_ok=True); say(1,'reading the map')
-    S=L.load(name); C.matbake.run(name,S); say(6,'reading the objects'); B=[box(j) for j in add]; G=groups(B); first=True
+    J=json.load(open(jf)); add=J['add']; hide=[int(i) for i in J.get('hide',[])]; out=L.CACHE+name+'/bake/'; os.makedirs(out,exist_ok=True); say(1,'reading the map')
+    S=L.load(name); C.matbake.run(name,S); say(6,'reading the objects')
+    E=P.edits(S,J,hide+R.left_out(S,''))
+    items=[('a',k,box(j)) for k,j in enumerate(add)]+[('e',i,e[2]) for i,e in E.items()]
+    for i in hide:
+        v=S.V[S.first[i]:S.first[i+1]].reshape(-1,3)
+        if len(v): items.append(('h',i,(v.min(0),v.max(0))))
+    G=groups([x[2] for x in items]); first=True
     for k,g in enumerate(G):
-        p=lambda x: int(8+92*(k+x)/len(G)); say(p(0),'finding the lights of this place'); f,r=rig_for(name,S,g['lo'],g['hi'],lambda x,t:say(p(.6*x),t)); h=float(np.median(r['holdout'])); say(p(.6),'baking (lights match the original to %.2f stops)'%h); step=[0]
+        sel=[items[i] for i in g['i']]; p=lambda x: int(8+92*(k+x)/len(G)); say(p(0),'finding the lights of this place')
+        try: f,r=rig_for(name,S,g['lo'],g['hi'],lambda x,t:say(p(.6*x),t))
+        except RuntimeError:
+            if any(x[0]=='a' for x in sel): raise
+            say(p(1),'no baked light around a changed level piece, left as it was'); continue
+        h=float(np.median(r['holdout'])); say(p(.6),'baking (lights match the original to %.2f stops)'%h); step=[0]
         def log(t): step[0]+=1; say(p(.6+.39*(1-.93**step[0])),t)
-        P.run(name,dict(add=[add[i] for i in g['i']],hide=J.get('hide',[]) if first else []),spp,rig=r,S=S,clear=first,log=log); first=False
+        P.run(name,dict(add=[add[x[1]] for x in sel if x[0]=='a'],hide=[x[1] for x in sel if x[0]=='h'],move=J.get('move',[])),spp,rig=r,S=S,clear=first,log=log,E={x[1]:E[x[1]] for x in sel if x[0]=='e'}); first=False
+    if first and os.path.isdir(out+'host'):      # nothing baked: no changed light of the map is left from before
+        import shutil; shutil.rmtree(out+'host',ignore_errors=True)
     keep={j['id'] for j in add}
     for d in os.listdir(out):
         if os.path.isdir(out+d) and d!='host' and d not in keep:

@@ -20,6 +20,41 @@ public sealed partial class GameView
 	/// <summary>The light pictures of the level around the baked copies are used (only when every copy stands where it was baked).</summary>
 	internal bool UseBakedSurroundings { get; set; }
 
+	/// <summary>Level pieces drawn with removed / moved triangles (Geometry edit), as last sent: draw number, local corners, index list.</summary>
+	private readonly Dictionary<int, (IReadOnlyList<Vector3> V, IReadOnlyList<int> I)> _edited = new Dictionary<int, (IReadOnlyList<Vector3>, IReadOnlyList<int>)>();
+
+	/// <summary>Draw numbers of one level object (the copies of its placement record that stand where it came from).</summary>
+	internal List<int> DrawsOf(MapItem it)
+	{
+		List<int> r = new List<int>();
+		if (_draws == null || _base == null || it.PlacementOffset <= 0 || !_draws.TryGetValue((Path.GetFileNameWithoutExtension(it.Source), (uint)it.PlacementOffset), out List<int>? list))
+		{
+			return r;
+		}
+		foreach (int i in list)
+		{
+			if (Vector3.DistanceSquared(_base[i].Translation, it.BaseTransform.Translation) <= 1e-4f && MathF.Abs(_base[i].M11 - it.BaseTransform.M11) + MathF.Abs(_base[i].M33 - it.BaseTransform.M33) <= 1e-2f)
+			{
+				r.Add(i);
+			}
+		}
+		return r;
+	}
+
+	/// <summary>The level changes the last bake was made for ("" = none).</summary>
+	internal string BakedSig()
+	{
+		try
+		{
+			string f = Path.Combine(BakeRoot, "job.json");
+			return File.Exists(f) ? (string?)JObject.Parse(File.ReadAllText(f))["sig"] ?? "" : "";
+		}
+		catch
+		{
+			return "";
+		}
+	}
+
 	private Process? _baker;
 	private volatile bool _stopBake;
 
@@ -95,14 +130,12 @@ public sealed partial class GameView
 		return Math.Max(now.Count(i => !was.Contains(i)), was.Count(i => !now.Contains(i)));
 	}
 
-	/// <summary>Writes the bake job and runs the light baker; every progress line goes to say.  Runs on a worker thread.  "" = done, else what went wrong.</summary>
-	internal string Bake(IReadOnlyCollection<(string Art, Matrix4x4 World)> copies, Action<int, string> say)
+	/// <summary>Writes the bake job: the placed copies and the level pieces changed in the editor.</summary>
+	/// <param name="removed">level objects removed for good (not the ones only hidden in the view)</param>
+	/// <param name="sig">the editor's name for the level changes now (stored with the bake)</param>
+	/// <returns>the job file (runs on the window's thread: it reads what the Game view shows now)</returns>
+	internal string WriteBakeJob(IReadOnlyCollection<(string Art, Matrix4x4 World)> copies, IReadOnlyCollection<MapItem> removed, string sig)
 	{
-		string script = BakeScript;
-		if (!File.Exists(script))
-		{
-			return "the light baker is not here: " + script;
-		}
 		JArray add = new JArray();
 		foreach ((string art, Matrix4x4 w) in copies)
 		{
@@ -110,10 +143,69 @@ public sealed partial class GameView
 			Matrix4x4 m = Matrix4x4.CreateTranslation(-(float)p[0], -(float)p[1], -(float)p[2]) * w;
 			add.Add(new JObject { ["id"] = BakeId(art, w), ["pack"] = art.ToLowerInvariant(), ["m"] = new JArray(m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42, m.M13, m.M23, m.M33, m.M43) });
 		}
-		JArray hide = new JArray(_moved.Where(e => e.Value == null).Select(e => (object)e.Key).ToArray());
+		// level pieces: removed objects, moved objects (old world -> new world), pieces with removed / moved triangles (Geometry edit)
+		HashSet<int> gone = removed.SelectMany(DrawsOf).ToHashSet();
+		JArray hide = new JArray(gone.OrderBy(i => i).Select(i => (object)i).ToArray());
+		JArray move = new JArray();
+		foreach (KeyValuePair<int, Matrix4x4?> e in _moved.ToList())
+		{
+			if (e.Value is not Matrix4x4 now || gone.Contains(e.Key) || _edited.ContainsKey(e.Key) || _base == null || !Matrix4x4.Invert(_base[e.Key], out Matrix4x4 inv))
+			{
+				continue;
+			}
+			Matrix4x4 d = inv * now;
+			if (Math.Abs(d.M41) + Math.Abs(d.M42) + Math.Abs(d.M43) < 1e-4f && Math.Abs(d.M11 - 1) + Math.Abs(d.M22 - 1) + Math.Abs(d.M33 - 1) + Math.Abs(d.M12) + Math.Abs(d.M13) + Math.Abs(d.M21) + Math.Abs(d.M23) + Math.Abs(d.M31) + Math.Abs(d.M32) < 1e-5f)
+			{
+				continue;   // back where it was
+			}
+			move.Add(new JObject { ["draw"] = e.Key, ["m"] = new JArray(d.M11, d.M21, d.M31, d.M41, d.M12, d.M22, d.M32, d.M42, d.M13, d.M23, d.M33, d.M43) });
+		}
 		Directory.CreateDirectory(BakeRoot);
+		string editFile = Path.Combine(BakeRoot, "next-edit.bin");
+		int edited = 0;
+		using (BinaryWriter w = new BinaryWriter(File.Create(editFile)))
+		{
+			foreach (KeyValuePair<int, (IReadOnlyList<Vector3> V, IReadOnlyList<int> I)> e in _edited.ToList())
+			{
+				if (gone.Contains(e.Key) || _base == null)
+				{
+					continue;
+				}
+				Matrix4x4 world = _moved.TryGetValue(e.Key, out Matrix4x4? mv) && mv is Matrix4x4 m2 ? m2 : _base[e.Key];
+				IReadOnlyList<Vector3> v = e.Value.V;
+				IReadOnlyList<int> ix = e.Value.I;
+				int n = ix.Count / 3;
+				w.Write(e.Key);
+				w.Write(n);
+				for (int t = 0; t < n; t++)
+				{
+					w.Write(t);
+					for (int k = 0; k < 3; k++)
+					{
+						int j = ix[3 * t + k];
+						Vector3 p = j >= 0 && j < v.Count ? Vector3.Transform(v[j], world) : new Vector3(float.NaN);
+						w.Write(p.X);
+						w.Write(p.Y);
+						w.Write(p.Z);
+					}
+				}
+				edited++;
+			}
+		}
+		Log.Info($"Bake light: {copies.Count} copies, {gone.Count} removed level pieces, {move.Count} moved, {edited} with changed triangles.");
 		string job = Path.Combine(BakeRoot, "next.json");
-		File.WriteAllText(job, new JObject { ["add"] = add, ["hide"] = hide, ["around"] = true }.ToString());
+		File.WriteAllText(job, new JObject { ["add"] = add, ["hide"] = hide, ["move"] = move, ["edit_file"] = editFile.Replace('\\', '/'), ["sig"] = sig, ["around"] = true }.ToString());
+		return job;
+	}
+
+	/// <summary>Runs the light baker on a job of WriteBakeJob; every progress line goes to say.  Runs on a worker thread.  "" = done, else what went wrong.</summary>
+	internal string Bake(string job, Action<int, string> say)
+	{
+		string script = BakeScript;
+		if (!File.Exists(script))
+		{
+			return "the light baker is not here: " + script;
+		}
 		ProcessStartInfo psi = new ProcessStartInfo("python") { WorkingDirectory = Path.GetDirectoryName(script)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
 		foreach (string a in new[] { "-u", script, _name, job })
 		{

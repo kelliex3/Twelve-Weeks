@@ -368,6 +368,7 @@ public partial class MainWindow : Window, IComponentConnector, IStyleConnector
 		{
 			Log.Phase($"startup: initialising 3D viewport ({backend}, safe mode {(_settings.SafeMode ? "ON" : "off")})");
 			_viewport = new ViewportHost(_document, _settings);
+			_viewport.RemovedLevelItems = RemovedLevelItems;   // Bake Light: level objects removed for good
 			_viewport.RendererStable += delegate
 			{
 				// the first frames rendered without a hang/crash: the init marker is no longer needed

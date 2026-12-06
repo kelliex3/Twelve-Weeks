@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.MemoryMappedFiles;
@@ -379,6 +379,14 @@ public sealed partial class GameView
 					w.Write((ushort)x);
 				}
 			}));
+			if (ReferenceEquals(verts, m.Vertices) && ReferenceEquals(idx, m.Indices))
+			{
+				_edited.Remove(draw);   // back to the original
+			}
+			else
+			{
+				_edited[draw] = (verts, idx);
+			}
 			any = true;
 			Edited++;
 		}

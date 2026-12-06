@@ -15,6 +15,8 @@ namespace TLOUSceneEditor;
 /// <summary>
 /// Test hook: T2R_EDITOR_SELFTEST=bakelight with T2R_EDITOR_QUIET=1 and T2R_EDITOR_OPENMAP; T2R_EDITOR_BAKEOBJ = "name,x,y,z,yaw", T2R_EDITOR_GVCAM as in the
 /// Game view test. Places the level prefab, shows it, bakes its light, shows it again. Nothing is saved. logs\selftest-bakelight.txt.
+/// T2R_EDITOR_BAKEEDIT = "x,y,z;x,y,z;x,y,z" (BAKEOBJ may be empty): the level objects nearest these points are removed / moved 1.5 m / lose half their
+/// triangles (the third: every copy of its mesh, as a Geometry edit does), then the bake must redo the light there.
 /// </summary>
 public partial class MainWindow
 {
@@ -25,8 +27,9 @@ public partial class MainWindow
 			return false;
 		}
 		float[] c = (Environment.GetEnvironmentVariable("T2R_EDITOR_GVCAM") ?? "").Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
-		string[] o = (Environment.GetEnvironmentVariable("T2R_EDITOR_BAKEOBJ") ?? "").Split(',');
+		string[] o = (Environment.GetEnvironmentVariable("T2R_EDITOR_BAKEOBJ") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
 		float[] at = o.Skip(1).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+		Vector3[] edits = (Environment.GetEnvironmentVariable("T2R_EDITOR_BAKEEDIT") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray()).Select(a => new Vector3(a[0], a[1], a[2])).ToArray();
 		Vector3 eye = new Vector3(c[0], c[1], c[2]), look = new Vector3(c[3], c[4], c[5]);
 		List<string> rep = new List<string>();
 		int fails = 0;
@@ -48,15 +51,58 @@ public partial class MainWindow
 		{
 			try
 			{
-				Spawner s = SpawnerPresets.SimpleObject(new Vector3(at[0], at[1], at[2]), _ => _document.GenerateSpawnerName("prefab-" + o[0] + "-1"));
-				s.ArtGroup = LevelPrefabs.ArtPrefix + o[0];
-				s.SpawnerProperties.Clear();
-				s.RotationEuler = new Vector3(0f, at[3], 0f);
-				RunWithTicksSuspended(() => _document.AddSpawner(s));
+				Spawner? s = null;
+				if (o.Length > 0)
+				{
+					s = SpawnerPresets.SimpleObject(new Vector3(at[0], at[1], at[2]), _ => _document.GenerateSpawnerName("prefab-" + o[0] + "-1"));
+					s.ArtGroup = LevelPrefabs.ArtPrefix + o[0];
+					s.SpawnerProperties.Clear();
+					s.RotationEuler = new Vector3(0f, at[3], 0f);
+					RunWithTicksSuspended(() => _document.AddSpawner(s));
+				}
 				ToggleGameView();
 				await Wait(() => _viewport!.GameViewInstance is { Ready: true } && GameView.ModelsWaiting == 0, 400);
-				await Wait(() => _viewport!.GameViewInstance?.LiveModels > 0, 30);
-				Check(_viewport!.GameViewInstance?.LiveModels > 0, $"the prefab shows in the game view ({_viewport.GameViewInstance?.LiveModels})");
+				if (s != null)
+				{
+					await Wait(() => _viewport!.GameViewInstance?.LiveModels > 0, 30);
+					Check(_viewport!.GameViewInstance?.LiveModels > 0, $"the prefab shows in the game view ({_viewport.GameViewInstance?.LiveModels})");
+				}
+				MapItem? moved = null;
+				for (int k = 0; k < edits.Length; k++)
+				{
+					Vector3 p = edits[k];
+					MapItem? it = _viewport!.MapItems.Where(i => i.Meshes.Count > 0 && i.PlacementOffset > 0 && !i.Hidden).OrderBy(i => Vector3.DistanceSquared((i.BoundsMin + i.BoundsMax) * 0.5f, p)).FirstOrDefault();
+					if (it == null)
+					{
+						Check(false, $"no level object near {p}");
+						continue;
+					}
+					rep.Add($"     edit {k}: {it.Name} ({LevelOf(it)} 0x{it.RecordOffset:x}) at {(it.BoundsMin + it.BoundsMax) * 0.5f}");
+					if (k == 0)
+					{
+						GeoEditEntry g = new GeoEditEntry { Name = "bake test", Level = LevelOf(it), Kind = "instance", Asset = it.BaseName, Record = "0x" + it.RecordOffset.ToString("x") };
+						_geoEdits.Add(g);
+						ApplyOne(g, true);
+					}
+					else if (k == 1)
+					{
+						it.Transform = it.BaseTransform * Matrix4x4.CreateTranslation(0f, 0f, -1.5f);
+						moved = it;
+					}
+					else
+					{
+						MeshData m = it.Meshes.OrderByDescending(x => x.Indices.Count).First();
+						GeoEditEntry g = new GeoEditEntry { Name = "bake test", Level = LevelOf(it), Kind = "tris", Asset = it.BaseName, Mesh = m.Name, Tris = Enumerable.Range(0, m.Indices.Count / 6).ToList() };
+						_geoEdits.Add(g);
+						ApplyOne(g, true);
+					}
+				}
+				if (edits.Length > 0)
+				{
+					await Wait(() => false, 6);
+					Check(_viewport!.LevelEditSig().Length > 0, "the level changes have a name: " + _viewport.LevelEditSig());
+					Check(_viewport.LevelEditsOutOfDate, "the changed level is not baked yet");
+				}
 				await Wait(() => false, 6);
 				Log.Info("bakelight test: shot before");
 				await Wait(() => false, 8);
@@ -64,16 +110,29 @@ public partial class MainWindow
 				Check(end.Length == 0, "bake: " + end);
 				await Wait(() => _viewport!.GameViewInstance is { Ready: true }, 200);
 				await Wait(() => _viewport!.GameViewInstance?.LiveModels > 0, 60);
-				Check(_viewport!.GameViewInstance?.LiveModels > 0, "the prefab shows with its new light");
-				Check(_viewport.BakeOutOfDate == 0, $"every copy has the light of its place ({_viewport.BakeOutOfDate} without)");
+				if (s != null)
+				{
+					Check(_viewport!.GameViewInstance?.LiveModels > 0, "the prefab shows with its new light");
+				}
+				Check(_viewport!.BakeOutOfDate == 0, $"every copy has the light of its place ({_viewport.BakeOutOfDate} without)");
+				Check(!_viewport.LevelEditsOutOfDate, "the changed level pieces are baked");
 				Check(_viewport.GameViewInstance?.UseBakedSurroundings == true, "the level around it has the new light");
 				await Wait(() => false, 8);
 				Log.Info("bakelight test: shot after");
 				await Wait(() => false, 8);
-				s.Position += new Vector3(3f, 0f, 0f);
-				_document.NotifyChanged(s);
-				await Wait(() => false, 4);
-				Check(_viewport!.BakeOutOfDate > 0, "a moved copy counts as not baked");
+				if (s != null)
+				{
+					s.Position += new Vector3(3f, 0f, 0f);
+					_document.NotifyChanged(s);
+					await Wait(() => false, 4);
+					Check(_viewport!.BakeOutOfDate > 0, "a moved copy counts as not baked");
+				}
+				if (moved != null)
+				{
+					moved.Transform = moved.BaseTransform * Matrix4x4.CreateTranslation(0f, 0f, -3f);
+					await Wait(() => false, 2);
+					Check(_viewport!.LevelEditsOutOfDate, "a level object moved again counts as not baked");
+				}
 			}
 			catch (Exception ex)
 			{
