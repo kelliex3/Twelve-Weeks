@@ -8,7 +8,7 @@ amin/amax (0..1 of P), size = anchor span + rectSizeDelta, pivot point = lerp(am
 + pivotAs, item rect = pivot - pivotN * size; y down. Rotation about the pivot, clockwise in
 degrees (GUESS: the sign is not verified in game). Text: Bahnschrift (DIN-like) at pointSize px,
 wrapped when multiline. Images: square-32px = flat colour, radial-gradient = soft disc,
-blur-background = skipped, menu:* = a button glyph circle, streaming/t2r/clan/* = the
+blur-background = skipped full screen, a blurred darker patch at HUD size, menu:* = a button glyph circle, streaming/t2r/clan/* = the
 image from re/figures (tinted), streaming/t2r/icons/{supply,gear,person} = drawn by make_icons
 (tinted), <font color="#rrggbb"> runs coloured. Alpha multiplies down the tree."""
 import argparse
@@ -18,8 +18,9 @@ import re
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+BLUR_PX, BLUR_KEEP, BLUR_EDGE = 6, 1.0, 0.2       # HUD-size blur-background (the game's weapon HUD backdrop): blur radius (1080p px), light it keeps (in game: blur only, no darkening), soft edge as a share of the short side
 PALETTE = {"t2-white": 0xFFE6E6E6, "t2-bright-grey": 0xFFBDBDBD, "t2-grey-text": 0xFF8C8C8C,
            "t2-red": 0xFFE04848, "t2-blue": 0xFF3FA9F5}
 FONT = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "bahnschrift.ttf")
@@ -235,6 +236,23 @@ def render(page, out, show=(), hide=(), scale=0.5, bg=None):
                 ch = [c.point(lambda v, t=t: v * t // 255) for c, t in zip(ic.split()[:3], col)]
                 ch.append(ic.getchannel("A").point(lambda v: int(v * a)))
                 layer.alpha_composite(Image.merge("RGBA", ch), (int((x0 + sw / 2) * S - iw / 2), int((y0 + sh / 2) * S - ih / 2)))
+            elif path == "general-textures/blur-background.png" and sw < cw * 0.9:     # a HUD-size blur (hud_backdrop): blur + darken what is under it
+                bx0, by0, bx1, by1 = int(x0 * S), int(y0 * S), int((x0 + sw) * S), int((y0 + sh) * S)
+                bx0, by0, bx1, by1 = max(0, bx0), max(0, by0), min(img.width, bx1), min(img.height, by1)
+                if bx1 - bx0 > 2 and by1 - by0 > 2:
+                    sub = img.crop((bx0, by0, bx1, by1)).filter(ImageFilter.GaussianBlur(BLUR_PX * S * 2))
+                    sub = Image.blend(Image.new("RGBA", sub.size, (0, 0, 0, 255)), sub, BLUR_KEEP)
+                    m = Image.new("L", sub.size, 0)
+                    md = ImageDraw.Draw(m)
+                    if any(c.get("class") == "Ellipse" and g(c, "isMaskOrClip", 0) and not g(c, "isMaskInverted", 0)
+                           for c in kids.get(i.get("parent"), [])):
+                        md.ellipse([0, 0, sub.width - 1, sub.height - 1], fill=int(255 * a))
+                    else:                                       # soft edge, ~1/5 of the short side (the game's texture fades out)
+                        fe = max(1, int(min(sub.width, sub.height) * BLUR_EDGE))
+                        md.rectangle([fe // 2, fe // 2, sub.width - 1 - fe // 2, sub.height - 1 - fe // 2], fill=int(255 * a))
+                        m = m.filter(ImageFilter.GaussianBlur(fe / 2))
+                    m = m.filter(ImageFilter.GaussianBlur(1))
+                    img.paste(sub, (bx0, by0), m)
             elif "blur" not in path and _real_icon(layer, path, x0 * S, y0 * S, sw * S, sh * S, col, a, i):
                 pass
             elif "blur" not in path:

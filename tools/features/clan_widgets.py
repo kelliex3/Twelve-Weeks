@@ -26,6 +26,7 @@ import copy
 import json
 import os
 import t2guid
+import hud_backdrop
 import nr_style as nr
 import nr_style as NR      # (the clan event page's builder, clan-events-1117, spells it NR)
 import ui_r2_widgets
@@ -580,7 +581,9 @@ HUD_PARTS_GREEN = 0xFF7CB494
 HUD_SUPPLY_BLUE = 0xFF54889C
 # the radar's inner-edge vignette (make_icons.radar_vignette): 450 px = the radar disc (r 75 units x 3) centred on it
 RADAR_CX, RADAR_CY, RADAR_D = 104.0 * 3, (107.0 + HUD_SHIFT_U) * 3, 450.0   # (winmm's own radar glyphs are moved by the same HUD_SHIFT_U in t2r-ext radar_shift)
-RADAR_GLOW = 600.0                 # make_icons.radar_glow size: the disc + 75 px soft halo per side
+RADAR_GLOW = 600.0                 # make_icons.radar_glow size (the old soft halo; the radar now sits on hud_backdrop.disc)
+COUNTER_CONTENT = (2.0, 10.0, 209.0, 193.0)  # partsBd: what both rows draw, partsRow space (row top-left = 200, 1860 on the 4K page), measured
+                                             # with "180" / "12/9" (left-aligned numbers: a longer number reaches further right)
 
 
 def add_hud_counters(wdir):
@@ -594,12 +597,7 @@ def add_hud_counters(wdir):
     for pre, icon, argb in (("parts", "hud-parts", HUD_PARTS_GREEN), ("supply", "hud-supplies", HUD_SUPPLY_BLUE)):
         g = by.get(pre + "Gradient")
         if g:
-            if pre == "parts":       # one soft dark rectangle behind BOTH rows (fades out toward every edge), replaces the old plates
-                g.update(path=FIG_ICON + "hud-counter-panel.png", visible=1, **{"pivotAs.x": -174.0, "pivotAs.y": 41.0,
-                         "rectSizeDelta.width": 528.0, "rectSizeDelta.height": 385.0, "tint.start": 0xFFFFFFFF, "tint.end": 0xFFFFFFFF,
-                         "color.a": 255, "scaleMode": "Stretch"})
-            else:
-                g["visible"] = 0
+            g["visible"] = 0         # no plate: both rows share the game's HUD backdrop (partsBd, added below)
             n += 1
         ic = by.get(pre + "RowIcon")
         if ic:
@@ -631,14 +629,16 @@ def add_hud_counters(wdir):
     c.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 1.0, "anchorMaxN.y": 1.0,
               "pivotN.x": 0.0, "pivotN.y": 0.0, "pivotAs.x": 0.0, "pivotAs.y": 0.0,
               "rectSizeDelta.width": 0.0, "rectSizeDelta.height": 0.0, "tint.start": 0xFFFFFFFF, "tint.end": 0xFFFFFFFF})
-    # the soft halo just outside the disc (make_icons.radar_glow, 600 px: the 450 px disc + 75 px of falloff), drawn first = behind the vignette
-    gl = copy.deepcopy(v)
-    gl.update(guid=t2guid.guid(), name="radarGlow", parent=root["guid"], visible=1)
-    gl.update({"pivotAs.x": RADAR_CX - RADAR_GLOW / 2, "pivotAs.y": RADAR_CY - RADAR_GLOW / 2,
-               "rectSizeDelta.width": RADAR_GLOW, "rectSizeDelta.height": RADAR_GLOW})
-    gc = copy.deepcopy(c)
-    gc.update(guid=t2guid.guid(), name="radarGlowImg", parent=gl["guid"], path=FIG_ICON + "radar-glow.png")
-    items.extend([gl, gc, v, c])
+    # behind the disc: the game's round HUD backdrop (the health ring's blurred disc, hud_backdrop.disc), no halo outside the disc.
+    # Keeps the name radarGlow: t2r-ext hides / shows it with the radar.
+    gl = hud_backdrop.disc("radarGlow", root["guid"], RADAR_CX, RADAR_CY, RADAR_D)
+    items.extend(gl + [v, c])
+    # PARTS + SUPPLIES: one game HUD backdrop behind both rows (partsRow local space: the row is 520 x 100, the supply row sits 10 under it)
+    at = items.index(grp) + 1                       # first child of partsRow, depth -1: behind the icons and the numbers
+    items[at:at] = hud_backdrop.rect("partsBd", grp["guid"], (COUNTER_CONTENT[0] + COUNTER_CONTENT[2]) / 2,
+                                          (COUNTER_CONTENT[1] + COUNTER_CONTENT[3]) / 2,
+                                          *hud_backdrop.padded(COUNTER_CONTENT[2] - COUNTER_CONTENT[0], COUNTER_CONTENT[3] - COUNTER_CONTENT[1]),
+                                          depth=-1.0)
     n += add_hud_panels(items, root, grp, img)
     json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
     return n + 2
@@ -677,6 +677,24 @@ def hud_panel_geom(name, wd, ht):
     return pw, ph, min(pw / 2, max(28.0, wd * (px + inner))), min(ph / 2, max(28.0, ht * (py + inner)))
 
 
+# what our top-left HUD texts / icons actually draw (4K px, measured on the preview render in the game's font: lit pixels, not the item
+# rects, which carry empty margins): x0, y0, x1, y1. The lives row: the widest case (a big 2-digit leader + underline beside a small
+# 2-digit number) on either side, made symmetric about the colon (LV_CX 318), so the numbers can change without the box moving.
+HUD_CONTENT = {"pnlTimer": (232.0, 147.0, 385.0, 198.0),
+               "pnlFigures": (67.0, 811.0, 565.0, 900.0),
+               "pnlLives": (318.0 - 119.0, 955.0, 318.0 + 119.0, 1026.0)}
+
+
+def hud_backdrop_boxes():
+    """{name: (cx, cy, w, h)} 4K px of the game-style backdrops (hud_backdrop.rect) behind the timer, the figures row and the lives row:
+    the drawn content + the same room on each side (hud_backdrop.PAD_X / PAD_Y). The figures and the lives backdrops stack under the
+    radar with a small gap (t2r-ext hides each one on its own: RADAR off keeps the lives, the lives option keeps the figures)."""
+    out = {}
+    for n, (x0, y0, x1, y1) in HUD_CONTENT.items():
+        out[n] = ((x0 + x1) / 2, (y0 + y1) / 2) + hud_backdrop.padded(x1 - x0, y1 - y0)
+    return out
+
+
 def add_hud_panels(items, root, grp, img):
     """group "hudPanels" first under root (drawn behind the HUD widgets) with the panel images."""
     top = copy.deepcopy(grp)
@@ -684,16 +702,9 @@ def add_hud_panels(items, root, grp, img):
     top.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0,
                 "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 3840.0, "rectSizeDelta.height": 2160.0})
     new = [top]
-    for name, cx, cy, wd, ht in hud_panel_rects():
-        pw, ph = hud_panel_geom(name, wd, ht)[:2]
-        c = copy.deepcopy(img)
-        c.update(guid=t2guid.guid(), name=name, parent=top["guid"], visible=1, path=FIG_ICON + "hud-panel-" + name + ".png", depth=0.0,
-                 scaleMode="Stretch")
-        c.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0,
-                  "pivotN.x": 0.5, "pivotN.y": 0.5, "pivotAs.x": cx, "pivotAs.y": cy,
-                  "rectSizeDelta.width": pw, "rectSizeDelta.height": ph,
-                  "tint.start": 0xFFFFFFFF, "tint.end": 0xFFFFFFFF, "color.a": 255})
-        new.append(c)
+    bd = hud_backdrop_boxes()
+    for name, _cx, _cy, _wd, _ht in hud_panel_rects():
+        new += hud_backdrop.rect(name, top["guid"], *bd[name])      # the game's HUD backdrop (keeps the name: t2r-ext toggles it)
     at = next(k for k, i in enumerate(items) if i["name"] == "root") + 1
     items[at:at] = new
     return len(new)

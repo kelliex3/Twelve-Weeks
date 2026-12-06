@@ -634,18 +634,14 @@ def remake_score_banner(wdir):
             c["color.a"] = 255
             c["depth"] = 3.0
             new.append(c)
-    # soft dark panels (same style as the PARTS / SUPPLIES panel; clan_widgets.add_hud_panels): behind the timer (150 x 40 px text
-    # + 18 % padding per side) and behind the lives row (two big 2-digit numbers around the colon + underline), first in teamPanel
+    # the game's HUD backdrop (hud_backdrop.rect: blur + hairlines, like the weapon HUD) behind the timer and behind the lives
+    # row, first in teamPanel; the names stay (t2r-ext hides them)
+    import hud_backdrop
+    import clan_widgets as _cw
+    bd = _cw.hud_backdrop_boxes()
     panels = []
-    for pname, pcx, pcy, pwd, pht in banner_panel_rects():
-        pn = clone(ul, pname, 1)
-        pn["path"] = "streaming/t2r/icons/hud-panel-" + pname + ".png"
-        import clan_widgets as _cw
-        gw, gh = _cw.hud_panel_geom(pname, pwd, pht)[:2]
-        place(pn, pcx, pcy, gw, gh, argb=0xFFFFFFFF)
-        pn["color.a"] = 255
-        pn["depth"] = 0.0
-        panels.append(pn)
+    for pname, _x, _y, _w, _h in banner_panel_rects():
+        panels += hud_backdrop.rect(pname, tp["guid"], *bd[pname])
     colon = clone(by["matchTimer"], "livesColon", 1)
     colon["text"] = ":"
     place(colon, LV_CX, LV_Y_MID - 6.0, 60.0, 110.0, LV_PT_MID, 0xFFD0D0D0, 1)

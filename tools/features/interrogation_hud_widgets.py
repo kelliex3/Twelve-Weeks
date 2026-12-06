@@ -23,6 +23,7 @@ import copy
 import json
 import os
 import t2guid
+import hud_backdrop
 import death_ui_widgets as D
 from clan_widgets import Builder, FIG_CX, FIG_TOP
 
@@ -58,6 +59,7 @@ RING_GAP = 16.0                                 # degrees between the 3 arcs
 TRACK_ARC_A = 110
 MK_COL = (0xFFFF3C3C, 0xFF40B0FF)               # ATTACK red / DEFEND blue (the lockbox markers of interrogation.c)
 PR_Y = 1500                                     # prompt block top
+PR_BD_W = 1040                                  # prompt backdrop width (the 900 track + padding)
 TRACK_A, FILL_A = 70, 255
 
 
@@ -110,8 +112,8 @@ def build_hud(b, parent):
     g = _top_group(b, "t2rIntHud", parent, 31.0)
     gid = g["guid"]
     pw = max(CONT_W, LBL_W)                             # the wider of label / bars drives the panel width
-    px, py = pw * PAD_X, CONT_H * PAD_Y
-    b.image("shade", gid, b.tl(BX + CONT_W / 2.0 - pw / 2.0 - px, BY - py, pw + 2 * px, CONT_H + 2 * py), SHADE_SUB, 0xFFFFFFFF, SHADE_A)      # centred on the content box
+    bw, bh = hud_backdrop.padded(pw, CONT_H)            # the game's HUD backdrop (blur + hairlines), centred on the content box
+    b.items.extend(hud_backdrop.rect("shade", gid, BX + CONT_W / 2.0, BY + CONT_H / 2.0, bw, bh))
     cxm = BX + CONT_W / 2.0                            # content centre
     b.text("lbl", gid, b.tl(cxm - LBL_W / 2.0, BY + LBL_CY - 30, LBL_W, 60), "INTERROGATIONS", LBL_PT, WHITE, face="Alternate", align=1, tracking=LBL_TRACK, valign=1)      # P1 CHUNKY label
     b.rect("ul", gid, b.tl(cxm - UL_W / 2.0, BY + UL_Y, UL_W, UL_H), WHITE, UL_A)      # P1 underline
@@ -250,9 +252,7 @@ def build_prompt(b, parent):
     g = _top_group(b, "t2rIntPr", parent, 32.0)
     gid = g["guid"]
     y = PR_Y
-    b.image("shade", gid, b.tl(0, y - 40, 1400, 300), SHADE_SUB, 0xFFFFFFFF, 255)
-    gi = b.items[-1]
-    gi.update(_bc(b.tl(0, y - 40, 1400, 300), -700))
+    b.items.extend(hud_backdrop.rect("shade", gid, 0, 0, 0, 0, box=_bc(b.tl(0, y - 28, PR_BD_W, 264), -PR_BD_W / 2)))   # the game's HUD backdrop: label .. track + padding
     t = b.text("lbl", gid, _bc(b.tl(0, y, 1400, 90), -700), "UNLOCKING...", 48, WHITE, align=1, tracking=6)
     b.text("rel", gid, _bc(b.tl(0, y + 100, 560, 70), -640), "RELEASE", 38, GREY, align=2, tracking=4)
     ic = b.image("icon", gid, _bc(b.tl(0, y + 96, 80, 80), -40), "gen:interact", 0xFFFFFFFF, 255, scaleMode="StretchAspect", alignH=1, alignV=1)
@@ -271,8 +271,8 @@ def build_round(b, parent):
     soft radial dark circle, a ring that fills with the interrogation's progress (rn0..rn23, 15 deg arcs like the markers' rings) and a white ?! ."""
     g = _top_group(b, "t2rIntRn", parent, 32.5)
     gid = g["guid"]
-    sd = int(RN_D * 2.1)
-    b.image("shade", gid, _bc(b.tl(0, RN_CY - sd / 2, sd, sd), -sd / 2), RN_SHADE, 0xFFFFFFFF, 255)
+    sd = int(RN_D * 1.4)                                # the game's round HUD backdrop (the health ring's blurred disc) under the ring
+    b.items.extend(hud_backdrop.disc("shade", gid, 0, 0, sd, box=_bc(b.ctr(0, RN_CY, sd, sd), 0.0)))
     b.ellipse("trk", gid, _bc(b.ctr(0, RN_CY, RN_D, RN_D), 0.0), 0xFFFFFFFF, 70, filled=0, width=10.0)
     for n in range(RING_SEGS):
         b0 = n * 15
