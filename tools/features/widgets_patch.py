@@ -333,7 +333,7 @@ def add_red_mark_widget(wdir):
     return 1
 
 
-SKILL_ROWS = 32          # 2013 Factions: 13 basic + 13 DLC survival skills + 5 melee skills (t2r-ext skills.h SK_PICKER_ROWS)
+SKILL_ROWS = 33          # 2013 Factions: 13 basic + 13 DLC survival skills + 5 melee skills + Footwork + Adrenaline (t2r-ext skills.h SK_PICKER_ROWS)
 
 
 def add_skill_ui(wdir):

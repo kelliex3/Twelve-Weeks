@@ -176,8 +176,17 @@ static const sk_def_t SK[SK_COUNT] = {
     [SK_FOOTWORK] = {"BOXER'S FOOTWORK", SK_ICON("footwork"), 3, {2, 4, 6}, 7,
         {"Your dodge is ready again 10% sooner.",
          "Your dodge is ready again 15% sooner.",
-         "Your dodge is ready again 20% sooner."},
-        "Modelled on Marathon Runner. The dodge cooldown (melee_dodge.c MD_COOLDOWN_MS, also the 2-charge refill and the cooldown bar) x0.9 / 0.85 / 0.8. Decided on the dodger's own machine."},
+         "Your dodge is ready again 20% sooner. Once per life, a dodge in melee combat that dodges nothing is free: dodge again right away."},
+        "Modelled on Marathon Runner. The dodge cooldown (melee_dodge.c MD_COOLDOWN_MS, also the 2-charge refill and the cooldown bar) x0.9 / 0.85 / 0.8. Decided on the dodger's own machine. "
+        "III also: once per life (sk_footwork_free) the first dodge in a melee duel that drops no blow pays only the clip's own lock (MD_FAIL_CD_MS 560 ms) instead of the full cooldown, "
+        "so a second dodge can follow at once."},
+    [SK_ADRENALINE] = {"ADRENALINE", SK_ICON("adrenaline"), 2, {3, 5}, 3,
+        {"Sprinting towards an enemy within 5 m makes you take 15% less damage while you sprint.",
+         "Sprinting towards an enemy within 10 m makes you take 30% less damage while you sprint. That damage hits you as a bleed instead, and any heal stops the bleed."},
+        "Decided on the victim's own machine (sk_adr_tick, sk_adr_hit from recv_hit_hook). On = sprinting (own speed > 3.6 m/s, not exhausted) with a standing enemy within 5 / 10 m "
+        "and our run aimed at them (within ~37 degrees), held 0.3 s after it ends for the hit's travel time. II: 1 hp of a hit lands now (the hit reaction), the rest of the reduced "
+        "damage joins a bleed of 5 hp per 0.25 s that keeps going after the sprint; a heal (any hp rise) empties it, a health kit pauses it; at 1 hp it downs (credit: the last hitter). "
+        "Lethal markers (finishers, executions, explosion kill rings) are not reduced."},
 #if T2R_BODYSHIELD
 #include "skills_bodyshield.h"
 #endif
@@ -2424,6 +2433,15 @@ static int sk_iron_free(const char *what) {
     msg_tag("IRON GRIP!", 2.0f, 0);
     return 1;
 }
+// Boxer's Footwork III: once per life, a melee-duel dodge that dropped no blow costs no cooldown (melee_dodge.c asks before it charges one)
+static int g_sk_fw_used;
+static int sk_footwork_free(const char *what) {
+    if (skl(SK_FOOTWORK) < 3 || g_sk_fw_used) return 0;
+    g_sk_fw_used = 1;
+    xlog("skills: BOXER'S FOOTWORK 3: %s - no cooldown (once per life), dodge again at once", what);
+    msg_tag("BOXER'S FOOTWORK!", 2.0f, 0);
+    return 1;
+}
 static int sk_blade_bonus(uint64_t w) { return skl(SK_BLADE) && w && w != ~0ULL && melee_class_of(w, NULL) == MC_1HBLADE ? 1 : 0; }
 static int sk_heavy_melee_blow(uint64_t w) {     // fists or a blunt melee item (not a gun, a thrown item or a blade)
     if (!w || w == ~0ULL || base_weapon_is_gun(base_weapon(w)) || weapon_is_throwable(w)) return 0;
@@ -2462,7 +2480,9 @@ static void sk_log_effects(void) {
     if (skl(SK_GUNSLINGER)) xlog("skills: Gunslinger %d: pistol ammo %s at spawn", skl(SK_GUNSLINGER), skl(SK_GUNSLINGER) >= 2 ? "doubled" : "+50%");
     if (skl(SK_AGILITY)) xlog("skills: Agility %d: crouch x%.2f%s", skl(SK_AGILITY), skl(SK_AGILITY) >= 2 ? 1.19f : 1.15f, skl(SK_AGILITY) >= 2 ? ", walk x1.09, climb x1.35 (perk 0x08 constant), quiet footsteps for observers" : "");
     if (skl(SK_SECOND)) xlog("skills: Second Chance %d: health kit below 50%% hp, ammo +%d%% per 2 deaths%s", skl(SK_SECOND), skl(SK_SECOND) >= 2 ? 50 : 25, skl(SK_SECOND) >= 2 ? ", armour 25% cheaper per 2 deaths" : "");
-    if (skl(SK_FOOTWORK)) xlog("skills: Boxer's Footwork %d: dodge cooldown x%.2f", skl(SK_FOOTWORK), (double)sk_footwork_mul());
+    if (skl(SK_ADRENALINE)) xlog("skills: Adrenaline %d: sprinting at a standing enemy within %.0f m: damage x%.2f%s", skl(SK_ADRENALINE), (double)sk_adr_range(), (double)(1.0f - sk_adr_cut()),
+                                 skl(SK_ADRENALINE) >= 2 ? ", taken as a bleed (5 hp / 0.25 s) that any heal stops" : "");
+    if (skl(SK_FOOTWORK)) xlog("skills: Boxer's Footwork %d: dodge cooldown x%.2f%s", skl(SK_FOOTWORK), (double)sk_footwork_mul(), skl(SK_FOOTWORK) >= 3 ? ", one free back-to-back dodge per life (melee duel)" : "");
     if (skl(SK_LETHAL)) xlog("skills: Lethal Efficiency %d: neck-snap instead of special executions (I: fast 1.633 s clip, II: fastest 0.8 s clip)", skl(SK_LETHAL));
     if (skl(SK_LONEWOLF)) xlog("skills: Lone Wolf %d: when alone Agility 2 / Sharpshooter 2%s, +%d parts per down / execution", skl(SK_LONEWOLF), skl(SK_LONEWOLF) >= 2 ? " / Sharp Ears 3" : "", 30 * skl(SK_LONEWOLF));
     if (skl(SK_RIPOSTE)) xlog("skills: COUNTER FIGHTER %d: dodge counter window %d ms%s, cooldown %d ms", skl(SK_RIPOSTE), sk_counter_window_ms(), sk_counter_late() ? ", also after a late dodge" : "", sk_counter_cool_ms());
@@ -2473,11 +2493,123 @@ static void sk_log_effects(void) {
     if (skl(SK_JACK)) xlog("skills: Jack of All Trades %d: contains the lower levels of its skills (see above)", skl(SK_JACK));
     if (skl(SK_ZOOM)) xlog("skills: Pistol Auto-Zoom %d: FOV x%.2f while aiming a pistol (override-fov)", skl(SK_ZOOM), skl(SK_ZOOM) >= 2 ? 1.5f : 1.25f);
 }
+// ---- Adrenaline: sprinting at a near enemy takes less damage; II deals that damage as a bleed a heal stops (SK[SK_ADRENALINE].note)
+#define ADR_SPRINT_MS 3.6f             // own horizontal speed that counts as a sprint (sk_sprint_meter's line)
+#define ADR_COS 0.80f                  // run direction within acos(0.8) = ~37 degrees of the enemy
+#define ADR_HOLD_MS 300                // still on this long after the condition ends (a hit fired at us arrives a ping later)
+#define ADR_TICK_MS 250                // II bleed: one tick every 0.25 s
+#define ADR_TICK_HP 5                  // II bleed: hp per tick (20 hp/s)
+static struct {
+    int on, was_on;                    // the damage cut applies now / last tick (log edges)
+    uint64_t until, win_ms, last_hit, next_tick;
+    float px, pz, vx, vz, v, pool, exp_hp;
+    int have, ticks;
+    uint32_t slot;                     // II: the last enemy whose damage joined the bleed (the down's credit)
+    uint64_t me, att, w, ammo; uint8_t flag;
+} g_adr;
+static float sk_adr_range(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 10.0f : l == 1 ? 5.0f : 0.0f; }
+static float sk_adr_cut(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 0.30f : l == 1 ? 0.15f : 0.0f; }
+static void sk_adr_clear(const char *why) {
+    if (g_adr.pool > 0.0f) xlog("skills: Adrenaline bleed stopped (%s): %.0f hp not taken, %d ticks", why, (double)g_adr.pool, g_adr.ticks);
+    g_adr.pool = 0.0f; g_adr.ticks = 0;
+}
+// the nearest standing enemy within r that our run is aimed at (-1 = none); *dist = its distance
+static int sk_adr_target(const float *me, float r, float *dist) {
+    float v2 = g_adr.vx * g_adr.vx + g_adr.vz * g_adr.vz, best = r * r; int bs = -1;
+    if (v2 < 1.0f) return -1;
+    for (uint32_t t = 0; t < T2R_MAX_PEERS; t++) {
+        uint8_t *pt = sk_peer_ptr(t);
+        if (t == sk_me() || !pt || !pt[4] || pt[5] || is_teammate(t) || g_peer_downed[t]) continue;
+        float pb[16]; const float *pp = sk_peer_pos(t, pb);
+        if (!pp) continue;
+        float dx = pp[0] - me[0], dy = pp[1] - me[1], dz = pp[2] - me[2], d2 = dx * dx + dz * dz;
+        if (d2 > best || dy < -3.0f || dy > 3.0f) continue;
+        float dot = g_adr.vx * dx + g_adr.vz * dz;
+        if (d2 > 0.5f * 0.5f && (dot <= 0.0f || dot * dot < ADR_COS * ADR_COS * d2 * v2)) continue;   // (right on top of us: any direction)
+        best = d2; bs = (int)t;
+    }
+    if (dist) *dist = __builtin_sqrtf(best);
+    return bs;
+}
+static void sk_adr_tick(void) {
+    uint64_t now = GetTickCount64();
+    int lv = skl(SK_ADRENALINE);
+    float hp = local_hp();
+    if (!lv || g_downed || g_down_dying || hp <= 0.0f || psync_active()) {
+        if (g_adr.pool > 0.0f) sk_adr_clear(!lv ? "skill off" : g_downed || g_down_dying ? "downed" : hp <= 0.0f ? "dead" : "paired move");
+        g_adr.on = 0; g_adr.have = 0; g_adr.until = 0;
+    } else {
+        float mb[16]; const float *me = player_locator(mb);
+        if (me) {                                                  // own horizontal speed over >= 0.1 s windows (as the sprint meter)
+            if (!g_adr.have) { g_adr.px = me[0]; g_adr.pz = me[2]; g_adr.win_ms = now; g_adr.have = 1; g_adr.v = g_adr.vx = g_adr.vz = 0.0f; }
+            else if (now - g_adr.win_ms >= 100) {
+                float ws = (float)(now - g_adr.win_ms) / 1000.0f, dx = me[0] - g_adr.px, dz = me[2] - g_adr.pz, d2 = dx * dx + dz * dz;
+                if (d2 > 9.0f) { g_adr.v = g_adr.vx = g_adr.vz = 0.0f; }   // > 3 m in a window: teleport / respawn
+                else { g_adr.vx = dx / ws; g_adr.vz = dz / ws; g_adr.v = __builtin_sqrtf(d2) / ws; }
+                g_adr.px = me[0]; g_adr.pz = me[2]; g_adr.win_ms = now;
+            }
+            float dist = 0.0f;
+            int tg = !g_sk_exhausted && g_adr.v > ADR_SPRINT_MS ? sk_adr_target(me, sk_adr_range(), &dist) : -1;
+            if (tg >= 0) g_adr.until = now + ADR_HOLD_MS;
+            g_adr.on = g_adr.until && now < g_adr.until;
+            static int nl;
+            if (g_adr.on != g_adr.was_on && LOGCAP(nl, 60))
+                xlog(g_adr.on ? "skills: Adrenaline %d ON: sprinting %.1f m/s at slot %d (%.1f m) - damage x%.2f%s" : "skills: Adrenaline %d off%s",
+                     lv, (double)g_adr.v, tg, (double)dist, (double)(1.0f - sk_adr_cut()), lv >= 2 ? ", taken as a bleed" : "");
+        }
+    }
+    g_adr.was_on = g_adr.on;
+    // II bleed (the crossbow bolt's rules: set-player-health ticks, a heal stops it, a health kit in progress pauses it, it downs, never kills)
+    if (g_adr.pool <= 0.0f) { g_adr.exp_hp = hp; return; }
+    if (match_substate() != 6) { sk_adr_clear("match over"); return; }
+    if (hp < g_adr.exp_hp) g_adr.exp_hp = hp;                     // another hit / tick took hp: the new floor
+    if (now - g_adr.last_hit > 400 && hp > g_adr.exp_hp + 1.5f) { sk_adr_clear("healed"); g_adr.exp_hp = hp; return; }
+    if (finisher_guard_on() || (g_exec_until && g_t60 < g_exec_until) || gx_victim_active()) { g_adr.next_tick = now + ADR_TICK_MS; return; }
+    { uint64_t none = 0, hpg = dc_call(fnv64("player-get-heal-progress"), 0, &none); float pg = 0.0f; uint32_t lo = (uint32_t)hpg; if (hpg != ~0ULL) memcpy(&pg, &lo, 4);
+      if (pg > 0.001f && pg < 1.0f) { g_adr.next_tick = now + ADR_TICK_MS; return; } }
+    if (now < g_adr.next_tick) return;
+    g_adr.next_tick = now + ADR_TICK_MS;
+    float take = g_adr.pool < (float)ADR_TICK_HP ? g_adr.pool : (float)ADR_TICK_HP;
+    g_adr.pool -= take; g_adr.ticks++;
+    float nh = hp - take;
+    if (nh <= 1.0f) {
+        g_down_hit.me = g_adr.me; g_down_hit.att = g_adr.att; g_down_hit.w = g_adr.w; g_down_hit.ammo = g_adr.ammo; g_down_hit.flag = g_adr.flag;
+        g_down_slot = g_adr.slot;
+        xlog("skills: Adrenaline bleed tick %d: hp %.1f -> down (credit slot %u)", g_adr.ticks, (double)hp, g_adr.slot);
+        uint64_t one = 1;
+        dc_call(fnv64("set-player-health"), 1, &one);
+        g_adr.pool = 0.0f; g_adr.ticks = 0;
+        downed_set(1);
+        return;
+    }
+    uint64_t v = (uint64_t)(nh + 0.5f);
+    dc_call(fnv64("set-player-health"), 1, &v);
+    g_adr.exp_hp = (float)v;
+    static int nl2;
+    if (LOGCAP(nl2, 60)) xlog("skills: Adrenaline bleed tick %d: hp %.1f -> %llu (%.0f left)", g_adr.ticks, (double)hp, (unsigned long long)v, (double)g_adr.pool);
+}
+// recv_hit_hook, a hit on our standing body from an enemy: the damage that lands now
+static float sk_adr_hit(float dmg, uint32_t slot, uint64_t me, uint64_t att, uint64_t w, uint64_t ammo, uint8_t flag) {
+    int lv = skl(SK_ADRENALINE);
+    if (!lv || !g_adr.on || !(dmg > 0.0f) || dmg >= 200.0f || g_downed || g_down_dying) return dmg;
+    float cut = dmg * (1.0f - sk_adr_cut()), now_d = cut;
+    if (lv >= 2) {
+        now_d = cut < 1.0f ? cut : 1.0f;                           // the hit is still felt (reaction, stinger): 1 hp now, the rest bleeds
+        g_adr.pool += cut - now_d;
+        g_adr.last_hit = GetTickCount64();
+        if (!g_adr.next_tick || g_adr.next_tick < g_adr.last_hit) g_adr.next_tick = g_adr.last_hit + ADR_TICK_MS;
+        g_adr.slot = slot; g_adr.me = me; g_adr.att = att; g_adr.w = w; g_adr.ammo = ammo; g_adr.flag = flag;
+    }
+    static int nl;
+    if (LOGCAP(nl, 80)) xlog("skills: Adrenaline %d: hit %.1f from slot %u -> %.1f now%s (bleed %.0f)", lv, (double)dmg, slot, (double)now_d,
+                             lv >= 2 ? ", rest as a bleed" : "", (double)g_adr.pool);
+    return now_d;
+}
 static void skills_on_spawn(void) {
     sk_compute();
     sk_log_effects();
     gift_on_spawn();
-    g_sk_life_kit = 0; g_sk_iron_used = 0; g_sk_mf_vic = 0; g_sk_blade_kit_dur = 0;
+    g_sk_life_kit = 0; g_sk_iron_used = 0; g_sk_fw_used = 0; g_sk_mf_vic = 0; g_sk_blade_kit_dur = 0;
     if (skl(SK_BLADE) >= 2 && !g_keep_melee && !g_machete_owned && g_give_orig) {      // Blade Discipline II: a hatchet when we carry no melee weapon (keep_restore ran before this)
         uint64_t none = 0, hw = dc_call(SID_HAS_MELEE_WEAPON, 0, &none);
         if (hw == ~0ULL || !(hw & 0xff)) {
@@ -2557,7 +2689,7 @@ static void skills_tick(void) {
     uint64_t top = top_page();
     if (match_substate() != 6) {
         if (g_lo_state == LO_EDIT && top == PAGE_ROOT) sk_edit_page();
-        if (was_match) { gift_match_reset("match ended"); sk_upgrades(0); sk_bomb_fuse(0); g_sk_aware_until = 0; memset(g_peer_sk_frame, 0, sizeof g_peer_sk_frame); memset(g_peer_agi, 0, sizeof g_peer_agi); memset(g_peer_covert2, 0, sizeof g_peer_covert2); g_sk_death_streak = 0; g_sk_craft_n = 0; g_sk_brawler_craft = 0; g_sk_fort_kits = -1; sk_movement_reset(); sk_sprint_meter_reset(); }
+        if (was_match) { gift_match_reset("match ended"); sk_upgrades(0); sk_bomb_fuse(0); g_sk_aware_until = 0; memset(g_peer_sk_frame, 0, sizeof g_peer_sk_frame); memset(g_peer_agi, 0, sizeof g_peer_agi); memset(g_peer_covert2, 0, sizeof g_peer_covert2); g_sk_death_streak = 0; g_sk_craft_n = 0; g_sk_brawler_craft = 0; g_sk_fort_kits = -1; sk_movement_reset(); sk_sprint_meter_reset(); memset(&g_adr, 0, sizeof g_adr); }
         was_match = 0;
         return;
     }
@@ -2577,6 +2709,7 @@ static void skills_tick(void) {
     craft_keep_hook();
     SUBP("skills: movement", sk_movement());
     SUBP("skills: sprint meter", sk_sprint_meter(sk_hp() > 0));
+    SUBP("skills: adrenaline", sk_adr_tick());
     sk_pistol_zoom(sk_hp() > 0);
     sk_fort_parts();
     sk_heal_self_award();
