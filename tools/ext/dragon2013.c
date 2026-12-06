@@ -154,6 +154,7 @@ static void dragon_tick(void) {
         g_dg_sending_tick = 1;
         hr_send_hit(m, sizeof m, (uint8_t)sl);
         g_dg_sending_tick = 0;
+        sk_dmg_mark(sl, "Dragon's Buckshot burn");                  // Damage Marker: the burn tick skips winmm's per-hit gate
         dr_note_shot(sl, w, d);
         if (proc) tac_hit_marker(proc, 0, w, d);
         g_dg_shoot[sl].ticks++; g_dg_shoot[sl].total += d;
