@@ -45124,6 +45124,7 @@ static int spn_excluded(int c) {
 static uint64_t g_spn_wait[T2R_MAX_PEERS];          // tick the slot's respawn was first deferred, 0 = not waiting
 static int g_spn_force[T2R_MAX_PEERS];
 // living players other than skip, extrapolated (not for our own slot, whose position is exact)
+static float g_spn_pf[T2R_MAX_PEERS][2]; static int g_spn_pfok[T2R_MAX_PEERS];    // facing of spn_players_fresh's entries (the 'behind an enemy's back' rule)
 static int spn_players_fresh(int skip, float pos[T2R_MAX_PEERS][3], int team[T2R_MAX_PEERS], uint64_t now) {
     int n = 0;
     uint32_t me = *(uint32_t *)VMA(0x180138090);
@@ -45131,6 +45132,17 @@ static int spn_players_fresh(int skip, float pos[T2R_MAX_PEERS][3], int team[T2R
         float w[8];
         if ((int)s == skip || spn_slot(s, w) != 1) continue;
         memcpy(pos[n], w, 12);
+        {   // facing: the locator's rotation (w[4..7], only when it is a unit quaternion), else the way the player runs (> 1.5 m/s)
+            const float *q = w + 4;
+            float n2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+            float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]), fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]), fl = __builtin_sqrtf(fx * fx + fz * fz);
+            g_spn_pfok[n] = 0;
+            if (n2 > 0.95f && n2 < 1.05f && fl > 0.1f) { g_spn_pf[n][0] = fx / fl; g_spn_pf[n][1] = fz / fl; g_spn_pfok[n] = 1; }
+            else if (s != me && g_trk[s].ok) {
+                float vx = g_trk[s].v[0], vz = g_trk[s].v[2], vl = __builtin_sqrtf(vx * vx + vz * vz);
+                if (vl > 1.5f) { g_spn_pf[n][0] = vx / vl; g_spn_pf[n][1] = vz / vl; g_spn_pfok[n] = 1; }
+            }
+        }
         if (s != me && g_trk[s].ok) {
             float ahead = (float)(now - g_trk[s].tchg) * 0.001f + 0.5f;
             if (ahead > 1.4f) ahead = 1.4f;
@@ -45150,7 +45162,8 @@ static int spn_eval(int slot, int commit, int *qual) {
     for (int i = 0; i < np; i++) enemies += pt[i] != myteam;
     int vis_ok = g_vis_ok && now - g_vis_ok < 6000;
     // was max(35 m, 0.4 x spread) - on a 90 m map that left almost no spawner qualifying (0 of 13, every respawn deferred). Now 0.3 x spread (floor 20 m).
-    float minen = 0.3f * g_spn_spread; if (minen < 20.0f) minen = 20.0f;
+    // 25 m (0.3 x spread when more); a small map: at most 55 % of its spread, never under 14 m (matchd spawns.rs has the same numbers)
+    float minen = 0.3f * g_spn_spread; if (minen < 25.0f) minen = 25.0f; if (minen > 0.55f * g_spn_spread) minen = 0.55f * g_spn_spread; if (minen < 14.0f) minen = 14.0f;
     float ecen[3] = {0, 0, 0};
     for (int i = 0; i < np; i++) if (pt[i] != myteam) { ecen[0] += pp[i][0]; ecen[1] += pp[i][1]; ecen[2] += pp[i][2]; }
     if (enemies) { ecen[0] /= enemies; ecen[1] /= enemies; ecen[2] /= enemies; }
@@ -45263,9 +45276,16 @@ static int spn_eval(int slot, int commit, int *qual) {
         if (hist) sc -= 25.0f * spn13_fall(hd, 15.0f, 75.0f);
         if (pred) sc -= 12.0f;
         int exposed = pred || (hist && hd < 55.0f);
-        int ok = (!enemies && !enres) || (den >= need_d && !seen && !near_death);
+        // behind an enemy's back within 35 m (the enemy faces away from the spawner) does not qualify
+        int back = 0;
+        for (int i = 0; i < np; i++) {
+            if (pt[i] == myteam || !g_spn_pfok[i]) continue;
+            float dx = g_spn[c][0] - pp[i][0], dz = g_spn[c][2] - pp[i][2], dl = __builtin_sqrtf(dx * dx + dz * dz);
+            if (dl > 0.1f && dl < 35.0f && (dx * g_spn_pf[i][0] + dz * g_spn_pf[i][1]) / dl < -0.25f) back = 1;
+        }
+        int ok = (!enemies && !enres) || (den >= need_d && !seen && !near_death && !back);
         cand[nc] = (uint8_t)c; score[nc] = sc; den_a[nc] = den; q[nc] = (uint8_t)(ok | ((ok && !exposed) ? 2 : 0));
-        seen_a[nc] = (uint8_t)(seen ? 1 : 0) | (uint8_t)(pred ? 2 : 0) | (uint8_t)(hist ? 4 : 0) | (uint8_t)(near_death ? 8 : 0); nc++;
+        seen_a[nc] = (uint8_t)(seen ? 1 : 0) | (uint8_t)(pred ? 2 : 0) | (uint8_t)(hist ? 4 : 0) | (uint8_t)(near_death ? 8 : 0) | (uint8_t)(back ? 16 : 0); nc++;
         nq += ok; nstrict += ok && !exposed;
     }
     *qual = nq > 0;
@@ -45312,12 +45332,16 @@ static int spn_eval(int slot, int commit, int *qual) {
         // (a player spawned with an enemy right behind him; reports 23 of 45 logged
         // fallback picks took a spawner 12-20 m from an enemy or in its view while a farther unseen one was free): nothing passed the hard
         // rules, so the teammate pull and the random draw no longer decide - the safest spawner is taken (spawn_fallback.h).
-        spf_cand fc[SPN_MAX + 1];
+        // never a spawner an enemy sees while an unseen one exists (the 10 m discount lost against 10 m more distance); behind an enemy counts as exposed
+        spf_cand fc[SPN_MAX + 1]; int fmap[SPN_MAX + 1], nf = 0, any_unseen = 0;
+        for (int i = 0; i < nc; i++) if (!(seen_a[i] & 1)) any_unseen = 1;
         for (int i = 0; i < nc; i++) {
-            fc[i].den = den_a[i]; fc[i].score = score[i]; fc[i].seen = seen_a[i] & 1;
-            fc[i].exposed = (seen_a[i] & 6) != 0; fc[i].near_death = (seen_a[i] & 8) != 0;
+            if (any_unseen && (seen_a[i] & 1)) continue;
+            fc[nf].den = den_a[i]; fc[nf].score = score[i]; fc[nf].seen = seen_a[i] & 1;
+            fc[nf].exposed = (seen_a[i] & 22) != 0; fc[nf].near_death = (seen_a[i] & 8) != 0;
+            fmap[nf++] = i;
         }
-        bi = spf_pick(fc, nc, sat); npool = 1;
+        bi = fmap[spf_pick(fc, nf, sat)]; npool = 1;
     } else {
         float wsum = 0;
         for (int i = 0; i < npool; i++) wsum += score[pool[i]] - floor_ + 6.0f;
@@ -45351,8 +45375,8 @@ static int spn_eval(int slot, int commit, int *qual) {
         // rule, ~ = qualified but exposed, * = the pick
         char alt[960]; size_t an = 0; int part = 0;
         for (int i = 0; i < nc; i++) {
-            an += (size_t)snprintf(alt + an, SNLEFT(alt, an), " %sR%d:%.0f/%.0f%s%s%s%s", i == bi ? "*" : "", cand[i], den_a[i] < 1e8f ? den_a[i] : -1.0f, score[i],
-                                   (seen_a[i] & 1) ? "S" : "", (seen_a[i] & 2) ? "P" : "", (seen_a[i] & 4) ? "H" : "", !(q[i] & 1) ? "x" : !(q[i] & 2) ? "~" : "");
+            an += (size_t)snprintf(alt + an, SNLEFT(alt, an), " %sR%d:%.0f/%.0f%s%s%s%s%s", i == bi ? "*" : "", cand[i], den_a[i] < 1e8f ? den_a[i] : -1.0f, score[i],
+                                   (seen_a[i] & 1) ? "S" : "", (seen_a[i] & 2) ? "P" : "", (seen_a[i] & 4) ? "H" : "", (seen_a[i] & 16) ? "B" : "", !(q[i] & 1) ? "x" : !(q[i] & 2) ? "~" : "");
             if (an > sizeof alt - 48 || i == nc - 1) { xlog("spawn pick:   candidates %d (enemy m/score):%s", ++part, alt); an = 0; alt[0] = 0; }
         }
     }
@@ -68622,22 +68646,34 @@ static void intro_late_back(const float *dir, uint64_t t0, int *stepped_back, ui
 static int g_no_jip_safe;
 #define JIP_HOLD_MAX 3600                 // ms after the state 6 switch the black hold may last while waiting for enemy puppets
 #define JIP_CONN_MAX 10000
-#define JIP_LOS_M 45.0f
+#define JIP_LOS_M 120.0f                  // sight rays from a candidate to every living enemy within this range (was 45 m with 4 rays: the rest were never checked)
 // the rule is now the plain one: maximise the distance to the nearest LIVING
 // enemy (a downed one counts at its real distance, no 1.5x discount); sight only breaks near-ties (6 m, was 30 m which let a closer unseen point beat a far one),
 // and among points within JIP_TIE_M of the best the one closest to a known teammate wins (2013 Factions: spawn near the team, away from the enemy).
 #define JIP_LOS_PEN 6.0f
 #define JIP_TIE_M 3.0f
+// late joiners: same rules as the respawn pickers (ext spn_eval and matchd spawns.rs). A candidate passes when no living
+// enemy is closer than JIP_MIN_M (25 m; 0.3 x the map's spread when more; on a small map at most 55 % of the spread, never under 14 m), no living enemy sees it
+// (world ray, up to 120 m, every enemy) and it is not behind an enemy's back within JIP_BACK_M. Among those: far from the enemies (saturating, like the respawn
+// rating) and near a living teammate that is itself away from the enemies. Nothing passes: never a seen candidate while an unseen one exists, then the one
+// farthest from the nearest enemy. The score no longer lets a 6 m discount for 'seen' lose against 6 m of distance.
+#define JIP_MIN_M 25.0f
+#define JIP_BACK_M 35.0f
+#define JIP_BACK_DOT (-0.25f)
+#define JIP_MATE_W 45.0f
+#define JIP_RAYS 8
 #define JIP_MAXC 48
 static int jip_late_query(void);
 static void jip_late_reset(void);
 static struct {
     int n, ne, stage, ci, nr;                         // candidates, enemies, 0 gather / 1 rays / 2 picked / 3 give up
-    uint64_t jobs[4], kick_frame;
+    uint64_t jobs[JIP_RAYS], kick_frame;
     char name[JIP_MAXC][40];
     float p[JIP_MAXC][3], fw[JIP_MAXC][2], dmin[JIP_MAXC], pen[JIP_MAXC];
     int seen[JIP_MAXC], near_slot[JIP_MAXC];
     float ep[T2R_MAX_PEERS][3]; int eslot[T2R_MAX_PEERS], edown[T2R_MAX_PEERS];
+    float ef[T2R_MAX_PEERS][2]; int efok[T2R_MAX_PEERS];                // an enemy's facing on the ground plane (efok = the locator's rotation looked like a unit quaternion)
+    int back[JIP_MAXC], nray[JIP_MAXC];                              // per candidate: behind an enemy's back within JIP_BACK_M, rays kicked
     float tp[T2R_MAX_PEERS][3]; int tslot[T2R_MAX_PEERS], nt;      // living / downed teammates on our screen (their bodies occupy a point)
     float tmin[JIP_MAXC]; int tnear[JIP_MAXC];                     // per candidate: distance to the nearest teammate (999 = none), its slot
     int pick;
@@ -68707,6 +68743,13 @@ static int jip_gather_enemies(void) {
         if (sl == me || is_teammate(sl) || spn_slot(sl, w) != 1) continue;
         int k = g_jp.ne++;
         memcpy(g_jp.ep[k], w, 12); g_jp.eslot[k] = (int)sl; g_jp.edown[k] = g_peer_downed[sl] || g_puppet_dead_here[sl];
+        {   // facing: the locator's quaternion (w[4..7], x y z w); only trusted when it is a unit quaternion
+            const float *q = w + 4;
+            float n2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+            float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]), fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]), fl = __builtin_sqrtf(fx * fx + fz * fz);
+            g_jp.efok[k] = n2 > 0.95f && n2 < 1.05f && fl > 0.1f;
+            if (g_jp.efok[k]) { g_jp.ef[k][0] = fx / fl; g_jp.ef[k][1] = fz / fl; } else { g_jp.ef[k][0] = 0; g_jp.ef[k][1] = 0; }
+        }
     }
     return g_jp.ne;
 }
@@ -68821,7 +68864,7 @@ static int jip_pick_step(uint64_t held_ms, float *pos, float *fwd) {
         }
         {   // young match: wait for the roster's enemy count (bounded), enemies' intro points stand in for the unknown ones
             int young = jip_match_young(), want = jip_enemy_team_size();
-            if (young && want > g_jp.ne && held_ms < JIP_HOLD_MAX - 1100 - JIP_WAIT_MARGIN) return 0;
+            if (want > g_jp.ne && held_ms < JIP_HOLD_MAX - 1100 - JIP_WAIT_MARGIN) return 0;   // (also in an older match - an enemy whose puppet is not on our screen yet is not a distance we can score)
             if (young) {
                 jip_load_enemy_intro();
                 xlog("jip intro: young match - %d of %d enemies known after %llu ms, %d enemy intro points count as enemies", g_jp.ne, want, (unsigned long long)held_ms, g_jp.nv);
@@ -68844,12 +68887,18 @@ static int jip_pick_step(uint64_t held_ms, float *pos, float *fwd) {
             float best = 1e9f; int bs = -1;
             for (int e = 0; e < g_jp.ne; e++) {
                 float dx = g_jp.ep[e][0] - g_jp.p[c][0], dy = g_jp.ep[e][1] - g_jp.p[c][1], dz = g_jp.ep[e][2] - g_jp.p[c][2];
-                float d = __builtin_sqrtf(dx * dx + dy * dy + dz * dz) * 1.0f;
+                float d = __builtin_sqrtf(dx * dx + dy * dy * 0.25f + dz * dz);       // the respawn pickers' metric (height counts half)
                 if (d < best) { best = d; bs = g_jp.eslot[e]; }
+            }
+            g_jp.back[c] = 0; g_jp.nray[c] = 0;
+            for (int e = 0; e < g_jp.ne; e++) {      // behind an enemy's back within JIP_BACK_M (the enemy faces away from the point)
+                if (!g_jp.efok[e]) continue;
+                float dx = g_jp.p[c][0] - g_jp.ep[e][0], dz = g_jp.p[c][2] - g_jp.ep[e][2], dl = __builtin_sqrtf(dx * dx + dz * dz);
+                if (dl > 0.1f && dl < JIP_BACK_M && (dx * g_jp.ef[e][0] + dz * g_jp.ef[e][1]) / dl < JIP_BACK_DOT) g_jp.back[c] = 1;
             }
             for (int v = 0; v < g_jp.nv; v++) {
                 float dx = g_jp.vp[v][0] - g_jp.p[c][0], dy = g_jp.vp[v][1] - g_jp.p[c][1], dz = g_jp.vp[v][2] - g_jp.p[c][2];
-                float d = __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
+                float d = __builtin_sqrtf(dx * dx + dy * dy * 0.25f + dz * dz);
                 if (d < best) { best = d; bs = -2; }       // -2 = an enemy intro point
             }
             g_jp.dmin[c] = best; g_jp.near_slot[c] = bs;
@@ -68869,7 +68918,7 @@ static int jip_pick_step(uint64_t held_ms, float *pos, float *fwd) {
         while (g_jp.ci < g_jp.n && !g_jp.nr) {
             int c = g_jp.ci;
             float a[3] = {g_jp.p[c][0], g_jp.p[c][1] + 1.5f, g_jp.p[c][2]};
-            for (int e = 0; e < g_jp.ne && g_jp.nr < 4; e++) {
+            for (int e = 0; e < g_jp.ne && g_jp.nr < JIP_RAYS; e++) {
                 if (g_jp.edown[e]) continue;
                 float dx = g_jp.ep[e][0] - a[0], dz = g_jp.ep[e][2] - a[2];
                 if (dx * dx + dz * dz > JIP_LOS_M * JIP_LOS_M) continue;
@@ -68882,18 +68931,40 @@ static int jip_pick_step(uint64_t held_ms, float *pos, float *fwd) {
         if (g_jp.ci < g_jp.n || g_jp.nr) return 0;
         int best = 0; float bs = -1e9f;          // all rays read: score and pick
         float sco[JIP_MAXC];
+        float spread = g_spn_spread > 1.0f ? g_spn_spread : 60.0f;
+        float minD = 0.3f * spread; if (minD < JIP_MIN_M) minD = JIP_MIN_M; if (minD > 0.55f * spread) minD = 0.55f * spread; if (minD < 14.0f) minD = 14.0f;
+        float sat = minD + 16.0f; if (sat < 40.0f) sat = 40.0f; if (sat > 90.0f) sat = 90.0f;
+        int any_unseen = 0, n_ok = 0;
+        for (int c = 0; c < g_jp.n; c++) if (g_jp.tmin[c] >= JIP_MATE_M && !g_jp.seen[c]) any_unseen = 1;
+        float mate_de[T2R_MAX_PEERS];                       // each known teammate's distance to the nearest known enemy: a teammate close to an enemy is no place to go to
+        for (int m = 0; m < g_jp.nt; m++) {
+            float de = 1e9f;
+            for (int e = 0; e < g_jp.ne; e++) { float d = spn_d(g_jp.tp[m], g_jp.ep[e]); if (d < de) de = d; }
+            mate_de[m] = de;
+        }
         for (int c = 0; c < g_jp.n; c++) {
             g_jp.pen[c] = g_jp.seen[c] ? JIP_LOS_PEN : 0.0f;
-            float sc = g_jp.dmin[c] - g_jp.pen[c];
             int taken = g_jp.tmin[c] < JIP_MATE_M;
-            if (taken) sc -= 1000.0f;                    // a teammate stands on it
+            int pass = !taken && g_jp.dmin[c] >= minD && !g_jp.seen[c] && !g_jp.back[c];
+            float pull = 0.0f;
+            for (int m = 0; m < g_jp.nt; m++) {
+                if (mate_de[m] < 0.8f * minD) continue;
+                float f = 1.0f - (spn_d(g_jp.tp[m], g_jp.p[c]) - 10.0f) / 35.0f; if (f < 0.0f) f = 0.0f; if (f > 1.0f) f = 1.0f;
+                if (JIP_MATE_W * f > pull) pull = JIP_MATE_W * f;
+            }
+            float sc;
+            if (taken) sc = -100000.0f;                                          // a teammate stands on it
+            else if (pass) { sc = 2.0f * (g_jp.dmin[c] > sat ? sat : g_jp.dmin[c]) + pull; n_ok++; }
+            else sc = -10000.0f + (g_jp.seen[c] && any_unseen ? -4000.0f : 0.0f) + (g_jp.back[c] ? -300.0f : 0.0f) + g_jp.dmin[c];   // nothing-passes tiers: not seen first, then the farthest
             sco[c] = sc;
-            xlog("jip intro: candidate %s at %.1f %.1f %.1f - nearest enemy (slot %d) %.1f m%s%s, score %.1f", g_jp.name[c], g_jp.p[c][0], g_jp.p[c][1], g_jp.p[c][2],
-                 g_jp.near_slot[c], g_jp.dmin[c], g_jp.seen[c] ? ", seen by an enemy (-30)" : "",
-                 taken ? ", TAKEN (teammate on it)" : "", sc);
+            xlog("jip intro: candidate %s at %.1f %.1f %.1f - nearest enemy (slot %d) %.1f m (min %.0f)%s%s%s, mate pull %.0f, %s, score %.1f", g_jp.name[c], g_jp.p[c][0], g_jp.p[c][1], g_jp.p[c][2],
+                 g_jp.near_slot[c], g_jp.dmin[c], minD, g_jp.seen[c] ? ", SEEN by an enemy" : "", g_jp.back[c] ? ", behind an enemy's back" : "",
+                 taken ? ", TAKEN (teammate on it)" : "", pull, taken ? "taken" : pass ? "passes" : "fails", sc);
             if (taken) xlog("jip intro: %s is taken: teammate slot %d is %.2f m from it", g_jp.name[c], g_jp.tnear[c], g_jp.tmin[c]);
             if (sc > bs) { bs = sc; best = c; }
         }
+        if (!n_ok) xlog("jip intro: no candidate passes the hard rules (%d candidates, %d enemies, min %.0f m) - %s", g_jp.n, g_jp.ne, minD,
+                        any_unseen ? "taking the farthest one that no enemy sees" : "every candidate is seen, taking the farthest");
         {   // two joiners at once (neither sees the other yet) must not both take the top point: among the points within 5 of the best, our slot decides
             int via[JIP_MAXC], nv = 0;
             for (int c = 0; c < g_jp.n; c++) if (sco[c] >= bs - JIP_TIE_M && g_jp.tmin[c] >= JIP_MATE_M) via[nv++] = c;
