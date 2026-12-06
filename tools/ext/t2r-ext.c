@@ -17825,6 +17825,17 @@ static uint64_t expl_hook(void *p, void *b, void *c, void *d, uint64_t e, uint64
             int own_stun = okind == 2 || (!okind && (g_own_throw_sid == 0x8502a9c43b674354ULL || g_own_throw_sid == 0xa2aa922866d0479dULL) && now - g_own_throw_ms < 15000);
             if (at && own_stun && now - g_own_stun.ms > 400) {
                 g_own_stun_sid = okind == 2 ? g_ob[obi].sid : g_own_throw_sid;
+                // a bomb that rolled on down a slope after a 'tunnel' hit kept the far-back clear spot (7.6 m) and stunned its thrower while the
+                // enemies at the real cloud were judged against the wrong point. A wall tunnel ends 1-2 m behind the wall: farther than 3 m from the clear
+                // spot is a roll, and the bomb bursts where it lies. (A sink through the floor, tunneled 2, is straight down and keeps its landing spot.)
+                if (okind == 2 && g_ob[obi].tunneled == 1) {
+                    float rx = at[0] - g_ob[obi].tun_safe[0], ry = at[1] - g_ob[obi].tun_safe[1], rz = at[2] - g_ob[obi].tun_safe[2];
+                    if (rx * rx + ry * ry + rz * rz > 3.0f * 3.0f) {
+                        xlog("bombfuse: own stun / smoke bomb exploded %.1f m from its last clear spot - a roll, not a wall tunnel: it bursts where it lies %.2f %.2f %.2f",
+                             (double)__builtin_sqrtf(rx * rx + ry * ry + rz * rz), at[0], at[1], at[2]);
+                        g_ob[obi].tunneled = 0;
+                    }
+                }
                 if (okind == 2 && g_ob[obi].tunneled) {     // the bomb went through a wall - the real burst point is in front of it
                     xlog("bombfuse: own stun / smoke bomb exploded at %.2f %.2f %.2f after tunnelling through geometry - burst point moved to %.2f %.2f %.2f (the last clear spot)",
                          at[0], at[1], at[2], g_ob[obi].tun_safe[0], g_ob[obi].tun_safe[1], g_ob[obi].tun_safe[2]);
@@ -17859,17 +17870,6 @@ static void own_bomb_deliver(float dmg) {
     typedef uint64_t (*fn_me)(void);
     uint32_t self = *(uint32_t *)VMA(0x180138090);
     uint64_t me = ((fn_me)VMA(0x180050390))();
-                // R-TDZT: a bomb that rolled on down a slope after a 'tunnel' hit kept the far-back clear spot (7.6 m) and stunned its thrower while the
-                // enemies at the real cloud were judged against the wrong point. A wall tunnel ends 1-2 m behind the wall: farther than 3 m from the clear
-                // spot is a roll, and the bomb bursts where it lies. (A sink through the floor, tunneled 2, is straight down and keeps its landing spot.)
-                if (okind == 2 && g_ob[obi].tunneled == 1) {
-                    float rx = at[0] - g_ob[obi].tun_safe[0], ry = at[1] - g_ob[obi].tun_safe[1], rz = at[2] - g_ob[obi].tun_safe[2];
-                    if (rx * rx + ry * ry + rz * rz > 3.0f * 3.0f) {
-                        xlog("bombfuse: own stun / smoke bomb exploded %.1f m from its last clear spot - a roll, not a wall tunnel: it bursts where it lies %.2f %.2f %.2f",
-                             (double)__builtin_sqrtf(rx * rx + ry * ry + rz * rz), at[0], at[1], at[2]);
-                        g_ob[obi].tunneled = 0;
-                    }
-                }
     if (!me || local_hp() <= 0.0f) return;
     g_last_hit_slot = self;                        // a down from it pays nobody (award_down: self)
     if (dmg >= 199.0f) {
