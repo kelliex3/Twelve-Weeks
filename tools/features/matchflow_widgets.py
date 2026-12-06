@@ -332,6 +332,9 @@ RP_NP = 4                                       # names per team
 RP_TY, RP_KY, RP_KH = 1900, 2040, 64            # timeline, key row middle, key box height
 RP_KEYS = (("K", "PAUSE"), ("J  L", "SKIP 5 S"), ("SHIFT", "SKIP 30 S"), ("[  ]", "SPEED"), ("TAB", "NEXT PLAYER"), ("1 - 8", "FOLLOW"), ("V", "VIEW"), ("M", "CURSOR"), ("HOME", "RESTART"))
 RP_KEY_PT, RP_KEY_GAP, RP_ITEM_GAP = nr.pt(16), 20, 72
+# the keys as the game's native key glyphs (pc/html/pc/<name>.svg, as its settings pages): up to two glyphs per key, joined by a gap or a dash
+RP_GLYPHS = (("k",), ("j", "l"), ("shift",), ("open-bracket", "close-bracket"), ("tab",), ("one", "-", "eight"), ("v",), ("m",), ("home",))
+RP_G2_GAP, RP_G2_DASH = 10, 44                  # between two glyphs / the dash's room between them
 RP_BLUE, RP_RED = 0xFF3FA9F5, 0xFFFD6D51
 
 
@@ -380,12 +383,19 @@ def build_replay_loading(b, parent):
                 slices=[0.2] * 4)      # (a rounded key cap, template width = its height; scaled to the key: ls_rpl_keys)
         b.text(f"rpKt{i}", g, b.ctr(nr.L0 + i * 300 + 50, RP_KY, 300, RP_KH), k, RP_KEY_PT, nr.INK, align=1, tracking=1)
         b.text(f"rpKl{i}", g, nr.lm(nr.L0 + i * 300 + 120, RP_KY - RP_KH / 2, 700, RP_KH), lab, RP_KEY_PT, nr.WHITE, tracking=2)
+        gl = [n for n in RP_GLYPHS[i] if n != "-"]
+        for j, nm in enumerate(gl):     # (t2r-ext.c ls_rpl_keys places them and hides the drawn cap; a build without them keeps the caps)
+            b.image(f"rpKg{i}{'ab'[j]}", g, nr.lpiv(nr.L0 + i * 300 + j * 80, RP_KY - RP_KH / 2, RP_KH, RP_KH), f"pc/html/pc/{nm}.svg", 0xFFFFFFFF, 255,
+                    scaleMode="StretchAspect", alignH=1, alignV=1)
+        if "-" in RP_GLYPHS[i]:
+            b.text(f"rpKd{i}", g, b.ctr(nr.L0 + i * 300 + 70, RP_KY, RP_G2_DASH, RP_KH), "-", RP_KEY_PT, nr.WHITE, align=1)
     return g
 
 
 def rp_keys_layout(tw):
     """the key row centred on RP_CX: [(box x, box w, label x)] from a width function tw(text, pt) (= ls_rpl_keys in t2r-ext.c)"""
-    items = [(max(float(RP_KH), tw(k, RP_KEY_PT) + 36), tw(lab, RP_KEY_PT)) for k, lab in RP_KEYS]     # (one character: a square)
+    gw = lambda gl: RP_KH if len(gl) == 1 else 2 * RP_KH + (RP_G2_DASH if "-" in gl else RP_G2_GAP)     # (native glyphs, RP_GLYPHS)
+    items = [(float(gw(RP_GLYPHS[i])), tw(lab, RP_KEY_PT)) for i, (k, lab) in enumerate(RP_KEYS)]
     tot = sum(kw + RP_KEY_GAP + lw for kw, lw in items) + RP_ITEM_GAP * (len(items) - 1)
     x, out = RP_CX - tot / 2, []
     for kw, lw in items:

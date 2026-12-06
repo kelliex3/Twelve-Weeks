@@ -59484,9 +59484,15 @@ static void ls_enable(int on) {
 static int g_ls_rpl;                            // the loading screen shows a replay
 static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_layout: the key row centred on RP_CX (translated labels measured here)
     static const char *const K[RP_NK][2] = {{"K", "PAUSE"}, {"J  L", "SKIP 5 S"}, {"SHIFT", "SKIP 30 S"}, {"[  ]", "SPEED"}, {"TAB", "NEXT PLAYER"}, {"1 - 8", "FOLLOW"}, {"V", "VIEW"}, {"M", "CURSOR"}, {"HOME", "RESTART"}};
+    // the keys as the game's native key glyphs (matchflow_widgets RP_GLYPHS: rpKg<i>a / b + the dash rpKd<i>), as its settings pages; a loading
+    // widget built before them (no rpKg0a) or t2r-keycap-drawn.txt keeps the drawn caps. [2] = 1: a dash between the two (1 - 8)
+    static const char *const G[RP_NK][3] = {{"k", NULL, NULL}, {"j", "l", NULL}, {"shift", NULL, NULL}, {"open-bracket", "close-bracket", NULL}, {"tab", NULL, NULL},
+        {"one", "eight", "-"}, {"v", NULL, NULL}, {"m", NULL, NULL}, {"home", NULL, NULL}};
+    const int nat = ls_w("t2r.rpl.rpKg0a") && GetFileAttributesA("t2r-keycap-drawn.txt") == INVALID_FILE_ATTRIBUTES;
     float kw[RP_NK], lw[RP_NK], tot = 0.0f;
     for (int i = 0; i < RP_NK; i++) {
-        kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 64.0f) kw[i] = 64.0f;     // (one character: a square, 64 = the key box height)
+        if (nat) kw[i] = G[i][1] ? 128.0f + (G[i][2] ? 44.0f : 10.0f) : 64.0f;
+        else { kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 64.0f) kw[i] = 64.0f; }    // (one character: a square, 64 = the key box height)
         lw[i] = nr_tw(loc_tr(K[i][1]), RP_KPT);
         tot += kw[i] + 20.0f + lw[i] + (i ? 72.0f : 0.0f);
     }
@@ -59495,6 +59501,11 @@ static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_l
         char p[48]; uint64_t w; float px, py;
         snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) { w_pivot(w, x, py); w_scale(w, kw[i] / 64.0f, 1.0f); }   // (the cap's template width = RP_KH 64)
         snprintf(p, sizeof p, "t2r.rpl.rpKt%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] / 2.0f, py);
+        snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w) w_alpha(w, nat ? 0.0f : 1.0f);
+        snprintf(p, sizeof p, "t2r.rpl.rpKt%d", i); w = ls_w(p); if (w) w_alpha(w, nat ? 0.0f : 1.0f);
+        snprintf(p, sizeof p, "t2r.rpl.rpKg%da", i); w = ls_w(p); if (w) { w_alpha(w, nat ? 1.0f : 0.0f); if (nat && w_pivot_get(w, &px, &py)) w_pivot(w, x, py); }
+        snprintf(p, sizeof p, "t2r.rpl.rpKg%db", i); w = ls_w(p); if (w) { w_alpha(w, nat ? 1.0f : 0.0f); if (nat && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] - 64.0f, py); }
+        snprintf(p, sizeof p, "t2r.rpl.rpKd%d", i); w = ls_w(p); if (w) { w_alpha(w, nat ? 1.0f : 0.0f); if (nat && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] / 2.0f, py); }
         snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] + 20.0f, py);
         snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); ls_text(p, loc_tr(K[i][1]));
         x += kw[i] + 20.0f + lw[i] + 72.0f;
