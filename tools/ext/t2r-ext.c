@@ -62117,7 +62117,8 @@ static int g_sb_big = -9;              // last applied state key (bigger side + 
 // gui2-build-widget-path(banner, "fader", "teamPanel", leaf)), NOT the menu stack's (that one is the
 // pause menu's embedded copy). The lives counter did not go down: we resolved only the menu-stack copy, so winmm's
 // in-match lives writes never reached our Big / Mid twins and the shown number stayed at the template's value.
-static uint64_t sb_w(const char *leaf) {
+// grp: one more level under teamPanel (a child of a teamPanel group, e.g. pnlLives' hairlines), NULL = a direct child
+static uint64_t sb_w_in(const char *grp, const char *leaf) {
     uint64_t bn = *(uint64_t *)VMA(0x180189B90);
     if (match_substate() == 6 && bn) {
         typedef uint64_t (*fn_sid)(const char *);
@@ -62125,16 +62126,19 @@ static uint64_t sb_w(const char *leaf) {
         fn_sid sid = (fn_sid)VMA(0x18000A860);
         struct { uint64_t a[9]; uint8_t scratch[0x1b8]; uint64_t out[2]; } c;      // as hud_widget (gui2-build-widget-path)
         memset(&c, 0, sizeof c);
-        c.a[0] = bn; c.a[1] = sid("fader"); c.a[2] = sid("teamPanel"); c.a[3] = sid(leaf);
+        c.a[0] = bn; c.a[1] = sid("fader"); c.a[2] = sid("teamPanel");
+        if (grp) { c.a[3] = sid(grp); c.a[4] = sid(leaf); } else c.a[3] = sid(leaf);
         uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(0xc7876e4878c59556ULL);
         if (!rec || !*(void **)(rec + 8)) return 0;
         ((fn_find)*(void **)(rec + 8))(c.out, 9, c.a, 0);
         return c.out[0] == ~0ULL ? 0 : c.out[0];
     }
-    char p[96];
-    snprintf(p, sizeof p, "anim-group.scoreBanner.fader.teamPanel.%s", leaf);
+    char p[128];
+    if (grp) snprintf(p, sizeof p, "anim-group.scoreBanner.fader.teamPanel.%s.%s", grp, leaf);
+    else snprintf(p, sizeof p, "anim-group.scoreBanner.fader.teamPanel.%s", leaf);
     return ui_w(p);
 }
+static uint64_t sb_w(const char *leaf) { return sb_w_in(NULL, leaf); }
 static void sb_resolve(void) {
     uint64_t nw[SB_N], nb[SB_N];
     for (int k = 0; k < SB_N; k++) {
@@ -62161,18 +62165,24 @@ static void sb_resolve(void) {
 #define LV_GAP_ 16.0f
 #define LV_PAD_ 20.0f
 #define LV_BD_W_ 278.0f                 // pnlLives width as built: 2 x 119 (widest row half) + 2 x LV_PAD_
+// Height (the box fits the numbers): built 124 high (938..1062, centre 1000 = the pivot) for a leader's big digits +
+// underline. A tie has neither: the box shrinks about its centre to the tied ink (970..1026, 56) + PAD_Y 10 each side. The hairlines
+// (pnlLivesLineUp / LineDown) get the inverse y scale so they stay LINE_H thick.
+#define LV_BD_H_ 124.0f
+#define LV_TIED_H_ (56.0f + 2.0f * 10.0f)
 static float lv_num_w(int v, float pt) {
     int n = v >= 100 ? 3 : v >= 10 ? 2 : 1;
     return (0.6f * (float)n + 0.1f) * pt;
 }
 static void sb_lives_center(int big) {
     static uint64_t hw[24]; static float hx[24], hy[24];       // handles and their pivotAs as built (read once per handle)
-    static float last_dx = 1e9f, last_s = -1.0f; static uint64_t last_pw;
+    static float last_dx = 1e9f, last_s = -1.0f, last_sy = -1.0f; static uint64_t last_pw, last_ln[2];
     if (g_sb_val[0] < 0 || g_sb_val[1] < 0) return;
     float pt[2];
     for (int side = 0; side < 2; side++) pt[side] = big < 0 ? 60.0f : big == side ? 75.0f : 52.0f;     // LV_PT_MID / BIG / SMALL
     float wa = lv_num_w(g_sb_val[0], pt[0]), we = lv_num_w(g_sb_val[1], pt[1]);
     float dx = (wa - we) * 0.5f, s = (2.0f * LV_GAP_ + wa + we + 2.0f * LV_PAD_) / LV_BD_W_;
+    float sy = big < 0 ? LV_TIED_H_ / LV_BD_H_ : 1.0f;
     uint64_t w[24]; int n = 0;
     for (int side = 0; side < 2; side++) {
         static const int K[3] = {0, 5, 7};
@@ -62187,9 +62197,16 @@ static void sb_lives_center(int big) {
         if (hw[i] != w[i]) { float x, y; if (!w_pivot_get(w[i], &x, &y)) continue; hw[i] = w[i]; hx[i] = x; hy[i] = y; last_dx = 1e9f; }
         if (dx != last_dx) { w_pivot(w[i], hx[i] + dx, hy[i]); moved++; }
     }
-    if (pw && (s != last_s || pw != last_pw)) { w_scale(pw, s, 1.0f); last_s = s; last_pw = pw; }
+    if (pw) {
+        uint64_t ln[2] = {sb_w_in("pnlLives", "pnlLivesLineUp"), sb_w_in("pnlLives", "pnlLivesLineDown")};
+        if (s != last_s || sy != last_sy || pw != last_pw || ln[0] != last_ln[0] || ln[1] != last_ln[1]) {
+            w_scale(pw, s, sy);
+            for (int k = 0; k < 2; k++) if (ln[k]) w_scale(ln[k], 1.0f, 1.0f / sy);
+            last_s = s; last_sy = sy; last_pw = pw; last_ln[0] = ln[0]; last_ln[1] = ln[1];
+        }
+    }
     if (moved || dx != last_dx) {
-        static int lg; if (LOGCAP(lg, 20)) xlog("hud lives: row centred %d : %d (widths %.0f / %.0f) -> shift %.1f, backdrop x %.2f", g_sb_val[0], g_sb_val[1], wa, we, dx, s);
+        static int lg; if (LOGCAP(lg, 20)) xlog("hud lives: row centred %d : %d (widths %.0f / %.0f) -> shift %.1f, backdrop x %.2f y %.2f", g_sb_val[0], g_sb_val[1], wa, we, dx, s, sy);
         last_dx = dx;
     }
 }

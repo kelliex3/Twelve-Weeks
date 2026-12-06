@@ -629,6 +629,7 @@ def add_hud_counters(wdir):
             am["pivotAs.x"] = 72.0
             am["pivotAs.y"] = AMOUNT_DY      # the digits' centre on the icon's centre (measured in game)
             am["pointSize"] = 54
+            am["style"] = "ingame-number-large"     # the weapon HUD ammo count's number style (matchflow_widgets.NUM_STYLE)
             n += 1
     root = next(i for i in items if i["name"] == "root")
     grp = by["partsRow"]
@@ -1003,7 +1004,7 @@ def add_buy_hint(wdir):
     new = [top, row,
            # backdrop from the screen's left edge (x -200 = page 0) to 700 px right of the content
            image("buyHintPanel", g, FIG_ICON + "buy-hint-panel.png", -BUYH_X, -34.0, BUYH_X + BUYH_W + 300.0, BUYH_H + 68.0, 0xFFFFFFFF, "Stretch"),
-           text("buyHintPrice", g, "450", 0.0, 6.0, 150.0, 80.0, 54, HUD_PARTS_GREEN),
+           dict(text("buyHintPrice", g, "450", 0.0, 6.0, 150.0, 80.0, 54, HUD_PARTS_GREEN), style="ingame-number-large"),
            image("buyHintCoin", g, FIG_ICON + "hud-parts.png", 150.0, 18.0, 56.0, 56.0, HUD_PARTS_GREEN),
            image("buyHintItemA", g, FIG_ICON + "armor-hit.png", 236.0, -4.0, 92.0, 92.0),
            image("buyHintItemW", g, FIG_ICON + "armor-hit.png", 236.0, -4.0, 150.0, 92.0),

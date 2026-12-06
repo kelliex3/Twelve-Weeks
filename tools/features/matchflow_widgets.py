@@ -564,6 +564,10 @@ def twin_score_banner(wdir):
 #   ...Big (+B)             the same strings in the bigger size: t2r-ext shows the Big pair for the team with MORE lives
 #   allyUl*/enemyUl*        small team-colour underline under each number (one per size)
 HUD_BLUE, HUD_RED = 0xFF48A8D8, 0xFFE04848          # 2013UI.png figure / lives blue (72,168,216), enemy red
+# the game's text style for HUD numbers: the MP weapon HUD ammo count (hud-health-ammo/health-code-ref clipAmmo) is faceId Default +
+# style ingame-number-large; winmm's score banner texts had no style (the numbers looked different from the game's own). The same
+# style shows at several point sizes in the stock pak (ingame-number-bold 41 / 33), so our sizes stay.
+NUM_STYLE = "ingame-number-large"
 # timer: 2013 cap height 26 px of 1079 x K 0.69 = 12 units; the radar's top is at y 32 units, so the text is centred ON the disc's rim
 # (3.1 % of the height from the top edge, bottom at the disc's rim at its own width) instead of pressed against the screen edge
 # The top-left block moves down 10 % of the screen (216 px) and the timer ends 5 % (108 px) further above the radar -> net +108 px
@@ -585,13 +589,15 @@ LV_UL_DY = {"Big": 52.0, "Small": 24.0}           # underline centre below the n
 
 
 def lives_center(ally, enemy):
-    """-> (dx, backdrop x scale): what t2r-ext (sb_lives_center) does to centre the lives row in pnlLives: every piece of the row moves
-    by dx and the backdrop is scaled in x to the row + hud_backdrop.PAD_X each side. Digit ~0.6 x pt, 0.1 x pt off the aligned edge."""
+    """-> (dx, backdrop x scale, backdrop y scale): what t2r-ext (sb_lives_center) does to centre the lives row in pnlLives: every piece
+    of the row moves by dx and the backdrop is scaled in x to the row + hud_backdrop.PAD_X each side. Digit ~0.6 x pt, 0.1 x pt off the
+    aligned edge. A tie (no big digits, no underline) shrinks the box in y about its centre to the tied ink (56) + PAD_Y each side."""
     big = 0 if ally > enemy else 1 if enemy > ally else -1
     pt = [LV_PT_MID if big < 0 else LV_PT_BIG if big == k else LV_PT_SMALL for k in (0, 1)]
     w = [(0.6 * len(str(v)) + 0.1) * p for v, p in zip((ally, enemy), pt)]
     import hud_backdrop
-    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * hud_backdrop.PAD_X) / (238.0 + 2 * hud_backdrop.PAD_X)
+    sy = (56.0 + 2 * hud_backdrop.PAD_Y) / 124.0 if big < 0 else 1.0
+    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * hud_backdrop.PAD_X) / (238.0 + 2 * hud_backdrop.PAD_X), sy
 
 
 def banner_panel_rects():
@@ -622,6 +628,7 @@ def remake_score_banner(wdir):
                   "pivotAs.x": cx, "pivotAs.y": cy, "rectSizeDelta.width": wd, "rectSizeDelta.height": ht})
         if pt is not None:
             i["pointSize"] = pt
+            i["style"] = NUM_STYLE                       # every sized text here is a number (timer, lives, colon)
         if argb is not None:
             i["tint.start"] = i["tint.end"] = argb
         if align is not None:
