@@ -46894,6 +46894,7 @@ static void tag_mate_hp(uint32_t slot, uint8_t *peer, uint64_t h, float x, float
 // (los_kick). Teammates stay always on, as in 2013.
 static int fig_slot_dead(uint32_t sl, uint32_t me);
 static void feature_nametags_draw(void);
+static volatile int32_t g_hud_style;        // (defined with the HUD STYLE option: 1 = MODERN, teammate tags white)
 static int hc_glow_of(uint32_t slot, float *pulse, int *help);   // helpcall.c: a pinged / calling downed teammate glows (name + body)
 static void hc_tag_line(float cx, float top, float size, uint32_t color, float dist, int help);   // helpcall.c: '+ 23 m' over that name
 static int rkb_role_of(const char *name);    // rankbadge.c: the role of a shown name (rank table, tools/roles.py; 4 = lead dev)
@@ -46958,7 +46959,7 @@ static void feature_nametags_draw(void) {
             if (pl) { float dx = l[0] - pl[0], dy = l[1] - pl[1], dz = l[2] - pl[2]; dist = __builtin_sqrtf(dx * dx + dy * dy + dz * dz); }
             // always shown (2013); dims from 25 m to 60 m
             uint32_t a = dist < 25.0f ? 255u : dist > 60.0f ? 140u : (uint32_t)(255.0f - 115.0f * (dist - 25.0f) / 35.0f);
-            color = (a << 24) | 0x00ffb460u;                 // teammate: light blue (ABGR)
+            color = (a << 24) | (g_hud_style ? 0x00e6e6e6u : 0x00ffb460u);   // teammate: light blue (ABGR); HUD STYLE MODERN: t2-white (enemies stay red)
         }
         // a pinged downed teammate's
         // name turns amber with a heartbeat glow (rim below) and a small '+ 23 m' above it; the body outline pulses with it (highlight_hook).
