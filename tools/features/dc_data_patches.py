@@ -438,7 +438,9 @@ def patch_text_ciphers(path, add=(("TO1_BOW_ARC", "BOW AIM ARC"), ("TO1_CHANGE_N
                                      ("TO1_VOICE_CHAT", "VOICE CHAT"), ("TO1_VOICE_MIC", "MICROPHONE"), ("TO1_HDR_INTERFACE", "INTERFACE"), ("TO1_HDR_VOICE", "VOICE CHAT"), ("TO1_HDR_CONTROLS", "CONTROLS"), ("TO1_HDR_MATCHMAKING", "MATCHMAKING"), ("TO1_HDR_ACCOUNT", "ACCOUNT"), ("TO1_MIC_VOL", "MICROPHONE VOLUME"), ("TO1_VOICE_VOL", "VOICE CHAT VOLUME"), ("TO1_VOICE_OFF", "DISABLE VOICE CHAT"), ("TO1_VOICE_MODE", "VOICE CHAT MODE"), ("TO1_VOICE_PTT", "PUSH TO TALK"),
                                      ("TO1_VOICE_OPEN", "OPEN MIC"), ("TO1_VOICE_KEY", "PUSH TO TALK KEY"), ("TO1_VOICE_KEY_V", "V"), ("TO1_VOICE_KEY_B", "B"),
                                      ("TO1_VOICE_KEY_T", "T"), ("TO1_VOICE_KEY_CAPS", "CAPS LOCK"), ("TO1_VOICE_KEY_M4", "MOUSE 4"), ("TO1_VOICE_KEY_M5", "MOUSE 5"),
-                                     ("TO1_MARK_KEY", "MARK KEY"), ("TO1_SWAP_KEY", "SHOULDER SWAP KEY"))):
+                                     ("TO1_MARK_KEY", "MARK KEY"), ("TO1_SWAP_KEY", "SHOULDER SWAP KEY"),
+                                     # HUD STYLE row (t2r-ext g_hud_style): label + its two values (t2r-ext bds_item_sid)
+                                     ("TO1_HUD_STYLE", "HUD STYLE"), ("TO1_HUD_CLASSIC", "CLASSIC"), ("TO1_HUD_MODERN", "MODERN"))):
     """text2/<lang>.common: new text ciphers (label ids used by widgets), added like the stock
     TO1_RETICLE / TO1_MENU_FPS_CAP: table = u32 count, count x (u64 sid, u64 blob offset) sorted by sid, then the string blob.
     OPTIONS > MULTIPLAYER rows BOW AIM ARC and CHANGE NAME (names_widgets.add_options_hint). Idempotent."""

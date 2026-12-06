@@ -100,6 +100,10 @@ MOCK_ROWS = (("selectorInputPref", "TO1_INPUT_PREF", "to1-input-pref"),)
 # settings field 23, sent to the daemon in the 0xC4 report (dedicated.c)
 REGION_ROWS = (("selectorRegionPref", "TO1_REGION_PREF", "to1-region-pref"),)
 REGION_NAMES = tuple(r[0] for r in REGION_ROWS)
+# HUD STYLE (CLASSIC / MODERN) under INTERFACE, after BOW AIM ARC: a plain selector, t2r-ext settings field 25 (g_hud_style). CLASSIC = the
+# 2013 HUD colours, MODERN (default) = the game's own white HUD look (figures, lives, PARTS / SUPPLIES, kill feed names, Interrogation bars)
+HUD_ROWS = (("selectorHudStyle", "TO1_HUD_STYLE", "to1-hud-style"),)
+HUD_NAMES = tuple(r[0] for r in HUD_ROWS)
 MOCK_NAMES = tuple(r[0] for r in MOCK_ROWS)
 # PART I MAPS (DEFAULT / ALWAYS): a WORKING row after the mockups, same widget (selector-default-show-disabled): enabled it is a plain selector,
 # t2r-ext greys it out (state 2) and holds it at DEFAULT while this client has no Part I maps installed. ALWAYS = the Part I maps are always in
@@ -203,6 +207,7 @@ def add_options_hint(wdir, main):
     added the same way, right after the last selector, so they sit in the same list (arrow keys / d-pad, Enter / A, left /
     right on the selector, mouse hover + click: all native):
       - selectorBowAimArc: a selector copy, label TO1_BOW_ARC, dataSource "to1-bow-arc" (t2r-ext install_bow_options)
+      - selectorHudStyle: HUD STYLE (CLASSIC / MODERN), dataSource "to1-hud-style" (HUD_ROWS)
       - selectorDisableMpUi: a selector copy, label TO1_MP_UI_OFF, dataSource "to1-mp-ui-off" (t2r-ext: hides every MP HUD element)
       - under it three selector-dependent rows DISABLE RADAR / DISABLE LIVES COUNTER / DISABLE SUPPLIES / PARTS (UI_SUBROWS): the parent
         sets all three, each hides only its element
@@ -221,11 +226,11 @@ def add_options_hint(wdir, main):
     w = json.load(open(path, encoding="utf-8"))
     items = w["items"]
     names = {i["name"] for i in items}
-    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and BLOCK_ROW in names and names.issuperset(UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
+    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and BLOCK_ROW in names and names.issuperset(UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + HUD_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
             and not names.intersection(OLD_ROWS)):
         return 0
     cell_parts = tuple(c + s for c in KEY_CELLS for s in ("", "Bg", "Hv", "O", "OT", "OB", "OL", "OR", "Tx") + CELL_PARTS)
-    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW, BLOCK_ROW) + UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
+    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW, BLOCK_ROW) + UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + HUD_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
     last = next(k for k, i in enumerate(items) if i["name"] == "selectorRadarMode")
     sel = items[last]
     bow = copy.deepcopy(sel)
@@ -242,6 +247,12 @@ def add_options_hint(wdir, main):
     blk = copy.deepcopy(btn)
     blk.update(guid=t2guid.guid(), name=BLOCK_ROW, cipherId="TO1_BLOCKED_PLAYERS")
     blk["tags"] = {"action": "push-fullscreen to1/friends13", "allowTtsOnInvisibleHack": "true"}
+    hud = []
+    for nm, ci, ds in HUD_ROWS:
+        r = copy.deepcopy(sel)
+        r.update(guid=t2guid.guid(), name=nm, cipherId=ci)
+        r["tags"] = {"dataSource": ds}
+        hud.append(r)
     subs = []
     for nm, ci, ds in UI_SUBROWS:
         r = copy.deepcopy(sel)
@@ -297,7 +308,7 @@ def add_options_hint(wdir, main):
     first = next(k for k, i in enumerate(items) if i["name"] == "selectorReticleMode")      # the page's first stock row
     items.insert(first, header(0))
     last += 1
-    items[last + 1:last + 1] = ([bow, ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
+    items[last + 1:last + 1] = ([bow] + hud + [ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
                                 + [header(4), btn, blk])
     fit_list(items)
     anim = next((i for i in items if i["name"] == "anim-group"), None)

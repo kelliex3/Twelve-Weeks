@@ -527,12 +527,15 @@ def add_pause_widgets(wdir):
 def add_team_figs(wdir):
     """to1/currency-hud: group "teamFigs" with 8 rows figU0-3 (our team, blue, k=0 nearest the centre,
     growing left) / figE0-3 (enemy, red, growing right); each row has leaves <row>A alive (also downed)
-    and <row>X dead (the dimmed figure with an x). t2r-ext (feature_team_figures) toggles the visibility."""
+    and <row>X dead (the dimmed figure with an x), and their HUD STYLE = MODERN twins <row>AM / <row>XM (white ours /
+    grey enemy, make_icons fig-w-* / fig-x-w-*). t2r-ext (feature_team_figures) toggles the visibility."""
     path = os.path.join(wdir, "to1", "currency-hud.widget.json")
     w = json.load(open(path, encoding="utf-8"))
     items = w["items"]
-    if any(i["name"] == "teamFigs" for i in items):
+    if any(i["name"] == "figU0AM" for i in items):
         return 0
+    if any(i["name"] == "teamFigs" for i in items):        # built before the MODERN leaves: rebuilt
+        items[:] = [i for i in items if not (i["name"] == "teamFigs" or i["name"].startswith(("figU", "figE", "figSep")))]
     root = next(i for i in items if i["name"] == "root")
     grp = next(i for i in items if i["name"] == "partsRow")
     img = next(i for i in items if i["name"] == "partsRowIcon")
@@ -554,7 +557,8 @@ def add_team_figs(wdir):
                 x = FIG_CX + TF_GAP / 2 + k * TF_PITCH
             row = group(f"fig{tag}{k}", top["guid"], x * U, FIG_TOP * U, TF_W * U, TF_H * U)
             new.append(row)
-            for suf, icon, vis in (("A", f"fig-{side}", 1), ("X", f"fig-x-{side}", 0)):
+            # (MODERN is the default HUD STYLE: its alive leaf shows until t2r-ext sets the row)
+            for suf, icon, vis in (("A", f"fig-{side}", 0), ("X", f"fig-x-{side}", 0), ("AM", f"fig-w-{side}", 1), ("XM", f"fig-x-w-{side}", 0)):
                 c = copy.deepcopy(img)
                 c.update(guid=t2guid.guid(), name=f"fig{tag}{k}{suf}", parent=row["guid"], visible=vis,
                          path=FIG_ICON + icon + ".png", depth=0.0)
