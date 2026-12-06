@@ -85,7 +85,7 @@ def main():
     json.dump(st, open(SETTINGS, "w", encoding="utf-8"), indent=2)
     env = dict(os.environ)
     for k in list(env):
-        if k.upper().startswith(("T2R_", "PYTHON")) and k.upper() not in ("T2R_EDITOR_QUIET", "T2R_EDITOR_OPENMAP", "T2R_EDITOR_SELFTEST", "T2R_PREFABEDIT_OBJ", "T2R_PREFABEDIT_OUT", "T2R_PREFABEDIT_EXTRACT"):
+        if k.upper().startswith(("T2R_", "PYTHON")) and k.upper() not in ("T2R_EDITOR_QUIET", "T2R_EDITOR_OPENMAP", "T2R_EDITOR_SELFTEST", "T2R_PREFABEDIT_OBJ", "T2R_PREFABEDIT_OUT", "T2R_PREFABEDIT_EXTRACT", "T2R_EDITOR_PICKAT", "T2R_EDITOR_PROJECTDIR"):
             del env[k]
     env.pop("T2_GAME", None)
     env["T2R_TLOU2_DIR"] = env["T2_GAME"] = game

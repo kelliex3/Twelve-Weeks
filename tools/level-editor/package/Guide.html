@@ -129,7 +129,7 @@ a{color:var(--white)}
 <tr><td>Put it exactly where I click</td><td>Select it, then <kbd>Alt</kbd> + click a spot. <kbd>Shift</kbd> <kbd>Alt</kbd> + click also turns it to face you.</td></tr>
 <tr><td>Bring it to where I look</td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>F</kbd></td></tr>
 <tr><td>Copy / paste / duplicate</td><td><kbd>Ctrl</kbd> <kbd>C</kbd> / <kbd>Ctrl</kbd> <kbd>V</kbd> / <kbd>Ctrl</kbd> <kbd>D</kbd></td></tr>
-<tr><td>Delete (your markers and props)</td><td><kbd>Delete</kbd>. For parts of the map itself, see part 7.</td></tr>
+<tr><td>Delete</td><td><kbd>Delete</kbd>. Works on your markers and props, and on whole objects of the map (part 7).</td></tr>
 <tr><td>Type exact numbers</td><td>Inspector, Transform. Drag a row's name left or right to change it smoothly.</td></tr>
 <tr><td>Grid snap on / off</td><td><kbd>\</kbd>. Bigger / smaller step: <kbd>Ctrl</kbd> <kbd>]</kbd> / <kbd>Ctrl</kbd> <kbd>[</kbd>.</td></tr>
 <tr><td>Undo / redo</td><td><kbd>Ctrl</kbd> <kbd>Z</kbd> / <kbd>Ctrl</kbd> <kbd>Y</kbd>. <kbd>Ctrl</kbd> <kbd>U</kbd> shows every step: click one to go back to it.</td></tr>
@@ -167,7 +167,18 @@ a{color:var(--white)}
 <li><b>Line things up:</b> <b>Layout &gt; Align</b> (X, Y or Z to the last selected thing).</li>
 <li><b>Group things:</b> select them, <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>G</kbd> makes a parent. Or drag rows onto each other in the Hierarchy.</li>
 <li><b>Save a group to place it again:</b> drag the rows from the Hierarchy into the Project. Place it later like any prop.</li>
+<li><b>Children move with their parent.</b> A child's position is measured from its parent. Move the parent and the children come along. Drag a child out of its parent and it stays where it is.</li>
 </ul>
+<h3>Paint grass and bushes</h3>
+<p>The <b>Grass painter</b> paints this map's own grass, bushes and small junk onto the ground. Each map has its own kinds (tan grass on one map, green on another).</p>
+<ol>
+<li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd> (or the Grass painter button on the tools strip). A panel opens.</li>
+<li>Under <b>Kinds</b>, click the grass you want. <kbd>Ctrl</kbd> + click picks several: each clump takes one at random. The list starts on the grass the map uses most.</li>
+<li>Want something that is not in the list? Click <b>Pick next click</b>, then click a small object in the Scene (a bush, a can).</li>
+<li>Drag over the ground to paint. <kbd>Ctrl</kbd> + drag erases. <kbd>[</kbd> and <kbd>]</kbd> make the brush smaller or bigger.</li>
+<li><b>Brush</b> sets how many clumps per square metre and how big they are. Each stroke is one <kbd>Ctrl</kbd> <kbd>Z</kbd>. <kbd>Esc</kbd> leaves.</li>
+</ol>
+<p class="note">Painted grass has no collision: players walk through it, like the map's own grass.</p>
 
 <!-- ================================================================ -->
 <h2 id="movebaked">6. Move a house, car or wall of the map <a class="top" href="#">top</a></h2>
@@ -182,7 +193,15 @@ a{color:var(--white)}
 
 <!-- ================================================================ -->
 <h2 id="remove">7. Remove something from the map <a class="top" href="#">top</a></h2>
-<p>Parts of the map are not deleted with <kbd>Delete</kbd> like your markers. You do not need to "unbake" anything. Use <b>Geometry edit</b>:</p>
+<p>You do not need to "unbake" anything.</p>
+<h3>A whole object (a tree, a fence, a car)</h3>
+<ol>
+<li>Click it in the Scene. It gets a yellow box.</li>
+<li>Press <kbd>Delete</kbd> (or <b>Delete</b> in the Inspector). It goes, with its collision.</li>
+<li><kbd>Ctrl</kbd> <kbd>Z</kbd> brings it back.</li>
+</ol>
+<p>Some things are part of one big mesh of the whole level (ground, some walls). The editor tells you when <kbd>Delete</kbd> cannot take them alone. For those, and to remove only a piece, use <b>Geometry edit</b>:</p>
+<h3>A piece of something</h3>
 <ol>
 <li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd> (or the Geometry edit button on the tools strip). A panel opens top right. Leave <b>Collision follows mesh</b> on: then the collision goes too.</li>
 <li>Click the thing you want gone. The triangle under the mouse turns orange.</li>
@@ -414,6 +433,7 @@ a{color:var(--white)}
 <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td><td>Collision edit</td></tr>
 <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></td><td>Climb edges</td></tr>
 <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd></td><td>Map check</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd></td><td>Grass painter</td></tr>
 <tr><td><kbd>M</kbd></td><td>Measure</td></tr>
 <tr><td><kbd>Ctrl</kbd> <kbd>K</kbd> / <kbd>Space</kbd></td><td>Search / run a command</td></tr>
 <tr><td><kbd>H</kbd> / <kbd>Shift</kbd> <kbd>H</kbd> / <kbd>L</kbd> / <kbd>Ctrl</kbd> <kbd>H</kbd></td><td>Hide / isolate / lock / hidden list</td></tr>
