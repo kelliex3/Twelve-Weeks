@@ -4,13 +4,19 @@ The game's MP weapon HUD (hud-health-ammo/health-code-ref bgRect) and its reusab
 -circle) put no soft shadow behind their elements. Each one sits on the same small stack:
 
   blur-background.png   Stretch, white, alpha 255: the engine blurs the scene under this rectangle
-  dark layer            square-32px (an Ellipse for a disc), tint t2-health-ammo-bg, with the engine's auto brightness
-                        (brightnessSettingsId health-ammo): it darkens more over a bright scene and hardly at all over a dark one,
-                        so white numbers stay readable on a bright sky (measured on the weapon HUD: a grey 153 sky reads 123
-                        through it, about 20 % darker). Each backdrop measures and adjusts on its own channel,
-                        "instance.t2r-<name>-<parent guid 8>-brightness" (the game's notification card uses "instance.hud-notification-brightness"
-                        the same way). One shared id ("self" on every backdrop) left the figures box reading the radar's dark
-                        ground: it hardly darkened over a bright sky.
+  brightness measurer   an empty Group over the box with brightnessMeasureId + brightnessAdjustId on one channel and settings
+                        health-ammo (the weapon HUD's "autoBrightness" group, the rogue HUD's "ab" group): the engine reads the scene
+                        under this rectangle. The measurer draws nothing, so the box never measures its own dark layer.
+  dark layer            a composited Group with tint t2-health-ammo-bg and brightnessAdjustId on that channel (settings health-ammo),
+                        holding a BLACK square-32px (a black Ellipse for a disc) (the weapon HUD's "darkBg"). The named colour only
+                        gives the group's strength: its children are black, so the box can only darken. The engine's auto brightness
+                        darkens it more over a bright scene and hardly at all over a dark one, so white numbers stay readable on a
+                        bright sky (measured on the weapon HUD: a grey 153 sky reads 123 through it, about 20 % darker). Each backdrop
+                        has its own channel, "instance.t2r-<name>-<parent guid 8>-brightness" (the game's notification card uses
+                        "instance.hud-notification-brightness" the same way).
+                        Two older layouts failed in game: one shared id ("self") on every backdrop left the figures box reading the
+                        radar's dark ground, and the named colour put straight on a WHITE square (measure + adjust on that square)
+                        drew the boxes LIGHT grey over a bright sky (the colour's own RGB is not dark; only its strength is meant).
   two hairlines         white, alpha 33, 2 units high: along the top and the bottom edge (rectangles only)
 
 A round element (the health ring) uses the blur with a filled Ellipse as its mask, so the blur and the dark layer are a disc.
@@ -25,11 +31,9 @@ BLUR = "general-textures/blur-background.png"
 SQUARE = "general-textures/square-32px.png"
 DARK_A = 11                         # the round mask's alpha (the mask itself is not drawn)
 DARK_TINT = "t2-health-ammo-bg"      # the game's named colour for the weapon HUD / rogue HUD dark layer
-def auto_bright(name, parent):
-    """the dark layer's brightness keys: its own measure / adjust channel per backdrop (name + parent, as the INTERROGATIONS pieces all
-    use "shade"), the weapon HUD's settings (health-ammo)"""
-    ch = "instance.t2r-%s-%s-brightness" % (name, str(parent)[:8])
-    return {"brightnessAdjustId": ch, "brightnessMeasureId": ch, "brightnessSettingsId": "health-ammo"}
+def channel(name, parent):
+    """the backdrop's own measure / adjust channel (name + parent, as the INTERROGATIONS pieces all use "shade")"""
+    return "instance.t2r-%s-%s-brightness" % (name, str(parent)[:8])
 LINE_A = 20                         # hairline alpha: the weapon HUD uses 25-33, ours are dimmer (user: ours stood out, and the left side
                                     # stacks several boxes where the game has one)
 LINE_H = 2.0
@@ -71,14 +75,24 @@ def padded(w, h):
     return w + 2 * PAD_X, h + 2 * PAD_Y
 
 
+def _measure_dark(name, parent, gid, fill_tpl, dark_depth=0.5, **fill_kv):
+    """[measurer, dark group, black fill]: the weapon HUD's autoBrightness + darkBg pair on this backdrop's own channel"""
+    ch = channel(name, parent)
+    meas = _item(_GROUP, name + "Bright", gid, locked=1, focusable=1, depth=0.25, brightnessAdjustId=ch, brightnessMeasureId=ch,
+                 brightnessSettingsId="health-ammo", **_FILL)
+    dark = _item(_GROUP, name + "Dark", gid, locked=1, focusable=1, depth=dark_depth, composited=1, brightnessAdjustId=ch,
+                 brightnessSettingsId="health-ammo", **dict(_FILL, **{"tint.start": DARK_TINT, "tint.end": DARK_TINT}))
+    fill = _item(fill_tpl, name + "DarkFill", dark["guid"], locked=1, **dict(_FILL, **fill_kv, **{"tint.start": BLACK, "tint.end": BLACK}))
+    return [meas, dark, fill]
+
+
 def rect(name, parent, cx, cy, w, h, lines=True, box=None, depth=0.0):
     """[group, blur, dark, (lineUp, lineDown)]: the game's rectangle backdrop centred on (cx, cy), w x h. box = the group's own
     placement keys instead of a centred box in top-left space (for a parent that anchors differently)."""
     g = _item(_GROUP, name, parent, depth=depth, **(box or _at(cx, cy, w, h)))
     out = [g,
            _item(_IMAGE, name + "Blur", g["guid"], path=BLUR, locked=1, **_FILL),
-           _item(_IMAGE, name + "Dark", g["guid"], path=SQUARE, locked=1, depth=0.5, **dict(_FILL, **auto_bright(name, parent),
-                                                                                         **{"tint.start": DARK_TINT, "tint.end": DARK_TINT}))]
+           ] + _measure_dark(name, parent, g["guid"], _IMAGE, path=SQUARE, scaleMode="Stretch")
     if lines:
         for k, (nm, ay) in enumerate((("LineUp", 0.0), ("LineDown", 1.0))):
             out.append(_item(_IMAGE, name + nm, g["guid"], path=SQUARE, scaleMode="Stretch", depth=1.0 + 2 * k,
@@ -96,8 +110,7 @@ def disc(name, parent, cx, cy, d, box=None, depth=0.0):
             _item(_ELLIPSE, name + "Mask", g["guid"], locked=1, focusable=1, depth=1.0, isMaskOrClip=1, drawWhenMask=0,
                   **dict(_at(0, 0, d, d), **{"anchorMinN.x": 0.5, "anchorMinN.y": 0.5, "anchorMaxN.x": 0.5, "anchorMaxN.y": 0.5,
                                              "color.a": DARK_A, "tint.start": BLACK, "tint.end": BLACK})),
-            _item(_ELLIPSE, name + "Dark", g["guid"], locked=1, depth=2.0, **dict(_FILL, **auto_bright(name, parent),
-                                                                                   **{"tint.start": DARK_TINT, "tint.end": DARK_TINT}))]
+            ] + _measure_dark(name, parent, g["guid"], _ELLIPSE, dark_depth=2.0)
 
 
 def is_backdrop(i):
