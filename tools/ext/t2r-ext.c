@@ -11190,6 +11190,9 @@ static int psync_hit_tick_ok(uint64_t i0, uint64_t i1);   // paired.c (build bre
 //   f1 armour -> mpArmorShot shape, sfx-mp-hitmarker-armor
 //   f2 KILL  -> pure red (1, 0, 0) + sfx-mp-hitmarker-kill
 //   f3 DOWN  -> light red (1, .2, .2) + sfx-mp-hitmarker-kill
+// The sfx-mp-hitmarker-* events are in NO sound bank of the PC build (every soundbank4 bank of common / sp-common / core searched), so
+// the MP script's sounds play nothing. The down / kill tick plays TLOU2's own kill cue instead: sfx-ui-acc-hitmarker-kill-sweetener
+// (gbl-accessibility, common.psarc: the bank the armour hit's sfx-ui-acc-hitmarker-armor already plays from in MP).
 //   f4 stun, f5 the victim is a character (bodyshot); the shape follows head / armour / body, the colour kill / down / white.
 // The engine's damage path (exe 0x1411a0280) sets f2 / f3 from the victim's local health: f3 = this hit takes a standing target's health
 // to 0, f2 = the target already sits at 0 and the hit empties its downed pool (or it is dead after the apply). Our puppets do not carry
@@ -11206,6 +11209,7 @@ static void hm_note(uint32_t slot, int kind) {
     g_hm_frame[slot] = g_frame;
     if (kind > g_hm_kind[slot]) g_hm_kind[slot] = (uint8_t)kind;
 }
+static uint64_t esfx_play(const char *ev, uint64_t ent, const char *joint);   // engine sound event on a body (defined with the armour hit feedback)
 static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
     static int off = -1, nl;
     typedef void *(*fn_proc)(uint64_t);
@@ -11222,7 +11226,10 @@ static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
     int k = g_hm_kind[slot];
     g_hm_kind[slot] = 0;                              // one tick per noted hit
     if (k == 2) { *f2 = 1; *f3 = 0; } else if (!*f2) *f3 = 1;
-    if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick", slot, k == 2 ? "KILL (red)" : "DOWN (light red)");
+    static uint64_t last_snd;
+    uint64_t now = GetTickCount64(), snd = 0;
+    if (now - last_snd >= 250) { last_snd = now; snd = esfx_play("sfx-ui-acc-hitmarker-kill-sweetener", SID_PLAYER, "headb"); }
+    if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick, kill cue %s", slot, k == 2 ? "KILL (red)" : "DOWN (light red)", snd ? "played" : "not played");
 }
 static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uint8_t f2, uint8_t f3, uint8_t f4, uint8_t f5,
                           uint64_t pos, int32_t dmg, uint64_t i0, uint64_t i1) {
