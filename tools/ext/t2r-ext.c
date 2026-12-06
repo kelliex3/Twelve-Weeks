@@ -19158,7 +19158,8 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
             // puts a standing player back down and a late 'up' never ends the new down. Same epoch = the resend of the current state.
             if (len >= 6) {
                 uint32_t sl = (uint8_t)slot; uint8_t ep = buf[5]; uint64_t tn = GetTickCount64();
-                if (g_dn_ep_ms[sl] && tn - g_dn_ep_ms[sl] < 10000 && (int8_t)(ep - g_dn_ep_in[sl]) < 0) {
+                // (a replay: the hub's events come in order; scrubbing back re-sends an older down on purpose)
+                if (!rpl_live() && g_dn_ep_ms[sl] && tn - g_dn_ep_ms[sl] < 10000 && (int8_t)(ep - g_dn_ep_in[sl]) < 0) {
                     xlog("downed: slot %u state %u (epoch %u) is older than the newest seen (%u) - ignored (reordered / late)", sl, buf[0], ep, g_dn_ep_in[sl]);
                     return 0;
                 }
@@ -68212,14 +68213,15 @@ static void feature_freecam(void) {
         if ((pe & 0x0008) && !rpl_live()) smooth = smooth < 3 ? smooth + 1 : 3;
         if (smooth != sm0) xlog("freecam: smoothing %s", (const char *[]){"off", "light", "medium", "heavy"}[smooth]);
         float sp0 = speed;
-        if (fc_edge(VK_OEM_PLUS) || fc_edge(VK_ADD) || (pe & 0x0200)) speed *= 1.5f;
-        if (fc_edge(VK_OEM_MINUS) || fc_edge(VK_SUBTRACT) || (pe & 0x0100)) speed /= 1.5f;
+        if (fc_edge(VK_OEM_PLUS) || fc_edge(VK_ADD) || ((pe & 0x0200) && !rpl_live())) speed *= 1.5f;      // (a replay: LB / RB hold to scrub)
+        if (fc_edge(VK_OEM_MINUS) || fc_edge(VK_SUBTRACT) || ((pe & 0x0100) && !rpl_live())) speed /= 1.5f;
         if (speed < 0.1f) speed = 0.1f; if (speed > 20.0f) speed = 20.0f;
         if (speed != sp0) xlog("freecam: speed x%.2f (%.1f m/s)", speed, 4.0f * speed);
     }
     static const float TAU_MOVE[4] = {0.0f, 0.12f, 0.28f, 0.55f}, TAU_LOOK[4] = {0.0f, 0.06f, 0.14f, 0.30f}, TAU_FOV[4] = {0.0f, 0.10f, 0.22f, 0.40f};
     float kspd = (fc_key(VK_SHIFT) ? 4.0f : fc_key(VK_CONTROL) ? 0.15f : 1.0f) * speed;
-    tyaw += ((fc_key(VK_LEFT) ? 1.0f : 0) - (fc_key(VK_RIGHT) ? 1.0f : 0)) * 40.0f * kspd * dt;   // (A/D were reversed: yaw grows to the LEFT)
+    if (!rpl_live())                                  // (a replay: Left / Right hold to scrub through time)
+        tyaw += ((fc_key(VK_LEFT) ? 1.0f : 0) - (fc_key(VK_RIGHT) ? 1.0f : 0)) * 40.0f * kspd * dt;   // (A/D were reversed: yaw grows to the LEFT)
     tpitch += ((fc_key(VK_DOWN) ? 1.0f : 0) - (fc_key(VK_UP) ? 1.0f : 0)) * 40.0f * kspd * dt;
     if (tpitch > 89) tpitch = 89; if (tpitch < -89) tpitch = -89;
     if (fc_key('Z')) tfov *= powf(0.45f, dt);

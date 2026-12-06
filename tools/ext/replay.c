@@ -32,6 +32,8 @@ static float g_rpl_dist = 3.2f;               // third person orbit distance
 static struct {
     double t, dur, speed;
     int paused, slot, map, have;
+    int can_scrub, fm;                       // the hub has frame mode ("scrub=" not "x"); it is in it now (scrub= a number)
+    double scrub;                            // frame mode: the hub's cursor rate (0 = holding a frame, < 0 backwards)
     int n, slots[8], teams[8];
     char names[8][24], mode[24];
     uint64_t at;                             // GetTickCount64 of the last status
@@ -72,12 +74,48 @@ static int rpl_net(void) {
     return 1;
 }
 
+static int g_rpl_cmd_quiet;                  // rpl_send: no log line (a held scrub's keep-alive repeats)
 static void rpl_send(const char *cmd) {
     if (!rpl_net()) return;
     rpl_sin a = {2, (uint16_t)((g_rpl_port >> 8) | (g_rpl_port << 8)), (uint32_t)g_rpln.inet_addr(g_rpl_host), {0}};
     g_rpln.sendto(g_rpln.s, cmd, (int)strlen(cmd), 0, &a, sizeof a);
-    if (strcmp(cmd, "status")) xlog("replay: command '%s'", cmd);
-    if (!strncmp(cmd, "seek", 4) || !strncmp(cmd, "skip", 4)) rpl_reset_puppets(cmd);
+    if (strcmp(cmd, "status") && !g_rpl_cmd_quiet) xlog("replay: command '%s'", cmd);
+    // (frame mode: a seek only moves the hub's cursor, and the hub sends the life changes it crosses itself - nothing to start over)
+    if ((!strncmp(cmd, "seek", 4) || !strncmp(cmd, "skip", 4)) && !g_rpl_st.fm) rpl_reset_puppets(cmd);
+}
+
+// Hold to scrub: Left / pad LB / the -5 button held = time runs backwards through the recorded frames, Right / pad RB / the +5 button
+// held = forwards (the hub's frame mode: every player's recorded State at the cursor, poses exact). The rate grows the longer it is
+// held (backwards 1x, 2x, 4x; forwards 2x, 4x, 8x), Shift = 4 times that. Let go = back to what it did before (playing, or holding).
+static double g_rpl_scrub;                   // the rate held now (0 = none): the HUD shows it at once
+static int g_rh_hold_dir;                    // replay_hud.c: a -5 / +5 button held past a click (-1 / +1)
+static void rpl_scrub_tick(uint64_t now) {
+    static int dir0;
+    static uint64_t since, sent_at;
+    static double sent;
+    if (!g_rpl_st.can_scrub) { g_rpl_scrub = 0; return; }
+    WORD pb = 0; BYTE lt = 0, rt = 0; SHORT lx = 0, ly = 0;
+    pad_state(&pb, &lt, &rt, &lx, &ly);
+    int l = fc_key(VK_LEFT) || (pb & 0x0100) || g_rh_hold_dir < 0, r = fc_key(VK_RIGHT) || (pb & 0x0200) || g_rh_hold_dir > 0;
+    int dir = l && !r ? -1 : r && !l ? 1 : 0;
+    if (dir != dir0) {
+        if (dir0) { rpl_send("scrub end"); g_rpl_cmd_quiet = 1; rpl_send("scrub end"); g_rpl_cmd_quiet = 0; }   // (twice: a lost UDP end would run on)
+        dir0 = dir; since = now; sent = 0; g_rpl_scrub = 0;
+    }
+    if (!dir) return;
+    double held = (double)(now - since) / 1000.0;
+    double m = dir < 0 ? (held < 1.0 ? 1.0 : held < 2.5 ? 2.0 : 4.0) : (held < 1.0 ? 2.0 : held < 2.5 ? 4.0 : 8.0);
+    if (fc_key(VK_SHIFT)) m *= 4.0;
+    double rate = dir * m;
+    g_rpl_scrub = rate;
+    if (rate != sent || now - sent_at > 400) {
+        char cmd[32];
+        snprintf(cmd, sizeof cmd, "scrub %g", rate);
+        g_rpl_cmd_quiet = rate == sent;
+        rpl_send(cmd);
+        g_rpl_cmd_quiet = 0;
+        sent = rate; sent_at = now;
+    }
 }
 
 // a seek: the recorded players' downed state starts over (the hub re-sends the target time's downs / deaths after its respawn grants).
@@ -105,6 +143,12 @@ static void rpl_parse(const char *b) {
     if ((p = strstr(b, " paused="))) pa = atoi(p + 8);
     if ((p = strstr(b, " slot="))) sl = atoi(p + 6);
     if ((p = strstr(b, " map="))) mp = atoi(p + 5);
+    g_rpl_st.can_scrub = 0; g_rpl_st.fm = 0; g_rpl_st.scrub = 0;
+    if ((p = strstr(b, " scrub="))) {                     // "-" can scrub, "x" cannot (an old recording), a number = in frame mode at that rate
+        p += 7;
+        g_rpl_st.can_scrub = *p != 'x';
+        if (*p != '-' && *p != 'x') { g_rpl_st.fm = 1; g_rpl_st.scrub = atof(p); }
+    }
     if ((p = strstr(b, " seek="))) {
         int sk = atoi(p + 6);
         if (g_rpl_seeks >= 0 && sk != g_rpl_seeks) rpl_reset_puppets("hub seek");
@@ -284,6 +328,7 @@ static void feature_replay(void) {
             xlog("replay: following slot %d '%s'", s, rpl_name(s));
         }
     }
+    rpl_scrub_tick(now);
     if (g_rpl_target >= 0 && g_rpl_st.have && !rpl_has_slot(g_rpl_target) && now - g_rpl_st.at < 1000) {
         xlog("replay: slot %d left the recording - free camera", g_rpl_target);
         g_rpl_target = -1; g_rpl_view = 0;

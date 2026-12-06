@@ -22,7 +22,7 @@
 
 typedef struct { const char *name, *tip, *key; } rh_btn_t;
 static const rh_btn_t RH_BTN[RH_NBTN] = {
-    {"Play", "PAUSE", "K"}, {"Back", "BACK 5 S", "J"}, {"Fwd", "FORWARD 5 S", "L"}, {"Prev", "PREVIOUS PLAYER", "SHIFT TAB"}, {"Next", "NEXT PLAYER", "TAB"},
+    {"Play", "PAUSE", "K"}, {"Back", "BACK 5 S, HOLD TO REWIND", "J / HOLD LEFT"}, {"Fwd", "FORWARD 5 S, HOLD TO FAST FORWARD", "L / HOLD RIGHT"}, {"Prev", "PREVIOUS PLAYER", "SHIFT TAB"}, {"Next", "NEXT PLAYER", "TAB"},
     {"Spd0", "SPEED 1/4X", "["}, {"Spd1", "SPEED 1/2X", "["}, {"Spd2", "SPEED 1X", "[ ]"}, {"Spd3", "SPEED 2X", "]"}, {"Spd4", "SPEED 4X", "]"}, {"Spd5", "SPEED 8X", "]"},
     {"View0", "FREE CAMERA", "V"}, {"View1", "THIRD PERSON", "V"}, {"View2", "FIRST PERSON", "V"}, {"Exit", "LEAVE THE REPLAY", "ESC MENU"},
     {NULL, NULL, ""}, {NULL, NULL, ""}};
@@ -41,10 +41,12 @@ static struct {
     uint64_t rep_at;                                    // timeline skip repeat (d-pad held)
     int look, ptr;                                      // the camera looks now (right button / stick), the pointer is ours
     int lock; uint64_t lock_at;                         // cursor locked (M / middle button): the mouse always looks; when it last changed
+    int hold_btn; uint64_t hold_at;                     // -5 / +5 pressed with the mouse (index, when): a click skips, held past RH_HOLD_MS scrubs
     POINT look_from;                                    // the pointer where the right button went down (put back on release)
     float rect[RH_NB][4]; uint64_t rect_fr;             // button rects (canvas units), this frame
     struct { float t; int kind, actor, victim; } mk[RH_MARKS]; int nmk, marks_have; uint64_t marks_ask;
-} RH = {.hover = -1, .focus = 0, .tl_hover = 0};
+} RH = {.hover = -1, .focus = 0, .tl_hover = 0, .hold_btn = -1};
+#define RH_HOLD_MS 300
 
 // ------------------------------------------------------------------ widget handles + write-on-change (a hud text set every frame flickers)
 static uint64_t rh_lookup(const char *rel) {                    // as hudw (canvas.hudRoot + path), without filling hudw's small shared cache
@@ -197,7 +199,10 @@ static void rh_marks(const char *b) {
 // ------------------------------------------------------------------ state helpers
 static double rh_now_t(void) {                            // the replay time now (between two status lines it runs on at the speed)
     double t = g_rpl_st.t;
-    if (!g_rpl_st.paused) t += (double)(GetTickCount64() - g_rpl_st.at) / 1000.0 * (g_rpl_st.speed > 0 ? g_rpl_st.speed : 1.0);
+    double dt = (double)(GetTickCount64() - g_rpl_st.at) / 1000.0;
+    if (g_rpl_scrub != 0) t += dt * (g_rpl_st.fm && g_rpl_st.scrub != 0 ? g_rpl_st.scrub : g_rpl_scrub);   // held scrub (frame mode rate)
+    else if (g_rpl_st.fm) t += dt * g_rpl_st.scrub;
+    else if (!g_rpl_st.paused) t += dt * (g_rpl_st.speed > 0 ? g_rpl_st.speed : 1.0);
     return t < 0 ? 0 : t > g_rpl_st.dur ? g_rpl_st.dur : t;
 }
 static int rh_speed_idx(void) {
@@ -300,8 +305,22 @@ static void rh_input(void) {
     // mouse buttons
     int lb = foc && (GetAsyncKeyState(VK_LBUTTON) & 0x8000);
     if (lb && !RH.lb) {
-        if (RH.hover >= 0) rh_press(RH.hover);
+        int hb = RH.hover >= 0 && (!strcmp(RH_BTN[RH.hover].name, "Back") || !strcmp(RH_BTN[RH.hover].name, "Fwd"));
+        if (hb && g_rpl_st.can_scrub) { RH.hold_btn = RH.hover; RH.hold_at = now; RH.press_flash = RH.hover; RH.press_flash_at = now; }
+        else if (RH.hover >= 0) rh_press(RH.hover);
         else if (RH.tl_hover && g_rpl_st.dur > 0) { RH.drag = 1; RH.drag_t = RH.tl_hover_t; }
+    }
+    // -5 / +5 under the mouse: a click skips 5 s, held past RH_HOLD_MS it scrubs (replay.c rpl_scrub_tick) until let go
+    g_rh_hold_dir = 0;
+    if (RH.hold_btn >= 0) {
+        int back = !strcmp(RH_BTN[RH.hold_btn].name, "Back");
+        if (!lb) {
+            if (now - RH.hold_at < RH_HOLD_MS) rh_press(RH.hold_btn);
+            RH.hold_btn = -1;
+        } else if (now - RH.hold_at >= RH_HOLD_MS) {
+            g_rh_hold_dir = back ? -1 : 1;
+            RH.press_flash = RH.hold_btn; RH.press_flash_at = now;
+        }
     }
     if (RH.drag) {
         if (have && tl_ok) { float f = (cx - tr[0]) / (tr[2] - tr[0]); RH.drag_t = (float)((f < 0 ? 0 : f > 1 ? 1 : f) * g_rpl_st.dur); }
@@ -454,7 +473,15 @@ static void rh_draw(void) {
     }
     // tooltip under the hovered / focused button: its name and its key; for 2.5 s after M, the cursor state over the row's middle
     int ti = RH.hover >= 0 ? RH.hover : foc_i;
-    if (RH.lock_at && now - RH.lock_at < 2500) {
+    if (g_rpl_scrub != 0) {                               // held scrub: which way and how fast, over the row's middle
+        char sc[48];
+        snprintf(sc, sizeof sc, "%s  %gX", g_rpl_scrub < 0 ? "REWIND" : "FAST FORWARD", fabs(g_rpl_scrub));
+        rh_vis(RH_BAR "rTip", 1);
+        rh_pos(RH_BAR "rTip.rTipBg", 1920.0f - 220.0f, 2018.0f + 48.0f + 10.0f);
+        rh_pos(RH_BAR "rTip.rTipTx", 1920.0f - 220.0f, 2018.0f + 48.0f + 6.0f);
+        rh_text(RH_BAR "rTip.rTipTx", sc);
+        ti = -1;
+    } else if (RH.lock_at && now - RH.lock_at < 2500) {
         rh_vis(RH_BAR "rTip", 1);
         rh_pos(RH_BAR "rTip.rTipBg", 1920.0f - 220.0f, 2018.0f + 48.0f + 10.0f);
         rh_pos(RH_BAR "rTip.rTipTx", 1920.0f - 220.0f, 2018.0f + 48.0f + 6.0f);
