@@ -14,6 +14,15 @@
 //!     --secret S         control secret (default env T2R_MATCHD_SECRET, else "replay")
 //!     --start S          start at S seconds
 //!     --wait             start paused until the first "play"
+//!     --idle-exit S      quit when no reviewer packet came for S seconds (0 = never; the ext's local replays use 20)
+//!     --ctl 0            no daemon control port (a replay the ext starts on its own)
+//!   matchd-replay mkcap <hub.t2rr> <out.t2rr> --slot N [--packed]
+//!                                                     test: what player N's client would have recorded (its downlink from a live
+//!                                                     match fed with the recording + its own uplink), as a client capture
+//!   matchd-replay compare <a.t2rr> <b.t2rr> [--slot N] play both offline into the same reviewer slot and compare the players'
+//!                                                     positions the reviewer gets, second by second
+//!
+//! A file is a hub recording (version 1) or a client capture (version 2, cap.rs; imported on load, import.rs).
 //!
 //! The playback clock starts when the reviewer's client says Hello (it loads the level first).
 
@@ -50,6 +59,8 @@ fn main() {
         "info" => print_info(&bytes),
         "log" => print_log(&bytes),
         "play" => play(&bytes, &args),
+        "mkcap" => mkcap(&bytes, &args),
+        "compare" => compare(&bytes, &args),
         _ => {
             eprintln!("unknown command '{}'", verb);
             std::process::exit(2);
@@ -58,7 +69,7 @@ fn main() {
 }
 
 fn print_info(bytes: &[u8]) {
-    let recs = matchd::rec::read_all(bytes).unwrap_or_else(|e| {
+    let recs = matchd::import::load_any(bytes).unwrap_or_else(|e| {
         eprintln!("{}", e);
         std::process::exit(1);
     });
@@ -89,7 +100,7 @@ fn print_info(bytes: &[u8]) {
 }
 
 fn print_log(bytes: &[u8]) {
-    let recs = matchd::rec::read_all(bytes).unwrap_or_else(|e| {
+    let recs = matchd::import::load_any(bytes).unwrap_or_else(|e| {
         eprintln!("{}", e);
         std::process::exit(1);
     });
@@ -148,6 +159,7 @@ fn play(bytes: &[u8], args: &[String]) {
     let slot = arg_val(args, "--slot").and_then(|v| v.parse::<u8>().ok());
     let team = arg_val(args, "--team").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let start = arg_val(args, "--start").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    let idle_exit = arg_val(args, "--idle-exit").and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
     let secret = arg_val(args, "--secret").or_else(|| std::env::var("T2R_MATCHD_SECRET").ok()).unwrap_or_else(|| "replay".into());
     let mut rp = Replay::load(bytes, slot, team, log.clone()).unwrap_or_else(|e| {
         eprintln!("{}", e);
@@ -175,10 +187,11 @@ fn play(bytes: &[u8], args: &[String]) {
     let csock = UdpSocket::bind(format!("{}:{}", bind, cmdp)).expect("command port bind");
     csock.set_nonblocking(true).unwrap();
     let (tx, rx) = mpsc::channel::<Ctl>();
-    {
+    if ctl != 0 {
         let l = TcpListener::bind(format!("{}:{}", bind, ctl)).expect("control bind");
         std::thread::spawn(move || control_thread(l, secret, tx));
     }
+    println!("ready udp {} cmd {} slot {} dur {:.1}", udp, cmdp, rp.spectator, rp.dur);
 
     let t0 = Instant::now();
     let clock = || 1000.0 + t0.elapsed().as_secs_f64();
@@ -188,12 +201,18 @@ fn play(bytes: &[u8], args: &[String]) {
     let mut last = clock();
     let mut next_tick = clock();
     let mut next_status = clock();
+    let mut last_rx = clock();
     loop {
+        if idle_exit > 0.0 && clock() - last_rx > idle_exit {
+            log.line(&format!("no reviewer packet for {:.0} s: quitting", idle_exit));
+            std::process::exit(0);
+        }
         for _ in 0..256 {
             match sock.recv_from(&mut buf) {
                 Ok((n, addr)) => {
                     let d = &buf[..n];
                     let now = clock();
+                    last_rx = now;
                     match d.first() {
                         Some(0x03) if n >= 5 => {
                             let mut r = vec![0x04];
@@ -306,5 +325,219 @@ fn play(bytes: &[u8], args: &[String]) {
         } else {
             rp.out.clear();
         }
+    }
+}
+
+/// Test: player `--slot`'s client capture of a hub recording. A live Match (not a replay) is fed the recording; what it sends that slot is
+/// the downlink, that slot's own uplink is passed on.
+fn mkcap(bytes: &[u8], args: &[String]) {
+    use matchd::game::{roster_from_json, Match, MatchCfg};
+    use matchd::rec::{Rec, K_CTL, K_SRV, K_UP};
+    let out_path = args.get(3).cloned().unwrap_or_else(|| {
+        eprintln!("usage: matchd-replay mkcap <hub.t2rr> <out.t2rr> --slot N [--packed]");
+        std::process::exit(2);
+    });
+    let slot = arg_val(args, "--slot").and_then(|v| v.parse::<u8>().ok()).unwrap_or_else(|| {
+        eprintln!("--slot N: the player whose client recorded");
+        std::process::exit(2);
+    });
+    let recs = matchd::rec::read_all(bytes).unwrap_or_else(|e| {
+        eprintln!("{}", e);
+        std::process::exit(1);
+    });
+    let inf = info(&recs).unwrap_or_else(|e| {
+        eprintln!("{}", e);
+        std::process::exit(1);
+    });
+    let meta = &inf.meta;
+    let cfg = MatchCfg { map_idx: meta.map, spawns: meta.spawns, mode: meta.mode.clone(), duration: meta.duration, lives: meta.lives, state_hz: 0.0 };
+    let mut m = Match::new(meta.sid, meta.roster.clone(), cfg, Vec::new(), matchd::rng::Rng::new(meta.seed), Log::Null.prefixed(String::new()));
+    let mut cap: Vec<Rec> = Vec::new();
+    let ext_meta = Json::obj(vec![
+        ("sid", Json::Int(meta.sid as i64)),
+        ("map_idx", Json::Int(meta.map)),
+        ("mode_id", Json::str(&meta.mode)),
+        ("duration", Json::Num(meta.duration)),
+        ("lives", Json::Int(meta.lives)),
+        ("spawns", Json::Int(meta.spawns as i64)),
+        ("unix", Json::Int(meta.unix)),
+    ]);
+    cap.push(Rec { kind: matchd::rec::K_META, slot: 0, t_ms: 0, data: ext_meta.dump().into_bytes() });
+    let step = 1.0 / matchd::server::TICK_HZ;
+    let mut tnext = 0.0f64;
+    let base = 1000.0;
+    let collect = |m: &mut Match, t: f64, cap: &mut Vec<Rec>| {
+        for (s, pkt) in m.out.drain(..) {
+            if s == slot {
+                cap.push(Rec { kind: matchd::cap::K_DOWN, slot, t_ms: (t * 1000.0) as u32, data: pkt });
+            }
+        }
+        m.results.clear();
+        // and this hub's events to it are taken as acked once sent
+        if let Some(p) = m.peers.get_mut(&slot) {
+            p.chan.pending.retain(|e| e.last <= 0.0);
+        }
+    };
+    for r in recs.iter().skip(1) {
+        let t = r.t_ms as f64 / 1000.0;
+        while tnext <= t {
+            m.tick(base + tnext);
+            m.flush_out();
+            collect(&mut m, tnext, &mut cap);
+            tnext += step;
+        }
+        match r.kind {
+            K_UP => {
+                // the recording client's acks name the LIVE hub's event ids: fed as they are they would cancel this hub's own events
+                let mut d = r.data.clone();
+                if r.slot == slot {
+                    if let Some((v, matchd::wire::STATE, _, sq)) = matchd::wire::parse_header(&d) {
+                        if let Some(f) = matchd::wire::Fmt::of(v) {
+                            if let Some(p) = f.parts(&d[matchd::wire::HDR_LEN..]) {
+                                let e = &p.events;
+                                if !e.is_empty() && 1 + 4 * e[0] as usize <= e.len() {
+                                    let mut nb = vec![0u8];
+                                    nb.extend_from_slice(&e[1 + 4 * e[0] as usize..]);
+                                    d = matchd::wire::packet_v(matchd::wire::STATE, slot, sq, v, &f.with_block(&p.fixed, &nb));
+                                }
+                            }
+                        }
+                    }
+                }
+                m.on_packet(r.slot, &d, base + t);
+                if r.slot == slot {
+                    cap.push(Rec { kind: matchd::cap::K_MYUP, slot, t_ms: r.t_ms, data: r.data.clone() });
+                }
+            }
+            K_CTL => {
+                if let Ok(req) = json::parse(&String::from_utf8_lossy(&r.data)) {
+                    match req.get("op").map(|o| o.as_string()).unwrap_or_default().as_str() {
+                        "create" | "roster" => {
+                            m.roster = roster_from_json(req.get("roster"));
+                            m.broadcast_roster();
+                        }
+                        "join" => {
+                            let s = req.get("slot").and_then(|v| v.as_i64()).unwrap_or(-1);
+                            let name = req.get("name").map(|v| v.as_string()).unwrap_or_default();
+                            let team = req.get("team").and_then(|v| v.as_i64()).unwrap_or(s & 1);
+                            m.add_joiner(s, &name, team);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            K_SRV => {}
+            _ => {}
+        }
+        m.flush_due(base + t);
+        collect(&mut m, t, &mut cap);
+    }
+    if let Some(p) = m.peers.get(&slot) {
+        eprintln!("mkcap: slot {} link: {} events expired unsent, {} pending; hub stats relayed {}", slot, p.chan.expired, p.chan.pending.len(), m.stats.relayed_events);
+    }
+    let mut raw = Vec::new();
+    for r in &cap {
+        raw.extend_from_slice(&matchd::cap::rec_bytes(r));
+    }
+    let head = format!("v=1\nmlid=test-{:08x}\nclan_day=0\nmap=MAP {}\nmap_idx={}\nmode={}\nresult=-1\nlen_s={}\nunix={}\nsid={}\nslot={}\n", meta.sid, meta.map, meta.map, meta.mode, inf.dur_s as i64, meta.unix, meta.sid, slot);
+    let algo = if args.iter().any(|a| a == "--packed") { matchd::cap::ALGO_XPRESS_HUFF } else { matchd::cap::ALGO_STORED };
+    let file = matchd::cap::write(&head, &raw, algo, false).unwrap_or_else(|e| {
+        eprintln!("{}", e);
+        std::process::exit(1);
+    });
+    std::fs::write(&out_path, &file).expect("write");
+    let down = cap.iter().filter(|r| r.kind == matchd::cap::K_DOWN).count();
+    let up = cap.iter().filter(|r| r.kind == matchd::cap::K_MYUP).count();
+    println!("{}: slot {} capture, {} downlink + {} uplink packets, {} raw bytes, {} in the file", out_path, slot, down, up, raw.len(), file.len());
+}
+
+/// Play `a` and `b` offline into the same reviewer slot; per second, the players' positions in the States the reviewer got.
+fn compare(bytes: &[u8], args: &[String]) {
+    let pb = args.get(3).cloned().unwrap_or_else(|| {
+        eprintln!("usage: matchd-replay compare <a.t2rr> <b.t2rr> [--slot N]");
+        std::process::exit(2);
+    });
+    let bytes_b = std::fs::read(&pb).expect("read b");
+    let slot = arg_val(args, "--slot").and_then(|v| v.parse::<u8>().ok());
+    let run = |b: &[u8]| -> (std::collections::BTreeMap<(u8, u32), [f64; 3]>, u8, f64) {
+        let mut rp = Replay::load(b, slot, 0, Log::Null).unwrap_or_else(|e| {
+            eprintln!("{}", e);
+            std::process::exit(1);
+        });
+        let sp = rp.spectator;
+        let ver = matchd::import::load_any(b)
+            .ok()
+            .and_then(|recs| recs.iter().find(|r| r.kind == matchd::rec::K_UP).and_then(|r| matchd::wire::parse_header(&r.data)).map(|h| h.0))
+            .unwrap_or(matchd::wire::PROTO_VERSION);
+        let fmt = matchd::wire::Fmt::of(ver).unwrap_or(matchd::wire::Fmt::Full);
+        let mut hb = vec![0u8; 64];
+        hb[..6].copy_from_slice(b"REVIEW");
+        let hello = matchd::wire::packet_v(matchd::wire::HELLO, sp, 0, ver, &hb);
+        let mut now = 1000.0;
+        rp.reviewer_packet(&hello, now);
+        let mut pos = std::collections::BTreeMap::new();
+        let mut types: std::collections::BTreeMap<u8, u32> = std::collections::BTreeMap::new();
+        let step = 1.0 / matchd::server::TICK_HZ;
+        let mut t = 0.0;
+        let mut kseq = 0u32;
+        let mut ch = matchd::channel::EventChannel::new();
+        let mut evs: std::collections::BTreeMap<(u8, u8), u32> = std::collections::BTreeMap::new();
+        while t < rp.dur + 1.0 {
+            now += step;
+            t += step;
+            if (t * 10.0) as u64 != ((t - step) * 10.0) as u64 {
+                // the reviewer's client keeps its link alive (a marker State every 0.1 s)
+                kseq += 1;
+                let st = matchd::wire::packet_v(matchd::wire::STATE, sp, kseq, ver, &fmt.server_state(&[0, 0]));
+                rp.reviewer_packet(&st, now);
+            }
+            rp.step(step, now);
+            rp.flush_due(now);
+            rp.tick(now);
+            for pkt in rp.out.drain(..) {
+                let Some((_, ptype, sender, seq)) = matchd::wire::parse_header(&pkt) else { continue };
+                *types.entry(ptype).or_insert(0u32) += 1;
+                let body = &pkt[matchd::wire::HDR_LEN..];
+                let ents = if ptype == matchd::wire::STATE { vec![(sender, seq, body.to_vec())] } else if ptype == matchd::wire::BUNDLE { matchd::wire_s3::bundle_parse(body) } else { vec![] };
+                for (s, _, b) in ents {
+                    if let Some(p) = fmt.parts(&b) {
+                        for (et, snd, _, _) in ch.read_block(&p.events) {
+                            *evs.entry((snd, et)).or_insert(0u32) += 1;
+                        }
+                        if p.pos[1] > -9000.0 {
+                            pos.insert((s, t as u32), p.pos);
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("reviewer got packet types {:?} (version {})", types, ver);
+        eprintln!("  events (sender, type) -> n: {:?}", evs);
+        (pos, sp, rp.dur)
+    };
+    let (a, spa, da) = run(bytes);
+    let (b, spb, db) = run(&bytes_b);
+    println!("a: reviewer slot {}, {:.1} s, {} slot-seconds; b: reviewer slot {}, {:.1} s, {} slot-seconds", spa, da, a.len(), spb, db, b.len());
+    let mut per: std::collections::BTreeMap<u8, (u32, u32, u32, f64)> = std::collections::BTreeMap::new(); // both, only a, only b, max dist
+    for (k, pa) in &a {
+        let e = per.entry(k.0).or_default();
+        match b.get(k) {
+            Some(pb) => {
+                e.0 += 1;
+                let d = ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2) + (pa[2] - pb[2]).powi(2)).sqrt();
+                if d > e.3 {
+                    e.3 = d;
+                }
+            }
+            None => e.1 += 1,
+        }
+    }
+    for k in b.keys() {
+        if !a.contains_key(k) {
+            per.entry(k.0).or_default().2 += 1;
+        }
+    }
+    for (s, (both, oa, ob, md)) in per {
+        println!("  slot {}: {} seconds in both, {} only in a, {} only in b, largest gap {:.2} m (same second, last State of it)", s, both, oa, ob, md);
     }
 }

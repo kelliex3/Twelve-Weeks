@@ -337,7 +337,7 @@ pub fn info(recs: &[Rec]) -> Result<Info, String> {
 ///  log_lines, kinds: {kind: [records, bytes]}}. `marks` is null with `marks_error` when the hub cannot index the file (a full recording
 /// on an 8-slot build: use the build the match ran on).
 pub fn info_json(bytes: &[u8]) -> Result<Json, String> {
-    let recs = rec::read_all(bytes)?;
+    let recs = crate::import::load_any(bytes)?;
     let inf = info(&recs)?;
     drop(recs);
     let m = &inf.meta;
@@ -424,7 +424,7 @@ impl Replay {
     /// `spectator`: the reviewer's slot (None = the lowest slot the recording never uses; a full recording needs one given, and that
     /// slot's player is then not shown).
     pub fn load(bytes: &[u8], spectator: Option<u8>, team: i64, log: Log) -> Result<Replay, String> {
-        let recs = rec::read_all(bytes)?;
+        let recs = crate::import::load_any(bytes)?;
         let inf = info(&recs)?;
         let used: Vec<u8> = inf.slots.keys().copied().chain(inf.meta.roster.keys().copied()).collect();
         let sp = match spectator {
