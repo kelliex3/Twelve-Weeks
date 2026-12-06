@@ -34,6 +34,10 @@ const RUN_S_PER_M: f64 = 1.3 / 5.0; // run time = straight distance * 1.3 / 5 m/
 const CLOSE_S: (f64, f64) = (5.0, 10.0);
 const FAR_MAX_S: f64 = 12.0;
 const BIG: f64 = 1e9;
+const HARD_MIN_M: f64 = 25.0; // no living enemy this close to a qualifying spawner (small maps: at most 55 % of the map's spread, never under 14 m)
+const BACK_M: f64 = 35.0; // a spawner behind an enemy's back within this range does not qualify
+const BACK_DOT: f64 = -0.25; // (spawner - enemy) . enemy facing below this = behind the enemy
+const LATE_MATE_W: f64 = 45.0; // late joiner: pull towards a living teammate that is itself away from the enemies
 
 /// Spawner bit masks (up to SPN_MAX bits).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -213,6 +217,7 @@ struct Cand {
     seen: bool,
     exposed: bool,
     near_death: bool,
+    back: bool, // behind an enemy's back within BACK_M
 }
 
 pub struct SpawnPicker {
@@ -236,7 +241,11 @@ pub struct SpawnPicker {
     resv: BTreeMap<u8, ([f64; 3], f64, f64)>, // slot -> (pos, until, until5)
     pub wait: BTreeMap<u8, f64>,              // slot -> first deferral time
     trk: BTreeMap<u8, Track>,
+    face: BTreeMap<u8, [f64; 2]>, // slot -> unit xz facing from its State (body or camera rotation)
+    /// slots whose next pick is a late joiner's first spawn (set by game.rs, cleared on commit)
+    pub late: BTreeSet<u8>,
     logged: u32,
+    logged_odd: u32,
     pub int: IntInfo,
     box_rep: [BTreeMap<u8, [f64; 3]>; 2], // lockbox places by reporting slot: the place most clients name counts
     rev_rep: BTreeMap<u8, (u8, bool)>,    // slot -> (team, "we located the enemy lockbox")
@@ -273,7 +282,10 @@ impl SpawnPicker {
             resv: BTreeMap::new(),
             wait: BTreeMap::new(),
             trk: BTreeMap::new(),
+            face: BTreeMap::new(),
+            late: BTreeSet::new(),
             logged: 0,
+            logged_odd: 0,
             int: IntInfo::default(),
             box_rep: [BTreeMap::new(), BTreeMap::new()],
             rev_rep: BTreeMap::new(),
@@ -355,6 +367,23 @@ impl SpawnPicker {
         self.trk.entry(slot).or_default().update(pos, now);
     }
 
+    /// Facing of a slot from a rotation quaternion (x, y, z, w; forward = +z rotated by it). Garbage (not unit, not finite) is dropped.
+    pub fn note_rotation(&mut self, slot: u8, q: [f64; 4]) {
+        if !q.iter().all(|v| v.is_finite()) {
+            return;
+        }
+        let (fx, fz) = (2.0 * (q[0] * q[2] + q[3] * q[1]), 1.0 - 2.0 * (q[0] * q[0] + q[1] * q[1]));
+        let l = fx.hypot(fz);
+        if l > 0.1 && l.is_finite() {
+            self.face.insert(slot, [fx / l, fz / l]);
+        }
+    }
+
+    pub fn forget_slot(&mut self, slot: u8) {
+        self.face.remove(&slot);
+        self.late.remove(&slot);
+    }
+
     /// op 3 of a client. A place must lie in the map (the spawner table's surroundings); what most clients say counts.
     pub fn int_report(&mut self, slot: u8, team: u8, flags: u8, boxes: [[f64; 3]; 2]) {
         if self.n < 2 || team > 1 {
@@ -419,6 +448,7 @@ impl SpawnPicker {
         }
         let mut pp: Vec<[f64; 3]> = Vec::new();
         let mut pt: Vec<u8> = Vec::new();
+        let mut pf: Vec<Option<[f64; 2]>> = Vec::new();
         for (&s, &(pos, t)) in players {
             if s == slot {
                 continue;
@@ -432,12 +462,24 @@ impl SpawnPicker {
             }
             pp.push(pos);
             pt.push(t);
+            // facing from its State; else the way it is running (a standing enemy of unknown facing is never 'behind')
+            let run = self.trk.get(&s).filter(|tr| tr.ok).and_then(|tr| {
+                let sp = tr.v[0].hypot(tr.v[1]);
+                if sp > 1.5 {
+                    Some([tr.v[0] / sp, tr.v[1] / sp])
+                } else {
+                    None
+                }
+            });
+            pf.push(self.face.get(&s).copied().or(run));
         }
         let myteam = team_of(slot);
+        let late = self.late.contains(&slot);
         let enemies = pt.iter().filter(|&&t| t != myteam).count();
         let et = (myteam ^ 1) as usize;
         let vis_ok = et <= 1 && now - self.vis_at[et] < VIS_OK_S;
-        let minen = (0.3 * self.spread).max(20.0);
+        // 25 m (or 0.3 x the map's spread when that is more), but on a small map never more than 55 % of its spread and never under 14 m
+        let minen = (0.3 * self.spread).max(HARD_MIN_M).min(0.55 * self.spread).max(14.0);
         // no line-of-sight data yet: the distance rule alone has to be stricter. Beyond `sat` a spawner is simply safe: the rating stops
         // growing there, so the map's far corner does not win every time.
         let need_d = if vis_ok { minen } else { 1.5 * minen };
@@ -472,6 +514,7 @@ impl SpawnPicker {
                 }
             }
         }
+        let late_mates: Vec<[f64; 3]> = if late { pp.iter().zip(&tsafe).enumerate().filter(|(i, (_, &s))| s && pt[*i] == myteam).map(|(_, (p, _))| *p).collect() } else { Vec::new() };
         let enres = self.resv.iter().filter(|(&s, r)| s != slot && r.2 > now && team_of(s) != myteam).count();
         let mut cands: Vec<Cand> = Vec::new();
         let (mut nq, mut nstrict) = (0usize, 0usize);
@@ -569,6 +612,27 @@ impl SpawnPicker {
                 }
             }
             sc -= 6.0 * self.team_hist[mt].iter().filter(|&&r| dist(self.spn[r], sp) < 5.0).count() as f64;
+            if late {
+                // a late joiner has no wave mates: it goes to the team, near a teammate that is away from the enemies
+                let pull = late_mates.iter().map(|m| LATE_MATE_W * fall(dist(*m, sp), 10.0, 45.0)).fold(0.0, f64::max);
+                sc += pull;
+            }
+            let mut back = false;
+            for (i, (p, &t)) in pp.iter().zip(&pt).enumerate() {
+                if t == myteam {
+                    continue;
+                }
+                let (dx, dz) = (sp[0] - p[0], sp[2] - p[2]);
+                let dl = dx.hypot(dz);
+                if dl > 0.1 && dl < BACK_M {
+                    // facing known from its State; else the way it is running (a standing enemy of unknown facing is not 'behind')
+                    if let Some([fx, fz]) = pf[i] {
+                        if (dx * fx + dz * fz) / dl < BACK_DOT {
+                            back = true;
+                        }
+                    }
+                }
+            }
             let pred = enemies > 0 && vis_ok && self.pred_until[et][c] > now;
             let hist = enemies > 0 && vis_ok && self.hist_until[et][c] > now;
             let hd = if hist { self.hist_d[et][c] } else { BIG };
@@ -579,8 +643,8 @@ impl SpawnPicker {
                 sc -= 12.0;
             }
             let exposed = pred || (hist && hd < 55.0);
-            let ok = (enemies == 0 && enres == 0) || (den >= need_d && !seen && !near_death);
-            cands.push(Cand { c, sc, den, tier: ok as u8 | if ok && !exposed { 2 } else { 0 }, seen, exposed: pred || hist, near_death });
+            let ok = (enemies == 0 && enres == 0) || (den >= need_d && !seen && !near_death && !back);
+            cands.push(Cand { c, sc, den, tier: ok as u8 | if ok && !exposed { 2 } else { 0 }, seen, exposed: pred || hist, near_death, back });
             nq += ok as usize;
             nstrict += (ok && !exposed) as usize;
         }
@@ -607,15 +671,18 @@ impl SpawnPicker {
             forced = int_phase_pick(role, self.int.team_n[mt], self.int.team_n[mt ^ 1], streak, near, &places, target, home, rng.u32());
         }
         let best = cands.iter().filter(|x| fits(x)).map(|x| x.sc).fold(f64::NEG_INFINITY, f64::max);
+        let mut fallback = false;
         let i = if let Some((i, _)) = forced {
             i
         } else if need == 0 && (enemies > 0 || enres > 0) {
-            // nothing passes the hard rules: safety alone decides (spawn_fallback.h)
-            let safety = |x: &Cand| {
-                x.den.min(sat) - if x.seen { 10.0 } else { 0.0 } - if x.exposed { 5.0 } else { 0.0 } - if x.near_death { 10.0 } else { 0.0 }
-            };
-            let top = cands.iter().map(safety).fold(f64::NEG_INFINITY, f64::max);
-            (0..cands.len()).filter(|&i| safety(&cands[i]) >= top - 1.0).max_by(|&a, &b| cands[a].sc.total_cmp(&cands[b].sc)).unwrap_or(0)
+            // nothing passes the hard rules: the spawner farthest from the nearest enemy, but never one an enemy sees while an unseen one exists
+            // (spawn_fallback.h, with sight as a gate instead of a 10 m discount)
+            let any_unseen = cands.iter().any(|x| !x.seen);
+            fallback = true;
+            let live = |x: &Cand| !any_unseen || !x.seen;
+            let safety = |x: &Cand| x.den.min(sat) - if x.exposed { 5.0 } else { 0.0 } - if x.near_death { 10.0 } else { 0.0 } - if x.back { 8.0 } else { 0.0 };
+            let top = cands.iter().filter(|x| live(x)).map(safety).fold(f64::NEG_INFINITY, f64::max);
+            (0..cands.len()).filter(|&i| live(&cands[i]) && safety(&cands[i]) >= top - 1.0).max_by(|&a, &b| cands[a].sc.total_cmp(&cands[b].sc)).unwrap_or(0)
         } else {
             let mut pool: Vec<usize> = (0..cands.len()).filter(|&i| fits(&cands[i]) && cands[i].sc >= best - BAND).collect();
             if let Some(&last) = self.hist.get(&slot).and_then(|h| h.first()) {
@@ -647,13 +714,23 @@ impl SpawnPicker {
             self.team_hist[mt].truncate(4);
             self.used[c] = now;
             self.resv.insert(slot, (self.spn[c], now + RESV_S, now + RESV5_S));
-            if self.logged < 300 {
-                self.logged += 1;
+            self.late.remove(&slot);
+            // one line per pick; the odd ones (a late joiner, nothing passing, a close or seen result) have their own budget so they survive a long match
+            let odd = late || fallback || pick.seen || pick.back || (enemies > 0 && pick.den < HARD_MIN_M);
+            let room = if odd { self.logged_odd < 400 } else { self.logged < 300 };
+            if room {
+                if odd {
+                    self.logged_odd += 1;
+                } else {
+                    self.logged += 1;
+                }
                 self.log.line(&format!(
-                    "spawn pick: slot {} team {} -> R{} ({}rating {:.0}, nearest enemy {:.1} m, LOS {}, {} of {} qualify, {} unexposed, enemies {}{})",
+                    "spawn pick: slot {} team {} -> R{} ({}{}{}rating {:.0}, nearest enemy {:.1} m, LOS {}{}, {} of {} qualify, {} unexposed, enemies {}, min {:.0} m{})",
                     slot,
                     myteam,
                     c,
+                    if late { "late joiner, " } else { "" },
+                    if fallback { "FALLBACK nothing passes, " } else { "" },
                     forced.map_or(String::new(), |(_, how)| format!("{}, ", how)),
                     pick.sc,
                     if pick.den < 1e8 { pick.den } else { -1.0 },
@@ -664,10 +741,12 @@ impl SpawnPicker {
                     } else {
                         "unknown"
                     },
+                    if pick.back { ", behind an enemy" } else { "" },
                     nq,
                     cands.len(),
                     nstrict,
                     enemies,
+                    minen,
                     if relax {
                         ", own half full: whole map"
                     } else if self.int.zones() {
@@ -687,11 +766,19 @@ impl SpawnPicker {
         let myteam = team_of(slot);
         let enemies: Vec<[f64; 3]> = players.iter().filter(|(&s, &(_, t))| s != slot && t != myteam).map(|(_, &(p, _))| p).collect();
         if self.n >= 2 && !enemies.is_empty() {
-            let mut scored: Vec<(f64, usize)> =
-                (1..=self.n).map(|c| (enemies.iter().map(|e| dist(*e, self.spn[c])).fold(BIG, f64::min), c)).collect();
-            scored.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
-            let top = &scored[..scored.len().min(3)];
-            return top[rng.below(top.len())].1;
+            // the spawner farthest from the nearest enemy (ties within 2 m are random), never one an enemy sees while an unseen one exists
+            let et = (myteam ^ 1) as usize;
+            let now = self.vis_at[et];
+            let fresh = now > 0.0 && self.seen_until[et].iter().any(|&u| u > now);
+            let seen = |c: usize| fresh && self.seen_until[et][c] > now;
+            let any_unseen = (1..=self.n).any(|c| !seen(c));
+            let scored: Vec<(f64, usize)> = (1..=self.n)
+                .filter(|&c| !any_unseen || !seen(c))
+                .map(|c| (enemies.iter().map(|e| dist(*e, self.spn[c])).fold(BIG, f64::min), c))
+                .collect();
+            let top = scored.iter().map(|x| x.0).fold(f64::NEG_INFINITY, f64::max);
+            let best: Vec<usize> = scored.iter().filter(|x| x.0 >= top - 2.0).map(|x| x.1).collect();
+            return best[rng.below(best.len())];
         }
         let n = if self.n >= 2 { self.n } else { count.max(1) };
         rng.range_incl(1, n as i64) as usize
@@ -699,5 +786,145 @@ impl SpawnPicker {
 
     pub fn waiting(&self) -> BTreeSet<u8> {
         self.wait.keys().copied().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::log::Log;
+    use std::sync::{Arc, Mutex};
+
+    fn picker(xs: &[f64]) -> (SpawnPicker, Arc<Mutex<Vec<String>>>) {
+        let cap = Arc::new(Mutex::new(Vec::new()));
+        let mut p = SpawnPicker::new(Log::Capture(cap.clone()).prefixed("[t]".into()));
+        let rows: Vec<[f64; 5]> = xs.iter().map(|&x| [x, 0.0, 0.0, 0.0, 0.0]).collect();
+        p.table_chunk(0, xs.len(), 1, &rows);
+        assert_eq!(p.n, xs.len());
+        (p, cap)
+    }
+
+    fn team(s: u8) -> u8 {
+        (s >= 4) as u8
+    }
+
+    fn mask(bits: &[usize]) -> Mask {
+        let mut m = Mask::default();
+        for &c in bits {
+            m.0[(c - 1) / 64] |= 1 << ((c - 1) % 64);
+        }
+        m
+    }
+
+    /// the enemy team's clients report what they see now (and so the line-of-sight data counts as fresh)
+    fn enemy_sees(p: &mut SpawnPicker, seen: &[usize], now: f64) {
+        p.vis_report(4, 1, Some([0.0; 3]), mask(seen), Mask::default(), Mask::default(), Mask::default(), 0, now);
+    }
+
+    fn living(l: &[(u8, f64)]) -> Living {
+        l.iter().map(|&(s, x)| (s, ([x, 0.0, 0.0], team(s)))).collect()
+    }
+
+    fn x_of(p: &SpawnPicker, c: usize) -> f64 {
+        p.spn[c][0]
+    }
+
+    #[test]
+    fn late_joiner_with_enemies_at_the_team_start() {
+        // team 0's start is x 0..30 and the enemies stand in it; the team's living mate is at x 155
+        let xs = [0.0, 10.0, 20.0, 30.0, 60.0, 100.0, 140.0, 150.0, 160.0, 170.0];
+        for seed in 0..20u64 {
+            let (mut p, cap) = picker(&xs);
+            enemy_sees(&mut p, &[], 100.0);
+            p.late.insert(0);
+            let pl = living(&[(1, 155.0), (4, 15.0), (5, 40.0)]);
+            let (c, qual) = p.eval(0, &pl, &team, 100.0, true, &mut Rng::new(seed));
+            assert!(qual && c > 0, "a spawner passes the hard rules");
+            assert!(x_of(&p, c) >= 140.0, "seed {}: late joiner lands with its team, not at the start (x {})", seed, x_of(&p, c));
+            let log = cap.lock().unwrap().join("\n");
+            assert!(log.contains("late joiner") && log.contains("nearest enemy"), "{}", log);
+            assert!(!p.late.contains(&0), "the late flag is spent on the pick");
+        }
+    }
+
+    #[test]
+    fn never_inside_the_minimum_distance_when_another_passes() {
+        let xs = [0.0, 20.0, 40.0, 60.0, 120.0];
+        for seed in 0..20u64 {
+            let (mut p, _) = picker(&xs);
+            enemy_sees(&mut p, &[], 100.0);
+            let pl = living(&[(4, 10.0), (5, 50.0)]);
+            let (c, _) = p.eval(0, &pl, &team, 100.0, true, &mut Rng::new(seed));
+            let d = [10.0f64, 50.0].iter().map(|e| (e - x_of(&p, c)).abs()).fold(1e9, f64::min);
+            assert!(d >= 25.0, "seed {}: nearest enemy {} m", seed, d);
+        }
+    }
+
+    #[test]
+    fn all_candidates_in_sight_takes_the_farthest() {
+        let xs = [0.0, 40.0, 80.0, 120.0, 160.0];
+        let (mut p, cap) = picker(&xs);
+        enemy_sees(&mut p, &[1, 2, 3, 4, 5], 100.0);
+        let pl = living(&[(4, 0.0)]);
+        let (c, qual) = p.eval(0, &pl, &team, 100.0, true, &mut Rng::new(1));
+        assert!(!qual, "nothing passes");
+        assert_eq!(x_of(&p, c), 160.0, "farthest from the nearest enemy");
+        let log = cap.lock().unwrap().join("\n");
+        assert!(log.contains("FALLBACK") && log.contains("SEEN"), "{}", log);
+    }
+
+    #[test]
+    fn an_unseen_spawner_beats_a_farther_seen_one() {
+        let xs = [0.0, 40.0, 80.0, 120.0, 160.0];
+        let (mut p, _) = picker(&xs);
+        enemy_sees(&mut p, &[3, 4, 5], 100.0); // 80, 120, 160 are in sight, 40 is not (and is only 40 m from the enemy)
+        let pl = living(&[(4, 0.0)]);
+        for seed in 0..10u64 {
+            let (c, _) = p.eval(0, &pl, &team, 100.0, false, &mut Rng::new(seed));
+            assert_eq!(x_of(&p, c), 40.0, "a failing-sight spawner is never picked while a non-sight one exists");
+        }
+    }
+
+    #[test]
+    fn small_map_scales_the_minimum() {
+        // 30 m of map: the 25 m rule shrinks to 55 % of the spread (16.5 m)
+        let xs = [0.0, 10.0, 20.0, 30.0];
+        for seed in 0..10u64 {
+            let (mut p, cap) = picker(&xs);
+            enemy_sees(&mut p, &[], 100.0);
+            let pl = living(&[(4, 0.0)]);
+            let (c, qual) = p.eval(0, &pl, &team, 100.0, true, &mut Rng::new(seed));
+            assert!(qual, "something still qualifies on a small map");
+            assert!(x_of(&p, c) >= 20.0, "seed {}: x {}", seed, x_of(&p, c));
+            assert!(!cap.lock().unwrap().join("\n").contains("FALLBACK"));
+        }
+    }
+
+    #[test]
+    fn small_map_and_everything_close_still_returns_the_farthest() {
+        let xs = [0.0, 6.0, 12.0];
+        let (mut p, cap) = picker(&xs);
+        enemy_sees(&mut p, &[], 100.0);
+        let pl = living(&[(4, 0.0), (5, 6.0)]);
+        let (c, qual) = p.eval(0, &pl, &team, 100.0, true, &mut Rng::new(3));
+        assert!(!qual && c == 0, "every spawner is inside the 12 m keep-away");
+        let f = p.fallback(0, &pl, &team, 3, &mut Rng::new(3));
+        assert_eq!(x_of(&p, f), 12.0, "the fallback takes the farthest from the nearest enemy");
+        let _ = cap;
+    }
+
+    #[test]
+    fn not_behind_an_enemys_back() {
+        // the enemy faces +x: the spawner at -30 is behind it, the one at +30 is in front (and not in sight)
+        let (mut p, cap) = picker(&[-30.0, 30.0]);
+        p.note_rotation(4, [0.0, 0.5f64.sqrt(), 0.0, 0.5f64.sqrt()]);
+        enemy_sees(&mut p, &[], 100.0);
+        let pl = living(&[(4, 0.0)]);
+        for seed in 0..10u64 {
+            let (c, qual) = p.eval(0, &pl, &team, 100.0, false, &mut Rng::new(seed));
+            assert!(qual);
+            assert_eq!(x_of(&p, c), 30.0, "the spawner behind the enemy does not qualify");
+        }
+        let _ = cap;
     }
 }

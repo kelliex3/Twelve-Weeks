@@ -639,6 +639,7 @@ impl Match {
         if self.peers.remove(&slot).is_some() {
             self.guard.on_leave(slot, now);
             self.thin.forget(slot);
+            self.picker.forget_slot(slot);
             self.log.line(&format!("slot {} dropped ({}), {} connected", slot, why, self.peers.len()));
             self.broadcast_roster();
         }
@@ -694,6 +695,11 @@ impl Match {
         let cap = self.state_hz > 0.0 && self.fmt == W::Fmt::Full;
         let p = self.peers.get_mut(&slot).unwrap();
         let actions_changed = cap && p.fwd_actions[..] != sp.fixed[W::ACTION_BYTES];
+        if self.fmt == W::Fmt::Full && sp.fixed.len() >= 28 {
+            // the body's rotation (x, y, z, w) behind the position: the picker's 'behind an enemy's back' rule
+            let q = [0, 1, 2, 3].map(|i| W::rd_f32(&sp.fixed, 12 + 4 * i) as f64);
+            self.picker.note_rotation(slot, q);
+        }
         p.fixed = Some(sp.fixed);
         p.seq = seq;
         p.state_at = now;
@@ -956,6 +962,11 @@ impl Match {
             self.picker.int.stages = i.stages;
         }
         self.picker.int.team_n = [0u8, 1].map(|t| self.peers.keys().filter(|&&p| tof(p) == t).count());
+        // a joiner of a running match that has not had a grant yet: its first spawn is picked like a respawn from the live positions (never a fixed
+        // team start), pulled towards a teammate that is away from the enemies
+        if self.jip.contains_key(&s) && self.ss[s as usize].granted == 0 {
+            self.picker.late.insert(s);
+        }
         let mut pick;
         if self.picker.n >= 2 {
             let (_p, qual) = self.picker.eval(s, &living, &tof, now, false, &mut self.rng);
@@ -970,6 +981,7 @@ impl Match {
             pick = 0;
         }
         self.picker.wait.remove(&s);
+        self.picker.late.remove(&s);
         if pick == 0 {
             pick = self.picker.fallback(s, &living, &tof, self.spawn_count, &mut self.rng);
         }
