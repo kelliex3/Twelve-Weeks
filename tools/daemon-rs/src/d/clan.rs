@@ -930,6 +930,12 @@ pub fn clan_finalize(token: &str) -> DbR<()> {
         forgive_excused = true;
         dlog!("CLAN day", tag(token), "mid", mid, format!("excused ({}) - parts count, deficit forgiven", why));
     }
+    if !left && !forgive_excused && s2(token, mid, &CLAN_EXCUSED) && !s2(token, mid, &CLAN_QUITTERS) && crate::env_on("T2R_CLAN_BACK_FORGIVE", true) {
+        // it lost its connection / crashed earlier in this match (excused), came back and played to the end: an older game restarts its
+        // counters on the way back, so this report may hold only the parts since the return - the deficit is forgiven, the parts count
+        forgive_excused = true;
+        dlog!("CLAN day", tag(token), "mid", mid, "came back after an excused leave (lost connection / crash) - parts count, deficit forgiven");
+    }
     let (dup, prev, tid): (bool, Option<Value>, Option<String>) = match db::with_write(|c| {
         let t = clan_key_r(c, token)?;
         let dup = cl::load(c, &t)?.get("last_mid").and_then(|v| v.as_str()) == Some(mid);
