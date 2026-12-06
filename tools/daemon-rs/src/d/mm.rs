@@ -758,9 +758,11 @@ impl MMState {
             let away: Vec<String> =
                 mem.iter().filter(|t| book_unit(t).len() > 1 && now - self.seen.get(*t).copied().unwrap_or(0.0) > *QUEUE_FRESH).cloned().collect();
             if !away.is_empty() {
-                if *PARTY_GATE {
+                // (party gate) a member counts as away from the first pass that saw it so; its own FIND MATCH clears that (enqueue)
+                if *PARTY_GATE && self.gate_away_for(&away, now) >= GATE_AWAY_S {
                     // party gate: the parties of those members leave this lobby for GATE_APART_S, so the strangers in it can start without them
-                    // (it held the whole lobby while one mate stayed off its search page)
+                    // (it held the whole lobby while one mate stayed off its search page). Not at once: a mate's game follows its lead's
+                    // search within seconds.
                     let mut unit: Vec<String> = Vec::new();
                     for t in &away {
                         for m in book_unit(t) {
@@ -903,8 +905,12 @@ impl MMState {
             }
         }
         if let Err((unit, why)) = self.party_gate(&players, None, Place::Form, online, now) {
-            // 12-06 party gate: that party leaves this lobby for GATE_APART_S, the rest may start without it
+            // 12-06 party gate: that party leaves this lobby for GATE_APART_S, the rest may start without it; not before GATE_AWAY_S (a mate's
+            // game follows its lead's search, a restarted game comes back within seconds): the lobby waits until then
             gate_log(Place::Form, &unit, &why);
+            if self.gate_away_for(&unit, now) < GATE_AWAY_S {
+                return SimpleGo::Wait;
+            }
             for t in unit.iter().filter(|t| mem.contains(*t)) {
                 self.book.remove(t, &format!("party gate: {}", why), Some(now), 0.0);
                 self.book.keep_apart(t, &lb.lid, now + GATE_APART_S);
@@ -1600,6 +1606,7 @@ impl MatchMaker {
             g.seen.insert(token.to_string(), now);
             g.own_seen.insert(token.to_string(), now);
             g.on_page.insert(token.to_string());
+            g.carry_log.remove(&format!("~awayat {}", token));
             if *PARTY_GATE {
                 // the whole party is on its search pages now: a lobby the gate sent it out of takes it again at once
                 let mem = PARTIES.members(token);

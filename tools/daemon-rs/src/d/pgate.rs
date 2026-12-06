@@ -20,6 +20,8 @@ pub static PARTY_GATE: LazyLock<bool> = LazyLock::new(|| crate::env_is1("T2R_PAR
 pub static GATE_OWN_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_GATE_OWN_S", 20.0));
 /// seconds a party the gate refused stays out of the lobby it was refused from (strangers in that lobby can start meanwhile)
 pub const GATE_APART_S: f64 = 20.0;
+/// seconds a lobby waits for a party member off its search page before that party leaves the lobby (the strangers may start then)
+pub const GATE_AWAY_S: f64 = 10.0;
 
 /// the placement path asking
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,6 +81,22 @@ pub fn gate_log(how: Place, unit: &[String], why: &str) {
 }
 
 impl MMState {
+    /// how long (s) the longest-waiting member of `unit` has been unable to start (off its search page or no live link), counted from the
+    /// first pass that saw it so; a member that can start again loses its mark (its own FIND MATCH clears it too, enqueue)
+    pub fn gate_away_for(&mut self, unit: &[String], now: f64) -> f64 {
+        let mut most: f64 = 0.0;
+        for m in unit {
+            let k = format!("~awayat {}", m);
+            let own = self.own_seen.get(m).copied().unwrap_or(0.0);
+            if link_up(m) && self.on_page.contains(m) && now - own <= *GATE_OWN_S {
+                self.carry_log.remove(&k);
+            } else {
+                most = most.max(now - *self.carry_log.entry(k).or_insert(now));
+            }
+        }
+        most
+    }
+
     /// The one party gate. `placed`: the players this step seats (a new match: all of its players; a join: the joiner and the mates joining
     /// with it). `mid`: the running match they go into (join / follow / reconnect), None for a new match. `online`: PRES_TOKENS.
     /// Ok = book it. Err((unit, why)) = do not seat anybody of `unit` (the party that failed) now.
