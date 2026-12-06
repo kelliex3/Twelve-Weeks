@@ -27040,6 +27040,12 @@ static void dm_flesh_sound(uint64_t ent) {     // ent: the body that is hit (3D:
 // Not when that enemy is in a paired move (the engine's pick skips it, mcam_body_filter). t2r-dmelee-stand-cone-old.txt = old.
 #define DM_STAND_CONE_REACH 4.5f    // m: 3.64 m sprint attack travel + ~0.9 m contact spacing
 #define DM_STAND_CONE_COS 0.5f      // +-60 deg of our facing
+// Player priority up to 3 m (user rule: "melee should have player priority for up to 3m instead of downed player"): one plain ring replaces the rings
+// above. A standing enemy within DM_STAND_PRIO at ANY bearing wins over any downed body, the body at our feet too (no 1 m exception). Past 3 m the
+// body wins: the 4.5 m front cone is off. Between DM_STAND_REACH and DM_STAND_PRIO an enemy in a paired move does not count (the engine's pick skips
+// it, mcam_body_filter, so the swing would find nobody). Height window |dy| < 1.2 m as before. t2r-dmelee-stand-3m-old.txt = the rings above (old).
+#define DM_STAND_PRIO 3.0f          // m
+static int dm_stand_3m_old(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-dmelee-stand-3m-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
 static int dm_stand_cone_old(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-dmelee-stand-cone-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
 #define MSG_DMELEE 0x4E             // ours: [u8 victim slot][u8 side 0 front-back / 1 left / 2 right][u8 1 = strike started]
 // Round 3 (2013 has its own downed kick, not a segment of the head-stomp execution): the strike is 2013's own
@@ -27419,7 +27425,8 @@ static int dm_target(const float *mp, float reach, float *dist) {
     typedef void *(*fn_proc)(uint64_t);
     float fx = 2 * (mp[4] * mp[6] + mp[7] * mp[5]), fz = 1 - 2 * (mp[4] * mp[4] + mp[5] * mp[5]);
     uint32_t self = *(uint32_t *)VMA(0x180138090);
-    int best = -1, cone_sl = -1; float bd = reach * reach, sd = 1e9f, sd_far = 1e9f, cone_d2 = 1e9f;
+    int best = -1, cone_sl = -1, p3_sl = -1; float bd = reach * reach, sd = 1e9f, sd_far = 1e9f, cone_d2 = 1e9f, p3_d2 = 1e9f;
+    int s3m = !dm_stand_3m_old();      // player priority up to 3 m (note at DM_STAND_PRIO)
     for (uint32_t sl = 0; sl < T2R_MAX_PEERS; sl++) {
         if (sl == self || is_teammate(sl)) continue;
         uint8_t *peer = ((fn_peer)t2r_peer)(sl);
@@ -27433,6 +27440,10 @@ static int dm_target(const float *mp, float reach, float *dist) {
         // downed slot 4 at 2.67 m -> the kick): a standing enemy in melee reach wins over a body even when the body is the closer one; the engine's lunge
         // reaches ~2 m + its melee reach, so a standing enemy up to the kick's 3.1 m in the front half plane counts too, unless the body is right at our feet
         if (g_peer_downed[sl] != 1) {
+            if (s3m) {
+                if (dy > -1.2f && dy < 1.2f && d <= DM_STAND_PRIO && (d <= DM_STAND_REACH || (!psync_busy_slot(sl) && !gx_busy_slot(sl))) && d2 < p3_d2) { p3_d2 = d2; p3_sl = (int)sl; }
+                continue;
+            }
             if (dy > -1.2f && dy < 1.2f) {
                 // (log [275886]-[275893]: a downed body at 0.85 m beat a standing enemy at 2.03 m that stood 143 deg off our pre-press facing - the engine then spun us for its lunge): within the normal engage reach a standing enemy counts at ANY bearing
                 if (d <= DM_STAND_REACH) { if (d2 < sd) sd = d2; }
@@ -27447,6 +27458,11 @@ static int dm_target(const float *mp, float reach, float *dist) {
         if (d2 > bd || dy <= -1.5f || dy >= 1.5f) continue;
         if (d > 0.3f && (fx * dx + fz * dz) < 0.0f) continue;
         bd = d2; best = (int)sl;
+    }
+    if (best >= 0 && p3_sl >= 0) {      // player priority up to 3 m (note at DM_STAND_PRIO)
+        static int nl3; static uint64_t lf3;
+        if (g_frame - lf3 > 30 && LOGCAP(nl3, 40)) { lf3 = g_frame; xlog("dmelee: standing enemy slot %d at %.2f m wins over downed slot %d at %.2f m (player priority up to %.1f m, any bearing) - no ground attack (t2r-dmelee-stand-3m-old.txt = old)", p3_sl, __builtin_sqrtf(p3_d2), best, __builtin_sqrtf(bd), (double)DM_STAND_PRIO); }
+        return -1;
     }
     if (best >= 0 && (sd < 1e9f || (sd_far < 1e9f && bd > 1.0f))) return -1;      // (a standing enemy wins over any body; the far ring only while the body is more than 1 m away)
     if (best >= 0 && cone_sl >= 0) {      // standing enemies first: one ahead within DM_STAND_CONE_REACH wins over the body (note at DM_STAND_CONE_REACH)
