@@ -69457,8 +69457,6 @@ static volatile int32_t *bds_ours(void *ds) {
     if (sid == fnv64("to1-voice-chat")) return &g_voice_chat3;
     if (sid == fnv64("to1-voice-key")) return &g_voice_key;
     if (sid == fnv64("to1-voice-mic")) return &g_mic_dev;
-    if (sid == fnv64("to1-mic-vol")) return &g_mic_vol;
-    if (sid == fnv64("to1-voice-vol")) return &g_voice_vol;
     if (bds_p1(ds)) return &g_p1m_pref;
     int m = bds_mock(ds);
     return m == 1 ? &g_region_pref2 : m == 2 ? &g_input_pref : NULL;
@@ -69477,7 +69475,6 @@ static uint64_t bds_item_sid(void *ds, int index) {
     if (bds_ds_sid(ds) == fnv64("to1-voice-chat")) return fnv64(index == 2 ? "TO1_VOICE_OPEN" : index == 1 ? "TO1_VOICE_PTT" : "MENU_OFF");
     if (bds_ds_sid(ds) == fnv64("to1-voice-key")) return fnv64(VC_KEY_CI[index >= 0 && index < 6 ? index : 0]);
     if (bds_ds_sid(ds) == fnv64("to1-voice-mic")) return vc_dyn_sid(1, index);      // device names (voice.c vc_dyn_text answers them)
-    if (bds_ds_sid(ds) == fnv64("to1-mic-vol") || bds_ds_sid(ds) == fnv64("to1-voice-vol")) return vc_dyn_sid(0, index);   // "0%" .. "200%"
     return index == 1 ? fnv64("MENU_ON") : fnv64("MENU_OFF");
 }
 static void *bds_item_hook(void *ds, int index, void *widget) {
@@ -69498,7 +69495,6 @@ static void bds_range_hook(void *ds, int *mn, int *mx, int *df) {
     if (!bds_ours(ds)) { g_bds_range_t(ds, mn, mx, df); return; }
     *mn = 0; *mx = bds_mock(ds) == 1 ? 3 : bds_mock(ds) || bds_ds_sid(ds) == fnv64("to1-voice-chat") ? 2 : bds_ds_sid(ds) == fnv64("to1-voice-key") ? 5 : 1; *df = bds_ds_sid(ds) == fnv64("to1-voice-chat") ? 1 : 0;
     if (bds_ds_sid(ds) == fnv64("to1-voice-mic")) { *mx = vc_mic_count(); *df = 0; }
-    if (bds_ds_sid(ds) == fnv64("to1-mic-vol") || bds_ds_sid(ds) == fnv64("to1-voice-vol")) { *mx = 10; *df = 5; }
 }
 static int32_t *bds_val_hook(void *ds) {
     volatile int32_t *v = bds_ours(ds);
@@ -69545,6 +69541,7 @@ static void install_bds_state(void) {
     VirtualProtect(slot, 8, old, &old);
     xlog("settings: REGION PREFERENCE / INPUT PREFERENCE rows greyed out (DataSourceSelector state slot wrapped, mockup held at ANY)");
 }
+#define PSENS_VT_RVA  0x2d2b5f0      // Menu2::DataSourceSliderGame vtable (the voice sliders + pad sens wraps below)
 static void bds_ensure_hook(void) {
     static int done;
     g_bds_ensure_t();
@@ -69565,8 +69562,13 @@ static void bds_ensure_hook(void) {
     uint64_t rv3 = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-voice-chat"), fnv64("TO1_VOICE_CHAT"), 0, 0);
     xlog("settings: VOICE CHAT row source to1-voice-chat created (%p), value %d (0 OFF, 1 PUSH TO TALK, 2 OPEN MIC)", (void *)rv3, g_voice_chat3);
     uint64_t rvm[3] = {create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-voice-mic"), fnv64("TO1_VOICE_MIC"), 0, 0),
-                       create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-mic-vol"), fnv64("TO1_MIC_VOL"), 0, 0),
-                       create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-voice-vol"), fnv64("TO1_VOICE_VOL"), 0, 0)};
+                       create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSliderGame"), fnv64("to1-mic-vol"), fnv64("TO1_MIC_VOL"), 0, 0),      // sliders: the
+                       create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSliderGame"), fnv64("to1-voice-vol"), fnv64("TO1_VOICE_VOL"), 0, 0)};   // vsl_* slot hooks answer them
+    for (int k = 1; k < 3; k++) {
+        uintptr_t vt = rvm[k] && !IsBadReadPtr((void *)rvm[k], 16) ? *(uintptr_t *)rvm[k] : 0;
+        xlog("voice sliders: %s source created (%p, vtable exe+%llx%s)", k == 1 ? "to1-mic-vol" : "to1-voice-vol", (void *)rvm[k],
+             vt ? (unsigned long long)(vt - (uintptr_t)exe) : 0ULL, vt == (uintptr_t)(exe + PSENS_VT_RVA) ? ", slider hooks apply" : " - NOT DataSourceSliderGame, slider stays at its default");
+    }
     xlog("settings: MICROPHONE / MICROPHONE VOLUME / VOICE CHAT VOLUME sources created (%p %p %p): device %d of %d, %d %%, %d %%", (void *)rvm[0], (void *)rvm[1], (void *)rvm[2],
          g_mic_dev, vc_mic_count(), g_mic_vol * 20, g_voice_vol * 20);
     xlog("settings: VOICE CHAT data sources created (%p %p %p): %s, %s, key %d", (void *)rv[0], (void *)rv[1], (void *)rv[2], g_voice_off ? "OFF" : "on", g_voice_mode ? "open mic" : "push to talk", g_voice_key);
@@ -69636,14 +69638,55 @@ static void feature_settings_persist(void) {
 // follow multiplies the stored value (camera-sensitivity x 2.0 at exe 0x141fc7cc7), aim and scoped the same way. ramp-power-adjust
 // (same 1..100 branch) is a curve, not a sensitivity: left at 100. Mouse and gyro sliders are untouched.
 // t2r-no-pad-sens-300.txt next to the exe = stock range. Log lines start with "pad sens:".
-#define PSENS_VT_RVA  0x2d2b5f0
+//
+// MICROPHONE VOLUME / VOICE CHAT VOLUME sliders. The two OPTIONS > MULTIPLAYER
+// rows are slider-default references whose data sources to1-mic-vol / to1-voice-vol are created as DataSourceSliderGame
+// (bds_ensure_hook), so the engine's own slider (mouse drag, keys, pad) drives them. Three slots of that vtable answer our two sids
+// and pass every other sid on unchanged:
+//   +0xe8 range (min, max, steps, default): 0..200, 10 steps, default 100 (the old selector's 0 % .. 200 % in 20 % steps)
+//   +0xf8 getter float (ds, a2): the shown value = step x 20
+//   +0x58 setter (ds, flag, variant, a4): the slider's SetValue (+0x100) clamps to the range and hands a float variant
+//         (value at +0, type word at +0xc, 6 = float); the step goes to g_mic_vol / g_voice_vol (0..10, settings rows 21 / 22)
+// The setter and getter are taken from the vtable at run time (no new exe address); log lines start with "voice sliders:".
 #define PSENS_FN_RVA  0xf39490
 #define PSENS_MAX     300.0f
 typedef void (*fn_psens_range)(void *ds, float *mn, float *mx, float *steps, float *def, void *a6);
+typedef float (*fn_vsl_get)(void *ds, void *a2);
+typedef void (*fn_vsl_set)(void *ds, int flag, void *variant, void *a4);
 static fn_psens_range g_psens_orig;
+static fn_vsl_get g_vsl_get_orig;
+static fn_vsl_set g_vsl_set_orig;
+static int g_psens_on;
+static volatile int32_t *vsl_ours(void *ds) {
+    if (!ds || IsBadReadPtr((uint8_t *)ds + 8, 8)) return 0;
+    static uint64_t mic, voice;
+    if (!mic) { mic = fnv64("to1-mic-vol"); voice = fnv64("to1-voice-vol"); }
+    uint64_t id = *(uint64_t *)((uint8_t *)ds + 8);
+    return id == mic ? &g_mic_vol : id == voice ? &g_voice_vol : 0;
+}
+static float vsl_get_hook(void *ds, void *a2) {
+    volatile int32_t *v = vsl_ours(ds);
+    return v ? (float)(*v * 20) : g_vsl_get_orig(ds, a2);
+}
+static void vsl_set_hook(void *ds, int flag, void *variant, void *a4) {
+    volatile int32_t *v = vsl_ours(ds);
+    if (!v) { g_vsl_set_orig(ds, flag, variant, a4); return; }
+    if (!variant || IsBadReadPtr(variant, 16)) return;
+    uint16_t type = *(uint16_t *)((uint8_t *)variant + 0xc);
+    float f = type == 6 ? *(float *)variant : (float)*(int32_t *)variant;
+    int step = (int)(f / 20.0f + 0.5f);
+    *v = step < 0 ? 0 : step > 10 ? 10 : step;
+}
 static void psens_range_hook(void *ds, float *mn, float *mx, float *steps, float *def, void *a6) {
+    if (vsl_ours(ds)) {
+        if (mn) *mn = 0.0f;
+        if (mx) *mx = 200.0f;
+        if (steps) *steps = 10.0f;
+        if (def) *def = 100.0f;
+        return;
+    }
     g_psens_orig(ds, mn, mx, steps, def, a6);
-    if (!ds || IsBadReadPtr((uint8_t *)ds + 8, 8) || !mn || !mx || !steps) return;
+    if (!g_psens_on || !ds || IsBadReadPtr((uint8_t *)ds + 8, 8) || !mn || !mx || !steps) return;
     static uint64_t ids[7];
     if (!ids[0]) {
         static const char *names[] = {"camera-sensitivity-x", "camera-sensitivity-y", "aim-sensitivity-x", "aim-sensitivity-y",
@@ -69659,21 +69702,38 @@ static void psens_range_hook(void *ds, float *mn, float *mx, float *steps, float
             return;
         }
 }
+static int vsl_slot(uint8_t *exe, unsigned off, void *hook, void **orig) {
+    void **slot = (void **)(exe + PSENS_VT_RVA + off);
+    MEMORY_BASIC_INFORMATION mi;
+    uint8_t *f = IsBadReadPtr(slot, 8) ? 0 : (uint8_t *)*slot;
+    if (!f || f < exe || f >= exe + 0x3000000 || !VirtualQuery(f, &mi, sizeof mi) || !(mi.Protect & 0xF0)) return 0;
+    DWORD old;
+    if (!VirtualProtect(slot, 8, PAGE_READWRITE, &old)) return 0;
+    *orig = f;
+    *(void *volatile *)slot = hook;
+    VirtualProtect(slot, 8, old, &old);
+    return 1;
+}
 static void feature_pad_sens_range(void) {
     static int done;
     if (done) return;
     done = 1;
     FILE *fl = exe_side_open("t2r-no-pad-sens-300.txt", "r");
-    if (fl) { fclose(fl); xlog("pad sens: stock 1..100 range (t2r-no-pad-sens-300.txt)"); return; }
+    g_psens_on = !fl;
+    if (fl) { fclose(fl); xlog("pad sens: stock 1..100 range (t2r-no-pad-sens-300.txt)"); }
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
     void **slot = (void **)(exe + PSENS_VT_RVA + 0xe8);
-    if (IsBadReadPtr(slot, 8) || *slot != (void *)(exe + PSENS_FN_RVA)) { hook_fail("pad sens: DataSourceSliderGame vtable (exe+2d2b5f0) differs - stock range"); return; }
+    if (IsBadReadPtr(slot, 8) || *slot != (void *)(exe + PSENS_FN_RVA)) { hook_fail("pad sens: DataSourceSliderGame vtable (exe+2d2b5f0) differs - stock range, no voice sliders"); return; }
+    if (!vsl_slot(exe, 0xf8, (void *)vsl_get_hook, (void **)&g_vsl_get_orig) || !vsl_slot(exe, 0x58, (void *)vsl_set_hook, (void **)&g_vsl_set_orig)) {
+        hook_fail("voice sliders: DataSourceSliderGame getter / setter slot not wrapped - MICROPHONE / VOICE CHAT VOLUME sliders stay at their defaults");
+    }
     g_psens_orig = (fn_psens_range)*slot;
     DWORD old;
     if (!VirtualProtect(slot, 8, PAGE_READWRITE, &old)) { hook_fail("pad sens: vtable slot not writable"); return; }
     *slot = (void *)psens_range_hook;
     VirtualProtect(slot, 8, old, &old);
-    xlog("pad sens: controller camera / aim / scoped sensitivity + aim acceleration sliders go to %.0f", PSENS_MAX);
+    if (g_psens_on) xlog("pad sens: controller camera / aim / scoped sensitivity + aim acceleration sliders go to %.0f", PSENS_MAX);
+    xlog("voice sliders: MICROPHONE VOLUME / VOICE CHAT VOLUME on the slider class (%d %%, %d %%)", g_mic_vol * 20, g_voice_vol * 20);
 }
 
 // ---------------------------------------------------------------- mouse sensitivity guard (re/sens-reset-1019.md)

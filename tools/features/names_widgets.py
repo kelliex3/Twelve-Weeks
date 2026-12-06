@@ -117,6 +117,10 @@ VOICE_ROWS = (("selectorVoiceChat", "TO1_VOICE_CHAT", "to1-voice-chat"),
               ("selectorVoiceMic", "TO1_VOICE_MIC", "to1-voice-mic"), ("selectorMicVol", "TO1_MIC_VOL", "to1-mic-vol"),
               ("selectorVoiceVol", "TO1_VOICE_VOL", "to1-voice-vol"))
 VOICE_NAMES = tuple(r[0] for r in VOICE_ROWS)
+# MICROPHONE VOLUME / VOICE CHAT VOLUME are the stock slider row (the OPTIONS > AUDIO Overall volume: menu/components/slider-default.widget,
+# 58 high); t2r-ext creates their sources as DataSourceSliderGame (0..200, 10 steps)
+VOICE_SLIDERS = ("selectorMicVol", "selectorVoiceVol")
+SLIDER_SRC = "menu/components/slider-default.widget"
 # the rows no longer push a capture page: they
 # rebind in place as the native PC CONTROLS > KEYBOARD page does (pc/menu/page-button-remap-pc, rows item-button-remap-default-pc): a
 # 150-high row, a 288 x 108 key cell, select = HOLD NEW INPUT, hold the new key until the bar is full. The row action is a send-event no
@@ -248,6 +252,9 @@ def add_options_hint(wdir, main):
     for nm, ci, ds in VOICE_ROWS:
         r = copy.deepcopy(sel)
         r.update(guid=t2guid.guid(), name=nm, cipherId=ci)
+        if nm in VOICE_SLIDERS:
+            r.update(source=SLIDER_SRC, engineClass="Menu2::Slider")
+            r["rectSizeDelta.height"] = 58.0
         r["tags"] = {"dataSource": ds}
         voice.append(r)
     remap_src = remap_button_widget(wdir)

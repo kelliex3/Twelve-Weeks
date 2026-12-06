@@ -38,6 +38,7 @@ VALUES = {"to1-reticle-mode": "MENU_ON", "to1-menu-fps-cap": "MENU_ON", "to1-rad
           "to1-mp-ui-off": "MENU_OFF", "to1-mp-radar-off": "MENU_OFF", "to1-mp-lives-off": "MENU_OFF", "to1-mp-supplies-off": "MENU_OFF",
           "to1-region-pref": "TO1_PREF_ANY", "to1-input-pref": "TO1_PREF_ANY", "to1-p1-pref": "TO1_P1_DEFAULT"}
 MOCK_SOURCES = {r[2] for r in names_widgets.MOCK_ROWS}
+SLIDER_VALUES = {"to1-mic-vol": (100.0, 200.0), "to1-voice-vol": (100.0, 200.0)}   # slider rows: (shown value, max), min 0
 P1_SOURCES = {r[2] for r in names_widgets.P1_ROWS}      # PART I MAPS: a working row, greyed out only in the "locked" variant (no Part I maps installed)
 
 
@@ -78,7 +79,8 @@ def page_rows(pak):
     wd = tempfile.mkdtemp(prefix="mpopt_")
     try:
         subprocess.run([GUI2, "extract", pak, wd, "--sidbase", SIDBASE], check=True, capture_output=True)
-        names_widgets.add_options_hint(wd, None)
+        main = json.load(open(os.path.join(wd, "to1", "main-menu.widget.json"), encoding="utf-8"))     # (the key cells take its templates)
+        names_widgets.add_options_hint(wd, main)
         w = json.load(open(os.path.join(wd, "to1", "options-menu-multiplayer.widget.json"), encoding="utf-8"))
     finally:
         shutil.rmtree(wd, ignore_errors=True)
@@ -156,7 +158,18 @@ def render(pak, out, pl=False, focus="selectorRegionPref", scale=0.5, p1="defaul
             d = ImageDraw.Draw(img)
         indent = 60 * scale if "dependent" in r.get("source", "") else 0
         d.text((lx + 50 * scale + indent, cy), get(r["cipherId"]), font=font(41), fill=col, anchor="lm")
-        if ds:
+        if ds and "slider" in r.get("source", ""):
+            # slider-default: rightFlow 482 wide ends 21.75 left of the row's right edge; the value text right-aligned 72 into it,
+            # the bar (slider-bar-default) its last 280 units: a thin line, filled up to the knob (a 40-unit disc)
+            right = lx + cw
+            v, vmax = SLIDER_VALUES.get(ds, (0.0, 1.0))
+            fx0, fx1 = right - 301.75 * scale, right - 21.75 * scale
+            kx = fx0 + (fx1 - fx0) * v / vmax
+            d.text((right - 432 * scale, cy), "%d" % v, font=font(35), fill=col, anchor="rm")
+            d.line([(fx0, cy), (fx1, cy)], fill=COL["line"], width=max(1, int(4.5 * scale)))
+            d.line([(fx0, cy), (kx, cy)], fill=col, width=max(1, int(4.5 * scale)))
+            d.ellipse([kx - 20 * scale, cy - 20 * scale, kx + 20 * scale, cy + 20 * scale], fill=col)
+        elif ds:
             right = lx + cw
             # value group (arrows) at the right, the lock left of it, the value text right-aligned left of the lock (show-disabled order)
             arrow(d, right - 85 * scale, cy, s, col, True)
@@ -191,6 +204,7 @@ def main():
         print(render(pak, os.path.join(a.out, f"mp-options-focus-bow{sfx}.png"), pl, "selectorBowAimArc"))
         print(render(pak, os.path.join(a.out, f"mp-options-p1-always{sfx}.png"), pl, "selectorPartIMaps", p1="always"))
         print(render(pak, os.path.join(a.out, f"mp-options-p1-locked{sfx}.png"), pl, "selectorPartIMaps", p1="locked"))
+        print(render(pak, os.path.join(a.out, f"mp-options-voice-slider{sfx}.png"), pl, "selectorMicVol"))
 
 
 if __name__ == "__main__":
