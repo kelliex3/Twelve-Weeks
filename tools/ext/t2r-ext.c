@@ -56053,7 +56053,7 @@ static uint64_t music_play(const char *name, const char *why) {
 // when the front end shows; the build's music-settings.bin overlay (dc_data_patches.make_menu_music_overlay) gives that playlist five
 // cues (one per track, tools/features/menu_music.py slices them), which the engine plays once each in random order like any other
 // multi-chunk playlist. Nothing here selects a track: this only logs when the playlist starts / ends (to time a visit, polled 0.5 s).
-// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 25,
+// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 26,
 // 0 = NEW (the default: end credits score / theater arrival / finding Owen, tools/features/menu_music.py NEW_TRACKS), 1 = CLASSIC (the five 2013
 // lobby tracks). The build's music-settings.bin overlay puts all eight cues in one row of the donor playlist's chunk array (0..4 classic, 5..7 new)
 // and points *music-playlist-t2r-credits-in-menu* (the playlist winmm fires and re-fires) at chunk 5 with count 3. CLASSIC = the same playlist
@@ -57496,6 +57496,10 @@ static void feature_radar_pulses(void) {
 // message just in (trade_peer_dead). Re-read every 6 frames; a respawn clears all of them -> alive.
 // Only visibility changes are sent (logged "team figures: ..."). t2r-no-figures.txt turns it off.
 static int g_no_figures;
+// HUD STYLE (OPTIONS > MULTIPLAYER, settings field 25): 0 CLASSIC = the 2013 colours the widgets are built with, 1 MODERN = the game's own
+// white HUD look (the default: a settings file from before field 25 gets MODERN too). The figures show their MODERN leaves (<row>AM / <row>XM, white ours / grey enemy); hud_style_tick colours the rest.
+static volatile int32_t g_hud_style = 1;
+static void hud_style_tick(void);
 static void feature_hud_lives(void);
 static void nan_ray_tick(void);
 static void fig_set_vis(const char *row, const char *leaf, int on) {
@@ -57525,8 +57529,9 @@ static void feature_team_figures(void) {
     static int cache[9] = {-9, -9, -9, -9, -9, -9, -9, -9, -9}, want[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}, retry;
     static uint32_t who[8];
     uint64_t page = *(uint64_t *)VMA(0x180189BA0);
-    static int pnl_hid = -1;
-    if (page != pg) { pg = page; for (int i = 0; i < 9; i++) cache[i] = -9; pnl_hid = -1; }
+    static int pnl_hid = -1, style = -1;
+    int st = g_hud_style ? 1 : 0;
+    if (page != pg || st != style) { pg = page; style = st; for (int i = 0; i < 9; i++) cache[i] = -9; pnl_hid = -1; }
     if (!page) return;
     if (!(g_frame % 6)) {
         int n[2] = {0, 0};            // want: -1 hidden, 0 alive, 1 dead (index side*4 + k; 8 = the ":")
@@ -57564,8 +57569,10 @@ static void feature_team_figures(void) {
         if (want[i] >= 0)
             xlog("team figures: %s slot %u (%s) %s", row, who[i], i < 4 ? "ours" : "enemy", want[i] ? "DEAD" : "alive");
         char leaf[12];
-        snprintf(leaf, sizeof leaf, "%sA", row); fig_set_vis(row, leaf, want[i] == 0);
-        snprintf(leaf, sizeof leaf, "%sX", row); fig_set_vis(row, leaf, want[i] == 1);
+        snprintf(leaf, sizeof leaf, "%sA", row); fig_set_vis(row, leaf, want[i] == 0 && !st);
+        snprintf(leaf, sizeof leaf, "%sX", row); fig_set_vis(row, leaf, want[i] == 1 && !st);
+        snprintf(leaf, sizeof leaf, "%sAM", row); fig_set_vis(row, leaf, want[i] == 0 && st);      // (older pak without them: no widget, nothing shows in MODERN)
+        snprintf(leaf, sizeof leaf, "%sXM", row); fig_set_vis(row, leaf, want[i] == 1 && st);
         cache[i] = want[i];
     }
 }
@@ -58062,7 +58069,7 @@ static void marker_draw_hook(void) {
     hud_geom();
     g_marker_tramp();
     LARGE_INTEGER dq0_, dq1_; QueryPerformanceCounter(&dq0_);      // perf30: our HUD draw work (not the engine marker draw above)
-    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
+    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); hud_style_tick(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
     QueryPerformanceCounter(&dq1_);
     if (g_pl_counting) { int64_t dd_ = dq1_.QuadPart - dq0_.QuadPart; g_pl_dr_sum += dd_; g_pl_dr_n++; if (dd_ > g_pl_dr_max) g_pl_dr_max = dd_; }
 }
@@ -69475,20 +69482,21 @@ static int32_t *settings_ptr(int i) {
     case 13: return (int32_t *)&g_p1m_pref;       // PART I MAPS (working row, forced 0 while locked - see p1m_locked)
     case 11: return (int32_t *)&g_region_pref;    // reserved (was the REGION PREFERENCE mockup), always 0
     case 23: return (int32_t *)&g_region_pref2;   // REGION PREFERENCE: 0 ANY, 1 NORTH AMERICA, 2 EUROPE, 3 ASIA-PACIFIC
+    case 25: return (int32_t *)&g_hud_style;      // HUD STYLE: 0 CLASSIC, 1 MODERN
     case 24: return (int32_t *)&g_swap_vk;        // SHOULDER SWAP KEY rebind cell (virtual key, 0 = not set)
     case 12: return (int32_t *)&g_input_pref;     // INPUT PREFERENCE (mockup row, reserved: always 0 = ANY while MOCK_LOCKED)
-    case 25: return (int32_t *)&g_menu_music;     // MENU MUSIC: 0 NEW, 1 CLASSIC
+    case 26: return (int32_t *)&g_menu_music;     // MENU MUSIC: 0 NEW, 1 CLASSIC
     default: return (int32_t *)VMA(0x18013822C);  // 60 FPS LOCK = winmm to1-menu-fps-cap (range 0..1, default 1; the page's movss 60.0 at winmm 0x1800633cd)
     }
 }
-#define NSETTINGS 26
+#define NSETTINGS 27
 static int32_t g_settings_last[NSETTINGS];
 static int g_settings_ok;
 static void settings_save(void) {
     FILE *f = fopen(g_settings_path, "w");
     if (!f) return;
     for (int i = 0; i < NSETTINGS; i++) fprintf(f, "%d ", i == 13 ? p1m_store() : *settings_ptr(i));       // PART I MAPS: the kept choice while the row is locked
-    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref swap-vk menu-music (t2r)\n", f);
+    fputs("\n# subtitles names colors reticle radar bow-arc fps-lock mp-ui-off hide-radar hide-lives hide-supplies region-pref input-pref part1-maps chat-off voice-off voice-mode voice-key ptt-vk mark-vk mic-dev mic-vol voice-vol region-pref swap-vk hud-style menu-music (t2r)\n", f);
     fclose(f);
 }
 static void apply_settings_defaults(void) {
@@ -69500,10 +69508,10 @@ static void apply_settings_defaults(void) {
     static const uint8_t expect[7] = {0x48, 0x8D, 0x05, 0x60, 0x82, 0x0D, 0x07};   // lea rax,[rip+0x70d8260]
     #endif
     if (memcmp(exe + 0x1c82c59, expect, 7)) { hook_miss(exe + 0x1c82c59, 7, "settings: exe build differs, skipped"); return; }
-    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0, 0};
+    int32_t v[NSETTINGS] = {2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0, 1, 0};
     FILE *f = fopen(g_settings_path, "r");
-    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
-                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23], &v[24], &v[25]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
+    int nf = f ? fscanf(f, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10],
+                        &v[11], &v[12], &v[13], &v[14], &v[15], &v[16], &v[17], &v[18], &v[19], &v[20], &v[21], &v[22], &v[23], &v[24], &v[25], &v[26]) : 0;   // an old 5/6-field file keeps the later defaults (bow arc on, fps lock on)
     int have = nf >= 5;
     if (f) fclose(f);
     if (v[5] != 0) v[5] = 1;
@@ -69522,7 +69530,8 @@ static void apply_settings_defaults(void) {
     for (int i = 21; i < 23; i++) if (v[i] < 0 || v[i] > 10) v[i] = 5;
     if (v[23] < 0 || v[23] > 3) v[23] = 0;                       // REGION PREFERENCE (a file from before field 23: ANY)
     if (v[24] < 2 || v[24] > 254 || v[24] == VK_ESCAPE) v[24] = 0;   // SHOULDER SWAP KEY (a file from before field 24: not set)
-    if (v[25] != 0) v[25] = 1;                                   // MENU MUSIC (a file from before field 25: NEW)
+    if (v[25] != 0) v[25] = 1;                                   // HUD STYLE (a file from before field 25: MODERN, the default)
+    if (v[26] != 0) v[26] = 1;                                   // MENU MUSIC (a file from before field 26: NEW)
     g_p1m_keep = v[13];                                          // (the row reads 0 until the Part I maps are seen; the kept choice comes back then)
     for (int i = 0; i < NSETTINGS; i++) *settings_ptr(i) = v[i];
     if (!have || nf < NSETTINGS) settings_save();
@@ -69532,6 +69541,7 @@ static void apply_settings_defaults(void) {
          v[0], v[1], v[2], v[3], v[4], v[5] ? "on" : "off");
     xlog("settings: fps lock %s, DISABLE MP UI %s (radar %d lives %d supplies %d), DISABLE CHAT %s applied (file)", v[6] ? "on" : "off", v[7] ? "on" : "off", v[8], v[9], v[10], v[14] ? "on" : "off");
     xlog("settings: voice chat %s, %s, push to talk key %d (vk 0x%02x), mark vk 0x%02x, microphone %d, mic volume %d %%, voice volume %d %%", v[15] ? "OFF" : "on", v[16] ? "open mic" : "push to talk", v[17], v[18], v[19], v[20], v[21] * 20, v[22] * 20);
+    xlog("settings: HUD STYLE %s", v[25] ? "MODERN" : "CLASSIC");
 }
 // BOW AIM ARC selector row on OPTIONS > MULTIPLAYER, built exactly like spec's three (reticle / menu fps cap / radar):
 //  - widget (names_widgets.add_options_hint): a Reference to menu/components/selector-default.widget in the page's `contents`
@@ -69566,6 +69576,7 @@ static volatile int32_t *bds_ours(void *ds) {
     if (sid == fnv64("to1-voice-chat")) return &g_voice_chat3;
     if (sid == fnv64("to1-voice-key")) return &g_voice_key;
     if (sid == fnv64("to1-voice-mic")) return &g_mic_dev;
+    if (sid == fnv64("to1-hud-style")) return &g_hud_style;
     if (bds_p1(ds)) return &g_p1m_pref;
     if (sid == fnv64("to1-menu-music")) return &g_menu_music;
     int m = bds_mock(ds);
@@ -69586,6 +69597,7 @@ static uint64_t bds_item_sid(void *ds, int index) {
     if (bds_ds_sid(ds) == fnv64("to1-voice-chat")) return fnv64(index == 2 ? "TO1_VOICE_OPEN" : index == 1 ? "TO1_VOICE_PTT" : "MENU_OFF");
     if (bds_ds_sid(ds) == fnv64("to1-voice-key")) return fnv64(VC_KEY_CI[index >= 0 && index < 6 ? index : 0]);
     if (bds_ds_sid(ds) == fnv64("to1-voice-mic")) return vc_dyn_sid(1, index);      // device names (voice.c vc_dyn_text answers them)
+    if (bds_ds_sid(ds) == fnv64("to1-hud-style")) return fnv64(index == 1 ? "TO1_HUD_MODERN" : "TO1_HUD_CLASSIC");
     return index == 1 ? fnv64("MENU_ON") : fnv64("MENU_OFF");
 }
 static void *bds_item_hook(void *ds, int index, void *widget) {
@@ -69604,7 +69616,7 @@ static void *bds_item_hook(void *ds, int index, void *widget) {
 }
 static void bds_range_hook(void *ds, int *mn, int *mx, int *df) {
     if (!bds_ours(ds)) { g_bds_range_t(ds, mn, mx, df); return; }
-    *mn = 0; *mx = bds_mock(ds) == 1 ? 3 : bds_mock(ds) || bds_ds_sid(ds) == fnv64("to1-voice-chat") ? 2 : bds_ds_sid(ds) == fnv64("to1-voice-key") ? 5 : 1; *df = bds_ds_sid(ds) == fnv64("to1-voice-chat") ? 1 : 0;
+    *mn = 0; *mx = bds_mock(ds) == 1 ? 3 : bds_mock(ds) || bds_ds_sid(ds) == fnv64("to1-voice-chat") ? 2 : bds_ds_sid(ds) == fnv64("to1-voice-key") ? 5 : 1; *df = bds_ds_sid(ds) == fnv64("to1-voice-chat") || bds_ds_sid(ds) == fnv64("to1-hud-style") ? 1 : 0;
     if (bds_ds_sid(ds) == fnv64("to1-voice-mic")) { *mx = vc_mic_count(); *df = 0; }
 }
 static int32_t *bds_val_hook(void *ds) {
@@ -69684,6 +69696,8 @@ static void bds_ensure_hook(void) {
          g_mic_dev, vc_mic_count(), g_mic_vol * 20, g_voice_vol * 20);
     xlog("settings: VOICE CHAT data sources created (%p %p %p): %s, %s, key %d", (void *)rv[0], (void *)rv[1], (void *)rv[2], g_voice_off ? "OFF" : "on", g_voice_mode ? "open mic" : "push to talk", g_voice_key);
     // the mockup rows: greyed out by bds_state_hook; the vtable each got is logged (expected exe+0x2f4cb68, the slot wrapped)
+    uint64_t rhs = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-hud-style"), fnv64("TO1_HUD_STYLE"), 0, 0);
+    xlog("settings: HUD STYLE data source to1-hud-style created (%p), value %s", (void *)rhs, g_hud_style ? "MODERN" : "CLASSIC");
     uint64_t rp1 = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-p1-pref"), fnv64("TO1_P1_MAPS"), 0, 0);
     xlog("settings: PART I MAPS data source to1-p1-pref created (%p), value %s", (void *)rp1, g_p1m_pref ? "ALWAYS" : "DEFAULT");
     uint64_t rmm = create_ds(exe + 0x949F7A6, fnv64("Menu2::DataSourceSelector"), fnv64("to1-menu-music"), fnv64("TO1_MENU_MUSIC"), 0, 0);   // MENU MUSIC
@@ -69728,7 +69742,7 @@ static void feature_settings_persist(void) {
     static const char *const nm[NSETTINGS] = {"subtitles", "names", "colors", "reticle", "radar", "BOW AIM ARC", "60 FPS LOCK", "DISABLE MP UI", "DISABLE RADAR",
                                               "DISABLE LIVES COUNTER", "DISABLE SUPPLIES / PARTS", "REGION PREFERENCE", "INPUT PREFERENCE", "PART I MAPS", "DISABLE CHAT",
                                               "DISABLE VOICE CHAT", "VOICE CHAT MODE", "PUSH TO TALK KEY", "PUSH TO TALK CELL", "MARK CELL",
-                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE", "SHOULDER SWAP KEY", "MENU MUSIC"};
+                                              "MICROPHONE", "MICROPHONE VOLUME", "VOICE CHAT VOLUME", "REGION PREFERENCE", "SHOULDER SWAP KEY", "HUD STYLE", "MENU MUSIC"};
     if (!g_settings_ok || (g_frame % 60)) return;
     voice_chat3_sync();
     int changed = 0;
@@ -69737,9 +69751,102 @@ static void feature_settings_persist(void) {
             g_settings_last[i] = *settings_ptr(i); changed = 1;
             if (i == 13 && !p1m_locked()) g_p1m_keep = g_p1m_pref ? 1 : 0;
             if (i == 23) xlog("regionpref: set to %s", g_settings_last[i] == 2 ? "EUROPE" : g_settings_last[i] == 1 ? "NORTH AMERICA" : "ANY");
-            xlog("settings: option row %s -> %d%s", nm[i], g_settings_last[i], ((i >= 5 && i < 11) || i == 14 || i == 15) ? (g_settings_last[i] ? " (ON)" : " (OFF)") : i == 16 ? (g_settings_last[i] ? " (OPEN MIC)" : " (PUSH TO TALK)") : i == 13 ? (g_settings_last[i] ? " (ALWAYS)" : " (DEFAULT)") : i == 25 ? (g_settings_last[i] ? " (CLASSIC)" : " (NEW)") : "");
+            xlog("settings: option row %s -> %d%s", nm[i], g_settings_last[i], ((i >= 5 && i < 11) || i == 14 || i == 15) ? (g_settings_last[i] ? " (ON)" : " (OFF)") : i == 16 ? (g_settings_last[i] ? " (OPEN MIC)" : " (PUSH TO TALK)") : i == 13 ? (g_settings_last[i] ? " (ALWAYS)" : " (DEFAULT)") : i == 25 ? (g_settings_last[i] ? " (MODERN)" : " (CLASSIC)") : i == 26 ? (g_settings_last[i] ? " (CLASSIC)" : " (NEW)") : "");
         }
     if (changed) { settings_save(); xlog("settings: saved the player's change (fps lock %s)", g_settings_last[6] ? "on" : "off"); }
+}
+
+// ---------------------------------------------------------------- HUD STYLE colours (g_hud_style, OPTIONS > MULTIPLAYER)
+// CLASSIC = the colours the widgets are built with (matchflow_widgets HUD_BLUE / HUD_RED, clan_widgets HUD_PARTS_GREEN / HUD_SUPPLY_BLUE,
+// interrogation_hud_widgets BLUE / RED). MODERN = the game's own palette: t2-white E6E6E6 for ours, PARTS and SUPPLIES, t2-bright-grey BDBDBD
+// for the enemy. Items: the lives numbers (all size twins) + leader underlines (score banner, sb_w), the PARTS / SUPPLIES icons + numbers and the
+// buy hint price (currency HUD page), the INTERROGATIONS bars, pips and padlocks (hud-root). The figures are separate leaves (feature_team_figures),
+// the kill feed names are drawn with the style's colours (feature_killfeed_draw).
+// MODERN goes through the engine's widget colour call (exe 0x141e5b7c0, as the downed health bar; the widget's own alpha kept). Each widget's
+// built colour (the packed bytes at +0x3a0..0x3b8) is kept the first time it is seen, keyed by object + id (+0x94), and CLASSIC copies it back
+// (+0x229 |= 0x20 redraw, as the downed bar's restore), so the option works both ways in a running match. Written when the style changes and
+// re-asserted every 30 frames (a new page instance = new widgets). Log "hud style: ...".
+typedef struct { uint8_t *w; uint32_t id; uint8_t col[0x18]; uint8_t on; } hs_ent_t;
+static hs_ent_t g_hs[192];
+static int g_hs_n;
+static hs_ent_t *hs_ent(uint8_t *o) {
+    uint32_t id = *(uint32_t *)(o + 0x94);
+    for (int i = 0; i < g_hs_n; i++) if (g_hs[i].w == o && g_hs[i].id == id) return &g_hs[i];
+    if (g_hs_n == (int)(sizeof g_hs / sizeof *g_hs)) {               // full: drop the entries of widgets that are gone
+        int k = 0;
+        for (int i = 0; i < g_hs_n; i++)
+            if (!IsBadReadPtr(g_hs[i].w, 0x410) && *(uint32_t *)(g_hs[i].w + 0x94) == g_hs[i].id) g_hs[k++] = g_hs[i];
+        g_hs_n = k;
+        if (k == (int)(sizeof g_hs / sizeof *g_hs)) return NULL;
+    }
+    hs_ent_t *e = &g_hs[g_hs_n++];
+    e->w = o; e->id = id; e->on = 0;
+    memcpy(e->col, o + 0x3a0, 0x18);
+    return e;
+}
+static int hs_apply(uint64_t path, int cls, int modern) {
+    static const float C[4][3] = {{0.902f, 0.902f, 0.902f}, {0.741f, 0.741f, 0.741f}, {0.902f, 0.902f, 0.902f}, {0.902f, 0.902f, 0.902f}};
+    uint8_t *o = path ? g2_find(path) : NULL;
+    if (!o || IsBadWritePtr(o, 0x410)) return 0;
+    hs_ent_t *e = hs_ent(o);
+    if (!e) return 0;
+    if (modern) {
+        __attribute__((aligned(16))) float c[4] = {C[cls][0], C[cls][1], C[cls][2], *(float *)(o + 0x3bc)};
+        ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
+        e->on = 1;
+    } else if (e->on) {
+        memcpy(o + 0x3a0, e->col, 0x18);
+        o[0x229] |= 0x20;
+        e->on = 0;
+    }
+    return 1;
+}
+static uint64_t hs_root_path(const char *rel) {          // a widget under canvas.hudRoot (as interrogation_hud.c ih_find)
+    uint64_t pa[9] = {fnv64("canvas.hudRoot"), (uint64_t)rel, 0, 0, 0, 0, 0, 0, 0};
+    uint64_t w = dc_call(fnv64("gui2-build-widget-path"), 9, pa);
+    return w == ~0ULL ? 0 : w;
+}
+static void hud_style_tick(void) {
+    enum { US, EN, PARTS, SUPPLY };
+    static int last = -1;
+    static uint64_t pg[2];
+    int st = g_hud_style ? 1 : 0;
+    uint64_t p0 = *(uint64_t *)VMA(0x180189BA0), p1 = *(uint64_t *)VMA(0x180189B90);
+    int fresh = p0 != pg[0] || p1 != pg[1];         // a new HUD page / score banner: colour its widgets at once (no 30-frame flash of the old colours)
+    pg[0] = p0; pg[1] = p1;
+    if (st == last && !fresh && (g_draw_frame % 30)) return;
+    if (st == last && !st) {                         // CLASSIC and nothing was coloured: nothing to do
+        int any = 0;
+        for (int i = 0; i < g_hs_n && !any; i++) any = g_hs[i].on;
+        if (!any) return;
+    }
+    int n = 0;
+    static const char *const LV[] = {"Lives", "LivesB", "LivesBig", "LivesBigB", "LivesMid", "LivesMidB", "UlBig2", "UlBig1", "UlSmall2", "UlSmall1"};
+    char nm[48];
+    if (match_substate() == 6)
+        for (int side = 0; side < 2; side++)
+            for (int k = 0; k < (int)(sizeof LV / sizeof *LV); k++) {
+                snprintf(nm, sizeof nm, "%s%s", side ? "enemy" : "ally", LV[k]);
+                n += hs_apply(sb_w(nm), side ? EN : US, st);
+            }
+    if (*(uint64_t *)VMA(0x180189BA0)) {
+        n += hs_apply(hud_widget("currencyGroup", "partsRow", "partsRowIcon"), PARTS, st);
+        n += hs_apply(hud_widget("currencyGroup", "partsRow", "partsAmount"), PARTS, st);
+        n += hs_apply(hud_widget("currencyGroup", "supplyRow", "supplyRowIcon"), SUPPLY, st);
+        n += hs_apply(hud_widget("currencyGroup", "supplyRow", "supplyAmount"), SUPPLY, st);
+        n += hs_apply(hud_widget("buyHint", "buyHintRow", "buyHintPrice"), PARTS, st);
+        n += hs_apply(hud_widget("buyHint", "buyHintRow", "buyHintCoin"), PARTS, st);
+    }
+    static int int_ok = -1;                          // the INTERROGATIONS block (absent in an older gui2-widgets.pak: looked up once)
+    if (int_ok < 0) int_ok = hs_root_path("t2rIntHud") != 0;
+    if (int_ok)
+        for (int r = 0; r < 2; r++) {
+            for (int i = 0; i < 5; i++) { snprintf(nm, sizeof nm, "t2rIntHud.f%d%d", r, i); n += hs_apply(hs_root_path(nm), r ? EN : US, st); }
+            for (int k = 0; k < 3; k++) { snprintf(nm, sizeof nm, "t2rIntHud.pf%d%d", r, k); n += hs_apply(hs_root_path(nm), r ? EN : US, st); }
+            for (int k = 0; k < 4; k++) { snprintf(nm, sizeof nm, "t2rIntHud.lk%d%c", r, "blrt"[k]); n += hs_apply(hs_root_path(nm), r ? EN : US, st); }
+        }
+    if (st != last) xlog("hud style: %s (%d widgets %s)", st ? "MODERN" : "CLASSIC", n, st ? "coloured white / grey" : "back to their built colours");
+    last = st;
 }
 
 // ---------------------------------------------------------------- controller sensitivity sliders up to 300

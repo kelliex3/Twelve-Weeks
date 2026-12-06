@@ -462,6 +462,7 @@ static void feature_killfeed(void) {
 }
 // Names with the nametags' text routine, every frame from the HUD draw hook (t2r-ext.c, next to feature_msg_tag_draw). Team colours as before
 // (ABGR), alpha = the row's fade; the killer ends where the icon column starts, the victim starts where it ends; vertically centred on the row.
+// HUD STYLE = MODERN (g_hud_style): the game's white HUD look, ours t2-white E6E6E6 / enemy t2-bright-grey BDBDBD.
 static void feature_killfeed_draw(void) {
     typedef void (*fn_text_va)(...);
     if (!g_kf_ok || match_substate() != 6 || g_kf_paused) return;
@@ -471,9 +472,9 @@ static void feature_killfeed_draw(void) {
         float cy = (g_kfs[r].y + ROW_H_UNITS * 0.5f) / 3.0f, th = KF_TXT_PX;
         if (g_kfs[r].have_killer && g_kfs[r].kw > 0.0f)
             ((fn_text_va)VMA(0x1800039D0))(fbits(g_kfs[r].kend / 3.0f - g_kfs[r].kw), fbits(cy - th * 0.5f), fbits(g_kfs[r].size),
-                                          (uint64_t)((g_kfs[r].kf ? 0x00CCB08Fu : 0x007078CFu) | al), "%s", g_kfs[r].killer);
+                                          (uint64_t)((g_kfs[r].kf ? (g_hud_style ? 0x00E6E6E6u : 0x00CCB08Fu) : (g_hud_style ? 0x00BDBDBDu : 0x007078CFu)) | al), "%s", g_kfs[r].killer);
         if (g_kfs[r].vw > 0.0f)
             ((fn_text_va)VMA(0x1800039D0))(fbits(KF_VICTIM_X / 3.0f), fbits(cy - th * 0.5f), fbits(g_kfs[r].size),
-                                          (uint64_t)((g_kfs[r].vf ? 0x00CCB08Fu : 0x007078CFu) | al), "%s", g_kfs[r].victim);
+                                          (uint64_t)((g_kfs[r].vf ? (g_hud_style ? 0x00E6E6E6u : 0x00CCB08Fu) : (g_hud_style ? 0x00BDBDBDu : 0x007078CFu)) | al), "%s", g_kfs[r].victim);
     }
 }

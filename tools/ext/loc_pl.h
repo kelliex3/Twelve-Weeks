@@ -1001,6 +1001,9 @@ static const loc_ent_t LOC_PL[] = {
     {"OPEN MIC", "OTWARTY MIKROFON"},
     {"PUSH TO TALK KEY", "KLAWISZ MÓWIENIA"},
     {"SHOULDER SWAP KEY", "KLAWISZ ZMIANY RAMIENIA"},
+    {"HUD STYLE", "STYL HUD"},
+    {"CLASSIC", "KLASYCZNY"},
+    {"MODERN", "NOWOCZESNY"},
     {"MOUSE 4", "MYSZ 4"},
     {"MOUSE 5", "MYSZ 5"},
     {"REGION PREFERENCE", "PREFEROWANY REGION"},
@@ -1015,7 +1018,6 @@ static const loc_ent_t LOC_PL[] = {
     {"DEFAULT", "DOMYŚLNIE"},
     {"ALWAYS", "ZAWSZE"},
     {"MENU MUSIC", "MUZYKA W MENU"},
-    {"CLASSIC", "KLASYCZNE"},
     {"CHANGE NAME", "ZMIEŃ NAZWĘ"},
     {"[TAG] name", "[ZNACZNIK] nazwa"},
     {"Your name and clan tag are saved on this PC (t2r-name.txt) and shown to everyone in the lobby and kill feed.", "Twoja nazwa i znacznik klanu są zapisywane na tym komputerze (t2r-name.txt) i widoczne dla wszystkich w poczekalni i w liście zabójstw."},
@@ -2262,7 +2264,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2254
+#define LOC_PL_N 2256
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},
