@@ -23,6 +23,7 @@ typedef struct {
     int ok; char err[16];
     char me_id[40], me_name[36];
     int nf, ni, no, npi, nm, has_party, me_leader, pmax, searching, lsearch;
+    int has_ljoin, ljoin;                                     // the leader is in a match (has_ljoin) and a seat is free (ljoin); older daemons send nothing
     int has_popen, popen;                                     // the server says whether members may invite their friends ("open", daemon S_POPEN 23); absent = an older daemon: leader only
     int has_pset, pjoin, pauto;                               // PARTY SETTINGS (daemon S_PSET 24): join 0 open / 1 ask to join / 2 invite only, auto-ready; absent = an older daemon
     char pregion[8], lregion[8];                              // the party REGION ("" = the leader's own pick) and that pick ("ANY" / "NA" / "EU" / "APAC")
@@ -236,6 +237,7 @@ static int fr13_parse(fr13_t *d, const char *text, size_t len) {
                 if (!strcmp(k2, "meLeader")) d->me_leader = fj_int(&j);
                 else if (!strcmp(k2, "searching")) d->searching = fj_int(&j);
                 else if (!strcmp(k2, "lsearch")) d->lsearch = fj_int(&j);      // the party LEADER is searching (members' clients follow, friends13.c fr_party_tick)
+                else if (!strcmp(k2, "ljoin")) { fj_ws(&j); if (j.p < j.e && *j.p == 'n') fj_skip(&j); else { d->has_ljoin = 1; d->ljoin = fj_int(&j); } }
                 else if (!strcmp(k2, "max")) d->pmax = fj_int(&j);
                 else if (!strcmp(k2, "open")) { d->has_popen = 1; d->popen = fj_int(&j); }
                 else if (!strcmp(k2, "join")) { d->has_pset = 1; d->pjoin = fj_int(&j); }

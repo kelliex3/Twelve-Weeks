@@ -1415,6 +1415,10 @@ pub trait SocialHost: Send + Sync {
     fn mm_prestart(&self, _token: &str) -> bool {
         false
     }
+    /// (players still in, seats) of the running match the token is in; None = not in a match
+    fn match_seats(&self, _token: &str) -> Option<(usize, usize)> {
+        None
+    }
     /// The player's own region lock from OPTIONS > MULTIPLAYER ("NA" / "EU" / "APAC"; None = ANY or unknown), party settings left out
     fn region_pref(&self, _token: &str) -> Option<&'static str> {
         None
@@ -3455,6 +3459,12 @@ impl Social {
                 mem.sort_by(|x, y| (x.0, x.1, &x.2).cmp(&(y.0, y.1, &y.2)));
                 let searching = members.iter().any(|t| self.h.mm_state(t) == Some("search"));
                 let lsearch = lead.as_ref().map(|l| !l.is_empty() && self.h.mm_state(l) == Some("search")).unwrap_or(false);
+                // a member's button says JOIN ONGOING MATCH when the leader plays and a slot is open: true / false while the leader is in a
+                // match (a seat free or not), null otherwise
+                let ljoin = match lead.as_deref().filter(|l| !l.is_empty() && *l != token).and_then(|l| self.h.match_seats(l)) {
+                    Some((n, max)) => json!(n < max),
+                    None => Value::Null,
+                };
                 let lead_acct = match &lead {
                     Some(l) if !l.is_empty() => self.acct(l),
                     _ => String::new(),
@@ -3473,7 +3483,7 @@ impl Social {
                 }
                 party = json!({
                     "id": pid, "leader": lead_acct, "meLeader": is_lead, "max": self.p.max, "open": self.p.is_open(token),
-                    "members": mem.into_iter().map(|x| x.3).collect::<Vec<_>>(), "searching": searching, "lsearch": lsearch,
+                    "members": mem.into_iter().map(|x| x.3).collect::<Vec<_>>(), "searching": searching, "lsearch": lsearch, "ljoin": ljoin,
                     "join": ps.join, "region": ps.region, "lregion": lregion, "auto": ps.auto, "asks": asks
                 });
             }

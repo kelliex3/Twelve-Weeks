@@ -1726,7 +1726,16 @@ static void fr_party_tick(uint64_t now, uint64_t top, uint64_t p_main) {
     static char lab_set;
     int mem = fr_in_party() && !g_f13.me_leader && fr_menu_vis();
     if (mem || lab_set) {                                  // the menu row: FIND MATCH -> READY UP / UNREADY for a member
-        const char *t = mem ? (fr_my_ready() ? FRT("UNREADY", "NIEGOTOWY") : FRT("READY UP", "GOTOWY")) : "FIND MATCH";
+        // JOIN ONGOING MATCH: the leader plays and a seat is free (an older
+        // daemon sends no seat info: the leader playing is enough) = JOIN ONGOING MATCH; its match is full = READY FOR NEXT MATCH. The press is the
+        // same READY toggle; a ready member follows a leader in a match (below), the daemon's party follow seats it.
+        int lpl = 0;
+        if (mem) for (int i = 0; i < g_f13.nm; i++) if (g_f13.m[i].leader && !g_f13.m[i].me && fr13_presence(g_f13.m[i].status) == 4) lpl = 1;
+        const char *t = !mem ? "FIND MATCH"
+                      : fr_my_ready() ? FRT("UNREADY", "NIEGOTOWY")
+                      : lpl && (!g_f13.has_ljoin || g_f13.ljoin) ? FRT("JOIN ONGOING MATCH", "DOŁĄCZ DO TRWAJĄCEGO MECZU")
+                      : lpl ? FRT("READY FOR NEXT MATCH", "GOTOWY NA NASTĘPNY MECZ")
+                      : FRT("READY UP", "GOTOWY");
         if (top == p_main) { ui_text("anim-group.menuList.FindMatch.label0", t); lab_set = mem; }
     }
     // party queue: the daemon acks every FIND MATCH with the SEARCHING state before its party gate decides, so a request it then refuses
