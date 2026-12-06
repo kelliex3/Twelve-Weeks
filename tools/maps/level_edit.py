@@ -2828,7 +2828,7 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
     return files
 
 
-def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print):
+def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print, key=None):
     """Run every edit of a map: fetch the source paks of each level, write <out_dir>/<level>[-phys].pak.
     -> [paths written]  (sp_maps_build.stage_edits copies them into the staged mod tree's pak68/)"""
     work_dir = work_dir or CACHE
@@ -2890,7 +2890,11 @@ def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print):
     shadow_caps.apply_all(written, log)
     # baked lightmap atlas (dark patches): rebake the texels that were buried under / inside now-gone geometry (lightmap_fix.py)
     import lightmap_fix
+    import editor_bake
+    editor_bake.unapply(written, log)                     # our injection of the last run off again: lightmap_fix sees its own output (its undo / up-to-date check)
     lightmap_fix.apply(written, all_edits, work_dir, game, log)
+    # the level editor's Bake Light of these geometry edits (editor_bake.py, T2R_EDITOR_BAKE): its rebaked atlases + vertex light over lightmap_fix's
+    written = editor_bake.apply(written, key or os.path.basename(os.path.normpath(out_dir)), work_dir, game, out_dir, log)
     # exact PVS opening by ray casting (maps with "ray_vis" in sp_maps.json; they get no auto vis): copies in <out_dir>/rayvis
     for e in rayvis:
         import vis_rays
@@ -3394,7 +3398,7 @@ def main(argv):
         return 0
     if cmd in ("apply", "apply-spec"):
         edits = edits_for(args[0], o) if cmd == "apply" else json.load(open(args[0]))["edits"]
-        w = build_edits(edits, work, out, game)
+        w = build_edits(edits, work, out, game, key=None if cmd != "apply" or os.path.isfile(args[0]) else args[0])
         print("written:", *w, sep="\n  ")
         return 0
     if cmd == "verify":
