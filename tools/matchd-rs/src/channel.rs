@@ -56,8 +56,15 @@ impl EventChannel {
         self.pending.iter().any(|e| now - e.first <= EXPIRE_S && (e.last <= 0.0 || now - e.last >= RESEND_S))
     }
 
+    /// True when an event waits that was never sent yet (its first send), not counting `skip` (a routine type, the ping).
+    pub fn fresh(&self, now: f64, skip: u8) -> bool {
+        self.pending.iter().any(|e| e.last <= 0.0 && e.etype != skip && now - e.first <= EXPIRE_S)
+    }
+
+    /// Event bytes per State: 700 keeps one State (12 + 175 + anim + events) well under a 1200 B datagram on tunnelled / VPN links
+    /// (was 1024: a burst filled a State to ~1250 B on the wire). T2R_MATCHD_EVENT_CAP = another value (64..1024).
     pub fn write_block(&mut self, now: f64) -> Vec<u8> {
-        self.write_block_cap(now, 1024)
+        self.write_block_cap(now, event_cap())
     }
 
     pub fn write_block_cap(&mut self, now: f64, cap: usize) -> Vec<u8> {
@@ -65,7 +72,8 @@ impl EventChannel {
         self.pending.retain(|e| now - e.first <= EXPIRE_S);
         self.expired += (n0 - self.pending.len()) as u64;
         let mut out = Vec::new();
-        let k = self.acks.len().min(255);
+        // acks that fit (with the event count byte): a backlog bigger than the cap goes over several blocks instead of stalling the link
+        let k = self.acks.len().min(255).min(cap.saturating_sub(2) / 4);
         if 1 + k * 4 > cap {
             return out;
         }
@@ -154,4 +162,9 @@ impl EventChannel {
         self.recent_set.insert(eid);
         false
     }
+}
+
+fn event_cap() -> usize {
+    static CAP: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CAP.get_or_init(|| std::env::var("T2R_MATCHD_EVENT_CAP").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(700).clamp(64, 1024))
 }

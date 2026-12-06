@@ -160,6 +160,7 @@ pub struct Peer {
     /// when the oldest State in outq was queued, and outq's size (the bundle window, T2R_MATCHD_BUNDLE_MS)
     outq_t: f64,
     outq_bytes: usize,
+    outq_urgent: bool, // a queued State carries an event the link never got yet: the Bundle goes now, not after bundle_win
     pub seq: u32,
     pub state_at: f64,
     pub pos: Option<[f64; 3]>,
@@ -249,6 +250,9 @@ pub struct Match {
     /// 72: a link's queued States wait up to this long (s) for more to share its Bundle (T2R_MATCHD_BUNDLE_MS; 0 = sent after the
     /// socket pass that queued them, the tick sends everything anyway)
     pub bundle_win: f64,
+    /// 72: Bundle payload limit (T2R_MATCHD_BUNDLE_CAP, default wire_s3::SAFE_BUNDLE_CAP; 300..BUNDLE_CAP)
+    pub bundle_cap: usize,
+    pub urgent: bool,
     pub peer_timeout: f64,
     log: PLog,
     pub roster: Roster,
@@ -324,6 +328,10 @@ impl Match {
             fmt: W::Fmt::Full,
             bundle: std::env::var("T2R_MATCHD_BUNDLE").map(|v| v != "0").unwrap_or(true),
             thin: crate::thin::Thin::new(crate::thin::Cfg::from_env()),
+            // a new event (a hit, a melee swing, a paired-move start; not the routine ping) skips the bundle window: up to 16 ms less
+            // on every relayed event. T2R_MATCHD_URGENT=0 = off (every link waits bundle_win as before)
+            urgent: std::env::var("T2R_MATCHD_URGENT").map_or(true, |v| v.trim() != "0"),
+            bundle_cap: std::env::var("T2R_MATCHD_BUNDLE_CAP").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(crate::wire_s3::SAFE_BUNDLE_CAP).clamp(300, crate::wire_s3::BUNDLE_CAP),
             bundle_win: std::env::var("T2R_MATCHD_BUNDLE_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(16.0).clamp(0.0, 30.0) / 1000.0,
             peer_timeout: std::env::var("T2R_MATCHD_PEER_TIMEOUT_S").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(PEER_TIMEOUT_S).clamp(5.0, 60.0),
             picker: SpawnPicker::new(log.clone()),
@@ -405,18 +413,20 @@ impl Match {
         let slots: Vec<u8> = self
             .peers
             .iter()
-            .filter(|(_, p)| !p.outq.is_empty() && (win <= 0.0 || now - p.outq_t >= win - 0.0005 || p.outq_bytes >= crate::wire_s3::BUNDLE_CAP))
+            .filter(|(_, p)| !p.outq.is_empty() && (win <= 0.0 || p.outq_urgent || now - p.outq_t >= win - 0.0005 || p.outq_bytes >= self.bundle_cap))
             .map(|(s, _)| *s)
             .collect();
         self.flush_links(slots);
     }
 
     fn flush_links(&mut self, slots: Vec<u8>) {
+        let cap = self.bundle_cap;
         for s in slots {
             let q = self.peers.get_mut(&s).unwrap();
             q.outq_bytes = 0;
+            q.outq_urgent = false;
             let ents = std::mem::take(&mut q.outq);
-            for it in crate::wire_s3::bundle_pack(ents, crate::wire_s3::BUNDLE_CAP, true) {
+            for it in crate::wire_s3::bundle_pack(ents, cap, true) {
                 match it {
                     crate::wire_s3::Out::Bundle(payload, n) => {
                         self.stats.bundles += 1;
@@ -484,12 +494,16 @@ impl Match {
                 // renumbered streams: the sequence this receiver last got from the donor (a duplicate it drops, reading the block)
                 (p.slot, (carry, if renum { thin.last_out(p.slot, to).unwrap_or(seq) } else { seq }))
             });
+        let fresh = self.urgent && self.peers[&to].chan.fresh(now, W::EV_PING);
         if let Some((ds, (carry, dseq))) = donor {
             let blk = self.peers.get_mut(&to).unwrap().chan.write_block(now);
             self.stats.carrier_a += 1;
             self.peers.get_mut(&to).unwrap().last_state_out = now;
             let body = self.fmt.with_block(&carry, &blk);
             self.send_state(to, ds, dseq, body, now);
+            if fresh {
+                self.peers.get_mut(&to).unwrap().outq_urgent = true;
+            }
         } else if let Some(free) = self.free_slot() {
             let blk = self.peers.get_mut(&to).unwrap().chan.write_block(now);
             self.seq = self.seq.wrapping_add(1);
@@ -603,6 +617,7 @@ impl Match {
             outq: Vec::new(),
             outq_t: 0.0,
             outq_bytes: 0,
+            outq_urgent: false,
             seq: 0,
             state_at: 0.0,
             pos: None,
@@ -674,11 +689,16 @@ impl Match {
                 }
                 out_seq = self.thin.seq_out(slot, s, seq);
             }
+            let urgent = self.urgent;
             let q = self.peers.get_mut(&s).unwrap();
+            let fresh = urgent && q.chan.fresh(now, W::EV_PING);
             let blk = q.chan.write_block(now);
             q.last_state_out = now;
             let body = fmt.with_block(&fixed, &blk);
             self.send_state(s, slot, out_seq, body, now);
+            if fresh {
+                self.peers.get_mut(&s).unwrap().outq_urgent = true;
+            }
         }
     }
 
@@ -708,12 +728,14 @@ impl Match {
         }
         self.picker.note_position(slot, pos, now);
         self.guard.on_state(slot, pos, hp, sp.weapon, now);
-        if due {
-            let carry = if self.fmt == W::Fmt::Netpack { Some(sp.carry) } else { None };
-            self.forward_state(slot, carry, frame, now);
-        }
+        // 12-06: the sender's events are queued to the other links BEFORE its State is forwarded, so that State carries them (it went out
+        // first and the events waited for the next State or carrier to each link: up to 33 ms more in a 2v2)
+        let carry = if due && self.fmt == W::Fmt::Netpack { Some(sp.carry) } else { None };
         let evb = sp.events;
         if evb.is_empty() {
+            if due {
+                self.forward_state(slot, carry, frame, now);
+            }
             return;
         }
         let evs = self.peers.get_mut(&slot).unwrap().chan.read_block(&evb);
@@ -763,6 +785,9 @@ impl Match {
                     self.stats.relayed_events += 1;
                 }
             }
+        }
+        if due {
+            self.forward_state(slot, carry, frame, now);
         }
         self.flush(now, false);
     }
