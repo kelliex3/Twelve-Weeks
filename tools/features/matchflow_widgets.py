@@ -579,7 +579,8 @@ def lives_center(ally, enemy):
     big = 0 if ally > enemy else 1 if enemy > ally else -1
     pt = [LV_PT_MID if big < 0 else LV_PT_BIG if big == k else LV_PT_SMALL for k in (0, 1)]
     w = [(0.6 * len(str(v)) + 0.1) * p for v, p in zip((ally, enemy), pt)]
-    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * 40.0) / 318.0
+    import hud_backdrop
+    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * hud_backdrop.PAD_X) / (238.0 + 2 * hud_backdrop.PAD_X)
 
 
 def banner_panel_rects():

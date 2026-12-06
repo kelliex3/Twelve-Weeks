@@ -591,7 +591,7 @@ RADAR_GLOW = 600.0                 # make_icons.radar_glow size (the old soft ha
 # with its row outside clan matches.
 COUNTER_CONTENT = (3.0, 12.0, 186.0, 62.0)
 AMOUNT_DY = -9.0
-SUPPLY_ROW_DY = 20.0                         # gap between the parts row and the supply row (the two backdrops keep a clear gap)
+SUPPLY_ROW_DY = 10.0                         # gap between the parts row and the supply row (the two tight backdrops keep a clear gap)
 
 
 def add_hud_counters(wdir):
@@ -696,12 +696,12 @@ def hud_panel_geom(name, wd, ht):
 #   timer   "00:00" ink 230..392 x 140..188
 #   lives   (measured before the row moved LV_DROP 12 px lower; the values below include the move)
 #           x: the widest case (a big 2-digit leader beside a small 2-digit number), symmetric about the colon (LV_CX 318), the ext scales
-#           it in x to the numbers (sb_lives_center, LV_BD_W_ 318 = 238 + 2 x PAD_X). y: tied "20:20" ink 958..1014 (centre 986);
+#           it in x to the numbers (sb_lives_center, LV_BD_W_ 278 = 238 + 2 x PAD_X). y: tied "20:20" ink 958..1014 (centre 986);
 #           a leader's digits reach up to 944 and its underline down to 1040. The box (926..1050, +12) puts the tied digits in the middle
 #           (32 above, 36 below) and a leader's digits + underline inside it.
 HUD_CONTENT = {"pnlTimer": (230.0, 140.0, 392.0, 188.0),
                "pnlFigures": (67.0, 811.0, 565.0, 900.0),
-               "pnlLives": (318.0 - 119.0, 960.0, 318.0 + 119.0, 1040.0)}
+               "pnlLives": (318.0 - 119.0, 950.0, 318.0 + 119.0, 1052.0)}     # (content = the box 938..1062 less PAD_Y)
 
 
 def hud_backdrop_boxes():

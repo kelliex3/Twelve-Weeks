@@ -23,7 +23,8 @@ SQUARE = "general-textures/square-32px.png"
 DARK_A = 11                         # the round mask's alpha (the mask itself is not drawn)
 DARK_TINT = "t2-health-ammo-bg"      # the game's named colour for the weapon HUD / rogue HUD dark layer
 AUTO_BRIGHT = {"brightnessAdjustId": "self", "brightnessMeasureId": "self", "brightnessSettingsId": "health-ammo"}
-LINE_A = 33                         # the game's hairline alpha
+LINE_A = 20                         # hairline alpha: the weapon HUD uses 25-33, ours are dimmer (user: ours stood out, and the left side
+                                    # stacks several boxes where the game has one)
 LINE_H = 2.0
 WHITE, BLACK = 4294967295, 4278190080
 
@@ -54,7 +55,8 @@ def _at(cx, cy, w, h):
             "pivotAs.x": float(cx), "pivotAs.y": float(cy), "rectSizeDelta.width": float(w), "rectSizeDelta.height": float(h)}
 
 
-PAD_X, PAD_Y = 40.0, 22.0          # the same room on both sides of the content, left = right and top = bottom (4K px)
+PAD_X, PAD_Y = 20.0, 10.0          # the same room on both sides of the content, left = right and top = bottom (4K px); tight like the
+                                   # weapon HUD (its quick-throw box: 100 x 90 round an 84 px icon)
 
 
 def padded(w, h):

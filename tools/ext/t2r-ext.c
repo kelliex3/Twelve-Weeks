@@ -61951,8 +61951,8 @@ static void sb_resolve(void) {
 // Digit widths as measured in game (LV_UL notes): a digit ~0.6 x the point size, ~0.1 x the point size off the aligned edge.
 #define LV_CX_ 318.0f
 #define LV_GAP_ 16.0f
-#define LV_PAD_ 40.0f
-#define LV_BD_W_ 318.0f                 // pnlLives width as built: 2 x 119 (widest row half) + 2 x LV_PAD_
+#define LV_PAD_ 20.0f
+#define LV_BD_W_ 278.0f                 // pnlLives width as built: 2 x 119 (widest row half) + 2 x LV_PAD_
 static float lv_num_w(int v, float pt) {
     int n = v >= 100 ? 3 : v >= 10 ? 2 : 1;
     return (0.6f * (float)n + 0.1f) * pt;
