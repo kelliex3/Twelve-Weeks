@@ -200,7 +200,10 @@ static int g_cc_pause_up; static void cc_pause_tick(void) {
     if (!g) { grp = 0; g_cc_lay_g = 0; return; }
     {   static uint64_t open_f;                // laid out again 12 and 40 frames after the open too (the page may still be building its widgets on the first frame)
         if (!g_cc_lay_g) open_f = g_frame;
-        else if (g_frame - open_f == 12 || g_frame - open_f == 40) g_cc_lay_g = 0;
+        // (on a first ESC open the chat block showed the data's TEAM tab and the lives stayed empty, right only after a CHANGE LOADOUT round trip:
+        // the writes of the open frame reached widgets the page had not built yet, and the write caches - keyed by the handle, the path's hash -
+        // kept them as done. A new cache generation then makes every writer on the page (chat, lives, mission, prompts) write again.)
+        else if (g_frame - open_f == 12 || g_frame - open_f == 40) { g_cc_lay_g = 0; g_ui_gen++; }
     }
     cc_pause_layout(g);
     if (ch_pause_owns()) { if (grp != g) { grp = g; w_visible(g, 0); xlog("clancard: pause menu - CLAN NEWS gives its place to the chat (chat.c)"); } return; }   // (chat: the CHAT block sits there)

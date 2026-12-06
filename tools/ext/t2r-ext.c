@@ -58506,12 +58506,11 @@ static void patch_countdown_blink(void) {
 // The list opens ON TOP of the pause menu (it was under the health HUD, radar, countdown):
 // with the pause menu on the stack spec's code hides the radar / HUD, and its scrim darkens the
 // game. The pause menu's own items are hidden while the list is up.
-static const char *const PAUSE_ITEMS[] = {"anim-group.title", "anim-group.menuList", "anim-group.scoreBanner", "anim-group.pauseTimer", "anim-group.pauseMission",
-    "anim-group.cardBlur", "anim-group.cardBg", "anim-group.cardLineTop", "anim-group.cardLineBottom",
-    "anim-group.scoreboard", "anim-group.footerLine", "anim-group.buttonLegend",
-    "anim-group.pzScore", "anim-group.pzRules", "anim-group.pzLight", "anim-group.pzFoot", "anim-group.pzClockLabel", "anim-group.pzChat", "anim-group.pzPBadge"};   // (T2R_PAUSE_RESTYLE widgets; absent = no-op)
+// (ESC -> CHANGE LOADOUT -> back left the stock "MENU" title, the card / footer lines and the stock SELECT / BACK legend
+// drawn under ours: on = 1 forced a list of its widgets visible (title, menuList, banner, lines, legend, pz*), also the ones the No Return frame keeps hidden - PNR_HIDE, pzScore ...)
+// The page's root group is hidden / shown instead: the children keep their own visibility, so the back-out shows exactly what was up.
 static void pause_items(int on) {
-    for (size_t i = 0; i < sizeof PAUSE_ITEMS / sizeof *PAUSE_ITEMS; i++) ui_visible(PAUSE_ITEMS[i], on);
+    ui_visible("anim-group", on);
 }
 static uint64_t g_pause_page;             // to1/pause-menu's page id (seen at runtime)
 // In-match pause menu (to1/pause-menu): the three buttons are Reference widgets whose English text sits in the widget file (the engine never
@@ -59564,6 +59563,7 @@ static void pause_mission_tick(void) {
                 g_pz.w[k] = ui_w(p);
             }
             last_ver = -1; last_on = -1; l_m1[0] = l_m2[0] = l_clk[0] = 0; l_fr = -1.0f; vis_at = 0; clk_at = 0;
+            if (g_lo_state != LO_MATCH) ui_visible("anim-group", 1);    // (a page instance that came back with its root still hidden by pause_items)
             xlog("pause menu: opened - mission group %llx, clock group %llx, banner clock %llx (menu copy handles %d/%d)", (unsigned long long)w,
                  (unsigned long long)tmr, (unsigned long long)g_pz.w[0], (g_pz.w[0] != 0) + (g_pz.w[1] != 0) + (g_pz.w[2] != 0) + (g_pz.w[3] != 0) + (g_pz.w[4] != 0), PZ_N);
         }
