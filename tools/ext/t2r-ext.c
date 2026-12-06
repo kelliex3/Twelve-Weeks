@@ -58191,6 +58191,15 @@ static void marker_draw_hook(void) {
     if (g_pl_counting) { int64_t dd_ = dq1_.QuadPart - dq0_.QuadPart; g_pl_dr_sum += dd_; g_pl_dr_n++; if (dd_ > g_pl_dr_max) g_pl_dr_max = dd_; }
 }
 static void install_marker_draw_hook(void) {
+    // A winmm built from source (the 204 line) has other bytes at this function (gameplay::barrelcheck::Tick there, called from
+    // its frame hook as v1.08 called FUN_180015a70): the prologue check below always failed and every HUD draw of ours in the
+    // chain above (nametags, HUD STYLE colours, kill feed rows, award popups, armour / upgrade HUD, interrogation HUD, ...)
+    // never ran. winmm now calls it through a hook slot (abi_map SLOT 0x180015A70), swapped here; the old pointer is the trampoline.
+    if (t2r_abi_source()) {
+        if (t2r_abi_hook(0x180015A70, (void *)marker_draw_hook, (void **)&g_marker_tramp) && g_marker_tramp) { xlog("nametags: drawn from the marker draw hook (source winmm hook slot)"); return; }
+        hook_miss((void *)VMA(0x180015A70), 19, "nametags: source winmm has no hook slot for the marker draw (barrelcheck::Tick), HUD draws off");
+        return;
+    }
     uint8_t *f = (uint8_t *)VMA(0x180015A70);
     static const uint8_t expect[19] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53,
                                        0x48, 0x81, 0xEC, 0xF8, 0x04, 0x00, 0x00};
