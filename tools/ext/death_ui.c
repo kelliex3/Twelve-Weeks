@@ -503,7 +503,7 @@ static void du_hud_restore(void) {
 // "STORE" + the backpack glyph (gen:inventory) under the countdown (dStore). The backpack button (inventory-open command:
 // TAB, View, touchpad) pushes the game's player menu on the store tab (menu2-push-player-menu(tab), as SP's keypads push it on the
 // collectibles tab: ss-sea-arrival-keypad). Normally the menu comes with the bag-kneel of a living body; pushed while dead it is the
-// page alone. While it is up the death screen steps aside like under the pause menu (the HUD canvas draws over menu pages). It
+// page alone. While it is up the death screen stays, the black slid off the panel's side and the tip faded (du_store_layout). It
 // closes itself (menu2-pop-page-and-all-above(hudMenuStack, menu2-get-player-menu-path), as ss-vendor-manager) before the countdown's
 // fade to black and whenever the death screen ends. Buys while dead: t2r-ext.c "death-screen store". No offer in the last
 // DU_STORE_MIN_S seconds or without reinforcements. t2r-no-dead-store.txt: off. t2r-dead-store-tab.txt: tab index (A/B; default 1).
@@ -514,24 +514,44 @@ static float g_du_pf;                      // (defined with du_pause_factor belo
 // Only the store tab: once the page is up, every other tab of the player menu's tabbed
 // container is disabled (menu2-disable-tab(container, index), as ss-t2r-character-select does); they are enabled again whenever our
 // store closes, by the player or by us (the menu keeps its page instance, so the next living backpack would keep them off).
-#define DU_STORE_TABS 6
+// The tabs live in the page's Menu2::TabbedContainer "tabbed" (pc/menu-player-tabs/page-player-menu-tabs-pc: tabbed > craftingTab 0 /
+// upgradesTab 1 = the store / collectiblesTab 2, tab bar tabbed.tabBar > left (Q) / button1..3 / right (E)); earlier the calls got the
+// page path itself and found 0 tabs, so Q / E and a click still went to crafting. Now: the tabs disabled on the container,
+// the other tab buttons + the Q / E prompts hidden (the living backpack keeps this page instance: all shown again on unlock), and each
+// frame a switch away from the store is sent back to it.
+#define DU_STORE_TABS 3
+static const char *const DU_TABBAR_HIDE[] = {"tabbed.tabBar.left", "tabbed.tabBar.right", "tabbed.tabBar.lineLeft", "tabbed.tabBar.lineRight",
+                                             "tabbed.tabBar.button1", "tabbed.tabBar.button2", "tabbed.tabBar.button3"};
+#define DU_TABBAR_N ((int)(sizeof DU_TABBAR_HIDE / sizeof *DU_TABBAR_HIDE))
 static uint64_t g_du_lock_path;            // the container the tabs were disabled on (0 = none)
+static uint64_t g_du_lock_bar[DU_TABBAR_N];
 static int g_du_lock_n;
 static uint64_t du_menu_path(void);
+static void *du_native(const char *name);
+static uint64_t du_page_w(uint64_t page, const char *rel) {   // a widget of the player menu page (path relative to the page's root)
+    uint64_t pa[9] = {page, (uint64_t)rel, 0, 0, 0, 0, 0, 0, 0};
+    uint64_t w = dc_call(fnv64("gui2-build-widget-path"), 9, pa);
+    return w == ~0ULL ? 0 : w;
+}
 static void du_store_unlock(const char *why) {
     if (!g_du_lock_path) return;
     for (int i = 0; i < DU_STORE_TABS; i++) {
-        if (i == g_du_lock_n) continue;
+        if (i == g_du_lock_n || i == 2) continue;                    // (2 = the journal tab: hidden for good by tabs_widgets.py)
         uint64_t a[2] = {g_du_lock_path, (uint64_t)i};
         dc_call(fnv64("menu2-enable-tab"), 2, a);
     }
+    for (int k = 0; k < DU_TABBAR_N; k++)
+        if (g_du_lock_bar[k] && strcmp(DU_TABBAR_HIDE[k], "tabbed.tabBar.button3")) w_visible(g_du_lock_bar[k], 1);
+    memset(g_du_lock_bar, 0, sizeof g_du_lock_bar);
     xlog("dead store: other tabs enabled again (%s)", why);
     g_du_lock_path = 0;
 }
 static void du_store_lock(int tab) {
     if (g_du_lock_path) return;
-    uint64_t path = du_menu_path();
-    if (!path || path == ~0ULL) return;
+    uint64_t page = du_menu_path();
+    if (!page || page == ~0ULL) return;
+    uint64_t path = du_page_w(page, "tabbed");
+    if (!path) { static int said; if (LOGCAP(said, 3)) xlog("dead store: no tabbed container under the player menu page %llx", (unsigned long long)page); return; }
     int n = 0;
     for (int i = 0; i < DU_STORE_TABS; i++) {
         if (i == tab) continue;
@@ -541,9 +561,27 @@ static void du_store_lock(int tab) {
         dc_call(fnv64("menu2-disable-tab"), 2, q);
         n++;
     }
+    int hid = 0;
+    for (int k = 0; k < DU_TABBAR_N; k++) {                           // the store alone: no tab row, no Q / E (its icon would sit there by itself)
+        g_du_lock_bar[k] = du_page_w(page, DU_TABBAR_HIDE[k]);
+        if (g_du_lock_bar[k]) { w_visible(g_du_lock_bar[k], 0); hid++; }
+    }
     g_du_lock_path = path; g_du_lock_n = tab;
     uint64_t c = dc_call(fnv64("menu2-get-current-tab"), 1, &path);
-    xlog("dead store: %d other tab(s) disabled on %llx, current tab %lld (store tab %d)", n, (unsigned long long)path, (long long)c, tab);
+    xlog("dead store: %d other tab(s) disabled on %llx (page %llx), %d tab bar item(s) hidden, current tab %lld (store tab %d)", n,
+         (unsigned long long)path, (unsigned long long)page, hid, (long long)c, tab);
+}
+// a switch away from the store (a key / click the tab bar still took) goes back to it
+static void du_store_hold_tab(void) {
+    if (!g_du_lock_path) return;
+    uint64_t path = g_du_lock_path;
+    uint64_t c = dc_call(fnv64("menu2-get-current-tab"), 1, &path);
+    if (c == ~0ULL || (int64_t)c < 0 || (int)c == g_du_lock_n) return;
+    typedef void (*fn_tab)(int);
+    static fn_tab set; static int tried;
+    if (!tried) { tried = 1; set = (fn_tab)du_native("menu2-set-desired-player-menu-tab"); }
+    if (set) set(g_du_lock_n);
+    static int n; if (LOGCAP(n, 10)) xlog("dead store: tab %lld taken - back to the store tab %d (%s)", (long long)c, g_du_lock_n, set ? "set-desired-player-menu-tab" : "no native");
 }
 static int player_menu_active(void);
 static int du_store_tab(void) {
@@ -617,6 +655,7 @@ static void du_store_tick(uint64_t now, int avail) {
             uint64_t c = fnv64("menu-prev-tab"); dc_call(fnv64("joypad-disable-commands"), 1, &c);
             c = fnv64("menu-next-tab"); dc_call(fnv64("joypad-disable-commands"), 1, &c);
             if (now - g_du_store_t0 > 150) du_store_lock(du_store_tab());
+            du_store_hold_tab();
         }
         else if (now - g_du_store_t0 > 600) {                        // closed by the player (Esc / B / the backpack button) or never opened
             if (!g_du_store_gone) g_du_store_gone = now;
@@ -653,8 +692,30 @@ static void du_store_tick(uint64_t now, int avail) {
 }
 static float g_du_pf = 1.0f;
 static uint64_t g_du_pf_t;
+// The death-screen store (opening it used to take the death screen away and bring the HUD back) no longer counts as a pause: the
+// death screen stays and the HUD stays hidden; only what the store panel would cover steps aside. The HUD canvas draws over menu
+// pages, so the black is slid left to end where the store panel begins (DU_STORE_PANEL_X of the width, 16:9; the panel is the
+// player menu at the right) and the tip (illustration + text, centre) fades out; the KILLED BY card (bottom left) and the respawn
+// countdown (bottom right, under the panel) stay. g_du_sf: 1 = no store, 0 = store up.
+#define DU_STORE_PANEL_X 0.61f
+static float g_du_sf = 1.0f;
+static void du_store_layout(int on) {
+    static int was = -1; static uint64_t ww;
+    uint64_t w = du_w(DU_PATH[DT_BLACK]);
+    if (!w || (on == was && w == ww)) return;
+    was = on; ww = w;
+    // dBlack: stretch anchors, 3 x the canvas wide (1 canvas bleed each side), centred: a pivot shift of (f - 2) x 3840 puts its right edge at f
+    w_pivot(w, on ? (DU_STORE_PANEL_X - 2.0f) * 3840.0f : 0.0f, 0.0f);
+    xlog("death ui: store %s - black %s", on ? "up" : "closed", on ? "left of the store panel, tip hidden, HUD stays hidden" : "full screen again");
+}
 static void du_pause_factor(uint64_t now) {
-    int paused = page_on_stack(0x27fd8e283ee18ea2ULL) || g_du_store_open;   // fnv64("to1/pause-menu"); the death-screen store's player menu
+    int paused = page_on_stack(0x27fd8e283ee18ea2ULL) != 0;   // fnv64("to1/pause-menu") (the death-screen store is not a pause: du_store_layout)
+    {
+        float sdt = g_du_pf_t ? (float)(now - g_du_pf_t) : 16.0f, st = sdt / 120.0f;
+        g_du_sf += g_du_store_open ? -st : st;
+        if (g_du_sf < 0.0f) g_du_sf = 0.0f; if (g_du_sf > 1.0f) g_du_sf = 1.0f;
+        du_store_layout(g_du_store_open);
+    }
     float dt = g_du_pf_t ? (float)(now - g_du_pf_t) : 16.0f;
     g_du_pf_t = now;
     float step = dt / 120.0f;                                    // ~120 ms either way
@@ -665,11 +726,11 @@ static void du_pause_factor(uint64_t now) {
     g_du_pf = pf;
 }
 static void du_apply(uint64_t now, int force) {
-    float pf0 = g_du_pf;
+    float pf0 = g_du_pf, sf0 = g_du_sf;
     du_pause_factor(now);
-    if (g_du_pf != pf0) force = 1;
+    if (g_du_pf != pf0 || g_du_sf != sf0) force = 1;
     for (int i = 0; i < DT_N; i++) {
-        float v = du_val(&g_du.tr[i], now) * g_du_pf;
+        float v = du_val(&g_du.tr[i], now) * g_du_pf * (i == DT_TIP ? g_du_sf : 1.0f);
         if (!force && __builtin_fabsf(v - g_du.wrote[i]) < 0.002f) continue;
         w_alpha(du_w(DU_PATH[i]), v);
         g_du.wrote[i] = v;
@@ -686,7 +747,8 @@ static void du_reset(int hide) {
     du_store_close("death screen reset");
     if (hide) w_visible(du_w("t2rDeath"), 0);
     memset(&g_du, 0, sizeof g_du);
-    g_du_pf = 1.0f; g_du_pf_t = 0;
+    g_du_pf = 1.0f; g_du_pf_t = 0; g_du_sf = 1.0f;
+    du_store_layout(0);
     for (int i = 0; i < DT_N; i++) g_du.wrote[i] = -1.0f;
     g_dui_text_alpha = 255;
     g_dui_black = 0.0f;
