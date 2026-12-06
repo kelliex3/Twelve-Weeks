@@ -1281,8 +1281,9 @@ if os.environ.get("T2R_ENGINE_SFX_BANK", "1") != "0":
     MP_LEVEL_ADDS.append("sound-bank gbl-crafting")
 # CUSTOMIZE WEAPONS: the knock of a gun put down on the bench (customize_weapons.c czw_down_sfx): the story workbench put-down events
 # sfx-wpn-workbench-{beretta-down,taurus-putdown,rifle-putdown,shotgun-putdown,bow-putdown} (gbl-workbench-ellie, 3.9 MB) and
-# sfx-wpn-workbench-{vepr,baserri}-*-gun-down (gbl-workbench-abby, 4.4 MB), both in sp-common. T2R_BENCH_SFX_BANK=0 = off.
-if os.environ.get("T2R_BENCH_SFX_BANK", "1") != "0":
+# sfx-wpn-workbench-{vepr,baserri}-*-gun-down (gbl-workbench-abby, 4.4 MB), both in sp-common. Off by default: those events stayed
+# silent on the menu, and the CUSTOMIZE bench now plays the ripped waves itself (tools/rip_bench_sfx.py). T2R_BENCH_SFX_BANK=1 = on.
+if os.environ.get("T2R_BENCH_SFX_BANK", "0") != "0":
     MP_LEVEL_ADDS += ["sound-bank gbl-workbench-ellie", "sound-bank gbl-workbench-abby"]
 MP_LEVEL_ADDS.append("actor anim-shared-player-gestures")               # the placed pipe bomb: TLOU2's trap-mine plant gesture (4 MB)
 # The hit reactions (feel.c hrx_*, re/hit-reactions.md): the upper-body additive hit gestures ellie-idle-ub-hr-*-add / ellie-idle-crouch-ub-hr-*-add live in
