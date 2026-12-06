@@ -37,6 +37,9 @@
 #include "crashdiag.h"         // crash-proof rings for the open Havok / relocator / snapshot-table crash families (re/crash-diag-pt81-1019.md)
 #include <mmsystem.h>
 #include "armor_audio.h"       // TLOU 2013 armour hit / break sounds, PCM (tools/rip_t1_armor_audio.py, re/armor-audio.md)
+#if __has_include("kill_audio.h")
+#include "kill_audio.h"        // the kill hit marker's gore thud, PCM (tools/rip_kill_thud.py; game audio, not in the public repo)
+#endif
 #include "match_horn.h"        // Seraphite war horn for the match-found intro, PCM (tools/rip_match_horn.py, re/match-horn.md)
 #include <stdarg.h>
 #include <math.h>
@@ -11134,7 +11137,7 @@ static int g_tac_sent_by_fix[T2R_MAX_PEERS];
 typedef void (*fn_hit_tick)(uint8_t *, uint64_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t,
                             uint64_t, int32_t, uint64_t, uint64_t);
 static fn_hit_tick g_hit_tick_tramp;           // the original ShowHitTickWidget (install_hit_tick_hook), 0 = not hooked
-static void hm_tick_sound(int head);             // the hit cue (with the hit marker hook below)
+static void hm_tick_sound(int head, int kill);   // the hit cue (with the hit marker hook below)
 static void tac_hit_marker(uint8_t *proc, int head, uint64_t w, float dmg) {
     static int off = -1, nl;
     if (dmg < 1.0f) return;    // a Tac hit that does no damage (out of range) shows no marker
@@ -11151,7 +11154,7 @@ static void tac_hit_marker(uint8_t *proc, int head, uint64_t w, float dmg) {
     uint64_t victim_id = 0;
     if (proc && !IsBadReadPtr(proc + 0xc0, 8)) victim_id = *(uint64_t *)(proc + 0xc0);
     ((g_hit_tick_tramp ? g_hit_tick_tramp : (fn_hit_tick)(exe + 0xf7c1b0)))(root, w, head ? 1 : 0, 0, 0, 0, 0, 1, 0, (int32_t)dmg, 0, victim_id);
-    if (proc) hm_tick_sound(head);              // (the original is called, not the hook: the cue here; molotov / stun bomb ticks (no proc) stay silent)
+    if (proc) hm_tick_sound(head, 0);              // (the original is called, not the hook: the cue here; molotov / stun bomb ticks (no proc) stay silent)
     if (LOGCAP(nl, 40)) xlog("tac hit: marker %s (%.0f dmg)", head ? "headshot" : "bodyshot", dmg);
 }
 // 2013: a molotov that hurt someone (blast or burn) and a stun bomb that stunned someone gave the thrower the hit marker
@@ -11196,7 +11199,10 @@ static int psync_hit_tick_ok(uint64_t i0, uint64_t i1);   // paired.c (build bre
 // the MP script's sounds play nothing. hm_tick_sound plays SP's hit cues instead (gbl-accessibility, common.psarc, already heard in MP):
 // sfx-ui-acc-hitmarker on a hit, plus sfx-ui-acc-hitmarker-headshot-sweetener on a headshot (SP layers the two the same way). An armour
 // hit keeps its own sound (armor_hit_feedback: the 2013 armour hit, sfx-ui-acc-hitmarker-armor as its fallback), so no plain cue on top.
-// Not used: the kill sweetener and the stun sweetener (the spawn shield marker's own cue). Down / kill = colour only.
+// Not used: the kill sweetener and the stun sweetener (the spawn shield marker's own cue). A KILL tick layers TLOU2's bullet-into-body
+// gore thud (t2-imp-bullet-npc-gore-03, gbl-bullet) on top of the hit cue, from the ext's PCM mixer (KILL_THUD_PCM, made by
+// tools/rip_kill_thud.py from the player's own game files: about 6 dB under the hit cue). t2r-kill-thud.txt = its gain (1.0 default,
+// 0 = off), read every 3 s for tuning. A down = colour only.
 //   f4 stun, f5 the victim is a character (bodyshot); the shape follows head / armour / body, the colour kill / down / white.
 // The engine's damage path (exe 0x1411a0280) sets f2 / f3 from the victim's local health: f3 = this hit takes a standing target's health
 // to 0, f2 = the target already sits at 0 and the hit empties its downed pool (or it is dead after the apply). Our puppets do not carry
@@ -11216,12 +11222,34 @@ static void hm_note(uint32_t slot, int kind) {
 static uint64_t esfx_play(const char *ev, uint64_t ent, const char *joint);   // engine sound event on a body (defined with the armour hit feedback)
 static int armor_sfx_off(void);
 static uint64_t g_armor_hit_ms;                   // (tentative: defined with the armour hit feedback) GetTickCount64 of our last armour-absorbed hit
-static void hm_tick_sound(int head) {
-    static int off = -1, nl;
-    static uint64_t last;
+static float hm_thud_gain(void) {
+    static float g = 1.0f;
+    static uint64_t at;
+    uint64_t now = GetTickCount64();
+    if (!at || now - at > 3000) {
+        at = now; g = 1.0f;
+        FILE *f = exe_side_open("t2r-kill-thud.txt", "r");
+        if (f) { float v; if (fscanf(f, "%f", &v) == 1 && v >= 0.0f && v <= 4.0f) g = v; fclose(f); }
+    }
+    return g;
+}
+static void hm_tick_sound(int head, int kill) {
+    static int off = -1, nl, nk;
+    static uint64_t last, last_k;
     if (off < 0) { FILE *f = exe_side_open("t2r-no-hit-sound.txt", "r"); off = f != NULL; if (f) fclose(f); }
     uint64_t now = GetTickCount64();
-    if (off || armor_sfx_off() || now - last < 90) return;          // shotgun pellets / a burst in one frame: one cue per volley
+    if (off || armor_sfx_off()) return;
+#ifdef KILL_THUD_RATE
+    if (kill && now - last_k >= 250) {                                // the kill thud stacks on the hit cue (its own gate: the killing pellet of a volley)
+        float g = hm_thud_gain();
+        last_k = now;
+        int ok = g > 0.0f && pcm_play_rate(KILL_THUD_PCM, (int)(sizeof KILL_THUD_PCM / sizeof KILL_THUD_PCM[0]), g, KILL_THUD_RATE);
+        if (LOGCAP(nk, 40)) xlog("hit marker sound: kill thud %s (gain %.2f)", ok ? "played" : "NOT played", g);
+    }
+#else
+    (void)kill; (void)nk; (void)last_k;
+#endif
+    if (now - last < 90) return;                                      // shotgun pellets / a burst in one frame: one cue per volley
     int armour = g_armor_hit_ms && now - g_armor_hit_ms < 150;
     last = now;
     uint64_t a = armour ? 1 : esfx_play("sfx-ui-acc-hitmarker", SID_PLAYER, "headb");
@@ -11256,7 +11284,7 @@ static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uin
     }
     if (dmg > 0) music_event(3.0f, "we hit an enemy");
     hm_kind_flags(i1, &f2, &f3);
-    if (dmg > 0 && f5) hm_tick_sound(f0);
+    if (dmg > 0 && f5) hm_tick_sound(f0, f2);
     g_hit_tick_tramp(root, w, f0, f1, f2, f3, f4, f5, pos, dmg, i0, i1);
 }
 static void install_hit_tick_hook(void) {
