@@ -1,0 +1,2 @@
+## FRIENDS page v2: tabs, PLAYER card, LAST PLAYERS and BLOCKED list (friends13v2.c uses inline FRT("EN","PL"); only the OPTIONS row label goes through the table)
+BLOCKED PLAYERS => ZABLOKOWANI GRACZE

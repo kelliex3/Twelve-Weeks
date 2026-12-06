@@ -2128,6 +2128,7 @@ static const loc_ent_t LOC_PL[] = {
     {"ach.late_win.desc", "Dołącz do trwającego meczu i wygraj go."},
     {"ach.lockbox_10.title", "KASIARZ"},
     {"ach.lockbox_10.desc", "Otwórz 25 skrytek w Przesłuchaniu."},
+    {"BLOCKED PLAYERS", "ZABLOKOWANI GRACZE"},
     {"YOUR NAME", "TWOJA NAZWA"},
     {"SHOWN IN THE LOBBY, ON THE SCOREBOARD AND IN THE KILL FEED", "WIDOCZNA W POCZEKALNI, NA TABLICY WYNIKÓW I W KANALE ZABÓJSTW"},
     {"1 TO 15 CHARACTERS", "OD 1 DO 15 ZNAKÓW"},
@@ -2259,7 +2260,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2251
+#define LOC_PL_N 2252
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},

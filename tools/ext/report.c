@@ -126,6 +126,31 @@ static int rp_send(void) {
     xlog("report: sending '%s' (%s, %d characters of text)", g_rp_wname, RP_TAG[g_rp.reason], g_rp_ed.nch);
     return 1;
 }
+// friends13.c, the PLAYER card's REPORT (a player of our last matches): one reason, no text. 1 = sent off; the answer comes through rp_named_poll.
+static int g_rp_named;                                   // 1 while the card's report is out (the ESC report box leaves g_rp_res alone then)
+static int rp_send_named(const char *name, int reason) {
+    if (!name || !name[0] || reason < 0 || reason >= RP_N || g_rp.open) return 0;
+    if (InterlockedCompareExchange(&g_rp_busy, 1, 0)) return 0;
+    snprintf(g_rp_wname, sizeof g_rp_wname, "%s", name);
+    snprintf(g_rp_wtext, sizeof g_rp_wtext, "[%s]", RP_TAG[reason]);
+    g_rp_wbits = RP_BITS[reason];
+    InterlockedExchange(&g_rp_res, 0);
+    HANDLE h = CreateThread(NULL, 0, rp_worker, NULL, 0, NULL);
+    if (!h) { InterlockedExchange(&g_rp_busy, 0); return 0; }
+    CloseHandle(h);
+    g_rp_named = 1;
+    xlog("report: sending '%s' (%s) from the PLAYER card", g_rp_wname, RP_TAG[reason]);
+    return 1;
+}
+static const char *rp_why_text(const char *w);
+static int rp_named_poll(const char **why) {             // 0 = nothing (yet), 1 = sent, 2 = refused / failed (*why = the player's line)
+    if (!g_rp_named || g_rp_busy) return 0;
+    LONG res = InterlockedExchange(&g_rp_res, 0);
+    if (!res) return 0;
+    g_rp_named = 0;
+    if (why) *why = res == 1 ? "" : rp_why_text(g_rp_wmsg);
+    return res == 1 ? 1 : 2;
+}
 static const char *rp_why_text(const char *w) {      // the server's reason -> the player's line
     if (!strcmp(w, "too many reports today")) return "You have sent too many reports today.";
     if (!strcmp(w, "already reported")) return "You already reported this player today.";

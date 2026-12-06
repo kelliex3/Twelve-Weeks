@@ -11,7 +11,10 @@
 #define FR_NR 30
 #define FR_NPI 8
 #define FR_NM 8
-typedef struct { char id[40], name[36], status[12]; int party, pj, pasked; } fr_f_t;      // pj: the friend's party takes us (1 open = JOIN PARTY, 2 = ASK TO JOIN), pasked: our request waits there
+// a match a friend plays right now (daemon match_info): map index, Interrogation or not, seconds left (-1 = no clock), lives per team (-1 = none), Interrogation stage /
+// progress per team and the progress a stage needs, the friend's team (0 / 1), players in it and the seats
+typedef struct { int has, map, isint, left, lv[2], st[2], pr[2], need, team, n, max; } fr_mi_t;
+typedef struct { char id[40], name[36], status[12]; int party, pj, pasked, seen, fac; fr_mi_t mi; } fr_f_t;      // pj: the friend's party takes us (1 open = JOIN PARTY, 2 = ASK TO JOIN), pasked: our request waits there; seen: seconds since online (-1 = unknown); fac: clan side 1 WLF / 2 Seraphites / 0 none
 typedef struct { char id[40], name[36]; } fr_r_t;
 typedef struct { char id[40], name[36], status[12]; int leader, ready, me; } fr_m_t;
 // private messages (social.py "recent" + "chat", chat): the newest conversations and the open one
@@ -19,6 +22,16 @@ typedef struct { char id[40], name[36], status[12]; int leader, ready, me; } fr_
 #define FR_NTH 12
 typedef struct { char id[40], name[36], t[132]; int me, age, unread; } fr_rc_t;
 typedef struct { char t[420]; int me, age; } fr_th_t;
+// players we muted or blocked (daemon "pm", S_PMUTE 27): voice muted, chat muted, blocked
+#define FR_NPMU 64
+typedef struct { char id[40], name[36]; int v, c, k; } fr_pm_t;
+// LAST PLAYERS (daemon S_RECENT 28): the newest matches and who played in them; rel = "friend" / "in" / "out" / ""
+#define FR_NLP 5
+#define FR_NLPP 8
+typedef struct { char id[40], name[36], rel[8]; int team, fac; } fr_lpp_t;
+typedef struct { char mid[40]; int map, isint, age, team, np; fr_lpp_t p[FR_NLPP]; } fr_lp_t;
+// one player's card (daemon S_PINFO 29)
+typedef struct { int has; char id[40], name[36], rel[8], status[12]; int since, v, c, k, fac, day, surv, cst, has_st, st[4], tog; fr_mi_t mi; } fr_pi_t;
 typedef struct {
     int ok; char err[16];
     char me_id[40], me_name[36];
@@ -35,6 +48,11 @@ typedef struct {
     fr_rc_t rc[FR_NRC];
     char chat_with[40];
     fr_th_t th[FR_NTH];                                       // the newest FR_NTH lines of the open conversation, oldest first
+    int has_pm, npm;                                          // "pm" (absent = an older daemon: no BLOCK / MUTE rows)
+    fr_pm_t pm[FR_NPMU];
+    int has_lp, nlp;                                          // "lp": only in the reply to S_RECENT (friends13.c keeps the last one)
+    fr_lp_t lp[FR_NLP];
+    fr_pi_t pi;                                               // "pinfo": only in the reply to S_PINFO (pi.has)
 } fr13_t;
 
 typedef struct { const char *p, *e; int bad; } fj_t;
@@ -132,9 +150,37 @@ static void fr_rd_r(fj_t *j, fr_r_t *r) {                    // {"id":..,"name":
         else fj_skip(j);
     }
 }
+static void fj_ints(fj_t *j, int *o, int n) {                // [a, b, ..] into o[0..n) (more are skipped, fewer leave the rest)
+    if (!fj_eat(j, '[')) { j->bad = 1; return; }
+    for (int i = 0; fj_more(j); i++) { int v = fj_int(j); if (i < n) o[i] = v; if (j->bad) return; }
+}
+static int fj_null(fj_t *j) { fj_ws(j); if (j->p < j->e && *j->p == 'n') { fj_skip(j); return 1; } return 0; }
+static void fr_rd_mi(fj_t *j, fr_mi_t *m) {                  // {"map","int","left","lives":[a,b],"st":[a,b],"pr":[a,b],"need","team","n","max"} or null
+    char k[16];
+    memset(m, 0, sizeof *m);
+    m->map = -1; m->left = -1; m->lv[0] = m->lv[1] = -1;
+    if (fj_null(j)) return;
+    if (!fj_eat(j, '{')) { j->bad = 1; return; }
+    m->has = 1;
+    while (fj_key(j, k, sizeof k)) {
+        if (!strcmp(k, "map")) m->map = fj_int(j);
+        else if (!strcmp(k, "int")) m->isint = fj_int(j);
+        else if (!strcmp(k, "left")) m->left = fj_int(j);
+        else if (!strcmp(k, "lives")) fj_ints(j, m->lv, 2);
+        else if (!strcmp(k, "st")) fj_ints(j, m->st, 2);
+        else if (!strcmp(k, "pr")) fj_ints(j, m->pr, 2);
+        else if (!strcmp(k, "need")) m->need = fj_int(j);
+        else if (!strcmp(k, "team")) m->team = fj_int(j);
+        else if (!strcmp(k, "n")) m->n = fj_int(j);
+        else if (!strcmp(k, "max")) m->max = fj_int(j);
+        else fj_skip(j);
+        if (j->bad) return;
+    }
+}
 static void fr_rd_f(fj_t *j, fr_f_t *f) {
     char k[16];
     memset(f, 0, sizeof *f);
+    f->seen = -1; f->mi.map = -1;
     if (!fj_eat(j, '{')) { j->bad = 1; return; }
     while (fj_key(j, k, sizeof k)) {
         if (!strcmp(k, "id")) fj_str(j, f->id, sizeof f->id);
@@ -143,7 +189,82 @@ static void fr_rd_f(fj_t *j, fr_f_t *f) {
         else if (!strcmp(k, "party")) f->party = fj_int(j);
         else if (!strcmp(k, "pj")) f->pj = fj_int(j);
         else if (!strcmp(k, "pasked")) f->pasked = fj_int(j);
+        else if (!strcmp(k, "seen")) { if (!fj_null(j)) f->seen = fj_int(j); }
+        else if (!strcmp(k, "fac")) f->fac = fj_int(j);
+        else if (!strcmp(k, "mi")) fr_rd_mi(j, &f->mi);
         else fj_skip(j);
+        if (j->bad) return;
+    }
+}
+static void fr_rd_pm(fj_t *j, fr_pm_t *p) {
+    char k[16];
+    memset(p, 0, sizeof *p);
+    if (!fj_eat(j, '{')) { j->bad = 1; return; }
+    while (fj_key(j, k, sizeof k)) {
+        if (!strcmp(k, "id")) fj_str(j, p->id, sizeof p->id);
+        else if (!strcmp(k, "name")) fj_str(j, p->name, sizeof p->name);
+        else if (!strcmp(k, "v")) p->v = fj_int(j);
+        else if (!strcmp(k, "c")) p->c = fj_int(j);
+        else if (!strcmp(k, "k")) p->k = fj_int(j);
+        else fj_skip(j);
+        if (j->bad) return;
+    }
+}
+static void fr_rd_lp(fj_t *j, fr_lp_t *m) {                  // {"mid","map","int","age","team","pl":[{"id","name","team","fac","rel"}]}
+    char k[16];
+    memset(m, 0, sizeof *m);
+    if (!fj_eat(j, '{')) { j->bad = 1; return; }
+    while (fj_key(j, k, sizeof k)) {
+        if (!strcmp(k, "mid")) fj_str(j, m->mid, sizeof m->mid);
+        else if (!strcmp(k, "map")) m->map = fj_int(j);
+        else if (!strcmp(k, "int")) m->isint = fj_int(j);
+        else if (!strcmp(k, "age")) m->age = fj_int(j);
+        else if (!strcmp(k, "team")) m->team = fj_int(j);
+        else if (!strcmp(k, "pl")) {
+            if (!fj_eat(j, '[')) { j->bad = 1; return; }
+            while (fj_more(j)) {
+                fr_lpp_t p; char k2[16];
+                memset(&p, 0, sizeof p);
+                if (!fj_eat(j, '{')) { j->bad = 1; return; }
+                while (fj_key(j, k2, sizeof k2)) {
+                    if (!strcmp(k2, "id")) fj_str(j, p.id, sizeof p.id);
+                    else if (!strcmp(k2, "name")) fj_str(j, p.name, sizeof p.name);
+                    else if (!strcmp(k2, "rel")) fj_str(j, p.rel, sizeof p.rel);
+                    else if (!strcmp(k2, "team")) p.team = fj_int(j);
+                    else if (!strcmp(k2, "fac")) p.fac = fj_int(j);
+                    else fj_skip(j);
+                    if (j->bad) return;
+                }
+                if (m->np < FR_NLPP && p.id[0]) m->p[m->np++] = p;
+            }
+        } else fj_skip(j);
+        if (j->bad) return;
+    }
+}
+static void fr_rd_pi(fj_t *j, fr_pi_t *p) {
+    char k[16];
+    memset(p, 0, sizeof *p);
+    p->mi.map = -1;
+    if (!fj_eat(j, '{')) { j->bad = 1; return; }
+    p->has = 1;
+    while (fj_key(j, k, sizeof k)) {
+        if (!strcmp(k, "id")) fj_str(j, p->id, sizeof p->id);
+        else if (!strcmp(k, "name")) fj_str(j, p->name, sizeof p->name);
+        else if (!strcmp(k, "rel")) fj_str(j, p->rel, sizeof p->rel);
+        else if (!strcmp(k, "status")) fj_str(j, p->status, sizeof p->status);
+        else if (!strcmp(k, "since")) p->since = fj_int(j);
+        else if (!strcmp(k, "v")) p->v = fj_int(j);
+        else if (!strcmp(k, "c")) p->c = fj_int(j);
+        else if (!strcmp(k, "k")) p->k = fj_int(j);
+        else if (!strcmp(k, "fac")) p->fac = fj_int(j);
+        else if (!strcmp(k, "day")) p->day = fj_int(j);
+        else if (!strcmp(k, "surv")) p->surv = fj_int(j);
+        else if (!strcmp(k, "cst")) p->cst = fj_int(j);
+        else if (!strcmp(k, "st")) { p->has_st = 1; fj_ints(j, p->st, 4); }
+        else if (!strcmp(k, "tog")) p->tog = fj_int(j);
+        else if (!strcmp(k, "mi")) fr_rd_mi(j, &p->mi);
+        else fj_skip(j);
+        if (j->bad) return;
     }
 }
 static void fr_rd_m(fj_t *j, fr_m_t *m) {
@@ -263,6 +384,15 @@ static int fr13_parse(fr13_t *d, const char *text, size_t len) {
             if (!fj_eat(&j, '{')) { j.bad = 1; break; }
             while (fj_key(&j, k2, sizeof k2)) { int n = fj_int(&j); if (n > 0) d->unread_total += n; if (j.bad) break; }
         } else if (!strcmp(k, "chat")) fr_rd_chat(&j, d);
+        else if (!strcmp(k, "pm")) {
+            if (!fj_eat(&j, '[')) { j.bad = 1; break; }
+            d->has_pm = 1;
+            while (fj_more(&j)) { fr_pm_t t; fr_rd_pm(&j, &t); if (d->npm < FR_NPMU && t.id[0]) d->pm[d->npm++] = t; if (j.bad) break; }
+        } else if (!strcmp(k, "lp")) {
+            if (!fj_eat(&j, '[')) { j.bad = 1; break; }
+            d->has_lp = 1;
+            while (fj_more(&j)) { static fr_lp_t t; fr_rd_lp(&j, &t); if (d->nlp < FR_NLP && t.np) d->lp[d->nlp++] = t; if (j.bad) break; }
+        } else if (!strcmp(k, "pinfo")) fr_rd_pi(&j, &d->pi);
         else fj_skip(&j);
         if (j.bad) return 0;
     }

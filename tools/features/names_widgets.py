@@ -84,6 +84,7 @@ def build_page(main):
 BOW_ROW = "selectorBowAimArc"
 UI_ROW = "selectorDisableMpUi"
 NAME_ROW = "buttonChangeName"
+BLOCK_ROW = "buttonBlocked"                     # BLOCKED PLAYERS: pushes the FRIENDS page, which opens on its BLOCKED list (friends13v2.c)
 # DISABLE MP UI in the stock OPTIONS > HUD / SUBTITLES design: the parent row stays a selector-default, its child rows are
 # menu/components/selector-dependent.widget (the indented row page-options-subtitles uses under SUBTITLES) - t2r-ext mpui_sync / mpui_child_tick
 UI_SUBROWS = (("selectorMpRadarOff", "TO1_MP_RADAR_OFF", "to1-mp-radar-off"), ("selectorMpLivesOff", "TO1_MP_LIVES_OFF", "to1-mp-lives-off"),
@@ -203,6 +204,7 @@ def add_options_hint(wdir, main):
         sets all three, each hides only its element
       - buttonChangeName: a button-default Reference (as page-options-v3's buttonDifficulty), label TO1_CHANGE_NAME,
         tags.action "push-fullscreen to1/name-entry" (the engine pushes our change-name page, as the main menu's buttons push theirs)
+      - buttonBlocked under it: label TO1_BLOCKED_PLAYERS, "push-fullscreen to1/friends13" (the FRIENDS page opens on BLOCKED AND MUTED when OPTIONS > MULTIPLAYER pushed it)
       - last: REGION PREFERENCE (ANY / NORTH AMERICA / EUROPE, a working selector, REGION_ROWS) and INPUT PREFERENCE
         (ANY / CONTROLLER / KEYBOARD AND MOUSE, MOCKUP: MOCK_ROWS, greyed out and locked at ANY by t2r-ext)
       - then PART I MAPS (DEFAULT / ALWAYS), P1_ROWS: a working row (greyed out only when no Part I maps are installed)
@@ -215,11 +217,11 @@ def add_options_hint(wdir, main):
     w = json.load(open(path, encoding="utf-8"))
     items = w["items"]
     names = {i["name"] for i in items}
-    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and names.issuperset(UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
+    if (BOW_ROW in names and UI_ROW in names and NAME_ROW in names and BLOCK_ROW in names and names.issuperset(UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + tuple(c + "BgW" for c in KEY_CELLS) + HDR_NAMES)
             and not names.intersection(OLD_ROWS)):
         return 0
     cell_parts = tuple(c + s for c in KEY_CELLS for s in ("", "Bg", "Hv", "O", "OT", "OB", "OL", "OR", "Tx") + CELL_PARTS)
-    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW) + UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
+    items[:] = [i for i in items if i["name"] not in OLD_ROWS + (BOW_ROW, UI_ROW, NAME_ROW, BLOCK_ROW) + UI_SUBNAMES + MOCK_NAMES + REGION_NAMES + P1_NAMES + VOICE_NAMES + KEY_NAMES + HDR_NAMES + cell_parts]
     last = next(k for k, i in enumerate(items) if i["name"] == "selectorRadarMode")
     sel = items[last]
     bow = copy.deepcopy(sel)
@@ -233,6 +235,9 @@ def add_options_hint(wdir, main):
                source=BUTTON_ROW_SRC if option_button_widget(wdir) else "menu/components/button-default.widget")
     btn["rectSizeDelta.height"] = 56.0
     btn["tags"] = {"action": "push-fullscreen to1/name-entry", "allowTtsOnInvisibleHack": "true"}
+    blk = copy.deepcopy(btn)
+    blk.update(guid=t2guid.guid(), name=BLOCK_ROW, cipherId="TO1_BLOCKED_PLAYERS")
+    blk["tags"] = {"action": "push-fullscreen to1/friends13", "allowTtsOnInvisibleHack": "true"}
     subs = []
     for nm, ci, ds in UI_SUBROWS:
         r = copy.deepcopy(sel)
@@ -286,7 +291,7 @@ def add_options_hint(wdir, main):
     items.insert(first, header(0))
     last += 1
     items[last + 1:last + 1] = ([bow, ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
-                                + [header(4), btn])
+                                + [header(4), btn, blk])
     fit_list(items)
     anim = next((i for i in items if i["name"] == "anim-group"), None)
     if anim:
