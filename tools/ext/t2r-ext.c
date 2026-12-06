@@ -2906,6 +2906,8 @@ static void store_sfx(int kind) {
     if (nlog < 12) { nlog++; xlog("store sfx: kind %d (%d samples) -> %s", kind, n[kind], ok ? "playing" : "mixer refused"); }
 }
 
+static void msg_hook(const char *text, float secs, int flag, uint64_t id);
+static volatile int g_mouse_mode, g_pad_mode;      // (defined with ui_input_mode_tick: 1 = the last input was the mouse / the controller)
 static uint64_t g_shop_draw_frame;      // last frame the store page asked for an item row (= the store UI is on screen)
 static uint64_t bridge_call(uint32_t op, uint32_t i) {
     typedef int32_t (*fn_i)(void);
@@ -2944,6 +2946,22 @@ static uint64_t bridge_call(uint32_t op, uint32_t i) {
         if (g_shop[i].upg) {
             int row = upgrade_row_of(g_shop[i].wid);
             if (row < 0) return 0;
+            // two-step buy for a MOUSE click (player feedback): the first click on an upgrade only names it and its price (no parts spent), a second click on the
+            // same upgrade within 6 s buys it. Keyboard (Enter / Space) and pad accept stay one press: the row is focused by the move keys first and shows its cost.
+            if (g_mouse_mode && !g_pad_mode) {
+                static struct { uint64_t wid; int upg; uint64_t at; } arm;
+                uint64_t now = GetTickCount64();
+                if (arm.wid != g_shop[i].wid || arm.upg != g_shop[i].upg || now - arm.at > 6000) {
+                    char m[160];
+                    const char *tn = loc_tr(g_shop[i].name);
+                    arm.wid = g_shop[i].wid; arm.upg = g_shop[i].upg; arm.at = now;
+                    snprintf(m, sizeof m, "Click again to buy %s for %d parts.", tn ? tn : g_shop[i].name, g_shop[i].cost);
+                    msg_hook(m, 3.0f, 0, 0);
+                    xlog("shop: upgrade %s (level %d, %d parts) selected - click again to buy", g_shop[i].name, g_shop[i].upg, g_shop[i].cost);
+                    return 0;
+                }
+                arm.wid = 0;
+            }
             if (shop_dead()) xlog("dead store: upgrade bought while dead - applied by the respawn (upgrades_after_spawn)");
             else if (g_n_upg_pending < 8) {      // applied once the backpack is closed
                 g_upg_pending[g_n_upg_pending].wid = g_shop[i].wid;

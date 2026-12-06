@@ -14,6 +14,7 @@ static const struct { const char *cat, *text, *img; int npic; } T2R_TIPS[] = {
     {"WEAPONS", "The bow is silent, and a fully drawn arrow hits harder. Pick your arrows back up after the fight.", "silent-bow", 1},
     {"WEAPONS", "Bullets drop with gravity. Aim higher to compensate.", "weapon-bullet-drop", 1},
     {"WEAPONS", "A pipe bomb's fuse burns for a moment before it goes off. Lob one over cover to catch an enemy hiding behind it.", "use-pipe-bombs", 1},
+    {"WEAPONS", "A pipe bomb can be planted as a mine. Press fire without aiming, then let an enemy walk into it.", "use-pipe-bombs", 1},
     {"WEAPONS", "Smoke bomb clouds completely block enemy vision, hiding your movements and preventing them from firing on you.", "player-upgrade-stun-bomb-smoke", 1},
     {"WEAPONS", "One-handed melee weapons are fast and durable. Two-handed melee weapons are slower but deal massive damage.", "melee-weapon-types", 1},
     {"WEAPONS", "Upgraded melee weapons are restored to full durability and have greatly increased damage.", "upgraded-melee", 1},
