@@ -71,6 +71,57 @@ static struct {
 // entry of the command (kinds 8 / 0x20 / 2 / 4 without bit 63, as ps53's dodge), read after injection (a padinj press shows here too).
 #define PADINJ_NRAW 8
 static struct { struct padinj_w *volatile w; volatile uint64_t f; } g_praw[PADINJ_NRAW];      // f: the last frame a pad button of the command was held
+// AIM GRACE (reports: letting go of aim right after a fire input drops the shot). The weapon code reads its buttons through the
+// command entry (exe 0x141d9d2e0 -> 0x158f370 -> the reader 0x158eb70 we hook, or the Steam Input path 0x1591190). A shot is not spawned on the frame of the
+// fire input: the bow looses its arrow a few frames after the draw button is let go, a gun fires on the weapon's next update (later while the aim is still
+// coming up). Aim released in between = the engine drops the queued shot. For up to AIMG_MAX_MS after a fire input edge (press or release) made while aiming,
+// the aim commands ('aim', 'aim-hold') keep answering "held" even though the button is up; the window closes as soon as the shot is out (clip drops or
+// player-is-firing? rises, aimg_tick) or on a melee / dodge / sprint / weapon change input. Nothing is forced while the button really is held, and a held
+// bow draw opens no window by itself: letting go of aim during a draw still cancels it (only the draw start's press edge gives one short window).
+// Only the joypad whose aim read answered "held" counts (two joypads alternate on the reader every frame). t2r-aim-grace.txt next to the exe = window in ms
+// (0 = off). A release edge opens a window only when no shot went out since the press (the bow: the draw; a gun click already fired).
+#define AIMG_MAX_MS 350u
+static struct {
+    volatile int live, off; volatile uint64_t until, edge_ms, aim_ms, shot_ms, max_ms, press_ms, last_shot_ms; void *volatile jp;
+    volatile unsigned forced, wins; volatile int fire_prev, log_pend;
+    uint64_t s_aim, s_aimh, s_fp, s_fh, s_fr, s_fire, s_cancel[9];
+} g_aimg;
+static void aimg_sids(void) {
+    if (g_aimg.s_aim) return;
+    static const char *const C[9] = {"melee-attack", "melee-attack-shiv", "evade", "dodge", "evade-start", "sprint",
+                                     "weapon-cross-left", "weapon-cross-right", "weapon-cross-up"};
+    for (int i = 0; i < 9; i++) g_aimg.s_cancel[i] = fnv64_rt(C[i]);
+    g_aimg.s_aimh = fnv64_rt("aim-hold"); g_aimg.s_fp = fnv64_rt("fire-press"); g_aimg.s_fh = fnv64_rt("fire-hold");
+    g_aimg.s_fr = fnv64_rt("fire-release"); g_aimg.s_fire = fnv64_rt("fire");
+    g_aimg.s_aim = fnv64_rt("aim");                         // (last: the filter starts once every id is set)
+}
+static void aimg_edge(uint64_t now, int release) {          // a fire input edge: open (or extend) the window when the aim was held just before
+    if (!release) g_aimg.press_ms = now;
+    else if (g_aimg.last_shot_ms >= g_aimg.press_ms) return;   // a release after the shot went out (a gun click): nothing is queued, no window
+    if (g_aimg.aim_ms && now - g_aimg.aim_ms <= 150) {
+        if (now >= g_aimg.until) { g_aimg.edge_ms = now; g_aimg.shot_ms = 0; g_aimg.wins++; }
+        g_aimg.until = now + g_aimg.max_ms;
+    }
+}
+// called by the reader hooks with the engine's answer r for command sid on joypad jp; returns the answer the engine gets
+static unsigned char aimg_filter(void *jp, uint64_t sid, unsigned char r) {
+    if (!g_aimg.live || !g_aimg.s_aim) return r;
+    int aim = sid == g_aimg.s_aim || sid == g_aimg.s_aimh;
+    if (aim && r) { g_aimg.jp = jp; g_aimg.aim_ms = GetTickCount64(); return r; }
+    if (jp != g_aimg.jp) return r;
+    uint64_t now = GetTickCount64();
+    if (aim) {
+        if (now < g_aimg.until) { if (!g_aimg.forced++) g_aimg.log_pend = 1; return 1; }
+        return r;
+    }
+    if (sid == g_aimg.s_fp || sid == g_aimg.s_fr) { if (r) aimg_edge(now, sid == g_aimg.s_fr); return r; }
+    if (sid == g_aimg.s_fh) {                               // held: its falling edge is the release (the bow looses on it); the rising edge is not used (a draw)
+        if (!r != !g_aimg.fire_prev) { if (!r) aimg_edge(now, 1); g_aimg.fire_prev = r != 0; }
+        return r;
+    }
+    if (r && g_aimg.until) for (int i = 0; i < 9; i++) if (sid == g_aimg.s_cancel[i]) { g_aimg.until = 0; break; }
+    return r;
+}
 static uint64_t padinj_pad_bits(const struct padinj_w *w) {
     uint64_t m = 0;
     for (uint32_t i = 0; i < w->n_ent && i < 8; i++) { uint32_t kd = w->ent[i][0]; uint64_t b = (uint64_t)w->ent[i][2] | ((uint64_t)w->ent[i][3] << 32);
@@ -168,7 +219,7 @@ static void padinj_learn(struct padinj_w *w, void *jp, uint32_t cnt, const uint8
 static unsigned char padinj_rd_hook(void *jp, void *cmd, uint64_t sid, uint32_t cnt, const uint8_t *ent, uint32_t fl) {
     struct padinj_w *w = NULL;
     for (int i = 0; i < PADINJ_NW; i++) if (g_padw[i].sid == sid) { w = &g_padw[i]; break; }
-    unsigned char r = g_padi.rd(jp, cmd, sid, cnt, ent, fl);
+    unsigned char r = aimg_filter(jp, sid, g_padi.rd(jp, cmd, sid, cnt, ent, fl));
     if (w) {
         w->reads_all++; if (r) w->reads_true++;
         uint64_t now = GetTickCount64();
@@ -181,7 +232,7 @@ static unsigned char padinj_rd_hook(void *jp, void *cmd, uint64_t sid, uint32_t 
 // only changes while a button is pressed or released (a script disabling a held command still needs the held button). No learning here - the entries
 // are action ids, not Pad bits.
 static unsigned char padinj_si_hook(void *jp, void *cmd, uint64_t sid, uint64_t r9) {
-    unsigned char r = g_padi.si(jp, cmd, sid, r9);
+    unsigned char r = aimg_filter(jp, sid, g_padi.si(jp, cmd, sid, r9));
     g_padi.si_reads++;
     if (!g_padi.si_jp) { g_padi.si_jp = jp; g_padi.si_log = 1; }
     struct padinj_w *w = NULL;

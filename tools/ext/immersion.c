@@ -431,6 +431,42 @@ static void imm_sray_send_tick(int live, uint64_t now) {
     last_send = now;
     if (LOGCAP(nsent, 16)) xlog("shotray: sent - weapon %llx clip %d, origin (%.1f %.1f %.1f) dir (%.2f %.2f %.2f)", (unsigned long long)w, clip, (double)o[0], (double)o[1], (double)o[2], (double)d[0], (double)d[1], (double)d[2]);
 }
+// AIM GRACE driver (padinject.c aimg_filter): arms the filter while we hold a gun or the bow in a live match (not in a replay), reads the window length
+// (t2r-aim-grace.txt: ms, 0 = off; default AIMG_MAX_MS), closes the window two frames after the shot is out (clip drops or player-is-firing? rises), and logs
+// each window that kept the aim up (capped) with when the shot came.
+static void aimg_tick(int live, uint64_t now) {
+    static int cfg = -1, prev_clip = -1, was_fire, nlog; static uint64_t cfg_at, logged_edge;
+    if (cfg < 0 || now - cfg_at > 5000) {
+        cfg_at = now; int v = (int)AIMG_MAX_MS;
+        FILE *f = exe_side_open("t2r-aim-grace.txt", "r");
+        if (f) { int x; if (fscanf(f, "%d", &x) == 1) v = x < 0 ? 0 : x > 1000 ? 1000 : x; fclose(f); }
+        if (v != cfg) { xlog("aim grace: %s", v ? "on" : "OFF (t2r-aim-grace.txt 0)"); if (v) xlog("aim grace: the aim stays up to %d ms after a fire press / release, until the shot is out", v); }
+        cfg = v; g_aimg.max_ms = (uint64_t)v; g_aimg.off = !v;
+    }
+    uint64_t w = live && !g_aimg.off && !rpl_live() ? current_weapon() : 0;
+    int gun = w && w != ~0ULL && base_weapon_is_gun(base_weapon(w));
+    if (!gun) { g_aimg.live = 0; g_aimg.until = 0; g_aimg.fire_prev = 0; prev_clip = -1; was_fire = 0; return; }
+    if (!padinj_ready()) padinj_install();
+    aimg_sids();
+    g_aimg.live = padinj_ready();
+    uint64_t none = 0, rf = dc_call(fnv64("player-is-firing?"), 0, &none);
+    int clip = held_clip_rounds(), fire = rf != ~0ULL && (rf & 0xff);
+    int shot = (prev_clip >= 0 && clip >= 0 && clip < prev_clip) || (fire && !was_fire);
+    prev_clip = clip; was_fire = fire;
+    if (shot) g_aimg.last_shot_ms = now;
+    uint64_t u = g_aimg.until;
+    if (shot && u && now < u && !g_aimg.shot_ms) {
+        g_aimg.shot_ms = now;
+        if (now + 34 < u) g_aimg.until = now + 34;          // the shot is out: two more frames, then the button decides again
+    }
+    if (g_aimg.log_pend && g_aimg.edge_ms != logged_edge && (!u || now >= u)) {
+        g_aimg.log_pend = 0; logged_edge = g_aimg.edge_ms;
+        if (LOGCAP(nlog, 40)) xlog("aim grace: aim released early - kept up after the fire input, shot %s (weapon %llx, windows %u)",
+                                   g_aimg.shot_ms ? "out" : "NOT out within the window", (unsigned long long)base_weapon(w), g_aimg.wins);
+        if (g_aimg.shot_ms && LOGCAP(nlog, 40)) xlog("aim grace: the shot came %llu ms after the fire input", (unsigned long long)(g_aimg.shot_ms - g_aimg.edge_ms));
+        g_aimg.forced = 0;
+    }
+}
 // FIRE DIAG (reports: the weapon fires once and no more, every gun, every life, even after a re-log; not reproduced on A/B with
 // that loadout + skills through the pad path: Enforcer 8 shots, rifle 4 shots + reloads). The logs only carry the shots that happened, not the presses
 // that did nothing. Logged here, read-only, capped: (1) a fire press (the engine reading its fire-press command as held - padinject.c's reader hook counts those reads - or the left mouse button while focused) with a
@@ -1634,6 +1670,7 @@ static void immersion_tick(void) {
     imm_sray_send_tick(live, now);
     pass_tick(in_match);
     imm_fire_diag_tick(live, now);
+    aimg_tick(live, now);
     if (!live) { sprint_since = still_since = 0; was_sprint = 0; prev_hp = -1.0f; hp_low = 0; return; }
     if (now - last_poll < 100) return;
     last_poll = now;
