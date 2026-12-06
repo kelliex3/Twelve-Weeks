@@ -39,7 +39,7 @@ static struct {
     int row0, off[AUI_NG], fr, fc, want, hv_r, hv_c, hv_tb, hv_pb;
     int h_back, h_esc, h_f, h_ka, h_kd, h_pv, h_nx, h_u, h_d, h_l, h_r, h_sel;
     int ret_tab, ret_fr[C13_NTAB], ret_fc[C13_NTAB], ret_roff[C13_NTAB];
-    uint64_t t_u, t_d, t_l, t_r, f0, ask_at;
+    uint64_t t_u, t_d, t_l, t_r, f0, ask_at, back_f;
     uint32_t seen_t;
     LONG ver;
 } AUI;
@@ -328,12 +328,21 @@ static void achui_tick(void) {
     int ohv = AUI.hv_r * 4096 + AUI.hv_c * 64 + (AUI.hv_tb + 4) * 8 + AUI.hv_pb + 1;
     achui_scan();
     if (AUI.hv_r * 4096 + AUI.hv_c * 64 + (AUI.hv_tb + 4) * 8 + AUI.hv_pb + 1 != ohv) AUI.dirty = 1;
+    // Pad B / menu-back on this page: the engine does NOT pop to1/clanach (A log: 'achui: menu-back' 9 times, the page stayed up until Esc), so a
+    // controller could not leave it. menu-back still lets the engine pop first (where it does, this tick stops running: the page left the top); still on
+    // top 3 frames later = we pop it, as Esc does.
+    if (AUI.back_f && g_frame >= AUI.back_f + 3) {
+        AUI.back_f = 0;
+        achui_resume(AUI.ret_tab);
+        pop_page(); achui_left("menu-back (the engine did not pop the page)");
+        return;
+    }
     int early = g_frame <= AUI.f0 + 10, click = g_click_edge && !early;
     int pb = click ? AUI.hv_pb : -1;                   // a click on a prompt = its key (0 CLAN TABS, 1 ROWS, 2 BACK; the mouse = keyboard prompts)
     if (!early && (back || esc || f || pb == 2)) {
         cl13_sfx();
         achui_resume(AUI.ret_tab);
-        if (back) xlog("achui: menu-back");                           // the engine pops the page itself (achui_route sees it go)
+        if (back) { if (!AUI.back_f) AUI.back_f = g_frame; xlog("achui: menu-back"); }    // the engine may pop the page itself (achui_route sees it go); else back_f pops it
         else { pop_page(); achui_left(esc ? "Esc" : f ? "F" : "BACK clicked"); }
         return;
     }
