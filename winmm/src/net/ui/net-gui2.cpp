@@ -11,6 +11,7 @@
 #include "net-hooks.hpp"
 #include "net-player.hpp"
 #include "net-debug.hpp"
+#include "net-relayping.hpp"
 #include "engine/framecap.hpp"
 #include <windows.h>
 #include <cmath>
@@ -1164,9 +1165,13 @@ namespace net::gui2 {
             int ping = -1;
             // A dedicated match (11-29): slot 0 is a player like any other (every client is winmm role 2, the region's matchd answers each
             // ping as sender 0), so its row shows its own ping to the server: its client reports it in its pings, which a host never does.
-            if (pl.netSlot == 0 && isLocal && !net::session::IsHost()) ping = NetPlayers::BySlot(0).PingMs();
+            // our own row = the real round trip to the match server (net-relayping.cpp probe thread); the old event round trip
+            // only until the first answer. The other rows show what each client reports, which is that same probe on new clients.
+            const int srvPing = net::relayping::MatchServerPingMs();
+            const int ownPing = srvPing >= 0 ? srvPing : NetPlayers::BySlot(0).PingMs();
+            if (pl.netSlot == 0 && isLocal && !net::session::IsHost()) ping = ownPing;
             else if (pl.netSlot == 0)            ping = (!net::session::IsHost() && pl.ReportedPingMs() >= 0) ? pl.ReportedPingMs() : 0;
-            else if (isLocal)                    ping = NetPlayers::BySlot(0).PingMs();
+            else if (isLocal)                    ping = ownPing;
             else if (net::session::IsHost())     ping = pl.PingMs();
             else                                 ping = pl.ReportedPingMs();
             if (ping >= 0) snprintf(buf, sizeof(buf), "%dms", ping);

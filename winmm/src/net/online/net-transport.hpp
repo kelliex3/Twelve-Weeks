@@ -22,6 +22,7 @@ namespace net::transport {
 
 	bool OpenRelay(const char* relayIp, uint16_t relayPort, uint32_t sessionId, uint8_t mySlot);
 	bool IsRelay();
+	bool RelayServerAddr(sockaddr_in* out); // relay mode only: the relay / match server this session talks to
 
 	int  DatagramOverhead();
 

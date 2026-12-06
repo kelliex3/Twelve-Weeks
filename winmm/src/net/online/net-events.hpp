@@ -58,7 +58,8 @@ public:
             m_pending.end());
 
         // ACKs
-        size_t ackC = (std::min)(m_acks.size(), static_cast<size_t>(255));
+        // acks that fit (with the event count byte): a backlog bigger than bufSize goes over several blocks instead of stalling the link
+        size_t ackC = (std::min)((std::min)(m_acks.size(), static_cast<size_t>(255)), bufSize >= 2 ? (bufSize - 2) / 4 : 0);
         if (w + 1 + ackC * 4 > bufSize) return 0;
         buf[w++] = static_cast<uint8_t>(ackC);
         for (size_t i = 0; i < ackC; i++) {

@@ -163,6 +163,13 @@ namespace net::transport {
 
     bool IsRelay() { return g_relayMode; }
 
+    bool RelayServerAddr(sockaddr_in* out)
+    {
+        if (!g_relayMode || g_sock == INVALID_SOCKET || !out) return false;
+        *out = g_relayAddr;
+        return true;
+    }
+
     int DatagramOverhead()
     {
         return g_relayMode ? static_cast<int>(sizeof(RelayDataHeader)) : 0;

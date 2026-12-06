@@ -1,5 +1,6 @@
 #include "net-replication.hpp"
 #include "net-player.hpp"
+#include "net-relayping.hpp"
 #include "anim.hpp"
 #include "net-engine.hpp"
 #include "net-session.hpp"
@@ -287,7 +288,8 @@ namespace net::replication {
         s_pingAccum -= kPingInterval;
         uint16_t hostPing = NetPlayer::kPingUnknown;
         if (!net::session::IsHost()) {
-            const int p = NetPlayers::BySlot(0).PingMs();
+            const int sp = net::relayping::MatchServerPingMs();   // the real server round trip (probe thread), else the event round trip
+            const int p = sp >= 0 ? sp : NetPlayers::BySlot(0).PingMs();
             if (p >= 0) hostPing = static_cast<uint16_t>(p);
         }
         const PingEvent ping{ NowMs(), hostPing, 0 };

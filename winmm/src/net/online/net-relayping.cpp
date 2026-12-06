@@ -11,6 +11,9 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <atomic>
+#include <mutex>
+#include <algorithm>
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -134,8 +137,97 @@ namespace net::relayping {
         }
     }
 
+    // ---- match-server ping ------------------------------------------------------
+    // The scoreboard used to show the game's own ping event round trip. That event rides inside the State packets (send gate, server
+    // bundle window, one frame on each side), so it read about twice the network round trip. This probes the session's server address
+    // directly with RELAY_PING (matchd and the relays answer it statelessly) from its own thread: blocking receive, timed with
+    // QueryPerformanceCounter, one probe per second, the median of the last kSrvSamples answers. t2r-ping-game-events.txt = old value.
+    static const int      kSrvSamples   = 5;
+    static const DWORD    kSrvTimeoutMs = 1000;
+    static std::mutex       g_srvMu;
+    static sockaddr_in      g_srvAddr{};            // guarded by g_srvMu
+    static bool             g_srvWant = false;      // guarded by g_srvMu
+    static std::atomic<int> g_srvPing{ -1 };
+    static bool             g_srvStarted = false;   // game thread only
+
+    static DWORD WINAPI srvThread(LPVOID)
+    {
+        SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (s == INVALID_SOCKET) { TO1_LOG("[PING] match server probe: socket() error %d\n", WSAGetLastError()); return 0; }
+        DWORD tmo = kSrvTimeoutMs;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tmo), sizeof(tmo));
+        LARGE_INTEGER freq; QueryPerformanceFrequency(&freq);
+        int ring[kSrvSamples]; int pos = 0, logged = 0;
+        for (int& r : ring) r = -1;
+        sockaddr_in cur{};
+        uint32_t nonce = 0x80000000u;               // its own range: the menu probes count up from 1 on another socket
+        for (;;) {
+            sockaddr_in a{}; bool want;
+            { std::lock_guard<std::mutex> lk(g_srvMu); a = g_srvAddr; want = g_srvWant; }
+            if (!want) {
+                if (cur.sin_port) { cur = sockaddr_in{}; for (int& r : ring) r = -1; g_srvPing = -1; }
+                Sleep(250);
+                continue;
+            }
+            if (a.sin_addr.s_addr != cur.sin_addr.s_addr || a.sin_port != cur.sin_port) {
+                cur = a; for (int& r : ring) r = -1; pos = 0; g_srvPing = -1; logged = 0;
+            }
+            RelayPing p; p.type = RELAY_PING; p.nonce = ++nonce;
+            LARGE_INTEGER t0; QueryPerformanceCounter(&t0);
+            sendto(s, reinterpret_cast<const char*>(&p), sizeof(p), 0, reinterpret_cast<const sockaddr*>(&cur), sizeof(cur));
+            int rtt = -1;
+            for (;;) {
+                uint8_t buf[64]; sockaddr_in from{}; int fl = sizeof(from);
+                int n = recvfrom(s, reinterpret_cast<char*>(buf), sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fl);
+                LARGE_INTEGER t1; QueryPerformanceCounter(&t1);
+                double ms = double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(freq.QuadPart);
+                if (n == SOCKET_ERROR) break;                   // timeout (or the socket broke): a miss
+                if (n >= static_cast<int>(sizeof(RelayPing)) && buf[0] == RELAY_PONG) {
+                    RelayPing q; memcpy(&q, buf, sizeof(q));
+                    if (q.nonce == p.nonce) { rtt = static_cast<int>(ms + 0.5); break; }
+                }
+                if (ms >= kSrvTimeoutMs) break;                 // late answers to older probes kept coming: give up on this one
+            }
+            ring[pos] = rtt; pos = (pos + 1) % kSrvSamples;
+            int v[kSrvSamples], nv = 0;
+            for (int r : ring) if (r >= 0) v[nv++] = r;
+            if (nv) { std::sort(v, v + nv); g_srvPing = v[nv / 2]; }
+            if (nv && !logged) { logged = 1; TO1_LOG("[PING] match server probe: first answer %d ms\n", v[nv / 2]); }
+            LARGE_INTEGER t2; QueryPerformanceCounter(&t2);
+            double spent = double(t2.QuadPart - t0.QuadPart) * 1000.0 / double(freq.QuadPart);
+            if (spent < 1000.0) Sleep(static_cast<DWORD>(1000.0 - spent));
+        }
+    }
+
+    static bool srvOff()
+    {
+        static int v = -1; static uint64_t at = 0;
+        uint64_t now = GetTickCount64();
+        if (v < 0 || now - at >= 2000) { at = now; v = GetFileAttributesA("t2r-ping-game-events.txt") != INVALID_FILE_ATTRIBUTES ? 1 : 0; }
+        return v == 1;
+    }
+
+    static void srvTick()
+    {
+        sockaddr_in a{};
+        const bool want = !srvOff() && net::transport::IsRelay() && net::transport::RelayServerAddr(&a);
+        { std::lock_guard<std::mutex> lk(g_srvMu); g_srvWant = want; if (want) g_srvAddr = a; }
+        if (want && !g_srvStarted && net::EnsureWinsock() == 0) {
+            g_srvStarted = true;
+            HANDLE h = CreateThread(nullptr, 0, srvThread, nullptr, 0, nullptr);
+            if (h) { SetThreadPriority(h, THREAD_PRIORITY_ABOVE_NORMAL); CloseHandle(h); }
+            TO1_LOG("[PING] match server probe thread %s\n", h ? "started" : "FAILED");
+        }
+    }
+
+    int MatchServerPingMs()
+    {
+        return (srvOff() || !net::transport::IsRelay()) ? -1 : g_srvPing.load();
+    }
+
     void Tick()
     {
+        srvTick();
         rebuildIfNeeded();
         if (g_targets.empty()) return;         // nothing to ping (no relays known yet)
         if (!ensureSocket())   return;

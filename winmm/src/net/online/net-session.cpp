@@ -934,8 +934,13 @@ namespace net::session {
             if (!peer.active) continue;
 
             if (canSend) {
+                // at most kEventWireBytes of events per State (was the whole 1024 B buffer): one burst filled a State to ~1250 B
+                // on the wire, past the MTU of VPN tunnels / PPPoE links (dedicated-match drops at the 30 s spawner-table marks). The rest
+                // goes in the next States (30 per second).
+                constexpr size_t kEventWireBytes = 700;
+                static_assert(kEventWireBytes <= sizeof(myState.eventBuf), "event wire cap");
                 myState.eventBytes = static_cast<uint16_t>(
-                    peer.chan.WriteBlock(myState.eventBuf, sizeof(myState.eventBuf), now));
+                    peer.chan.WriteBlock(myState.eventBuf, kEventWireBytes, now));
 #if T2R_NET_PACK
                 SendState2(peer, static_cast<uint8_t>(g_mySlot), g_myStateSeq, myState, myState.eventBuf, myState.eventBytes,
                            s_anim2, anim2Len);
