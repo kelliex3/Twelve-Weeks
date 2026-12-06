@@ -121,7 +121,8 @@ VOICE_NAMES = tuple(r[0] for r in VOICE_ROWS)
 # 150-high row, a 288 x 108 key cell, select = HOLD NEW INPUT, hold the new key until the bar is full. The row action is a send-event no
 # script answers (stock buttons send events the same way: page-options-v3-display's "send-event edit-screen-safe-zone"); t2r-ext keybind.c
 # sees the menu-select edge on the focused row and runs the rebind (re/keybind-ui-1124/NATIVE-FLOW.md).
-KEY_ROWS = (("buttonPttKey", "TO1_VOICE_KEY", "t2r-rebind-ptt"), ("buttonMarkKey", "TO1_MARK_KEY", "t2r-rebind-mark"))
+KEY_ROWS = (("buttonPttKey", "TO1_VOICE_KEY", "t2r-rebind-ptt"), ("buttonMarkKey", "TO1_MARK_KEY", "t2r-rebind-mark"),
+            ("buttonSwapKey", "TO1_SWAP_KEY", "t2r-rebind-swap"))
 KEY_NAMES = tuple(r[0] for r in KEY_ROWS)
 # Native section headers, as the stock
 # OPTIONS > AUDIO page (page-options-v3-audio-all): the first one section-header-top-justified (110 high), the others section-header (172)
@@ -129,7 +130,7 @@ HEADERS = (("hdrInterface", "TO1_HDR_INTERFACE"), ("hdrVoice", "TO1_HDR_VOICE"),
            ("hdrMatchmaking", "TO1_HDR_MATCHMAKING"), ("hdrAccount", "TO1_HDR_ACCOUNT"))
 HDR_NAMES = tuple(h[0] for h in HEADERS)
 KEY_PAGES = ()          # (the to1/key-capture-ptt / -mark pages: gone with the in-place rebind,)
-KEY_CELLS = ("kcPtt", "kcMark")
+KEY_CELLS = ("kcPtt", "kcMark", "kcSwap")
 # native PC remap cell (pc/menu/list-items/item-button-remap-default-column-prim-kbm-pc + -column-item-pc + -text-pc): 288 x 108, widening
 # to the 358 x 108 bindingTexts box while a key is taken; KEY_ROW_H = item-button-remap-default-pc's row height
 CELL_W, CELL_H, CELL_WIDE, KEY_ROW_H = 288, 108, 358, 150.0
@@ -284,7 +285,7 @@ def add_options_hint(wdir, main):
     first = next(k for k, i in enumerate(items) if i["name"] == "selectorReticleMode")      # the page's first stock row
     items.insert(first, header(0))
     last += 1
-    items[last + 1:last + 1] = ([bow, ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], header(3)] + mocks
+    items[last + 1:last + 1] = ([bow, ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
                                 + [header(4), btn])
     fit_list(items)
     anim = next((i for i in items if i["name"] == "anim-group"), None)

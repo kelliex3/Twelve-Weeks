@@ -1000,6 +1000,7 @@ static const loc_ent_t LOC_PL[] = {
     {"PUSH TO TALK", "NACIŚNIJ, ABY MÓWIĆ"},
     {"OPEN MIC", "OTWARTY MIKROFON"},
     {"PUSH TO TALK KEY", "KLAWISZ MÓWIENIA"},
+    {"SHOULDER SWAP KEY", "KLAWISZ ZMIANY RAMIENIA"},
     {"MOUSE 4", "MYSZ 4"},
     {"MOUSE 5", "MYSZ 5"},
     {"REGION PREFERENCE", "PREFEROWANY REGION"},
@@ -2257,7 +2258,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2249
+#define LOC_PL_N 2250
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},
