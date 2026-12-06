@@ -491,6 +491,8 @@ def patch_widgets(pak_path):
         print(f"gui2-widgets: HUD overlays in hud-root (end-of-match banner + match-start title card): {hud_overlay_widgets.add_hud_overlays(tmp)} widgets")
         import death_ui_widgets
         print(f"gui2-widgets: death screen in hud-root (black, SP death tip, KILLED BY card, countdown, spectate prompt): {death_ui_widgets.add_death_ui(tmp)} widgets")
+        import replay_widgets
+        print(f"gui2-widgets: match replay HUD in hud-root (t2rReplay: title, roster, timeline + marks, real control buttons, focus outline, tooltip, pointer; t2r-ext replay_hud.c): {replay_widgets.add_replay_ui(tmp)} widgets")
         import killfeed_widgets
         print(f"gui2-widgets: kill feed rows in hud-root (t2rKf0-4: killer name, weapon icon, victim name; replaces spec's text feed): {killfeed_widgets.add_killfeed(tmp)} widgets")
         import radar_box_widgets

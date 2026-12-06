@@ -40,6 +40,16 @@ static const char *ncc_ip(uint32_t ip, uint16_t port, char *b, size_t n) {
     if (!ip) snprintf(b, n, "none"); else snprintf(b, n, "%u.%u.%u.%u:%u", q[0], q[1], q[2], q[3], port);
     return b;
 }
+// winmm's matchmaking server (net::matchmaking::ServerAddr / ServerPort): ip in network byte order, port host order
+static int ncc_server(uint32_t *ip, uint16_t *port) {
+    if (t2r_abi_source()) { *ip = ((uint32_t (*)(void))VMA(0x180059320))(); *port = ((uint16_t (*)(void))VMA(0x180059340))(); }
+    else {
+        const uint8_t *ipp = (const uint8_t *)VMA(0x180059321), *pp = (const uint8_t *)VMA(0x180059340);
+        if (memcmp(ipp, "\xc7\x44\x24\x04", 4) || pp[0] != 0x66 || pp[1] != 0xb8) return 0;
+        *ip = *(const uint32_t *)(ipp + 4) ^ 0x5A3C9E17u; *port = *(const uint16_t *)(pp + 2);
+    }
+    return *ip && *port;
+}
 // (Jorgee,; likely too): winmm's first TWELVE WEEKS check is a TCP connect to 1.1.1.1:443 (Cloudflare; winmm source
 // net-connect.cpp CHK_INTERNET, 5 s timeout, then 3 s on the message). A network that blocks 1.1.1.1 fails it ("NO INTERNET CONNECTION": back to the
 // title after ~8 s, "connect check: FAILED - winmm sent nothing", one connect to 1.1.1.1:443) before winmm ever talks to our server. That check is
@@ -53,16 +63,7 @@ static int ncc_inet_redirect(const void *sa, int len, uint8_t out[16]) {
     if (a[2] != 0x01 || a[3] != 0xBB || a[4] != 1 || a[5] != 1 || a[6] != 1 || a[7] != 1) return 0;     // 1.1.1.1:443 only
     uint32_t ip;
     uint16_t port;
-    if (t2r_abi_source()) {             // source winmm: net::matchmaking::ServerAddr() / ServerPort() (v1.08 0x180059320 / 0x180059340)
-        ip = ((uint32_t (*)(void))VMA(0x180059320))();
-        port = ((uint16_t (*)(void))VMA(0x180059340))();
-    } else {                            // v1.08: the encoded address and the port are immediates in those two functions
-        const uint8_t *ipp = (const uint8_t *)VMA(0x180059321), *pp = (const uint8_t *)VMA(0x180059340);
-        if (memcmp(ipp, "\xc7\x44\x24\x04", 4) || pp[0] != 0x66 || pp[1] != 0xb8) return 0;
-        ip = *(const uint32_t *)(ipp + 4) ^ 0x5A3C9E17u;
-        port = *(const uint16_t *)(pp + 2);
-    }
-    if (!ip || !port) return 0;
+    if (!ncc_server(&ip, &port)) return 0;     // source winmm: ServerAddr() / ServerPort(); v1.08: the immediates in those two functions
     memcpy(out, a, 16);
     memcpy(out + 4, &ip, 4);
     out[2] = (uint8_t)(port >> 8); out[3] = (uint8_t)port;      // (network order)
@@ -70,6 +71,12 @@ static int ncc_inet_redirect(const void *sa, int len, uint8_t out[16]) {
 }
 static int WINAPI ncc_connect_w(uintptr_t s, const void *sa, int len) {
     uint8_t alt[16];
+    {   // replay_local.c: the socket winmm opens to the matchmaking server (a local replay answers on it in the daemon's place)
+        const uint8_t *a = (const uint8_t *)sa; uint32_t sip; uint16_t sp;
+        if (a && len >= 8 && !IsBadReadPtr(a, 8) && *(const uint16_t *)a == 2 && ncc_server(&sip, &sp) && !memcmp(a + 4, &sip, 4) && (uint16_t)(a[2] << 8 | a[3]) == sp) {
+            RW.mm_sock = s; RW.rx_need = 0; RW.rx_hdr = 0;
+        }
+    }
     if (ncc_inet_redirect(sa, len, alt)) {
         static int nl; char b[32];
         if (nl++ < 10) xlog("netdiag: winmm's internet check (1.1.1.1:443) goes to our server %s instead", ncc_ip(*(const uint32_t *)(alt + 4), (uint16_t)(alt[2] << 8 | alt[3]), b, sizeof b));
@@ -85,13 +92,17 @@ static int WINAPI ncc_connect_w(uintptr_t s, const void *sa, int len) {
     return r;
 }
 static int WINAPI ncc_send_w(uintptr_t s, const char *b, int n, int f) {
+    int o;
+    if (rpl_mm_send(s, b, n, f, g_ncc_send, &o)) return o;     // a local replay: winmm's match frames stay here
     int r = g_ncc_send(s, b, n, f);
     if (r > 0) InterlockedIncrement(&g_ncc.tcp_tx);
     return r;
 }
 static int WINAPI ncc_recv_w(uintptr_t s, char *b, int n, int f) {
+    int o;
+    if (rpl_mm_recv(s, b, n, &o)) return o;               // a local replay: the daemon's part of the match flow
     int r = g_ncc_recv(s, b, n, f);
-    if (r > 0) { InterlockedIncrement(&g_ncc.tcp_rx); g_ncc.tcp_rx_ms = GetTickCount64(); }
+    if (r > 0) { InterlockedIncrement(&g_ncc.tcp_rx); g_ncc.tcp_rx_ms = GetTickCount64(); rpl_mm_rx(s, b, r); }
     else {
         int e = r ? (g_ncc_wsaerr ? g_ncc_wsaerr() : -1) : 0;
         if (e != 10035) InterlockedIncrement(&g_ncc.tcp_rx_err);
@@ -102,6 +113,7 @@ static int WINAPI ncc_recv_w(uintptr_t s, char *b, int n, int f) {
 static int WINAPI ncc_sendto_w(uintptr_t s, const char *b, int n, int f, const void *to, int tl) {
     int r = g_ncc_sendto(s, b, n, f, to, tl);
     if (r > 0) {
+        rpl_cap_up(b, r, to, tl);                                 // replay_local.c: our match server packets recorded
         InterlockedIncrement(&g_ncc.udp_tx);
         if (n > 0 && !IsBadReadPtr(b, 1) && (uint8_t)b[0] == 0x03) { InterlockedIncrement(&g_ncc.udp_tx03); g_ncc.udp_tx03_ms = GetTickCount64(); ncc_addr(to, tl, &g_ncc_udp_ip, &g_ncc_udp_port); }
     } else InterlockedIncrement(&g_ncc.udp_tx_err);
@@ -110,6 +122,7 @@ static int WINAPI ncc_sendto_w(uintptr_t s, const char *b, int n, int f, const v
 static int WINAPI ncc_recvfrom_w(uintptr_t s, char *b, int n, int f, void *from, int *fl) {
     int r = g_ncc_recvfrom(s, b, n, f, from, fl);
     if (r > 0) {
+        rpl_cap_down(b, r);                                       // replay_local.c: the match server's packets recorded
         InterlockedIncrement(&g_ncc.udp_rx);
         if ((uint8_t)b[0] == 0x04) { InterlockedIncrement(&g_ncc.udp_rx04); g_ncc.udp_rx04_ms = GetTickCount64(); if (fl && !IsBadReadPtr(fl, 4)) ncc_addr(from, *fl, &g_ncc_rx_ip, &g_ncc_rx_port); }
     }

@@ -74,7 +74,11 @@ static DWORD WINAPI int_worker(LPVOID arg) {
     t2r_sin a;
     t2r_net net;
     LONG res = 2;
-    if (ws && hm_server(&a) && t2r_net_load(&net, ws)) {
+    if (rpl_local_session()) {     // a local replay: the answer the daemon gave at this point of the recorded match (none = Supply Raid rules)
+        const char *x = rpl_local_ext_at("int", g_rpl_st.t);
+        if (x) { snprintf(g_int_rep, sizeof g_int_rep, "%s", x); res = 1; }
+        else { snprintf(g_int_rep, sizeof g_int_rep, "on=0 mode=supply-raid"); res = 1; }
+    } else if (ws && hm_server(&a) && t2r_net_load(&net, ws)) {
         uint8_t frame[3 + sizeof g_int_req];
         int n = g_int_req_len + 1;
         frame[0] = (uint8_t)n; frame[1] = 0; frame[2] = 0xDC;
@@ -86,6 +90,7 @@ static DWORD WINAPI int_worker(LPVOID arg) {
             memcpy(g_int_rep, rep + 3, ln - 1);
             g_int_rep[ln - 1] = 0;
             res = 1;
+            rpl_cap_ext("int", g_int_rep);    // replay_local.c: kept with the match recording
             srv_mark_alive();
         }
     }

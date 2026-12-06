@@ -1,0 +1,494 @@
+// Match replay HUD (replay_widgets.py: hud-root t2rReplay). Real gui2 widgets, driven from here every frame of a replay:
+//   - title (map / mode), roster per team with the followed player marked, timeline with the played part, the dot, the down / execution
+//     marks (hub command "marks"), the time under the cursor;
+//   - the control row: every control is a button with hover (mouse), focus (pad / keyboard: one outline moved to it), press and a
+//     tooltip (name + key): play / pause, back 5 s, forward 5 s, previous / next player, speed (1/4x .. 8x), view (free / third /
+//     first person), leave the replay (a second press within 3 s);
+//   - the timeline takes a click (seek there) or a drag (the dot follows, the seek goes out on release).
+// Mouse: the replay is a spectator, so the pointer is free; the camera looks only while the right button is held (or with the right
+// stick). Our wrappers of the exe's SetCursorPos / ClipCursor keep the engine from re-centring / clipping the pointer meanwhile. When the
+// system cursor stays hidden (the engine hid it for the match), rCursor draws the pointer.
+// Pad: d-pad left / right moves the focus along the row, up / down between the row and the timeline (on the timeline left / right
+// skip 5 s, held: repeats), A presses, B drops the focus. Keyboard: the old keys (replay.c) keep working; Enter presses the focus.
+// Without the widgets (an older data build) replay.c's text line is drawn instead (rh_ready() = 0). Log "replay hud:".
+
+#define RH_SKIP 5
+#define RH_NBTN 17
+#define RH_MARKS 48
+#define RH_ROOT "t2rReplay"
+#define RH_BAR  "t2rReplay.rBar."
+
+typedef struct { const char *name, *tip, *key; } rh_btn_t;
+static const rh_btn_t RH_BTN[RH_NBTN] = {
+    {"Play", "PAUSE", "K"}, {"Back", "BACK 5 S", "J"}, {"Fwd", "FORWARD 5 S", "L"}, {"Prev", "PREVIOUS PLAYER", "SHIFT TAB"}, {"Next", "NEXT PLAYER", "TAB"},
+    {"Spd0", "SPEED 1/4X", "["}, {"Spd1", "SPEED 1/2X", "["}, {"Spd2", "SPEED 1X", "[ ]"}, {"Spd3", "SPEED 2X", "]"}, {"Spd4", "SPEED 4X", "]"}, {"Spd5", "SPEED 8X", "]"},
+    {"View0", "FREE CAMERA", "V"}, {"View1", "THIRD PERSON", "V"}, {"View2", "FIRST PERSON", "V"}, {"Exit", "LEAVE THE REPLAY", "ESC MENU"},
+    {NULL, NULL, ""}, {NULL, NULL, ""}};
+#define RH_NB 15                                       // buttons in use (the row order is the focus order)
+static const double RH_SPEEDS[6] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0};
+
+static struct {
+    int ready, shown, miss_logged;
+    uint64_t check_at;
+    int hover, focus, focus_vis, tl_focus, tl_hover, drag;      // hover / focus button (-1 none), the pad focus shown, the timeline focused / hovered / dragged
+    float drag_t, tl_hover_t;
+    uint64_t press_flash_at; int press_flash;
+    uint64_t exit_armed;                                // first EXIT press: a second one within 3 s leaves
+    uint64_t mouse_at, pad_at;                          // last mouse move / pad use (which focus look to show)
+    float mcx, mcy; int lb, rb, pa, pb_, pl, pr, pu, pd, ent;   // last pointer, held flags (edges)
+    uint64_t rep_at;                                    // timeline skip repeat (d-pad held)
+    int look, ptr;                                      // the camera looks now (right button / stick), the pointer is ours
+    POINT look_from;                                    // the pointer where the right button went down (put back on release)
+    float rect[RH_NB][4]; uint64_t rect_fr;             // button rects (canvas units), this frame
+    struct { float t; int kind, actor, victim; } mk[RH_MARKS]; int nmk, marks_have; uint64_t marks_ask;
+} RH = {.hover = -1, .focus = 0, .tl_hover = 0};
+
+// ------------------------------------------------------------------ widget handles + write-on-change (a hud text set every frame flickers)
+static uint64_t rh_lookup(const char *rel) {                    // as hudw (canvas.hudRoot + path), without filling hudw's small shared cache
+    uint64_t pa[9] = {fnv64("canvas.hudRoot"), (uint64_t)rel, 0, 0, 0, 0, 0, 0, 0};
+    uint64_t w = dc_call(fnv64("gui2-build-widget-path"), 9, pa);
+    return w == ~0ULL ? 0 : w;
+}
+static uint64_t rh_w(const char *rel) {
+    static struct { uint64_t h, w; } C[256];
+    uint64_t h = fnv64_rt(rel);
+    size_t i = (size_t)(h >> 3) & 255;
+    for (int n = 0; n < 8; n++, i = (i + 1) & 255) {
+        if (C[i].h == h) return C[i].w;
+        if (!C[i].h) break;
+    }
+    uint64_t w = rh_lookup(rel);
+    if (!w) return 0;
+    i = (size_t)(h >> 3) & 255;
+    for (int n = 0; n < 8; n++, i = (i + 1) & 255) if (!C[i].h || C[i].h == h) { C[i].h = h; C[i].w = w; break; }
+    return w;
+}
+typedef struct { uint64_t w, v, at; } rh_wc_t;
+static rh_wc_t g_rh_wc[4][512];
+static int rh_due(int kind, uint64_t w, uint64_t v) {          // the widget's last write of this kind differs (or is 3 s old)
+    rh_wc_t *C = g_rh_wc[kind];
+    size_t i = (size_t)((w >> 4) * 0x9E3779B97F4A7C15ULL >> 40) & 511;
+    uint64_t now = GetTickCount64();
+    for (int n = 0; n < 16; n++, i = (i + 1) & 511) {
+        if (C[i].w == w) { if (C[i].v == v && now - C[i].at < 3000) return 0; C[i].v = v; C[i].at = now; return 1; }
+        if (!C[i].w) { C[i].w = w; C[i].v = v; C[i].at = now; return 1; }
+    }
+    return 1;
+}
+static void rh_reset_cache(void) { memset(g_rh_wc, 0, sizeof g_rh_wc); }
+static void rh_vis(const char *rel, int on) {
+    uint64_t w = rh_w(rel);
+    if (!w || !rh_due(0, w, (uint64_t)(on != 0))) return;
+    uint64_t a[2] = {w, (uint64_t)(on != 0)};
+    dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a);
+}
+static void rh_alpha(const char *rel, float al) {
+    uint64_t w = rh_w(rel);
+    union { float f; uint32_t u; } q = {al};
+    if (!w || !rh_due(1, w, q.u)) return;
+    uint64_t a[2] = {w, q.u};
+    dc_call(0x48d6c1859a4eba13ULL /* gui2-set-widget-alpha */, 2, a);
+}
+static void rh_text(const char *rel, const char *t) {
+    uint64_t w = rh_w(rel);
+    if (!w) return;
+    uint64_t h = fnv64_rt(t);
+    if (!rh_due(2, w, h)) return;
+    ((fn_settext_t)VMA(0x180064450))(w, t);
+}
+static void rh_image(const char *rel, const char *path) {
+    uint64_t w = rh_w(rel);
+    if (!w || !rh_due(3, w, fnv64_rt(path) ^ 1)) return;
+    ((fn_settext_t)VMA(0x180068260))(w, path);
+}
+static void rh_tint(const char *rel, const char *palette) {
+    uint64_t w = rh_w(rel);
+    if (!w || !rh_due(2, w ^ 0x5bd1e995ULL, fnv64_rt(palette))) return;
+    uint64_t a[2] = {w, fnv64_rt(palette)};
+    dc_call(fnv64("gui2-set-widget-palette-tint"), 2, a);
+}
+static void rh_pos(const char *rel, float x, float y) {         // canvas x (3840 space; the bottom widgets are centre-anchored), y from the top
+    uint64_t w = rh_w(rel);
+    union { float f; uint32_t u; } qx = {x - 1920.0f}, qy = {y};
+    if (!w || !rh_due(1, w ^ 0x9E3779B9ULL, ((uint64_t)qx.u << 32) | qy.u)) return;
+    uint64_t g[1] = {w};
+    uint64_t xf = dc_call(SID_GUI2_GET_WIDGET_TRANSFORM, 1, g);
+    if (!xf || xf == ~0ULL || IsBadReadPtr((void *)(uintptr_t)xf, 0x28)) return;
+    __attribute__((aligned(16))) float v[4] = {x - 1920.0f, y, 0.0f, 0.0f};
+    uint64_t a[2] = {xf, (uint64_t)(uintptr_t)v};
+    dc_call(SID_GUI2_RXFM_SET_PIVOT_AS, 2, a);
+}
+static void rh_scale(const char *rel, float sx, float sy) {
+    uint64_t w = rh_w(rel);
+    union { float f; uint32_t u; } qx = {sx}, qy = {sy};
+    if (!w || !rh_due(3, w ^ 0x7F4A7C15ULL, ((uint64_t)qx.u << 32) | qy.u)) return;
+    w_scale(w, sx, sy);
+}
+static const char *rh_p(const char *fmt, ...) {                 // a widget path in a small ring of buffers (several per call site)
+    static char b[8][96]; static int k;
+    char *o = b[k++ & 7];
+    va_list ap; va_start(ap, fmt); vsnprintf(o, 96, fmt, ap); va_end(ap);
+    return o;
+}
+
+// ------------------------------------------------------------------ the exe's cursor calls: the replay's pointer stays free (no re-centre, no clip)
+static volatile int g_rh_ptr;                            // 1 = the pointer is ours this frame (a replay, focused, right button up)
+static BOOL (WINAPI *g_rh_scp)(int, int);
+static BOOL (WINAPI *g_rh_clip)(const RECT *);
+static BOOL WINAPI rh_scp_w(int x, int y) { return g_rh_ptr ? TRUE : g_rh_scp(x, y); }
+static BOOL WINAPI rh_clip_w(const RECT *r) { return g_rh_clip(g_rh_ptr ? NULL : r); }
+static int rh_exe_iat(const char *dll, const char *fn, void *wrap, void **orig) {      // the exe's import of dll!fn -> wrap (by name; no address map row)
+    uint8_t *b = (uint8_t *)GetModuleHandleW(NULL);
+    IMAGE_NT_HEADERS64 *nt = (IMAGE_NT_HEADERS64 *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+    IMAGE_DATA_DIRECTORY dd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dd.VirtualAddress) return 0;
+    for (IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(b + dd.VirtualAddress); d->Name; d++) {
+        if (_stricmp((const char *)(b + d->Name), dll)) continue;
+        IMAGE_THUNK_DATA64 *on = (IMAGE_THUNK_DATA64 *)(b + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        IMAGE_THUNK_DATA64 *ft = (IMAGE_THUNK_DATA64 *)(b + d->FirstThunk);
+        for (; on->u1.AddressOfData; on++, ft++) {
+            if (IMAGE_SNAP_BY_ORDINAL64(on->u1.Ordinal)) continue;
+            IMAGE_IMPORT_BY_NAME *nm = (IMAGE_IMPORT_BY_NAME *)(b + on->u1.AddressOfData);
+            if (strcmp((const char *)nm->Name, fn)) continue;
+            DWORD old;
+            if (!VirtualProtect(&ft->u1.Function, 8, PAGE_READWRITE, &old)) return 0;
+            *orig = (void *)(uintptr_t)ft->u1.Function;
+            InterlockedExchangePointer((void **)&ft->u1.Function, wrap);
+            VirtualProtect(&ft->u1.Function, 8, old, &old);
+            return 1;
+        }
+    }
+    return 0;
+}
+static void rh_cursor_install(void) {
+    static int done;
+    if (done) return;
+    done = 1;
+    int a = rh_exe_iat("user32.dll", "SetCursorPos", (void *)rh_scp_w, (void **)&g_rh_scp);
+    int b = rh_exe_iat("user32.dll", "ClipCursor", (void *)rh_clip_w, (void **)&g_rh_clip);
+    if (!a) g_rh_scp = SetCursorPos;
+    if (!b) g_rh_clip = ClipCursor;
+    xlog("replay hud: exe SetCursorPos %s, ClipCursor %s (the replay pointer stays free unless the right button is held)", a ? "wrapped" : "NOT wrapped", b ? "wrapped" : "NOT wrapped");
+}
+// feature_freecam asks: no look from the mouse this frame (the pointer is on the HUD); the right stick still looks
+static int rh_look_blocked(void) { return rpl_live() && RH.ready && !RH.look; }
+
+// ------------------------------------------------------------------ hub marks ("T2RM t:kind:actor:victim,...")
+static void rh_marks(const char *b) {
+    if (strncmp(b, "T2RM", 4)) return;
+    const char *p = b + 4;
+    RH.nmk = 0;
+    while (*p == ' ') p++;
+    while (*p && RH.nmk < RH_MARKS) {
+        float t = (float)atof(p); int k = 0, a = 255, v = 255;
+        const char *c = strchr(p, ':'); if (!c) break; k = atoi(c + 1);
+        c = strchr(c + 1, ':'); if (!c) break; a = atoi(c + 1);
+        c = strchr(c + 1, ':'); if (!c) break; v = atoi(c + 1);
+        RH.mk[RH.nmk].t = t; RH.mk[RH.nmk].kind = k; RH.mk[RH.nmk].actor = a; RH.mk[RH.nmk].victim = v; RH.nmk++;
+        p = strchr(c, ','); if (!p) break; p++;
+    }
+    RH.marks_have = 1;
+    xlog("replay hud: %d timeline marks", RH.nmk);
+}
+
+// ------------------------------------------------------------------ state helpers
+static double rh_now_t(void) {                            // the replay time now (between two status lines it runs on at the speed)
+    double t = g_rpl_st.t;
+    if (!g_rpl_st.paused) t += (double)(GetTickCount64() - g_rpl_st.at) / 1000.0 * (g_rpl_st.speed > 0 ? g_rpl_st.speed : 1.0);
+    return t < 0 ? 0 : t > g_rpl_st.dur ? g_rpl_st.dur : t;
+}
+static int rh_speed_idx(void) {
+    int best = 2; double bd = 1e9;
+    for (int k = 0; k < 6; k++) { double d = fabs(RH_SPEEDS[k] - g_rpl_st.speed); if (d < bd) { bd = d; best = k; } }
+    return best;
+}
+static int rh_team_of(int slot) {
+    for (int i = 0; i < g_rpl_st.n; i++) if (g_rpl_st.slots[i] == slot) return g_rpl_st.teams[i];
+    return -1;
+}
+static void rh_mmss(double t, char *o, size_t n) { int s = (int)(t < 0 ? 0 : t); snprintf(o, n, "%02d:%02d", s / 60, s % 60); }
+static int rh_rect(const char *rel, float *r) {
+    uint64_t w = rh_w(rel);
+    return w && ui_rect_ss(w, &r[0], &r[1], &r[2], &r[3]);
+}
+static void rh_rects(void) {
+    if (RH.rect_fr == g_frame) return;
+    RH.rect_fr = g_frame;
+    for (int i = 0; i < RH_NB; i++) if (!rh_rect(rh_p(RH_BAR "b%s.%sBg", RH_BTN[i].name, RH_BTN[i].name), RH.rect[i])) RH.rect[i][2] = -1.0f;
+}
+
+// ------------------------------------------------------------------ actions
+static void rh_press(int i) {
+    const char *n = RH_BTN[i].name;
+    char cmd[48];
+    RH.press_flash = i; RH.press_flash_at = GetTickCount64();
+    if (strcmp(n, "Exit")) RH.exit_armed = 0;
+    if (!strcmp(n, "Play")) rpl_send("toggle");
+    else if (!strcmp(n, "Back")) { snprintf(cmd, sizeof cmd, "skip %d", -RH_SKIP); rpl_send(cmd); }
+    else if (!strcmp(n, "Fwd")) { snprintf(cmd, sizeof cmd, "skip %d", RH_SKIP); rpl_send(cmd); }
+    else if (!strcmp(n, "Prev")) rpl_follow_next(-1);
+    else if (!strcmp(n, "Next")) rpl_follow_next(1);
+    else if (!strncmp(n, "Spd", 3)) { snprintf(cmd, sizeof cmd, "speed %g", RH_SPEEDS[n[3] - '0']); rpl_send(cmd); }
+    else if (!strncmp(n, "View", 4)) {
+        g_rpl_view = n[4] - '0';
+        if (g_rpl_view && g_rpl_target < 0) rpl_follow_next(1);
+        xlog("replay: view %s (button)", (const char *[]){"free", "third person", "first person"}[g_rpl_view]);
+    } else if (!strcmp(n, "Exit")) {
+        uint64_t now = GetTickCount64();
+        if (!RH.exit_armed || now - RH.exit_armed > 3000) { RH.exit_armed = now; xlog("replay hud: EXIT armed (press again within 3 s)"); }
+        else {
+            RH.exit_armed = 0;
+            uint8_t *lc = lobby_obj();
+            xlog("replay hud: EXIT - leaving the replay");
+            if (lc && g_me_orig) lq_leave_now(lc);
+        }
+    }
+    ui_sfx("sfx-select");
+}
+static void rh_seek(double t) {
+    char cmd[48];
+    if (t < 0) t = 0;
+    if (t > g_rpl_st.dur) t = g_rpl_st.dur;
+    snprintf(cmd, sizeof cmd, "seek %.2f", t);
+    rpl_send(cmd);
+}
+
+// ------------------------------------------------------------------ input (every frame of a live replay)
+static void rh_input(void) {
+    uint64_t now = GetTickCount64();
+    int foc = game_focused();
+    int rb = foc && (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
+    WORD pbtn = 0; BYTE lt = 0, rt = 0; SHORT lx = 0, ly = 0;
+    pad_state(&pbtn, &lt, &rt, &lx, &ly);
+    int stick = abs(g_pad_rs[0]) > 8000 || abs(g_pad_rs[1]) > 8000;
+    // the camera looks while the right button is held; the pointer comes back where it was
+    if (rb && !RH.rb) { GetCursorPos(&RH.look_from); }
+    if (!rb && RH.rb) { g_rh_ptr = 1; SetCursorPos(RH.look_from.x, RH.look_from.y); }
+    RH.rb = rb;
+    RH.look = rb || stick;
+    g_rh_ptr = foc && !rb;
+    if (g_rh_ptr && g_rh_clip) g_rh_clip(NULL);
+    float cx = -1, cy = -1;
+    int have = !rb && ui_cursor_canvas(&cx, &cy);
+    if (have && (fabsf(cx - RH.mcx) > 2.0f || fabsf(cy - RH.mcy) > 2.0f)) { RH.mouse_at = now; RH.focus_vis = 0; RH.tl_focus = 0; }
+    RH.mcx = cx; RH.mcy = cy;
+    // hover: a button or the timeline under the pointer
+    rh_rects();
+    RH.hover = -1; RH.tl_hover = 0;
+    float tr[4];
+    int tl_ok = rh_rect(RH_BAR "rBarEmpty", tr) && tr[2] > tr[0];
+    if (have) {
+        for (int i = 0; i < RH_NB; i++) {
+            float *r = RH.rect[i];
+            if (r[2] > r[0] && cx >= r[0] && cx <= r[2] && cy >= r[1] && cy <= r[3]) { RH.hover = i; break; }
+        }
+        if (tl_ok && cx >= tr[0] - 12 && cx <= tr[2] + 12 && cy >= tr[1] - 34 && cy <= tr[3] + 30) {
+            RH.tl_hover = 1;
+            float f = (cx - tr[0]) / (tr[2] - tr[0]);
+            RH.tl_hover_t = (float)((f < 0 ? 0 : f > 1 ? 1 : f) * g_rpl_st.dur);
+        }
+    }
+    // mouse buttons
+    int lb = foc && (GetAsyncKeyState(VK_LBUTTON) & 0x8000);
+    if (lb && !RH.lb) {
+        if (RH.hover >= 0) rh_press(RH.hover);
+        else if (RH.tl_hover && g_rpl_st.dur > 0) { RH.drag = 1; RH.drag_t = RH.tl_hover_t; }
+    }
+    if (RH.drag) {
+        if (have && tl_ok) { float f = (cx - tr[0]) / (tr[2] - tr[0]); RH.drag_t = (float)((f < 0 ? 0 : f > 1 ? 1 : f) * g_rpl_st.dur); }
+        if (!lb) { RH.drag = 0; rh_seek(RH.drag_t); }
+    }
+    RH.lb = lb;
+    // pad: d-pad focus, A press, B drop; the right stick / sticks stay the camera's
+    int pl = (pbtn & 0x0004) != 0, pr = (pbtn & 0x0008) != 0, pu = (pbtn & 0x0001) != 0, pd = (pbtn & 0x0002) != 0, pa = (pbtn & 0x1000) != 0, pb = (pbtn & 0x2000) != 0;
+    int ent = foc && (GetAsyncKeyState(VK_RETURN) & 0x8000);
+    int el = pl && !RH.pl, er = pr && !RH.pr, eu = pu && !RH.pu, ed = pd && !RH.pd, ea = (pa && !RH.pa) || (ent && !RH.ent), eb = pb && !RH.pb_;
+    if (el || er || eu || ed || ea || eb) { RH.pad_at = now; if (!eb) RH.focus_vis = 1; }
+    if (RH.tl_focus) {
+        int rep = (pl || pr) && RH.rep_at && now >= RH.rep_at;
+        if (el || er || rep) {
+            char cmd[32]; snprintf(cmd, sizeof cmd, "skip %d", (pr ? 1 : -1) * RH_SKIP); rpl_send(cmd);
+            RH.rep_at = now + (rep ? 180 : 450);
+        }
+        if (!pl && !pr) RH.rep_at = 0;
+        if (ed || eb) RH.tl_focus = 0;
+        if (eb) RH.focus_vis = 0;
+    } else if (RH.focus_vis) {
+        if (el) { RH.focus = (RH.focus + RH_NB - 1) % RH_NB; ui_sfx("sfx-cycle"); }
+        if (er) { RH.focus = (RH.focus + 1) % RH_NB; ui_sfx("sfx-cycle"); }
+        if (eu) { RH.tl_focus = 1; ui_sfx("sfx-cycle"); }
+        if (ea && !el && !er && !eu) rh_press(RH.focus);
+        if (eb) RH.focus_vis = 0;
+    }
+    if (RH.hover >= 0 && !RH.focus_vis) RH.focus = RH.hover;     // the pad starts where the mouse was
+    RH.pl = pl; RH.pr = pr; RH.pu = pu; RH.pd = pd; RH.pa = pa; RH.pb_ = pb; RH.ent = ent;
+}
+
+// ------------------------------------------------------------------ drawing (widget writes on change)
+static void rh_draw(void) {
+    uint64_t now = GetTickCount64();
+    char a[32], d[40];
+    // title + roster
+    const char *mapn = g_rpl_st.map > 0 ? mf_map_name(g_rpl_st.map) : NULL;
+    char title[96];
+    snprintf(title, sizeof title, "%s%s%s", mapn && *mapn ? mapn : "MATCH", g_rpl_st.mode[0] && strcmp(g_rpl_st.mode, "-") ? "  /  " : "", g_rpl_st.mode[0] && strcmp(g_rpl_st.mode, "-") ? g_rpl_st.mode : "");
+    for (char *c = title; *c; c++) if (*c == '_' || *c == '-') *c = ' ';
+    rh_text(RH_ROOT ".rTop.rMap", title);
+    rh_text(RH_ROOT ".rRoster.rTeam0", "WLF");
+    rh_text(RH_ROOT ".rRoster.rTeam1", "SERAPHITES");
+    int row_of[8], nrow[2] = {0, 0}, mark_row = -1;
+    for (int i = 0; i < 8; i++) row_of[i] = -1;
+    for (int i = 0; i < g_rpl_st.n; i++) {
+        int blk = g_rpl_st.teams[i] == 1 ? 0 : 1;          // team 1 = WLF (the top block), team 0 = SERAPHITES (as winmm's match record)
+        if (nrow[blk] >= 4) continue;
+        int r = blk * 4 + nrow[blk]++;
+        row_of[r] = i;
+    }
+    for (int r = 0; r < 8; r++) {
+        const char *p = rh_p(RH_ROOT ".rRoster.rRow%d", r);
+        if (row_of[r] < 0) { rh_vis(p, 0); continue; }
+        int i = row_of[r];
+        rh_vis(p, 1);
+        rh_text(p, g_rpl_st.names[i]);
+        int me = g_rpl_view && g_rpl_st.slots[i] == g_rpl_target;
+        rh_tint(p, me ? "t2-white" : "t2-bright-grey");
+        if (me) mark_row = r;
+    }
+    rh_vis(RH_ROOT ".rRoster.rMark", mark_row >= 0);
+    if (mark_row >= 0) {        // replay_widgets: R_TOP 150, header 70, rows R_PITCH 58, block gap 40 (right edge 3612: top-right anchored, x kept)
+        float y = 150.0f + 70.0f + (float)(mark_row / 4) * (70.0f + 4 * 58.0f + 40.0f) + (float)(mark_row % 4) * 58.0f + 12.0f;
+        uint64_t w = rh_w(RH_ROOT ".rRoster.rMark");
+        union { float f; uint32_t u; } qy = {y};
+        if (w && rh_due(1, w ^ 0x31, qy.u)) {
+            uint64_t g[1] = {w};
+            uint64_t xf = dc_call(SID_GUI2_GET_WIDGET_TRANSFORM, 1, g);
+            if (xf && xf != ~0ULL && !IsBadReadPtr((void *)(uintptr_t)xf, 0x28)) {
+                __attribute__((aligned(16))) float v[4] = {((float *)(uintptr_t)(xf + 0x20))[0], y, 0.0f, 0.0f};
+                uint64_t ar[2] = {xf, (uint64_t)(uintptr_t)v};
+                dc_call(SID_GUI2_RXFM_SET_PIVOT_AS, 2, ar);
+            }
+        }
+    }
+    // timeline: x 140 .. 3700 at y 1912 (replay_widgets TL_*)
+    const float X0 = 140.0f, W = 3560.0f, Y = 1912.0f;
+    double t = RH.drag ? RH.drag_t : rh_now_t(), dur = g_rpl_st.dur > 0 ? g_rpl_st.dur : 1;
+    float f = (float)(t / dur); if (f < 0) f = 0; if (f > 1) f = 1;
+    rh_scale(RH_BAR "rBarFull", f > 0.0005f ? f : 0.0005f, 1.0f);
+    rh_pos(RH_BAR "rDot", X0 + W * f - 9.0f, Y - 9.0f);
+    rh_scale(RH_BAR "rDot", RH.drag || RH.tl_hover || RH.tl_focus ? 1.5f : 1.0f, RH.drag || RH.tl_hover || RH.tl_focus ? 1.5f : 1.0f);
+    int tip_tl = RH.drag || RH.tl_hover;
+    rh_vis(RH_BAR "rTlGhost", RH.tl_hover && !RH.drag);
+    rh_vis(RH_BAR "rTlTip", tip_tl);
+    if (tip_tl) {
+        float tt = RH.drag ? RH.drag_t : RH.tl_hover_t, gx = X0 + W * (float)(tt / dur);
+        rh_pos(RH_BAR "rTlGhost", gx - 9.0f, Y - 9.0f);
+        rh_pos(RH_BAR "rTlTip.rTlTipBg", gx - 70.0f, Y - 150.0f);
+        rh_pos(RH_BAR "rTlTip.rTlTipTx", gx - 70.0f, Y - 150.0f);
+        rh_mmss(tt, a, sizeof a); rh_text(RH_BAR "rTlTip.rTlTipTx", a);
+    }
+    // marks: free camera every mark; following: the followed player's own downs / kills (and their own deaths)
+    {
+        float px[RH_MARKS]; int pl_[RH_MARKS], n = 0;
+        if (!RH.marks_have && now >= RH.marks_ask) { RH.marks_ask = now + 2000; rpl_send("marks"); }
+        for (int k = 0; k < RH.nmk && n < RH_MARKS; k++) {
+            int ac = RH.mk[k].actor, vi = RH.mk[k].victim;
+            if (g_rpl_view && g_rpl_target >= 0 && ac != g_rpl_target && vi != g_rpl_target) continue;
+            float x = X0 + W * (float)(RH.mk[k].t / dur) - 24.0f;
+            int lane = 0;
+            for (int again = 1; again && lane < 3;) { again = 0; for (int j = 0; j < n; j++) if (pl_[j] == lane && fabsf(px[j] - x) < 52.0f) { lane++; again = 1; break; } }
+            px[n] = x; pl_[n] = lane;
+            const char *p = rh_p(RH_BAR "rMk%d", n);
+            rh_vis(p, 1);
+            rh_image(p, RH.mk[k].kind == 1 ? "streaming/t2r/icons/fist.png" : "streaming/t2r/icons/killfeed-skull.png");
+            int tm = ac < 8 ? rh_team_of(ac) : -1;
+            rh_tint(p, tm == 1 ? "t2-blue" : tm == 0 ? "t2-red" : "t2-bright-grey");
+            rh_pos(p, x, Y - 64.0f - (float)lane * 54.0f);
+            n++;
+        }
+        for (int k = n; k < RH_MARKS; k++) rh_vis(rh_p(RH_BAR "rMk%d", k), 0);
+    }
+    // time + follow line
+    rh_mmss(t, a, sizeof a); rh_text(RH_BAR "rTime", a);
+    rh_mmss(g_rpl_st.dur, d + 2, sizeof d - 2); d[0] = '/'; d[1] = ' '; rh_text(RH_BAR "rTimeTot", d);
+    if (g_rpl_view && g_rpl_target >= 0) rh_text(RH_BAR "rFollow", rpl_name(g_rpl_target));
+    else rh_text(RH_BAR "rFollow", "FREE CAMERA");
+    rh_image(RH_BAR "bPlay.PlayIc", g_rpl_st.paused ? "streaming/t2r/icons/rpl-play.png" : "hud/video-player/pause.svg");
+    // buttons: plate layer alpha = hover / selected / pressed; the picked speed / view underlined and white
+    int spd = rh_speed_idx();
+    int foc_i = RH.focus_vis ? (RH.tl_focus ? -1 : RH.focus) : -1;
+    for (int i = 0; i < RH_NB; i++) {
+        const char *n = RH_BTN[i].name;
+        int seg = !strncmp(n, "Spd", 3) || !strncmp(n, "View", 4);
+        int sel = (!strncmp(n, "Spd", 3) && n[3] - '0' == spd) || (!strncmp(n, "View", 4) && n[4] - '0' == g_rpl_view);
+        int hv = i == RH.hover || i == foc_i;
+        float al = sel ? 0.18f : 0.0f;
+        if (hv) al += 0.12f;
+        if (RH.press_flash == i && now - RH.press_flash_at < 140) al += 0.22f;
+        if (!strcmp(n, "Exit") && RH.exit_armed && now - RH.exit_armed < 3000) al += 0.10f;
+        rh_alpha(rh_p(RH_BAR "b%s.%sHi", n, n), al);
+        if (seg) {
+            rh_vis(rh_p(RH_BAR "b%s.%sSel", n, n), sel);
+            rh_tint(rh_p(RH_BAR "b%s.%sTx", n, n), sel || hv ? "t2-white" : "t2-normal");
+        }
+    }
+    // focus outline (pad / keyboard) around the focused button or the timeline
+    float fr[4]; int fo = 0;
+    if (RH.focus_vis && RH.tl_focus && rh_rect(RH_BAR "rBarEmpty", fr)) { fr[1] -= 30; fr[3] += 30; fr[0] -= 16; fr[2] += 16; fo = 1; }
+    else if (foc_i >= 0 && RH.rect[foc_i][2] > RH.rect[foc_i][0]) { memcpy(fr, RH.rect[foc_i], sizeof fr); fo = 1; }
+    rh_vis(RH_BAR "rFocus", fo);
+    if (fo) {
+        float bw = fr[2] - fr[0], bh = fr[3] - fr[1];
+        rh_pos(RH_BAR "rFocus.rFocusT", fr[0], fr[1]);            rh_scale(RH_BAR "rFocus.rFocusT", bw / 100.0f, 1.0f);
+        rh_pos(RH_BAR "rFocus.rFocusB", fr[0], fr[3] - 4.0f);     rh_scale(RH_BAR "rFocus.rFocusB", bw / 100.0f, 1.0f);
+        rh_pos(RH_BAR "rFocus.rFocusL", fr[0], fr[1]);            rh_scale(RH_BAR "rFocus.rFocusL", 1.0f, bh / 100.0f);
+        rh_pos(RH_BAR "rFocus.rFocusR", fr[2] - 4.0f, fr[1]);     rh_scale(RH_BAR "rFocus.rFocusR", 1.0f, bh / 100.0f);
+    }
+    // tooltip under the hovered / focused button: its name and its key
+    int ti = RH.hover >= 0 ? RH.hover : foc_i;
+    rh_vis(RH_BAR "rTip", ti >= 0 && RH.rect[ti][2] > RH.rect[ti][0]);
+    if (ti >= 0 && RH.rect[ti][2] > RH.rect[ti][0]) {
+        char tip[64];
+        const char *nm = RH_BTN[ti].tip;
+        if (!strcmp(RH_BTN[ti].name, "Play")) nm = g_rpl_st.paused ? "PLAY" : "PAUSE";
+        if (!strcmp(RH_BTN[ti].name, "Exit") && RH.exit_armed && now - RH.exit_armed < 3000) snprintf(tip, sizeof tip, "PRESS AGAIN TO LEAVE");
+        else snprintf(tip, sizeof tip, "%s  (%s)", nm, RH_BTN[ti].key);
+        float cx = (RH.rect[ti][0] + RH.rect[ti][2]) * 0.5f, x = cx - 220.0f;
+        if (x < 140.0f) x = 140.0f;
+        if (x > 3700.0f - 440.0f) x = 3700.0f - 440.0f;
+        rh_pos(RH_BAR "rTip.rTipBg", x, 2018.0f + 48.0f + 10.0f);
+        rh_pos(RH_BAR "rTip.rTipTx", x, 2018.0f + 48.0f + 6.0f);
+        rh_text(RH_BAR "rTip.rTipTx", tip);
+    }
+    // the pointer: drawn here only while the system cursor is hidden and the pointer is ours
+    CURSORINFO ci = {sizeof ci};
+    int sys = GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING);
+    int ours = g_rh_ptr && !sys && RH.mcx >= 0 && now - RH.mouse_at < 4000 && !RH.focus_vis;
+    rh_vis(RH_ROOT ".rCursor", ours);
+    if (ours) rh_pos(RH_ROOT ".rCursor", RH.mcx, RH.mcy);
+}
+
+static int rh_ready(void) { return RH.ready; }
+// replay.c feature_replay: every frame of a match while a replay hub answers
+static void rh_tick(int live) {
+    uint64_t now = GetTickCount64();
+    if (!live) {
+        g_rh_ptr = 0;
+        if (RH.shown) { rh_vis(RH_ROOT, 0); RH.shown = 0; RH.drag = 0; xlog("replay hud: hidden"); }
+        RH.marks_have = 0; RH.nmk = 0;
+        return;
+    }
+    if (!RH.ready || now >= RH.check_at) {
+        RH.check_at = now + 2000;
+        int r = rh_w(RH_ROOT) && rh_w(RH_BAR "bPlay.PlayBg") && rh_w(RH_BAR "rFocus.rFocusT");
+        if (r != RH.ready) {
+            RH.ready = r;
+            if (r) { rh_reset_cache(); rh_cursor_install(); xlog("replay hud: widgets found - buttons on"); }
+            else if (!RH.miss_logged) { RH.miss_logged = 1; xlog("replay hud: no t2rReplay buttons in hud-root (older data build) - text line"); }
+        }
+    }
+    if (!RH.ready) return;
+    if (!RH.shown) { rh_reset_cache(); RH.shown = 1; RH.focus = 0; RH.focus_vis = 0; xlog("replay hud: shown"); }
+    rh_vis(RH_ROOT, 1);
+    rh_input();
+    rh_draw();
+}

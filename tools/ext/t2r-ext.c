@@ -781,6 +781,8 @@ static int pv_parts(int amount, uint32_t slot, int own);
 static int pv_tlou2_dmg(void);
 static void pv_tlou2_damage(uint8_t *di);
 static int pv_invuln(void);
+static int rpl_live(void);           // replay.c: a replay hub answers (match replay viewer)
+static int rpl_local_session(void);  // replay_local.c: winmm is in a local replay's match flow (no match report)
 static int pv_resp_secs(void);
 static int pv_radar_off(void);
 static volatile int g_jip_team_now;  // jip roster changed this frame: jip_team_sync runs at once
@@ -15047,6 +15049,7 @@ static uint64_t recv_hit_hook(uint64_t me, uint64_t att, uint64_t w, uint64_t am
         }
     }
     if (dmg > 0.0f) own_inv_clear("before a hit");         // no engine invincibility (squeeze-through) may swallow this hit
+    if (dmg > 0.0f && rpl_live()) return 0;     // match replay: the reviewer is a spectator, nothing hurts it
     if (dmg > 0.0f && pv_invuln()) {            // private match INVINCIBILITY (privlobby.c): nothing hurts a player, like the intro guard below
         static int npi;
         if (LOGCAP(npi, 30)) xlog("private: invincibility - hit %.1f (weapon %llx) on us dropped", dmg, (unsigned long long)w);
@@ -51281,7 +51284,8 @@ static volatile LONG g_feed_ver;
 // ---------------------------------------------------------------- the in-game CLAN page's data (clan13.c): op 0xB6 [token][lang][section 1..3][seen id][seen day] -> reply 0xB7
 // (tools/clan_ingame.py: tab separated rows, up to ~14 KB). The worker parses a reply into g_cl13 (clan13.h) under g_clan_cs and bumps g_cl13_ver[section].
 #include "clan13.h"
-#include "replay_local.h"                    // replays kept on this PC: RAIDS rows / WATCH REPLAY / the replay loading screen (replay.c implements, stubs until then)
+#define RPL_LOCAL_IMPL                        // replay_local.c implements the contract below
+#include "replay_local.h"                    // replays kept on this PC: RAIDS rows / WATCH REPLAY / the replay loading screen
 static cl13_t g_cl13;                          // guarded by g_clan_cs
 static volatile LONG g_cl13_ver[8];            // per section (5 = the match stats of a raid, 6 = the journal's week pages): replies parsed (the page waits for it to move)
 static void ce_ingest(char *text);              // clanend.c: section 7 = the end screens' roll call
@@ -53479,7 +53483,7 @@ static void feature_clan(void) {
         }
     } else if (was_in && (out_t0 ? now - out_t0 > 2000 : (out_t0 = now, 0))) {
         was_in = 0; out_t0 = 0;
-        if (now - in_t0 > 20000) {
+        if (now - in_t0 > 20000 && !rpl_local_session()) {     // (a local replay: nothing of it is reported - no clan day, achievements, unlock counts)
             uint8_t pl[48];
             seq++;
             uint32_t me = *(uint32_t *)VMA(0x180138090), sb = me < T2R_ENGINE_PEERS ? *(uint32_t *)(SB_STATS + me * 12 + 8) : 0;
@@ -57940,11 +57944,12 @@ static void rayd_draw(void) {}
 #endif
 static void mdg_bar_draw(void);          // melee_dodge.c: the dodge cooldown bar
 static void afk_draw(void);              // afk.c: the inactivity warning + countdown
+static void replay_draw(void);           // replay.c: the match replay timeline
 static void marker_draw_hook(void) {
     hud_geom();
     g_marker_tramp();
     LARGE_INTEGER dq0_, dq1_; QueryPerformanceCounter(&dq0_);      // perf30: our HUD draw work (not the engine marker draw above)
-    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); }
+    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
     QueryPerformanceCounter(&dq1_);
     if (g_pl_counting) { int64_t dd_ = dq1_.QuadPart - dq0_.QuadPart; g_pl_dr_sum += dd_; g_pl_dr_n++; if (dd_ > g_pl_dr_max) g_pl_dr_max = dd_; }
 }
@@ -67775,6 +67780,13 @@ static int fc_edge(int vk) {
 static int g_hs_fc;
 static void fc_hud(int hide) {
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+    if (rpl_live()) {
+        // match replay (the UI must stay in the free camera): the match HUD (clock, team lives, radar, kill feed, replay bar)
+        // stays; only the reviewer's own weapon / ammo / health go
+        g_hs_fc = 0; g_text_hide = 0; g_radar_alpha = 255;
+        if (hide) { uint64_t z[2] = {0, 0}; dc_call(fnv64("hud2-hide-health-ammo/f"), 2, z); }
+        return;
+    }
     g_hs_fc = hide;
     if (g2_ok()) {
         uint8_t *w[2] = {g2_find(fnv64("canvas.hudRoot")), ((uint8_t *(*)(void))(exe + RVA_HUD_ROOT_MP))()};
@@ -67816,7 +67828,7 @@ static void mp_ui_full_tick(void) {
         for (int guard = 0; c && k < 128 && guard < 192; guard++) {
             uint8_t *w = g2_find(c);
             const char *nm = w ? g2_name(w) : "-";
-            if (w && strcmp(nm, "hudMenuStack") && strcmp(nm, "rootFullscreen") && strcmp(nm, "t2rDeath")) {
+            if (w && strcmp(nm, "hudMenuStack") && strcmp(nm, "rootFullscreen") && strcmp(nm, "t2rDeath") && strcmp(nm, "t2rReplay")) {     // (t2rReplay: the replay controls stay usable)
                 path[k++] = c;
                 if (!on && bl < (int)sizeof b - 40) bl += snprintf(b + bl, SNLEFT(b, bl), " %s", nm);
             }
@@ -68015,6 +68027,8 @@ static int fc_pad(WORD *b, float *lx, float *ly, float *lt, float *rt) {
     *lt = l > 30 ? (l - 30) / 225.0f : 0.0f; *rt = r > 30 ? (r - 30) / 225.0f : 0.0f;
     return 1;
 }
+#include "replay.c"          // match replay viewer (t2r-replay.txt): drives the free camera below, timeline, follow cam
+#include "replay_hud.c"      // the replay HUD: real buttons (hover / focus / press), timeline click + drag, pointer (replay_widgets.py t2rReplay)
 static void feature_freecam(void) {
     static int enabled = -1, active, hide_body = 1, lg_ok, goto_init, smooth = 2;
     static uint64_t chk, last_ms, goto_at;
@@ -68025,7 +68039,7 @@ static void feature_freecam(void) {
     if (enabled < 0 || g_frame >= chk) {
         chk = g_frame + 120;
         FILE *f = exe_side_open("t2r-freecam.txt", "r");
-        int e = f != NULL || (g_srv_test_flags & 0x08); if (f) fclose(f);
+        int e = f != NULL || (g_srv_test_flags & 0x08) || rpl_live(); if (f) fclose(f);
         if (e != enabled) { enabled = e; if (e) xlog("freecam: ON (%s; F8 / Scroll Lock / pad L3+R3 toggle, WASD QE / left stick, mouse / right stick, Shift/Ctrl, +/- or RB/LB speed, Z/X or RT/LT fov, C or d-pad left/right smoothing, F9 / R3 save shot, F11 / L3 body; t2r-freecam-goto.txt)", f ? "t2r-freecam.txt" : "test server"); }
     }
     uint64_t now = GetTickCount64();
@@ -68066,7 +68080,9 @@ static void feature_freecam(void) {
         if ((pr & 0x0080) && !l3r3 && !(pb & 0x0040)) pad_shot = 1;
     }
     if (!active) pad_hide = pad_shot = 0;
-    if (!active && (toggle || gn)) {
+    if (rpl_live()) { toggle = 0; pad_hide = 0; hide_body = 1; }   // match replay: the free camera cannot be turned off, the body stays hidden
+    int rpl_go = g_rpl_autostart && rpl_live() && g_frame % 30 == 0;   // replay: the free camera starts by itself (a try every 30 frames)
+    if (!active && (toggle || gn || rpl_go)) {
         uint8_t *m = icam_manager();
         uint64_t none = 0;
         uint64_t rd = dc_call(fnv64("camera-get-dir-through-reticle"), 0, &none);
@@ -68090,7 +68106,7 @@ static void feature_freecam(void) {
         g_fcam_on = 1; g_mcam_watch = 1; active = 1;
         tyaw = yaw; tpitch = pitch; tfov = fov; vel[0] = vel[1] = vel[2] = 0.0f;
         xlog("freecam: ON at %.2f %.2f %.2f yaw %.1f pitch %.1f fov %.1f (smoothing %d, speed x%.2f%s)", p[0], p[1], p[2], yaw, pitch, fov, smooth, speed, pad ? ", pad connected" : "");
-        toggle = 0;
+        toggle = 0; g_rpl_autostart = 0;
     } else if (active && toggle) { active = 0; g_fcam_on = 0; g_fcam_sign = 0; if (!g_xcam_on) g_mcam_watch = 0; fc_hud(0); fc_body_hide(0); xlog("freecam: off (toggle)"); return; }
     if (!active) return;
     float dt = last_ms ? (now - last_ms) / 1000.0f : 0.016f;
@@ -68121,7 +68137,7 @@ static void feature_freecam(void) {
     if (g_fcam_gfwd_ok) {
         float gf[3] = {g_fcam_gfwd[0], g_fcam_gfwd[1], g_fcam_gfwd[2]};
         float gy = atan2f(gf[0], gf[2]) * 57.29578f, gp = atan2f(-gf[1], sqrtf(gf[0] * gf[0] + gf[2] * gf[2])) * 57.29578f;
-        if (lg_ok) {
+        if (lg_ok && !rh_look_blocked()) {     // (a replay: the mouse looks only with the right button held - replay_hud.c)
             float dy = gy - lgy; if (dy > 180) dy -= 360; if (dy < -180) dy += 360;
             tyaw += dy; tpitch += gp - lgp;
         }
@@ -68131,8 +68147,8 @@ static void feature_freecam(void) {
     {
         int sm0 = smooth;
         if (fc_edge('C')) smooth = (smooth + 1) % 4;
-        if (pe & 0x0004) smooth = smooth > 0 ? smooth - 1 : 0;
-        if (pe & 0x0008) smooth = smooth < 3 ? smooth + 1 : 3;
+        if ((pe & 0x0004) && !rpl_live()) smooth = smooth > 0 ? smooth - 1 : 0;     // (a replay: the d-pad is the HUD's focus)
+        if ((pe & 0x0008) && !rpl_live()) smooth = smooth < 3 ? smooth + 1 : 3;
         if (smooth != sm0) xlog("freecam: smoothing %s", (const char *[]){"off", "light", "medium", "heavy"}[smooth]);
         float sp0 = speed;
         if (fc_edge(VK_OEM_PLUS) || fc_edge(VK_ADD) || (pe & 0x0200)) speed *= 1.5f;
@@ -68168,6 +68184,12 @@ static void feature_freecam(void) {
         float km = TAU_MOVE[smooth] > 0 ? 1.0f - expf(-dt / TAU_MOVE[smooth]) : 1.0f;
         for (int i = 0; i < 3; i++) { vel[i] += (want[i] - vel[i]) * km; p[i] += vel[i] * dt; }
         for (int i = 0; i < 3; i++) { g_fcam_look[i] = fw[i]; g_fcam_pos[i] = p[i]; }
+        float rpl_p[3], rpl_l[3];
+        int rpo = rpl_cam_override(rpl_p, rpl_l, fw);      // replay: follow a player (third person around the body, first person = their camera)
+        if (rpo) {
+            for (int i = 0; i < 3; i++) { p[i] = rpl_p[i]; g_fcam_pos[i] = rpl_p[i]; vel[i] = 0.0f; }
+            if (rpo == 2) for (int i = 0; i < 3; i++) g_fcam_look[i] = rpl_l[i];
+        }
     }
     { uint64_t a = 0; memcpy(&a, &fov, 4); dc_call(fnv64("override-fov"), 1, &a); }
     if (fc_edge(VK_F9) || pad_shot) {
@@ -74449,6 +74471,7 @@ static void mv3_net_set_hp(int idx, int16_t hp10);             // INTERFACE REQU
 #include "mv3_glue.c"          // F: t2r-melee-v3.txt switch, input, bubble enter / exit, confirmed damage through the receive path, old-layer gates
 #include "shiv_sting.c"         // shock sting for the shiv victim (PCM mixer, faded when the death sting starts)
 #include "pullout_sting.c"     // Prone pull-out victim feel (SP trace): grab kick + grunt, struggle screen, fail death sfx/vox + the set's decay
+#include "replay_local.c"      // replays kept on this PC: record every dedicated match (netdiag.c's socket wrappers feed it), WATCH REPLAY without the daemon
 #include "netdiag.c"           // winmm's socket calls counted; "connect check:" at each TWELVE WEEKS entry
 #include "loadseq.c"           // TWELVE WEEKS entry sequence: black, slow title fade-in with a stinger, thin bar, fade out
 #include "titlebg.c"          // title (boat) screen background = Hillcrest overlook: camera + sway + render layer (menu_title.py; t2r-menu-boat.txt = off)
@@ -74958,7 +74981,7 @@ static void ml_tick(void) {
             swprintf(g_ml_path, MAX_PATH, L"%lslogs\\t2r-match-%04d%02d%02d-%02d%02d%02d-%hs.log", g_ml_dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, mn);
             MemoryBarrier(); InterlockedExchange(&g_ml_cmd, 1);
             xlog("match log: opened logs\\t2r-match-%04d%02d%02d-%02d%02d%02d-%s.log", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, mn);
-            xlog("match log id: utc %llu slot %u build " __DATE__ " " __TIME__ "%s", (unsigned long long)ml_utc_ms(), *(uint32_t *)VMA(0x180138090), T2R_BUILD_KIND);
+            xlog("match log id: utc %llu slot %u build " __DATE__ " " __TIME__ "%s", (unsigned long long)rpl_match_utc(1), *(uint32_t *)VMA(0x180138090), T2R_BUILD_KIND);
             sync_at = 0;
         }
     } else if (sb != 6 && prev == 6) close_at = now + 20000;
@@ -75579,6 +75602,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PROF(20, feature_mp_entry());
     PROF(21, feature_inf_ingredients());
     ml_tick();
+    PF(rpl_local_tick());                          // replay_local.c: the match recording's facts / save, a local replay's flow
     PF(rpc_tick());
     { static int bw_sub = -1; int sb = match_substate(); if (sb != bw_sub) { bw_sub = sb; InterlockedIncrement(&g_bw_gen); } }   // t2r_bad_write cache: dropped on every match-state change (loads / unloads)
     if (!g_no_throw_owner && match_substate() == 6) PROF(22, feature_remote_impacts());
@@ -75751,6 +75775,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(rayd_tick());                               // dev ray diagnostics (Pause/Break; compiled out in release)
     PF(test_clock2_tick());                      // test server: Supply Raid clock x2 (flag 0x10)
     PF(pv_clock_tick());                         // privlobby.c: private match TEAM LIVES / MATCH TIME
+    PF(feature_replay());                        // match replay viewer (off unless t2r-replay.txt and a replay hub answers)
     PF(feature_freecam());                       // free-fly debug camera (off unless t2r-freecam.txt; re/freecam.md)
     PF(downed_hud_tick());                         // downed: full red health bar draining (re/downed-hud.md)
     PF(feature_puppet_anim());

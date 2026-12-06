@@ -121,6 +121,7 @@ static void kf_strip_markup(char *s) {
     *o = 0;
 }
 static void kf_queue(const char *killer, const char *victim, int have_killer, int kf, int vf) {
+    if (GetTickCount64() < g_kf_mute_until) return;      // match replay: the deaths a seek re-sends are not news
     kf_ev_t ev, *e = &ev;                      // built outside the lock, copied in under it
     memset(e, 0, sizeof *e);
     snprintf(e->killer, sizeof e->killer, "%.40s", killer);
@@ -161,6 +162,7 @@ static void kf_weapon_recv(uint32_t from, const uint8_t *b, int len) {   // MSG_
     ReleaseSRWLockExclusive(&g_kf_lk);
 }
 static void kf_down_push(int vslot, int kslot, uint64_t w, int wait) {
+    if (GetTickCount64() < g_kf_mute_until) return;      // match replay: the downs a seek re-sends are not news
     kf_ev_t ev; memset(&ev, 0, sizeof ev);
     ev.is_down = 1; ev.have_killer = 1; ev.vslot = vslot; ev.kslot = kslot; ev.wsid = w;
     uint64_t now = GetTickCount64();
