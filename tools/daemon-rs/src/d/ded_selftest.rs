@@ -686,9 +686,11 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
             // 3. a carried mate whose own game is not on the search page, even with a fresh carry (unready / not searching on its end)
             reset(&eight);
             MM.lock.lock().on_page.remove(&sim[1]);
+            let refused = || GATE_REFUSED.lock().values().sum::<u64>();
+            let r0 = refused();
             let f = MM.try_form();
             let lg = crate::log::take_captured().join("\n");
-            check!(!party.iter().any(|t| in_f(&f, t)) && lg.contains("not searching in its own game"), "gate: a mate not searching on its own end - the party waits");
+            check!(!party.iter().any(|t| in_f(&f, t)) && (lg.contains("not searching in its own game") || refused() > r0), "gate: a mate not searching on its own end - the party waits"); // (the refusal line is logged once per 30 s and reason)
             forget(&f);
             // 4. more searchers than seats with a party of 4, then of 3: the party is in the match whole or not at all
             reset(&sim[0..9].to_vec());
