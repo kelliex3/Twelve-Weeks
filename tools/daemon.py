@@ -3060,8 +3060,10 @@ def map_index(players=()):
 # n = code):  5..1 STARTING MATCH IN n  ->  MAP VOTE (160 + n, VOTE_SECS..1)  ->  CHOOSE LOADOUT
 # (100 + n)  ->  ONE-USE BOOSTER (130 + n)  ->  [LOADING (200 + n), T2R_LOADING_SECS > 0 only]  ->  1
 # (the ext's match horn holds the level start ~5 s here)  ->  0 = level start.
-# The old CHOOSE LOADOUT window (T2R_COUNTDOWN, 10 s) is split in half - 5 s loadout + 5 s
-# booster pick - so the flow after the vote takes the same time as before (flow_stage_secs).
+# The two picks have their OWN timers now: CHOOSE LOADOUT T2R_LOADOUT_SECS (default 15) and ONE-USE BOOSTER
+# T2R_BOOSTER_SECS (default 8). They used to share one 10 s window (T2R_COUNTDOWN) split in half - 5 s + 5 s -
+# which left players too little time to pick a loadout. A config that still sets T2R_COUNTDOWN (and neither new
+# variable) keeps the old halved split, so old env files behave as before (flow_stage_secs).
 # T2R_MATCH_FLOW=1 = the loadout / booster / loading stages without the vote (fallback if the vote misbehaves).
 # The vote offers VOTE_OPTIONS maps of the pool; the ext polls 0xEA and sends 0xEC. The 0x04 match record
 # goes out first with the first option as a placeholder; when the vote closes the winner replaces it
@@ -3071,7 +3073,10 @@ def map_index(players=()):
 # failed still loads the right level).
 VOTE_OPTIONS = 3
 VOTE_SECS = int(os.environ.get("T2R_VOTE_SECS", "15"))
-BOOSTER_SECS = int(os.environ["T2R_BOOSTER_SECS"]) if os.environ.get("T2R_BOOSTER_SECS") else None   # None = the other half
+BOOSTER_SECS = int(os.environ["T2R_BOOSTER_SECS"]) if os.environ.get("T2R_BOOSTER_SECS") else None   # None = default 8 (legacy T2R_COUNTDOWN: the other half)
+LOADOUT_SECS = int(os.environ["T2R_LOADOUT_SECS"]) if os.environ.get("T2R_LOADOUT_SECS") else None   # None = default 15 (legacy T2R_COUNTDOWN: half)
+DEFAULT_LOADOUT_SECS = 15
+DEFAULT_BOOSTER_SECS = 8
 LOADING_SECS = int(os.environ.get("T2R_LOADING_SECS", "0"))   # 0 = no LOADING stage (booster -> horn -> level)
 VOTES = {}                # frozenset(match tokens) -> {"opts": [map idx], "votes": {token: option}, "winner": map idx or -1}
 _vote_lock = threading.Lock()
@@ -3084,13 +3089,19 @@ def match_flow_on():
     return map_vote_on() or os.environ.get("T2R_MATCH_FLOW", "") == "1"
 
 def flow_stage_secs(secs=None):
-    """(loadout, booster, loading) seconds of the flow for a CHOOSE LOADOUT window of `secs` (T2R_COUNTDOWN):
-    the window is halved, the booster pick gets the other half (T2R_BOOSTER_SECS overrides)."""
-    if secs is None:
-        secs = int(os.environ.get("T2R_COUNTDOWN", "10"))
-    lo = max(1, secs // 2)
-    bo = BOOSTER_SECS if BOOSTER_SECS is not None else max(1, secs - lo)
-    return lo, max(1, bo), max(0, LOADING_SECS)
+    """(loadout, booster, loading) seconds of the flow. Each pick has its own timer: T2R_LOADOUT_SECS (15) and
+    T2R_BOOSTER_SECS (8). Legacy: with T2R_COUNTDOWN set and no T2R_LOADOUT_SECS the old window `secs` is halved
+    (loadout = secs // 2, booster = the other half unless T2R_BOOSTER_SECS is set)."""
+    legacy = LOADOUT_SECS is None and bool(os.environ.get("T2R_COUNTDOWN"))
+    if legacy:
+        if secs is None:
+            secs = int(os.environ.get("T2R_COUNTDOWN", "10"))
+        lo = max(1, secs // 2)
+        bo = BOOSTER_SECS if BOOSTER_SECS is not None else max(1, secs - lo)
+    else:
+        lo = LOADOUT_SECS if LOADOUT_SECS is not None else DEFAULT_LOADOUT_SECS
+        bo = BOOSTER_SECS if BOOSTER_SECS is not None else DEFAULT_BOOSTER_SECS
+    return max(1, lo), max(1, bo), max(0, LOADING_SECS)
 
 def flow_extra_secs():
     """Seconds between the end of the CHOOSE LOADOUT stage and the level start (booster + loading + the final

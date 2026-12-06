@@ -497,6 +497,9 @@ fn map_of_running(players: &[String], key: &Key) -> Option<i64> {
 pub const VOTE_OPTIONS: usize = 3;
 pub static VOTE_SECS: LazyLock<i64> = LazyLock::new(|| env_int("T2R_VOTE_SECS", 15));
 pub static BOOSTER_SECS: LazyLock<Option<i64>> = LazyLock::new(|| if env_set("T2R_BOOSTER_SECS") { Some(env_int("T2R_BOOSTER_SECS", 0)) } else { None });
+pub static LOADOUT_SECS: LazyLock<Option<i64>> = LazyLock::new(|| if env_set("T2R_LOADOUT_SECS") { Some(env_int("T2R_LOADOUT_SECS", 0)) } else { None });
+pub const DEFAULT_LOADOUT_SECS: i64 = 15;
+pub const DEFAULT_BOOSTER_SECS: i64 = 8;
 pub static LOADING_SECS: LazyLock<i64> = LazyLock::new(|| env_int("T2R_LOADING_SECS", 0));
 
 /// one `VOTES[key]` dict
@@ -520,12 +523,19 @@ pub fn match_flow_on() -> bool {
     map_vote_on() || crate::env_str("T2R_MATCH_FLOW", "") == "1"
 }
 
-// py: daemon.py:3832 flow_stage_secs: (loadout, booster, loading) seconds
+// py: daemon.py:3832 flow_stage_secs: (loadout, booster, loading) seconds. Each pick has its own timer, T2R_LOADOUT_SECS (15)
+// and T2R_BOOSTER_SECS (8); they used to share the 10 s T2R_COUNTDOWN window halved (5 + 5), too short for a loadout. A config
+// that still sets T2R_COUNTDOWN (and no T2R_LOADOUT_SECS) keeps the old halved split.
 pub fn flow_stage_secs(secs: Option<i64>) -> (i64, i64, i64) {
-    let secs = secs.unwrap_or_else(|| env_int("T2R_COUNTDOWN", 10));
-    let lo = std::cmp::max(1, py::floordiv(secs, 2));
-    let bo = BOOSTER_SECS.unwrap_or_else(|| std::cmp::max(1, secs - lo));
-    (lo, std::cmp::max(1, bo), std::cmp::max(0, *LOADING_SECS))
+    let legacy = LOADOUT_SECS.is_none() && env_set("T2R_COUNTDOWN");
+    let (lo, bo) = if legacy {
+        let secs = secs.unwrap_or_else(|| env_int("T2R_COUNTDOWN", 10));
+        let lo = std::cmp::max(1, py::floordiv(secs, 2));
+        (lo, BOOSTER_SECS.unwrap_or_else(|| std::cmp::max(1, secs - lo)))
+    } else {
+        (LOADOUT_SECS.unwrap_or(DEFAULT_LOADOUT_SECS), BOOSTER_SECS.unwrap_or(DEFAULT_BOOSTER_SECS))
+    };
+    (std::cmp::max(1, lo), std::cmp::max(1, bo), std::cmp::max(0, *LOADING_SECS))
 }
 
 // py: daemon.py:3843 flow_extra_secs
