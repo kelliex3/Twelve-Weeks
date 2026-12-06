@@ -29139,8 +29139,14 @@ static void hitrel_tick(void) {
 }
 static void mark_relay_note(const uint8_t *buf, uint64_t len, uint64_t to);   // easier marking section
 static void imm_note_own_throw(uint64_t sid);   // immersion.c: our own-throw bark is decided on its next poll, not inside the send hook
+// a message that is not routine lets the next State out at once (netsmooth.c ns_send_gate) instead of waiting for the 30 Hz send cap:
+// a hit, a melee swing or a paired-move start reached the other side up to 33 ms late. Routine: winmm's ping (0x0D), the spawn reports
+// to the match server (MSG_SRVSPN 0xA1), the outfit (MSG_CUSTOM_LOOK 0x59).
+static volatile LONG g_ns_urgent;
+static void ns_note_urgent(uint64_t type) { const uint8_t t = (uint8_t)type; if (t != 0x0D && t != 0xA1 && t != 0x59) g_ns_urgent = 1; }
 static uint64_t send_hook(uint64_t type, uint8_t *buf, uint64_t len, uint64_t slot) {
     sendev_log(type, len, slot);
+    ns_note_urgent(type);
     if ((uint8_t)type == 3 && buf && len >= 0x16) return hr_send_hit(buf, len, slot);   // winmm's own hit send: reliable for capable peers
     if ((uint8_t)type == 9) mark_relay_note(buf, len, slot);
     if ((uint8_t)type == 2) {
@@ -29231,6 +29237,7 @@ static uint64_t send_gate_body(uint64_t type, uint8_t *buf, uint64_t len, uint64
     }
     ns_count_ext(type, len, dst);
     nd_out(type, buf, len, dst);
+    ns_note_urgent(type);
     return g_send_real(type, buf, len, dst);
 }
 static uint64_t send_gate(uint64_t type, uint8_t *buf, uint64_t len, uint64_t dst) {      // perf30b 'paths:' wrapper (cost incl. winmm's send)

@@ -150,8 +150,18 @@ static void ded_spawn_tick(void) {
     if (n > DED_SPN_WIRE) n = DED_SPN_WIRE;
     if (n < 2) return;
     int map = ((const uint8_t *)VMA(0x180135388))[0x18];
-    if (n != sent_n || map != sent_map || now - sent_t > 30000) {      // the table (again every 30 s: a matchd restarted mid-match learns it)
-        for (int first = 1; first <= n; first += 9) {
+    // the table (again every 30 s: a matchd restarted mid-match learns it). One 9-spawner piece per 250 ms instead of all pieces in one
+    // frame - the whole table (up to 7 x 185 B on Train Station) rode in one State of ~1250 B on the wire, and Russia / VPN players lost the
+    // link at exactly these 30 s marks. t2r-ded-table-burst.txt = all pieces at once as before.
+    static int tbl_next; static uint64_t tbl_t;
+    if (n != sent_n || map != sent_map || now - sent_t > 30000) {
+        if (n != sent_n) xlog("dedicated: spawner table sent (%d spawners, map %d)", n, map);
+        sent_n = n; sent_map = map; sent_t = now; tbl_next = 1; tbl_t = 0;
+    }
+    if (tbl_next >= 1 && tbl_next <= n) {
+        int burst = GetFileAttributesA("t2r-ded-table-burst.txt") != INVALID_FILE_ATTRIBUTES;
+        while (tbl_next <= n && (burst || now - tbl_t >= 250)) {
+            int first = tbl_next;
             uint8_t b[5 + 9 * 20];
             int k = n - first + 1 > 9 ? 9 : n - first + 1;
             b[0] = 1; b[1] = (uint8_t)map; b[2] = (uint8_t)n; b[3] = (uint8_t)first; b[4] = (uint8_t)k;
@@ -160,9 +170,9 @@ static void ded_spawn_tick(void) {
                 memcpy(b + 5 + 20 * i, r, 20);
             }
             ded_send0(b, 5 + 20 * k);
+            tbl_next += 9; tbl_t = now;
+            if (!burst) break;
         }
-        if (n != sent_n) xlog("dedicated: spawner table sent (%d spawners, map %d)", n, map);
-        sent_n = n; sent_map = map; sent_t = now;
     }
     static uint64_t int_t;                        // Interrogation: where the two lockboxes are and what our team located (matchd's spawn rules)
     static int int_rev;

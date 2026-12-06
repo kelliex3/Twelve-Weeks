@@ -2783,7 +2783,11 @@ static void mdg_tick(void) {
             }
         }
         if (edge && !low) mex_note_early_press();
-        if (edge && !low && now >= g_mdg.cooldown_until) { g_mdg_mash_n = now < g_mdg_mash_until ? g_mdg_mash_n + 1 : 1; g_mdg_mash_until = now + MD_MASH_MS; }     // (a press in the cooldown is not a mash: the bar shows it)
+        // ps58: a press while a -hit pair runs on us is not a mash either - pressing to get out of a combo locked the dodge
+        // for the follow-up blow's window. t2r-dodge-mash-in-hit.txt = counted as before.
+        int inhit58 = mdu_vic_pair_on() && GetFileAttributesA("t2r-dodge-mash-in-hit.txt") == INVALID_FILE_ATTRIBUTES;
+        if (edge && !low && inhit58) { static int nl58; if (LOGCAP(nl58, 30)) xlog("dodge: ps58 press during the hit reaction on us - not counted toward the anti-mash lock"); }
+        if (edge && !low && !inhit58 && now >= g_mdg.cooldown_until) { g_mdg_mash_n = now < g_mdg_mash_until ? g_mdg_mash_n + 1 : 1; g_mdg_mash_until = now + MD_MASH_MS; }     // (a press in the cooldown is not a mash: the bar shows it)
         if (edge && !low) { static int nl; if (LOGCAP(nl, 30)) { int ls = -1; uint64_t la = 0; for (uint32_t s = 0; s < T2R_MAX_PEERS; s++) if (g_mdg.sw[s].ms && (ls < 0 || g_mdg.sw[s].ms > la)) { ls = (int)s; la = g_mdg.sw[s].ms; }
               float gd = 0.0f; int gok = ls >= 0 ? mdg_geom_ok((uint32_t)ls, 1, &gd) : 0;
               xlog("dodge: button pressed with no swing about to land (%s) - nothing happens; last enemy swing: %s%d %llu ms ago (%s, %.2f m, blow %s), our swing %s", busy ? busy : now < g_mdg.cooldown_until ? "cooldown" : mdg_own_swing_blocks(now) ? "we swing (windup / contact)" : "no window",

@@ -3762,16 +3762,29 @@ static int mdu_miss_note(int vslot, const char *why) {
 // dodgeable follow-up blow. A press with no follow-up swing does not cut the pair: the reaction plays to its hand-off and the press is queued
 // (melee_dodge.c g_mdg_qpress: it fires as a dodge when the pair lets us go, inside 700 ms). Returns 0 = no dodge now. t2r-duel-dodge-cut-old.txt = old.
 static int mdu_vic_pair_on(void) { return mdu_in_pair() && g_mdu.pair_role == 2; }
+// ps58: the attacker's follow-up blow is dodgeable as soon as its window is open, MDU58_MIN_REACT_MS into the -hit pair on us - not only from the
+// reaction's exit point (~650 ms, ps23). A fast combo's blow 2 window used to close before that exit, so the prompt was withheld and the blow could not
+// be escaped (worse on a LOW ping). t2r-duel-dodge-exit-wait.txt = ps23 (wait for the exit point).
+#define MDU58_MIN_REACT_MS 150
+static int mdu58_off(void) { static int v = -1, lg = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 3000) { at = n; v = GetFileAttributesA("t2r-duel-dodge-exit-wait.txt") != INVALID_FILE_ATTRIBUTES; }
+    if (lg != v) { lg = v; xlog("dodge: ps58 follow-up blow dodgeable %s", v ? "only from the hit reaction's exit point (t2r-duel-dodge-exit-wait.txt: ps23)" : "as soon as its window opens, 150 ms into the hit reaction on us"); } return v; }
+// 1 = the follow-up swing is in flight and the ps58 rule lets a press cut the -hit pair on us now (before the ps23 exit point)
+static int mdu58_early_cut(uint64_t now) {
+    if (mdu58_off() || !mdu_vic_pair_on() || g_mdu.slot < 0 || g_mdu.slot >= T2R_MAX_PEERS || now < g_mdu.pair_ms + MDU58_MIN_REACT_MS) return 0;
+    uint64_t swms = g_mdg.sw[g_mdu.slot].ms;
+    return swms && swms > g_mdu.pair_ms + 40;
+}
 // melee_dodge.c mdg_tick: the queued press may fire now although the pair still runs - past the reaction's exit point with the attacker's follow-up swing in flight
 static int mdu_vic_dodge_exit(uint64_t now) {
-    if (!mdu_vic_pair_on() || mdu_dodge_exit_old() || g_mdu.slot < 0 || g_mdu.slot >= T2R_MAX_PEERS || now < g_mdu_vic_exit_at) return 0;
+    if (!mdu_vic_pair_on() || mdu_dodge_exit_old() || g_mdu.slot < 0 || g_mdu.slot >= T2R_MAX_PEERS) return 0;
+    if (now < g_mdu_vic_exit_at && !mdu58_early_cut(now)) return 0;
     uint64_t swms = g_mdg.sw[g_mdu.slot].ms;
     return swms && swms > g_mdu.pair_ms + 40;
 }
 // ps46 (melee_dodge.c prompt): 1 = a press now is queued by the -hit pair on us (mdu_dodge_press: before the reaction's exit point) and released only at / after the
 // window's close (end, 0 = unknown) - it cannot dodge this blow, so no "Dodge" prompt. Same opt-outs as mdu_dodge_press (ps22 cut / old cut rule = never queued here).
 static int mdu46w_queued_past(uint64_t now, uint64_t end) {
-    if (!mdu_vic_pair_on() || mdu_dodge_exit_old() || now >= g_mdu_vic_exit_at) return 0;
+    if (!mdu_vic_pair_on() || mdu_dodge_exit_old() || now >= g_mdu_vic_exit_at || mdu58_early_cut(now)) return 0;
     { static int old = -1; static uint64_t oat; if (old < 0 || now - oat > 3000) { oat = now; old = GetFileAttributesA("t2r-duel-dodge-cut-old.txt") != INVALID_FILE_ATTRIBUTES; } if (old) return 0; }
     return !end || g_mdu_vic_exit_at >= end;
 }
@@ -3790,7 +3803,7 @@ static int mdu_dodge_press(uint32_t slot) {
         uint64_t swms = slot < T2R_MAX_PEERS ? g_mdg.sw[slot].ms : 0;
         static int old = -1; static uint64_t oat; if (old < 0 || now - oat > 3000) { oat = now; old = GetFileAttributesA("t2r-duel-dodge-cut-old.txt") != INVALID_FILE_ATTRIBUTES; }
         // ps23: never before the reaction's exit point (see MDU_VIC_DODGE_EXIT_MS) - the press is queued, melee_dodge.c fires it at the exit / the hand-off
-        if (!old && !mdu_dodge_exit_old() && now < g_mdu_vic_exit_at) {
+        if (!old && !mdu_dodge_exit_old() && now < g_mdu_vic_exit_at && !mdu58_early_cut(now)) {
             static int nlx; if (LOGCAP(nlx, 200)) DULOG("DUEL: u%04x dodge press %d ms into the -hit pair on us, %d ms before the reaction's exit point (follow-up swing %s) - the reaction plays on, the press is queued (ps23)", g_mdu.uid,
                 (int)(now - g_mdu.pair_ms), (int)(g_mdu_vic_exit_at - now), swms && swms > g_mdu.pair_ms + 40 ? "in flight: the queued press dodges it from the exit" : "none yet");
             return 0;

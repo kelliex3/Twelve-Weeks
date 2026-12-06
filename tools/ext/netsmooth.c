@@ -158,7 +158,10 @@ static void ow_tick(double now, uint64_t rx) {
 // Host upload budget (hostbw.h), DEFAULT OFF: t2r-host-bw.txt = 'budget KB/s' (default 600) or env T2R_HOST_BW. g_ns_gap_tol: receivers read a regular
 // seq step in msg 7 as a paced relay, not as loss (otherwise the playout delay grows by the loss term, up to +80 ms; offline sim).
 static hbw_t g_hbw; static volatile int g_ns_gap_tol;
-static volatile uint32_t g_ns_cap_ok, g_ns_cap_skip;
+static volatile uint32_t g_ns_cap_ok, g_ns_cap_skip, g_ns_cap_urgent;
+static double g_ns_last_send;
+static int g_ns_urgent_off;     // t2r-net-urgent-old.txt: a new message waits for the cap's next frame as before
+#define NS_URGENT_MIN_MS 8.0      // an early State at most every 8 ms (125 Hz)
 static double g_ns_next_send;
 // msg 7 level of detail: the anim list is the big datagram (430-850 B, 60/s to each of 7 peers). To a peer that is far
 // (> 25 m) or out of our view and not close (> 12 m) it goes out at every 2nd frame (30 Hz); near peers keep every frame. msg 5 (state) is never
@@ -866,6 +869,12 @@ static int ns_send_gate(void) {
     if (now >= g_ns_next_send - 1.5) {
         g_ns_next_send = now - g_ns_next_send > iv ? now + iv : g_ns_next_send + iv;
         g_ns_cap_ok++;
+        g_ns_urgent = 0; g_ns_last_send = now;          // (this State carries what waited)
+        return 1;
+    }
+    if (g_ns_urgent && !g_ns_urgent_off && now - g_ns_last_send >= NS_URGENT_MIN_MS) {   // a new message: out now, the cap's schedule unchanged
+        g_ns_urgent = 0; g_ns_last_send = now;
+        g_ns_cap_urgent++;
         return 1;
     }
     g_ns_cap_skip++;
@@ -1175,6 +1184,9 @@ static void ns_read_switches(void) {
         }
         g_ns_gap_tol = on;
     }
+    { FILE *g = exe_side_open("t2r-net-urgent-old.txt", "r"); int o = g != NULL; if (g) fclose(g);
+      if (o != g_ns_urgent_off) xlog("net smooth: a new message sends the next State at once %s (t2r-net-urgent-old.txt)", o ? "OFF" : "on");
+      g_ns_urgent_off = o; }
     if (hz != g_ns_cap_hz) xlog("net smooth: state sends %s %d Hz (t2r-net-sendcap.txt)", hz ? "capped at" : "every frame (winmm), cap was", hz ? hz : g_ns_cap_hz);
     g_ns_cap_hz = hz;
 #ifndef T2R_RELEASE
@@ -1245,8 +1257,8 @@ static void feature_netsmooth(void) {
         xlog("net stats: %.0f fps, rx %.0f pkt/s, tx %.0f pkt/s %.1f KB/s (type:rate avg size incl. 12 B header):%s", (g_frame - fr0) / sec,
              (rx - rx0) / sec, tot_n / sec, tot_b / sec / 1024.0, line);
         { uint32_t em, eb; txs_totals(&g_txs, &em, &eb); txs_fmt(&g_txs, sec, 6, line, sizeof line);
-          xlog("net stats: event messages (to winmm's send, ours + winmm's, one hop at the sender, 8 B record header counted): %.1f msg/s %.2f KB/s = %.1f%% of tx; top 6 by bytes (id rate, bytes per msg, bytes/s, uN = %% sent to one peer):%s; state send frames %u sent / %u skipped (cap %d Hz); relayed duplicate states dropped %u",
-               em / sec, eb / sec / 1024.0, tot_b ? 100.0 * eb / tot_b : 0.0, em ? line : " none", g_ns_cap_ok, g_ns_cap_skip, g_ns_cap_hz, g_ns_dedup_drop); }
+          xlog("net stats: event messages (to winmm's send, ours + winmm's, one hop at the sender, 8 B record header counted): %.1f msg/s %.2f KB/s = %.1f%% of tx; top 6 by bytes (id rate, bytes per msg, bytes/s, uN = %% sent to one peer):%s; state send frames %u sent / %u early for a new message / %u skipped (cap %d Hz); relayed duplicate states dropped %u",
+               em / sec, eb / sec / 1024.0, tot_b ? 100.0 * eb / tot_b : 0.0, em ? line : " none", g_ns_cap_ok, g_ns_cap_urgent, g_ns_cap_skip, g_ns_cap_hz, g_ns_dedup_drop); }
         g_ns_dedup_drop = 0;
         { uint32_t nh = 0; char hb[64]; int hn = 0; hb[0] = 0;
           for (uint32_t k = 0; k < T2R_MAX_PEERS; k++) if (g_ns_m7_half[k]) { nh++; hn += snprintf(hb + hn, SNLEFT(hb, hn), " %u", k); }
@@ -1312,7 +1324,7 @@ static void feature_netsmooth(void) {
     ReleaseSRWLockExclusive(&g_ns_lock);
     memset((void *)g_ns_tx_n, 0, sizeof g_ns_tx_n); memset((void *)g_ns_tx_b, 0, sizeof g_ns_tx_b);
     memset(&g_txs, 0, sizeof g_txs);
-    g_ns_cap_ok = g_ns_cap_skip = 0;
+    g_ns_cap_ok = g_ns_cap_skip = g_ns_cap_urgent = 0;
 #ifndef T2R_RELEASE
     if (g_nsim_q) nsim_log10s();
 #endif
