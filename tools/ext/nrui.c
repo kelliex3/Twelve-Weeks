@@ -334,6 +334,11 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
             if (plus) { snprintf(k1, sizeof k1, "%.*s", (int)(plus - key), key); snprintf(k2, sizeof k2, "%s", plus + 1); }
             else snprintf(k1, sizeof k1, "%s", key);
         }
+        if (nk > 2) {                                               // Kg3 / Kg4 only in data built with them: else two glyphs, no empty room
+            static uint64_t has_pg; static int has3;             // looked up once per page (this runs every redraw)
+            if (has_pg != g_nr_pb_page) { char kp[64]; snprintf(kp, sizeof kp, "anim-group.pbar.pb%d.pb%dKg3", k, k); has3 = ui_w(kp) != 0; has_pg = g_nr_pb_page; }
+            if (!has3) { if (nk == 4) memcpy(kn[1], kn[2], sizeof kn[1]); nk = 2; }   // ("W A S D" -> W S)
+        }
         if (nk) { snprintf(k1, sizeof k1, "%s", kn[0]); snprintf(k2, sizeof k2, "%s", kn[1]); }
         int ng = nk ? nk : k2[0] ? 2 : 1;
         float kw = glyph ? 72.0f * (float)ng - 8.0f : nr_tw(key, NR_PROMPT_KEY_PT) + 28.0f;     // glyph boxes 64 wide, 8 apart (nr_style pb<k>Kg..Kg4)
