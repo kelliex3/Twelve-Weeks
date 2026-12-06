@@ -858,7 +858,8 @@ def add_armor_hud(wdir):
 # weapon block (healthAndAmmoV2, gun picture ~3234..3440 x 1875..1930 at 4K), lower = level I, upper = level II. Centres in 4K px,
 # size = make_icons.upgrade_chevron. t2r-ext feature_upgrade_hud shows both for an upgradeable gun in the hand, bought levels at
 # full alpha and the rest dimmed.
-UPG_HUD = (("upgHud0", 3204.0, 1916.0), ("upgHud1", 3204.0, 1890.0))
+# x 3204 stuck out left of the weapon block's backdrop - moved 32 px right, inside it (the stock's top-left corner)
+UPG_HUD = (("upgHud0", 3236.0, 1916.0), ("upgHud1", 3236.0, 1890.0))
 UPG_HUD_W, UPG_HUD_H = 32.0, 20.0
 
 

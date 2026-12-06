@@ -845,7 +845,7 @@ static void czs_cloth_later(const czs_model_t *m, const char *why) {
     g_czs_cloth[k].proc = m->proc; g_czs_cloth[k].t_spawn = m->t_spawn; g_czs_cloth[k].due = g_frame + 1; g_czs_cloth[k].left = 2;
     snprintf(g_czs_cloth[k].why, sizeof g_czs_cloth[k].why, "%s", why);
 }
-// reboot-cloth to every prop of the character whose props.bin art group name holds "cloth" (stock coats, our -jkcloth props, armour copies)
+// reboot-cloth to every prop of the character (stock coats, our -jkcloth props, armour copies, robes / ponchos / gowns)
 static int czs_cloth_reboot(uint8_t *chr) {
     int disp = coat_set_disp(chr);
     if (disp < 0 || IsBadReadPtr(chr + disp, 8)) return 0;
@@ -859,7 +859,10 @@ static int czs_cloth_reboot(uint8_t *chr) {
         uint8_t *rec = *(uint8_t **)(e + 0x20);
         if (!rec || IsBadReadPtr(rec + 0x20, 8)) continue;
         const char *nm = *(const char **)(rec + 0x20);
-        if (!nm || IsBadReadPtr(nm, 0x40) || !memchr(nm, 0, 0x40) || !strstr(nm, "cloth")) continue;
+        if (!nm || IsBadReadPtr(nm, 0x40) || !memchr(nm, 0, 0x40)) continue;
+        // every prop, not only names holding "cloth": the robes / ponchos / gowns carry their cloth under other names (0 props matched
+        // in game, the flap stayed flung). reboot-cloth is an event: a prop without a cloth solver ignores it.
+        static int nlog; if (LOGCAP(nlog, 40)) CZS_LOG("cloth reset: prop %u/%u '%s'", i + 1, n, nm);
         uint8_t *slot = *(uint8_t **)(e + 8);
         uint32_t id = *(uint32_t *)(e + 0x10);
         if (!slot || !id || IsBadReadPtr(slot, 16)) continue;

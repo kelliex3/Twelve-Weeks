@@ -927,3 +927,5 @@ cd51cd	ce031d	high	1	same instructions checked; crash guards, fourth pass
 e24776	e30c06	high	1	same instructions checked; crash guards, fourth pass
 be3fc9	bef0a9	high	1	same instructions checked; crash guards, fourth pass
 1b01ec0	1b23910	medium	0	near; signature holds a rip-relative index; guard armed in the Steam exe only
+14d1810	14eadf0	high	1	code-exact+off bytes-equal (exe_l_map s-el)
+3e04cd8	3e3e2d8	high	1	data-ref x10 bytes-equal (exe_l_map s-el); setter pattern agrees

@@ -12747,6 +12747,7 @@ static void feature_armor_hud(void) {
 // bought level at full alpha, the rest dimmed. Hidden with the HUD, for melee / throwables and guns without upgrades (the
 // purchasable). t2r-no-upgrade-hud.txt: off. Logs "upgrade hud: ...".
 #define UPG_HUD_DIM 25                      // alpha (%) of a level not bought yet
+static float weapon_hud_alpha(void);         // the native weapon / health block's fade (its auto-hide): the arrows follow it
 static void feature_upgrade_hud(void) {
     static uint64_t pg, logged_w; static int vis[2] = {-1, -1}, aq[2] = {-1, -1}, off = -1, retry, logged_lv = -1;
     static const char *const ROW[2] = {"upgHud0", "upgHud1"};
@@ -12758,8 +12759,10 @@ static void feature_upgrade_hud(void) {
     uint64_t w = (!off && !hud_hidden() && match_substate() == 6) ? current_weapon() : 0;
     int up = w && upgrade_row_of(w) >= 0, lv = up ? upgrade_level(w) : 0;
     if (up && (w != logged_w || lv != logged_lv)) { xlog("upgrade hud: %llx in the hand, level %d", (unsigned long long)w, lv); logged_w = w; logged_lv = lv; }
+    // The arrows auto-hide with the ammo / health HUD: their alpha = level alpha x the weapon block's fade (in 5 % steps)
+    int fade = up ? (int)(weapon_hud_alpha() * 20.0f + 0.5f) * 5 : 100;
     for (int k = 0; k < 2; k++) {
-        int want = up, q = want ? (k < lv ? 100 : UPG_HUD_DIM) : -1;
+        int want = up, q = want ? (k < lv ? 100 : UPG_HUD_DIM) * fade / 100 : -1;
         if (want == vis[k] && q == aq[k]) continue;
         uint64_t row = hud_widget("upgHud", ROW[k], NULL);
         if (!row) { if (want) { retry = 60; static int nl; if (LOGCAP(nl, 3)) xlog("upgrade hud: widget %s not found (older widget pak) - no arrows", ROW[k]); } continue; }
@@ -56168,7 +56171,7 @@ static uint64_t music_play(const char *name, const char *why) {
 // when the front end shows; the build's music-settings.bin overlay (dc_data_patches.make_menu_music_overlay) gives that playlist five
 // cues (one per track, tools/features/menu_music.py slices them), which the engine plays once each in random order like any other
 // multi-chunk playlist. Nothing here selects a track: this only logs when the playlist starts / ends (to time a visit, polled 0.5 s).
-// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 26,
+// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 26,
 // 0 = NEW (the default: end credits score / theater arrival / finding Owen, tools/features/menu_music.py NEW_TRACKS), 1 = CLASSIC (the five 2013
 // lobby tracks). The build's music-settings.bin overlay puts all eight cues in one row of the donor playlist's chunk array (0..4 classic, 5..7 new)
 // and points *music-playlist-t2r-credits-in-menu* (the playlist winmm fires and re-fires) at chunk 5 with count 3. CLASSIC = the same playlist
@@ -56176,48 +56179,114 @@ static uint64_t music_play(const char *name, const char *why) {
 // *weapon-gameplay-defs* layout; +0x10 tried second); it is only written after its chunk names read back as the overlay's ('_15' new / '_09'
 // classic), else the row does nothing and the log says why. A change while the menu music plays restarts it with the other set.
 static volatile int32_t g_menu_music;      // 0 NEW, 1 CLASSIC (the row's value)
+// The DC symbol lookup never knows the playlist (no symbol record: music-settings.bin's playlists are
+// not script symbols), so the row never did anything. The playlist record is found instead by one background pass over resident pages:
+// the loaded file's entry table rows are (sid, ?, record) as in the file (dc_data_patches.make_menu_music_overlay), so a qword equal to
+// the playlist's sid followed by a record whose count is 3 / 5 and whose chunk names read back as the overlay's = the object. The donor
+// playlist (MENU_MUSIC_DONOR, a No Return jingle MP never plays) shares that chunk array: its row is found in the same pass.
+// A switch while the menu music plays: playing the same playlist id again does not restart it, so the donor is pointed at the same set and
+// played instead (a different id = the engine changes track at once); the next switch plays the menu playlist again, and so on.
+#define MM_DONOR_SID 0x086bffae6b1354f8ULL
+static uint8_t *volatile g_mm_obj, *volatile g_mm_arr_new, *volatile g_mm_donor;
+static volatile int g_mm_scanning;
+static int mm_obj_ok(uint8_t *o, uint8_t **an_out) {
+    if (!o || IsBadReadPtr(o, 0x78)) return 0;
+    uint32_t n = *(uint32_t *)(o + 0x68); uint8_t *a = *(uint8_t **)(o + 0x70);
+    if ((n != 3 && n != 5) || !a || IsBadReadPtr(a, 8 * 24)) return 0;
+    uint8_t *an = n == 3 ? a : a + 5 * 24;   // chunk 5 = the first NEW cue
+    if (IsBadReadPtr(an - 5 * 24, 8 * 24)) return 0;
+    const char *c0 = *(const char **)(an - 5 * 24), *c5 = *(const char **)an;
+    if (!c0 || !c5 || IsBadReadPtr(c0, 40) || IsBadReadPtr(c5, 40) || strcmp(c0, "020_t2r_no-return_encounter_success_09") ||
+        strcmp(c5, "020_t2r_no-return_encounter_success_15")) return 0;
+    *an_out = an;
+    return 1;
+}
+static DWORD WINAPI mm_find(void *arg) {
+    (void)arg;
+    uint64_t sid = fnv64("*music-playlist-t2r-credits-in-menu*"), t0 = GetTickCount64(), read_mb = 0;
+    typedef BOOL (WINAPI *fn_qws)(HANDLE, PVOID, DWORD);
+    HMODULE k32 = GetModuleHandleA("kernel32.dll");
+    fn_qws qws = k32 ? (fn_qws)(void *)GetProcAddress(k32, "K32QueryWorkingSetEx") : NULL;
+    wg_low_priority();
+    MEMORY_BASIC_INFORMATION mi;
+    uint8_t *a = NULL, *obj = NULL, *an = NULL, *donor = NULL;
+    static uint8_t buf[1 << 20];
+    static wg_wse_t ws[256];
+    uint8_t *drows[8]; int nd = 0;                       // donor rows seen (checked once the menu record is known)
+    while (qws && (!obj || !donor) && VirtualQuery(a, &mi, sizeof mi) == sizeof mi) {
+        uint8_t *b = (uint8_t *)mi.BaseAddress;
+        if (mi.State == MEM_COMMIT && mi.Type != MEM_IMAGE && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & (PAGE_READWRITE | PAGE_READONLY))) {
+            for (size_t off = 0; off < mi.RegionSize && (!obj || !donor); off += sizeof buf) {
+                SIZE_T want = mi.RegionSize - off < sizeof buf ? mi.RegionSize - off : sizeof buf;
+                size_t np = (want + 4095) / 4096;
+                for (size_t q = 0; q < np; q++) { ws[q].va = b + off + q * 4096; ws[q].attr = 0; }
+                if (!qws(GetCurrentProcess(), ws, (DWORD)(np * sizeof ws[0]))) continue;
+                for (size_t q0 = 0; q0 < np; ) {
+                    if (!(ws[q0].attr & 1)) { q0++; continue; }
+                    size_t q1 = q0; while (q1 < np && (ws[q1].attr & 1)) q1++;
+                    size_t o0 = q0 * 4096, o1 = q1 * 4096 > want ? want : q1 * 4096;
+                    q0 = q1;
+                    SIZE_T got = 0;
+                    if (o1 <= o0 || !ReadProcessMemory(GetCurrentProcess(), b + off + o0, buf, o1 - o0, &got)) continue;
+                    read_mb += got;
+                    for (size_t k = 0; k + 24 <= got; k += 8) {
+                        uint64_t v = *(uint64_t *)(buf + k);
+                        if (v != sid && v != MM_DONOR_SID) continue;
+                        uint8_t *rec = *(uint8_t **)(buf + k + 16);
+                        if (v == sid && !obj && mm_obj_ok(rec, &an)) obj = rec;
+                        else if (v == MM_DONOR_SID && nd < 8 && rec && !IsBadReadPtr(rec, 0x78)) drows[nd++] = rec;
+                    }
+                }
+                if (obj) for (int k = 0; k < nd && !donor; k++)
+                    if (*(uint8_t **)(drows[k] + 0x70) == an - 5 * 24 || *(uint8_t **)(drows[k] + 0x70) == an) donor = drows[k];
+                Sleep(0);
+            }
+        }
+        a = b + mi.RegionSize;
+        if ((uint64_t)a >= 0x7fffffff0000ULL) break;
+    }
+    if (obj) { g_mm_arr_new = an; g_mm_donor = donor; g_mm_obj = obj; }
+    xlog("menu music: playlist record %s %p, donor %p (resident-page pass, %llu ms, read %llu MB)", obj ? "found at" : "NOT found", (void *)obj, (void *)donor,
+         (unsigned long long)(GetTickCount64() - t0), (unsigned long long)(read_mb >> 20));
+    g_mm_scanning = 0;
+    return 0;
+}
+static int mm_write(uint8_t *o, uint32_t n, uint8_t *arr) {
+    DWORD old;
+    if (!o || !VirtualProtect(o + 0x68, 0x10, PAGE_READWRITE, &old)) return 0;
+    *(volatile uint32_t *)(o + 0x68) = n;
+    *(uint8_t *volatile *)(o + 0x70) = arr;
+    VirtualProtect(o + 0x68, 0x10, old, &old);
+    return 1;
+}
 static void menu_music_apply(uint64_t now) {
-    static uint64_t chk, fail_at; static int last = -1, fails; static uint8_t *obj, *arr_new;
+    static uint64_t chk, scan_at; static int last = -1, scans;
     if (now - chk < 500) return;
     chk = now;
     int want = g_menu_music ? 1 : 0;
-    if (want == last && obj) {
-        if (*(volatile uint32_t *)(obj + 0x68) == (want ? 5u : 3u) && *(uint8_t *volatile *)(obj + 0x70) == (want ? arr_new - 5 * 24 : arr_new)) return;
-        last = -1;                                   // the module was reloaded / reset: write again
-    }
-    uint64_t sid = music_sid("music-playlist-t2r-credits-in-menu");
+    uint8_t *obj = g_mm_obj, *arr_new = g_mm_arr_new, *donor = g_mm_donor;
     if (!obj) {
-        if (fails > 3 && now - fail_at < 10000) return;      // (after 4 misses: one more look every 10 s)
-        uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(sid);
-        static int nulls;
-        if (!rec) { if (++nulls == 120) xlog("menu music: no symbol record for the credits-in-menu playlist after 60 s - MENU MUSIC row has no effect yet"); return; }   // module not loaded yet: no miss
-        static const int OFF[2] = {8, 0x10};
-        for (int k = 0; k < 2 && rec && !obj && !IsBadReadPtr(rec, 0x18); k++) {
-            uint8_t *o = *(uint8_t **)(rec + OFF[k]);
-            if (!o || IsBadReadPtr(o, 0x78)) continue;
-            uint32_t n = *(uint32_t *)(o + 0x68); uint8_t *a = *(uint8_t **)(o + 0x70);
-            if ((n != 3 && n != 5) || !a || IsBadReadPtr(a - 5 * 24, 8 * 24)) continue;
-            uint8_t *an = n == 3 ? a : a + 5 * 24;   // chunk 5 = the first NEW cue
-            const char *c0 = *(const char **)(an - 5 * 24), *c5 = *(const char **)an;
-            if (!c0 || !c5 || IsBadReadPtr(c0, 40) || IsBadReadPtr(c5, 40) || strcmp(c0, "020_t2r_no-return_encounter_success_09") ||
-                strcmp(c5, "020_t2r_no-return_encounter_success_15")) continue;
-            obj = o; arr_new = an;
-            xlog("menu music: playlist object %p (symbol record %p +0x%x), %u chunks now, NEW set at %p", (void *)o, (void *)rec, OFF[k], n, (void *)an);
-        }
-        if (!obj) {
-            if (++fails == 4) xlog("menu music: credits-in-menu playlist object not found or not the 8-cue overlay (record %p) - MENU MUSIC row has no effect (looking again every 10 s)", (void *)rec);
-            fail_at = now;
-            return;
-        }
+        if (g_mm_scanning || scans >= 6 || (scan_at && now - scan_at < 20000)) return;
+        static uint64_t t_first; if (!t_first) t_first = now;
+        if (now - t_first < 20000) return;                        // (20 s after start: the menu is up and its music module loaded by then)
+        g_mm_scanning = 1; scan_at = now; scans++;
+        HANDLE th = CreateThread(NULL, 0, mm_find, NULL, 0, NULL);
+        if (th) CloseHandle(th); else g_mm_scanning = 0;
+        return;
     }
-    DWORD old;
-    if (!VirtualProtect(obj + 0x68, 0x10, PAGE_READWRITE, &old)) { xlog("menu music: playlist object not writable"); obj = NULL; fails = 9; return; }
-    *(volatile uint32_t *)(obj + 0x68) = want ? 5u : 3u;
-    *(uint8_t *volatile *)(obj + 0x70) = want ? arr_new - 5 * 24 : arr_new;
-    VirtualProtect(obj + 0x68, 0x10, old, &old);
-    int playing = music_current() == sid;
-    xlog("menu music: %s set (%d tracks)%s", want ? "CLASSIC" : "NEW", want ? 5 : 3, last >= 0 && playing ? " - restarting the menu music" : "");
-    if (last >= 0 && playing && match_substate() != 6) music_play("music-playlist-t2r-credits-in-menu", "MENU MUSIC changed");
+    uint32_t n = want ? 5u : 3u; uint8_t *arr = want ? arr_new - 5 * 24 : arr_new;
+    if (want == last && *(volatile uint32_t *)(obj + 0x68) == n && *(uint8_t *volatile *)(obj + 0x70) == arr) return;
+    if (!mm_write(obj, n, arr)) { xlog("menu music: playlist record not writable"); g_mm_obj = NULL; scans = 99; return; }
+    if (donor) mm_write(donor, n, arr);
+    uint64_t sid = music_sid("music-playlist-t2r-credits-in-menu"), cur = music_current();
+    int playing = cur == sid || (donor && cur == MM_DONOR_SID);
+    int restart = last >= 0 && want != last && playing && match_substate() != 6;
+    xlog("menu music: %s set (%d tracks)%s", want ? "CLASSIC" : "NEW", (int)n, restart ? (donor ? " - switching track now" : " - restarting the menu music (no donor: may wait for the track end)") : "");
+    if (restart) {
+        uint64_t a_[2] = {donor && cur == sid ? MM_DONOR_SID : sid, 0};
+        dc_call(fnv64("play-music-stinger"), 2, a_);
+        xlog("music: play %s [MENU MUSIC changed]", a_[0] == sid ? "music-playlist-t2r-credits-in-menu" : "the donor playlist (same set)");
+    }
     last = want;
 }
 static void feature_menu_music_log(void) {
@@ -61726,6 +61795,54 @@ static const char *g2_name(uint8_t *w) {
     if (!vt || IsBadReadPtr(vt, 0x30) || !is_code(vt[5])) return "?";
     const char *n = ((const char *(*)(uint8_t *))vt[5])(w);
     return n && !IsBadReadPtr(n, 1) ? n : "?";
+}
+// The native weapon / health block's fade (healthAndAmmoV2 auto-hides when idle; which node fades is not known, so: the largest product of
+// own alphas (+0x3bc) from healthAndAmmoV2 down to any node 3 levels deep). The tree is re-read every 2 s (a new HUD page = new widgets);
+// the names and alphas are logged once so the fading node can be named later. 1.0 when the block is not found.
+static float weapon_hud_alpha(void) {
+    static struct { uint64_t path; int parent; } t[64];
+    static int n; static uint64_t built_at; static int logged;
+    uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+    uint64_t root = fnv64("canvas.hudRoot.healthAndAmmoV2");
+    if (!n || g_frame - built_at > 120) {
+        built_at = g_frame; n = 0;
+        t[n].path = root; t[n].parent = -1; n++;
+        for (int lvl = 0, from = 0; lvl < 3; lvl++) {
+            int to = n;
+            for (int p = from; p < to && n < 64; p++) {
+                uint64_t c = 0;
+                ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_CHILD))(&c, t[p].path);
+                for (int guard = 0; c && n < 64 && guard < 32; guard++) {
+                    t[n].path = c; t[n].parent = p; n++;
+                    uint64_t nx = 0;
+                    ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_SIBLING))(&nx, c);
+                    if (nx == c) break;
+                    c = nx;
+                }
+            }
+            from = to;
+        }
+        if (!logged && n > 1) {
+            logged = 1;
+            char b[900]; int bl = 0;
+            for (int k = 0; k < n && bl < (int)sizeof b - 60; k++) {
+                uint8_t *w = g2_find(t[k].path);
+                bl += snprintf(b + bl, SNLEFT(b, bl), " %d:%s(%d)=%.2f", k, w ? g2_name(w) : "-", t[k].parent, w ? *(float *)(w + 0x3bc) : -1.0f);
+            }
+            xlog("weapon hud fade: %d nodes:%s", n, b);
+        }
+    }
+    float best = 0.0f, prod[64];
+    for (int k = 0; k < n; k++) {
+        uint8_t *w = g2_find(t[k].path);
+        float a = w && !IsBadReadPtr(w, 0x3c0) ? *(float *)(w + 0x3bc) : 0.0f;
+        if (!(a >= 0.0f)) a = 0.0f;
+        if (a > 1.0f) a = 1.0f;
+        prod[k] = t[k].parent >= 0 ? prod[t[k].parent] * a : a;
+        if (k && prod[k] > best) best = prod[k];
+    }
+    if (n <= 1) return n ? prod[0] : 1.0f;
+    return best;
 }
 static void hud_log_children(uint64_t parent) {   // diagnostic: what lives under the canvas
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
@@ -69983,7 +70100,7 @@ static void feature_settings_persist(void) {
 // built colour (the packed bytes at +0x3a0..0x3b8) is kept the first time it is seen, keyed by object + id (+0x94), and CLASSIC copies it back
 // (+0x229 |= 0x20 redraw, as the downed bar's restore), so the option works both ways in a running match. Written when the style changes and
 // re-asserted every 30 frames (a new page instance = new widgets). Log "hud style: ...".
-typedef struct { uint8_t *w; uint32_t id; uint8_t col[0x18]; uint8_t on; } hs_ent_t;
+typedef struct { uint8_t *w; uint32_t id; uint8_t col[0x18]; uint8_t on, rgb_ok; float rgb[3]; } hs_ent_t;
 static hs_ent_t g_hs[192];
 static int g_hs_n;
 static hs_ent_t *hs_ent(uint8_t *o) {
@@ -69997,8 +70114,14 @@ static hs_ent_t *hs_ent(uint8_t *o) {
         if (k == (int)(sizeof g_hs / sizeof *g_hs)) return NULL;
     }
     hs_ent_t *e = &g_hs[g_hs_n++];
-    e->w = o; e->id = id; e->on = 0;
+    e->w = o; e->id = id; e->on = 0; e->rgb_ok = 0;
     memcpy(e->col, o + 0x3a0, 0x18);
+    // the built colour as floats, read the way the colour call reads it (exe 0x1414d1810(widget + 0x3a0, out): r g b floats, +0x10 = set):
+    // CLASSIC sets it back through the colour call - copying the bytes back did not repaint (only the figures turned back)
+    typedef float *(*fn_wcolget)(uint8_t *, uint8_t *);
+    __attribute__((aligned(16))) uint8_t out[0x40] = {0};
+    float *r = ((fn_wcolget)((uint8_t *)GetModuleHandleW(NULL) + 0x14d1810))(o + 0x3a0, out);
+    if (r && !IsBadReadPtr(r, 0x14) && ((uint8_t *)r)[0x10]) { e->rgb[0] = r[0]; e->rgb[1] = r[1]; e->rgb[2] = r[2]; e->rgb_ok = 1; }
     return e;
 }
 static int hs_apply(uint64_t path, int cls, int modern) {
@@ -70012,8 +70135,13 @@ static int hs_apply(uint64_t path, int cls, int modern) {
         ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
         e->on = 1;
     } else if (e->on) {
-        memcpy(o + 0x3a0, e->col, 0x18);
-        o[0x229] |= 0x20;
+        if (e->rgb_ok) {
+            __attribute__((aligned(16))) float c[4] = {e->rgb[0], e->rgb[1], e->rgb[2], *(float *)(o + 0x3bc)};
+            ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
+        } else {
+            memcpy(o + 0x3a0, e->col, 0x18);
+            o[0x229] |= 0x20;
+        }
         e->on = 0;
     }
     return 1;

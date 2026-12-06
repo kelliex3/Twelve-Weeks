@@ -350,6 +350,28 @@ static void keybind_mark_tick(void) {
 // scoped in = no swap, and a camera check: [cam]->vtable[0x498](side)). Whether that camera check lets a swap through outside aiming is
 // NOT proven yet: the log says it ("keybind: SHOULDER SWAP key ... side 1 -> 0" or "... NOT swapped"). Works while aiming too (= the
 // native key). winmm sees the new side the same frame (mirror, pistol hand, hip camera follow it).
+// The hip side the key chose is HELD: REMEMBER SHOULDER SWAP only decides what happens to a swap made while aiming. The engine puts the side back to default in
+// several state entries and, with REMEMBER SHOULDER SWAP off (exe global 0x143e04cd8 = settings word +0x13bec bit 9), once the player has moved
+// (exe 0x140c243eb). While not aiming, a side the engine changed is set back to g_swap_hip. At an aim's end: REMEMBER on = the aim's side becomes
+// the hip side (an aim swap stays); REMEMBER off = the hip side comes back (an aim swap ends with the aim). -1 = the key was not used: no hold.
+static int g_swap_hip = -1;
+static void keybind_swap_hold(uint8_t *exe) {
+    typedef uint8_t *(*fn_me)(void);
+    static int was_aim, nlog;
+    if (match_substate() != 6) { g_swap_hip = -1; was_aim = 0; return; }
+    if (g_swap_hip < 0) return;
+    uint8_t *p = ((fn_me)(exe + 0xdabea0))();
+    if (!p || IsBadReadPtr(p + 0x4820, 4)) return;
+    uint64_t none = 0, ar = dc_call(fnv64("player-is-aiming?"), 0, &none);
+    int aim = ar != ~0ULL && (ar & 0xff), side = *(volatile int32_t *)(p + 0x4820);
+    if (side != 0 && side != 1) { was_aim = aim; return; }
+    if (was_aim && !aim && *(volatile int32_t *)(exe + 0x3e04cd8)) g_swap_hip = side;
+    else if (!aim && side != g_swap_hip && !hrx_busy_own()) {
+        *(volatile int32_t *)(p + 0x4820) = g_swap_hip;
+        if (LOGCAP(nlog, 30)) xlog("keybind: SHOULDER SWAP hip side %d held (the engine set %d%s)", g_swap_hip, side, was_aim ? ", aim ended, REMEMBER off" : "");
+    }
+    was_aim = aim;
+}
 static void keybind_swap_tick(void) {
     typedef uint8_t *(*fn_me)(void);
     static int was, pend, side0, nlog;
@@ -357,6 +379,7 @@ static void keybind_swap_tick(void) {
     int vk = g_swap_vk;
     int d = vk && game_focused() && !g_ch_ed.on && match_substate() == 6 && (GetAsyncKeyState(vk) & 0x8000);
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL), *pl = NULL;
+    keybind_swap_hold(exe);
     if ((d && !was) || pend) {
         pl = ((fn_me)(exe + 0xdabea0))();
         if (pl && IsBadReadPtr(pl + 0x4820, 4)) pl = NULL;
@@ -375,6 +398,7 @@ static void keybind_swap_tick(void) {
                 if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (not aiming, side %d) - body busy, no swap", side0);
             } else {
                 *(volatile int32_t *)(pl + 0x4820) = side0 ? 0 : 1;
+                g_swap_hip = side0 ? 0 : 1;
                 if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (not aiming) -> side %d -> %d by hand", side0, side0 ? 0 : 1);
             }
             was = d;
