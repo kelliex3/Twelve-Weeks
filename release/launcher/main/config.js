@@ -25,6 +25,7 @@ const DEFAULTSETTINGS = {
   musicSet: 'grim', // Settings > CUSTOMIZE > MUSIC: 'grim' | 'calm' | 'hopeful' (without this key applyPatch dropped the choice)
   debug_mode: false,
   sp_mode: false,
+  sp_by_ban: false, // SWITCH TO SP was pressed while banned: when the ban is lifted the launcher switches back to MP by itself
   sp_auto: false, // the launcher itself switched to single player when it closed (main/ownmods.js): the next start switches back
   loadout: null,
   loadout2: null,
@@ -110,7 +111,7 @@ function createConfigStore({ runtime, log }) {
 
   function applyPatch(patch) {
     for (const key of Object.keys(patch || {})) {
-      if (!(key in DEFAULTSETTINGS) || key === 'token_id' || key === 'sp_mode' || key === 'sp_auto') continue;
+      if (!(key in DEFAULTSETTINGS) || key === 'token_id' || key === 'sp_mode' || key === 'sp_auto' || key === 'sp_by_ban') continue;
       if (key === 'server_target' && patch[key] !== 'live' && patch[key] !== 'test') continue;
       if (key === 'musicSet' && !['grim', 'calm', 'hopeful'].includes(patch[key])) continue;
       values[key] =

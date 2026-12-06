@@ -5,7 +5,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('assert'),
   { EventEmitter } = require('events');
-const { startSteamHelper } = require('../lib/game/steam');
+const { startSteamHelper, ADMIN_MISMATCH_MSG } = require('../lib/game/steam');
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-helper-'));
@@ -87,6 +87,50 @@ const { startSteamHelper } = require('../lib/game/steam');
   assert.strictEqual(await startSteamHelper(gone, cfg, 's:1', log, {}), null);
   fs.mkdirSync(path.join(gone, 'steam'));
   await assert.rejects(startSteamHelper(gone, cfg, 's:1', log, {}), (e) => e.helperBlocked === true && /is missing/.test(e.message));
+  // Steam and the helper with different admin rights: Play stops at once with the readable reason (no retries), each case named
+  for (const [st, me, key] of [['no', 'yes', 'ny'], ['yes', 'no', 'yn']]) {
+    let spawns = 0;
+    const lines = [];
+    const deps = {
+      sleep: () => new Promise((r) => setImmediate(r)),
+      steamRunning: async () => true,
+      kill: async () => {},
+      spawn: () => {
+        const c = new EventEmitter();
+        c.unref = () => {};
+        spawns++;
+        fs.writeFileSync(path.join(os.tmpdir(), 't2r-steam.log'), `STEAM START FAILED: SteamAPI_Init failed (admin: steam ${st}, this helper ${me} - MISMATCH: Steam and the game must both run as admin or both not)\n`);
+        setImmediate(() => c.emit('exit', 2));
+        return c;
+      },
+    };
+    await assert.rejects(startSteamHelper(dir, cfg, 's:1', (l) => lines.push(l), deps), (e) => e.helperBlocked === true && e.message === ADMIN_MISMATCH_MSG[key]);
+    assert.strictEqual(spawns, 1);
+    assert.ok(lines.some((l) => l.includes('different administrator rights')));
+  }
+  // a plain Steam init failure (no MISMATCH line) still retries as before
+  {
+    let spawns = 0;
+    const deps = {
+      sleep: () => new Promise((r) => setImmediate(r)),
+      steamRunning: async () => true,
+      kill: async () => {},
+      spawn: () => {
+        const c = new EventEmitter();
+        c.unref = () => {};
+        spawns++;
+        fs.writeFileSync(path.join(os.tmpdir(), 't2r-steam.log'), 'STEAM START FAILED: SteamAPI_Init failed (admin: steam no, this helper no)\n');
+        setImmediate(() => c.emit('exit', 2));
+        return c;
+      },
+    };
+    assert.strictEqual(await startSteamHelper(dir, cfg, 's:1', log, deps), null);
+    assert.strictEqual(spawns, 4);
+  }
+  for (const l of ['en', 'es', 'pl']) {
+    const t = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', l + '.json'), 'utf8'));
+    for (const m of Object.values(ADMIN_MISMATCH_MSG)) assert.ok(t[m] && (l === 'en' || t[m] !== m), l + ': admin mismatch text');
+  }
   // both messages are translated
   for (const l of ['en', 'es', 'pl']) {
     const t = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', l + '.json'), 'utf8'));

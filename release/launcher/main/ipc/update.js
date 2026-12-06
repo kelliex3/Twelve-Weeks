@@ -9,8 +9,12 @@
  * @param {{jobs: object, getWindow: Function}} deps
  * @returns {void}
  */
-function register(handle, { jobs, getWindow, ban }) {
-  handle('ban:get', () => (ban ? ban.current() : { banned: false, reason: '' }));
+function register(handle, { jobs, getWindow, ban, config }) {
+  // sp_by_ban: the renderer switches back to MP by itself when the ban is lifted (src/app/ban.js banLifted)
+  handle('ban:get', () => ({
+    ...(ban ? ban.current() : { banned: false, reason: '' }),
+    sp_by_ban: !!(config && config.values.sp_by_ban),
+  }));
   handle('update:run', () => jobs.runUpdate());
   handle('update:verify', () => jobs.runUpdate({ full: true }));
   handle('update:cancel', () => jobs.cancel());

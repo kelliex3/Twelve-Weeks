@@ -81,11 +81,12 @@ function fakeRenderer() {
   overlay.appendChild(sub);
   overlay.classList.add('gone');
   const listeners = {};
+  const els = {};
   const body = mk('');
   const document = {
     body,
     activeElement: null,
-    getElementById: (id) => (id === 'loading' ? overlay : mk()),
+    getElementById: (id) => (id === 'loading' ? overlay : els[id] || mk()),
     createElement: () => mk(),
     addEventListener: (ev, fn) => (listeners[ev] = fn),
     querySelector: (sel) => {
@@ -112,7 +113,7 @@ function fakeRenderer() {
     'function doPlay() {}',
   ].join(String.fromCharCode(10));
   vm.runInContext([read('src/app/core.js'), appGlobals, read('src/app/ban.js')].join(String.fromCharCode(10)) + '\nthis.applyBan = applyBan; this.banText = banText; this.getState = () => banState; this.startBanWatch = startBanWatch; this.renderBanSp = renderBanSp; this.setApp = (o) => { if ("sp" in o) sp = o.sp; if ("busy" in o) busy = o.busy; };', ctx);
-  return { ctx, overlay, title, sub, body, listeners, logs, setBan: (b) => (ban = b) };
+  return { ctx, overlay, title, sub, body, listeners, logs, setBan: (b) => (ban = b), mkEl: (id, el) => (els[id] = el) };
 }
 
 (async () => {
@@ -233,6 +234,64 @@ function fakeRenderer() {
     assert.ok(!btn.disabled);
     r.ctx.applyBan({ banned: false });
     assert.strictEqual(r.overlay.querySelector('.ld-sp'), null);
+  });
+
+  await T('lift: the guard reports when the ban was lifted (once per run), a never-banned player has lifted 0', async () => {
+    let ans = { banned: true, reason: 'x' };
+    const { g } = mkGuard(() => ans);
+    await g.check();
+    assert.strictEqual(g.current().lifted, 0);
+    ans = { banned: false };
+    await g.check();
+    assert.ok(g.current().lifted > 0);
+    assert.strictEqual(g.current().banned, false);
+    const { g: g2 } = mkGuard({ banned: false });
+    await g2.check();
+    assert.strictEqual(g2.current().lifted, 0);
+  });
+
+  await T('lift while in SP mode: back to MP by itself when SP was chosen on the ban screen, else a toast; once per lift', async () => {
+    const mkLift = (spByBan, busyNow) => {
+      const r = fakeRenderer();
+      const ev = { switched: 0, toasts: [] };
+      r.ctx.__ev = ev;
+      vm.runInContext(
+        'gs = { s: "idle" }; function loadSpStatus() { return Promise.resolve(); } function toast(m) { __ev.toasts.push(m); } ' +
+          'var __sw = { onclick: async () => { __ev.switched++; sp = false; } };',
+        r.ctx,
+      );
+      r.ctx.setApp({ sp: true, busy: busyNow });
+      r.mkEl('mi-switch', r.ctx.__sw);
+      return { r, ev, run: (o) => vm.runInContext('banLifted(' + JSON.stringify(o) + ')', r.ctx) };
+    };
+    let t = mkLift(true, false);
+    await t.run({ banned: false, lifted: 5, sp_by_ban: true });
+    assert.strictEqual(t.ev.switched, 1);
+    assert.match(t.ev.toasts[0], /Switching back to multiplayer/);
+    await t.run({ banned: false, lifted: 5, sp_by_ban: true });
+    assert.strictEqual(t.ev.switched, 1, 'once per lift');
+    t = mkLift(false, false);
+    await t.run({ banned: false, lifted: 7, sp_by_ban: false });
+    assert.strictEqual(t.ev.switched, 0);
+    assert.match(t.ev.toasts[0], /Press SWITCH TO MP/);
+    t = mkLift(true, 'update'); // busy: tried again on the next polls, then the toast
+    for (let i = 0; i < 14; i++) await t.run({ banned: false, lifted: 9, sp_by_ban: true });
+    assert.strictEqual(t.ev.switched + t.ev.toasts.length, 0);
+    await t.run({ banned: false, lifted: 9, sp_by_ban: true });
+    assert.strictEqual(t.ev.switched, 0);
+    assert.match(t.ev.toasts[0], /Press SWITCH TO MP/);
+    t = mkLift(true, false);
+    await t.run({ banned: false, lifted: 0, sp_by_ban: true });
+    await t.run({ banned: true, lifted: 3, sp_by_ban: true });
+    assert.strictEqual(t.ev.switched + t.ev.toasts.length, 0, 'no lift, or banned again: nothing');
+  });
+
+  await T('lift wiring: SWITCH TO SP while banned is remembered, SWITCH TO MP forgets it, ban:get carries it', async () => {
+    const jobs = read('main/jobs.js');
+    assert.ok(jobs.includes('config.values.sp_by_ban = !!(ban && ban.current().banned);'));
+    assert.ok(jobs.includes('config.values.sp_by_ban = false;'));
+    assert.match(read('main/ipc/update.js'), /sp_by_ban: !!\(config && config\.values\.sp_by_ban\)/);
+    assert.match(read('src/app/ban.js'), /applyBan\(r\);\s+await banLifted\(r\);/);
   });
 
   await T('wiring: Play refused in the renderer and in the main process, Discord hidden and guarded, ban.css + ban.js loaded', async () => {

@@ -33,6 +33,7 @@ function banMessage(reason) {
  */
 function createBanGuard({ file, getHost, getHashes, getSteamIds, getJson, log = () => {} }) {
   let mem = null; // the stored verdict, read once
+  let liftedAt = 0; // Date.now() of the last banned -> not banned answer in this run (0 = none): the renderer switches back to MP once
 
   function load() {
     if (mem) return mem;
@@ -85,14 +86,16 @@ function createBanGuard({ file, getHost, getHashes, getSteamIds, getJson, log = 
       banned: answer.banned,
       reason: answer.banned ? String(answer.reason || '').slice(0, 200) : '',
     };
-    if (v.banned !== load().banned)
+    if (v.banned !== load().banned) {
       log(v.banned ? 'ban: this player is banned' : 'ban: the ban was lifted');
+      liftedAt = v.banned ? 0 : Date.now();
+    }
     store(v);
     return v;
   }
 
   return {
-    current: () => ({ ...load() }),
+    current: () => ({ ...load(), lifted: liftedAt }),
     check: () => (inflight ||= checkOnce().finally(() => (inflight = null))),
     assertNotBanned() {
       const v = load();
