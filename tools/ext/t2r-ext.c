@@ -57465,10 +57465,6 @@ static void feature_team_figures(void) {
     static int pnl_hid = -1;
     if (page != pg) { pg = page; for (int i = 0; i < 9; i++) cache[i] = -9; pnl_hid = -1; }
     if (!page) return;
-    if (!(g_frame % 6)) {      // the figures' soft panel (hudPanels.pnlFigures) goes with the row in Interrogation (the INTERROGATIONS block has its own panel there)
-        int hp = match_substate() == 6 && r13_int_mode();
-        if (hp != pnl_hid) { uint64_t pw = hud_widget("hudPanels", "pnlFigures", NULL); if (pw) { w_visible(pw, !hp); pnl_hid = hp; } }
-    }
     if (!(g_frame % 6)) {
         int n[2] = {0, 0};            // want: -1 hidden, 0 alive, 1 dead (index side*4 + k; 8 = the ":")
         for (int i = 0; i < 9; i++) want[i] = -1;
@@ -57488,6 +57484,10 @@ static void feature_team_figures(void) {
             }
         }
         if (n[0] + n[1]) want[8] = 0;
+        // the figures' backdrop (hudPanels.pnlFigures) shows only while at least one figure does: no empty blur bar before the lobby
+        // fills in, with the option off, or in Interrogation (the INTERROGATIONS block has its own backdrop there)
+        int hp = !(n[0] + n[1]);
+        if (hp != pnl_hid) { uint64_t pw = hud_widget("hudPanels", "pnlFigures", NULL); if (pw) { w_visible(pw, !hp); pnl_hid = hp; } }
     }
     if (retry > 0) { retry--; return; }
     for (int i = 0; i < 9; i++) {

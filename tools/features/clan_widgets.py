@@ -582,8 +582,13 @@ HUD_SUPPLY_BLUE = 0xFF54889C
 # the radar's inner-edge vignette (make_icons.radar_vignette): 450 px = the radar disc (r 75 units x 3) centred on it
 RADAR_CX, RADAR_CY, RADAR_D = 104.0 * 3, (107.0 + HUD_SHIFT_U) * 3, 450.0   # (winmm's own radar glyphs are moved by the same HUD_SHIFT_U in t2r-ext radar_shift)
 RADAR_GLOW = 600.0                 # make_icons.radar_glow size (the old soft halo; the radar now sits on hud_backdrop.disc)
-COUNTER_CONTENT = (2.0, 10.0, 209.0, 193.0)  # partsBd: what both rows draw, partsRow space (row top-left = 200, 1860 on the 4K page), measured
-                                             # with "180" / "12/9" (left-aligned numbers: a longer number reaches further right)
+# what ONE counter row draws (icon + number), in its row's own space (partsRow top-left = 200, 1860 on the 4K page; supplyRow is the same
+# row SUPPLY_ROW_DY lower): measured in game on a 2000 px wide screenshot (x 1.92 to 4K) - the icon and the digits sit 9 px above
+# the row's centre line, "300" ends at 182, "12/9" about 186 (left-aligned numbers: a longer number reaches further right).
+# Each row has its own backdrop (partsBd / supplyBd, like the game's separate bgParts / bgQuickThrow boxes), so the supply box goes away
+# with its row outside clan matches.
+COUNTER_CONTENT = (3.0, 12.0, 186.0, 70.0)
+SUPPLY_ROW_DY = 20.0                         # gap between the parts row and the supply row (the two backdrops keep a clear gap)
 
 
 def add_hud_counters(wdir):
@@ -633,12 +638,16 @@ def add_hud_counters(wdir):
     # Keeps the name radarGlow: t2r-ext hides / shows it with the radar.
     gl = hud_backdrop.disc("radarGlow", root["guid"], RADAR_CX, RADAR_CY, RADAR_D)
     items.extend(gl + [v, c])
-    # PARTS + SUPPLIES: one game HUD backdrop behind both rows (partsRow local space: the row is 520 x 100, the supply row sits 10 under it)
-    at = items.index(grp) + 1                       # first child of partsRow, depth -1: behind the icons and the numbers
-    items[at:at] = hud_backdrop.rect("partsBd", grp["guid"], (COUNTER_CONTENT[0] + COUNTER_CONTENT[2]) / 2,
-                                          (COUNTER_CONTENT[1] + COUNTER_CONTENT[3]) / 2,
-                                          *hud_backdrop.padded(COUNTER_CONTENT[2] - COUNTER_CONTENT[0], COUNTER_CONTENT[3] - COUNTER_CONTENT[1]),
-                                          depth=-1.0)
+    # PARTS and SUPPLIES: one game HUD backdrop per row, the same size, each the first child of its row (depth -1: behind the icon and the
+    # number), so t2r-ext hiding the supply row (feature_supply_counter) takes its backdrop with it
+    x0, y0, x1, y1 = COUNTER_CONTENT
+    for row_name, bd_name in (("partsRow", "partsBd"), ("supplyRow", "supplyBd")):
+        row = by.get(row_name)
+        if row is None:
+            continue
+        at = items.index(row) + 1
+        items[at:at] = hud_backdrop.rect(bd_name, row["guid"], (x0 + x1) / 2, (y0 + y1) / 2, *hud_backdrop.padded(x1 - x0, y1 - y0),
+                                         depth=-1.0)
     n += add_hud_panels(items, root, grp, img)
     json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
     return n + 2
@@ -677,12 +686,18 @@ def hud_panel_geom(name, wd, ht):
     return pw, ph, min(pw / 2, max(28.0, wd * (px + inner))), min(ph / 2, max(28.0, ht * (py + inner)))
 
 
-# what our top-left HUD texts / icons actually draw (4K px, measured on the preview render in the game's font: lit pixels, not the item
-# rects, which carry empty margins): x0, y0, x1, y1. The lives row: the widest case (a big 2-digit leader + underline beside a small
-# 2-digit number) on either side, made symmetric about the colon (LV_CX 318), so the numbers can change without the box moving.
-HUD_CONTENT = {"pnlTimer": (232.0, 147.0, 385.0, 198.0),
+# what our top-left HUD texts / icons actually draw (4K px, lit pixels, not the item rects, which carry empty margins): x0, y0, x1, y1.
+# The timer and the lives row were measured IN GAME (2000 px screenshot x 1.92): the game draws the digits higher than the
+# preview font did (timer 7 px), which left every number sitting high in its box. The figures are images (preview = game).
+#   timer   "00:00" ink 230..392 x 140..188
+#   lives   (measured before the row moved LV_DROP 12 px lower; the values below include the move)
+#           x: the widest case (a big 2-digit leader beside a small 2-digit number), symmetric about the colon (LV_CX 318), the ext scales
+#           it in x to the numbers (sb_lives_center, LV_BD_W_ 318 = 238 + 2 x PAD_X). y: tied "20:20" ink 958..1014 (centre 986);
+#           a leader's digits reach up to 944 and its underline down to 1040. The box (926..1050, +12) puts the tied digits in the middle
+#           (32 above, 36 below) and a leader's digits + underline inside it.
+HUD_CONTENT = {"pnlTimer": (230.0, 140.0, 392.0, 188.0),
                "pnlFigures": (67.0, 811.0, 565.0, 900.0),
-               "pnlLives": (318.0 - 119.0, 955.0, 318.0 + 119.0, 1042.0)}     # (bottom = the Big underline, LV_UL_DY 52)
+               "pnlLives": (318.0 - 119.0, 960.0, 318.0 + 119.0, 1040.0)}
 
 
 def hud_backdrop_boxes():
@@ -1055,7 +1070,7 @@ def add_supply_row(wdir):
             c["parent"] = remap[c["parent"]]
         c["name"] = c["name"].replace("parts", "supply").replace("Parts", "Supply")
         if c["name"] == "supplyRow":
-            c["pivotAs.y"] = row["pivotAs.y"] + row["rectSizeDelta.height"] + 10.0     # right under the parts row
+            c["pivotAs.y"] = row["pivotAs.y"] + row["rectSizeDelta.height"] + SUPPLY_ROW_DY     # under the parts row (each has its own backdrop)
         elif c["name"] == "supplyRowIcon":
             c["path"] = SUPPLY_ICON
         elif c["name"] == "supplyAmount":

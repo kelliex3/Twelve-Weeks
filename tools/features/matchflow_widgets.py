@@ -559,7 +559,9 @@ HUD_BLUE, HUD_RED = 0xFF48A8D8, 0xFFE04848          # 2013UI.png figure / lives 
 HUD_SHIFT_PX = 216.0
 TIMER_Y, TIMER_PT = 62.0 + HUD_SHIFT_PX / 2, 52
 LV_CX, LV_GAP, LV_W = 318.0, 16.0, 300.0           # colon centre (figure row centre), clear gap each side, text box width
-LV_Y_BIG, LV_Y_SMALL, LV_Y_MID = 770.0 + HUD_SHIFT_PX, 778.5 + HUD_SHIFT_PX, 775.5 + HUD_SHIFT_PX                # centre lines (small sits lower: same baseline)
+LV_DROP = 12.0                                     # the lives row 12 px lower, so its backdrop keeps a 16 px gap under the figures' one
+LV_Y_BIG, LV_Y_SMALL, LV_Y_MID = (770.0 + HUD_SHIFT_PX + LV_DROP, 778.5 + HUD_SHIFT_PX + LV_DROP,
+                                  775.5 + HUD_SHIFT_PX + LV_DROP)                 # centre lines (small sits lower: same baseline)
 # three sizes: LEADER (the team with more lives) 75 pt, EQUAL (tied: both) 60 pt, TRAILER (behind) 52 pt; the centre lines
 # differ so the baselines stay level (about 0.3 x the point size difference)
 LV_PT_BIG, LV_PT_SMALL, LV_PT_MID = 75, 52, 60

@@ -22,7 +22,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 BLUR_PX, BLUR_KEEP, BLUR_EDGE = 6, 1.0, 0.2       # HUD-size blur-background (the game's weapon HUD backdrop): blur radius (1080p px), light it keeps (in game: blur only, no darkening), soft edge as a share of the short side
 PALETTE = {"t2-white": 0xFFE6E6E6, "t2-bright-grey": 0xFFBDBDBD, "t2-grey-text": 0xFF8C8C8C,
-           "t2-red": 0xFFE04848, "t2-blue": 0xFF3FA9F5}
+           "t2-red": 0xFFE04848, "t2-blue": 0xFF3FA9F5, "t2-health-ammo-bg": 0xFF000000}
+# named colours that carry their own alpha in the game's table. t2-health-ammo-bg (the HUD backdrop's dark layer, auto brightness):
+# measured on the weapon HUD over a bright grey sky (153 -> 123, ~20 % darker); in game it darkens less over a dark scene
+PALETTE_A = {"t2-health-ammo-bg": 0.2}
 FONT = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "bahnschrift.ttf")
 # T2R_PREVIEW_FONT = the game's own menu face (DINPro-Medium, build/pc/main/core.psarc fonts/seriffont-Medium.otf, extracted read-only):
 # previews then show the real glyph widths / weights instead of the Bahnschrift stand-in
@@ -182,6 +185,8 @@ def render(page, out, show=(), hide=(), scale=0.5, bg=None):
         x0, y0 = pvx - pnx * sw, pvy - pny * sh
         a = alpha * (g(i, "color.a", 255) / 255.0 if g(i, "inheritAlpha", 1) else 1.0)
         col = argb(i.get("tint.start", 0xFFFFFFFF))
+        if isinstance(i.get("tint.start"), str):
+            a *= PALETTE_A.get(i["tint.start"], 1.0)
         rot = math.radians(g(i, "rotation"))
         S = scale
 
