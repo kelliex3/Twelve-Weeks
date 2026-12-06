@@ -682,7 +682,7 @@ def hud_panel_geom(name, wd, ht):
 # 2-digit number) on either side, made symmetric about the colon (LV_CX 318), so the numbers can change without the box moving.
 HUD_CONTENT = {"pnlTimer": (232.0, 147.0, 385.0, 198.0),
                "pnlFigures": (67.0, 811.0, 565.0, 900.0),
-               "pnlLives": (318.0 - 119.0, 955.0, 318.0 + 119.0, 1026.0)}
+               "pnlLives": (318.0 - 119.0, 955.0, 318.0 + 119.0, 1042.0)}     # (bottom = the Big underline, LV_UL_DY 52)
 
 
 def hud_backdrop_boxes():

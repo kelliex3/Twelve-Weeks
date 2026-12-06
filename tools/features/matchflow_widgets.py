@@ -568,7 +568,7 @@ LV_PT_BIG, LV_PT_SMALL, LV_PT_MID = 75, 52, 60
 # wide, and the text starts ~0.1 x the point size off the aligned edge -> the underline is centred on the digits, not on the edge
 LV_UL = {"Big2": 90.0, "Big1": 46.0, "Small2": 62.0, "Small1": 32.0}
 LV_UL_PAD = {"Big": 7.5, "Small": 5.2}             # side bearing between the aligned edge and the first / last digit
-LV_UL_DY = {"Big": 36.0, "Small": 24.0}           # underline centre below the number's centre line
+LV_UL_DY = {"Big": 52.0, "Small": 24.0}           # underline centre below the number's centre line (Big: a clear gap under the digits)
 
 
 def lives_center(ally, enemy):
