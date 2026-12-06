@@ -11156,6 +11156,7 @@ static void tac_hit_marker(uint8_t *proc, int head, uint64_t w, float dmg) {
 // tick + sound. Damage / stun are judged on the VICTIM's screen, so the victim tells the thrower: MSG_HITFX [u8 kind 1 molotov, 2 stun],
 // sent twice (lossy relay); the thrower shows the tick at most once per 0.4 s per victim.
 #define MSG_HITFX 0x6D
+static void sk_dmg_mark(uint32_t slot, const char *what);   // skills.c: Damage Marker for blast / fire damage judged on the victim's side
 static void hitfx_send(int to, int kind) {
     static uint64_t last[T2R_MAX_PEERS][4];
     if (to < 0 || to >= T2R_MAX_PEERS || kind < 1 || kind > 3 || !g_send_tramp) return;
@@ -11170,6 +11171,7 @@ static void hitfx_send(int to, int kind) {
 static void hitfx_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
     static uint64_t last[T2R_MAX_PEERS];
     if (!buf || len < 1 || from >= T2R_MAX_PEERS || (buf[0] < 1 || buf[0] > 3)) return;
+    if (buf[0] != 2) sk_dmg_mark(from, buf[0] == 1 ? "molotov" : "blast (armour)");   // before the 0.4 s gate: a burn tick keeps the mark fresh
     uint64_t now = GetTickCount64();
     if (now - last[from] < 400) return;
     last[from] = now;

@@ -868,14 +868,25 @@ static void sk_hit_hook(const uint8_t *h) {
     if (head && skl(SK_SHARP) >= 2) sk_heal(skl(SK_SHARP) >= 3 ? 25 : 15, "Sharpshooter headshot");
     uint64_t w = current_weapon();
     if (skl(SK_BRAWLER) && w != ~0ULL && !base_weapon_is_gun(w)) sk_heal(10, "Brawler melee hit");
-    // Damage Marker: a hit that marks a not-yet-marked enemy is a mark like the mark button's: the "Marked Enemy" award (15, at most once per
-    // 10 s, doubled by Damage Marker II in award_hook) and so the marks mission / challenges (mis_book). Before, the perk's marks paid and counted
-    // nothing. t2r-no-dmgmark-award.txt = the old silent marks.
-    if (skl(SK_DMGMARK) && sk_mark(slot)) {
-        static int off = -1; static uint64_t chk;
-        if (off < 0 || g_frame >= chk) { off = GetFileAttributesA("t2r-no-dmgmark-award.txt") != INVALID_FILE_ATTRIBUTES; chk = g_frame + 600; }
-        if (!off) { award(15, sk_me(), "Marked Enemy"); static int nl; if (LOGCAP(nl, 10)) xlog("skills: Damage Marker: hit marked slot %u -> Marked Enemy award + marks mission", slot); }
-    }
+    if (skl(SK_DMGMARK)) sk_dmg_mark(slot, "hit");
+}
+// Damage Marker: any damage we deal marks the target. A mark of a not-yet-marked enemy is a mark like the mark button's: the "Marked
+// Enemy" award (15, at most once per 10 s, doubled by Damage Marker II in award_hook) and so the marks mission / challenges (mis_book).
+// Before, the perk's marks paid and counted nothing.
+// t2r-no-dmgmark-award.txt = the old silent marks.
+// Callers: sk_hit_hook (a hit through winmm), and the damage that never passes it - bombs and fire marked nothing before. Nail bombs, molotovs and explosive arrows are judged on the VICTIM's
+// screen (explosives2013.c), so the thrower never sends a hit through winmm; the victim reports back instead (MSG_BLASTRES with the
+// damage / armour taken, MSG_HITFX for a molotov blast or burn tick and for a blast the armour soaked). Flamethrower and Dragon's
+// Buckshot burn ticks go out through hr_send_hit directly, which also skips the gate. A stun bomb (MSG_HITFX kind 2) does no damage
+// and does not mark.
+static void sk_dmg_mark(uint32_t slot, const char *what) {
+    if (!skl(SK_DMGMARK) || match_substate() != 6 || slot > T2R_MAX_PEERS - 1 || slot == sk_me() || is_teammate(slot)) return;
+    if (!sk_mark(slot)) return;
+    static int off = -1; static uint64_t chk;
+    if (off < 0 || g_frame >= chk) { off = GetFileAttributesA("t2r-no-dmgmark-award.txt") != INVALID_FILE_ATTRIBUTES; chk = g_frame + 600; }
+    if (!off) award(15, sk_me(), "Marked Enemy");
+    static int nl;
+    if (LOGCAP(nl, 40)) xlog("skills: Damage Marker: our %s marked slot %u%s", what ? what : "damage", slot, off ? "" : " -> Marked Enemy award + marks mission");
 }
 // FUN_18001d820(amount): winmm's parts perk gate (Collector +10%), called for our own awards
 static int g_sk_no_collector;

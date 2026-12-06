@@ -159,6 +159,7 @@ static void flame_hit(uint32_t sl, uint8_t *peer, uint8_t *proc, float along, fl
     memcpy(m, &w, 8); memcpy(m + 8, &ammo, 8); memcpy(m + 16, &d, 4);
     m[20] = 0; m[21] = 0;
     hr_send_hit(m, sizeof m, (uint8_t)sl);
+    sk_dmg_mark(sl, "flamethrower");                                 // Damage Marker: the tick skips winmm's per-hit gate
     g_fl_hit_t60[sl] = g_t60 ? g_t60 : 1;
     dr_note_shot(sl, w, d);      // deathreact.c: our last flame tick on that puppet (its burning death plays the flame's side when it dies)
     g_fl_stat_ticks++; g_fl_stat_dmg += d; if (d < d0 - 0.01f) g_fl_stat_armour++;

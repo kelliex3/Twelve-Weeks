@@ -274,6 +274,7 @@ static void ex13_result_recv(uint32_t from, const uint8_t *b, uint64_t len) {
     static const char *RING[5] = {"out of reach", "flinch", "outer ring", "inner ring", "KILL BAND"};
     xlog("explosive: our %s on slot %u: %u of 6 probes reached, %s, %u damage%s (vest absorbed %u)", ex13_name(b[0]), from, b[1], RING[b[2] < 5 ? b[2] : 0], b[3],
          b[2] == 4 ? " - downed / killed" : "", b[4]);
+    if (b[3] || b[4]) sk_dmg_mark(from, ex13_name(b[0]));            // Damage Marker: the blast hurt them or their armour
 }
 static void ex13_deliver(int kind, int slot, int lethal, float dmg, int type) {
     uint32_t self = *(uint32_t *)VMA(0x180138090);
