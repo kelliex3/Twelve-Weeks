@@ -824,3 +824,57 @@ fn bundle_window() {
     assert!((d1 as f64) < 0.5 * d0 as f64, "fewer datagrams ({} vs {})", d1, d0);
     assert!(b1 < b0, "fewer bytes");
 }
+
+#[test]
+fn urgent_event_skips_bundle_window() {
+    // a State carrying an event the link never got goes out at the next flush, not after the 16 ms bundle window or the next tick;
+    // the sender's own State carries its event (events are queued before the State is forwarded). T2R_MATCHD_URGENT=0 = the old wait (urgent = false).
+    let wait_for_chat = |urgent: bool| -> Option<f64> {
+        let mut w = World::new(2, &[]);
+        w.mm().bundle_win = 0.016;
+        w.mm().urgent = urgent;
+        w.join_all();
+        w.run(0.2);
+        w.srv.flush_due(w.t + 0.05);
+        w.pump();
+        w.t += 0.05;
+        let t0 = w.t;
+        w.cl(0).chan.queue(EV_CHAT, 0, 0xFF, b"now", t0);
+        w.state_of(0);
+        let mut t = t0;
+        let mut next_tick = t0 + 0.008; // the server tick (which flushes every Bundle) falls mid-way
+        while t < t0 + 0.05 {
+            if t >= next_tick {
+                next_tick += 1.0 / 60.0;
+                w.srv.tick(t);
+            }
+            w.srv.flush_due(t);
+            w.pump();
+            if w.c[&1].events.iter().any(|e| e.0 == EV_CHAT && e.3 == b"now") {
+                return Some(t - t0);
+            }
+            t += 0.001;
+        }
+        None
+    };
+    let fast = wait_for_chat(true).expect("urgent: the event arrives");
+    let slow = wait_for_chat(false).expect("old: the event arrives");
+    eprintln!("urgent: event out after {:.1} ms, old rule {:.1} ms", fast * 1000.0, slow * 1000.0);
+    assert!(fast < 0.002, "urgent: the State with a new event is flushed at once ({:.1} ms)", fast * 1000.0);
+    assert!(slow >= 0.007, "old: it waits for the window or the next tick ({:.1} ms)", slow * 1000.0);
+}
+
+#[test]
+fn bundles_fit_1200() {
+    // 8 players: no Bundle datagram above a 1200 B UDP payload (+ relay 7 + game header 12 counted in the cap)
+    let mut w = World::new(8, &[]);
+    w.join_all();
+    w.run(1.0);
+    let mut big = 0usize;
+    for c in w.c.values() {
+        for d in &c.dgrams {
+            if d.0 == W::BUNDLE && d.2 > 1200 { big = big.max(d.2); }
+        }
+    }
+    assert_eq!(big, 0, "a Bundle of {} B", big);
+}

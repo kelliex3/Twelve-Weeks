@@ -15,6 +15,9 @@
 
 /// UDP payload limit (1500 MTU, no fragmentation) minus the relay framing (7 B) and the game header (12 B).
 pub const BUNDLE_CAP: usize = 1472 - 7 - 12;
+/// The Bundle size matchd sends by default: a 1200 B UDP payload (1228 B IP packet), under the MTU of VPN tunnels and PPPoE links.
+/// Full-MTU (1500 B) Bundles were the norm with 6+ players; links whose path MTU is lower lose or fragment every one of them.
+pub const SAFE_BUNDLE_CAP: usize = 1200 - 7 - 12;
 const MAX_ANIM: usize = 2880;
 const MAX_EVENTS: usize = 1024;
 
