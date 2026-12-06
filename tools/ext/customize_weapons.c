@@ -508,21 +508,38 @@ static void czw_follow(uint64_t now) {
 // in the picture as before. On the way it stands on edge, and it is lifted by what it needs then: no part comes under the table. A bow turns
 // over about its limbs.
 #define CZW_FLIP_S 0.55f
+#define CZW_FLIP_ROCK 2.0f                   // a landed flip's hop rolls it back toward the side it came from: this much flip per metre of hop
 static float czw_flip_len(void) { return CZW_FLIP_S + 0.20f * czw_far(CZWS.cd > 0.0f ? CZWS.cd : 0.0f); }
+// a flip lands as a dropped gun does: at the speed of the drop's first fall, then the same two bounces (CZW_DROP_E)
+static float czw_flip_land_v(void) { return sqrtf(2.0f * CZW_DROP_G * CZWS.drop_h); }
+static float czw_flip_all(void) { const float v = czw_flip_land_v() * CZW_DROP_E; return czw_flip_len() + 2.0f * (v + v * CZW_DROP_E) / CZW_DROP_G; }
 static void czw_flip(const char *why) {
     if (!CZWS.bench || CZWS.off || CZWS.drop_gun != czw_oi() || CZWS.drop_s == 0) return;
     int over = 0;
     czw_drop((float)(czw_now_s() - CZWS.drop_s), &over);
-    if (!over || (CZWS.flip_s != 0 && czw_now_s() - CZWS.flip_s < czw_flip_len())) return;       // (it still falls / a turn runs)
+    if (!over || (CZWS.flip_s != 0 && czw_now_s() - CZWS.flip_s < czw_flip_all())) return;       // (it still falls / a turn or its bounce runs)
     CZWS.flip = !CZWS.flip; CZWS.flip_s = czw_now_s(); CZWS.flip_snd = 0;
     ui_sfx("sfx-cycle");
     xlog("customize: bench: %s on its %s side (%s)", czw_m()->label, CZWS.flip ? "other" : "first", why);
 }
-static float czw_flip_at(void) {                 // 0 = the first side .. 1 = the other
-    float t = CZWS.flip_s == 0 ? 1.0f : (float)(czw_now_s() - CZWS.flip_s) / czw_flip_len();
-    if (t >= 1.0f) return (float)CZWS.flip;
-    t = t * t * (3.0f - 2.0f * t);
-    return CZWS.flip ? t : 1.0f - t;
+// 0 = the first side .. 1 = the other. The turn starts gently and comes down onto the table still moving (it lands, it does not glide to a
+// stop); then it hops twice as a dropped gun does (*hb = the hop's height), rolling a little back toward the side it came from on each hop
+static float czw_flip_at(float *hb) {
+    *hb = 0.0f;
+    if (CZWS.flip_s == 0) return (float)CZWS.flip;
+    const float L = czw_flip_len(), t = (float)(czw_now_s() - CZWS.flip_s) / L;
+    if (t < 1.0f) {
+        const float e = t * t * (2.2f - 1.2f * t);   // (speed 0 at the start, 0.8 of the mean speed at the table)
+        return CZWS.flip ? e : 1.0f - e;
+    }
+    float x = (t - 1.0f) * L, v = czw_flip_land_v();
+    for (int i = 0; i < 2; i++) {
+        v *= CZW_DROP_E; const float u = 2.0f * v / CZW_DROP_G;
+        if (x < u) { *hb = v * x - 0.5f * CZW_DROP_G * x * x; break; }
+        x -= u;
+    }
+    const float r = CZW_FLIP_ROCK * *hb;
+    return CZWS.flip ? 1.0f - r : r;
 }
 // the gun's turn and place on the bench (its frame) for a flip f: q = its turn, mid = its middle over the table, as czw_gun_mid's h / dz
 static void czw_lie(const gm_model_t *g, float u, float f, float yaw, float *q, float *h, float *dz) {
@@ -601,13 +618,14 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
         CZWS.drop_snd = 1;
         if (CZWS.bench) czw_knock(0.45f, "put down");        // (only on the weapon page: the bench also stands in the scene of the other CUSTOMIZE pages)
     }
-    // a flip's knock when it lands on its other side: the turn eases out, so it meets the table about 9/10 into it (5 degrees off flat)
-    if (CZWS.flip_s != 0 && !CZWS.flip_snd && czw_now_s() - CZWS.flip_s >= 0.9 * czw_flip_len()) {
+    // a flip's knock when it lands on its other side: the end of the turn, where its hops begin (czw_flip_at)
+    if (CZWS.flip_s != 0 && !CZWS.flip_snd && czw_now_s() - CZWS.flip_s >= czw_flip_len()) {
         CZWS.flip_snd = 1;
         if (CZWS.bench) czw_knock(0.35f, "flipped");
     }
-    const float f = czw_flip_at();
-    const int moved = CZWS.shown != gi || f != CZWS.flip_sent || h != CZWS.h_sent;
+    float hb;
+    const float f = czw_flip_at(&hb), hh = h >= CZS_HIDE_Y ? h : h + hb;   // (a landed flip's hop adds to the height)
+    const int moved = CZWS.shown != gi || f != CZWS.flip_sent || hh != CZWS.h_sent;
     if (!moved && now - CZWS.t_place < 500) return;                   // (sent again twice a second: a fresh object takes its place late)
     const uint64_t t = CZWS.t_place; CZWS.t_place = now;
     if (CZWS.shown != gi || now - t >= 400) {
@@ -626,7 +644,7 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
         czw_gun_mid(u, lh, dz, mid);
         czw_own_lie(&P->own[gi], f, yaw, q, mid);
         // in the air the muzzle points up a little: never so much that the other end is under the table
-        float a = h >= CZS_HIDE_Y || (g->flags & GMF_BOW) ? 0.0f : 1.4f * h / g->len;
+        float a = h >= CZS_HIDE_Y || (g->flags & GMF_BOW) ? 0.0f : 1.4f * hh / g->len;
         if (a > 0.16f) a = 0.16f;
         if (a > 0.0f) {
             const float y = yaw + (112.0f - 10.0f * u) * CZW_RAD;
@@ -634,10 +652,10 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
             float q1[4]; czw_qmul(qt, q, q1); memcpy(q, q1, sizeof q);
         }
         czw_rot(q, c, o);
-        const float p[3] = {mid[0] - o[0], mid[1] - o[1] + h, mid[2] - o[2]};
+        const float p[3] = {mid[0] - o[0], mid[1] - o[1] + hh, mid[2] - o[2]};
         czw_put(CZWS.g_obj[gi], p, q);
     }
-    CZWS.shown = gi; CZWS.flip_sent = f; CZWS.h_sent = h;
+    CZWS.shown = gi; CZWS.flip_sent = f; CZWS.h_sent = hh;
 }
 // the bench is not shown: its objects wait over the stage (a visit's first switch made them)
 static void czw_bench_hide(const float *fp) {
