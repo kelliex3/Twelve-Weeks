@@ -1,15 +1,30 @@
-// replay.c - match replay viewer. Included by t2r-ext.c right before feature_freecam, which it drives.
+// replay.c - match replay viewer (re/match-replay.md). Included by t2r-ext.c right before feature_freecam, which it drives.
 //
 // A reviewer plays a recorded dedicated match (matchd-replay, tools/matchd-rs) into this client: the replay hub is this client's match
 // server, so every recorded player is a normal puppet and the world events arrive as they did live. This file only adds the viewer:
 //   - t2r-replay.txt next to the exe turns it on: "host=<hub address>" (default 127.0.0.1) and "port=<command port>" (default 7004);
-//   - the free camera starts by itself in the match (feature_freecam: own body hidden, own input off, HUD off; nametags stay);
+//   - the reviewer is a spectator for the whole replay: the free camera starts by itself and cannot be turned off, own body hidden,
+//     own input off, cannot die / be hit; the match HUD stays (only the own weapon / ammo / health go);
+//   - every seek: the hub re-sends each player's life state (grant, then death / downed); here the per-puppet downed flags and epochs
+//     reset and the kill feed is muted for a moment, so a jump back shows a dead player alive again;
 //   - keys: K pause / play, J / L back / forward 5 s (Shift 30 s), [ / ] speed half / double, Home restart, Tab next player to follow,
 //     V view: free / third person / first person (the followed player's own camera = what they saw), 1-8 follow that slot;
 //   - the hub's status line (4 times a second over UDP) gives the timeline drawn at the top of the screen.
 // Nothing is sent to the live servers; without t2r-replay.txt nothing here runs.
 
-static volatile int g_rpl_on;                 // t2r-replay.txt present
+static volatile int g_rpl_on;                 // t2r-replay.txt present (or a local replay runs)
+static volatile int g_rpl_local_on;           // replay_local.c: WATCH REPLAY started a local replay hub (no t2r-replay.txt needed)
+static int rpl_local_session(void);                              // replay_local.c: winmm is in a local replay's match flow
+static int rpl_local_hub_is(const char *ip, uint16_t port);      // dedicated.c: the local replay hub counts as a match server
+static const char *rpl_local_ext_at(const char *what, double t); // interrogation.c: the recorded poll answer at replay time t
+static void rpl_cap_ext(const char *what, const char *text);     // interrogation.c: record a poll answer with the match
+static uint64_t rpl_match_utc(int fresh);                        // ml_tick: the match log id's UTC, shared with the replay file name
+static uint64_t g_kf_mute_until;              // killfeed.c: no entries until then (a seek's re-sent deaths / downs)
+static int g_rpl_seeks = -1;
+static void rpl_reset_puppets(const char *why);                  // the hub's seek counter (status "seek="): a change = a seek happened
+static void rh_marks(const char *b);                             // replay_hud.c: the hub's timeline marks line
+static void rh_tick(int live);                                   // replay_hud.c: the HUD buttons, every frame of a match
+static int rh_ready(void);                                       // replay_hud.c: the t2rReplay buttons exist (else the text line below)
 static int g_rpl_autostart;                   // feature_freecam: start the free camera once in this match
 static int g_rpl_view;                        // 0 free, 1 third person, 2 first person
 static int g_rpl_target = -1;                 // followed slot
@@ -62,6 +77,21 @@ static void rpl_send(const char *cmd) {
     rpl_sin a = {2, (uint16_t)((g_rpl_port >> 8) | (g_rpl_port << 8)), (uint32_t)g_rpln.inet_addr(g_rpl_host), {0}};
     g_rpln.sendto(g_rpln.s, cmd, (int)strlen(cmd), 0, &a, sizeof a);
     if (strcmp(cmd, "status")) xlog("replay: command '%s'", cmd);
+    if (!strncmp(cmd, "seek", 4) || !strncmp(cmd, "skip", 4)) rpl_reset_puppets(cmd);
+}
+
+// a seek: the recorded players' downed state starts over (the hub re-sends the target time's downs / deaths after its respawn grants).
+// Epochs forgotten, so a backward seek's older MSG_DOWNED epochs are taken again.
+static void rpl_reset_puppets(const char *why) {
+    uint32_t me = *(uint32_t *)VMA(0x180138090);
+    for (uint32_t s = 0; s < T2R_MAX_PEERS; s++) {
+        if (s == me) continue;
+        g_peer_downed[s] = 0; g_dn_ep_ms[s] = 0; g_dn_ep_in[s] = 0;
+        g_down_end[s] = 0; g_peer_down_at[s] = 0; g_peer_knock_dir[s] = 0;
+        rv_clear(s);
+    }
+    g_kf_mute_until = GetTickCount64() + 1500;
+    xlog("replay: puppets reset (%s)", why);
 }
 
 // "T2RR t=12.34 dur=900.00 paused=0 speed=1 slot=3 map=19 mode=- players=0:0:Name,1:1:Name"
@@ -75,6 +105,11 @@ static void rpl_parse(const char *b) {
     if ((p = strstr(b, " paused="))) pa = atoi(p + 8);
     if ((p = strstr(b, " slot="))) sl = atoi(p + 6);
     if ((p = strstr(b, " map="))) mp = atoi(p + 5);
+    if ((p = strstr(b, " seek="))) {
+        int sk = atoi(p + 6);
+        if (g_rpl_seeks >= 0 && sk != g_rpl_seeks) rpl_reset_puppets("hub seek");
+        g_rpl_seeks = sk;
+    }
     g_rpl_st.mode[0] = 0;
     if ((p = strstr(b, " mode="))) { int i = 0; p += 6; while (*p && *p != ' ' && i < 23) g_rpl_st.mode[i++] = *p++; g_rpl_st.mode[i] = 0; }
     g_rpl_st.n = 0;
@@ -197,12 +232,14 @@ static void feature_replay(void) {
             }
             fclose(f);
         }
+        on |= g_rpl_local_on;
         if (on != g_rpl_on) {
             g_rpl_on = on;
             xlog("replay: %s (hub commands %s:%u; K pause, J/L -5/+5 s (Shift 30 s), [ ] speed, Home restart, Tab follow next, V view, 1-8 follow slot)", on ? "ON" : "off", g_rpl_host, g_rpl_port);
         }
     }
-    if (!g_rpl_on) return;
+    if (g_rpl_local_on && !g_rpl_on) { g_rpl_on = 1; xlog("replay: ON (local replay, hub commands %s:%u)", g_rpl_host, g_rpl_port); }
+    if (!g_rpl_on) { rh_tick(0); return; }
     int in = match_substate() == 6;
     if (in && !was_in) { g_rpl_autostart = 1; g_rpl_view = 0; g_rpl_target = -1; }
     was_in = in;
@@ -214,11 +251,18 @@ static void feature_replay(void) {
             int n = g_rpln.recvfrom(g_rpln.s, b, sizeof b - 1, 0, &from, &fl);
             if (n <= 0) break;
             b[n] = 0;
-            rpl_parse(b);
+            if (!strncmp(b, "T2RM", 4)) rh_marks(b);
+            else rpl_parse(b);
         }
         if (now >= poll_at) { poll_at = now + 250; rpl_send("status"); }
     }
-    if (!in || !rpl_live()) return;
+    if (!in || !rpl_live()) { rh_tick(0); return; }
+    {   // spectator guard, every frame whatever the free camera does: cannot die, no input but the camera, the camera comes back
+        uint64_t z = 0, only_cam[1] = {fnv64("camera")};
+        dc_call(fnv64("set-player-cannot-die"), 0, &z);
+        dc_call(fnv64("joypad-disable-all-commands-except"), 1, only_cam);
+        if (!g_fcam_on) g_rpl_autostart = 1;
+    }
     int sh = fc_key(VK_SHIFT) != 0;
     char cmd[48];
     if (fc_edge('K')) rpl_send("toggle");
@@ -244,6 +288,7 @@ static void feature_replay(void) {
         xlog("replay: slot %d left the recording - free camera", g_rpl_target);
         g_rpl_target = -1; g_rpl_view = 0;
     }
+    rh_tick(1);
 }
 
 static void rpl_mmss(double t, char *o, size_t n) {
@@ -255,7 +300,7 @@ static void rpl_mmss(double t, char *o, size_t n) {
 static void replay_draw(void) {
     typedef void (*fn_txt)(...);
     typedef uint64_t (*fn_meas)(const char *, float);
-    if (!g_rpl_on || match_substate() != 6) return;
+    if (!g_rpl_on || match_substate() != 6 || rh_ready()) return;
     char a[32], d[32], l1[160], l2[160], bar[80];
     if (!g_rpl_st.have || GetTickCount64() - g_rpl_st.at > 3000) {
         snprintf(l1, sizeof l1, "REPLAY - NO ANSWER FROM THE REPLAY HUB (%s:%u)", g_rpl_host, g_rpl_port);

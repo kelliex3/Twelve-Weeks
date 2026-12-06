@@ -66,7 +66,7 @@ static void afk_tick(void) {
     int live = match_substate() == 6;
     if (live && !g_afk.was_live) { g_afk.idle = 0; g_afk.warn = 0; g_afk.vis = 0; g_afk.logged_s = 0; }     // a new match starts at 0
     g_afk.was_live = (uint8_t)live;
-    if (afk_off() || !padinj_ready()) { g_afk.idle = 0; g_afk.warn = 0; g_afk.vis = 0; g_afk.counting = 0; return; }
+    if (afk_off() || !padinj_ready() || rpl_live()) { g_afk.idle = 0; g_afk.warn = 0; g_afk.vis = 0; g_afk.counting = 0; return; }     // (rpl_live: a replay viewer is a spectator, never idle)
     int input = 0;      // bit 1 keyboard / mouse, 2 pad, 4 dev bot (for the log)
     LASTINPUTINFO li = {sizeof li, 0};
     if (GetLastInputInfo(&li)) {

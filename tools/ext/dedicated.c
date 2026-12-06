@@ -114,6 +114,7 @@ static void ded_latch(void) {
     uint32_t sid = *(const volatile uint32_t *)VMA(DED_MI_SID);
     uint8_t ys = *(const volatile uint8_t *)VMA(DED_MI_SLOT);
     int r = ded_region_of(ip, port);
+    if (r < 0 && rpl_local_hub_is(ip, port)) r = 0;     // WATCH REPLAY: the local replay hub plays the match server
     if (r < 0) { xlog("dedicated: player-hosted session (relay %.15s:%u, %d region(s) known)", ip, port, (int)g_ded_nreg); return; }
     g_ded = 1;
     if (role == 1) {
