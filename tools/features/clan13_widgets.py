@@ -139,12 +139,21 @@ SV_ROWS, SV_COLS = 3, 7
 SV_L1, SV_R0 = 2420, 2580
 SV_RY0, SV_RDY, SV_TW, SV_TH, SV_TDX, SV_TOP = 564, 428, 280, 248, 308, 44
 SV_SB_X, SV_SB_Y0, SV_SB_Y1 = 2448, 540, 1860
-# RAIDS: 2 visible week rows x 3 tiles
-RD_ROWS, RD_COLS = 2, 3
-RD_L1, RD_R0 = 2020, 2180
-RD_RY0, RD_RDY, RD_TW, RD_TH, RD_TDX, RD_TOP = 564, 540, 600, 432, 632, 48
-RD_SB_X = 2048
-RD_BAR_X0, RD_BAR_X1, RD_BAR_Y0, RD_BAR_DY = 2620, 3420, 800, 124
+# RAIDS: one raid per row (the map picture across it), 6 rows visible; the focused raid on the right: the hero
+# (map, result chip, name, mode | length, WATCH REPLAY when this PC holds the replay), supplies and loot. One grid for both columns: header line RD_HEAD,
+# content RD_TOP .. RD_BOT, every section line RD_GAP above its content, insets RD_IN.
+RD_L1, RD_R0 = 1880, 2040
+RD_HEAD, RD_GAP, RD_TOP, RD_BOT, RD_IN = 452, 48, 500, 1840, 48
+RD_NROW, RD_RG, RD_RH = 6, 16, 210                       # (RD_BOT - RD_TOP - 5 * RD_RG) / 6 = 210
+RD_SB_X = 1960                                           # the scroll bar in the middle of the gutter
+RD_HERO_H, RD_BTN_W, RD_BTN_H = 560, 520, 112
+RD_SUP_Y = RD_TOP + RD_HERO_H + 64                       # SUPPLIES BROUGHT HOME section line (1124)
+RD_LT_H, RD_LT_G = 138, 16
+RD_LT_Y = RD_BOT - 2 * RD_LT_H - RD_LT_G                 # first loot row (1548): the loot ends on RD_BOT
+RD_ROW_BW = 420                                          # a row's supplies bar width
+RD_ART = "streaming/t2r/icons/c13-%s-%s.png"               # make_icons.clan13_raid_art: rds = a row, rdh = the hero
+RD_MAPS = {"forest": "forest", "gas station": "gas-station", "school": "school", "shipyard": "shipyard", "resort": "resort",
+           "seraphite camp": "seraphite-camp", "houses": "houses"}      # (demo only: clan13.c cl13_map_img reads MF_MAPS / the pack maps)
 # JOURNAL: 3 visible week rows x 7 day tiles
 JR_ROWS, JR_COLS = 3, 7
 JR_L1, JR_R0 = 2260, 2400
@@ -253,44 +262,65 @@ def build_page(main):
     _sec(b, sd, "svDl", SV_R0, nr.R1, 1560, "LATELY")
     b.text("svDtLately", sd, b.tl(SV_R0, 1604, nr.R1 - SV_R0, 240), "", nr.pt(24), nr.WHITE, multiline=1, valign=0, tracking=1)
 
-    # ---------------------------------------------------------------- RAIDS: a row per week (newest first), 3 tiles visible per row, 2 rows visible
+    # ---------------------------------------------------------------- RAIDS: one raid per row, newest first, RD_NROW visible; the focused raid on the right
     rd = b.group("rds", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
-    b.text("rdTitle", rd, nr.lm(nr.L0, OV_ST_Y - 30, 400, 60), "RAIDS", nr.pt(26), nr.WHITE, tracking=3)
-    b.text("rdHint", rd, nr.lm(nr.L0 + 240, OV_ST_Y - 26, RD_L1 - nr.L0 - 240, 52), "", nr.pt(18), nr.GREY, tracking=3)
-    for r in range(RD_ROWS):
-        rg = b.group(f"rdR{r}", rd, b.tl(0, RD_RY0 + r * RD_RDY, 3840, RD_RDY))["guid"]
-        _sec(b, rg, f"rdS{r}", nr.L0, RD_L1, 0, "WEEK 2", "2")
-        for c in range(RD_COLS):
-            g = nr.plain_tile(b, rg, f"rd{r}_{c}", nr.L0 + c * RD_TDX, RD_TOP, RD_TW, RD_TH)
-            b.text(f"rd{r}_{c}Dy", g, nr.lm(32, 56 - 26, 400, 52), "", nr.pt(18), nr.GREY, tracking=3)
-            nr.dot(b, g, f"rd{r}_{c}D", RD_TW - 40, 56, visible=0)
-            b.text(f"rd{r}_{c}M", g, nr.lm(32, 136 - 36, RD_TW - 64, 72), "", nr.pt(26), nr.GREY, tracking=2)
-            b.text(f"rd{r}_{c}W", g, nr.lm(32, 236 - 24, RD_TW - 64, 48), "", nr.pt(17), nr.GREY, tracking=3)
-            b.text(f"rd{r}_{c}SL", g, nr.lm(32, 320 - 22, 300, 44), "SUPPLIES", nr.pt(15), nr.GREY, tracking=3)
-            b.text(f"rd{r}_{c}N", g, nr.lm(RD_TW - 332, 320 - 38, 300, 76, right=1), "", nr.pt(34), nr.GREY, align=2, tracking=2)
-            nr.bar(b, g, f"rd{r}_{c}B", 32, RD_TW - 32, 390, h=6)
+    b.text("rdTitle", rd, nr.lm(nr.L0, RD_HEAD - 30, 600, 60), "RAIDS", nr.pt(26), nr.WHITE, tracking=3)
+    b.text("rdHint", rd, nr.lm(RD_L1 - 1400, RD_HEAD - 22, 1400, 44, right=1), "", nr.pt(15), nr.GREY, align=2, tracking=3)    # replays on this PC / the empty list's line
+    rw, c = RD_L1 - nr.L0, RD_RH / 2                       # every block of a row is centred on the row's middle c
+    xr = rw - RD_IN
+    for v in range(RD_NROW):
+        g = nr.plain_tile(b, rd, f"rdL{v}", nr.L0, RD_TOP + v * (RD_RH + RD_RG), rw, RD_RH)
+        b.image(f"rdL{v}Map", g, b.fill(), RD_ART % ("rds", "shipyard"), nr.WHITE, 190)      # the map with its shade baked in (make_icons.clan13_raid_art); hidden for a map without one
+        b.text(f"rdL{v}Wk", g, nr.lm(RD_IN, c - 56 - 22, 900, 44), "", nr.pt(16), nr.GREY, tracking=3)
+        b.text(f"rdL{v}M", g, nr.lm(RD_IN, c - 36, 1000, 72), "", nr.pt(26), nr.WHITE, tracking=2)
+        b.text(f"rdL{v}Res", g, nr.lm(RD_IN, c + 56 - 22, 1000, 44), "", nr.pt(16), nr.GREY, tracking=3)      # WON / LOST / LEFT EARLY in colour (+ the mode when the replay says it)
+        b.text(f"rdL{v}SL", g, nr.lm(xr - RD_ROW_BW, c - 22 - 22, 300, 44), "SUPPLIES", nr.pt(16), nr.GREY, tracking=3)
+        b.text(f"rdL{v}N", g, nr.lm(xr - 400, c - 22 - 36, 400, 72, right=1), "", nr.pt(26), nr.WHITE, align=2, tracking=2)
+        nr.bar(b, g, f"rdL{v}B", xr - RD_ROW_BW, xr, c + 28, h=6)
+        b.rect(f"rdL{v}K", g, b.tl(xr - RD_ROW_BW / 1.6 - 1, c + 18, 3, 26), nr.WHITE, 255)      # the need tick (clan13.c moves it)
+        b.image(f"rdL{v}Rp", g, b.tl(xr - RD_ROW_BW - RD_IN - 56, c - 21, 56, 42), "streaming/t2r/icons/c13-film.png", nr.WHITE, 230, visible=0)    # this PC holds the replay
+        nr.dot(b, g, f"rdL{v}D", rw - 28, 28, visible=0)                                    # NEW
     nr.focus_frame(b, rd, "rdFo")
-    nr.scroll_v(b, rd, "rdSb", RD_SB_X, 540, 1600, 0.0, 0.5)
+    nr.scroll_v(b, rd, "rdSb", RD_SB_X, RD_TOP, RD_BOT, 0.0, 0.5)
     dd = b.group("rdDt", rd, b.tl(0, 0, 3840, 2160))["guid"]
-    _sec(b, dd, "rdDs", RD_R0, nr.R1, OV_ST_Y, "")
-    b.text("rdDtBig", dd, nr.lm(RD_R0, 616 - 76, 400, 152), "", nr.pt(76), nr.WHITE, tracking=1)
-    b.text("rdDtOf", dd, nr.lm(RD_R0 + 112, 632 - 30, 1000, 60), "", nr.pt(26), nr.GREY, tracking=3)
-    nr.chip(b, dd, "rdVd", nr.R1 - 300, 620, "SHORT BY 3", style="grey", pts=nr.pt(24))
+    _sec(b, dd, "rdDs", RD_R0, nr.R1, RD_HEAD, "THE RAID", "WEEK 1  |  DAY 1")
+    hw, bc = nr.R1 - RD_R0, RD_HERO_H - RD_IN - RD_BTN_H / 2      # bc: the middle of the button = the middle of the name + mode block
+    h = b.group("rdH", dd, b.tl(RD_R0, RD_TOP, hw, RD_HERO_H))["guid"]
+    b.rect("rdHBg", h, b.fill(), nr.TILE, 255)
+    b.image("rdHMap", h, b.fill(), RD_ART % ("rdh", "shipyard"), nr.WHITE, 255)          # a dark top and foot baked in
+    ch = nr.pt(18) * 1.05 + 14                              # the result chip: a band texture (green c13-band1 / red c13-band3, the ext swaps it: gui2 colours are fixed per widget)
+    b.image("rdHRsBg", h, nr.lpiv(hw - RD_IN - 200, RD_IN, nr.CHIP_W0, ch), BAND_IMG % 1, nr.WHITE, 255)
+    b.text("rdHRsTx", h, nr.lm(hw - RD_IN - 200 + 16, RD_IN, 1100, ch), "WON", nr.pt(18), nr.INK, tracking=1)
+    b.text("rdHM", h, nr.lm(RD_IN - 4, bc - 34 - 60, 1100, 120), "", nr.pt(60), nr.WHITE, tracking=4)
+    b.text("rdHMd", h, nr.lm(RD_IN, bc + 52 - 26, 1100, 52), "", nr.pt(22), nr.GREY, tracking=3)
+    bt = b.group("rdHB", h, b.tl(hw - RD_IN - RD_BTN_W, bc - RD_BTN_H / 2, RD_BTN_W, RD_BTN_H))["guid"]      # WATCH REPLAY: hover / focus = white box, dark label
+    b.rect("rdHBBg", bt, b.fill(), 0xFF141414, 220)
+    b.rect("rdHBLit", bt, b.fill(), 0xFFEBEBEB, 255, visible=0)                         # lit (hover / focus): the white box over the dark one
+    b.image("rdHBIc", bt, b.tl(0, (RD_BTN_H - 52) / 2, 52, 52), "streaming/t2r/icons/c13-play.png", nr.WHITE, 255)    # c13-play-ink when lit
+    b.text("rdHBTx", bt, nr.lm(80, RD_BTN_H / 2 - 30, 420, 60), "WATCH REPLAY", nr.pt(26), nr.WHITE, tracking=3)
+    b.text("rdHBMt", h, nr.lm(hw - RD_IN - 1300, bc - RD_BTN_H / 2 - 34 - 22, 1300, 44, right=1), "", nr.pt(15), nr.WHITE, align=2, tracking=3)
+    b.text("rdHNo", h, nr.lm(hw - RD_IN - 1000, bc + 52 - 26, 1000, 52, right=1), "NO REPLAY ON THIS PC", nr.pt(22), nr.GREY, align=2, tracking=3, visible=0)
+    _sec(b, dd, "rdSp", RD_R0, nr.R1, RD_SUP_Y, "SUPPLIES BROUGHT HOME")
+    sy = RD_SUP_Y + RD_GAP + 40                             # the big number's middle
+    b.text("rdDtBig", dd, nr.lm(RD_R0 - 4, sy - 60, 400, 120), "", nr.pt(60), nr.WHITE, tracking=1)
+    b.text("rdDtOf", dd, nr.lm(RD_R0 + 112, sy + 8 - 26, 1000, 52), "", nr.pt(22), nr.GREY, tracking=3)
+    nr.chip(b, dd, "rdVd", nr.R1 - 300, sy, "SHORT BY 3", style="grey", pts=nr.pt(20))
+    colw = (hw - 96) / 2
     for k in range(NBAR):
-        y = RD_BAR_Y0 + RD_BAR_DY * k
-        b.image(f"rdBIc{k}", dd, b.tl(RD_R0, y - 40, 72, 80), "streaming/t2r/icons/c13-food.png", nr.WHITE, 220, scaleMode="StretchAspect")
-        b.text(f"rdBLb{k}", dd, nr.lm(RD_R0 + 108, y - 26, 400, 52), "", nr.pt(19), nr.GREY, tracking=3)
-        nr.bar(b, dd, f"rdB{k}", RD_BAR_X0, RD_BAR_X1, y - 3, h=6)
-        b.rect(f"rdBNeed{k}", dd, b.tl(RD_BAR_X1 - 2, y - 18, 3, 40), nr.WHITE, 255)
-        b.text(f"rdBDelta{k}", dd, nr.lm(3440, y - 22, 120, 44, right=1), "", nr.pt(16), nr.GREY, align=2, tracking=1)
-        b.text(f"rdBNum{k}", dd, nr.lm(nr.R1 - 300, y - 30, 300, 60, right=1), "", nr.pt(26), nr.WHITE, align=2, tracking=2)
-    _sec(b, dd, "rdLs", RD_R0, nr.R1, 1360, "BROUGHT HOME")
+        cx, cy = RD_R0 + (k % 2) * (colw + 96), sy + 108 + (k // 2) * 90
+        b.image(f"rdBIc{k}", dd, b.tl(cx, cy - 28, 48, 56), "streaming/t2r/icons/c13-food.png", nr.WHITE, 220, scaleMode="StretchAspect")
+        b.text(f"rdBLb{k}", dd, nr.lm(cx + 72, cy - 12 - 22, 400, 44), "", nr.pt(15), nr.GREY, tracking=3)
+        b.text(f"rdBNum{k}", dd, nr.lm(cx + colw - 300, cy - 12 - 27, 300, 54, right=1), "", nr.pt(18), nr.WHITE, align=2, tracking=2)
+        nr.bar(b, dd, f"rdB{k}", cx + 72, cx + colw, cy + 20, h=6)
+        b.rect(f"rdBNeed{k}", dd, b.tl(cx + colw - 2, cy + 10, 3, 26), nr.WHITE, 255)
+    _sec(b, dd, "rdLs", RD_R0, nr.R1, RD_LT_Y - RD_GAP, "BROUGHT HOME")
+    lw = (hw - 24) / 2
     for k in range(NLOOT):
-        g = nr.plain_tile(b, dd, f"ltRow{k}", RD_R0 + (k % 2) * 768, 1412 + (k // 2) * 204, 744, 188)
-        b.image(f"ltIc{k}", g, b.tl(28, 32, 96, 124), "streaming/t2r/icons/c13-keepsake.png", nr.WHITE, 220, scaleMode="StretchAspect")
-        b.text(f"ltQty{k}", g, nr.lm(160, 64 - 30, 400, 60), "", nr.pt(26), nr.WHITE, tracking=1)
-        b.text(f"ltNm{k}", g, nr.lm(160, 128 - 24, 560, 48), "", nr.pt(19), nr.GREY, tracking=1)
-        nr.dot(b, g, f"ltNew{k}", 704, 40, visible=0)
+        g = nr.plain_tile(b, dd, f"ltRow{k}", RD_R0 + (k % 2) * (lw + 24), RD_LT_Y + (k // 2) * (RD_LT_H + RD_LT_G), lw, RD_LT_H)
+        b.image(f"ltIc{k}", g, b.tl(RD_IN - 8, (RD_LT_H - 80) / 2, 64, 80), "streaming/t2r/icons/c13-keepsake.png", nr.WHITE, 220, scaleMode="StretchAspect")
+        b.text(f"ltQty{k}", g, nr.lm(RD_IN + 88, RD_LT_H / 2 - 22 - 30, 400, 60), "", nr.pt(22), nr.WHITE, tracking=1)
+        b.text(f"ltNm{k}", g, nr.lm(RD_IN + 88, RD_LT_H / 2 + 24 - 22, lw - 150, 44), "", nr.pt(15), nr.GREY, tracking=1)
+        nr.dot(b, g, f"ltNew{k}", lw - 28, 28, visible=0)
 
     # ---------------------------------------------------------------- JOURNAL: a row per week (newest first), its day tiles; 3 rows visible
     jr = b.group("jrn", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
@@ -663,8 +693,9 @@ def _rows_by_role(P):
     return [(r, groups[r]) for r in order]
 
 
-def demo(page, tab, secs, ms=None, jfoc=None):
-    """The page filled from the op 0xB7 texts (secs = {1..6: text}) the way clan13.c fills it; tab 0 overview .. 4 missions; the resting state (no tweens)."""
+def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
+    """The page filled from the op 0xB7 texts (secs = {1..6: text}) the way clan13.c fills it; tab 0 overview .. 4 missions; the resting state (no tweens).
+    RAIDS: rpl = {clan day: (mode, length "14:32", players, MB)} = the replays this PC holds (replay_local.h), rdfoc = the focused raid, rdbtn = WATCH REPLAY focused."""
     w = copy.deepcopy(page)
     by = {i["name"]: i for i in w["items"]}
     nr.demo_chips(by)
@@ -783,57 +814,87 @@ def demo(page, tab, secs, ms=None, jfoc=None):
             _sect(by, "svDl", SV_R0, nr.R1, "LATELY" if p[10] else "")
             box("svDtLately", p[10], 4)
     elif tab == 2:
-        txt("rdHint", "SELECT A RAID TO SEE WHAT IT BROUGHT HOME" if M else "NO RAIDS YET - PLAY A MATCH TO SEND A PARTY OUT")
-        weeks = []
-        for i, m in enumerate(M):
-            wk = (int(m[1]) - 1) // 7 + 1
-            if not weeks or weeks[-1][0] != wk:
-                weeks.append((wk, []))
-            weeks[-1][1].append(i)
-        for r in range(RD_ROWS):
-            vis(f"rdR{r}", r < len(weeks))
-            if r >= len(weeks):
+        rpl = rpl or {}
+        nrp = sum(1 for m in M if int(m[1]) in rpl)
+        txt("rdHint", ("%d REPLAYS ON THIS PC  |  THE LAST 20 ARE KEPT" % nrp if nrp else "NO REPLAYS ON THIS PC YET") if M else "NO RAIDS YET - PLAY A MATCH TO SEND A PARTY OUT")
+        rw, c, xr = RD_L1 - nr.L0, RD_RH / 2, RD_L1 - nr.L0 - RD_IN
+        f = min(rdfoc, len(M) - 1) if M else -1
+        for v in range(RD_NROW):
+            n = f"rdL{v}"
+            vis(n, v < len(M))
+            if v >= len(M):
                 continue
-            wk, ids = weeks[r]
-            _sect(by, f"rdS{r}", nr.L0, RD_L1, f"WEEK {wk}", str(len(ids)))
-            for c in range(RD_COLS):
-                vis(f"rd{r}_{c}", c < len(ids))
-                if c >= len(ids):
-                    continue
-                m = M[ids[c]]
-                f = r == 0 and c == 0
-                _tile(by, f"rd{r}_{c}", f)
-                txt(f"rd{r}_{c}Dy", f"DAY {(int(m[1]) - 1) % 7 + 1}"); vis(f"rd{r}_{c}D", f)
-                fit(f"rd{r}_{c}M", m[2].upper() if f else _grey(m[2].upper()))
-                txt(f"rd{r}_{c}W", "MATCH WON" if m[3] == "1" else "MATCH LOST" if m[3] == "0" else "")
-                txt(f"rd{r}_{c}N", f"{m[4]} | {m[5]}" if f else _grey(f"{m[4]} | {m[5]}"))
-                nr.demo_bar(by, f"rd{r}_{c}B", 32, RD_TW - 32, min(1.0, int(m[4]) / max(1, int(m[5]))))
+            m = M[v]
+            day, got, need = int(m[1]), int(m[4]), int(m[5])
+            lit = v == f
+            _tile(by, n, lit)
+            slug = RD_MAPS.get(m[2].lower())
+            vis(n + "Map", bool(slug))
+            if slug:
+                img(n + "Map", RD_ART % ("rds", slug)); by[n + "Map"]["color.a"] = 255 if lit else 190
+            txt(n + "Wk", "WEEK %d  |  DAY %d" % ((day - 1) // 7 + 1, (day - 1) % 7 + 1))
+            txt(n + "M", m[2].upper())
+            res = {"1": '<font color="#7CB494">WON</font>', "0": '<font color="#FD6D51">LOST</font>'}.get(m[3], "LEFT EARLY")
+            txt(n + "Res", res + ("   |   " + rpl[day][0] if day in rpl else ""))
+            txt(n + "N", "%d | %d" % (got, need))
+            mx = max(need * 1.6, got, 1)
+            nr.demo_bar(by, n + "B", xr - RD_ROW_BW, xr, got / mx)
+            by[n + "K"]["pivotAs.x"] = xr - RD_ROW_BW + RD_ROW_BW * need / mx - 1; vis(n + "K", need > 0)
+            vis(n + "Rp", day in rpl); vis(n + "D", m[6] == "1")
+        vis("rdSbT", len(M) > RD_NROW); vis("rdSbH", len(M) > RD_NROW)
         vis("rdDt", bool(M))
-        vis("rdSbT", len(weeks) > RD_ROWS); vis("rdSbH", len(weeks) > RD_ROWS)
         if M:
-            nr.demo_frame(by, "rdFo", nr.L0, RD_RY0 + RD_TOP, RD_TW, RD_TH)
-            m = M[0]
-            got = [int(x) for x in m[7].split()]; need = [int(x) for x in m[8].split()]
-            _sect(by, "rdDs", RD_R0, nr.R1, f"{m[2].upper()}  |  SUPPLIES BROUGHT HOME")
-            txt("rdDtBig", m[4]); by["rdDtOf"]["pivotAs.x"] = RD_R0 + _est(m[4], by["rdDtBig"]["pointSize"]) * 1.06 + 28
-            txt("rdDtOf", f"| {m[5]} NEEDED")
-            ok = int(m[4]) >= int(m[5])
-            _chip(by, "rdVd", f"ENOUGH, +{int(m[4]) - int(m[5])} OVER" if ok and int(m[4]) > int(m[5]) else "ENOUGH" if ok else f"SHORT BY {int(m[5]) - int(m[4])}", right=nr.R1)
+            nr.demo_frame(by, "rdFo", nr.L0, RD_TOP + f * (RD_RH + RD_RG), rw, RD_RH)
+            m = M[f]
+            day, got, need = int(m[1]), int(m[4]), int(m[5])
+            hw, bc = nr.R1 - RD_R0, RD_HERO_H - RD_IN - RD_BTN_H / 2
+            _sect(by, "rdDs", RD_R0, nr.R1, "THE RAID", "WEEK %d  |  DAY %d" % ((day - 1) // 7 + 1, (day - 1) % 7 + 1))
+            slug = RD_MAPS.get(m[2].lower())
+            vis("rdHMap", bool(slug))
+            if slug:
+                img("rdHMap", RD_ART % ("rdh", slug))
+            won = {"1": 1, "0": 0}.get(m[3])
+            for k in ("rdHRsBg", "rdHRsTx"):
+                vis(k, won is not None)
+            if won is not None:
+                _chip(by, "rdHRs", "WON" if won else "LOST", right=hw - RD_IN)
+                img("rdHRsBg", BAND_IMG % (1 if won else 3))
+            txt("rdHM", m[2].upper())
+            r_ = rpl.get(day)
+            txt("rdHMd", "%s   |   %s" % (r_[0], r_[1]) if r_ else "")
+            vis("rdHB", bool(r_)); vis("rdHBMt", bool(r_)); vis("rdHNo", not r_)
+            if r_:
+                vis("rdHBLit", rdbtn)
+                tw = 52 + 28 + _est("WATCH REPLAY", by["rdHBTx"]["pointSize"]) * 1.06
+                x0 = (RD_BTN_W - tw) / 2
+                by["rdHBIc"]["pivotAs.x"] = x0; by["rdHBTx"]["pivotAs.x"] = x0 + 80
+                img("rdHBIc", "streaming/t2r/icons/c13-play%s.png" % ("-ink" if rdbtn else ""))
+                txt("rdHBTx", '<font color="#0A0A0A">WATCH REPLAY</font>' if rdbtn else "WATCH REPLAY")
+                txt("rdHBMt", "SAVED ON THIS PC   |   %s   |   %d PLAYERS   |   %d MB" % (r_[1], r_[2], r_[3]))
+            sy = RD_SUP_Y + RD_GAP + 40
+            txt("rdDtBig", str(got)); by["rdDtOf"]["pivotAs.x"] = RD_R0 + _est(str(got), by["rdDtBig"]["pointSize"]) * 1.06 + 24
+            txt("rdDtOf", "|   %d NEEDED" % need)
+            _chip(by, "rdVd", ("ENOUGH, +%d OVER" % (got - need) if got > need else "ENOUGH") if got >= need else "SHORT BY %d" % (need - got), right=nr.R1)
+            gv = [int(x) for x in m[7].split()]; nv = [int(x) for x in m[8].split()]
+            colw = (hw - 96) / 2
             for k, ci in enumerate((0, 1, 2, 4)):
-                mx = max(got[ci], need[ci], 1)
+                cx = RD_R0 + (k % 2) * (colw + 96)
+                mx = max(nv[ci] * 2, gv[ci], 1)
                 img(f"rdBIc{k}", "streaming/t2r/icons/c13-" + ("food", "water", "medicine", "ammo", "materials")[ci] + ".png")
-                txt(f"rdBLb{k}", ("FOOD", "WATER", "MEDICINE", "AMMO", "MATERIALS")[ci]); txt(f"rdBNum{k}", f"{got[ci]} | {need[ci]}" if need[ci] else str(got[ci]))
-                nr.demo_bar(by, f"rdB{k}", RD_BAR_X0, RD_BAR_X1, got[ci] / mx)
-                by[f"rdBNeed{k}"]["pivotAs.x"] = RD_BAR_X0 + (RD_BAR_X1 - RD_BAR_X0) * need[ci] / mx - 1
-                vis(f"rdBNeed{k}", need[ci] > 0); txt(f"rdBDelta{k}", f"+{got[ci] - need[ci]}" if need[ci] and got[ci] > need[ci] else "")
+                txt(f"rdBLb{k}", ("FOOD", "WATER", "MEDICINE", "AMMO", "MATERIALS")[ci])
+                txt(f"rdBNum{k}", "%d | %d" % (gv[ci], nv[ci]) if nv[ci] else str(gv[ci]))
+                nr.demo_bar(by, f"rdB{k}", cx + 72, cx + colw, gv[ci] / mx)
+                by[f"rdBNeed{k}"]["pivotAs.x"] = cx + 72 + (colw - 72) * nv[ci] / mx - 1; vis(f"rdBNeed{k}", nv[ci] > 0)
             T = [t for t in _lines(secs[3], "T") if t[1] == m[1]][:NLOOT]
             _sect(by, "rdLs", RD_R0, nr.R1, "BROUGHT HOME" if T else "")
             for k in range(NLOOT):
                 vis(f"ltRow{k}", k < len(T))
                 if k < len(T):
                     img(f"ltIc{k}", "streaming/t2r/icons/c13-" + T[k][4] + ".png"); txt(f"ltQty{k}", f"x{T[k][2]}"); fit(f"ltNm{k}", T[k][3])
-                    vis(f"ltNew{k}", k == 0)
+                    vis(f"ltNew{k}", T[k][5] == "1")
             prompts = [("menu:action", "PLAYER STATS", True, "menu:action")] + prompts
+            if f >= 0 and int(M[f][1]) in rpl:
+                prompts = [("menu:select", "WATCH REPLAY", True, "menu:select")] + prompts
     elif tab == 4:
         _demo_ms(by, ms, vis, txt, img, fit)
         if not (ms or "").startswith("running") and ms != "none":
@@ -1081,6 +1142,10 @@ def preview(wdir, out_dir, db=None):
     out(demo(page, 3, sw, None, 0), "clan13-journal-week1")
     for var in list(MS_RUN) + ["attack", "chosen"]:
         out(demo(page, 4, secs, var), f"clan13-missions-{var}")
+    days = [int(m[1]) for m in _lines(secs[3], "M")]
+    rpl = {d: ("SUPPLY RAID", "14:32", 8, 41) for d in days[::2]}         # demo: every other raid has its replay on this PC
+    out(demo(page, 2, secs, rpl=rpl, rdbtn=True), "clan13-raids-replay")
+    out(demo(page, 2, secs, rpl=rpl, rdfoc=1), "clan13-raids-noreplay")
     out(stats_demo(spage), "clan13x-stats")
     out(stats_demo(spage, post=True), "clan13x-post")
     n1, n2 = len(page["items"]), len(spage["items"])
