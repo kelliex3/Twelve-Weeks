@@ -51281,6 +51281,7 @@ static volatile LONG g_feed_ver;
 // ---------------------------------------------------------------- the in-game CLAN page's data (clan13.c): op 0xB6 [token][lang][section 1..3][seen id][seen day] -> reply 0xB7
 // (tools/clan_ingame.py: tab separated rows, up to ~14 KB). The worker parses a reply into g_cl13 (clan13.h) under g_clan_cs and bumps g_cl13_ver[section].
 #include "clan13.h"
+#include "replay_local.h"                    // replays kept on this PC: RAIDS rows / WATCH REPLAY / the replay loading screen (replay.c implements, stubs until then)
 static cl13_t g_cl13;                          // guarded by g_clan_cs
 static volatile LONG g_cl13_ver[8];            // per section (5 = the match stats of a raid, 6 = the journal's week pages): replies parsed (the page waits for it to move)
 static void ce_ingest(char *text);              // clanend.c: section 7 = the end screens' roll call
@@ -59413,9 +59414,111 @@ static void ls_enable(int on) {
     ((void (*)(void *, uint64_t))(exe + LS_WRAP))(exe + LS_INST, (uint64_t)on);
     g_ls_self = 0;
 }
+// ---------------------------------------------------------------- REPLAY LOADING: while a replay kept on this PC loads
+// (replay_local.h rpl_local_loading), the loading widget shows group "t2r.rpl" (tools/features/matchflow_widgets.py build_replay_loading) instead of
+// "t2r.loading": letterboxed map, the match as a face-off (WLF | result + length | SERAPHITES), the load bar drawn as the replay's timeline and the
+// viewer's keys in one centred row. full = everything (once at take), else only the progress (ls_tick, 10 times a second).
+#define RP_CX 1920.0f
+#define RP_GAP 300.0f
+#define RP_HY 970.0f
+#define RP_NP 4
+#define RP_TY 1900.0f
+#define RP_KY 2040.0f
+#define RP_KPT 24.0f
+static int g_ls_rpl;                            // the loading screen shows a replay
+static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_layout: the key row centred on RP_CX (translated labels measured here)
+    static const char *const K[8][2] = {{"K", "PAUSE"}, {"J  L", "SKIP 5 S"}, {"SHIFT", "SKIP 30 S"}, {"[  ]", "SPEED"}, {"TAB", "NEXT PLAYER"}, {"1 - 8", "FOLLOW"}, {"V", "VIEW"}, {"HOME", "RESTART"}};
+    float kw[8], lw[8], tot = 0.0f;
+    for (int i = 0; i < 8; i++) {
+        kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 84.0f) kw[i] = 84.0f;
+        lw[i] = nr_tw(loc_tr(K[i][1]), RP_KPT);
+        tot += kw[i] + 20.0f + lw[i] + (i ? 72.0f : 0.0f);
+    }
+    float x = RP_CX - tot / 2.0f;
+    for (int i = 0; i < 8; i++) {
+        char p[48]; uint64_t w; float px, py;
+        snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) { w_pivot(w, x, py); w_scale(w, kw[i] / 100.0f, 1.0f); }
+        snprintf(p, sizeof p, "t2r.rpl.rpKt%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] / 2.0f, py);
+        snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] + 20.0f, py);
+        snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); ls_text(p, loc_tr(K[i][1]));
+        x += kw[i] + 20.0f + lw[i] + 72.0f;
+    }
+}
+static void ls_rpl_fill(const rpl_info_t *r, int map, float prog, int full) {
+    char b[200], ln[16];
+    if (prog < 0.0f) prog = 0.0f;
+    if (prog > 1.0f) prog = 1.0f;
+    float x0 = 148.0f, x1 = 3840.0f - 148.0f, fx = x0 + (x1 - x0) * prog;
+    { uint64_t w = ls_w("t2r.rpl.rpFil"); w_visible(w, prog > 0.004f); if (w) { w_pivot(w, x0, RP_TY + 3.0f); w_scale(w, (fx - x0) / 1000.0f, 1.0f); } }
+    { uint64_t w = ls_w("t2r.rpl.rpHead"); if (w) w_pivot(w, fx, RP_TY + 3.0f); }
+    snprintf(b, sizeof b, "%d%%", (int)(prog * 100.0f + 0.5f));
+    db_text_wd(ls_w("t2r.rpl.rpPct"), ls_w("t2r.rpl.rpPctB"), b, DB_LOAD);
+    if (!full) return;
+    w_visible(ls_w("t2r.loading"), 0);
+    w_visible(ls_w("t2r.rpl"), 1);
+    snprintf(b, sizeof b, "streaming/menus/to1/map-pvp-%s.png", mf_map_img(map));
+    ls_image("t2r.rpl.rpBg", b);
+    ls_text("t2r.rpl.rpTag", loc_tr("REPLAY"));
+    snprintf(b, sizeof b, "%s   |   %lld MB", loc_tr("SAVED ON THIS PC"), (r->bytes + 524288) / 1048576);
+    ls_text("t2r.rpl.rpMeta", b);
+    {   char md[40]; size_t k = 0;
+        for (const char *c = r->mode; *c && k + 1 < sizeof md; c++) md[k++] = (char)toupper((unsigned char)*c);
+        md[k] = 0;
+        if (r->clan_day > 0) { char wd[64]; snprintf(wd, sizeof wd, "WEEK %d, DAY %d", (r->clan_day - 1) / 7 + 1, (r->clan_day - 1) % 7 + 1);
+            snprintf(b, sizeof b, "%s   |   %s", loc_tr(md[0] ? md : mf_mode_label()), loc_tr(wd)); }
+        else snprintf(b, sizeof b, "%s", loc_tr(md[0] ? md : mf_mode_label()));
+        ls_text("t2r.rpl.rpKick", b);
+    }
+    {   const char *nm = mf_map_name(map); size_t k = 0;
+        for (; nm[k] && k + 1 < sizeof b; k++) b[k] = (char)toupper((unsigned char)nm[k]);
+        b[k] = 0;
+        ls_text("t2r.rpl.rpMap", b);
+    }
+    snprintf(ln, sizeof ln, "%d:%02d", r->len_s / 60, r->len_s % 60);
+    ls_text("t2r.rpl.rpLen", ln);
+    ls_text("t2r.rpl.rpT1", ln);
+    ls_text("t2r.rpl.rpLenH", loc_tr("MATCH LENGTH"));
+    ls_text("t2r.rpl.rpLd", loc_tr("LOADING REPLAY"));
+    ls_text("t2r.rpl.rpTip", loc_tr("THE LAST 20 REPLAYS STAY ON THIS PC.  KEEP ON THE RAIDS PAGE SAVES ONE FOR GOOD."));
+    w_visible(ls_w("t2r.rpl.rpResB"), r->result >= 0);
+    w_visible(ls_w("t2r.rpl.rpResT"), r->result >= 0);
+    ls_image("t2r.rpl.rpResB", r->result == 1 ? "streaming/t2r/icons/c13-band1.png" : "streaming/t2r/icons/c13-band3.png");
+    ls_text("t2r.rpl.rpResT", loc_tr(r->result == 1 ? "WON" : "LOST"));
+    int you = 0;
+    for (int k = 0; k < 2; k++) {
+        int n = 0;
+        for (int i = 0; i < r->np && i < RPL_MAXP; i++) {
+            const rpl_player_t *pl = &r->p[i];
+            if (pl->team != k || n >= RP_NP) continue;
+            char p[40];
+            snprintf(p, sizeof p, "t2r.rpl.rpNm%d%d", k, n);
+            w_visible(ls_w(p), 1);
+            if (pl->is_me) snprintf(b, sizeof b, "%s", pl->name); else snprintf(b, sizeof b, "<font color=\"#8C8C8C\">%s</font>", pl->name);
+            ls_text(p, b);
+            if (pl->is_me && !you) {                // YOU on the outer side of the name
+                float y = RP_HY + 124.0f + 92.0f * (float)n, nw = nr_tw(pl->name, 39.0f);
+                float tx = k == 0 ? RP_CX - RP_GAP - nw - 28.0f - 92.0f : RP_CX + RP_GAP + nw + 28.0f;
+                uint64_t w = ls_w("t2r.rpl.rpYouB"); if (w) { w_pivot(w, tx, y - 24.0f); w_visible(w, 1); }
+                w = ls_w("t2r.rpl.rpYouT"); if (w) { w_pivot(w, tx + 46.0f, y); w_visible(w, 1); }
+                ls_text("t2r.rpl.rpYouT", loc_tr("YOU"));
+                you = 1;
+            }
+            n++;
+        }
+        for (; n < RP_NP; n++) { char p[40]; snprintf(p, sizeof p, "t2r.rpl.rpNm%d%d", k, n); w_visible(ls_w(p), 0); }
+    }
+    if (!you) { w_visible(ls_w("t2r.rpl.rpYouB"), 0); w_visible(ls_w("t2r.rpl.rpYouT"), 0); }
+    ls_rpl_keys();
+}
 static const char *cl13_ms_icon(int id);        // (clan13.c, included further down: the running mission's icon)
 static void mf_loading_fill(int map, int tip) {
     char b[96];
+    {   float pr; const rpl_info_t *ri = rpl_local_loading(&pr);          // a replay kept on this PC: its own layout (ls_rpl_fill), nothing below
+        g_ls_rpl = ri != NULL;
+        if (ri) { ls_rpl_fill(ri, map, pr, 1); return; }
+        w_visible(ls_w("t2r.rpl"), 0);
+        w_visible(ls_w("t2r.loading"), 1);
+    }
     snprintf(b, sizeof b, "streaming/menus/to1/map-pvp-%s.png", mf_map_img(map));
     ls_image("t2r.mapBg", b);
     {   // the tip's own screenshot in the framed box (as 2013; tools/models/figures/tips_ship.py). The box below it keeps the
@@ -59561,6 +59664,11 @@ static void ls_tick(void) {                    // every frame (also while the le
             }
         }
         mix_under_black();
+        if (g_ls_rpl) {                         // a replay loads: the timeline bar follows its progress, no dots, no tips
+            static uint64_t rp_at;
+            if (now - rp_at >= 100) { rp_at = now; float pr; const rpl_info_t *ri = rpl_local_loading(&pr); if (ri) ls_rpl_fill(ri, o ? o[0x18] : 0, pr, 0); }
+            return;
+        }
         static uint64_t dots_at;
         char ld[24];
         if (now - dots_at >= 400) {

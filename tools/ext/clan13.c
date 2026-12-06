@@ -94,6 +94,7 @@ static struct {
     int pre_ick, pre_off, g2_peak, g2_peak_tab, xf_cut; uint64_t pre_wave_f, det_last; LONG ev0;      // Gui2 image budget (cl13_g2_tick): icons preloaded so far, the strip retired,
                                                                     // the visit's table peak, crossfades cut short, the last preload wave, the end of the last detail cross-fade, evictions at entry
     int fr[C13_NTAB], fc[C13_NTAB], roff[C13_NTAB], want[C13_NTAB], coff[C13_NTAB][C13_GR], hv_r, hv_c, hv_pb, hv_tb;   // 2D views: focus row / column, row window, wanted column, column window per row; under the cursor: tile (row in the window, column), prompt, tab
+    int hv_btn, rd_bf;                                                       // RAIDS: the cursor is on WATCH REPLAY / the pad focus is on it (right from the list)
     int ms_rows[10], ms_n, ms_chosen, ms_tries, ms_init; uint64_t ms_chosen_at;                 // the MISSIONS tab: the pick (the same 0xEF choice feature_missions always sent)
 } C13;
 static cl13_t g_cl13_view;                                          // (the snapshot's storage: 45 KB, not on the stack)
@@ -377,7 +378,7 @@ static void cl13_header(const cl13_t *V) {
 // Grid of a tab: row r has ncol[r] items, item[r][c] = the index into the tab's data (roster member, raid, day entry, mission row, status update).
 typedef struct { int nrow, ncol[C13_GR], item[C13_GR][C13_NP]; int key[C13_GR]; } c13grid_t;
 static c13grid_t g_c13g;                                              // (rebuilt for the shown tab by cl13_grid)
-static const int C13_VROWS[C13_NTAB] = {1, 3, 2, 3, 8}, C13_VCOLS[C13_NTAB] = {4, 7, 3, 7, 1};
+static const int C13_VROWS[C13_NTAB] = {1, 3, 6, 3, 8}, C13_VCOLS[C13_NTAB] = {4, 7, 1, 7, 1};      // (RAIDS: one raid per row, 6 visible)
 static void cl13_jw_follow(const char *why);
 static void cl13_ms_upper(char *d, size_t n, const char *src);
 static void cl13_grid(int tab, c13grid_t *G) {
@@ -392,13 +393,8 @@ static void cl13_grid(int tab, c13grid_t *G) {
             if (r == G->nrow) { if (G->nrow >= C13_GR) r = C13_GR - 1; else G->nrow++; }
             if (G->ncol[r] < C13_NP) G->item[r][G->ncol[r]++] = i;
         }
-    } else if (tab == T_RD) {                                          // a row per week of the raids (the list is newest first)
-        for (int i = 0; i < V->nm; i++) {
-            int wk = V->m[i].day > 0 ? (V->m[i].day - 1) / 7 + 1 : 1;
-            if (!G->nrow || G->key[G->nrow - 1] != wk) { if (G->nrow >= C13_GR) break; G->key[G->nrow++] = wk; }
-            int r = G->nrow - 1;
-            G->item[r][G->ncol[r]++] = i;
-        }
+    } else if (tab == T_RD) {                                          // a row per raid (the list is newest first)
+        for (int i = 0; i < V->nm && G->nrow < C13_GR; i++) { int r = G->nrow++; G->key[r] = V->m[i].day; G->ncol[r] = 1; G->item[r][0] = i; }
     } else if (tab == T_JR) {                                          // a row per week, newest first
         int top = V->jtop > 0 ? V->jtop : 1;
         for (int wk = top; wk >= 1 && G->nrow < C13_GR; wk--) {
@@ -620,89 +616,169 @@ static void cl13_fill_sv(const cl13_t *V) {
     if (!C13.det_hold) cl13_fill_sv_detail(V, f);
 }
 static const char *const C13_CAT_ICON[5] = {"food", "water", "medicine", "ammo", "materials"};
+// RAIDS (tools/features/clan13_widgets.py RD_*): one raid per row with its map picture, the focused raid on the right
+// (hero: map, result chip, name, mode | length, WATCH REPLAY when this PC holds the replay - replay_local.h), supplies, loot.
+#define RD_L0 148.0f
+#define RD_RW 1732.0f
+#define RD_TOP 500.0f
+#define RD_BOT 1840.0f
+#define RD_PITCH 226.0f
+#define RD_RH 210.0f
+#define RD_IN 48.0f
+#define RD_R0 2040.0f
+#define RD_HW 1660.0f
+#define RD_HERO_H 560.0f
+#define RD_BTN_W 520.0f
+#define RD_BTN_H 112.0f
+#define RD_ROW_BW 420.0f
+static rpl_info_t g_c13_rp[C13_NM];                                    // the replay of each raid on this PC (replay_local.h), refreshed with the list
+static int g_c13_rph[C13_NM];
+static void cl13_rd_scan(const cl13_t *V) {
+    for (int i = 0; i < C13_NM; i++) g_c13_rph[i] = i < V->nm && rpl_local_find(V->m[i].day, V->m[i].map, &g_c13_rp[i]);
+}
+static int cl13_rd_has(void) { int f = C13.foc[T_RD]; return C13.V && C13.tab == T_RD && f >= 0 && f < C13.V->nm && f < C13_NM && g_c13_rph[f]; }
+static void cl13_rd_btn_box(float *x, float *y) { *x = RD_R0 + RD_HW - RD_IN - RD_BTN_W; *y = RD_TOP + RD_HERO_H - RD_IN - RD_BTN_H; }
+static void cl13_close(const char *why);
+static void cl13_rd_watch(const char *why) {                          // WATCH REPLAY: the local replay starts (replay.c), the page closes for it
+    int f = C13.foc[T_RD];
+    if (!cl13_rd_has()) { ui_sfx("sfx-menu-error"); return; }
+    xlog("clan13: watch replay of the raid of day %d (%s, %s)", C13.V->m[f].day, g_c13_rp[f].mlid, why);
+    if (rpl_local_watch(&g_c13_rp[f])) cl13_close("watch replay");
+    else ui_deny("This replay could not be started.");
+}
+// the map's picture for a raid row ("rds") or the hero ("rdh"): make_icons.clan13_raid_art cuts the built-in maps that have one; 0 = none (a pack map)
+static int cl13_rd_art(char *o, size_t n, const char *kind, const char *map) {
+    static const char *const ART[] = {"forest", "gas-station", "school", "shipyard", "resort", "seraphite-camp", "houses"};
+    for (int i = 0; i < MF_NMAPS; i++) if (!_stricmp(MF_MAPS[i].name, map)) {
+        for (size_t k = 0; k < sizeof ART / sizeof ART[0]; k++) if (!strcmp(MF_MAPS[i].img, ART[k])) { snprintf(o, n, "streaming/t2r/icons/c13-%s-%s.png", kind, ART[k]); return 1; }
+        return 0;
+    }
+    return 0;
+}
+static void cl13_rd_len(char *o, size_t n, int s) { snprintf(o, n, "%d:%02d", s / 60, s % 60); }
+static const char *cl13_rd_res(int win) { return win == 1 ? "<font color=\"#7CB494\">WON</font>" : win == 0 ? "<font color=\"#FD6D51\">LOST</font>" : "LEFT EARLY"; }
 static void cl13_fill_rd_detail(const cl13_t *V, int f) {
     if (f < 0 || f >= V->nm) return;
     const cl13_m_t *m = &V->m[f];
-    char b[200], p[200], t[96];
+    const rpl_info_t *rp = f < C13_NM && g_c13_rph[f] ? &g_c13_rp[f] : NULL;
+    char b[240], p[200], t[96], ln[16];
+    snprintf(b, sizeof b, "WEEK %d  |  DAY %d", m->day > 0 ? (m->day - 1) / 7 + 1 : 1, cl13_dow(m->day));
+    nr_section("anim-group.rds.rdDt.rdDs", RD_R0, 3700.0f, 452.0f, loc_tr("THE RAID"), b, 36.0f);
+    // hero
+    const char *H = "anim-group.rds.rdDt.rdH";
+    snprintf(p, sizeof p, "%s.rdHMap", H);
+    if (cl13_rd_art(b, sizeof b, "rdh", m->map)) { ui_image(p, b); ui_visible(p, 1); } else ui_visible(p, 0);
+    snprintf(p, sizeof p, "%s.rdHRsBg", H); ui_visible(p, m->win >= 0); ui_image(p, m->win == 1 ? "streaming/t2r/icons/c13-band1.png" : "streaming/t2r/icons/c13-band3.png");
+    snprintf(p, sizeof p, "%s.rdHRsTx", H); ui_visible(p, m->win >= 0);
+    if (m->win >= 0) { snprintf(p, sizeof p, "%s.rdHRs", H); cl13_chip(p, loc_tr(m->win ? "WON" : "LOST"), 0.0f, RD_HW - RD_IN, 27.0f); }
     cl13_upper(t, sizeof t, m->map);
-    snprintf(b, sizeof b, "%s  |  %s", t, loc_tr("SUPPLIES BROUGHT HOME"));
-    nr_section("anim-group.rds.rdDt.rdDs", 2180.0f, 3700.0f, 452.0f, b, "", 36.0f);
+    snprintf(p, sizeof p, "%s.rdHM", H); cl13_fit(p, t, 1100.0f, 90.0f);
+    if (rp) { cl13_rd_len(ln, sizeof ln, rp->len_s); cl13_ms_upper(t, sizeof t, rp->mode); snprintf(b, sizeof b, "%s   |   %s", loc_tr(t), ln); } else b[0] = 0;
+    snprintf(p, sizeof p, "%s.rdHMd", H); ui_text(p, b);
+    snprintf(p, sizeof p, "%s.rdHB", H); ui_visible(p, rp != NULL);
+    snprintf(p, sizeof p, "%s.rdHBMt", H); ui_visible(p, rp != NULL);
+    snprintf(p, sizeof p, "%s.rdHNo", H); ui_visible(p, rp == NULL);
+    if (rp) {
+        int lit = C13.rd_bf || C13.hv_btn;
+        const char *lb = loc_tr("WATCH REPLAY");
+        float tw = 52.0f + 28.0f + nr_tw(lb, 39.0f), x0 = (RD_BTN_W - tw) / 2.0f;     // icon + gap + label centred in the button
+        snprintf(p, sizeof p, "%s.rdHB.rdHBLit", H); ui_visible(p, lit);
+        snprintf(p, sizeof p, "%s.rdHB.rdHBIc", H); ui_image(p, lit ? "streaming/t2r/icons/c13-play-ink.png" : "streaming/t2r/icons/c13-play.png"); w_pivot(ui_w(p), x0, (RD_BTN_H - 52.0f) / 2.0f);
+        snprintf(p, sizeof p, "%s.rdHB.rdHBTx", H);
+        if (lit) { snprintf(b, sizeof b, "<font color=\"#0A0A0A\">%s</font>", lb); ui_text(p, b); } else ui_text(p, lb);
+        { float px, py; uint64_t w = ui_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x0 + 80.0f, py); }
+        cl13_rd_len(ln, sizeof ln, rp->len_s);
+        snprintf(b, sizeof b, "%s   |   %s   |   %d %s   |   %lld MB", loc_tr("SAVED ON THIS PC"), ln, rp->np, loc_tr("PLAYERS"), (rp->bytes + 524288) / 1048576);
+        snprintf(p, sizeof p, "%s.rdHBMt", H); ui_text(p, b);
+    }
+    // supplies
+    nr_section("anim-group.rds.rdDt.rdSp", RD_R0, 3700.0f, 1124.0f, loc_tr("SUPPLIES BROUGHT HOME"), "", 36.0f);
+    float sy = 1124.0f + 48.0f + 40.0f;
     snprintf(b, sizeof b, "%d", m->sup);
     cl13_count("anim-group.rds.rdDt.rdDtBig", m->sup, b, 120.0f);
-    w_pivot(ui_w("anim-group.rds.rdDt.rdDtOf"), 2180.0f + nr_tw(b, 114.0f) + 28.0f, 632.0f);
-    snprintf(b, sizeof b, "| %d NEEDED", m->need); ui_text("anim-group.rds.rdDt.rdDtOf", b);
+    { float px, py; uint64_t w = ui_w("anim-group.rds.rdDt.rdDtOf"); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, RD_R0 + nr_tw(b, 90.0f) + 24.0f, py); }
+    snprintf(b, sizeof b, "|   %d %s", m->need, loc_tr("NEEDED")); ui_text("anim-group.rds.rdDt.rdDtOf", b);
     int ok = m->sup >= m->need;
     if (ok) snprintf(b, sizeof b, m->sup > m->need ? "ENOUGH, +%d OVER" : "ENOUGH", m->sup - m->need);
     else snprintf(b, sizeof b, "SHORT BY %d", m->need - m->sup);
-    cl13_chip("anim-group.rds.rdDt.rdVd", loc_tr(b), 0.0f, 3700.0f, 36.0f);
+    cl13_chip("anim-group.rds.rdDt.rdVd", loc_tr(b), 0.0f, 3700.0f, 30.0f);
     static const int CI[NBAR_C] = {0, 1, 2, 4};
+    float colw = (RD_HW - 96.0f) / 2.0f;
     for (int k = 0; k < NBAR_C; k++) {
-        int ci = CI[k], got = m->got[ci], need = m->needc[ci], mx = got > need ? got : need;
-        if (mx < 1) mx = 1;
-        float y = 800.0f + 124.0f * (float)k;
+        int ci = CI[k], got = m->got[ci], need = m->needc[ci];
+        float mx = need * 2.0f > (float)got ? need * 2.0f : (float)got, cx = RD_R0 + (float)(k % 2) * (colw + 96.0f), cy = sy + 108.0f + 90.0f * (float)(k / 2);
+        if (mx < 1.0f) mx = 1.0f;
         snprintf(p, sizeof p, "anim-group.rds.rdDt.rdBIc%d", k); cl13_icon(p, C13_CAT_ICON[ci]);
         cl13_text("anim-group.rds.rdDt.rdBLb%d", k, ci == 0 ? "FOOD" : ci == 1 ? "WATER" : ci == 2 ? "MEDICINE" : "MATERIALS");
         if (need) snprintf(b, sizeof b, "%d | %d", got, need); else snprintf(b, sizeof b, "%d", got);
         cl13_text("anim-group.rds.rdDt.rdBNum%d", k, b);
-        if (need > 0 && got > need) snprintf(b, sizeof b, "+%d", got - need); else b[0] = 0;
-        cl13_text("anim-group.rds.rdDt.rdBDelta%d", k, b);
-        snprintf(p, sizeof p, "anim-group.rds.rdDt.rdB%dF", k); nr_bar(p, 2620.0f, 3420.0f, y, (float)got / (float)mx);
+        snprintf(p, sizeof p, "anim-group.rds.rdDt.rdB%dF", k); nr_bar(p, cx + 72.0f, cx + colw, cy + 23.0f, (float)got / mx);
         snprintf(p, sizeof p, "anim-group.rds.rdDt.rdBNeed%d", k);
         ui_visible(p, need > 0);
-        if (need > 0) w_pivot(ui_w(p), 2620.0f + 800.0f * (float)need / (float)mx - 1.0f, y - 18.0f);
+        if (need > 0) w_pivot(ui_w(p), cx + 72.0f + (colw - 72.0f) * (float)need / mx - 1.0f, cy + 10.0f);
     }
-    int ln = 0;
-    for (int i = 0; i < V->nt && ln < 4; i++) if (V->t[i].day == m->day) {
+    int nl_ = 0;
+    for (int i = 0; i < V->nt && nl_ < 4; i++) if (V->t[i].day == m->day) {
         char g[96], q[200];
-        snprintf(g, sizeof g, "anim-group.rds.rdDt.ltRow%d", ln);
+        snprintf(g, sizeof g, "anim-group.rds.rdDt.ltRow%d", nl_);
         ui_visible(g, 1);
-        snprintf(q, sizeof q, "%s.ltIc%d", g, ln); cl13_icon(q, V->t[i].icon);
+        snprintf(q, sizeof q, "%s.ltIc%d", g, nl_); cl13_icon(q, V->t[i].icon);
         snprintf(b, sizeof b, "x%s", V->t[i].qty);
-        snprintf(q, sizeof q, "%s.ltQty%d", g, ln); ui_text(q, b);
-        snprintf(q, sizeof q, "%s.ltNm%d", g, ln); cl13_fit(q, V->t[i].name, 560.0f, 28.0f);
-        snprintf(q, sizeof q, "%s.ltNew%d", g, ln); ui_visible(q, V->t[i].fresh);
-        ln++;
+        snprintf(q, sizeof q, "%s.ltQty%d", g, nl_); ui_text(q, b);
+        snprintf(q, sizeof q, "%s.ltNm%d", g, nl_); cl13_fit(q, V->t[i].name, 668.0f, 22.0f);
+        snprintf(q, sizeof q, "%s.ltNew%d", g, nl_); ui_visible(q, V->t[i].fresh);
+        nl_++;
     }
-    for (int k = ln; k < 4; k++) { snprintf(p, sizeof p, "anim-group.rds.rdDt.ltRow%d", k); ui_visible(p, 0); }
-    nr_section("anim-group.rds.rdDt.rdLs", 2180.0f, 3700.0f, 1360.0f, ln ? "BROUGHT HOME" : "", "", 36.0f);
+    for (int k = nl_; k < 4; k++) { snprintf(p, sizeof p, "anim-group.rds.rdDt.ltRow%d", k); ui_visible(p, 0); }
+    nr_section("anim-group.rds.rdDt.rdLs", RD_R0, 3700.0f, 1548.0f - 48.0f, nl_ ? loc_tr("BROUGHT HOME") : "", "", 36.0f);
 }
 static void cl13_fill_rd(const cl13_t *V) {
-    char b[200], p[200], t[96], g[96];
+    char b[240], p[200], t[96], g[96];
     c13grid_t *G = &g_c13g; cl13_grid(T_RD, G);
     int f = cl13_gwin(T_RD, G);
-    ui_text("anim-group.rds.rdHint", V->nm ? "SELECT A RAID TO SEE WHAT IT BROUGHT HOME" : "NO RAIDS YET - PLAY A MATCH TO SEND A PARTY OUT");
+    cl13_rd_scan(V);
+    int nrp = 0;
+    for (int i = 0; i < V->nm && i < C13_NM; i++) nrp += g_c13_rph[i];
+    if (!V->nm) snprintf(b, sizeof b, "%s", loc_tr("NO RAIDS YET - PLAY A MATCH TO SEND A PARTY OUT"));
+    else if (nrp) snprintf(b, sizeof b, "%d %s  |  %s", nrp, loc_tr(nrp == 1 ? "REPLAY ON THIS PC" : "REPLAYS ON THIS PC"), loc_tr("THE LAST 20 ARE KEPT"));
+    else snprintf(b, sizeof b, "%s", loc_tr("NO REPLAYS ON THIS PC YET"));
+    ui_text("anim-group.rds.rdHint", b);
     ui_visible("anim-group.rds.rdDt", f >= 0);
-    for (int vr = 0; vr < 2; vr++) {
-        int r = C13.roff[T_RD] + vr;
-        snprintf(g, sizeof g, "anim-group.rds.rdR%d", vr);
+    float c = RD_RH / 2.0f, xr = RD_RW - RD_IN;
+    for (int v = 0; v < 6; v++) {
+        int r = C13.roff[T_RD] + v;
+        snprintf(g, sizeof g, "anim-group.rds.rdL%d", v);
         ui_visible(g, r < G->nrow);
         if (r >= G->nrow) continue;
-        int nc = G->ncol[r], co = C13.coff[T_RD][r];
-        snprintf(t, sizeof t, "WEEK %d", G->key[r]); cl13_tr(t, t, sizeof t);
-        if (nc > 3) snprintf(b, sizeof b, "%d-%d | %d", co + 1, co + 3 < nc ? co + 3 : nc, nc); else snprintf(b, sizeof b, "%d", nc);
-        snprintf(p, sizeof p, "%s.rdS%d", g, vr); nr_section(p, 148.0f, 2020.0f, 0.0f, t, b, 36.0f);
-        for (int c = 0; c < 3; c++) {
-            int ci = co + c;
-            snprintf(p, sizeof p, "%s.rd%d_%d", g, vr, c);
-            ui_visible(p, ci < nc);
-            if (ci >= nc) continue;
-            const cl13_m_t *m = &V->m[G->item[r][ci]];
-            int foc = r == C13.fr[T_RD] && ci == C13.fc[T_RD], lit = foc || cl13_hv_is(T_RD, vr, c);
-            cl13_tile_bg(p, lit);
-            snprintf(b, sizeof b, "DAY %d", cl13_dow(m->day)); { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dDy", p, vr, c); ui_text(q, b); }
-            { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dD", p, vr, c); ui_visible(q, m->fresh); }
-            cl13_upper(t, sizeof t, m->map);
-            { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dM", p, vr, c); cl13_lit_text(q, t, lit, 536.0f, 39.0f); }
-            { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dW", p, vr, c); ui_text(q, m->win == 1 ? "MATCH WON" : m->win == 0 ? "MATCH LOST" : ""); }
-            snprintf(b, sizeof b, "%d | %d", m->sup, m->need);
-            { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dN", p, vr, c); cl13_lit_text(q, b, lit, 0.0f, 0.0f); }
-            { char q[200]; snprintf(q, sizeof q, "%s.rd%d_%dBF", p, vr, c); nr_bar(q, 32.0f, 568.0f, 393.0f, m->need > 0 ? (float)m->sup / (float)m->need : 1.0f); }
-        }
+        int i = G->item[r][0];
+        const cl13_m_t *m = &V->m[i];
+        int foc = r == C13.fr[T_RD], lit = foc || cl13_hv_is(T_RD, v, 0), has = i < C13_NM && g_c13_rph[i];
+        cl13_tile_bg(g, lit);
+        snprintf(p, sizeof p, "%s.rdL%dMap", g, v);
+        if (cl13_rd_art(b, sizeof b, "rds", m->map)) { ui_image(p, b); ui_visible(p, 1); w_alpha(ui_w(p), lit ? 1.0f : 0.75f); } else ui_visible(p, 0);
+        snprintf(b, sizeof b, "WEEK %d  |  DAY %d", m->day > 0 ? (m->day - 1) / 7 + 1 : 1, cl13_dow(m->day));
+        snprintf(p, sizeof p, "%s.rdL%dWk", g, v); ui_text(p, b);
+        cl13_upper(t, sizeof t, m->map);
+        snprintf(p, sizeof p, "%s.rdL%dM", g, v); cl13_fit(p, t, 1000.0f, 39.0f);
+        if (has && g_c13_rp[i].mode[0]) { char md[40]; cl13_ms_upper(md, sizeof md, g_c13_rp[i].mode); snprintf(b, sizeof b, "%s   |   %s", loc_tr(cl13_rd_res(m->win)), loc_tr(md)); }
+        else snprintf(b, sizeof b, "%s", loc_tr(cl13_rd_res(m->win)));
+        snprintf(p, sizeof p, "%s.rdL%dRes", g, v); ui_text(p, b);
+        snprintf(b, sizeof b, "%d | %d", m->sup, m->need);
+        snprintf(p, sizeof p, "%s.rdL%dN", g, v); ui_text(p, b);
+        float mx = m->need * 1.6f > (float)m->sup ? m->need * 1.6f : (float)m->sup;
+        if (mx < 1.0f) mx = 1.0f;
+        snprintf(p, sizeof p, "%s.rdL%dBF", g, v); nr_bar(p, xr - RD_ROW_BW, xr, c + 31.0f, (float)m->sup / mx);
+        snprintf(p, sizeof p, "%s.rdL%dK", g, v); ui_visible(p, m->need > 0);
+        if (m->need > 0) w_pivot(ui_w(p), xr - RD_ROW_BW + RD_ROW_BW * (float)m->need / mx - 1.0f, c + 18.0f);
+        snprintf(p, sizeof p, "%s.rdL%dRp", g, v); ui_visible(p, has);
+        snprintf(p, sizeof p, "%s.rdL%dD", g, v); ui_visible(p, m->fresh);
     }
-    int fv = C13.fr[T_RD] - C13.roff[T_RD], fcv = C13.fc[T_RD] - C13.coff[T_RD][C13.fr[T_RD] < C13_GR ? C13.fr[T_RD] : 0];
-    nr_frame_at("anim-group.rds.rdFo", 148.0f + 632.0f * (float)fcv, 564.0f + 540.0f * (float)fv + 48.0f, 600.0f, 432.0f, f >= 0 && C13.tab == T_RD);
-    nr_scroll_v("anim-group.rds.rdSb", 2048.0f, 540.0f, 1600.0f, 530.0f, C13.roff[T_RD], 2, G->nrow);
-    C13.foc[T_RD] = f < 0 ? 0 : f;                                     // (the raid PLAYER STATS opens: cl13_xs_open reads foc[T_RD])
+    C13.foc[T_RD] = f < 0 ? 0 : f;                                     // (PLAYER STATS / WATCH REPLAY read foc[T_RD])
+    if (C13.rd_bf && !cl13_rd_has()) C13.rd_bf = 0;
+    int fv = C13.fr[T_RD] - C13.roff[T_RD];
+    if (C13.rd_bf) { float bx, by; cl13_rd_btn_box(&bx, &by); nr_frame_at("anim-group.rds.rdFo", bx, by, RD_BTN_W, RD_BTN_H, C13.tab == T_RD); }      // the outline glides onto the button
+    else nr_frame_at("anim-group.rds.rdFo", RD_L0, RD_TOP + RD_PITCH * (float)fv, RD_RW, RD_RH, f >= 0 && C13.tab == T_RD);
+    nr_scroll_v("anim-group.rds.rdSb", 1960.0f, RD_TOP, RD_BOT, 670.0f, C13.roff[T_RD], 6, G->nrow);
     if (!C13.det_hold) cl13_fill_rd_detail(V, f);
 }
 // ------------------------------------------------------------------ MISSIONS: the old to1/mission-choose pick in the clan page's look (the choice sent is still op 0xEF [mission id])
@@ -1049,12 +1125,12 @@ static void cl13_fx_build(const cl13_t *V) {
     static const char *const D[C13_NTAB] = {"anim-group.ov.ovDt", "anim-group.sv.svDt", "anim-group.rds.rdDt", "anim-group.jrn.jtPane", "anim-group.ms.msPrg"};
     char p[120];
     if (C13.tab == T_SV || C13.tab == T_RD || C13.tab == T_JR) {      // the tile rows come in from the left one after another, the detail column from the right
-        static const char *const R[C13_NTAB] = {"", "anim-group.sv.svR%d", "anim-group.rds.rdR%d", "anim-group.jrn.jrR%d", ""};
-        static const float Y0[C13_NTAB] = {0, 564, 564, 464, 0}, DY[C13_NTAB] = {0, 428, 540, 476, 0};
-        for (int r = 0; r < C13_VROWS[C13.tab]; r++) { snprintf(p, sizeof p, R[C13.tab], r); cl13_fx_add(p, 0.0f, Y0[C13.tab] + DY[C13.tab] * (float)r, 1, 80.0f + 90.0f * (float)r); }
+        static const char *const R[C13_NTAB] = {"", "anim-group.sv.svR%d", "anim-group.rds.rdL%d", "anim-group.jrn.jrR%d", ""};
+        static const float X0[C13_NTAB] = {0, 0, RD_L0, 0, 0}, Y0[C13_NTAB] = {0, 564, RD_TOP, 464, 0}, DY[C13_NTAB] = {0, 428, RD_PITCH, 476, 0}, ST[C13_NTAB] = {0, 90, 50, 90, 0};      // (RAIDS rows are tiles at x RD_L0, 6 of them: a shorter stagger)
+        for (int r = 0; r < C13_VROWS[C13.tab]; r++) { snprintf(p, sizeof p, R[C13.tab], r); cl13_fx_add(p, X0[C13.tab], Y0[C13.tab] + DY[C13.tab] * (float)r, 1, 80.0f + ST[C13.tab] * (float)r); }
         static const char *const FO[C13_NTAB] = {"", "anim-group.sv.svFo", "anim-group.rds.rdFo", "anim-group.jrn.jrFo", ""};      // the focus outline fades in with its row (it was up at full strength before its tile)
         int fv = C13.fr[C13.tab] - C13.roff[C13.tab]; if (fv < 0) fv = 0; if (fv >= C13_VROWS[C13.tab]) fv = C13_VROWS[C13.tab] - 1;
-        for (int k = 0; k < 4; k++) { snprintf(p, sizeof p, "%s%c", FO[C13.tab], "TBLR"[k]); cl13_fx_add(p, 0.0f, 0.0f, 6, 80.0f + 90.0f * (float)fv + 120.0f); }      // (four side rects: nr_frame_at)
+        for (int k = 0; k < 4; k++) { snprintf(p, sizeof p, "%s%c", FO[C13.tab], "TBLR"[k]); cl13_fx_add(p, 0.0f, 0.0f, 6, 80.0f + ST[C13.tab] * (float)fv + 120.0f); }      // (four side rects: nr_frame_at)
     } else cl13_fx_add(G[C13.tab], 0.0f, 0.0f, 1, 60.0f);
     if (C13.tab != T_OV && C13.tab != T_MS) cl13_fx_add(D[C13.tab], 0.0f, 0.0f, 2, 300.0f);
     uint64_t now = GetTickCount64();
@@ -1301,13 +1377,14 @@ static void cl13_post_end(const char *how) {
     xlog("clan13: post-match scoreboard closed (%s)", how);
 }
 // the boxed prompts of the shown tab (nrui.c nr_prompts) and what a click on each does
-enum { C13A_NONE, C13A_JOURNAL, C13A_TABS, C13A_BACK, C13A_STATS, C13A_PICK, C13A_DAY, C13A_WEEK };
+enum { C13A_NONE, C13A_JOURNAL, C13A_TABS, C13A_BACK, C13A_STATS, C13A_PICK, C13A_DAY, C13A_WEEK, C13A_WATCH };
 static int g_c13_pa[NR_NPROMPT], g_c13_npa;
 static void cl13_prompts(const cl13_t *V, int show) {
     nr_prompt_t it[NR_NPROMPT]; int n = 0;
     #define C13P(kb_, pad_, lb_, on_, a_) do { it[n].kb = kb_; it[n].pad = pad_; it[n].label = lb_; it[n].on = on_; g_c13_pa[n] = a_; n++; } while (0)
     int t = C13.tab;
     if (show && t == T_OV) C13P("menu:select", NULL, "JOURNAL", V->nu > 0, C13A_JOURNAL);
+    if (show && t == T_RD && cl13_rd_has()) C13P("menu:select", NULL, "WATCH REPLAY", !C13.xs_open, C13A_WATCH);      // (no replay on this PC: no prompt, SELECT opens the stats as before)
     if (show && t == T_RD) C13P("menu:action", NULL, "PLAYER STATS", V->nm > 0 && !C13.xs_open, C13A_STATS);
     if (show && t == T_JR) { C13P("A / D", "LEFT / RIGHT", "DAY", V->nd > 1, C13A_DAY); C13P("W / S", "UP / DOWN", "WEEK", V->jtop > 1, C13A_WEEK); }
     if (show && t == T_MS && !cl13_ms_running()) C13P("menu:select", NULL, C13.ms_chosen ? "MISSION STARTED" : "SELECT", C13.ms_n > 0 && !C13.ms_chosen, C13A_PICK);
@@ -1350,19 +1427,23 @@ static void cl13_scan(void) {
     static float lcx = -1.0f, lcy = -1.0f; static int lkey = -1; static uint64_t lfr;
     float cx, cy;
     if (!ui_cursor_canvas(&cx, &cy)) { C13.hv_r = C13.hv_c = C13.hv_pb = -1; C13.hv_tb = -1; lkey = -1; return; }
-    int key = C13.tab | C13.roff[C13.tab] << 3 | g_c13_npa << 10;
+    int key = C13.tab | C13.roff[C13.tab] << 3 | g_c13_npa << 10 | (C13.tab == T_RD ? C13.fr[T_RD] << 16 : 0);      // (RAIDS: the button comes and goes with the focused raid)
     if (cx == lcx && cy == lcy && key == lkey && g_frame - lfr < 15) return;
     lcx = cx; lcy = cy; lkey = key; lfr = g_frame;
-    C13.hv_r = C13.hv_c = -1;
+    C13.hv_r = C13.hv_c = -1; C13.hv_btn = 0;
     C13.hv_tb = nr_clan_tab_hover();
     C13.hv_pb = nr_prompt_hover();
     if (C13.xs_open || !C13.V) return;
+    if (C13.tab == T_RD && cl13_rd_has()) {                            // WATCH REPLAY
+        float bx, by; cl13_rd_btn_box(&bx, &by);
+        if (cx >= bx && cx <= bx + RD_BTN_W && cy >= by && cy <= by + RD_BTN_H) { C13.hv_btn = 1; return; }
+    }
     c13grid_t G; cl13_grid(C13.tab, &G);
     int t = C13.tab;
     float x0 = 148.0f, dx = 0.0f, w = 0.0f, y0 = 0.0f, dy = 0.0f, h = 0.0f; int vr = C13_VROWS[t], vc = C13_VCOLS[t];
     if (t == T_OV) { dx = 372.0f; w = 340.0f; y0 = 508.0f; h = 356.0f; }
     else if (t == T_SV) { dx = 308.0f; w = 280.0f; y0 = 564.0f + 44.0f; dy = 428.0f; h = 248.0f + 110.0f; }      // (the name / state under the portrait counts)
-    else if (t == T_RD) { dx = 632.0f; w = 600.0f; y0 = 564.0f + 48.0f; dy = 540.0f; h = 432.0f; }
+    else if (t == T_RD) { dx = 0.0f; w = RD_RW; y0 = RD_TOP; dy = RD_PITCH; h = RD_RH; }
     else if (t == T_JR) { dx = 304.0f; w = 280.0f; y0 = 464.0f + 52.0f; dy = 476.0f; h = 352.0f; }
     else if (t == T_MS) { if (cl13_ms_running()) return; dx = 0.0f; w = 1660.0f; y0 = 560.0f; dy = 128.0f; h = 112.0f; }
     for (int r = 0; r < vr; r++) {
@@ -1394,7 +1475,7 @@ static int cl13_click_hit(void) {
     if (!C13.up || !C13.V) return 0;
     cl13_scan();
     int r, c;
-    return cl13_hv_item(&r, &c) || C13.hv_tb != -1 || C13.hv_pb >= 0 || C13.xs_open;
+    return cl13_hv_item(&r, &c) || C13.hv_tb != -1 || C13.hv_pb >= 0 || C13.hv_btn || C13.xs_open;
 }
 static const char *const C13_GRP[C13_NTAB] = {"anim-group.ov", "anim-group.sv", "anim-group.rds", "anim-group.jrn", "anim-group.ms"};
 // A switch can come while the last one's fade-out / entrances still run (Q / E held, bumpers hammered): everything that was left half way is put back to its resting state first
@@ -1681,6 +1762,12 @@ static void feature_clan13(void) {
     int t = C13.tab;
     // MOVE: W / S / the arrows / the stick / the d-pad: up / down = the row (SURVIVORS: role, RAIDS / JOURNAL: week, MISSIONS: mission), left / right = the tile in the row
     // (the journal runs on into the next / previous week at a row's ends); the wheel scrolls rows. TABS: Q / E and the bumpers (menu-prev / menu-next); Q + a bumper in one frame = ONE step.
+    if (C13.V && t == T_RD) {                                           // RAIDS: right = onto WATCH REPLAY (when this PC holds the replay), left / up / down = back to the list
+        if (right && !C13.rd_bf && cl13_rd_has()) { C13.rd_bf = 1; C13.dirty = 1; cl13_sfx(); }
+        if (left && C13.rd_bf) { C13.rd_bf = 0; C13.dirty = 1; cl13_sfx(); }
+        if ((up || down || wn) && C13.rd_bf) { C13.rd_bf = 0; C13.dirty = 1; }
+        left = right = 0;
+    }
     if (C13.V) {
         if (up) cl13_gstep(t, -1, 0);
         if (down) cl13_gstep(t, 1, 0);
@@ -1700,12 +1787,14 @@ static void feature_clan13(void) {
     if (pa == C13A_DAY) cl13_gstep(T_JR, 0, 1);
     if (pa == C13A_WEEK) cl13_gstep(T_JR, 1, 0);
     if (pa == C13A_PICK) cl13_pick_send("SELECT clicked");
+    if (pa == C13A_WATCH) cl13_rd_watch("WATCH REPLAY prompt clicked");
     if (pa) { C13.click_f = g_frame; sel = 0; }
     if (click) {
         int gr, gc;
         if (C13.hv_tb >= 0) { nr_clan_go(C13.hv_tb, "tab clicked"); C13.click_f = g_frame; sel = 0; }
         else if (C13.hv_tb == -2) { cl13_tab_step(-1, "Q clicked"); C13.click_f = g_frame; sel = 0; }
         else if (C13.hv_tb == -3) { cl13_tab_step(1, "E clicked"); C13.click_f = g_frame; sel = 0; }
+        else if (C13.hv_btn && C13.tab == T_RD) { cl13_rd_watch("WATCH REPLAY clicked"); C13.click_f = g_frame; sel = 0; }
         else if (C13.V && cl13_hv_item(&gr, &gc)) {
             int again = gr == C13.fr[t] && gc == C13.fc[t];
             if (!again) { C13.fr[t] = gr; C13.fc[t] = gc; C13.want[t] = gc; if (t == T_JR) cl13_jw_follow("click"); C13.dirty = 1; cl13_sfx(); xlog("clan13: click on tile %d,%d (tab %d)", gr, gc, t); }
@@ -1718,7 +1807,7 @@ static void feature_clan13(void) {
     if (sel && C13.click_f && g_frame - C13.click_f <= 8) sel = 0;        // the click already acted
     if (g_test_autofind && C13.tab == T_MS && C13.ms_n && !C13.ms_chosen && !C13.ms_auto && now - C13.enter_ms >= 3000) { C13.ms_auto = 1; sel = 1; xlog("test autofind: mission picked"); }   // A/B test aid: the first mission 3 s after the page opened on MISSIONS (the old picker's auto-pick never ran: the clan page owns the pick)
     if (sel && C13.tab == T_OV && C13.V->nu) cl13_set_tab(T_JR, "select");
-    if (sel && C13.tab == T_RD && C13.V->nm > 0 && !C13.xs_open && now - C13.enter_ms >= 500) cl13_xs_open("select");
+    if (sel && C13.tab == T_RD && C13.V->nm > 0 && !C13.xs_open && now - C13.enter_ms >= 500) { if (cl13_rd_has()) cl13_rd_watch(C13.rd_bf ? "select on the button" : "select"); else cl13_xs_open("select"); }
     if (sel && C13.tab == T_MS) cl13_pick_send("select");
     if (C13.ms_chosen) {                                                  // the choice waits for the server's reply (m.mi): asked again after 6 s, given up after 12 s (as the old page)
         meta_t mm = meta_get();
@@ -1736,7 +1825,7 @@ static void feature_clan13(void) {
     if (C13.stage < (int)(sizeof OFF_MS / sizeof OFF_MS[0]) && now - C13.enter_ms >= OFF_MS[C13.stage]) { C13.stage++; C13.dirty = 1; gu_fade_reassert(); }
     {   // the hover highlight follows the cursor
         static int lh = -9, lt = -9, lb = -9;
-        int hh = C13.hv_r * 64 + C13.hv_c, hb = C13.tab | (C13.hv_pb + 1) << 4;
+        int hh = C13.hv_r * 64 + C13.hv_c, hb = C13.tab | (C13.hv_pb + 1) << 4 | C13.hv_btn << 12;
         if (lh != hh || lt != C13.hv_tb || lb != hb) { lh = hh; lt = C13.hv_tb; lb = hb; C13.dirty = 1; }
     }
     {   // the Gui2 image budget: the visit's peak (logged when the page is left) and a crossfade that would draw more images than the engine keeps ends at once

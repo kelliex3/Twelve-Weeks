@@ -315,10 +315,127 @@ def build_loading(b, parent):
     # hidden twins (the tips flickered when they changed) - db_text_w swaps them once built
     b.text("ldTipCatB", ld, b.tl(1650, 630, 1000, 100), "WEAPONS:", 54, TEXT, tracking=4, visible=0)
     b.text("ldTipB", ld, b.tl(1614, 1530, 1548, 260), TIPS[0][1], 54, TEXT, align=1, multiline=1, valign=0, visible=0)
+    build_replay_loading(b, g)
     if ui_r2_widgets.on("load"):        # UI round 2 (A2)
         ui_r2_widgets.loading(b, g)
     return g
 
+
+
+# ---------------------------------------------------------------- REPLAY LOADING
+# Group "t2r.rpl", a sibling of "t2r.loading": shown instead of it while a replay kept on this PC loads (replay_local.h rpl_local_loading; t2r-ext.c
+# ls_rpl_fill fills and lays it out). Letterboxed map picture, the match centred as a face-off (team | result + length | team), the load bar drawn as
+# the replay's timeline, the viewer's keys in one centred row. Positions that depend on text widths (YOU tag, key row) are set by the ext.
+RP_TOPB, RP_BOTB, RP_CX = 232, 1792, 1920
+RP_GAP, RP_TW, RP_HY = 300, 760, 970            # half gap around the middle column, team column width, team header line
+RP_NP = 4                                       # names per team
+RP_TY, RP_KY, RP_KH = 1900, 2040, 64            # timeline, key row middle, key box height
+RP_KEYS = (("K", "PAUSE"), ("J  L", "SKIP 5 S"), ("SHIFT", "SKIP 30 S"), ("[  ]", "SPEED"), ("TAB", "NEXT PLAYER"), ("1 - 8", "FOLLOW"), ("V", "VIEW"), ("HOME", "RESTART"))
+RP_KEY_PT, RP_KEY_GAP, RP_ITEM_GAP = nr.pt(16), 20, 72
+RP_BLUE, RP_RED = 0xFF3FA9F5, 0xFFFD6D51
+
+
+def build_replay_loading(b, parent):
+    g = b.group("rpl", parent, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
+    b.rect("rpBlack", g, b.bleed(), 0xFF000000, 255)
+    b.image("rpBg", g, b.fill(), MAPIMG.format("shipyard"), 0xFFFFFFFF, 255)
+    b.image("rpVeil", g, b.fill(), "streaming/t2r/icons/c13-rp-veil.png", 0xFFFFFFFF, 255)    # darkest behind the face-off + a side vignette (make_icons.clan13_raid_art)
+    b.rect("rpBandT", g, b.tl(-3840, -2160, 3 * 3840, 2160 + RP_TOPB), 0xFF060606, 240)
+    b.rect("rpBandB", g, b.tl(-3840, RP_BOTB, 3 * 3840, 2160 + 2160 - RP_BOTB), 0xFF060606, 240)
+    b.rect("rpLineT", g, b.tl(-3840, RP_TOPB - 2, 3 * 3840, 2), 0xFFFFFFFF, 40)
+    b.rect("rpLineB", g, b.tl(-3840, RP_BOTB, 3 * 3840, 2), 0xFFFFFFFF, 40)
+    ym = RP_TOPB / 2
+    b.image("rpFilm", g, b.tl(nr.L0, ym - 24, 64, 48), "streaming/t2r/icons/c13-film.png", 0xFFFFFFFF, 255)
+    b.text("rpTag", g, nr.lm(nr.L0 + 96, ym - 31, 800, 62), "REPLAY", nr.pt(26), nr.WHITE, tracking=6)
+    b.text("rpMeta", g, nr.lm(3840 - nr.L0 - 1600, ym - 22, 1600, 44, right=1), "", nr.pt(18), nr.GREY, align=2, tracking=3)
+    b.text("rpKick", g, b.ctr(RP_CX, 550, 2400, 54), "", nr.pt(22), nr.GREY, align=1, tracking=6)
+    b.text("rpMap", g, b.ctr(RP_CX, 690, 3000, 230), "", nr.pt(96), nr.WHITE, align=1, tracking=12)
+    b.rect("rpRule", g, b.ctr(RP_CX, 820, 360, 4), 0xFFFFFFFF, 120)
+    for k, (team, col) in enumerate((("WLF", RP_BLUE), ("SERAPHITES", RP_RED))):
+        right = k == 0                                  # WLF reads towards the middle from the left, SERAPHITES from the right
+        xe = RP_CX - RP_GAP if right else RP_CX + RP_GAP
+        x0 = xe - RP_TW if right else xe
+        b.text(f"rpTm{k}", g, nr.lm(x0, RP_HY - 36, RP_TW, 72, right=right), team, nr.pt(30), col, align=2 if right else 0, tracking=6)
+        b.rect(f"rpTmU{k}", g, b.tl(x0, RP_HY + 48, RP_TW, 4), col, 230)
+        for i in range(RP_NP):
+            b.text(f"rpNm{k}{i}", g, nr.lm(x0, RP_HY + 124 + i * 92 - 31, RP_TW, 62, right=right), "", nr.pt(26), nr.GREY, align=2 if right else 0, tracking=2)
+    b.rect("rpYouB", g, b.tl(RP_CX - RP_GAP - 300, RP_HY + 124 - 24, 92, 48), 0xFFFFFFFF, 255, visible=0)
+    b.text("rpYouT", g, b.ctr(RP_CX - RP_GAP - 254, RP_HY + 124, 92, 48), "YOU", nr.pt(14), nr.INK, align=1, tracking=2, visible=0)
+    b.image("rpResB", g, b.ctr(RP_CX, RP_HY, 280, 96), "streaming/t2r/icons/c13-band1.png", 0xFFFFFFFF, 255)
+    b.text("rpResT", g, b.ctr(RP_CX, RP_HY, 280, 96), "WON", nr.pt(30), nr.INK, align=1, tracking=6)
+    b.text("rpLen", g, b.ctr(RP_CX, RP_HY + 196, 600, 110), "", nr.pt(44), nr.WHITE, align=1, tracking=4)
+    b.text("rpLenH", g, b.ctr(RP_CX, RP_HY + 270, 600, 40), "MATCH LENGTH", nr.pt(16), nr.GREY, align=1, tracking=4)
+    b.text("rpTip", g, b.ctr(RP_CX, 1540, 3400, 40), "THE LAST 20 REPLAYS STAY ON THIS PC.  KEEP ON THE RAIDS PAGE SAVES ONE FOR GOOD.", nr.pt(16), nr.GREY, align=1, tracking=3)
+    x1 = 3840 - nr.L0
+    b.text("rpLd", g, nr.lm(nr.L0, RP_TY - 44 - 22, 1200, 44), "LOADING REPLAY", nr.pt(18), nr.WHITE, tracking=5)
+    b.text("rpPct", g, nr.lm(x1 - 400, RP_TY - 44 - 22, 400, 44, right=1), "", nr.pt(18), nr.GREY, align=2, tracking=3)
+    b.text("rpPctB", g, nr.lm(x1 - 400, RP_TY - 44 - 22, 400, 44, right=1), "", nr.pt(18), nr.GREY, align=2, tracking=3, visible=0)    # double buffer (db_text_wd)
+    b.rect("rpTrk", g, b.tl(nr.L0, RP_TY, x1 - nr.L0, 6), 0xFFFFFFFF, 50)
+    b.rect("rpFil", g, nr.lpiv(nr.L0, RP_TY, nr.RULE_W0, 6), 0xFFFFFFFF, 255)      # (scaled to the loaded share: ls_rpl_fill)
+    b.rect("rpHead", g, b.ctr(nr.L0, RP_TY + 3, 8, 40), 0xFFFFFFFF, 255)
+    b.text("rpT0", g, nr.lm(nr.L0, RP_TY + 52 - 20, 300, 40), "0:00", nr.pt(15), nr.GREY, tracking=3)
+    b.text("rpT1", g, nr.lm(x1 - 300, RP_TY + 52 - 20, 300, 40, right=1), "", nr.pt(15), nr.GREY, align=2, tracking=3)
+    for i, (k, lab) in enumerate(RP_KEYS):
+        b.rect(f"rpKb{i}", g, nr.lpiv(nr.L0 + i * 300, RP_KY - RP_KH / 2, nr.CHIP_W0, RP_KH), 0xFFEBEBEB, 255)      # (scaled to the key: ls_rpl_keys)
+        b.text(f"rpKt{i}", g, b.ctr(nr.L0 + i * 300 + 50, RP_KY, 300, RP_KH), k, RP_KEY_PT, nr.INK, align=1, tracking=1)
+        b.text(f"rpKl{i}", g, nr.lm(nr.L0 + i * 300 + 120, RP_KY - RP_KH / 2, 700, RP_KH), lab, RP_KEY_PT, nr.WHITE, tracking=2)
+    return g
+
+
+def rp_keys_layout(tw):
+    """the key row centred on RP_CX: [(box x, box w, label x)] from a width function tw(text, pt) (= ls_rpl_keys in t2r-ext.c)"""
+    items = [(max(84.0, tw(k, RP_KEY_PT) + 36), tw(lab, RP_KEY_PT)) for k, lab in RP_KEYS]
+    tot = sum(kw + RP_KEY_GAP + lw for kw, lw in items) + RP_ITEM_GAP * (len(items) - 1)
+    x, out = RP_CX - tot / 2, []
+    for kw, lw in items:
+        out.append((x, kw, x + kw + RP_KEY_GAP))
+        x += kw + RP_KEY_GAP + lw + RP_ITEM_GAP
+    return out
+
+
+def demo_replay(lw, info, prog=0.62):
+    """the loading widget showing a replay the way t2r-ext.c ls_rpl_fill does it (preview). info = dict(map, img, mode, clan_day, result, len_s, mb, players=[(name, team, me)])"""
+    w = copy.deepcopy(lw)
+    by = {i["name"]: i for i in w["items"]}
+    tw = lambda t, p: nr.est(t, p) * 1.06
+    by["t2r"]["visible"] = 1; by["loading"]["visible"] = 0; by["rpl"]["visible"] = 1
+    if "fader" in by:
+        by["fader"]["visible"] = 0                 # (the stock spinner + text: ls_take hides it)
+    by["rpBg"]["path"] = MAPIMG.format(info["img"])
+    by["rpMeta"]["text"] = "SAVED ON THIS PC   |   %d MB" % info["mb"]
+    d = info["clan_day"]
+    by["rpKick"]["text"] = info["mode"] + ("   |   WEEK %d, DAY %d" % ((d - 1) // 7 + 1, (d - 1) % 7 + 1) if d > 0 else "")
+    by["rpMap"]["text"] = info["map"].upper()
+    ln = "%d:%02d" % (info["len_s"] // 60, info["len_s"] % 60)
+    by["rpLen"]["text"] = by["rpT1"]["text"] = ln
+    r = info["result"]
+    by["rpResB"]["visible"] = by["rpResT"]["visible"] = int(r >= 0)
+    by["rpResB"]["path"] = "streaming/t2r/icons/c13-band%d.png" % (1 if r == 1 else 3)
+    by["rpResT"]["text"] = "WON" if r == 1 else "LOST"
+    for k in range(2):
+        names = [p for p in info["players"] if p[1] == k][:RP_NP]
+        for i in range(RP_NP):
+            it = by[f"rpNm{k}{i}"]
+            it["visible"] = int(i < len(names))
+            if i < len(names):
+                it["text"] = names[i][0]
+                it["tint.start"] = it["tint.end"] = nr.WHITE if names[i][2] else nr.GREY
+                if names[i][2]:
+                    xe, y = (RP_CX - RP_GAP, RP_HY + 124 + i * 92)
+                    nw = tw(names[i][0], nr.pt(26))
+                    tx = RP_CX - RP_GAP - nw - 28 - 92 if k == 0 else RP_CX + RP_GAP + nw + 28
+                    by["rpYouB"].update({"visible": 1, "pivotAs.x": float(tx), "pivotAs.y": float(y - 24)})
+                    by["rpYouT"].update({"visible": 1, "pivotAs.x": float(tx + 46), "pivotAs.y": float(y)})
+    x1 = 3840 - nr.L0
+    fx = nr.L0 + (x1 - nr.L0) * prog
+    by["rpFil"]["rectSizeDelta.width"] = float(fx - nr.L0)
+    by["rpHead"]["pivotAs.x"] = float(fx)
+    by["rpPct"]["text"] = "%d%%" % round(prog * 100)
+    for i, (bx, kw, lx) in enumerate(rp_keys_layout(tw)):
+        by[f"rpKb{i}"].update({"pivotAs.x": float(bx), "rectSizeDelta.width": float(kw)})
+        by[f"rpKt{i}"]["pivotAs.x"] = float(bx + kw / 2)
+        by[f"rpKl{i}"]["pivotAs.x"] = float(lx)
+    return w
 
 LOADING = "loading"                 # the engine's level-load widget (LoadingScreen::SetEnabled spawns it)
 
