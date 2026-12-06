@@ -70,8 +70,8 @@ NCARD = COLS * ROWS
 SB_X = GRID_X + COLS * CARD_W + (COLS - 1) * GAP + 30     # scroll bar
 PROMPT_CY, PROMPT_PT, GLYPH = 2002, 46, 56
 CH_KEY, CH_W = 52, 420             # the CHALLENGES prompt: key box, label width
-ZM_KEY, ZM_W = 84, 300             # the ZOOM prompt: key box ("R3" on a pad), label width ("ZOOM OUT")
-UO_X0, UO_KEY, UO_W, UO_PT = BAR_E_X + GLYPH // 2 + 70, 84, 400, 32   # the UNLOCKED ONLY toggle on the tab bar (ends ~2056, left of the front model)
+ZM_KEY, ZM_W = CH_KEY, 300         # the ZOOM prompt: square key box like the engine's own key glyphs ("R3" on a pad: customize.c shrinks the text), label width ("ZOOM OUT")
+UO_X0, UO_KEY, UO_W, UO_PT = BAR_E_X + GLYPH // 2 + 70, CH_KEY, 400, 32   # the UNLOCKED ONLY toggle on the tab bar (square key box; ends ~2024, left of the front model)
 # the prompts, right to left from RIGHT_X (the stock row: glyph, 16 gap, label; 80 between prompts)
 PROMPTS = (("pBack", "menu:back", "BACK", 180), ("pSel", "menu:select", "EQUIP", 200), ("pSw", "menu:action", "SWITCH FACTION", 480))
 # the two models (3D, in the menu world): front = the selected one in the spotlight, back = further back, in shadow (the mockup)
@@ -263,7 +263,7 @@ def build_page(main):
     # unlocked items while it is on. Right of the E glyph on the tab bar (the prompt row's left part belongs to the requirement card);
     # the label names what a press does (as ZOOM IN / ZOOM OUT): UNLOCKED ONLY, then SHOW ALL
     b.rect("tabUoKb", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), 0xFFE6E6E6, 255)
-    b.text("tabUoKt", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), "U", 34, 0xFF141414, align=1, tracking=1)
+    b.text("tabUoKt", tabs, b.ctr(UO_X0 + UO_KEY / 2, BAR_CY, UO_KEY, CH_KEY), "U", 34, 0xFF141414, align=1, tracking=1)     # (centre pivot: customize.c scales "L3" down to fit the square)
     b.text("tabUoTx", tabs, tlm(UO_X0 + UO_KEY + 16, BAR_CY - 35, UO_W, 70), "UNLOCKED ONLY", UO_PT, PROMPT, tracking=2)
     b.rect("tabUoHit", tabs, b.tl(UO_X0 - 16, BAR_CY - 55, UO_KEY + 16 + UO_W + 32, 110), WHITE, HIT_A)
     # ------------------------------------------------------------ item row: the focused item's name + rule (t2r-ext moves the rule's
@@ -334,12 +334,12 @@ def build_page(main):
     b.text("pChKt", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), "C", 34, 0xFF141414, align=1, tracking=1)
     b.text("pChTx", a, tlm(gx - lw, PROMPT_CY - 40, lw + 40, 80), "CHALLENGES", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pChHit", a, b.tl(kx - 16, PROMPT_CY - 55, gx - kx + 32, 110), WHITE, HIT_A)
-    # ZOOM (customize.c g_cz_zoom): Z on the keyboard, R3 on the pad (the key box is wide enough for "R3"), left of CHALLENGES
+    # ZOOM (customize.c g_cz_zoom): Z on the keyboard, R3 on the pad, left of CHALLENGES
     zgx = kx - 80
     zkx = zgx - ZM_W - 16 - ZM_KEY
     hover_box("pZm", zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110)
     b.rect("pZmKb", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), 0xFFE6E6E6, 255)
-    b.text("pZmKt", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), "Z", 34, 0xFF141414, align=1, tracking=1)
+    b.text("pZmKt", a, b.ctr(zkx + ZM_KEY / 2, PROMPT_CY, ZM_KEY, CH_KEY), "Z", 34, 0xFF141414, align=1, tracking=1)      # (centre pivot: "R3" scaled to fit)
     b.text("pZmTx", a, tlm(zgx - ZM_W, PROMPT_CY - 40, ZM_W + 40, 80), "ZOOM IN", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pZmHit", a, b.tl(zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110), WHITE, HIT_A)
     # a refusal / note, bottom left (its box ends before the ZOOM prompt)

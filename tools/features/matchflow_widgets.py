@@ -384,7 +384,7 @@ def build_replay_loading(b, parent):
 
 def rp_keys_layout(tw):
     """the key row centred on RP_CX: [(box x, box w, label x)] from a width function tw(text, pt) (= ls_rpl_keys in t2r-ext.c)"""
-    items = [(max(84.0, tw(k, RP_KEY_PT) + 36), tw(lab, RP_KEY_PT)) for k, lab in RP_KEYS]
+    items = [(max(float(RP_KH), tw(k, RP_KEY_PT) + 36), tw(lab, RP_KEY_PT)) for k, lab in RP_KEYS]     # (one character: a square)
     tot = sum(kw + RP_KEY_GAP + lw for kw, lw in items) + RP_ITEM_GAP * (len(items) - 1)
     x, out = RP_CX - tot / 2, []
     for kw, lw in items:

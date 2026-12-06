@@ -769,6 +769,13 @@ static void cz_prompt_fx(void) {
     ui_visible("anim-group.pZmHv", live && CZ.hv_zm && g_cz_en_zm);
 }
 
+// the key boxes are square like the engine's own key glyphs (customize_widgets ZM_KEY / UO_KEY): a two-character pad label ("R3", "L3")
+// is drawn 80 % size so it stays inside the square (the text widget is centre-pivoted; data built before that only shrinks a little off-centre)
+static void cz_keycap_fit(const char *path) {
+    uint64_t w = ui_w(path);
+    if (w) { const float k = g_pad_mode ? 0.8f : 1.0f; w_scale(w, k, k); }
+}
+
 // ------------------------------------------------------------------ fill (only on a change of what is shown)
 static void cz_fill(void) {
     const int fac = CZ.fac, sex = cz_sex(), cat = CZ.cat, n = cz_rows(), foc = CZ.foc[cat], off = CZ.off[cat], eq = cz_equipped(cat), cur = cz_cur_side();
@@ -855,6 +862,7 @@ static void cz_fill(void) {
     if (ui_w("anim-group.tabs.tabUoTx")) {      // UNLOCKED ONLY: the label names what a press does; on = white, hovered brighter
         const int uo = (g_cz.flags & CZF_UONLY) != 0;
         ui_text("anim-group.tabs.tabUoKt", g_pad_mode ? "L3" : "U");
+        cz_keycap_fit("anim-group.tabs.tabUoKt");
         ui_text("anim-group.tabs.tabUoTx", loc_tr(uo ? "SHOW ALL" : "UNLOCKED ONLY"));
         w_alpha(ui_w("anim-group.tabs.tabUoTx"), uo || CZ.hv_uo ? 1.0f : 0.8f);
     }
@@ -868,6 +876,7 @@ static void cz_fill(void) {
     }
     if (ui_w("anim-group.pZmTx")) {
         ui_text("anim-group.pZmKt", g_pad_mode ? "R3" : "Z");
+        cz_keycap_fit("anim-group.pZmKt");
         cz_prompt_text("pZm", loc_tr(g_cz_zoom ? "ZOOM OUT" : "ZOOM IN"), g_cz_en_zm);
         w_alpha(ui_w("anim-group.pZmKb"), g_cz_en_zm ? 1.0f : 0.4f); w_alpha(ui_w("anim-group.pZmKt"), g_cz_en_zm ? 1.0f : 0.4f);
     }

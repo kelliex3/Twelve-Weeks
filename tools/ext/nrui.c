@@ -283,7 +283,7 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
             else snprintf(k1, sizeof k1, "%s", key);
         }
         float kw = glyph ? (k2[0] ? 136.0f : 64.0f) : nr_tw(key, NR_PROMPT_KEY_PT) + 28.0f;
-        if (!glyph && kw < 60.0f) kw = 60.0f;
+        if (!glyph && kw < 56.0f) kw = 56.0f;                 // a one-character key is a square (56 = the key box height), like the engine's key glyphs
         float lw = nr_twf(q->label, NR_PROMPT_PT);
         float tot = 18.0f + kw + 22.0f + lw + 26.0f;            // (the label centred between the key and the box's right edge - was + 34 with the coarser width)
         ui_visible(p, 1);

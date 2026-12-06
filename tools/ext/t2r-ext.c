@@ -59437,7 +59437,7 @@ static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_l
     static const char *const K[RP_NK][2] = {{"K", "PAUSE"}, {"J  L", "SKIP 5 S"}, {"SHIFT", "SKIP 30 S"}, {"[  ]", "SPEED"}, {"TAB", "NEXT PLAYER"}, {"1 - 8", "FOLLOW"}, {"V", "VIEW"}, {"M", "CURSOR"}, {"HOME", "RESTART"}};
     float kw[RP_NK], lw[RP_NK], tot = 0.0f;
     for (int i = 0; i < RP_NK; i++) {
-        kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 84.0f) kw[i] = 84.0f;
+        kw[i] = nr_tw(K[i][0], RP_KPT) + 36.0f; if (kw[i] < 64.0f) kw[i] = 64.0f;     // (one character: a square, 64 = the key box height)
         lw[i] = nr_tw(loc_tr(K[i][1]), RP_KPT);
         tot += kw[i] + 20.0f + lw[i] + (i ? 72.0f : 0.0f);
     }

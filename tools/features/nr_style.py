@@ -269,7 +269,7 @@ def demo_prompts(by, items):
             by[f"pb{k}"]["visible"] = 0
     for k, (key, label, on, glyph) in enumerate(reversed(items)):
         lw = est(label, PROMPT_PT) * 1.06
-        kw = 64 if glyph else max(60.0, est(key, PROMPT_KEY_PT) * 1.06 + 28)
+        kw = 64 if glyph else max(56.0, est(key, PROMPT_KEY_PT) * 1.06 + 28)       # (one character: a square, = nrui.c)
         tot = 18 + kw + 22 + lw + 34
         g = by[f"pb{k}"]
         g["visible"] = 1
