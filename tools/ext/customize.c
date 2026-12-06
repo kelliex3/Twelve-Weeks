@@ -769,18 +769,16 @@ static void cz_prompt_fx(void) {
     ui_visible("anim-group.pZmHv", live && CZ.hv_zm && g_cz_en_zm);
 }
 
-// the key caps (customize_widgets KEY_CAP, customize_icons cz-key*): rounded white squares like the engine's own key glyphs. On the keyboard
-// the cap carries its letter (cz-key-<k>.png) and the text widget is empty; on a pad the plain cap gets the button's label, a two-character one
-// ("R3", "L3") at 80 % so it stays inside the square (the text widget is centre-pivoted). base = the prompt's widget path without Kb / Kt.
+// the key caps: the game's own glyphs, as its settings pages and legends. Keyboard: pc/html/pc/<k>.svg; pad: the glyph of the connected
+// pad's set (pad_glyph: DualSense / DualShock = the Sony ones, Xbox, Switch, Steam, Deck - the folder the game's own prompts use), the text
+// widget empty. base = the prompt's widget path without Kb / Kt; pad = the glyph's file name (l3, r3, triangle).
 static void cz_keycap(const char *base, const char *k, const char *pad) {
     char p[96], img[64];
     snprintf(p, sizeof p, "%sKb", base);
-    snprintf(img, sizeof img, g_pad_mode ? "streaming/t2r/icons/cz-key.png" : "pc/html/pc/%s.svg", k);      // keyboard: the game's native key glyph (as the settings pages)
+    if (g_pad_mode) pad_glyph(img, sizeof img, pad); else snprintf(img, sizeof img, "pc/html/pc/%s.svg", k);
     ui_image(p, img);
     snprintf(p, sizeof p, "%sKt", base);
-    ui_text(p, g_pad_mode ? pad : "");
-    uint64_t w = ui_w(p);
-    if (w) { const float s = g_pad_mode && strlen(pad) > 1 ? 0.8f : 1.0f; w_scale(w, s, s); }
+    ui_text(p, "");
 }
 
 // ------------------------------------------------------------------ fill (only on a change of what is shown)
@@ -790,7 +788,7 @@ static void cz_fill(void) {
     uint64_t now = GetTickCount64();
     int msg = now < CZ.msg_until;
     uint64_t key = (uint64_t)fac | (uint64_t)sex << 2 | (uint64_t)(foc & 0xff) << 8 | (uint64_t)(off & 0xff) << 16 | (uint64_t)(eq & 0xff) << 24 |
-                   (uint64_t)(cur + 1) << 32 | (uint64_t)(hv + 1 & 0x1f) << 34 | (uint64_t)msg << 40 | (uint64_t)(g_pad_mode & 1) << 41 | (uint64_t)(g_cz_gen & 0xff) << 42 | (uint64_t)(g_cz_zoom & 1) << 50 | 1ULL << 63;
+                   (uint64_t)(cur + 1) << 32 | (uint64_t)(hv + 1 & 0x1f) << 34 | (uint64_t)msg << 40 | (uint64_t)(g_pad_mode & 1) << 41 | (uint64_t)(g_cz_gen & 0xff) << 42 | (uint64_t)(g_cz_zoom & 1) << 50 | (uint64_t)(g_pad_icon & 7) << 51 | 1ULL << 63;
 #ifdef T2R_ACH_PROGRESS
     key ^= (uint64_t)(uint32_t)g_ach_ver * 0x9E3779B97F4A7C15ULL;   // a new achievements table: the achievement bars redraw
 #endif
@@ -868,7 +866,7 @@ static void cz_fill(void) {
     }
     if (ui_w("anim-group.tabs.tabUoTx")) {      // UNLOCKED ONLY: the label names what a press does; on = white, hovered brighter
         const int uo = (g_cz.flags & CZF_UONLY) != 0;
-        cz_keycap("anim-group.tabs.tabUo", "u", "L3");
+        cz_keycap("anim-group.tabs.tabUo", "u", "l3");
         ui_text("anim-group.tabs.tabUoTx", loc_tr(uo ? "SHOW ALL" : "UNLOCKED ONLY"));
         w_alpha(ui_w("anim-group.tabs.tabUoTx"), uo || CZ.hv_uo ? 1.0f : 0.8f);
     }
@@ -881,14 +879,14 @@ static void cz_fill(void) {
         g_cz_en_zm = cat != CZ_SEX;                                 // (the stage frames nothing for the body type row: cz_fill's zm)
     }
     if (ui_w("anim-group.pZmTx")) {
-        cz_keycap("anim-group.pZm", "z", "R3");
+        cz_keycap("anim-group.pZm", "z", "r3");
         cz_prompt_text("pZm", loc_tr(g_cz_zoom ? "ZOOM OUT" : "ZOOM IN"), g_cz_en_zm);
         w_alpha(ui_w("anim-group.pZmKb"), g_cz_en_zm ? 1.0f : 0.4f); w_alpha(ui_w("anim-group.pZmKt"), g_cz_en_zm ? 1.0f : 0.4f);
     }
     cz_prompt_text("pSel", loc_tr("EQUIP"), g_cz_en_sel);
     w_alpha(ui_w("anim-group.pSelIc"), g_cz_en_sel ? 1.0f : 0.4f);
     ui_text("anim-group.pSwTx", loc_tr(wp ? "FLIP WEAPON" : "SWITCH FACTION"));
-    cz_keycap("anim-group.pCh", "c", "Y");
+    cz_keycap("anim-group.pCh", "c", "triangle");
     czw_switch_fill();
     ui_text("anim-group.pChTx", loc_tr("CHALLENGES"));
     ui_text("anim-group.pHint", msg ? CZ.msg : g_pad_mode && !wp ? loc_tr("RIGHT STICK  TURN") : "");                // a refusal / note (the requirement card steps aside for it)

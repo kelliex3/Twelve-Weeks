@@ -281,10 +281,24 @@ static int nr_native_key(const char *key, char *out, size_t n) {
     for (size_t i = 0; i < sizeof W / sizeof *W; i++) if (!_stricmp(key, W[i][0])) { snprintf(out, n, "pc/html/pc/%s.svg", W[i][1]); return 1; }
     return 0;
 }
+// a pad key named in words ("LEFT / RIGHT", "UP / DOWN", "L3", "Y" ...): the connected pad's native glyph (pad_glyph: the Sony set on a
+// DualSense / DualShock, Xbox, Switch, Steam, Deck - the folder the game's own prompts use); 0 = keep the text cap. Xbox letters name the
+// pad buttons (A = cross, B = circle, X = square, Y = triangle), as the pad strings in this code do.
+static int nr_pad_key(const char *key, char *out, size_t n) {
+    static const char *const W[][2] = {{"LEFT / RIGHT", "dpad-horizontal"}, {"UP / DOWN", "dpad-vertical"}, {"D-PAD", "dpad-all"}, {"DPAD", "dpad-all"},
+        {"LEFT", "dpad-left"}, {"RIGHT", "dpad-right"}, {"UP", "dpad-up"}, {"DOWN", "dpad-down"},
+        {"A", "x"}, {"B", "circle"}, {"X", "square"}, {"Y", "triangle"}, {"CROSS", "x"}, {"CIRCLE", "circle"}, {"SQUARE", "square"}, {"TRIANGLE", "triangle"},
+        {"LB", "l1"}, {"RB", "r1"}, {"LT", "l2"}, {"RT", "r2"}, {"L1", "l1"}, {"R1", "r1"}, {"L2", "l2"}, {"R2", "r2"}, {"L3", "l3"}, {"R3", "r3"},
+        {"VIEW", "touchpad"}, {"TOUCHPAD", "touchpad"}, {"MENU", "options"}, {"START", "options"}, {"OPTIONS", "options"},
+        {"STICK", "analog-left"}, {"LEFT STICK", "analog-left"}, {"LS", "analog-left"}, {"RIGHT STICK", "analog-right"}, {"RS", "analog-right"}};
+    if (!key || !key[0] || GetFileAttributesA("t2r-keycap-drawn.txt") != INVALID_FILE_ATTRIBUTES) return 0;
+    for (size_t i = 0; i < sizeof W / sizeof *W; i++) if (!_stricmp(key, W[i][0])) { pad_glyph(out, n, W[i][1]); return 1; }
+    return 0;
+}
 #define NR_KG_MAX 4                                              // native glyphs in one prompt (nr_style pb<k>Kg, Kg2, Kg3, Kg4)
 // several keys in one prompt: "A / D" / "W / S" (split at " / ") or "W A S D" (single characters split at spaces); 1 = every one has a
 // native glyph (out[0..*nk-1] = their image paths), 0 = keep the text cap
-static int nr_native_keys(const char *key, char out[][48], int *nk) {
+static int nr_native_keys(const char *key, char out[][48], int *nk, int pad) {
     char t[NR_KG_MAX][16];
     int n = 0;
     *nk = 0;
@@ -298,7 +312,7 @@ static int nr_native_keys(const char *key, char out[][48], int *nk) {
             s = e + 3;
             if (n == NR_KG_MAX) return 0;
         }
-    } else {
+    } else if (!pad) {
         for (const char *s = key; *s; s++) {
             if (*s == ' ') continue;
             if (s[1] && s[1] != ' ') return 0;                     // (a word such as "PAGE UP" is one key: nr_native_key)
@@ -307,7 +321,7 @@ static int nr_native_keys(const char *key, char out[][48], int *nk) {
         }
     }
     if (n < 2) return 0;
-    for (int i = 0; i < n; i++) if (!nr_native_key(t[i], out[i], 48)) return 0;
+    for (int i = 0; i < n; i++) if (!(pad ? nr_pad_key(t[i], out[i], 48) : nr_native_key(t[i], out[i], 48))) return 0;
     *nk = n;
     return 1;
 }
@@ -327,8 +341,11 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
         char k1[48] = "", k2[48] = "", kn[NR_KG_MAX][48];
         int nk = 0;
         int glyph = !strncmp(key, "menu:", 5);
-        if (!glyph && !(g_pad_mode && q->pad) && nr_native_key(key, k1, sizeof k1)) glyph = 1;     // (the game's own key glyphs, as its settings pages; t2r-keycap-drawn.txt = our caps)
-        else if (!glyph && !(g_pad_mode && q->pad) && nr_native_keys(key, kn, &nk)) glyph = 1;     // "A / D", "W / S", "W A S D": the native glyphs side by side (not a text cap)
+        const int padk = g_pad_mode && q->pad;
+        if (!glyph && padk && nr_pad_key(key, k1, sizeof k1)) glyph = 1;                            // (the pad's own glyphs - the Sony set on a DualSense - not a text cap)
+        else if (!glyph && padk && nr_native_keys(key, kn, &nk, 1)) glyph = 1;                     // "LB / RB": the pad glyphs side by side
+        else if (!glyph && !padk && nr_native_key(key, k1, sizeof k1)) glyph = 1;     // (the game's own key glyphs, as its settings pages; t2r-keycap-drawn.txt = our caps)
+        else if (!glyph && !padk && nr_native_keys(key, kn, &nk, 0)) glyph = 1;     // "A / D", "W / S", "W A S D": the native glyphs side by side (not a text cap)
         else if (glyph) {
             const char *plus = strchr(key, '+');
             if (plus) { snprintf(k1, sizeof k1, "%.*s", (int)(plus - key), key); snprintf(k2, sizeof k2, "%s", plus + 1); }

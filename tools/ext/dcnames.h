@@ -52,6 +52,7 @@ static const struct { uint64_t sid; const char *name; unsigned char late; } DC_N
     {0xb55ca68cc38e541aULL, "get-black-fade", 0},
     {0xabea7aa5c89346a5ULL, "get-channel-locator-from-ap-ref", 0},
     {0x012132a4d9588baeULL, "get-closest-enabled-interactable", 0},
+    {0x59de39146809cf43ULL, "get-controller-icon-type", 0},
     {0xcd17453cee944e36ULL, "get-current-music-playlist", 0},
     {0xb6a234a25ffbf2abULL, "get-current-zoom-blend", 0},
     {0x6b8812bd30c5cd5dULL, "get-joint-locator", 0},

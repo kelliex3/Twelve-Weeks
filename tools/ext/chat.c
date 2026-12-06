@@ -963,7 +963,7 @@ static void ch_pause_tick(uint64_t now, int on_pause) {
 // clancard.c cc_pause_layout: the boxed prompts of the ESC menu (P FRIENDS first when the in-game FRIENDS page exists) and its unread badge
 static int ch_pause_prompts(nr_prompt_t *it) {
     int n = 0;
-    if (fr13_enabled()) it[n++] = (nr_prompt_t){"P", "menu:next", nt_pl() ? "ZNAJOMI" : "FRIENDS", 1};
+    if (fr13_enabled()) it[n++] = (nr_prompt_t){"P", "menu:inspect", nt_pl() ? "ZNAJOMI" : "FRIENDS", 1};      // (pad: Y / triangle, as the MP menu's FRIENDS strip)
     it[n++] = (nr_prompt_t){"menu:select", "menu:select", "SELECT", 1};
     it[n++] = (nr_prompt_t){"menu:back", "menu:back", "BACK", 1};
     return n;
@@ -1116,8 +1116,7 @@ static void feature_chat(void) {
     }
     if (on_pause && !g_ch_ed.on && foc && !g_rp_up) {     // P on the ESC menu: the FRIENDS page over the match
         static int hp, hn;
-        int pad = MENU_NEXT_TAB(&hn);
-        if (GetAsyncKeyState('E') & 0x8000) pad = 0;     // (menu-next-tab is E on the keyboard: only P opens the page from the keyboard, as on the MP menu)
+        int pad = menu_edge_pad("menu-inspect", &hn) && g_pad_mode;      // the pad: Y / triangle (was RB), as the MP menu's FRIENDS strip; the keyboard: P only
         if ((ne_key_edge('P', &hp) || pad) && fr13_enabled()) { ui_sfx("sfx-select"); fr13_open_from_pause(); }
     }
     ch_hud_tick(now, hud);

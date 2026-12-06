@@ -112,10 +112,11 @@ static void czw_parts(uint64_t now, float marks) {
 // the switch's mouse areas: the OTHER name is the button
 static int czw_switch_over(void) { return czw_enabled() && ui_mouse_over(cz_wp() ? "anim-group.sw.swCHit" : "anim-group.sw.swWHit", 1); }
 static void czw_switch_fill(void) {
-    ui_text("anim-group.sw.swKt", g_pad_mode ? loc_tr("VIEW") : "");
-    // keyboard: the native TAB glyph (swKn); pad: the plain cap with VIEW (a page built before swKn existed keeps the cap + TAB)
-    const int kn = !g_pad_mode && ui_w("anim-group.sw.swKn");
-    if (!g_pad_mode && !kn) ui_text("anim-group.sw.swKt", "TAB");
+    // the native glyph (swKn): TAB on the keyboard, the pad's View / touchpad in the connected pad's set (pad_glyph); a page built before swKn
+    // existed keeps the cap + TAB / VIEW
+    const int kn = ui_w("anim-group.sw.swKn") != 0;
+    if (kn) { char g[64]; if (g_pad_mode) pad_glyph(g, sizeof g, "touchpad"); else snprintf(g, sizeof g, "pc/html/pc/tab.svg"); ui_image("anim-group.sw.swKn", g); }
+    else ui_text("anim-group.sw.swKt", g_pad_mode ? loc_tr("VIEW") : "TAB");
     ui_visible("anim-group.sw.swKn", kn); ui_visible("anim-group.sw.swKb", !kn); ui_visible("anim-group.sw.swKt", !kn);
     const int wp = cz_wp();
     char t[96];

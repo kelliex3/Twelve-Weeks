@@ -385,6 +385,7 @@ def add_friends_button(wdir):
         b.rect("frFill", g, b.fill(), 0xFFFFFFFF, HILITE_A, visible=0)
         b.frame("frKeyEdge", g, b.tl(34, 26, 68, 68), 0xFFE6E6E6, 200, 3.0)
         b.text("frKey", g, b.tl(34, 26, 68, 68), "P", 44, 0xFFE6E6E6, align=1, tracking=0)
+        b.image("frKg", g, b.tl(34, 26, 68, 68), "pc/html/pc/p.svg", 0xFFFFFFFF, 255, scaleMode="StretchAspect")   # the game's own key glyph (the ext: P / the pad's triangle)
         b.text("frLabel", g, tlm(130, 20, 620, 80), "FRIENDS", 50, 0xFFE6E6E6, tracking=4)
         b.text("frSub", g, b.tl(BTN_W - 470, 38, 420, 44), "", 30, 0xFF9C9A9A, face="Alternate", align=2, tracking=5)
         b.ellipse("frBadgeBg", g, b.ctr(BTN_W - 590, 60, 52, 52), 0xFFE04848, 255)["visible"] = 0

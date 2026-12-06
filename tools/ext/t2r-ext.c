@@ -21922,6 +21922,14 @@ static int pad_state(WORD *buttons, BYTE *lt, BYTE *rt, SHORT *lx, SHORT *ly) {
 // Bits: the menu / gameplay commands' own masks (0x1000 = R1, 0x200 / 0x2000 = L2 / R2, 0x10 triangle ...); L3 / R3 = 0x400 / 0x4000 from the
 // default flashlight button. t2r-pad-ui-off.txt next to the exe = XInput alone.
 static volatile int g_eng_pad;                             // ui_input_mode_tick: the game's primary device is a controller
+// the game's own pad glyph set (native get-controller-icon-type, read by ui_input_mode_tick while a pad is the primary device): its glyph path
+// builder (exe 0x16c3ee0) maps 1 = pc/html/dualshock/ (DualShock 4 + DualSense), 3 = xbox, 4 = switch, 5 = steam, 6 = steamdeck; every folder has the
+// same file names (triangle, square, x, circle, l1..r3, touchpad, options, dpad-*, analog-*). Our pad prompts use the same folder as the game's own.
+static volatile int g_pad_icon = 3;
+static const char *pad_glyph_dir(void) {
+    switch (g_pad_icon) { case 1: return "dualshock"; case 4: return "switch"; case 5: return "steam"; case 6: return "steamdeck"; default: return "xbox"; }
+}
+static void pad_glyph(char *out, size_t n, const char *name) { snprintf(out, n, "pc/html/%s/%s.svg", pad_glyph_dir(), name); }
 static struct { uint64_t f, b, pb; float s[4], ps[4]; } g_padeng;        // this frame's and the previous frame's: several joypads are updated per frame
 static void padeng_note(uint64_t b, const float *s) {
     if (g_padeng.f != g_frame) {
@@ -61115,6 +61123,10 @@ static void ui_input_mode_tick(void) {
         static int mnk_last = -1;
         uint64_t none = 0; int mnk = (uint8_t)dc_call(fnv64("is-mnk-primary-input-device?"), 0, &none) != 0;
         g_eng_pad = !mnk;
+        if (!mnk) {
+            const int64_t it = (int64_t)dc_call(fnv64("get-controller-icon-type"), 0, &none);
+            if (it >= 0 && it <= 8 && it != g_pad_icon) { static int nl; if (LOGCAP(nl, 20)) xlog("input mode: pad glyphs %s (icon type %d)", it == 1 ? "dualshock" : it == 4 ? "switch" : it == 5 ? "steam" : it == 6 ? "steamdeck" : "xbox", (int)it); g_pad_icon = (int)it; }
+        }
         if (mnk != mnk_last) { if (mnk_last >= 0) { if (mnk) g_pad_mode = 0; else { g_pad_mode = 1; g_mouse_mode = 0; } }
             static int nl; if (LOGCAP(nl, 20)) xlog("input mode: engine primary device %s", mnk ? "mouse + keyboard" : "pad"); mnk_last = mnk; }
     }

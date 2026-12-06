@@ -1686,7 +1686,7 @@ static void fr_page_tick(uint64_t now, uint64_t top) {
     }
 }
 // ------------------------------------------------------------------ the button on the MP menu / FIND MATCH
-static int g_fr_held_p, g_fr_h_nx;                     // P / menu-next as of the last frame either the button or the page looked (closing the page with P must not reopen it)
+static int g_fr_held_p, g_fr_h_nx, g_fr_h_in;                     // P / menu-next as of the last frame either the button or the page looked (closing the page with P must not reopen it)
 static int fr_btn_cursor(void) {                       // the cursor is over the strip (canvas units = friends13_widgets BTN_*)
     float cx, cy;
     return ui_cursor_canvas(&cx, &cy) && cx >= 2500.0f && cx <= 3682.0f && cy >= 266.0f && cy <= 386.0f;      // (above the lobby box, BTN_Y 266)
@@ -2050,6 +2050,19 @@ static void fr_button_tick(uint64_t now) {
     else if (g_f13.has_party) snprintf(a, sizeof a, FRT("PARTY %d/%d", "GRUPA %d/%d"), g_f13.nm, g_f13.pmax ? g_f13.pmax : 4);
     else { int on = 0; for (int i = 0; i < g_f13.nf; i++) if (fr13_presence(g_f13.f[i].status) > 0) on++; snprintf(a, sizeof a, "%d ONLINE", on); }
     ui_text("anim-group.friendsBtn.frSub", a);
+    {   // the key: the game's own glyph - P on the keyboard, the pad's triangle / Y in the connected pad's set (pad_glyph); frKg is absent in older
+        // data: the drawn P stays
+        static uint64_t lw; static int lk = -1;
+        const uint64_t kw = ui_w("anim-group.friendsBtn.frKg");
+        const int k = g_pad_mode ? 1 + g_pad_icon : 0;
+        if (kw && (kw != lw || k != lk)) {
+            char g[64];
+            if (g_pad_mode) pad_glyph(g, sizeof g, "triangle"); else snprintf(g, sizeof g, "pc/html/pc/p.svg");
+            ui_image("anim-group.friendsBtn.frKg", g);
+            ui_visible("anim-group.friendsBtn.frKey", 0); ui_visible("anim-group.friendsBtn.frKeyEdge", 0);
+        }
+        lw = kw; lk = k;
+    }
     ui_visible("anim-group.friendsBtn.frBadgeBg", badge > 0);
     ui_visible("anim-group.friendsBtn.frBadge", badge > 0);
     if (badge > 0) { snprintf(a, sizeof a, "%d", badge > 9 ? 9 : badge); ui_text("anim-group.friendsBtn.frBadge", a); }
@@ -2059,9 +2072,9 @@ static void fr_button_tick(uint64_t now) {
     // closes does not open the page either.
     int kp = game_focused() && (GetAsyncKeyState('P') & 0x8000) != 0, edge = kp && !g_fr_held_p && !g_ch_ed.on;
     g_fr_held_p = kp;
-    int pad = MENU_NEXT_TAB(&g_fr_h_nx);        // RB on the pad; never on the first look (a button held on arrival)
+    // the pad: Y / triangle (menu-inspect; was RB), read every frame for its edge, taken only in pad mode (the keyboard's P opens it there)
+    int pad = menu_edge_pad("menu-inspect", &g_fr_h_in) && g_pad_mode;      // never on the first look (a button held on arrival)
     if (g_ch_ed.on) pad = 0;
-    if (game_focused() && (GetAsyncKeyState('E') & 0x8000)) pad = 0;       // (menu-next-tab is E on the keyboard: on the MP menu only P opens the page from the keyboard)
     if (!armed) { armed = 1; pad = 0; edge = 0; }
     int clk = g_click_edge && hov;
     if (!open_ok) return;                       // (searching: the strip is information only)
