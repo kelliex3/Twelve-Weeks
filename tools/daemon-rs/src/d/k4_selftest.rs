@@ -399,6 +399,10 @@ fn mm_op(c: &Value) -> Value {
 
 pub fn selftest(input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
     std::env::set_var("T2R_HOST_CAP", "0");
+    // (the differential script against daemon.py predates the 12-06 party gate and has no game sockets: old rules unless asked)
+    if std::env::var("T2R_PARTY_GATE").is_err() {
+        std::env::set_var("T2R_PARTY_GATE", "0");
+    }
     let mut n = 0usize;
     for c in script(input) {
         n += 1;

@@ -68,6 +68,10 @@ pub struct MMState {
     pub carry_log: HashMap<String, f64>,
     /// token -> last search poll from the player's OWN game (enqueue / poll); party_carry's refresh does not touch it
     pub own_seen: HashMap<String, f64>,
+    /// 12-06 tokens whose own game is on the search page now: set by its FIND MATCH (enqueue), cleared by its leave (0x02), a seat in a match
+    /// or a dequeue. Only these refresh their search by keepalive polls: a game keeps its session socket after it leaves the search page,
+    /// and its keepalives made a carried party mate (or a lead that cancelled) count as searching again within seconds.
+    pub on_page: HashSet<String>,
     /// matches jip_pick leaves out (jip_unit_pick: the whole party does not fit there)
     pub jip_skip: HashSet<String>,
     // the getattr(self, '_x_logged', 0.0) throttles
@@ -303,6 +307,7 @@ impl MMState {
             party_split_log: HashMap::new(),
             carry_log: HashMap::new(),
             own_seen: HashMap::new(),
+            on_page: HashSet::new(),
             jip_skip: HashSet::new(),
             qhold_logged: 0.0,
             pwait_logged: 0.0,
@@ -683,6 +688,7 @@ impl MMState {
         self.qtime.insert(mid.clone(), qt);
         for t in &players {
             self.queue.shift_remove(t);
+            self.on_page.remove(t); // (its game leaves the search page for the match; its next search sets it again)
         }
         if let Some(ded) = &ded {
             // the per-match flag: the region's match server is a hub outside the seats, slot = index as ever
@@ -752,6 +758,26 @@ impl MMState {
             let away: Vec<String> =
                 mem.iter().filter(|t| book_unit(t).len() > 1 && now - self.seen.get(*t).copied().unwrap_or(0.0) > *QUEUE_FRESH).cloned().collect();
             if !away.is_empty() {
+                if *PARTY_GATE {
+                    // party gate: the parties of those members leave this lobby for GATE_APART_S, so the strangers in it can start without them
+                    // (it held the whole lobby while one mate stayed off its search page)
+                    let mut unit: Vec<String> = Vec::new();
+                    for t in &away {
+                        for m in book_unit(t) {
+                            if mem.contains(&m) && !unit.contains(&m) {
+                                unit.push(m);
+                            }
+                        }
+                    }
+                    if unit.len() < mem.len() {
+                        gate_log(Place::Form, &unit, &format!("{} off the searching page - the party leaves the lobby", tags(&away)));
+                        for t in &unit {
+                            self.book.remove(t, "party gate: a party member is off the searching page", Some(now), 0.0);
+                            self.book.keep_apart(t, &lb.lid, now + GATE_APART_S);
+                        }
+                        return SimpleGo::Wait;
+                    }
+                }
                 if throttle(self.carry_log.entry(format!("~away {}", lb.lid)).or_insert(0.0), now, 30.0) {
                     dlog!("MM-SIMPLE: lobby", lb.lid, "waits for party member(s) off the searching page:", tags(&away));
                 }
@@ -875,6 +901,15 @@ impl MMState {
             if throttle(self.carry_log.entry(format!("~odd {}", lb.lid)).or_insert(0.0), now, 60.0) {
                 dlog!("MM-SIMPLE: lobby", lb.lid, format!("{} players, nobody to send out for even teams (parties) - starts uneven", mem.len()));
             }
+        }
+        if let Err((unit, why)) = self.party_gate(&players, None, Place::Form, online, now) {
+            // 12-06 party gate: that party leaves this lobby for GATE_APART_S, the rest may start without it
+            gate_log(Place::Form, &unit, &why);
+            for t in unit.iter().filter(|t| mem.contains(*t)) {
+                self.book.remove(t, &format!("party gate: {}", why), Some(now), 0.0);
+                self.book.keep_apart(t, &lb.lid, now + GATE_APART_S);
+            }
+            return SimpleGo::Wait;
         }
         if is_relaxed {
             let s: Vec<String> = mem.iter().map(|t| format!("{} {} ms", tag(t), oi(DED.rtt(t, &reg)))).collect();
@@ -1453,6 +1488,18 @@ impl MMState {
             if players.len() > 2 && players.len() % 2 == 1 && std::env::var("T2R_EVEN_ONLY").is_ok_and(|v| !v.is_empty()) {
                 players.pop();
             }
+            if let Err((unit, why)) = self.party_gate(&players, None, Place::Form, online, now) {
+                gate_log(Place::Form, &unit, &why);
+                if book_on() {
+                    if let Some(lv) = lb {
+                        for t in unit.iter().filter(|t| lv.members.contains(*t)) {
+                            self.book.remove(t, &format!("party gate: {}", why), Some(now), 0.0);
+                            self.book.keep_apart(t, &lv.lid, now + GATE_APART_S);
+                        }
+                    }
+                }
+                return None;
+            }
             let ded = dplan.as_ref().map(|p| p.0.clone());
             return Some(self.create_match(&players, ded, grp_mode.as_deref(), grp_p1, &lob, lob_keep));
         }
@@ -1533,6 +1580,11 @@ impl MatchMaker {
             g.departed_vol.remove(&t);
             n += 1;
         }
+        let dead: Vec<String> = g.on_page.iter().filter(|t| !g.queue.contains_key(*t)).cloned().collect();
+        for t in dead {
+            g.on_page.remove(&t);
+            n += 1;
+        }
         n
     }
 
@@ -1547,6 +1599,16 @@ impl MatchMaker {
             let now = clock::now();
             g.seen.insert(token.to_string(), now);
             g.own_seen.insert(token.to_string(), now);
+            g.on_page.insert(token.to_string());
+            if *PARTY_GATE {
+                // the whole party is on its search pages now: a lobby the gate sent it out of takes it again at once
+                let mem = PARTIES.members(token);
+                if mem.len() > 1 && mem.iter().all(|m| g.on_page.contains(m)) {
+                    for m in &mem {
+                        g.book.apart.remove(m);
+                    }
+                }
+            }
             if !g.queue.contains_key(token) {
                 g.settle.insert(token.to_string(), now + *QUEUE_SETTLE);
                 let (left, mut since) = g.left.get(token).copied().unwrap_or((0.0, now));
@@ -1679,6 +1741,7 @@ impl MatchMaker {
             g.queue.insert(t.clone(), qt.get(t).copied().unwrap_or(now));
             g.seen.insert(t.clone(), now - *QUEUE_FRESH - 0.001);
             g.settle.insert(t.clone(), now + *QUEUE_SETTLE);
+            g.on_page.insert(t.clone()); // (back on the search page)
         }
         Some(players)
     }
@@ -1807,6 +1870,7 @@ impl MatchMaker {
             g.queue.insert(t.clone(), qt.get(t).copied().unwrap_or(now));
             g.seen.insert(t.clone(), now - *QUEUE_FRESH - 0.001);
             g.settle.insert(t.clone(), now + *QUEUE_SETTLE);
+            g.on_page.insert(t.clone()); // (pushed back to SEARCHING)
         }
         g.left.insert(token.to_string(), (now, qt.get(token).copied().unwrap_or(now)));
         g.last_arrival = now;
@@ -1820,6 +1884,9 @@ impl MatchMaker {
     pub fn poll(&self, token: &str) {
         let now = clock::now();
         let mut g = self.lock.lock();
+        if *PARTY_GATE && !g.on_page.contains(token) {
+            return; // 12-06: a keepalive from a game that is not on the search page is no search (see on_page)
+        }
         g.seen.insert(token.to_string(), now);
         g.own_seen.insert(token.to_string(), now);
     }
@@ -1844,6 +1911,7 @@ impl MatchMaker {
                     // 12-05 live (9051fea9): three mates' games left the searching page 0-5 s before the match formed; their own search was
                     // under T2R_CARRY_OWN_S old, so carry still counted them and the start reached only the lead. A left page = not searching.
                     g.own_seen.remove(token);
+                    g.on_page.remove(token);
                     if throttle(g.carry_log.entry(token.to_string()).or_insert(0.0), now, 30.0) {
                         dlog!("PARTY-CARRY:", tag(token), "left the searching page - kept in the search (party)");
                     }
@@ -1856,6 +1924,7 @@ impl MatchMaker {
 
     pub fn dequeue(&self, token: &str) -> bool {
         let mut g = self.lock.lock();
+        g.on_page.remove(token);
         let since = g.queue.shift_remove(token);
         if let Some(s) = since {
             g.left.insert(token.to_string(), (clock::now(), s));
@@ -1873,6 +1942,7 @@ impl MatchMaker {
     // py: daemon.py:5673 leave
     pub fn leave(&self, token: &str) {
         let mut g = self.lock.lock();
+        g.on_page.remove(token);
         g.rq.drop(token);
         if book_on() {
             g.book.remove(token, "left", None, 0.0);

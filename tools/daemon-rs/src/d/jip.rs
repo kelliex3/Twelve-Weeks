@@ -786,9 +786,82 @@ impl MatchMaker {
     /// `unqueued`: the player is not searching (RECONNECT, rejoin.rs): it is in the queue only while the pick runs
     #[allow(clippy::too_many_arguments)]
     pub fn jip_join_x(&self, token: &str, why_not: &mut Vec<String>, need: i64, only_mid: Option<&str>, team: Option<i64>, min_left: Option<f64>, unqueued: bool) -> Option<(String, i64, Vec<String>, Key)> {
+        let online: HashSet<String> = if *PARTY_GATE { PRES_TOKENS().into_iter().collect() } else { HashSet::new() };
+        let mut gd = self.lock.lock();
+        gd.jip_join_in(token, why_not, need, only_mid, team, min_left, unqueued, Some(&online))
+    }
+
+    /// 12-06: a searcher and the party mates searching with it into ONE running match in one step under MM.lock: the whole party is picked
+    /// (jip_unit_pick), passes the party gate and is seated, or nobody of it is. Before, the lead was seated, the lock let go, and every mate
+    /// joined on its own; a second join pass (the matchmaker loop and a FIND MATCH thread both run jip_pass) could take the seat in between,
+    /// and the lead loaded while the mate stayed in the menu ("could not follow"). Returns (token, mid, slot, players, old key) per member.
+    #[allow(clippy::type_complexity)]
+    pub fn jip_join_party(&self, token: &str, mates: &[String], why_not: &mut Vec<String>, only_mid: Option<&str>) -> Option<Vec<(String, String, i64, Vec<String>, Key)>> {
+        let online: HashSet<String> = if *PARTY_GATE { PRES_TOKENS().into_iter().collect() } else { HashSet::new() };
         let now = clock::now();
         let mut gd = self.lock.lock();
         let g = &mut *gd;
+        if !g.queue.contains_key(token) || g.in_match_locked(token) {
+            return None;
+        }
+        let need = 1 + mates.len() as i64;
+        let mid = if mates.is_empty() || !*PARTY_WHOLE {
+            g.jip_pick(token, why_not, None, need, only_mid, None)?.1
+        } else {
+            g.jip_unit_pick(token, mates, why_not, None, need, only_mid)?.1
+        };
+        let mut placed: Vec<String> = vec![token.to_string()];
+        placed.extend(mates.iter().cloned());
+        if let Err((unit, why)) = g.party_gate(&placed, Some(&mid), Place::Jip, &online, now) {
+            gate_log(Place::Jip, &unit, &why);
+            why_not.push(format!("{}: party gate: {}", mid, why));
+            return None;
+        }
+        let first = g.jip_join_in(token, why_not, need, Some(&mid), None, None, false, None)?;
+        let team = team_of(first.1);
+        let mut out = vec![(token.to_string(), first.0, first.1, first.2, first.3)];
+        for m in mates {
+            let mut w: Vec<String> = Vec::new();
+            match g.jip_join_in(m, &mut w, 1, Some(&mid), Some(team), None, false, None) {
+                Some(r) => out.push((m.clone(), r.0, r.1, r.2, r.3)),
+                None => {
+                    // (checked under this same lock: should not happen) the seats go back, nobody of the party is started
+                    dlog!("PARTY-GATE: join in progress - mate", tag(m), "got no seat in", mid, "after its party was checked:", w.join("; "), "- the party's seats are given back");
+                    for (t, ..) in &out {
+                        g.jip_unseat(t, &mid, now);
+                    }
+                    why_not.push(format!("{}: party mate {} got no seat", mid, tag(m)));
+                    return None;
+                }
+            }
+        }
+        Some(out)
+    }
+}
+
+impl MMState {
+    /// a seat booked by jip_join_in that is given back before its match start went out: marked left (free again at once), the player back in
+    /// the queue on its search page
+    pub fn jip_unseat(&mut self, token: &str, mid: &str, now: f64) {
+        self.departed.entry(mid.to_string()).or_default().insert(token.to_string());
+        self.departed_t.insert(token.to_string(), now - *JIP_REUSE_S - 1.0);
+        self.joining.shift_remove(token);
+        self.late_mult.remove(token);
+        self.late_bonus.remove(token);
+        self.late_prog.remove(token);
+        let since = self.qtime.get(mid).and_then(|q| q.get(token)).copied().unwrap_or(now);
+        self.queue.insert(token.to_string(), since);
+        self.seen.insert(token.to_string(), now);
+        self.on_page.insert(token.to_string());
+        JIP_BACK.lock().remove(token);
+    }
+
+    /// jip_join_x with MM.lock held. `gate`: Some(online) = the party gate for this one seat (join in progress of one player, party follow,
+    /// reconnect); None = the caller gated the whole party already (jip_join_party).
+    #[allow(clippy::too_many_arguments)]
+    pub fn jip_join_in(&mut self, token: &str, why_not: &mut Vec<String>, need: i64, only_mid: Option<&str>, team: Option<i64>, min_left: Option<f64>, unqueued: bool, gate: Option<&HashSet<String>>) -> Option<(String, i64, Vec<String>, Key)> {
+        let now = clock::now();
+        let g = self;
         if g.in_match_locked(token) || !hwid_ok(token) {
             return None; // (hwid_ok, private: no hardware report yet = no join either)
         }
@@ -807,6 +880,23 @@ impl MatchMaker {
             }
             return None;
         };
+        if let Some(online) = gate {
+            let how = if unqueued {
+                Place::Rejoin
+            } else if follow_on(token) {
+                Place::Follow
+            } else {
+                Place::Jip
+            };
+            if let Err((unit, why)) = g.party_gate(&[token.to_string()], Some(&mid), how, online, now) {
+                gate_log(how, &unit, &why);
+                why_not.push(format!("{}: party gate: {}", mid, why));
+                if unqueued {
+                    g.queue.shift_remove(token);
+                }
+                return None;
+            }
+        }
         let mut pl: Vec<String> = g.matches[&mid].clone();
         let old_key = key_of(&pl);
         let old_sid = match_sid(&pl);
@@ -889,6 +979,7 @@ impl MatchMaker {
         sid_keep_set(&new_key, old_sid);
         rekey_match_dicts(&old_key, &new_key);
         let since = g.queue.shift_remove(token).unwrap_or(now);
+        g.on_page.remove(token); // (seated: its game leaves the search page for the match)
         g.qtime.entry(mid.clone()).or_default().insert(token.to_string(), since);
         if book_on() {
             g.book.remove(token, &format!("joined the running match {}", mid), Some(now), 0.0);
@@ -1016,6 +1107,10 @@ pub fn clan_rejoin_after_booking(token: &str, mid: &str) {
     dlog!("CLAN rejoin", tag(token), "mid", mid, "after its day was booked - its next report replaces that booking (one day per match)");
 }
 
+/// token -> (match id, the session conn it went out on): the START-MATCH jip_start sent. The keepalive on that same conn does not send a
+/// second one (12-06 report pass: the duplicate was built from an older player list, a wrong map for a second).
+pub static JIP_START_SENT: LazyLock<Mutex<HashMap<String, (String, usize)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
 // py: daemon.py:6959 jip_start
 pub fn jip_start(token: &str, mid: &str, slot: i64, players: &[String]) -> bool {
     if !MM.jip_joiners(mid).iter().any(|t| t == token) {
@@ -1042,7 +1137,14 @@ pub fn jip_start(token: &str, mid: &str, slot: i64, players: &[String]) -> bool 
     CD_GOT.lock().remove(token);
     if let Some(conn) = SESSIONS.conn(token) {
         match conn.sendall(&match_start_frame(token, players)) {
-            Ok(()) => dlog!("jip: START-MATCH", tag(token), "sent on session conn"),
+            Ok(()) => {
+                dlog!("jip: START-MATCH", tag(token), "sent on session conn");
+                let mut ss = JIP_START_SENT.lock();
+                if ss.len() > 5000 {
+                    ss.clear();
+                }
+                ss.insert(token.to_string(), (mid.to_string(), std::sync::Arc::as_ptr(&conn) as usize));
+            }
             Err(e) => dlog!("jip: START-MATCH ERR", tag(token), e),
         }
     }
@@ -1147,7 +1249,7 @@ pub fn jip_pass() {
         });
         if nm_live {
             let nm = nm.clone().unwrap_or_default();
-            res = MM.jip_join_unit(token, &mates, &mut why, Some(&nm));
+            res = MM.jip_join_party(token, &mates, &mut why, Some(&nm));
             if res.is_some() {
                 dlog!("LOBBY:", tag(token), "back from the post-match screens - joins its lobby's match", nm);
             } else if !MM.lock.lock().started.contains(&nm) {
@@ -1155,9 +1257,9 @@ pub fn jip_pass() {
             }
         }
         if res.is_none() {
-            res = MM.jip_join_unit(token, &mates, &mut why, None);
+            res = MM.jip_join_party(token, &mates, &mut why, None);
         }
-        let Some((mid, slot, players, _)) = res else {
+        let Some(seats) = res else {
             let w = why.join("; ");
             let wk: String = w.chars().filter(|c| !c.is_ascii_digit()).collect();
             let mut lw = JIP_LAST_WHY.lock();
@@ -1166,33 +1268,28 @@ pub fn jip_pass() {
                 drop(lw);
                 dlog!("jip:", tag(token), "no running match to join:", w);
             }
-            continue;
-        };
-        JIP_LAST_WHY.lock().remove(token);
-        if DED.is_dedicated(&players) {
-            dedicated_join(&players, token); // (dedicated) the match server learns the joiner BEFORE its hello can arrive
-        }
-        jip_start(token, &mid, slot, &players);
-        done.insert(token.clone());
-        for m in &mates {
-            let mut why2: Vec<String> = Vec::new();
-            match MM.jip_join(m, &mut why2, 1, Some(&mid), Some(team_of(slot))) {
-                Some(r2) => {
-                    JIP_LAST_WHY.lock().remove(m);
-                    if DED.is_dedicated(&r2.2) {
-                        dedicated_join(&r2.2, m);
-                    }
-                    jip_start(m, &r2.0, r2.1, &r2.2);
-                    done.insert(m.clone());
-                }
-                None => {
-                    if *PARTY_WHOLE {
-                        done.insert(m.clone()); // (not into another match: it waits for its party)
-                    }
-                    dlog!("jip: party mate", tag(m), "could not follow", tag(token), "into", mid, "yet:", why2.join("; "));
+            if *PARTY_WHOLE {
+                for m in &mates {
+                    done.insert(m.clone()); // (not into another match on its own: it waits for its party)
                 }
             }
+            continue;
+        };
+        if seats.len() > 1 {
+            dlog!("jip: party of", tag(token), "seated together in", seats[0].1, "-", tags(&seats.iter().map(|s| s.0.clone()).collect::<Vec<_>>()));
         }
+        // (dedicated) the match server learns every joiner BEFORE its hello can arrive; then the starts
+        for (t, _, _, players, _) in &seats {
+            JIP_LAST_WHY.lock().remove(t);
+            if DED.is_dedicated(players) {
+                dedicated_join(players, t);
+            }
+        }
+        for (t, mid, slot, players, _) in &seats {
+            jip_start(t, mid, *slot, players);
+            done.insert(t.clone());
+        }
+        done.insert(token.clone());
     }
 }
 

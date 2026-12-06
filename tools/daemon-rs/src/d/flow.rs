@@ -410,6 +410,7 @@ pub fn start_match(players: &[String]) {
         }
     }
     map_index(players);
+    let mut failed: Vec<String> = Vec::new();
     for tok in players {
         LOADED.lock().remove(tok); // fresh match: clear any old loaded flag
         let Some(conn) = SESSIONS.conn(tok) else {
@@ -418,13 +419,58 @@ pub fn start_match(players: &[String]) {
         };
         match conn.sendall(&match_start_frame(tok, players)) {
             Ok(()) => dlog!("START-MATCH", tag(tok), "sent on session conn"),
-            Err(e) => dlog!("START-MATCH ERR", tag(tok), crate::pyfmt::os_error_repr(&e)),
+            Err(e) => {
+                dlog!("START-MATCH ERR", tag(tok), crate::pyfmt::os_error_repr(&e));
+                failed.push(tok.clone());
+            }
         }
+    }
+    if start_backout(players, &failed) {
+        return;
     }
     if !env_set("T2R_NO_COUNTDOWN") {
         let pl = players.to_vec();
         let _ = std::thread::Builder::new().name("countdown".into()).stack_size(256 * 1024).spawn(move || countdown(&pl));
     }
+}
+
+/// 12-06 report pass (party start race): the match formed in the same second a party mate's game left the search and closed its socket;
+/// its START-MATCH failed (broken pipe), the lead loaded alone and the mate's seat went to a join in progress. A START-MATCH that fails
+/// for a member of a party in the match calls the match off before its countdown: the failed game leaves the queue (its next FIND MATCH
+/// brings it back), everybody else goes back to SEARCHING at the old queue place, and the party gate keeps the party out until the mate
+/// searches again. T2R_START_BACKOUT=0 = off (old: the start was pushed again on the mate's keepalive, if it ever came).
+pub static START_BACKOUT: LazyLock<bool> = LazyLock::new(|| crate::env_is1("T2R_START_BACKOUT", true));
+pub fn start_backout(players: &[String], failed: &[String]) -> bool {
+    if !*START_BACKOUT || !*PARTY_GATE || failed.is_empty() {
+        return false;
+    }
+    let split: Vec<String> = failed.iter().filter(|t| PARTIES.members(t).iter().any(|m| m != *t && players.contains(m))).cloned().collect();
+    if split.is_empty() {
+        return false;
+    }
+    let Some(mid) = MM.mid_of(&lookup_token(players)) else { return false };
+    let ded = DED.is_dedicated(players);
+    let Some(back) = MM.abort(&mid, None) else { return false };
+    if ded {
+        DED.forget(match_sid(players)); // (as a countdown cancel does)
+    }
+    HM.end(&mid);
+    k_loaded_clear_match(&mid, players);
+    for p in &back {
+        LOADED.lock().remove(p);
+        CD_GOT.lock().remove(p);
+        if failed.contains(p) {
+            MM.dequeue(p); // (its game is gone: not a searcher until it searches again)
+            continue;
+        }
+        if let Some(c) = SESSIONS.conn(p) {
+            let _ = c.sendall(&[msg(0x11, &srv_note("dropped", p)), msg(0x03, &[])].concat());
+        }
+    }
+    k_forget_match_state(players);
+    dlog!("MATCH-ABORT start failed for party member(s)", tags(&split), "in", mid, "- called off before the countdown, the others back to searching:", tags(&back));
+    evt!("reaped", mid, format!("START-MATCH failed for party member {}: called off before the countdown", tags(&split)), tags(&back));
+    true
 }
 
 /// (selftest) `time.sleep` is a no-op in the harness

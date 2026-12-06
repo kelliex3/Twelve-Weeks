@@ -73,6 +73,7 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
     std::env::set_var("T2R_MATCHD_SECRET", "s3cret");
     std::env::set_var("T2R_DED_ALLOW_LOOPBACK", "1");
     let _ = crate::log::take_captured();
+    *TEST_LINKS_DOWN.lock() = Some(std::collections::HashSet::new()); // (no game sockets here: every token has a live link unless listed)
     check!(DED.enabled() && DED.regions.len() == 1, "T2R_DEDICATED=2 with one region: enabled");
     DED.start_links();
     check!(wait_for(10.0, || DED.regions[0].healthy()), "the link to the fake region is up (pong)");
@@ -222,6 +223,7 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
                 g.seen.insert(t.clone(), now);
                 g.settle.insert(t.clone(), now - 1.0);
                 g.own_seen.insert(t.clone(), now); // its own game is on the search page
+                g.on_page.insert(t.clone());
             }
         };
         let _ = crate::log::take_captured();
@@ -246,6 +248,7 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
             let mut g = MM.lock.lock();
             for m in &sim[1..4] {
                 g.own_seen.insert(m.clone(), now);
+                g.on_page.insert(m.clone());
             }
         }
         let _ = crate::log::take_captured();
@@ -480,7 +483,7 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
                 g.seen.insert(two[0].clone(), now - MatchMaker::QUEUE_TTL - 1.0);
             }
             MM.dequeue_search(&two[1]); // (live: the mate's game left the page as well, one second later)
-            let _ = MM.try_form();
+            let early = MM.try_form(); // (party gate: the party left the lobby already, the solos may start on this pass)
             let (lead_in, mate_in) = {
                 let g = MM.lock.lock();
                 (g.queue.contains_key(&two[0]), g.queue.contains_key(&two[1]))
@@ -488,13 +491,25 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
             check!(!lead_in && mate_in, "whole: the lead's search ended, the mate's not yet");
             quiet();
             let mut got: Vec<String> = Vec::new();
+            if let Some((mid, p)) = &early {
+                got = p.clone();
+                MM.lock.lock().forget_locked(mid);
+            }
             for _ in 0..3 {
+                if !got.is_empty() {
+                    break;
+                }
                 if let Some((mid, p)) = MM.try_form() {
                     got = p.clone();
                     MM.lock.lock().forget_locked(&mid);
                     break;
                 }
                 quiet();
+            }
+            if !(got.len() == 4 && !got.contains(&two[1])) {
+                for l in crate::log::take_captured().iter().filter(|l| l.contains("LOBBY") || l.contains("MM-SIMPLE") || l.contains("PARTY")).rev().take(40).collect::<Vec<_>>().into_iter().rev() {
+                    let _ = writeln!(out, "     | {}", l);
+                }
             }
             check!(got.len() == 4 && !got.contains(&two[1]), format!("whole: the 4 solos start without the lone party mate ({} players, mate in: {})", got.len(), got.contains(&two[1])));
             // the lead searches again: the party starts together
@@ -615,6 +630,192 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
                 sim[1..4].iter().all(|t| has(t)) && !sim[4..].iter().any(|t| has(t)) && !fr.windows(4).any(|w| w == b"[T1]" || w == b"[T2]"),
                 "search page: out of a lobby, a party member lists its party only"
             );
+        }
+        // 12-06 PARTY GATE: the failures players hit, replayed. Party = Sim0 (lead) + Sim1..3; Sim4.. solos.
+        if *PARTY_GATE && *MM_SIMPLE && book_on() {
+            let party: Vec<String> = sim[0..4].to_vec();
+            let eight: Vec<String> = sim[0..8].to_vec();
+            let in_f = |f: &Formed, t: &String| f.as_ref().is_some_and(|(_, p)| p.contains(t));
+            let whole_or_none = |f: &Formed, u: &[String]| u.iter().all(|t| in_f(f, t)) || u.iter().all(|t| !in_f(f, t));
+            let forget = |f: &Formed| {
+                if let Some((mid, _)) = f {
+                    MM.lock.lock().forget_locked(mid);
+                }
+            };
+            let links_down = |v: &[&String]| {
+                *TEST_LINKS_DOWN.lock() = Some(v.iter().map(|t| (*t).clone()).collect());
+            };
+            let _ = crate::log::take_captured();
+            // 1. a mate's game leaves the search page in the same second the full lobby would start
+            reset(&eight);
+            MM.dequeue_search(&sim[2]);
+            let f = MM.try_form();
+            check!(!party.iter().any(|t| in_f(&f, t)), "gate: a mate that left the search in the same second - nobody of the party starts");
+            forget(&f);
+            // 1b. its game keeps the session socket and sends keepalives (0x05 / 0x15) from the menu: still no search
+            for _ in 0..3 {
+                MM.poll(&sim[2]);
+            }
+            let f = MM.try_form();
+            check!(!party.iter().any(|t| in_f(&f, t)), "gate: keepalives of a game off the search page do not make it count as searching");
+            forget(&f);
+            // 1c. it searches again: the whole party starts with the solos
+            let f = MM.enqueue(&sim[2]);
+            let f = if f.is_some() { f } else { MM.try_form() };
+            if !(f.as_ref().is_some_and(|(_, p)| p.len() == 8) && party.iter().all(|t| in_f(&f, t))) {
+                for l in crate::log::take_captured().iter().filter(|l| l.contains("LOBBY") || l.contains("MM-SIMPLE") || l.contains("PARTY")).rev().take(30).collect::<Vec<_>>().into_iter().rev() {
+                    let _ = writeln!(out, "     | {}", l);
+                }
+            }
+            check!(f.as_ref().is_some_and(|(_, p)| p.len() == 8) && party.iter().all(|t| in_f(&f, t)), "gate: the mate searches again - the whole party starts together");
+            forget(&f);
+            // 2. a mate's game crashed (no session link) while still listed as searching: no start for the party, the strangers keep their lobby
+            reset(&eight);
+            links_down(&[&sim[3]]);
+            let f = MM.try_form();
+            let lg = crate::log::take_captured().join("\n");
+            check!(!party.iter().any(|t| in_f(&f, t)) && lg.contains("PARTY-GATE: new match refused") && lg.contains("no live session link"),
+                "gate: a mate without a live link (crashed game) - the party does not start, logged");
+            forget(&f);
+            // 2b. back (restarted game, search page up again): the party starts
+            links_down(&[]);
+            reset(&eight);
+            let f = MM.try_form();
+            check!(party.iter().all(|t| in_f(&f, t)), "gate: the mate is back with a live link - the party starts together");
+            forget(&f);
+            // 3. a carried mate whose own game is not on the search page, even with a fresh carry (unready / not searching on its end)
+            reset(&eight);
+            MM.lock.lock().on_page.remove(&sim[1]);
+            let f = MM.try_form();
+            let lg = crate::log::take_captured().join("\n");
+            check!(!party.iter().any(|t| in_f(&f, t)) && lg.contains("not searching in its own game"), "gate: a mate not searching on its own end - the party waits");
+            forget(&f);
+            // 4. more searchers than seats with a party of 4, then of 3: the party is in the match whole or not at all
+            reset(&sim[0..9].to_vec());
+            let mut f = MM.try_form();
+            if f.is_none() {
+                f = MM.try_form();
+            }
+            check!(f.is_some() && whole_or_none(&f, &party), format!("gate: 9 searching, party of 4 - whole or none ({:?} players)", f.as_ref().map(|x| x.1.len())));
+            forget(&f);
+            PARTIES.leave(&sim[3]);
+            let three: Vec<String> = sim[0..3].to_vec();
+            reset(&sim[0..9].to_vec());
+            let mut f = MM.try_form();
+            if f.is_none() {
+                f = MM.try_form();
+            }
+            check!(f.is_some() && whole_or_none(&f, &three), "gate: 9 searching, party of 3 - whole or none");
+            forget(&f);
+            // 5. join in progress: the party of 3 goes into a running match in one step, all on one team
+            let g1: Vec<String> = sim[4..7].to_vec(); // (2 v 1: three free seats on the smaller team)
+            let put_g1 = |pl: &Vec<String>| {
+                let now = clock::now();
+                let mut g = MM.lock.lock();
+                g.matches.insert("g1".into(), pl.clone());
+                g.formed.insert("g1".into(), now - 200.0);
+                g.launched.insert("g1".into());
+                g.started.insert("g1".into());
+                g.started_t.insert("g1".into(), now - 150.0);
+                g.clock.insert("g1".into(), (700.0, 900.0, false, now));
+                g.lives.insert("g1".into(), (20, 20, now));
+                for t in pl {
+                    g.queue.shift_remove(t);
+                    g.on_page.remove(t);
+                }
+                MATCH_MAP.lock().insert(key_of(pl), 1);
+                DED.assign(match_sid(pl), &DED.regions[0]);
+            };
+            let old_q = |who: &[String]| {
+                let now = clock::now();
+                let mut g = MM.lock.lock();
+                for t in who {
+                    g.queue.insert(t.clone(), now - 500.0);
+                }
+            };
+            reset(&three);
+            put_g1(&g1);
+            old_q(&three);
+            let mut why = Vec::new();
+            let r = MM.jip_join_party(&sim[0], &three[1..], &mut why, None);
+            let ok = r.as_ref().is_some_and(|v| v.len() == 3 && v.iter().all(|x| x.1 == "g1") && v.iter().all(|x| team_of(x.2) == team_of(v[0].2)));
+            if !ok {
+                let _ = writeln!(out, "     jip party: {:?} why {}", r.as_ref().map(|v| v.iter().map(|x| (x.1.clone(), x.2)).collect::<Vec<_>>()), why.join("; "));
+            }
+            check!(ok, "gate: join in progress seats the party of 3 in one step, one team");
+            MM.lock.lock().forget_locked("g1");
+            // 5b. a mate leaves the search in the same second: nobody of the party is seated
+            reset(&three);
+            put_g1(&g1);
+            old_q(&three);
+            MM.dequeue_search(&three[2]);
+            let mut why = Vec::new();
+            let r = MM.jip_join_party(&sim[0], &three[1..], &mut why, None);
+            let seated = MM.lock.lock().matches.get("g1").map(|p| three.iter().filter(|t| p.contains(*t)).count()).unwrap_or(9);
+            check!(r.is_none() && seated == 0, format!("gate: join in progress, a mate left the search - nobody of the party seated ({})", why.join("; ")));
+            MM.lock.lock().forget_locked("g1");
+            // 5c. one member through the single-seat join (a second pass, an old caller): refused, its mates are not with it
+            reset(&three);
+            put_g1(&g1);
+            old_q(&three);
+            let mut why = Vec::new();
+            let r = MM.jip_join(&sim[0], &mut why, 1, None, None);
+            check!(r.is_none() && why.iter().any(|w| w.contains("party gate")), "gate: a single seat for a party member alone is refused");
+            // (late join wrong map) a START built from an older list of a running match uses that match's map, never a new pick
+            {
+                let mut stale = g1.clone();
+                stale.push(tok("StaleJoiner"));
+                let before = *ROTATION.lock();
+                check!(map_index(&stale) == 1 && *ROTATION.lock() == before && map_index(&g1[..2]) == 1, "jip map: a stale player list of a running match gets the match's map");
+                MATCH_MAP.lock().shift_remove(&key_of(&stale));
+            }
+            MM.lock.lock().forget_locked("g1");
+            // 6. party follow: the leader plays, a ready mate searching on its own end goes in; with a dead link it does not
+            let lead_in: Vec<String> = vec![sim[0].clone(), sim[4].clone(), sim[5].clone(), sim[6].clone()];
+            reset(&[sim[1].clone()]);
+            put_g1(&lead_in);
+            let _ = crate::log::take_captured();
+            links_down(&[&sim[1]]);
+            jip_pass();
+            let lg = crate::log::take_captured().join("\n");
+            let in_g1 = |t: &String| MM.lock.lock().matches.get("g1").is_some_and(|p| p.contains(t));
+            check!(!in_g1(&sim[1]) && lg.contains("PARTY-GATE: party follow refused"), "gate: party follow - a mate without a live link is not seated");
+            links_down(&[]);
+            {
+                let now = clock::now();
+                let mut g = MM.lock.lock();
+                g.own_seen.insert(sim[1].clone(), now);
+                g.seen.insert(sim[1].clone(), now);
+                g.on_page.insert(sim[1].clone());
+            }
+            jip_pass();
+            let lg = crate::log::take_captured().join("\n");
+            check!(in_g1(&sim[1]) && lg.contains("PARTY-FOLLOW:"), format!("gate: party follow - the searching mate joins its leader's match ({})", lg.lines().filter(|l| l.contains("PARTY")).collect::<Vec<_>>().join(" | ")));
+            MM.lock.lock().forget_locked("g1");
+            PARTIES.invite_token(&sim[0], &sim[3]);
+            let _ = PARTIES.accept_token(&sim[3], &sim[0]);
+            let _ = crate::log::take_captured();
+            // 7. START-MATCH failed for a party mate (its game closed the socket in the same second): the match is called off before the
+            // countdown, the mate leaves the queue, the rest search again; a failed solo does not call a match off
+            reset(&eight);
+            let f = MM.try_form();
+            match &f {
+                Some((mid, pl)) if party.iter().all(|t| pl.contains(t)) => {
+                    check!(!start_backout(pl, &[sim[5].clone()]) && MM.lock.lock().matches.contains_key(mid), "start backout: a failed START for a solo does not call the match off");
+                    let ok = start_backout(pl, &[sim[2].clone()]);
+                    let lg = crate::log::take_captured().join("
+");
+                    let (gone, mate_q, rest_q) = {
+                        let g = MM.lock.lock();
+                        (!g.matches.contains_key(mid), g.queue.contains_key(&sim[2]), pl.iter().filter(|t| **t != sim[2]).all(|t| g.queue.contains_key(t)))
+                    };
+                    check!(ok && gone && !mate_q && rest_q && lg.contains("MATCH-ABORT start failed"), format!("start backout: a failed START for a party mate calls the match off, the rest search again ({} {} {} {})", ok, gone, mate_q, rest_q));
+                    let f2 = MM.try_form();
+                    check!(!f2.as_ref().is_some_and(|(_, p)| party.iter().any(|t| p.contains(t))), "start backout: the party does not start again without the mate");
+                    forget(&f2);
+                }
+                _ => check!(false, "start backout: the full lobby with the party formed"),
+            }
         }
         for t in &sim {
             PARTIES.leave(t);

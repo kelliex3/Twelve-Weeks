@@ -1242,7 +1242,11 @@ pub fn handle_batch(conn: &Conn, addr: Addr, st: &mut ConnSt, batch: &mut Batch)
         if st.session && tok2.as_deref().is_some_and(|t| MM.in_match(t)) {
             // matched: push the match-start on THIS (live keepalive) conn, once.
             let t2 = tok2.clone().unwrap_or_default();
-            if st.started != MM.mid_of(&t2) {
+            let cur_mid = MM.mid_of(&t2);
+            let jip_sent = cur_mid.as_ref().is_some_and(|m| JIP_START_SENT.lock().get(&t2).is_some_and(|(sm, p)| sm == m && *p == std::sync::Arc::as_ptr(conn) as usize));
+            if st.started != cur_mid && jip_sent {
+                st.started = cur_mid; // (jip_start sent this match's START on this very conn)
+            } else if st.started != MM.mid_of(&t2) {
                 conn.sendall(&match_start_frame(&t2, &MM.players_of(&t2).unwrap_or_default()))?;
                 st.started = MM.mid_of(&t2);
                 dlog!("START-ON-KEEPALIVE", pa(addr), tag(&t2));
