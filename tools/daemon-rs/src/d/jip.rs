@@ -711,6 +711,13 @@ impl MatchMaker {
         social::held_parties(&ready, &PARTIES).0
     }
 
+    /// still in the search right now: queued and fresh. The jip ready list is taken once per round; a game that left the searching page
+    /// since then (its 0x02 is handled on another thread) is no longer fresh (dequeue_search makes a party mate stale).
+    pub fn still_searching(&self, t: &str) -> bool {
+        let g = self.lock.lock();
+        g.queue.contains_key(t) && clock::now() - g.seen.get(t).copied().unwrap_or(0.0) <= *QUEUE_FRESH
+    }
+
     // py: daemon.py:5724 jip_acked
     pub fn jip_acked(&self, token: &str) -> bool {
         let g = self.lock.lock();
@@ -1120,6 +1127,17 @@ pub fn jip_pass() {
         } else {
             Vec::new()
         };
+        // a game that left the searching page after this round's ready list was taken must not be seated: it would get a slot but no
+        // session to carry the start (live: a party mate's game left the search in the same second its party was seated; the lead loaded,
+        // the mate sat in the menu and its slot stayed held). The whole party waits until that game searches again.
+        if let Some(gone) = std::iter::once(token).chain(mates.iter()).find(|t| !MM.still_searching(t)) {
+            dlog!("jip:", tag(gone), "left the search during this round - not seated", if mates.is_empty() { String::new() } else { format!("(party of {} waits for it)", tag(token)) });
+            done.insert(token.clone());
+            for m in &mates {
+                done.insert(m.clone());
+            }
+            continue;
+        }
         let mut why: Vec<String> = Vec::new();
         let mut res = None;
         let nm = if *LOBBY_KEEP && *REQUEUE { MM.lock.lock().rq.next_of(token).filter(|n| !n.is_empty()) } else { None };
