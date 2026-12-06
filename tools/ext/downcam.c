@@ -304,7 +304,10 @@ static void dlg_tick(void) {
     if (!g_dlg.ok && g_dlg.rs == 0) g_dlg.wall_d = -1.0f;
     if (g_dlg.rs == 1) {      // last frame's ray: the wall's distance along it
         float tr = ray_t(g_dlg.ray); g_dlg.ray = 0; g_dlg.rs = 0;
+        float wd0 = g_dlg.wall_d;
         g_dlg.wall_d = tr >= 0.0f && tr < 0.98f ? tr * g_dlg.rlen : -1.0f;
+        if ((wd0 >= 0.0f) != (g_dlg.wall_d >= 0.0f)) g_dlg.n_flip++;
+        if (g_dlg.wall_d >= 0.0f) g_dlg.hit_t = gsh_now();
     }
     if (g_dlg.rs == 0 && g_dlg.want_ok) {   // toward the lens the render thread would show without us, 0.30 m past it
         float L[3] = {g_dlg.want[0], g_dlg.want[1], g_dlg.want[2]}, d[3] = {L[0] - S[0], L[1] - S[1], L[2] - S[2]}, l = __builtin_sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -339,10 +342,11 @@ static void dlg_tick(void) {
     g_dlg.t = gsh_now(); g_dlg.ok = 1;
     if ((g_dlg.n_wall || g_dlg.n_body || g_dlg.n_floor || g_dlg.n_other) && g_t60 - nl > 60) {
         nl = g_t60;
-        xlog("downlens: last ~1 s - lens pulled in front of a wall %u frame(s) (max %.2f m, wall %.2f m from the upper body), out of our body %u (max %.2f m), over the floor %u",
-             g_dlg.n_wall, (double)g_dlg.pull_max, (double)g_dlg.wall_d, g_dlg.n_body, (double)g_dlg.push_max, g_dlg.n_floor);
+        xlog("downlens: last ~1 s - lens pulled in front of a wall %u frame(s) (max %.2f m, wall %.2f m from the upper body), out of our body %u (max %.2f m), over the floor %u"
+             " | wall ray hit <-> clear %u time(s), release held %u frame(s) (%.1f s after the last hit)",
+             g_dlg.n_wall, (double)g_dlg.pull_max, (double)g_dlg.wall_d, g_dlg.n_body, (double)g_dlg.push_max, g_dlg.n_floor, g_dlg.n_flip, g_dlg.n_hold, DLG_HOLD_S);
         if (g_dlg.n_other) xlog("downlens: last ~1 s - lens stepped out of another player's body %u frame(s) (max %.2f m; t2r-down-lens-others-old.txt = the old guard)", g_dlg.n_other, (double)g_dlg.other_max);
-        g_dlg.n_wall = g_dlg.n_body = g_dlg.n_floor = g_dlg.n_other = 0; g_dlg.push_max = g_dlg.pull_max = g_dlg.other_max = 0.0f;
+        g_dlg.n_wall = g_dlg.n_body = g_dlg.n_floor = g_dlg.n_other = g_dlg.n_flip = g_dlg.n_hold = 0; g_dlg.push_max = g_dlg.pull_max = g_dlg.other_max = 0.0f;
     }
 }
 static void gdn_tick(void) {
