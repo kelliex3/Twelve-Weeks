@@ -11184,6 +11184,46 @@ static void hitfx_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
 // melee execution runs on our screen, the tick is not shown. Prologue: push rsi; sub rsp,0xb0 (9 bytes) + mov rax,[rip+x] (7).
 static int psync_active(void);
 static int psync_hit_tick_ok(uint64_t i0, uint64_t i1);   // paired.c (build break at bf7ab03: used before the include)
+// Hit marker kinds (down / kill), as the game's own MP marker draws them. The tick is drawn by the DC script projectile-hit-tick-func-mp
+// (gui2-script-funcs-game-impl.bin), sound by projectile-hit-sfx-func-mp; ShowHitTickWidget's six flag bytes are the scripts' args 1..6:
+//   f0 head  -> mpHeadShot shape, sfx-mp-hitmarker-headshot (with f1: -helmet)
+//   f1 armour -> mpArmorShot shape, sfx-mp-hitmarker-armor
+//   f2 KILL  -> pure red (1, 0, 0) + sfx-mp-hitmarker-kill
+//   f3 DOWN  -> light red (1, .2, .2) + sfx-mp-hitmarker-kill
+//   f4 stun, f5 the victim is a character (bodyshot); the shape follows head / armour / body, the colour kill / down / white.
+// The engine's damage path (exe 0x1411a0280) sets f2 / f3 from the victim's local health: f3 = this hit takes a standing target's health
+// to 0, f2 = the target already sits at 0 and the hit empties its downed pool (or it is dead after the apply). Our puppets do not carry
+// those values (the victim's own client decides down / death), so neither flag ever came up. The damage detour notes our prediction per
+// slot (gore_note_hit: the down = it had health left and this hit takes it to 0 on a standing target; the kill = gore's killing-shot test,
+// which already waits out the victim's 1 s down protection and counts a Military Sniper headshot on a standing target); the hook below
+// turns it into f3 / f2 for the tick of the same hit. t2r-no-hit-kinds.txt = off. SP's own script (projectile-hit-tick-func-sp) has
+// only the kill red (plus a grey tick for a lethal hit on an NPC that does not die) and a kill sweetener sound.
+static uint64_t g_hm_frame[T2R_MAX_PEERS];
+static uint8_t g_hm_kind[T2R_MAX_PEERS];          // 1 down, 2 kill, for the hit of frame g_hm_frame
+static void hm_note(uint32_t slot, int kind) {
+    if (slot >= T2R_MAX_PEERS || kind < 1) return;
+    if (g_hm_frame[slot] != g_frame) g_hm_kind[slot] = 0;
+    g_hm_frame[slot] = g_frame;
+    if (kind > g_hm_kind[slot]) g_hm_kind[slot] = (uint8_t)kind;
+}
+static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
+    static int off = -1, nl;
+    typedef void *(*fn_proc)(uint64_t);
+    if (off < 0) { FILE *f = exe_side_open("t2r-no-hit-kinds.txt", "r"); off = f != NULL; if (f) fclose(f); }
+    if (off || !vid) return;
+    int slot = -1;
+    for (uint32_t s = 0; s < T2R_MAX_PEERS && slot < 0; s++) {
+        uint8_t *peer = t2r_peer(s);
+        uint64_t h = peer && !IsBadReadPtr(peer, 0x68) ? *(uint64_t *)(peer + 0x60) : 0;
+        uint8_t *proc = h && h != ~0ULL ? (uint8_t *)((fn_proc)VMA(0x18000A200))(h) : NULL;
+        if (proc && !IsBadReadPtr(proc + 0xc0, 8) && *(uint64_t *)(proc + 0xc0) == vid) slot = (int)s;
+    }
+    if (slot < 0 || g_frame - g_hm_frame[slot] > 2 || !g_hm_kind[slot]) return;
+    int k = g_hm_kind[slot];
+    g_hm_kind[slot] = 0;                              // one tick per noted hit
+    if (k == 2) { *f2 = 1; *f3 = 0; } else if (!*f2) *f3 = 1;
+    if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick", slot, k == 2 ? "KILL (red)" : "DOWN (light red)");
+}
 static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uint8_t f2, uint8_t f3, uint8_t f4, uint8_t f5,
                           uint64_t pos, int32_t dmg, uint64_t i0, uint64_t i1) {
     if (psync_active()) {                      // (every execution, gun or melee, runs as a psync paired move)
@@ -11193,6 +11233,7 @@ static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uin
         if (!ok) return;
     }
     if (dmg > 0) music_event(3.0f, "we hit an enemy");
+    hm_kind_flags(i1, &f2, &f3);
     g_hit_tick_tramp(root, w, f0, f1, f2, f3, f4, f5, pos, dmg, i0, i1);
 }
 static void install_hit_tick_hook(void) {
@@ -13224,6 +13265,8 @@ static void gore_note_hit(uint32_t slot, uint8_t *peer, uint8_t *di) {
         kill = g_gore_acc[slot] >= hpe - 0.5f;
         snprintf(why, sizeof why, "downed target, our shots so far %.1f %s their hp %.1f", g_gore_acc[slot], kill ? ">=" : "<", hp);
     }
+    if (kill) hm_note(slot, 2);       // hit marker kinds (hm_kind_flags): kill = red tick; a hit that takes a standing target to 0 = the down tick
+    else if (!g_peer_downed[slot] && !is_teammate(slot) && hp > 0.5f && hp - d <= 0.5f) hm_note(slot, 1);
     if (kill && !gore_fix_off()) { g_gore_lethal_until[slot] = g_frame + 12; g_gore_flag_frame[slot] = g_frame; }
     int snipe = kill && g_gore_snipe[slot] == g_frame;
     if (kill && !gore_fix_off() && (g_peer_downed[slot] == 1 || snipe) && g_send_tramp && !gx_gun_attacker_slot(slot)) {      // the victim's own screen gets the same pick (it never sees an Attack event for a remote hit)
