@@ -1,5 +1,5 @@
 # Scratch-pak editor (tests + `editor_import.py --export-kits`): applies a JSON op list to a copy of a pak through the SceneEditor Core DLL.
-#   -Ops  JSON {move: [{name, pos}], set_art: [{name, art}], add_medkits: [{name, pos, quat}], add_random: [{name, art, pos, quat}], remove: [name],
+#   -Ops  JSON {move: [{name, pos}], set_art: [{name, art, [scale]}], add_medkits: [{name, pos, quat}], add_random: [{name, art, pos, quat, [scale], [type]}], remove: [name],
 #         place: [{name, pos, quat}] (pose of an existing spawner), add_clone: [{from, name, pos, quat}] (copy of a spawner of the input pak, or of -Ref),
 #         rename: [{from, to}] (applied last, in order)}   -Ref  optional second pak that add_clone `from` falls back to (editor_stock.py)
 param([string]$In, [string]$Out, [string]$Ops, [string]$Ref)
@@ -47,6 +47,7 @@ foreach ($m in @($js.set_art)) {
     if (-not $m) { continue }
     $s = $by[$m.name]; if (-not $s) { throw "no spawner $($m.name)" }
     $s.ArtGroup = $m.art
+    if ($m.scale) { $s.Scale = [Numerics.Vector3]::new([float]$m.scale[0], [float]$m.scale[1], [float]$m.scale[2]) }
 }
 $flag = ($by["player"].SpawnerProperties | Select-Object -First 1)
 foreach ($k in @($js.add_medkits)) {
@@ -69,6 +70,8 @@ foreach ($k in @($js.add_random)) {
     $n.ArtGroup = $k.art
     $n.Position = [Numerics.Vector3]::new([float]$k.pos[0], [float]$k.pos[1], [float]$k.pos[2])
     $n.SourceRotationQuaternion = [Numerics.Quaternion]::new([float]$k.quat[0], [float]$k.quat[1], [float]$k.quat[2], [float]$k.quat[3])
+    if ($k.scale) { $n.Scale = [Numerics.Vector3]::new([float]$k.scale[0], [float]$k.scale[1], [float]$k.scale[2]) }
+    if ($k.type) { $n.ProcessType = [Enum]::Parse($ptT, $k.type) }
     $keep.Add($n)
 }
 foreach ($m in @($js.rename)) {

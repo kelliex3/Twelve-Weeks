@@ -567,6 +567,12 @@ def stage_modfs(salt=0):
                 last = max(i for i, x in enumerate(lst) if x.startswith(p.split("/")[0] + "/"))
                 lst.insert(last + 1, p)
         print(f"sp maps: edited level pak {p} added to the manifest")
+    # Level Editor grass painter: spawners with art t2r-lv-<asset> (a mesh of the map's own levels) -> one actor pak per kind and scale step,
+    # the spawners' art rewritten to it, `actor` lines in the block that loads the pak (tools/maps/level_props.py). T2R_LEVEL_PROPS=0 = off.
+    sys.path.insert(0, os.path.join(TOOLS, "maps"))
+    import level_props
+    level_props.stage(STAGE, paths, order)
+    _prof.lap('level props (painted level meshes)')
     tt_size = None
     if sp_sizes:
         ls_size, tt_size = sp_sizes["level-sets"], sp_sizes["test-tasks"]
