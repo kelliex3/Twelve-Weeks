@@ -530,7 +530,7 @@ pub fn searching_frame(self_tok: Option<&str>) -> Vec<u8> {
 }
 
 // ---------------------------------------------------------------- name caches (daemon.py:738-784)
-pub static NAME_CACHE_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_NAME_CACHE_S", 3.0));
+pub static NAME_CACHE_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_NAME_CACHE_S", 30.0));
 struct CEnt<V> {
     exp: f64,
     gen: (i64, i64),
