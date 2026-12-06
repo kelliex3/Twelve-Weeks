@@ -717,6 +717,7 @@ static const loc_ent_t LOC_PL[] = {
     {"The bow is silent, and a fully drawn arrow hits harder. Pick your arrows back up after the fight.", "Łuk jest cichy, a strzała przy maksymalnie naciągniętej cięciwie zadaje więcej obrażeń. Po walce zbieraj swoje strzały."},
     {"Bullets drop with gravity. Aim higher to compensate.", "Grawitacja sprawia, że pociski wytracają wysokość. Mierz wyżej, aby to skompensować."},
     {"A pipe bomb's fuse burns for a moment before it goes off. Lob one over cover to catch an enemy hiding behind it.", "Lont bomby rurowej pali się chwilę przed wybuchem. Przerzuć ją nad osłoną, żeby dopaść wroga ukrytego za nią."},
+    {"A pipe bomb can be planted as a mine. Press fire without aiming, then let an enemy walk into it.", "Bombę rurową można podłożyć jako minę. Naciśnij strzał bez celowania i poczekaj, aż wróg w nią wejdzie."},
     {"Smoke bomb clouds completely block enemy vision, hiding your movements and preventing them from firing on you.", "Bomby dymne ukrywają przed wrogami twoje ruchy i uniemożliwiają im strzelanie do ciebie."},
     {"One-handed melee weapons are fast and durable. Two-handed melee weapons are slower but deal massive damage.", "Jednoręczna broń do walki wręcz jest wytrzymała i pozwala błyskawicznie wykonać atak. Broń oburęczna nieco cię spowolni, ale możesz dzięki niej ciężko ranić przeciwników."},
     {"Upgraded melee weapons are restored to full durability and have greatly increased damage.", "Ulepszenie broni do walki wręcz przywraca jej pełną wytrzymałość i znacznie zwiększa zadawane nią obrażenia."},
@@ -1080,6 +1081,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Late Join Bonus", "Premia za późne dołączenie"},
     {"WARNING: The enemy has our lockbox partially open!", "UWAGA: Wróg częściowo otworzył naszą skrytkę!"},
     {"WARNING: The enemy has almost opened our lockbox! Get back and defend it!", "UWAGA: Wróg prawie otworzył naszą skrytkę! Wracaj i jej broń!"},
+    {"Click again to buy %s for %d parts.", "Kliknij ponownie, aby kupić: {1} za {2} części."},
     {"Enemies are deadly accurate when you're charging towards them.", "Strzały wrogów są bardzo celne, kiedy biegniesz wprost na nich."},
     {"Stay crouched behind cover to protect from gunfire.", "Kucaj za osłonami, aby uniknąć ostrzału."},
     {"Don't approach enemies directly, use the environment to flank them.", "Nie podchodź do przeciwników od przodu - korzystaj z elementów otoczenia, by zajść ich z boku."},
@@ -2197,7 +2199,7 @@ static const loc_ent_t LOC_PL[] = {
     {"The server did not answer. Try again.", "Serwer nie odpowiedział. Spróbuj ponownie."},
     {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Molotovs</font>. Bursts on impact: kills within 1.6 m, then burns.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">koktajle Mołotowa</font>. Pęka przy uderzeniu: zabija w promieniu 1,6 m, a następnie wywołuje pożar."},
     {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Shivs</font>. A shiv kills an unaware enemy from behind, or a stunned one. Used up on the kill.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">ostrza</font>. Ostrze zabija nieświadomego wroga od tyłu albo ogłuszonego. Zużywa się przy zabójstwie."},
-    {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Nail Bombs</font>. Explodes 1.5 s after landing. Lethal within 2 m.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">bomby gwoździowe</font>. Wybucha 1,5 s po upadku. Zabójcza w promieniu 2 m."},
+    {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Nail Bombs</font>. Lethal within 2 m. Fire without aiming plants it as a mine.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">bomby gwoździowe</font>. Zabójcza w promieniu 2 m. Strzał bez celowania podkłada ją jako minę."},
     {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Stun Bombs</font>. Stuns all within 5.5 m after 1.5 s. No damage.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">bomby ogłuszające</font>. Po 1,5 s ogłusza wszystkich w promieniu 5,5 m. Bez obrażeń."},
     {"Grants the ability to craft <font face=\"default\" color=\"t2-menu-description-bold\">Melee Upgrades</font>. Full durability. The next blow downs a target at once, free of wear.", "Pozwala tworzyć <font face=\"default\" color=\"t2-menu-description-bold\">ulepszenia broni białej</font>. Pełna wytrzymałość. Następny cios od razu powala cel, bez zużycia."},
     {"Kills an unaware enemy from behind, or a stunned one. Crafts 1 shiv, used up on the kill.", "Zabija nieświadomego wroga od tyłu albo ogłuszonego. Tworzy 1 ostrze, zużywane przy zabójstwie."},
@@ -2208,6 +2210,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Impaled by a crossbow bolt. Hold |gen:listen| to remove it", "Trafił cię bełt z kuszy. Przytrzymaj |gen:listen|, by go wyjąć"},
     {"Impaled by a crossbow bolt. Hold", "Trafił cię bełt z kuszy. Przytrzymaj"},
     {"Impaled by a crossbow bolt", "Trafił cię bełt z kuszy"},
+    {"Explodes after a delay. Fire without aiming to plant a mine.<br>Hold_|gen:aim| to aim and press_|gen:fire| to arc-throw.", "Wybucha po chwili. Strzał bez celowania podkłada minę.<br>Przytrzymaj_|gen:aim|, by celować, i naciśnij_|gen:fire|, by rzucić łukiem."},
     {"%d - DONE", "{1} - GOTOWE"},
     {"%d / %d %s", "{3}: {1} / {2}"},
     {"3 MATCHES", "3 MECZE"},
@@ -2265,7 +2268,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2257
+#define LOC_PL_N 2260
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},

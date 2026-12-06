@@ -219,3 +219,5 @@ Late Join Bonus => Premia za późne dołączenie
 ## Interrogation lockbox stage toasts
 WARNING: The enemy has our lockbox partially open! => UWAGA: Wróg częściowo otworzył naszą skrytkę!
 WARNING: The enemy has almost opened our lockbox! Get back and defend it! => UWAGA: Wróg prawie otworzył naszą skrytkę! Wracaj i jej broń!
+## Store: a mouse click on a weapon upgrade names it and its price, the next click buys it
+Click again to buy %s for %d parts. => Kliknij ponownie, aby kupić: {1} za {2} części.

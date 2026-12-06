@@ -64,6 +64,7 @@ TIPS = [  # = tools/ext/tips.h T2R_TIPS (the one tip list); TIPS[0] is the loadi
     ('WEAPONS', 'The bow is silent, and a fully drawn arrow hits harder. Pick your arrows back up after the fight.'),
     ('WEAPONS', 'Bullets drop with gravity. Aim higher to compensate.'),
     ('WEAPONS', "A pipe bomb's fuse burns for a moment before it goes off. Lob one over cover to catch an enemy hiding behind it."),
+    ('WEAPONS', 'A pipe bomb can be planted as a mine. Press fire without aiming, then let an enemy walk into it.'),
     ('WEAPONS', 'Smoke bomb clouds completely block enemy vision, hiding your movements and preventing them from firing on you.'),
     ('WEAPONS', 'One-handed melee weapons are fast and durable. Two-handed melee weapons are slower but deal massive damage.'),
     ('WEAPONS', 'Upgraded melee weapons are restored to full durability and have greatly increased damage.'),

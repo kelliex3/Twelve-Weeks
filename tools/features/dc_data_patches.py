@@ -481,11 +481,14 @@ RECIPE_TEXTS = [
     (card("Shivs", "Shivs instantly kill"),
      card("Shivs", "A shiv kills an unaware enemy from behind, or a stunned one. Used up on the kill.")),
     (card("Pipe Bombs", "Pipe Bombs bounce"),
-     card("Nail Bombs", "Explodes 1.5 s after landing. Lethal within 2 m.")),
+     card("Nail Bombs", "Lethal within 2 m. Fire without aiming plants it as a mine.")),
     (card("Stun Bombs", "Stun bombs stun"),
      card("Stun Bombs", "Stuns all within 5.5 m after 1.5 s. No damage.")),
     (card("Melee Upgrades", "Melee upgrades restore"),
      card("Melee Upgrades", "Full durability. The next blow downs a target at once, free of wear.")),
+    # the one-piece pipe bomb how-to (aim / fire glyph tokens): the plant-as-a-mine hint (placedbomb2013.c: fire while NOT aiming, pipe bomb in hand); same length (120)
+    ("Pipe Bombs bounce on impact and explode after a short delay.<br>Hold_",
+     "Explodes after a delay. Fire without aiming to plant a mine.<br>Hold_|gen:aim| to aim and press_|gen:fire| to arc-throw."),
     # item descriptions
     ("Instantly kills enemies from stealth and saves from clicker grabs. Crafts",
      "Kills an unaware enemy from behind, or a stunned one. Crafts 1 shiv, used up on the kill."),

@@ -1713,9 +1713,15 @@ static void feature_gearup13(void) {
             // click selects (the right panel + the chosen loadout), a click on the already chosen custom loadout opens its editor
             const int hi = gu_pos_idx(g_gu_hov_lst);
             const int again = hi >= 0 && hi == g_lo_active && g_gu_hov_lst == G.lst && lo_slot(hi) >= 0 && g_lo_state == LO_LIST;
+            // the match pickers (CHOOSE LOADOUT / CHANGE LOADOUT) take a mouse pick in two steps: the first click only focuses the row (its gear shows on the right),
+            // a click on the focused row confirms. SELECT / pad accept stay one press on the focused row (below).
+            const int two_step = (g_lo_state == LO_CHOOSE || g_lo_state == LO_MATCH) && g_gu_hov_lst != G.lst;
             G.lst = g_gu_hov_lst; G.wcol = gu_pos_col(G.lst); G.dirty = 1; G.click_f = g_frame; sel = 0;
-            xlog("gearup13: click on list row %d: %s", G.lst, G.lst == g_lo_n ? "CREATE LOADOUT" : again ? "already selected, edit" : "select");
-            gu_pos_select(G.lst, again);
+            if (two_step) { xlog("gearup13: click on list row %d: focused, click again to confirm", G.lst); gu_cycle(); }
+            else {
+                xlog("gearup13: click on list row %d: %s", G.lst, G.lst == g_lo_n ? "CREATE LOADOUT" : again ? "already selected, edit" : "select");
+                gu_pos_select(G.lst, again);
+            }
         }
         if (sel && G.click_f && g_frame - G.click_f <= 8) { xlog("gearup13: menu-select ignored: the click already acted"); sel = 0; }
         if (sel) { xlog("gearup13: select on list row %d (keyboard / pad)", G.lst); gu_pos_select(G.lst, 1); }
