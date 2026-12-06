@@ -19,6 +19,13 @@ pub static DED: LazyLock<Arc<Dedicated>> = LazyLock::new(|| {
     let d = Dedicated::new(mode, parse_regions(&crate::env_str("T2R_REGIONS", "")), crate::env_str("T2R_MATCHD_SECRET", ""), sys_now(), match_sid);
     d.set_hooks(Arc::new(|sid, w, info| dedicated_result(sid, w, info)), Arc::new(|sid, why| dedicated_closed(sid, why)));
     d.set_lead_of(Arc::new(|t: &str| PARTIES.leader(t).unwrap_or_else(|| t.to_string())));
+    // 12-06: the matchmaking area of a player without a capability report (its search pings): EU / NA / APAC, None when not known
+    d.set_area_of(Arc::new(|t: &str| match crate::d::ping::mm_region(t).as_deref() {
+        Some("EU") | Some("ME-AF") => Some("EU"),
+        Some("NA-east") | Some("NA-west") | Some("SA") => Some("NA"),
+        Some("APAC") => Some("APAC"),
+        _ => None,
+    }));
     d.set_party_pref(Arc::new(|t: &str| PARTIES.region_code(t)), Arc::new(|| PARTIES.any_region()));
     Arc::new(d)
 });

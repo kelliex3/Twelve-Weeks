@@ -24,6 +24,13 @@ pub const OP_CAPS_REPLY: u8 = 0xC5;
 pub const CAP_DEDICATED: u8 = 1;
 // py: dedicated.py:36 CAPS_FRESH_S, HEALTH_PING_S, HEALTH_DEAD_S, RESYNC_S
 pub const CAPS_FRESH_S: f64 = 180.0;
+/// 12-06: a report older than CAPS_FRESH_S still counts for this long (T2R_CAPS_STICKY_S, default 6 h). The live client stops sending op 0xC4
+/// for the session after 3 unanswered reports, so a daemon outage left its players with a stale record, and DEDICATED-ONLY held them and their
+/// whole party in the queue until they restarted the game.
+pub static CAPS_STICKY_S: LazyLock<f64> = LazyLock::new(|| crate::env_parse("T2R_CAPS_STICKY_S", 21600.0f64).max(CAPS_FRESH_S));
+/// 12-06: a player with no usable report (its game gave up asking before a daemon restart) is taken in mode 1 with unknown RTTs, but only on a
+/// server region of its own matchmaking area. T2R_CAPS_NONE_OK=0 holds such players in the queue as before.
+pub static CAPS_NONE_OK: LazyLock<bool> = LazyLock::new(|| crate::env_str("T2R_CAPS_NONE_OK", "1") != "0");
 pub const HEALTH_PING_S: f64 = 2.0;
 pub const HEALTH_DEAD_S: f64 = 7.0;
 /// an unchanged match is sent again this often
@@ -231,6 +238,8 @@ struct St {
     flagged: HashSet<u32>,
     /// token -> (flags, {region index: ms}, at)
     caps: HashMap<String, (u8, HashMap<usize, u16>, f64)>,
+    /// 12-06: tokens already logged as taken without a capability report
+    none_logged: HashSet<String>,
     /// sid -> region name
     by_sid: HashMap<u32, String>,
     /// sid -> (last create payload, time) sent
@@ -252,6 +261,8 @@ pub struct Dedicated {
     pub sid_of: fn(&[String]) -> u32,
     /// set by the daemon: the token whose REGION PREFERENCE counts for this player (the party leader; itself when not in a party)
     lead_of: Mutex<Option<Arc<dyn Fn(&str) -> String + Send + Sync>>>,
+    /// set by the daemon (12-06): the matchmaking area (EU / NA / APAC) of a token from its search pings, for players with no capability report
+    area_of: Mutex<Option<Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>>>,
     /// the party REGION setting of a token (0 ANY, 1 NA, 2 EU, 3 APAC; None = the leader's own pick) and "does any party set one"
     #[allow(clippy::type_complexity)]
     party_pref: Mutex<Option<(Arc<dyn Fn(&str) -> Option<u8> + Send + Sync>, Arc<dyn Fn() -> bool + Send + Sync>)>>,
@@ -281,6 +292,7 @@ impl Dedicated {
             sid_of,
             prefs: Mutex::new(HashMap::new()),
             lead_of: Mutex::new(None),
+            area_of: Mutex::new(None),
             party_pref: Mutex::new(None),
             st: Mutex::new(St::default()),
             on_result: Mutex::new(None),
@@ -302,6 +314,38 @@ impl Dedicated {
     /// the party leader's preference counts for every member: `f` maps a token to its party leader (itself outside a party)
     pub fn set_lead_of(&self, f: Arc<dyn Fn(&str) -> String + Send + Sync>) {
         *self.lead_of.lock() = Some(f);
+    }
+
+    /// 12-06: `f` maps a token to its matchmaking area (EU / NA / APAC), None when not known
+    pub fn set_area_of(&self, f: Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>) {
+        *self.area_of.lock() = Some(f);
+    }
+
+    /// 12-06: `token` has no usable capability report (none in this daemon process, or one older than CAPS_STICKY_S)
+    fn no_report(&self, token: &str) -> bool {
+        let now = self.now();
+        !self.st.lock().caps.get(token).is_some_and(|c| now - c.2 < *CAPS_STICKY_S)
+    }
+
+    /// 12-06: may `token`, which has no usable report, go to a match on `region` with an unknown RTT: CAPS_NONE_OK and the region is in the
+    /// token's matchmaking area (an unknown area passes). Logged once per token.
+    fn unknown_ok(&self, token: &str, region: &Region) -> bool {
+        if self.mode() != 1 {
+            return true;
+        }
+        if !*CAPS_NONE_OK || !self.no_report(token) {
+            return false;
+        }
+        let f = self.area_of.lock().clone();
+        let area = f.and_then(|f| f(token));
+        let ok = match area {
+            Some(a) => region_area(&region.name) == Some(a),
+            None => true,
+        };
+        if ok && self.st.lock().none_logged.insert(token.to_string()) {
+            dlog!("DEDICATED caps:", token.get(..8).unwrap_or(token), "has no capability report - taken on", region.name, "with an unknown ping (area", area.unwrap_or("unknown"), ")");
+        }
+        ok
     }
 
     pub fn mode(&self) -> i64 {
@@ -378,6 +422,13 @@ impl Dedicated {
             self.st.lock().caps.insert(token.to_string(), (flags, pings, at));
         }
         self.region_list()
+    }
+
+    /// (tests) make the report of `token` `secs` older
+    pub fn caps_backdate(&self, token: &str, secs: f64) {
+        if let Some(c) = self.st.lock().caps.get_mut(token) {
+            c.2 -= secs;
+        }
     }
 
     /// `DED.caps[token]` (tests)
@@ -462,14 +513,23 @@ impl Dedicated {
             players.iter().map(|t| g.caps.get(t).cloned()).collect()
         };
         let mut best: Option<(Arc<Region>, u32)> = None;
-        for (i, r) in self.regions.iter().enumerate() {
-            if !r.healthy() || !self.region_ok(r, players) {
-                continue;
+        // (12-06) first only regions every player without a report may take (its own area), then any healthy one
+        for area_pass in [true, false] {
+            for (i, r) in self.regions.iter().enumerate() {
+                if !r.healthy() || !self.region_ok(r, players) {
+                    continue;
+                }
+                if area_pass && self.mode() == 1 && players.iter().any(|t| self.no_report(t) && !self.unknown_ok(t, r)) {
+                    continue;
+                }
+                let known: Vec<u32> = caps.iter().flatten().filter(|c| now - c.2 < *CAPS_STICKY_S).filter_map(|c| c.1.get(&i).map(|v| *v as u32)).collect();
+                let cost = known.into_iter().max().unwrap_or(0);
+                if best.as_ref().is_none_or(|b| cost < b.1) {
+                    best = Some((r.clone(), cost));
+                }
             }
-            let known: Vec<u32> = caps.iter().flatten().filter(|c| now - c.2 < CAPS_FRESH_S).filter_map(|c| c.1.get(&i).map(|v| *v as u32)).collect();
-            let cost = known.into_iter().max().unwrap_or(0);
-            if best.as_ref().is_none_or(|b| cost < b.1) {
-                best = Some((r.clone(), cost));
+            if best.is_some() {
+                break;
             }
         }
         best.map(|b| b.0)
@@ -480,12 +540,8 @@ impl Dedicated {
         if !self.enabled() || players.is_empty() || players.len() as i64 > *MAX_PLAYERS {
             return None;
         }
-        if self.mode() == 1 {
-            let now = self.now();
-            let g = self.st.lock();
-            if !players.iter().all(|t| g.caps.get(t).is_some_and(|c| c.0 & CAP_DEDICATED != 0 && now - c.2 < CAPS_FRESH_S)) {
-                return None;
-            }
+        if !self.caps_ok(players) {
+            return None;
         }
         self.pick_region(players)
     }
@@ -506,9 +562,13 @@ impl Dedicated {
         if self.mode() != 1 {
             return true;
         }
+        // 12-06: a stale report counts for CAPS_STICKY_S; no usable report at all = CAPS_NONE_OK (an opted-out game still reports, without the bit)
         let now = self.now();
         let g = self.st.lock();
-        tokens.iter().all(|t| g.caps.get(t).is_some_and(|c| c.0 & CAP_DEDICATED != 0 && now - c.2 < CAPS_FRESH_S))
+        tokens.iter().all(|t| match g.caps.get(t) {
+            Some(c) if now - c.2 < *CAPS_STICKY_S => c.0 & CAP_DEDICATED != 0,
+            _ => *CAPS_NONE_OK,
+        })
     }
 
     /// dedicated servers are enabled and no player-hosted match is formed (T2R_DEDICATED_ONLY)
@@ -543,8 +603,8 @@ impl Dedicated {
         let i = self.regions.iter().position(|r| Arc::ptr_eq(r, region))?;
         let g = self.st.lock();
         let c = g.caps.get(token)?;
-        if self.now() - c.2 >= CAPS_FRESH_S {
-            return None;
+        if self.now() - c.2 >= *CAPS_STICKY_S {
+            return None; // (12-06: the last ping list counts while the report is sticky: the game stopped reporting, the network did not change)
         }
         c.1.get(&i).map(|v| *v as i64)
     }
@@ -570,7 +630,7 @@ impl Dedicated {
                 .iter()
                 .filter(|t| match self.rtt(t, r) {
                     Some(ms) => lim.is_some_and(|l| ms > l),
-                    None => strict,
+                    None => strict && !self.unknown_ok(t, r),
                 })
                 .cloned()
                 .collect();
@@ -603,7 +663,7 @@ impl Dedicated {
             return Err("no fresh dedicated capability report from its game (older build or t2r-no-dedicated.txt)");
         }
         let Some(r) = self.region_of(sid) else { return Err("the match's region is not configured") };
-        if self.mode() == 1 && self.rtt(token, &r).is_none() {
+        if self.mode() == 1 && self.rtt(token, &r).is_none() && !self.unknown_ok(token, &r) {
             return Err("no UDP answer from the match server region in its last report");
         }
         Ok(())
