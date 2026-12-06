@@ -846,14 +846,36 @@ static void czs_cloth_later(const czs_model_t *m, const char *why) {
     snprintf(g_czs_cloth[k].why, sizeof g_czs_cloth[k].why, "%s", why);
 }
 // reboot-cloth to every prop of the character (stock coats, our -jkcloth props, armour copies, robes / ponchos / gowns)
-static int czs_cloth_reboot(uint8_t *chr) {
-    int disp = coat_set_disp(chr);
-    if (disp < 0 || IsBadReadPtr(chr + disp, 8)) return 0;
-    uint8_t *ps = *(uint8_t **)(chr + disp);
-    if (!ps || IsBadReadPtr(ps + 0xa0, 16)) return 0;
-    uint32_t n = *(uint32_t *)(ps + 0xa0);
+static int czs_cloth_reboot(const czs_model_t *m) {
+    // The character as the match's coat code gets it: the process resolved from the object handle (winmm 0x18000A200, as for a
+    // peer's puppet). The stage's spawn return (m->proc) found no prop set in game ("0 cloth prop(s)", and the prop-set getter was
+    // never even logged), so the handle's process is tried first and the spawn return second. The first passes log why.
+    uint8_t *cand[2] = {m->id ? ((uint8_t *(*)(uint64_t))VMA(0x18000A200))(m->id) : NULL, (uint8_t *)m->proc};
+    uint8_t *chr = NULL, *ps = NULL;
+    int disp = -1;
+    uint32_t n = 0;
+    static int ndiag;
+    for (int c = 0; c < 2 && !ps; c++) {
+        uint8_t *x = cand[c];
+        const char *why = NULL;
+        int d = -1;
+        uintptr_t vt = x && !IsBadReadPtr(x, 8) ? *(uintptr_t *)x : 0;
+        if (!vt || IsBadReadPtr((void *)(vt + 0x620), 8)) why = "no vtable";
+        else if ((d = coat_set_disp(x)) < 0 || IsBadReadPtr(x + d, 8)) why = "no prop-set field";
+        else {
+            uint8_t *s = *(uint8_t **)(x + d);
+            uint32_t k = s && !IsBadReadPtr(s + 0xa0, 16) ? *(uint32_t *)(s + 0xa0) : 0;
+            uint8_t *ee = k ? *(uint8_t **)(s + 0xa8) : NULL;
+            if (!s) why = "prop set empty";
+            else if (!k || k > 64 || !ee || IsBadReadPtr(ee, (size_t)k * 0x28)) why = "no props in the set";
+            else { chr = x; ps = s; disp = d; n = k; }
+        }
+        if (LOGCAP(ndiag, 12)) CZS_LOG("cloth reset: %s %p (vtable exe+%llx, field +0x%x): %s", c ? "spawn return" : "handle process", (void *)x,
+                                       vt ? (unsigned long long)(vt - (uintptr_t)GetModuleHandleW(NULL)) : 0ULL, d < 0 ? 0 : d, why ? why : "prop set found");
+    }
+    if (!ps) return 0;
+    (void)chr; (void)disp;
     uint8_t *e = *(uint8_t **)(ps + 0xa8);
-    if (!n || n > 64 || !e || IsBadReadPtr(e, (size_t)n * 0x28)) return 0;
     int done = 0;
     for (uint32_t i = 0; i < n; i++, e += 0x28) {
         uint8_t *rec = *(uint8_t **)(e + 0x20);
@@ -881,7 +903,7 @@ static void czs_cloth_tick(void) {
         for (int f = 0; f < 2; f++) if (CZS.m[f].proc == g_czs_cloth[i].proc && czs_alive(&CZS.m[f])) on = f;
         if (on < 0 || !coat_reboot_allowed()) { g_czs_cloth[i].proc = 0; continue; }
         if (now - g_czs_cloth[i].t_spawn < CZS_CLOTH_MIN_AGE_MS) continue;     // (its cloth is not 2 s old yet: wait for that)
-        int n = czs_cloth_reboot((uint8_t *)g_czs_cloth[i].proc);
+        int n = czs_cloth_reboot(&CZS.m[on]);
         static int nl; if (LOGCAP(nl, 200)) CZS_LOG("cloth reset: reboot-cloth to %d cloth prop(s) of the %s model (%s, %llu ms old, %d to go)", n,
                                                      CZ_FAC_NAME[CZS.m[on].fac & 1], g_czs_cloth[i].why, (unsigned long long)(now - g_czs_cloth[i].t_spawn), g_czs_cloth[i].left - 1);
         if (--g_czs_cloth[i].left <= 0 || !n) g_czs_cloth[i].proc = 0;

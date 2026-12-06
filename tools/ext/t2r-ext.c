@@ -56261,12 +56261,27 @@ static DWORD WINAPI mm_find(void *arg) {
         a = b + mi.RegionSize;
         if ((uint64_t)a >= 0x7fffffff0000ULL) break;
     }
+    if (obj && donor) {
+        // The donor is a jingle: its header (+0x00..+0x0f type / priority bytes, +0x18..+0x67 the fp16 fade / level words) made it
+        // play like a stinger OVER the menu track (both heard for 4-5 s on a switch) and kept the menu playlist from taking over again
+        // (the second switch did nothing: 0x29 priority vs the menu's 1). It gets the menu playlist's header, so either id is the same
+        // kind of playlist and a switch is a plain playlist change. +0x10 (its own 8-byte id word) and the chunk fields stay.
+        DWORD old;
+        if (VirtualProtect(donor, 0x68, PAGE_READWRITE, &old)) {
+            xlog("menu music: donor header %08x %08x -> the menu playlist's %08x %08x (fades / levels too)", *(uint32_t *)donor, *(uint32_t *)(donor + 4),
+                 *(uint32_t *)obj, *(uint32_t *)(obj + 4));
+            memcpy(donor, obj, 0x10);
+            memcpy(donor + 0x18, obj + 0x18, 0x68 - 0x18);
+            VirtualProtect(donor, 0x68, old, &old);
+        } else { xlog("menu music: donor header not writable - no donor switch"); donor = NULL; }
+    }
     if (obj) { g_mm_arr_new = an; g_mm_donor = donor; g_mm_obj = obj; }
     xlog("menu music: playlist record %s %p, donor %p (resident-page pass, %llu ms, read %llu MB)", obj ? "found at" : "NOT found", (void *)obj, (void *)donor,
          (unsigned long long)(GetTickCount64() - t0), (unsigned long long)(read_mb >> 20));
     g_mm_scanning = 0;
     return 0;
 }
+static void ce_winmm_refire_hold(uint64_t now);   // clanend.c
 static int mm_write(uint8_t *o, uint32_t n, uint8_t *arr) {
     DWORD old;
     if (!o || !VirtualProtect(o + 0x68, 0x10, PAGE_READWRITE, &old)) return 0;
@@ -56290,6 +56305,9 @@ static void menu_music_apply(uint64_t now) {
         if (th) CloseHandle(th); else g_mm_scanning = 0;
         return;
     }
+    // While the donor carries the menu music, winmm's UpdateMenuMusic would re-fire the menu playlist 2 s later (current != menu) =
+    // a second track change: its re-fire stamp is held fresh, as on the clan end page (clanend.c).
+    if (donor && match_substate() != 6 && music_current() == MM_DONOR_SID) ce_winmm_refire_hold(now);
     uint32_t n = want ? 5u : 3u; uint8_t *arr = want ? arr_new - 5 * 24 : arr_new;
     if (want == last && *(volatile uint32_t *)(obj + 0x68) == n && *(uint8_t *volatile *)(obj + 0x70) == arr) return;
     if (!mm_write(obj, n, arr)) { xlog("menu music: playlist record not writable"); g_mm_obj = NULL; scans = 99; return; }
@@ -61848,17 +61866,30 @@ static float weapon_hud_alpha(void) {
             xlog("weapon hud fade: %d nodes:%s", n, b);
         }
     }
-    float best = 0.0f, prod[64];
+    // The fade = the DRAW alpha (+0x2d4: own alpha x every ancestor's, as the engine draws it) of the blocks the player sees
+    // (weaponsAndAmmo / healthAndStealth); own alphas (+0x3bc) did not follow the auto-hide (the arrows stayed up in game).
+    // Fallback when neither is found: the highest draw alpha of any node under the root.
+    float best = -1.0f, any = 0.0f, prod[64];
     for (int k = 0; k < n; k++) {
         uint8_t *w = g2_find(t[k].path);
-        float a = w && !IsBadReadPtr(w, 0x3c0) ? *(float *)(w + 0x3bc) : 0.0f;
+        int ok = w && !IsBadReadPtr(w, 0x3c0);
+        float a = ok ? *(float *)(w + 0x3bc) : 0.0f, d = ok ? *(float *)(w + 0x2d4) : 0.0f;
         if (!(a >= 0.0f)) a = 0.0f;
         if (a > 1.0f) a = 1.0f;
+        if (!(d >= 0.0f)) d = 0.0f;
+        if (d > 1.0f) d = 1.0f;
         prod[k] = t[k].parent >= 0 ? prod[t[k].parent] * a : a;
-        if (k && prod[k] > best) best = prod[k];
+        if (!k || !ok) continue;
+        if (d > any) any = d;
+        const char *nm = g2_name(w);
+        if (nm && (!strcmp(nm, "weaponsAndAmmo") || !strcmp(nm, "healthAndStealth")) && d > best) best = d;
     }
-    if (n <= 1) return n ? prod[0] : 1.0f;
-    return best;
+    float r = n <= 1 ? 1.0f : best >= 0.0f ? best : any;
+    static int nlog, lastq = -1;
+    int q = (int)(r * 10.0f + 0.5f);
+    if (q != lastq && LOGCAP(nlog, 40)) xlog("weapon hud fade: %.2f (%s; root own %.2f)", r, best >= 0.0f ? "weapon block draw alpha" : "any node draw alpha", n ? prod[0] : -1.0f);
+    lastq = q;
+    return r;
 }
 static void hud_log_children(uint64_t parent) {   // diagnostic: what lives under the canvas
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
@@ -70144,7 +70175,7 @@ static hs_ent_t *hs_ent(uint8_t *o) {
     e->w = o; e->id = id; e->on = 0; e->rgb_ok = 0;
     memcpy(e->col, o + 0x3a0, 0x18);
     // the built colour as floats, read the way the colour call reads it (exe 0x1414d1810(widget + 0x3a0, out): r g b floats, +0x10 = set):
-    // CLASSIC sets it back through the colour call - copying the bytes back did not repaint (only the figures turned back)
+    // (kept for the log / later use; CLASSIC uses the built constants, see hs_apply)
     typedef float *(*fn_wcolget)(uint8_t *, uint8_t *);
     __attribute__((aligned(16))) uint8_t out[0x40] = {0};
     float *r = ((fn_wcolget)((uint8_t *)GetModuleHandleW(NULL) + 0x14d1810))(o + 0x3a0, out);
@@ -70162,13 +70193,14 @@ static int hs_apply(uint64_t path, int cls, int modern) {
         ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
         e->on = 1;
     } else if (e->on) {
-        if (e->rgb_ok) {
-            __attribute__((aligned(16))) float c[4] = {e->rgb[0], e->rgb[1], e->rgb[2], *(float *)(o + 0x3bc)};
-            ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
-        } else {
-            memcpy(o + 0x3a0, e->col, 0x18);
-            o[0x229] |= 0x20;
-        }
+        // CLASSIC = the 2013 colours the widgets are built with, set through the same colour call as MODERN. Reading the built colour
+        // back did not work in game (the getter finds no set colour on a built widget, and copying the bytes back does not repaint):
+        // matchflow_widgets HUD_BLUE 48A8D8 / HUD_RED E04848 (= interrogation_hud_widgets BLUE / RED), clan_widgets HUD_PARTS_GREEN
+        // 7CB494 / HUD_SUPPLY_BLUE 54889C. Keep these in step with those files.
+        static const float K[4][3] = {{0x48 / 255.0f, 0xA8 / 255.0f, 0xD8 / 255.0f}, {0xE0 / 255.0f, 0x48 / 255.0f, 0x48 / 255.0f},
+                                      {0x7C / 255.0f, 0xB4 / 255.0f, 0x94 / 255.0f}, {0x54 / 255.0f, 0x88 / 255.0f, 0x9C / 255.0f}};
+        __attribute__((aligned(16))) float c[4] = {K[cls][0], K[cls][1], K[cls][2], *(float *)(o + 0x3bc)};
+        ((fn_wcolor)((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B7C0))(o, c);
         e->on = 0;
     }
     return 1;
