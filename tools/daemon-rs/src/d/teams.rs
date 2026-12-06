@@ -1357,6 +1357,23 @@ pub fn party_op(pl: &[u8]) -> Option<Vec<u8>> {
 }
 
 // py: daemon.py:6699 social_op
+/// overload guard: social reads (state / chat / mute polls, ~25 a second) in flight. Past SOC_BUSY_AT a read is answered with the
+/// same player's last reply for the same request (at most SOC_STALE_S old) instead of queuing for the database: in a jam ~1100
+/// threads waited in social reads for DBLOCK, the matchmaker behind them, and every game that timed out reconnected (one more thread each).
+static SOC_INFLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static SOC_LAST: LazyLock<Mutex<HashMap<(String, i64, u8, String), (f64, Vec<u8>)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static SOC_BUSY_AT: LazyLock<usize> = LazyLock::new(|| crate::env_parse("T2R_SOC_BUSY_AT", 48.0) as usize);
+const SOC_STALE_S: f64 = 20.0;
+struct SocFlight;
+impl Drop for SocFlight {
+    fn drop(&mut self) {
+        SOC_INFLIGHT.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+fn soc_read_sub(sub: i64) -> bool {
+    matches!(sub, social::S_STATE | social::S_MUTE | social::S_PCHAT | social::S_ACHAT | social::S_LCHAT | social::S_CHAT)
+}
+
 pub fn social_op(pl: &[u8], addr: Option<&Addr>) -> Option<Vec<u8>> {
     if pl.len() < 67 {
         return None;
@@ -1371,8 +1388,27 @@ pub fn social_op(pl: &[u8], addr: Option<&Addr>) -> Option<Vec<u8>> {
         dlog!("NEWID", addr.map(|a| pa(*a).to_string()).unwrap_or_else(|| "None".into()), "op 0xD8 refused: too many new identities from this address");
         return Some(msg(social::OP_REPLY, &social::reply_json(&json!({"ok": 0, "err": "rate"}))));
     }
+    let read = soc_read_sub(sub);
+    let key = (token.clone(), sub, lang, arg.clone());
+    let n = SOC_INFLIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    let _flight = SocFlight;
+    if read && n > *SOC_BUSY_AT {
+        if let Some((t, rep)) = SOC_LAST.lock().get(&key) {
+            if clock::mono() - *t < SOC_STALE_S {
+                return Some(rep.clone());
+            }
+        }
+    }
     let r = SOCIAL.handle(&token, if lang == 1 { 1 } else { 0 }, sub, &arg)?;
-    Some(msg(social::OP_REPLY, &social::reply_json(&r)))
+    let rep = msg(social::OP_REPLY, &social::reply_json(&r));
+    if read {
+        let mut m = SOC_LAST.lock();
+        if m.len() > 20000 {
+            m.clear();
+        }
+        m.insert(key, (clock::mono(), rep.clone()));
+    }
+    Some(rep)
 }
 
 // py: daemon.py:6712 PRES_TOKENS

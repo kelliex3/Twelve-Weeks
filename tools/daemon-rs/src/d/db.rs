@@ -315,7 +315,9 @@ struct Ro {
 }
 
 static RO_POOL: LazyLock<Mutex<Vec<Ro>>> = LazyLock::new(|| Mutex::new(Vec::new()));
-const RO_POOL_MAX: usize = 8;
+// was 8. Past it every read opened a fresh connection (open + schema parse + an empty statement cache) and dropped it after one
+// query: ~280 opens in flight in a jam, the allocator and the SQL parser on top of the CPU profile. 64 kept = a busy minute reuses them.
+const RO_POOL_MAX: usize = 64;
 
 fn ro_get() -> rusqlite::Result<Ro> {
     let ident = match db_ident(&CFG.path) {
