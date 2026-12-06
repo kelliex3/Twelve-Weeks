@@ -1654,8 +1654,14 @@ public sealed partial class ViewportHost
 	public (MapItem Item, MeshData Mesh, int Tri)? PickTriangle(int x, int y)
 	{
 		var (origin, dir) = RayFromSurface(x, y);
-		(MapItem, MeshData, int)? best = null;
-		float bestT = float.MaxValue;
+		return PickTriangleRay(origin, dir, visibleOnly: true);
+	}
+
+	/// <summary>PickTriangle along a world ray. visibleOnly false = the old pick (either side of a triangle, no cut-outs), for the self-test.</summary>
+	public (MapItem Item, MeshData Mesh, int Tri)? PickTriangleRay(Vector3 origin, Vector3 dir, bool visibleOnly = true)
+	{
+		(MapItem, MeshData, int)? best = null, hidden = null;
+		float bestT = float.MaxValue, hiddenT = float.MaxValue;
 		List<(float T, MapItem I)> cand = new List<(float, MapItem)>();
 		foreach (MapItem it in _mapItems)
 		{
@@ -1715,6 +1721,7 @@ public sealed partial class ViewportHost
 					continue;   // shadow-map-only submesh lying over the visible wall: cutting it changes shadows, not what players see (supermarket)
 				}
 				int vc = md.Vertices.Count;
+				bool twoSided = TwoSided(item, md);
 				for (int i = 0; i + 2 < md.Indices.Count; i += 3)
 				{
 					int a = md.Indices[i], b = md.Indices[i + 1], c = md.Indices[i + 2];
@@ -1722,16 +1729,48 @@ public sealed partial class ViewportHost
 					{
 						continue;   // degenerate (already cut) triangles are not pickable
 					}
-					float? t = RayTriangleDoubleSided(lo, ld, md.Vertices[a], md.Vertices[b], md.Vertices[c]);
-					if (t.HasValue && t.Value / sc < bestT)
+					float? t = RayTriangleSided(lo, ld, md.Vertices[a], md.Vertices[b], md.Vertices[c], out bool front, out float bu, out float bv);
+					if (!t.HasValue || (visibleOnly && twoSided && CutOutAt(md, a, b, c, bu, bv)))
 					{
-						bestT = t.Value / sc;
+						continue;   // also: a see-through part of an ivy / leaf card (the click goes on to the wall behind)
+					}
+					float wt = t.Value / sc;
+					if (visibleOnly && !twoSided && !front)
+					{
+						// a back face is not drawn: an inside face lying on the clicked wall must not take the click
+						if (wt < hiddenT)
+						{
+							hiddenT = wt;
+							hidden = (item, md, i / 3);
+						}
+						continue;
+					}
+					if (wt < bestT)
+					{
+						bestT = wt;
 						best = (item, md, i / 3);
 					}
 				}
 			}
 		}
-		return best;
+		return best ?? hidden;
+	}
+
+	/// <summary>self-test: whether the viewport draws this triangle where the ray meets it (front side, or a two-sided material where
+	/// its transparency map is not cut).</summary>
+	public bool TriangleSeen(MapItem item, MeshData md, int tri, Vector3 origin, Vector3 dir)
+	{
+		if (!Matrix4x4.Invert(item.Transform, out Matrix4x4 inv))
+		{
+			return false;
+		}
+		Vector3 lo = Vector3.Transform(origin, inv), ld = Vector3.Normalize(Vector3.TransformNormal(dir, inv));
+		int a = md.Indices[3 * tri], b = md.Indices[3 * tri + 1], c = md.Indices[3 * tri + 2];
+		if (RayTriangleSided(lo, ld, md.Vertices[a], md.Vertices[b], md.Vertices[c], out bool front, out float bu, out float bv) == null)
+		{
+			return false;
+		}
+		return TwoSided(item, md) ? !CutOutAt(md, a, b, c, bu, bv) : front;
 	}
 
 	private Mesh? _geoHiMesh, _geoHovMesh;

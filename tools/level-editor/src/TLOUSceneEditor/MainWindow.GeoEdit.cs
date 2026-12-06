@@ -342,6 +342,8 @@ public partial class MainWindow
 		int shared = _viewport?.MapItems.Count(i => ReferenceEquals(i.Meshes, _geoItem.Meshes)) ?? 1;
 		_geoStatus.Text = $"{_geoItem.Name} / {_geoMesh.Name}: {_geoSel.Count} of {_geoMesh.Indices.Count / 3} triangles selected. Collision triangles wholly inside the selection box: {(ct.HasValue ? coll.ToString() : "unknown (collision not loaded)")}."
 			+ (shared > 1 ? $"  This mesh is shared by {shared} placements: only 'Remove whole instance' works." : "")
+			// an ivy / leaf card over a wall: its triangles are big and mostly see-through, cutting them barely changes the look
+			+ (_geoMesh.Material?.AlphaTested == true ? "  This is a see-through card (ivy, leaves, grass) lying over other geometry: click a bare spot to reach the surface behind it." : "")
 			+ (bShared == 0 ? "  Detach: closed piece (ok)." : bShared <= bFree ? $"  Detach: {bShared} vertices shared with the rest, {bFree} free slots (ok)." : $"  Detach: NOT possible as is: {bShared} vertices are shared with the rest of the mesh and only {bFree} free slots exist ('Select closed part' grows the selection to whole connected parts).");
 	}
 

@@ -69,6 +69,54 @@ public partial class MainWindow
 					Check(!it.Hidden, "Ctrl+Z shows it again");
 					Check(_geoEdits.Count(e => e.Active && e.Kind == "instance") == before, "Ctrl+Z takes the removal back");
 				}
+				// Geometry edit picks the face the viewport draws: find spots where the old two-sided pick took a hidden back face
+				// (an inside shell lying on an outer wall) and check the new pick takes a drawn face there
+				{
+					int spots = 0, oldHidden = 0, newSeen = 0, rays = 0;
+					string first = "";
+					Random rnd = new Random(12);
+					foreach (MapItem it in _viewport.MapItems.Where(i => !i.Hidden && i.Meshes.Count > 0 && (i.BoundsMax - i.BoundsMin).Length() < 20f).OrderBy(i => i.Name, StringComparer.Ordinal).Take(1500))
+					{
+						foreach (MeshData md in it.Meshes.Where(m => m.Material?.AlphaTested != true && !it.VegCard))
+						{
+							int nt = md.Indices.Count / 3;
+							for (int k = 0; k < Math.Min(6, nt) && rays < 12000; k++)
+							{
+								int tri = rnd.Next(nt);
+								int ia = md.Indices[3 * tri], ib = md.Indices[3 * tri + 1], ic = md.Indices[3 * tri + 2];
+								if ((uint)ia >= (uint)md.Vertices.Count || (uint)ib >= (uint)md.Vertices.Count || (uint)ic >= (uint)md.Vertices.Count || ia == ib)
+								{
+									continue;
+								}
+								Vector3 a = Vector3.Transform(md.Vertices[ia], it.Transform), b = Vector3.Transform(md.Vertices[ib], it.Transform), cc = Vector3.Transform(md.Vertices[ic], it.Transform);
+								Vector3 n = Vector3.Cross(b - a, cc - a);
+								if (n.LengthSquared() < 1e-8f)
+								{
+									continue;
+								}
+								n = Vector3.Normalize(n) * (it.Transform.GetDeterminant() < 0f ? -1f : 1f);
+								Vector3 ctr = (a + b + cc) / 3f, o = ctr + n * 3f, d = -n;
+								rays++;
+								var oldPick = _viewport.PickTriangleRay(o, d, visibleOnly: false);
+								if (oldPick == null || _viewport.TriangleSeen(oldPick.Value.Item, oldPick.Value.Mesh, oldPick.Value.Tri, o, d))
+								{
+									continue;
+								}
+								oldHidden++;
+								var newPick = _viewport.PickTriangleRay(o, d);
+								bool seen = newPick != null && _viewport.TriangleSeen(newPick.Value.Item, newPick.Value.Mesh, newPick.Value.Tri, o, d);
+								newSeen += seen ? 1 : 0;
+								spots++;
+								if (first.Length == 0)
+								{
+									first = $"{it.Name}/{md.Name}: old pick {oldPick.Value.Item.Name}/{oldPick.Value.Mesh.Name} #{oldPick.Value.Tri} (not drawn there), new pick {newPick?.Item.Name}/{newPick?.Mesh.Name} #{newPick?.Tri}";
+								}
+							}
+						}
+					}
+					rep.Add($"     geometry edit pick: {rays} rays at drawn faces, old pick took a face not drawn there (back face / see-through) {oldHidden}x; e.g. {first}");
+					Check(oldHidden == 0 || newSeen == spots, $"Geometry edit picks the drawn face, not a hidden layer on it ({newSeen} of {spots})");
+				}
 				// a child spawner is stored in its parent's space (window papers / drawer pickups stood near the world origin)
 				Spawner par = SpawnerPresets.SimpleObject(new Vector3(10f, 0f, 0f), _ => _document.GenerateSpawnerName("selftest-parent-1"));
 				par.RotationEuler = new Vector3(0f, 90f, 0f);

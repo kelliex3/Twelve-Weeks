@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -1492,8 +1492,8 @@ public sealed partial class ViewportHost : IDisposable
 			return null;
 		}
 		candidates.Sort((a, b) => a.T.CompareTo(b.T));
-		MapItem? best = null, solid = null;
-		float bestT = float.MaxValue, solidT = float.MaxValue;
+		MapItem? best = null, solid = null, hidden = null;
+		float bestT = float.MaxValue, solidT = float.MaxValue, hiddenT = float.MaxValue;
 		int tested = 0;
 		long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
 		foreach (var (tEnter, item) in candidates)
@@ -1522,6 +1522,7 @@ public sealed partial class ViewportHost : IDisposable
 			foreach (MeshData md in item.Meshes)
 			{
 				int vc = md.Vertices.Count;
+				bool twoSided = TwoSided(item, md);
 				for (int i = 0; i + 2 < md.Indices.Count; i += 3)
 				{
 					int ia = md.Indices[i];
@@ -1531,10 +1532,19 @@ public sealed partial class ViewportHost : IDisposable
 					{
 						continue;
 					}
-					float? t = RayTriangleDoubleSided(lo, ld, md.Vertices[ia], md.Vertices[ib], md.Vertices[ic]);
-					if (t.HasValue)
+					float? t = RayTriangleSided(lo, ld, md.Vertices[ia], md.Vertices[ib], md.Vertices[ic], out bool front, out float bu, out float bv);
+					if (t.HasValue && !(twoSided && CutOutAt(md, ia, ib, ic, bu, bv)))
 					{
 						float worldT = t.Value / scale;
+						if (!twoSided && !front)
+						{
+							if (worldT < hiddenT)
+							{
+								hiddenT = worldT;   // a back face: not drawn, only used when nothing drawn is under the cursor
+								hidden = item;
+							}
+							continue;
+						}
 						if (worldT < bestT)
 						{
 							bestT = worldT;
@@ -1554,6 +1564,11 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			best = solid;
 			bestT = solidT;
+		}
+		if (best == null && hidden != null)
+		{
+			best = hidden;
+			bestT = hiddenT;
 		}
 		hitT = bestT;
 		if (best == null && !exactOnly)
@@ -1595,6 +1610,73 @@ public sealed partial class ViewportHost : IDisposable
 		}
 		float t = inv * Vector3.Dot(e2, q);
 		return t > 1E-6f ? t : null;
+	}
+
+	/// <summary>RayTriangleDoubleSided plus which side the ray meets: front = the side the viewport draws (det &gt; 0, the
+	/// winding every level mesh is seen from outside with).</summary>
+	private static float? RayTriangleSided(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c, out bool front, out float u, out float v)
+	{
+		Vector3 e1 = b - a;
+		Vector3 e2 = c - a;
+		Vector3 p = Vector3.Cross(direction, e2);
+		float det = Vector3.Dot(e1, p);
+		front = det > 0f;
+		u = v = 0f;
+		if (MathF.Abs(det) < 1E-9f)
+		{
+			return null;
+		}
+		float inv = 1f / det;
+		Vector3 s = origin - a;
+		u = inv * Vector3.Dot(s, p);
+		if (u < 0f || u > 1f)
+		{
+			return null;
+		}
+		Vector3 q = Vector3.Cross(s, e1);
+		v = inv * Vector3.Dot(direction, q);
+		if (v < 0f || u + v > 1f)
+		{
+			return null;
+		}
+		float t = inv * Vector3.Dot(e2, q);
+		return t > 1E-6f ? t : null;
+	}
+
+	/// <summary>the viewport culls back faces, so a triangle met from behind is not drawn and must not take a click (inside
+	/// faces of thin walls and of interior shells lie a few mm behind or on the outer wall; the two-sided test could take them).
+	/// Alpha-tested materials (leaves, ivy, grass cards) are drawn from both sides. A mirrored placement keeps its front side
+	/// (the renderer flips the winding for a negative determinant, like the game), so the local-space test needs no flip.</summary>
+	private static bool TwoSided(MapItem item, MeshData md) => item.VegCard || md.Material?.AlphaTested == true;
+
+	/// <summary>an alpha-tested material is see-through where its transparency map cuts (same rule as the Textured draw mode:
+	/// red x AlphaX &lt; 128): a click there goes on to what is behind. The ivy planes laid over delivery trucks (flo-truck-delivery-c-ivy-plane,
+	/// 156 big triangles) took over half the clicks on the trailer wall, so Remove triangles cut empty ivy and the wall looked unchanged.
+	/// u / v: RayTriangleSided's weights of b and c. Unknown UVs / no transparency map = solid.</summary>
+	private static bool CutOutAt(MeshData md, int a, int b, int c, float u, float v)
+	{
+		MapMaterial? m = md.Material;
+		List<Vector2>? uvs = md.UVs;
+		MapTexture? o = m?.Opacity;
+		if (m == null || !m.AlphaTested || o == null || uvs == null || (uint)a >= (uint)uvs.Count || (uint)b >= (uint)uvs.Count || (uint)c >= (uint)uvs.Count)
+		{
+			return false;
+		}
+		byte[]? full = o.Full;
+		byte[]? op = full ?? o.Rgba();
+		int w = full != null ? o.FullW : o.Width, h = full != null ? o.FullH : o.Height;
+		if (op == null || w <= 0 || h <= 0 || op.Length < w * h * 4)
+		{
+			return false;
+		}
+		Vector2 uv = uvs[a] * (1f - u - v) + uvs[b] * u + uvs[c] * v;
+		float fx = uv.X - MathF.Floor(uv.X), fy = uv.Y - MathF.Floor(uv.Y);
+		if (!float.IsFinite(fx) || !float.IsFinite(fy))
+		{
+			return false;
+		}
+		int x = Math.Clamp((int)(fx * w), 0, w - 1), y = Math.Clamp((int)(fy * h), 0, h - 1);
+		return Math.Min(255, op[(y * w + x) * 4] * AlphaX) < 128;
 	}
 
 	public void LoadMapGeometry(List<MeshGroupData> meshGroups, string source = "", string sourcePath = "")
