@@ -61913,6 +61913,46 @@ static void sb_resolve(void) {
     }
     if (match_substate() != 6) { for (int k = 0; k < SB_N; k++) g_sb[k].hash = 0; g_sb_val[0] = g_sb_val[1] = -1; g_sb_big = -9; }      // left the match: the next one's banner starts from its template
 }
+// The lives row centred in its backdrop (pnlLives): each number is aligned away from the ":" (matchflow_widgets.remake_score_banner), so
+// "17 : 4" leans to the side with the wider number. Every piece of the row (both numbers in all sizes + twins, the underlines, the colon)
+// moves by half the width difference, and the backdrop is scaled in x to the row + the same room each side (hud_backdrop.PAD_X).
+// Digit widths as measured in game (LV_UL notes): a digit ~0.6 x the point size, ~0.1 x the point size off the aligned edge.
+#define LV_CX_ 318.0f
+#define LV_GAP_ 16.0f
+#define LV_PAD_ 40.0f
+#define LV_BD_W_ 318.0f                 // pnlLives width as built: 2 x 119 (widest row half) + 2 x LV_PAD_
+static float lv_num_w(int v, float pt) {
+    int n = v >= 100 ? 3 : v >= 10 ? 2 : 1;
+    return (0.6f * (float)n + 0.1f) * pt;
+}
+static void sb_lives_center(int big) {
+    static uint64_t hw[24]; static float hx[24], hy[24];       // handles and their pivotAs as built (read once per handle)
+    static float last_dx = 1e9f, last_s = -1.0f; static uint64_t last_pw;
+    if (g_sb_val[0] < 0 || g_sb_val[1] < 0) return;
+    float pt[2];
+    for (int side = 0; side < 2; side++) pt[side] = big < 0 ? 60.0f : big == side ? 75.0f : 52.0f;     // LV_PT_MID / BIG / SMALL
+    float wa = lv_num_w(g_sb_val[0], pt[0]), we = lv_num_w(g_sb_val[1], pt[1]);
+    float dx = (wa - we) * 0.5f, s = (2.0f * LV_GAP_ + wa + we + 2.0f * LV_PAD_) / LV_BD_W_;
+    uint64_t w[24]; int n = 0;
+    for (int side = 0; side < 2; side++) {
+        static const int K[3] = {0, 5, 7};
+        for (int k = 0; k < 3; k++) { w[n++] = g_sb[K[k] + side].w; w[n++] = g_sb[K[k] + side].b; }
+    }
+    for (int u = 0; u < 8; u++) w[n++] = g_sb_ul[u];
+    w[n++] = sb_w("livesColon");
+    uint64_t pw = sb_w("pnlLives");
+    int moved = 0;
+    for (int i = 0; i < n; i++) {
+        if (!w[i]) continue;
+        if (hw[i] != w[i]) { float x, y; if (!w_pivot_get(w[i], &x, &y)) continue; hw[i] = w[i]; hx[i] = x; hy[i] = y; last_dx = 1e9f; }
+        if (dx != last_dx) { w_pivot(w[i], hx[i] + dx, hy[i]); moved++; }
+    }
+    if (pw && (s != last_s || pw != last_pw)) { w_scale(pw, s, 1.0f); last_s = s; last_pw = pw; }
+    if (moved || dx != last_dx) {
+        static int lg; if (LOGCAP(lg, 20)) xlog("hud lives: row centred %d : %d (widths %.0f / %.0f) -> shift %.1f, backdrop x %.2f", g_sb_val[0], g_sb_val[1], wa, we, dx, s);
+        last_dx = dx;
+    }
+}
 // which lives pair / underline pair is shown: ally big (0), enemy big (1) or both normal (-1). pre = before the text write (only
 // presets the twins' wanted visibility so a fresh twin does not flash), else applied (and re-asserted by feature_hud_lives).
 static void sb_lives_vis(int apply) {
@@ -61935,7 +61975,7 @@ static void sb_lives_vis(int apply) {
         return;
     }
     int big = g_sb_val[0] < 0 || g_sb_val[1] < 0 ? -1 : g_sb_val[0] > g_sb_val[1] ? 0 : g_sb_val[1] > g_sb_val[0] ? 1 : -1;
-    int key = big + 1 + 3 * (g_sb_val[0] >= 10) + 6 * (g_sb_val[1] >= 10);
+    int key = big + 1 + 3 * ((g_sb_val[0] >= 10) + (g_sb_val[0] >= 100)) + 9 * ((g_sb_val[1] >= 10) + (g_sb_val[1] >= 100));
     if (apply == 1 && key == g_sb_big) return;
     if (apply && key != g_sb_big) xlog("hud lives: %d : %d -> bigger side %s (underline %s)", g_sb_val[0], g_sb_val[1],
                                        big < 0 ? "none" : big ? "enemy" : "ours", big < 0 ? "none" : big ? "enemy" : "ours");
@@ -61951,7 +61991,7 @@ static void sb_lives_vis(int apply) {
             if (g_sb_ul[4 * side + u]) w_visible(g_sb_ul[4 * side + u], want);
         }
     }
-    if (apply) g_sb_big = key;
+    if (apply) { g_sb_big = key; sb_lives_center(big); }
 }
 // every 30 frames (a rebuilt banner / reset twin slot forgets the choice)
 // The live counters were still wrong (log 'hud lives: -1 : -1'): winmm writes the lives through path handles that never

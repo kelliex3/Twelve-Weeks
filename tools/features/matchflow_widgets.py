@@ -571,6 +571,15 @@ LV_UL_PAD = {"Big": 7.5, "Small": 5.2}             # side bearing between the al
 LV_UL_DY = {"Big": 36.0, "Small": 24.0}           # underline centre below the number's centre line
 
 
+def lives_center(ally, enemy):
+    """-> (dx, backdrop x scale): what t2r-ext (sb_lives_center) does to centre the lives row in pnlLives: every piece of the row moves
+    by dx and the backdrop is scaled in x to the row + hud_backdrop.PAD_X each side. Digit ~0.6 x pt, 0.1 x pt off the aligned edge."""
+    big = 0 if ally > enemy else 1 if enemy > ally else -1
+    pt = [LV_PT_MID if big < 0 else LV_PT_BIG if big == k else LV_PT_SMALL for k in (0, 1)]
+    w = [(0.6 * len(str(v)) + 0.1) * p for v, p in zip((ally, enemy), pt)]
+    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * 40.0) / 318.0
+
+
 def banner_panel_rects():
     """[(name, cx, cy, w, h)] content boxes (4K px, before the 18 % padding) of the timer and the lives row."""
     return [("pnlTimer", 312.0, TIMER_Y, 150.0, 44.0),
