@@ -845,6 +845,29 @@ static void czs_cloth_later(const czs_model_t *m, const char *why) {
     g_czs_cloth[k].proc = m->proc; g_czs_cloth[k].t_spawn = m->t_spawn; g_czs_cloth[k].due = g_frame + 1; g_czs_cloth[k].left = 2;
     snprintf(g_czs_cloth[k].why, sizeof g_czs_cloth[k].why, "%s", why);
 }
+// No wind on the stage's cloth: the reset reached the robe ('scar-t2r-rbrrobe-jkcloth', 1 prop) in game and the flap still blew
+// out to the same side every time = the menu scene's steady wind, not the 40 m drop. The game's own script set-cloth-wind
+// (send-event set-cloth-wind obj x y z, boxed floats) is sent with 0 0 0 to the character and to each cloth prop.
+// t2r-cz-cloth-wind.txt = the scene's wind stays.
+static int czs_cloth_wind_on(void) {
+    static int on = -1; static uint64_t next;
+    uint64_t now = GetTickCount64();
+    if (now >= next) { next = now + 2000; FILE *f = exe_side_open("t2r-cz-cloth-wind.txt", "r"); on = f != NULL; if (f) fclose(f); }
+    return on;
+}
+static void czs_cloth_nowind(uint64_t target, const char *what) {
+    if (!target || target == ~0ULL || czs_cloth_wind_on()) return;
+    uint64_t box[3];
+    for (int k = 0; k < 3; k++) {
+        float z = 0.0f; uint32_t u; memcpy(&u, &z, 4);
+        uint64_t bx[2] = {6, u};
+        box[k] = dc_call(fnv64("new-boxed-value"), 2, bx);
+        if (!box[k] || box[k] == ~0ULL) return;
+    }
+    uint64_t a[5] = {fnv64("set-cloth-wind"), target, box[0], box[1], box[2]};
+    uint64_t r = dc_call(fnv64("send-event"), 5, a);
+    static int nl; if (LOGCAP(nl, 24)) CZS_LOG("cloth wind: set-cloth-wind 0 0 0 -> %s %llx: %llx", what, (unsigned long long)target, (unsigned long long)r);
+}
 // reboot-cloth to every prop of the character (stock coats, our -jkcloth props, armour copies, robes / ponchos / gowns)
 static int czs_cloth_reboot(const czs_model_t *m) {
     // The character as the match's coat code gets it: the process resolved from the object handle (winmm 0x18000A200, as for a
@@ -873,6 +896,7 @@ static int czs_cloth_reboot(const czs_model_t *m) {
         if (LOGCAP(ndiag, 12)) CZS_LOG("cloth reset: %s %p (vtable exe+%llx, field +0x%x): %s", c ? "spawn return" : "handle process", (void *)x,
                                        vt ? (unsigned long long)(vt - (uintptr_t)GetModuleHandleW(NULL)) : 0ULL, d < 0 ? 0 : d, why ? why : "prop set found");
     }
+    czs_cloth_nowind(m->id, "character");
     if (!ps) return 0;
     (void)chr; (void)disp;
     uint8_t *e = *(uint8_t **)(ps + 0xa8);
@@ -892,6 +916,7 @@ static int czs_cloth_reboot(const czs_model_t *m) {
         if (!p || IsBadReadPtr(p, 0x98) || *(uint32_t *)(p + 0x94) != id) continue;
         coat_prop_t cp = {p, NULL, id, 0};
         done += coat_reboot_prop(&cp);
+        { uint64_t pa = (uint64_t)p, pid = dc_call(fnv64("get-process-user-id"), 1, &pa); czs_cloth_nowind(pid, nm); }
     }
     return done;
 }

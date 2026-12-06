@@ -56298,10 +56298,42 @@ static int mm_write(uint8_t *o, uint32_t n, uint8_t *arr) {
     VirtualProtect(o + 0x68, 0x10, old, &old);
     return 1;
 }
+// A switch crossfades with the playlists' own fade words: fp16 at +0x26 and +0x2e (menu playlist 20 / 30; the donor's 8 / 8 overlapped
+// 4-5 s in game, the menu's 15 s). For a switch both records get 1.0 there (a short crossfade); the stock values come back 30 s later,
+// so the menu music's own fades (into a match, out of the end page) stay as built. t2r-mm-slow-fade.txt = no change of the fades.
+#define MM_FADE_MS 30000
+static uint16_t g_mm_fade0[2][2]; static int g_mm_fade_saved; static uint64_t g_mm_fade_back;
+static void mm_fade_set(uint8_t *o, const uint16_t *v) {
+    DWORD old;
+    if (!o || !VirtualProtect(o + 0x24, 0x10, PAGE_READWRITE, &old)) return;
+    *(volatile uint16_t *)(o + 0x26) = v[0];
+    *(volatile uint16_t *)(o + 0x2e) = v[1];
+    VirtualProtect(o + 0x24, 0x10, old, &old);
+}
+static void mm_fade_short(uint8_t *obj, uint8_t *donor, uint64_t now) {
+    FILE *f = exe_side_open("t2r-mm-slow-fade.txt", "r");
+    if (f) { fclose(f); return; }
+    uint8_t *r[2] = {obj, donor};
+    if (!g_mm_fade_saved) {
+        for (int i = 0; i < 2; i++) if (r[i]) { g_mm_fade0[i][0] = *(uint16_t *)(r[i] + 0x26); g_mm_fade0[i][1] = *(uint16_t *)(r[i] + 0x2e); }
+        g_mm_fade_saved = 1;
+        xlog("menu music: fade words menu %04x / %04x, donor %04x / %04x (fp16) - 1.0 for a switch, back after %d s", g_mm_fade0[0][0], g_mm_fade0[0][1],
+             g_mm_fade0[1][0], g_mm_fade0[1][1], MM_FADE_MS / 1000);
+    }
+    static const uint16_t SHORT[2] = {0x3c00, 0x3c00};
+    for (int i = 0; i < 2; i++) mm_fade_set(r[i], SHORT);
+    g_mm_fade_back = now + MM_FADE_MS;
+}
 static void menu_music_apply(uint64_t now) {
-    static uint64_t chk, scan_at; static int last = -1, scans;
+    static uint64_t chk, scan_at, played; static int last = -1, scans;
     if (now - chk < 500) return;
     chk = now;
+    if (g_mm_fade_back && now >= g_mm_fade_back) {
+        g_mm_fade_back = 0;
+        mm_fade_set(g_mm_obj, g_mm_fade0[0]);
+        mm_fade_set(g_mm_donor, g_mm_fade0[1]);
+        xlog("menu music: stock fade words back");
+    }
     int want = g_menu_music ? 1 : 0;
     uint8_t *obj = g_mm_obj, *arr_new = g_mm_arr_new, *donor = g_mm_donor;
     if (!obj) {
@@ -56325,7 +56357,12 @@ static void menu_music_apply(uint64_t now) {
     int restart = last >= 0 && want != last && playing && match_substate() != 6;
     xlog("menu music: %s set (%d tracks)%s", want ? "CLASSIC" : "NEW", (int)n, restart ? (donor ? " - switching track now" : " - restarting the menu music (no donor: may wait for the track end)") : "");
     if (restart) {
-        uint64_t a_[2] = {donor && cur == sid ? MM_DONOR_SID : sid, 0};
+        // the other id than the one playing; while a crossfade runs the current id can still read as the old one, so the id we
+        // played last decides when the current one is neither
+        uint64_t nx = !donor ? sid : cur == sid ? MM_DONOR_SID : cur == MM_DONOR_SID ? sid : played == MM_DONOR_SID ? sid : MM_DONOR_SID;
+        if (donor) mm_fade_short(obj, donor, now);
+        uint64_t a_[2] = {nx, 0};
+        played = nx;
         dc_call(fnv64("play-music-stinger"), 2, a_);
         xlog("music: play %s [MENU MUSIC changed]", a_[0] == sid ? "music-playlist-t2r-credits-in-menu" : "the donor playlist (same set)");
     }
