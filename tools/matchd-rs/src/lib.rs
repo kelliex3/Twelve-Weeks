@@ -2,6 +2,7 @@
 //! same UDP relay framing, same winmm session protocol, same daemon control link, same match rules.
 //! See server.rs for the protocol, game.rs for the rules and the State rate cap.
 
+pub mod anim2;
 pub mod cap;
 pub mod channel;
 pub mod game;
@@ -12,6 +13,7 @@ pub mod loot;
 pub mod rec;
 pub mod replay;
 pub mod rng;
+pub mod scrub;
 pub mod server;
 pub mod spawns;
 pub mod thin;

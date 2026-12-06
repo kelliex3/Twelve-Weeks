@@ -139,6 +139,12 @@ pub struct Parsed {
     pub inmelee: u8,
     /// what the hub's per-receiver rate (thin.rs) reads: the camera, the aim flag, and the frames that must never be skipped
     pub view: View,
+    /// bit layout for a rewrite (scrub.rs `self_contained`): the exact end of the bitstream, the shot count field, and the weapon /
+    /// melee fields as (first bit, end bit, mode, value)
+    pub bit_end: usize,
+    pub shots_at: (usize, usize),
+    pub weapon: (usize, usize, u8, u64),
+    pub melee: (usize, usize, u8, u64),
 }
 
 /// One State's view and must-forward facts (protocol 72 only).
@@ -207,28 +213,38 @@ pub fn parse(body: &[u8]) -> Option<Parsed> {
             bs.skip(8)?;
         }
     }
+    let s0 = bs.bit;
     if bs.get(1)? != 0 {
         let n = bs.get(5)? as usize + 1;
         bs.skip(n)?;
         view.shots = true;
     }
-    match bs.get(2)? {
+    let shots_at = (s0, bs.bit);
+    let w0 = bs.bit;
+    let wm = bs.get(2)? as u8;
+    let mut wv = 0u64;
+    match wm {
         3 => return None,
         2 => {
-            bs.skip(64)?;
+            wv = bs.get(64)?;
             view.slow_full = true;
         }
         1 => view.slow_same = true,
         _ => {}
     }
-    match bs.get(2)? {
+    let weapon = (w0, bs.bit, wm, wv);
+    let m0 = bs.bit;
+    let mm = bs.get(2)? as u8;
+    let mut mv = 0u64;
+    match mm {
         2 => {
-            bs.skip(64)?;
+            mv = bs.get(64)?;
             view.slow_full = true;
         }
         1 => view.slow_same = true,
         _ => {}
     }
+    let melee = (m0, bs.bit, mm, mv);
     match bs.get(2)? {
         1 => {
             let w = if bs.get(1)? != 0 { 13 } else { 16 };
@@ -258,6 +274,7 @@ pub fn parse(body: &[u8]) -> Option<Parsed> {
             }
         }
     }
+    let bit_end = bs.bit;
     let bits_end = bs.byte_end();
     let (mut a_off, mut a_len, mut n) = (0, 0, bits_end);
     if has_a {
@@ -273,7 +290,7 @@ pub fn parse(body: &[u8]) -> Option<Parsed> {
     if n != fixed_end {
         return None;
     }
-    Some(Parsed { ev, head, fixed_end, bits_end, a_off, a_len, pos, hp, inmelee, view })
+    Some(Parsed { ev, head, fixed_end, bits_end, a_off, a_len, pos, hp, inmelee, view, bit_end, shots_at, weapon, melee })
 }
 
 /// net-state2.hpp QuatUnpack (q40): [1:0] largest component, [2] its sign, then the other three as 12-bit values in +-1/sqrt(2)
@@ -363,6 +380,51 @@ pub fn state_with_block(fixed: &[u8], blk: &[u8]) -> Vec<u8> {
     v.extend_from_slice(&fixed[1..]);
     v.extend_from_slice(blk);
     v
+}
+
+/// A State body that stands on its own (the replay's frame mode, scrub.rs): eventBytes 0; the weapon and melee ids sent in full
+/// (`weapon` / `melee` = the values the receiver held; a melee "= weaponId" stays so); no shot count (a frame shown out of order must not
+/// fire); the anim section replaced by `anim` (None = no section). None if `body` is malformed.
+pub fn self_contained(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>) -> Option<Vec<u8>> {
+    let p = parse(body)?;
+    let mut w = BitW::new();
+    let copy = |w: &mut BitW, from: usize, to: usize| {
+        let mut b = Bits { b: body, bit: from, end: to };
+        let mut left = to - from;
+        while left > 0 {
+            let n = left.min(32);
+            w.put(b.get(n).unwrap_or(0), n);
+            left -= n;
+        }
+    };
+    let start = p.head * 8;
+    w.put(anim.is_some() as u64, 1);
+    copy(&mut w, start + 1, p.shots_at.0);
+    w.put(0, 1); // no shot count
+    copy(&mut w, p.shots_at.1, p.weapon.0);
+    let full = |w: &mut BitW, v: u64| {
+        if v == 0 {
+            w.put(0, 2);
+        } else {
+            w.put(2, 2);
+            w.put(v, 64);
+        }
+    };
+    full(&mut w, weapon);
+    copy(&mut w, p.weapon.1, p.melee.0);
+    if p.melee.2 == 3 {
+        w.put(3, 2);
+    } else {
+        full(&mut w, melee);
+    }
+    copy(&mut w, p.melee.1, p.bit_end);
+    let mut out = vec![0u8];
+    out.extend_from_slice(&w.bytes());
+    if let Some(a) = anim {
+        put_len(&mut out, a.len());
+        out.extend_from_slice(a);
+    }
+    Some(out)
 }
 
 /// The carrier State of a lone player: no character (far below the map, raw position), unit rotation, health 100.
@@ -499,6 +561,20 @@ mod tests {
         assert_eq!(p.hp, 100.0);
         assert_eq!(p.events, vec![1, 2, 3]);
         assert_eq!(state_with_block(&p.fixed, &p.events), c);
+    }
+
+    #[test]
+    fn self_contained_parses() {
+        let b = server_state(&[]);
+        let a = [1u8, 0, 0, 7, 0, 0, 0, 3, 0, 0, 0, 1];
+        let o = self_contained(&b, 0x1122334455667788, 0, Some(&a)).unwrap();
+        let p = parse(&o).unwrap();
+        assert_eq!(p.weapon.2, 2);
+        assert_eq!(p.weapon.3, 0x1122334455667788);
+        assert_eq!(p.melee.2, 0);
+        assert_eq!(&o[p.a_off..p.a_off + p.a_len], &a);
+        assert_eq!(p.pos, parse(&b).unwrap().pos);
+        assert!(!p.view.shots);
     }
 
     #[test]

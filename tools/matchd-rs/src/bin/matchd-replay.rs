@@ -8,7 +8,8 @@
 //!     --udp PORT         game port (default 7001), the client's relay port
 //!     --ctl PORT         daemon control port (default 7003): a local daemon-rs with T2R_DEDICATED=2 and
 //!                        T2R_REGIONS=loc=<lan ip>:<udp>:<ctl> forms the reviewer's one-player match against this hub
-//!     --cmd PORT         replay command port (default 7004, UDP text: pause | play | toggle | seek S | skip +-S | speed X | status)
+//!     --cmd PORT         replay command port (default 7004, UDP text: pause | play | toggle | seek S | skip +-S | speed X |
+//!                        scrub R | scrub end | status; scrub = frame mode at R recording s per wall s, negative = backwards)
 //!     --slot N           the reviewer's slot (default: the lowest slot the recording does not use)
 //!     --team T           the reviewer's team (default 0)
 //!     --secret S         control secret (default env T2R_MATCHD_SECRET, else "replay")
@@ -16,6 +17,8 @@
 //!     --wait             start paused until the first "play"
 //!     --idle-exit S      quit when no reviewer packet came for S seconds (0 = never; the ext's local replays use 20)
 //!     --ctl 0            no daemon control port (a replay the ext starts on its own)
+//!   matchd-replay frames <file.t2rr>                  test: decode every recorded State as frame mode does (scrub.rs) and check
+//!                                                     each frame's list and self-contained body
 //!   matchd-replay mkcap <hub.t2rr> <out.t2rr> --slot N [--packed]
 //!                                                     test: what player N's client would have recorded (its downlink from a live
 //!                                                     match fed with the recording + its own uplink), as a client capture
@@ -61,6 +64,7 @@ fn main() {
         "play" => play(&bytes, &args),
         "mkcap" => mkcap(&bytes, &args),
         "compare" => compare(&bytes, &args),
+        "frames" => frames_check(&bytes),
         _ => {
             eprintln!("unknown command '{}'", verb);
             std::process::exit(2);
@@ -97,6 +101,26 @@ fn print_info(bytes: &[u8]) {
     }
     let ev: Vec<String> = inf.srv_events.iter().map(|(t, n)| format!("0x{:02x} x{}", t, n)).collect();
     println!("  server events: {}", ev.join(", "));
+}
+
+/// test: decode every recorded State as frame mode does (scrub.rs) and check it
+fn frames_check(bytes: &[u8]) {
+    let recs = matchd::import::load_any(bytes).unwrap_or_else(|e| {
+        eprintln!("{}", e);
+        std::process::exit(1);
+    });
+    let t0 = std::time::Instant::now();
+    let f = matchd::scrub::Frames::build(&recs, &|_| true);
+    let built = t0.elapsed().as_secs_f64();
+    println!("{:?}  ({:.2} s)", f.stats, built);
+    for (s, v) in f.slots.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
+        println!("  slot {}: {} frames, {:.1}..{:.1} s", s, v.len(), v[0].t_ms as f64 / 1000.0, v[v.len() - 1].t_ms as f64 / 1000.0);
+    }
+    let (n, bad, bb, big) = f.verify(&recs);
+    println!("verify: {} frames, {} list mismatches, {} bad bodies, largest body {} B  ({:.2} s)", n, bad, bb, big, t0.elapsed().as_secs_f64() - built);
+    if bad > 0 || bb > 0 {
+        std::process::exit(1);
+    }
 }
 
 fn print_log(bytes: &[u8]) {

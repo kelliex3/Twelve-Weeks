@@ -16,12 +16,17 @@
 //! takes "same" from a copy up to kSlowWindow = 12 sequences back, which after a renumbered seek would be a stale pre-seek copy); the
 //! anim keyframe follows within keyMs (the client refuses deltas until it has one).
 //! Pause: no records are fed; the match keeps ticking, so the reviewer keeps getting carriers (its host link never times out).
+//! Frame mode (scrub.rs; pause, `scrub <rate>` both ways, seeks while in it): every recorded player's State at the cursor, made
+//! self-contained, 30 times a second; deaths, downs and respawns crossed on the way (either direction) are re-sent from the life
+//! timeline built at load. Leaving it at the point the match was fed to goes on with the recorded frames; elsewhere it is a seek with
+//! no resync (the client already shows the life state at the cursor).
 
 use crate::game::{roster_from_json, Mark, Match, MatchCfg, Peer, Roster, RosterEntry, PEER_TIMEOUT_S, MSG_WEATHER};
 use crate::json::{self, Json};
 use crate::log::Log;
 use crate::rec::{self, Rec};
 use crate::rng::Rng;
+use crate::scrub::Frames;
 use crate::wire as W;
 use std::collections::BTreeMap;
 
@@ -31,6 +36,30 @@ pub const SEEK_GAP: u32 = 8;
 pub const SEEK_GAP_MS: u32 = 33;
 /// ext faction look (t2r-ext.c MSG_FACTION_LOOK): the outfit of a player's current life
 pub const MSG_FACTION_LOOK: u8 = 0x58;
+/// frame mode: frames per wall second to the reviewer (the recorded States' own rate)
+pub const FRAME_HZ: f64 = 30.0;
+/// frame mode: scrub rates are clamped to this (recording seconds per wall second, either direction)
+pub const SCRUB_MAX: f64 = 16.0;
+
+/// One slot's life state at a point of the recording: its last respawn grant, its death since then, its downed state since then.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct Life {
+    pub grant: Option<Vec<u8>>,
+    pub dead: Option<Vec<u8>>,
+    pub down: Option<Vec<u8>>,
+}
+
+/// Frame mode state (scrub.rs).
+pub struct FrameMode {
+    /// cursor speed, recording seconds per wall second (negative = backwards, 0 = holding a frame)
+    pub rate: f64,
+    /// playback was running when frame mode started: `scrub end` goes back to it
+    pub resume: bool,
+    next_emit: f64,
+    /// per slot: the life timeline entry the reviewer's client shows (None = before the first, the default state)
+    shown: [Option<usize>; W::MAX_SLOTS],
+    kid: [u8; W::MAX_SLOTS],
+}
 
 /// The replay switches a `Match` carries (game.rs reads them).
 pub struct Hooks {
@@ -181,6 +210,30 @@ impl Hooks {
         let o = seq.wrapping_add(self.off[i]);
         self.last_out[i] = Some(o);
         Some(o)
+    }
+
+    /// frame mode (scrub.rs): the next sequence the reviewer gets for `slot` (one past the last it got)
+    pub fn seq_next(&mut self, slot: u8) -> u32 {
+        let i = slot as usize;
+        let o = self.last_out[i].map_or(1, |l| l.wrapping_add(1));
+        self.last_out[i] = Some(o);
+        o
+    }
+
+    /// frame mode: the next anim sender clock the reviewer gets for `slot` (`step` ms past the last; its client keeps a list only when
+    /// the clock is newer than its newest)
+    pub fn ms_next(&mut self, slot: u8, step: u32) -> u32 {
+        let i = slot as usize;
+        let o = self.ms_last_out[i].map_or(1000, |l| l.wrapping_add(step));
+        self.ms_last_out[i] = Some(o);
+        o
+    }
+
+    /// back from frame mode to the recording's own frames at the same point: sequences and anim clock rebased like after a seek
+    pub fn resume_begin(&mut self) {
+        self.rebase = [true; W::MAX_SLOTS];
+        self.ms_rebase = [true; W::MAX_SLOTS];
+        self.ms_need_k = [true; W::MAX_SLOTS];
     }
 
     pub fn seek_begin(&mut self) {
@@ -414,6 +467,13 @@ pub struct Replay {
     /// seeks done (status "seek="): the viewer resets its own per-puppet state (downed flags, epochs) when it changes
     pub seeks: u32,
     log: Log,
+    /// every recorded State decoded (frame mode); None for a recording frame mode cannot read (protocol before 72)
+    pub frames: Option<Frames>,
+    pub fm: Option<FrameMode>,
+    /// per slot: (recording ms, life state from then on), built by the load pass
+    life: Vec<Vec<(u32, Life)>>,
+    /// recording seconds the match was fed to (frame mode moves the cursor without feeding)
+    fed: f64,
 }
 
 /// after a seek's respawn grants, the deaths / downs wait this long (wall s): the fresh body spawns at the spawner and the next State
@@ -463,9 +523,19 @@ impl Replay {
             resync_due: Vec::new(),
             seeks: 0,
             log,
+            frames: None,
+            fm: None,
+            life: vec![Vec::new(); W::MAX_SLOTS],
+            fed: 0.0,
         };
         r.index_marks();
         r.m = new_match(&r.meta, sp, team, &r.log);
+        let hid = r.hidden;
+        let fr = Frames::build(&r.recs, &|s| Some(s) != hid && s != sp);
+        r.log.line(&format!("frame index: {:?}", fr.stats));
+        if !fr.is_empty() && fr.stats.k > 0 {
+            r.frames = Some(fr);
+        }
         Ok(r)
     }
 
@@ -476,7 +546,22 @@ impl Replay {
         for i in 1..self.recs.len() {
             let r = std::mem::replace(&mut self.recs[i], Rec { kind: 0, slot: 0, t_ms: 0, data: Vec::new() });
             self.feed(&r, r.t_ms as f64 / 1000.0);
+            let t_ms = r.t_ms;
             self.recs[i] = r;
+            if let Some(h) = self.m.replay.as_ref() {
+                for s in 0..W::MAX_SLOTS {
+                    let cur = (&h.grant[s], &h.dead[s], &h.down[s]);
+                    let last = self.life[s].last().map(|e| (&e.1.grant, &e.1.dead, &e.1.down));
+                    let same = match last {
+                        Some(l) => l == cur,
+                        None => cur.0.is_none() && cur.1.is_none() && cur.2.is_none(),
+                    };
+                    if !same {
+                        let l = Life { grant: h.grant[s].clone(), dead: h.dead[s].clone(), down: h.down[s].clone() };
+                        self.life[s].push((t_ms, l));
+                    }
+                }
+            }
             if i % 4096 == 0 {
                 self.m.out.clear();
                 self.m.results.clear();
@@ -502,6 +587,12 @@ impl Replay {
 
     /// Advance the playback by `dt` wall seconds and feed what is due.
     pub fn step(&mut self, dt: f64, now: f64) {
+        if self.fm.is_some() {
+            self.frame_step(dt, now);
+            self.resync_send(now);
+            self.drain();
+            return;
+        }
         if !self.paused {
             self.cursor = (self.cursor + dt.max(0.0) * self.speed).min(self.dur);
             if self.cursor >= self.dur {
@@ -559,7 +650,129 @@ impl Replay {
         }
     }
 
+    /// The life timeline entry of `slot` at recording time `t_ms` (None = before its first: no grant, not dead, not down).
+    fn life_at(&self, slot: u8, t_ms: u32) -> Option<usize> {
+        let v = &self.life[slot as usize];
+        let n = v.partition_point(|e| e.0 <= t_ms);
+        if n == 0 {
+            None
+        } else {
+            Some(n - 1)
+        }
+    }
+
+    /// Enter frame mode at the cursor (`rate` recording s per wall s; `resume`: playback goes on when the scrub ends).
+    fn frame_enter(&mut self, rate: f64, resume: bool, now: f64) {
+        let t_ms = (self.cursor * 1000.0).round() as u32;
+        let mut shown = [None; W::MAX_SLOTS];
+        for (s, v) in shown.iter_mut().enumerate() {
+            *v = self.life_at(s as u8, t_ms);
+        }
+        self.fm = Some(FrameMode { rate: rate.clamp(-SCRUB_MAX, SCRUB_MAX), resume, next_emit: now, shown, kid: [0; W::MAX_SLOTS] });
+        self.paused = true;
+    }
+
+    /// Leave frame mode: at the point the match was fed to, the recorded frames go on (rebased); elsewhere a seek without a resync.
+    fn frame_leave(&mut self, now: f64) {
+        if self.fm.take().is_none() {
+            return;
+        }
+        let t = self.cursor;
+        if (t - self.fed).abs() < 0.05 {
+            if let Some(h) = self.m.replay.as_mut() {
+                h.resume_begin();
+            }
+        } else {
+            self.seek_to(t, now, false);
+        }
+    }
+
+    fn frame_step(&mut self, dt: f64, now: f64) {
+        let Some(f) = self.fm.as_mut() else { return };
+        if f.rate != 0.0 {
+            self.cursor = (self.cursor + dt.max(0.0) * f.rate).clamp(0.0, self.dur);
+            if (self.cursor <= 0.0 && f.rate < 0.0) || (self.cursor >= self.dur && f.rate > 0.0) {
+                f.rate = 0.0;
+            }
+        }
+        if now < f.next_emit {
+            return;
+        }
+        f.next_emit = if now - f.next_emit > 0.25 { now + 1.0 / FRAME_HZ } else { f.next_emit + 1.0 / FRAME_HZ };
+        self.frame_emit(now);
+    }
+
+    /// One frame of every recorded player on the field at the cursor, after any life change the cursor crossed.
+    fn frame_emit(&mut self, now: f64) {
+        let Some(frames) = self.frames.as_ref() else { return };
+        let t_ms = (self.cursor * 1000.0).round() as u32;
+        let sp = self.spectator;
+        let slots: Vec<u8> = self.m.peers.keys().copied().filter(|&s| s != sp).collect();
+        let mut sends = Vec::new();
+        let mut lifes = Vec::new();
+        for s in slots {
+            let target = self.life_at(s, t_ms);
+            let f = self.fm.as_mut().unwrap();
+            if f.shown[s as usize] != target {
+                lifes.push((s, f.shown[s as usize], target));
+                f.shown[s as usize] = target;
+            }
+            let Some(i) = frames.at(s, t_ms) else { continue };
+            f.kid[s as usize] = (f.kid[s as usize] + 1) & 15;
+            let kid = f.kid[s as usize];
+            let ms = match self.m.replay.as_mut() {
+                Some(h) => h.ms_next(s, (1000.0 / FRAME_HZ).round() as u32),
+                None => continue,
+            };
+            if let Some(b) = frames.body(&self.recs, s, i, kid, ms) {
+                sends.push((s, b));
+            }
+        }
+        for (s, from, to) in lifes {
+            self.life_change(s, from, to, now);
+        }
+        for (s, b) in sends {
+            self.m.replay_frame(s, b, now);
+        }
+    }
+
+    /// The reviewer's client shows life entry `from` of `slot`; make it show `to`. Forward with the same life: the death or down as an
+    /// event. Anything else (a death or down undone, another life): a respawn grant, then the target's death / down RESYNC_DELAY later.
+    fn life_change(&mut self, slot: u8, from: Option<usize>, to: Option<usize>, now: f64) {
+        let none = Life::default();
+        let a = from.map_or(&none, |i| &self.life[slot as usize][i].1).clone();
+        let b = to.map_or(&none, |i| &self.life[slot as usize][i].1).clone();
+        self.resync_due.retain(|e| e.1 != slot);
+        let tag = |l: &Life| if l.dead.is_some() { "dead" } else if l.down.is_some() { "down" } else if l.grant.is_some() { "alive" } else { "unspawned" };
+        self.log.line(&format!("frame mode {:.2}: slot {} {} -> {}", self.cursor, slot, tag(&a), tag(&b)));
+        let back = a.grant != b.grant || (a.dead.is_some() && b.dead.is_none()) || (a.down.is_some() && b.down.is_none());
+        if !back {
+            if let (None, Some(d)) = (&a.dead, &b.dead) {
+                self.m.inject_player_event(W::EV_DEATH, slot, W::BROADCAST, d, now);
+            } else if let Some(d) = b.down.as_ref().filter(|_| a.down != b.down) {
+                self.m.inject_player_event(crate::game::MSG_DOWNED, slot, W::BROADCAST, d, now);
+            }
+            return;
+        }
+        let g = b.grant.clone().or_else(|| self.any_grant[slot as usize].clone()).or_else(|| {
+            self.any_grant.iter().flatten().next().cloned().map(|mut g| {
+                g[8] = slot;
+                g[9] = (self.m.team_of(slot) == 1) as u8;
+                g
+            })
+        });
+        if let Some(g) = g {
+            self.m.inject_event(W::EV_RESPAWN_GRANT, &g, W::BROADCAST, now);
+        }
+        if let Some(d) = b.dead {
+            self.resync_due.push((now + RESYNC_DELAY, slot, W::EV_DEATH, d));
+        } else if let Some(d) = b.down {
+            self.resync_due.push((now + RESYNC_DELAY, slot, crate::game::MSG_DOWNED, d));
+        }
+    }
+
     fn feed_to(&mut self, t: f64, now: f64) {
+        self.fed = t;
         let lim = (t * 1000.0).round() as u64;
         while self.idx < self.recs.len() && self.recs[self.idx].t_ms as u64 <= lim {
             let r = std::mem::replace(&mut self.recs[self.idx], Rec { kind: 0, slot: 0, t_ms: 0, data: Vec::new() });
@@ -639,9 +852,20 @@ impl Replay {
 
     /// Jump to `t` recording seconds (clamped). Nothing of the skipped stretch is sent except the lasting events.
     pub fn seek(&mut self, t: f64, now: f64) {
+        if self.fm.is_some() {
+            // frame mode: only the cursor moves (the next frames and life changes show it)
+            // (the seek counter stays: the viewer resets its puppets on a change, and frame mode keeps them right itself)
+            self.cursor = t.clamp(0.0, self.dur);
+            return;
+        }
+        self.seek_to(t, now, true);
+    }
+
+    /// `resync` false: the reviewer's client already shows the life state at `t` (leaving frame mode).
+    fn seek_to(&mut self, t: f64, now: f64, resync: bool) {
         let t = t.clamp(0.0, self.dur);
         let sp = self.spectator;
-        if t < self.cursor {
+        if t < self.fed {
             // backward: a new match from the start; the reviewer's link and the sequence bookkeeping move over
             let peer: Option<Peer> = self.m.take_peer(sp);
             let hooks = self.m.replay.take();
@@ -659,7 +883,9 @@ impl Replay {
         if let Some(h) = self.m.replay.as_mut() {
             h.seek_begin();
         }
-        self.seeks = self.seeks.wrapping_add(1);
+        if resync {
+            self.seeks = self.seeks.wrapping_add(1);
+        }
         self.feed_to(t, now);
         self.cursor = t;
         let (held, held_srv) = match self.m.replay.as_mut() {
@@ -670,7 +896,9 @@ impl Replay {
             None => (BTreeMap::new(), BTreeMap::new()),
         };
         // grants first: a faction look after them dresses the fresh body
-        self.resync(now);
+        if resync {
+            self.resync(now);
+        }
         for ((sender, etype), data) in held {
             self.m.inject_player_event(etype, sender, W::BROADCAST, &data, now);
         }
@@ -691,11 +919,17 @@ impl Replay {
             .map(|p| format!("{}:{}:{}", p.slot, self.m.team_of(p.slot), p.name.replace([' ', ',', ':'], "_")))
             .collect();
         format!(
-            "T2RR t={:.2} dur={:.2} paused={} speed={} slot={} map={} mode={} seek={} players={}",
+            "T2RR t={:.2} dur={:.2} paused={} speed={} scrub={} slot={} map={} mode={} seek={} players={}",
             self.cursor,
             self.dur,
-            self.paused as u8,
+            self.fm.as_ref().map_or(self.paused, |f| !f.resume || f.rate == 0.0) as u8,
             self.speed,
+            match self.fm.as_ref() {
+                Some(f) if f.rate != 0.0 => format!("{}", f.rate),
+                Some(_) => "0".into(),
+                None if self.frames.is_some() => "-".into(),
+                None => "x".into(),
+            },
             self.spectator,
             self.meta.map,
             if self.meta.mode.is_empty() { "-" } else { &self.meta.mode },
@@ -712,20 +946,54 @@ impl Replay {
         if verb == "marks" {
             return self.marks_line();
         }
-        let arg = it.next().and_then(|v| v.parse::<f64>().ok());
+        let word = it.next();
+        let arg = word.and_then(|v| v.parse::<f64>().ok());
+        let can_frame = self.frames.is_some();
         match verb {
-            "pause" => self.paused = true,
+            "pause" => {
+                if can_frame && self.fm.is_none() {
+                    self.frame_enter(0.0, false, now);
+                } else if let Some(f) = self.fm.as_mut() {
+                    f.rate = 0.0;
+                    f.resume = false;
+                }
+                self.paused = true;
+            }
             "play" => {
+                self.frame_leave(now);
                 if self.cursor >= self.dur {
                     self.seek(0.0, now);
                 }
                 self.paused = false;
             }
             "toggle" => {
-                if self.paused && self.cursor >= self.dur {
-                    self.seek(0.0, now);
+                let held = self.fm.as_ref().map_or(self.paused, |f| f.rate == 0.0 && !f.resume);
+                if held {
+                    return self.command("play", now);
                 }
-                self.paused = !self.paused;
+                return self.command("pause", now);
+            }
+            // scrub <rate>: frame mode at that rate (recording s per wall s, negative = backwards; the ext's held arrow keys)
+            // scrub end: the key let go: back to playing if it played before, else hold the frame
+            "scrub" if can_frame => {
+                if word == Some("end") {
+                    match self.fm.as_ref().map(|f| f.resume) {
+                        Some(true) => {
+                            self.frame_leave(now);
+                            self.paused = false;
+                        }
+                        Some(false) => self.fm.as_mut().unwrap().rate = 0.0,
+                        None => {}
+                    }
+                } else if let Some(r) = arg {
+                    match self.fm.as_mut() {
+                        Some(f) => f.rate = r.clamp(-SCRUB_MAX, SCRUB_MAX),
+                        None => {
+                            let resume = !self.paused;
+                            self.frame_enter(r, resume, now);
+                        }
+                    }
+                }
             }
             "seek" => {
                 if let Some(t) = arg {

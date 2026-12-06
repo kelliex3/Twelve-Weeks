@@ -507,6 +507,25 @@ impl Match {
         }
     }
 
+    /// replay frame mode (scrub.rs): one self-contained recorded State of `slot` for the reviewer, under the next sequence its client
+    /// takes for that slot (the anim clock in the body is already renumbered). Nothing goes when the reviewer or `slot` is not connected.
+    pub fn replay_frame(&mut self, slot: u8, fixed: Vec<u8>, now: f64) {
+        let Some(r) = self.replay.as_mut() else { return };
+        let sp = r.spectator;
+        if !self.peers.contains_key(&sp) || !self.peers.contains_key(&slot) {
+            return;
+        }
+        let seq = r.seq_next(slot);
+        if let Some(p) = self.peers.get_mut(&slot) {
+            p.fwd_last = None; // no carrier repeats a recorded frame out of order
+        }
+        let q = self.peers.get_mut(&sp).unwrap();
+        let blk = q.chan.write_block(now);
+        q.last_state_out = now;
+        let body = self.fmt.with_block(&fixed, &blk);
+        self.send_state(sp, slot, seq, body, now);
+    }
+
     /// replay: an event a recorded player sent, held while seeking (sticky kinds only), queued for the reviewer now
     pub fn inject_player_event(&mut self, etype: u8, sender: u8, target: u8, data: &[u8], now: f64) {
         let Some(sp) = self.replay.as_ref().map(|r| r.spectator) else { return };
