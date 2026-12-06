@@ -11278,7 +11278,7 @@ static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
 // ST[3] kill (1, 0, 0), ST[4] down (1, 0.2, 0.2), ST[5] white. The down one is hard to tell from the kill red in play, so it is lifted to
 // (1, x, x) with x = HM_DOWN_GB (t2r-down-tint.txt overrides it, 0.2 = the game's own). Written in place in the loaded script data, only
 // after all three vectors read back as expected; checked again on every tick, since a module reload brings the stock value back.
-#define HM_DOWN_GB 0.55f
+#define HM_DOWN_GB 0.35f
 static void hm_down_tint(void) {
     static const uint64_t sids[2] = {0x2b3e43d0662643d1ULL /* projectile-hit-tick-func-mp */, 0xc813b21d17fdc1e4ULL /* its unnamed twin */};
     static float gb = -1.0f;
