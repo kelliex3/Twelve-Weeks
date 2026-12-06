@@ -747,7 +747,27 @@ static void mdg_settle_tick(uint64_t now) {
 // to SP's travel (back 1.17 m / side 1.45 m at the clip's flat part), cut to MDS_SPC_END from the attacker - from the frame its dodge clip starts here
 // (dtl_play). The dodger's own room cap is not known here: when the stream shows it travelling under half of the path (a wall), k shrinks toward it. At the
 // clip's hold the spring takes the body back onto the stream. t2r-puppet-dodge-path-old.txt = the old streamed position.
-static struct { int on, dir; uint64_t t0, hold_ms; const MdgRm *rm; float k, fx, fz, p0[2], n0[2], th; int n0_ok, heavy; uint64_t ent, sid; } g_mdg_pp[T2R_MAX_PEERS];
+static struct { int on, dir; uint64_t t0, hold_ms; const MdgRm *rm; float k, fx, fz, p0[2], n0[2], th; int n0_ok, heavy; uint64_t ent, sid; uint64_t jr[5], rf; float rD; } g_mdg_pp[T2R_MAX_PEERS];
+// Room rays for the puppet's dodge path on OUR screen (player clip: after a dodge the dodger's puppet stood inside an open door leaf on the attacker's screen).
+// The path above is the clip's root motion from where the puppet stood, scaled to SP's travel, and nothing on this screen tested it against our world: the
+// only brake was the stream falling behind (k *= 0.94 per frame, and only from 0.30 s, when most of the travel is done). SP never needs this: an NPC's root
+// motion goes through its character controller in the one world everybody sees, so a dodge into a door or wall stops at it while the clip plays on. Now the
+// path is tested like the dodger's own body (mdg_mv: chest + hip centre rays, body-width rays 0.30 m left / right, knee ray, mask 0x1b07 = the static world,
+// doors included, foliage passed; the puppet's own body ignored), kicked when the path is armed and read on the next frame: the travel is cut to the free
+// room minus the 0.4 m body margin (down to none: the clip plays in place, as on the dodger's screen). t2r-puppet-dodge-room-old.txt = no rays (old).
+static int mdg_pp_room_old(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 3000) { at = n; v = GetFileAttributesA("t2r-puppet-dodge-room-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
+static float mdg_pp_rays_read(int slot) {      // the shortest free room of the pending rays (-1 = none hit / none pending); clears them
+    typeof(&g_mdg_pp[0]) q = &g_mdg_pp[slot];
+    float far_ = q->rD + 0.4f, room = -1.0f;
+    for (int i = 0; i < 5; i++) {
+        uint64_t j = q->jr[i]; q->jr[i] = 0;
+        if (!j) continue;
+        g_ray_err = 0; float r = ray_t(j);
+        if (!g_ray_err && r >= 0.0f && r < 0.99f) { float rm = r * far_ - 0.4f; if (rm < 0.0f) rm = 0.0f; if (room < 0.0f || rm < room) room = rm; }
+    }
+    q->rf = 0;
+    return room;
+}
 static void dtl_speed_s(uint64_t ent, uint64_t sid, float v, int src);   // melee_duel_tl.c
 // ps46: the dodger's own heavy clip clock (mdg_mv_tick): clip time at real time t, the velocity eased in over 0.15 s (MDG_HEAVY_RATE / MDG_HEAVY_RAMP_S)
 static float mdg_heavy_tt(float t) { return 0.8f * (t < 0.15f ? t * t / (2.0f * 0.15f) : t - 0.5f * 0.15f); }
@@ -756,6 +776,7 @@ static int md_mirror_old(void);   // below (the dodge's left / right side fix)
 static void mdg_pp_arm(uint32_t slot, uint64_t ent, uint64_t sid, float age_ms) {
     if (slot >= T2R_MAX_PEERS) return;
     g_mdg_pp[slot].on = 0;
+    if (g_mdg_pp[slot].rf) mdg_pp_rays_read((int)slot);       // rays of an older path never read: collect them
     if (mdg_pp_off() || mdg_sp_off() || mdu_dodge_cap() <= 0.0f || !ent) return;
     const MdgRm *rm = mdg_rm_find(sid);
     float pb[16], mb[16]; const float *p = puppet_locator(ent, pb), *l = uc4_my_loc(mb);
@@ -779,6 +800,14 @@ static void mdg_pp_arm(uint32_t slot, uint64_t ent, uint64_t sid, float age_ms) 
     q->on = 1; q->dir = dir; q->rm = rm; q->k = D / rmh; q->fx = fx; q->fz = fz; q->p0[0] = p[0]; q->p0[1] = p[2]; q->th = th; q->n0_ok = 0;
     q->t0 = GetTickCount64() - (uint64_t)(age_ms > 0.0f && age_ms < 400.0f ? age_ms : 0.0f); q->hold_ms = (uint64_t)(th * 1000.0f);
     q->heavy = mdg_rx_heavy((int)slot, sid); q->ent = ent; q->sid = sid;
+    q->rf = 0; q->rD = D;
+    if (!mdg_pp_room_old()) {       // room rays along the path's travel direction (note at g_mdg_pp)
+        float far_ = D + 0.4f, y = p[1];
+        float hs[3] = {0.5f, 1.0f, MD_KNEE_H};
+        for (int i = 0; i < 3; i++) { float a[3] = {p[0], y + hs[i], p[2]}, e[3] = {p[0] + ux * far_, y + hs[i], p[2] + uz * far_}; q->jr[i] = world_ray_kick_m(a, e, ent, 0x1b07); }
+        for (int sd = 0; sd < 2; sd++) { float o = sd ? -0.30f : 0.30f, a[3] = {p[0] + uz * o, y + 1.0f, p[2] - ux * o}, e[3] = {a[0] + ux * far_, a[1], a[2] + uz * far_}; q->jr[3 + sd] = world_ray_kick_m(a, e, ent, 0x1b07); }
+        q->rf = g_frame ? g_frame : 1;
+    }
     if (q->heavy) {     // ps46: the dodger's heavy clock - held th / rate, the clip at the rate (re-set every frame in mdg_pp_pos: dtl's catch-up resets it to x1.0)
         q->hold_ms = (uint64_t)(th / 0.8f * 1000.0f);
         dtl_speed_s(ent, sid, 0.8f, MO_SRC("dodge.pup_heavy"));
@@ -804,6 +833,14 @@ static int mdg_pp_pos(int slot, uint64_t now, const float *net, float *px, float
             q->on = 0;
             if (LOGCAP(nl_, 40)) xlog("sdodge: puppet slot %d dodge path dropped - a paired move took the puppet %llu ms after it was armed (no jump back onto it at the release; t2r-dodge-path-after-pair-old.txt = the old resume)", slot, (unsigned long long)(g_ps_pup_take_ms[slot] - q->t0));
             return 0;
+        }
+    }
+    if (q->rf && g_frame > q->rf) {     // the room rays kicked at the arm (note at g_mdg_pp)
+        float room = mdg_pp_rays_read(slot);
+        if (room >= 0.0f && room < q->rD - 0.01f) {
+            float k0 = q->k; q->k = q->rD > 0.01f ? q->k * room / q->rD : 0.0f;
+            static int nlr; if (LOGCAP(nlr, 80)) xlog("sdodge: puppet slot %d dodge path cut by a wall / door on our screen: %.2f m -> %.2f m (clip root x%.2f -> x%.2f; t2r-puppet-dodge-room-old.txt = old)",
+                                                      slot, (double)q->rD, (double)room, (double)k0, (double)q->k);
         }
     }
     float tr = (float)(now - q->t0) / 1000.0f, tt = q->heavy ? mdg_heavy_tt(tr) : tr; if (tt > q->th) tt = q->th;
