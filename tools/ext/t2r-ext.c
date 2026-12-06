@@ -73189,6 +73189,66 @@ static void barrel_lift_tick(void) {
     *voff = want;
     if ((last < 0.0f || __builtin_fabsf(want - last) > 0.15f) && nl < 30) { nl++; xlog("barrel lift: winmm barrel ray origin %.2f m above the hand", want); last = want; }
 }
+// ---------------------------------------------------------------- barrel check: no shot while the X shows
+// A shot the barrel check denies should not leave the gun at all, and should give the empty click. Before: the gun fired,
+// the ammo went, other players heard the shot, and winmm only dropped the hit (hk_BulletHitVictim -> NotifyDeniedImpact, a dust puff).
+// Now, while winmm's barrel check says blocked (ImpactBlocked(0, 0) = ShotBlocked(): the state the hit check reads), the engine's own
+// fire commands are off (joypad-disable-commands, frame-scoped, as gift.c / the bow fatigue lock) and a press plays the held gun's own
+// dry fire event (weapon-art def +0x140 sound def +0x78; sids read from the 204 data build's weapon-art.bin). Exactly the denied state,
+// no hold time: at a corner where the X flickers, a shot in a clear frame still goes and still counts, as before.
+// Not for bows (the fire command is the draw: turning it off would drop a draw in progress) or the flamethrower (no barrel-checked hit).
+// t2r-barrel-fire-old.txt = the gun fires while blocked again (the hit is still denied).
+static const struct { const char *id; uint64_t sid; } BARREL_DRY[] = {
+    {"rifle-vepr", 0xba7c03a980d0fad9ULL}, {"rifle-vepr-supp", 0xba7c03a980d0fad9ULL}, {"rifle-burst", 0xba7c03a980d0fad9ULL},
+    {VZ58_ID, 0xba7c03a980d0fad9ULL}, {"rifle-remington-bolt", 0x42ef251eb770b17dULL}, {"rifle-frontier", 0x42ef251eb770b17dULL},
+    {"rifle-milsniper", 0x42ef251eb770b17dULL}, {VINTAGE_ID, 0x42ef251eb770b17dULL}, {"rifle-mpx5", 0x1dd07bd9e4019f54ULL},
+    {"rifle-mpx5-supp", 0x1dd07bd9e4019f54ULL}, {"rifle-m14-semi", 0xd4fda17c1b405bdcULL}, {"rifle-m14-semi-supp", 0xd4fda17c1b405bdcULL},
+    {"rifle-galil", 0x359be3517ae38ba8ULL}, {ASSAULT_ID, 0xa829b57009f05057ULL}, {"shotgun-remington-pump", 0x6cb4ee754188f33cULL},
+    {"shotgun-tactical", 0x6cb4ee754188f33cULL}, {"shotgun-tactical-supp", 0x6cb4ee754188f33cULL}, {"shotgun-baserri-over-under", 0x7350b94183a5c0b8ULL},
+    {DRAGON_ID, 0x7350b94183a5c0b8ULL}, {"shotgun-shorty", 0x27a605f0b381ac30ULL}, {"crossbow", 0xf52d06fbf40ae91bULL},
+    {"pistol-beretta", 0xfb1416fe25d1a1e2ULL}, {"pistol-beretta-supp", 0xfb1416fe25d1a1e2ULL}, {"pistol-cz75-enforcer", 0xfb1416fe25d1a1e2ULL},
+    {"pistol-glock", 0xf54ccc6359be15cfULL}, {"pistol-glock-supp", 0xf54ccc6359be15cfULL}, {"pistol-revolver-taurus", 0xccd51158439df9fbULL},
+    {"pistol-el-diablo", 0xccd51158439df9fbULL}, {"pistol-snubby", 0xccd51158439df9fbULL}, {"pistol-xcaliber", 0x34bc57cd447771f7ULL},
+    {LAUNCHER_ID, 0x0fbfda544f440f29ULL},
+};
+static uint64_t barrel_dry_sid(uint64_t w) {        // 0 = not a gun this applies to
+    uint64_t b = base_weapon(w);
+    if (b == fnv64("bow-ellie") || b == fnv64(EXPBOW_ID) || b == fnv64(FLAME_ID)) return 0;
+    for (size_t i = 0; i < sizeof BARREL_DRY / sizeof *BARREL_DRY; i++) if (fnv64_rt(BARREL_DRY[i].id) == w) return BARREL_DRY[i].sid;
+    for (size_t i = 0; i < sizeof BARREL_DRY / sizeof *BARREL_DRY; i++) if (fnv64_rt(BARREL_DRY[i].id) == b) return BARREL_DRY[i].sid;
+    return base_weapon_is_gun(w) ? 0xfb1416fe25d1a1e2ULL : 0;      // another gun: the 9mm's click
+}
+static void barrel_fire_tick(void) {
+    static int old = -1; static uint64_t chk, nheld, nclick; static int was_want, was_blk, nl;
+    if (old < 0 || g_frame >= chk) {
+        int o = GetFileAttributesA("t2r-barrel-fire-old.txt") != INVALID_FILE_ATTRIBUTES;
+        if (o != old) xlog("barrel fire: %s", o ? "OLD (t2r-barrel-fire-old.txt) - the gun fires while the X shows, the hit is still denied" : "a shot is held back while the X shows (empty click)");
+        old = o; chk = g_frame + 180;
+    }
+    int blk = 0; uint64_t sid = 0;
+    if (!old && match_substate() == 6 && !g_downed && !psync_role()) {
+        uint64_t w = current_weapon();
+        if (w && w != ~0ULL && (sid = barrel_dry_sid(w)) != 0) blk = (int)(((uint64_t (*)(uint64_t, uint64_t))VMA(0x180015930))(0, 0) & 1);
+    }
+    if (!blk) {
+        if (was_blk && nl < 40) { nl++; xlog("barrel fire: X gone - fire back on (%llu frame(s) held back, %llu click(s) so far)", (unsigned long long)nheld, (unsigned long long)nclick); }
+        was_blk = 0; was_want = 0; return;
+    }
+    int want = 0;      // read before this frame's disable: the press as the player gives it
+    static const char *const CMD[3] = {"fire-press", "fire", "fire-hold"};
+    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]), r = dc_call(fnv64("joypad-command-active?"), 1, &c); if (r != ~0ULL && (r & 0xff)) want = 1; }
+    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]); dc_call(fnv64("joypad-disable-commands"), 1, &c); }
+    if (!was_blk && nl < 40) { nl++; xlog("barrel fire: X up - fire held back (weapon %llx, dry fire %llx)", (unsigned long long)current_weapon(), (unsigned long long)sid); }
+    was_blk = 1;
+    if (want) nheld++;
+    if (want && !was_want) {          // one click per press (a held trigger clicks once, as an empty gun)
+        uint64_t a[5] = {sid, SID_PLAYER, fnv64("headb"), 0, 0};
+        uint64_t r = esfx_off() ? ~0ULL : dc_call(fnv64("play-sound-at-joint"), 5, a);
+        nclick++;
+        static int nc; if (LOGCAP(nc, 60)) xlog("barrel fire: trigger pulled while the X shows - no shot, empty click %s", r == ~0ULL ? "refused" : "played");
+    }
+    was_want = want;
+}
 // ---------------------------------------------------------------- host migration
 // re/host-migration.md. winmm's match session is a star around the host (role byte 0x180177f40:
 // 1 host, 2 client); a client whose host is quiet for 5 s shows "Connection to host lost" and the
@@ -76527,6 +76587,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_downed());
     PF(feature_crossbow());                       // crossbow bolt: bleed, pull-out hold, peers' shoulder wound
     PF(barrel_lift_tick());                       // winmm barrel check ray from near eye height (ledges / counters)
+    PF(barrel_fire_tick());                       // no shot while the barrel check X shows: fire commands off + the gun's empty click
     PF(fall_space_tick());                        // room around us for a knock-down fall (fall_space_turn at the down)
     PF(downed_unstick_tick());                    // downed in a wall / under a truck: moved <= 1 m out
     PF(downed_fall_tick());                       // downed body dropped off a ledge: end a stuck landing clip (crashes-1015 B)
