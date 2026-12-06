@@ -109,7 +109,24 @@ def _real_icon(layer, path, x, y, w, h, col, a, item):
             col = tuple(((ts >> sh) & 255) * c // 255 for sh, c in ((16, col[0]), (8, col[1]), (0, col[2])))
         stretch = item.get("scaleMode") not in (None, "StretchAspect") and item.get("scaleMode") == "Stretch"
         tmp = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-        if stretch:
+        if item.get("scaleMode") == "Slice" and item.get("slices"):      # 9-slice: the borders keep their size (a key cap's round corners)
+            im0 = real_icons.get(path)
+            sl = item["slices"]
+            bw, bh = int(im0.width * sl[0]), int(im0.height * sl[1])
+            sc = min(1.0, h / im0.height * 1.0)                              # the border drawn at the texture's scale to the box height
+            dw, dh = max(1, int(bw * sc)), max(1, int(bh * sc))
+            W_, H_ = max(2 * dw + 1, int(w)), max(2 * dh + 1, int(h))
+            src = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+            xs = [(0, bw, 0, dw), (bw, im0.width - bw, dw, W_ - dw), (im0.width - bw, im0.width, W_ - dw, W_)]
+            ys = [(0, bh, 0, dh), (bh, im0.height - bh, dh, H_ - dh), (im0.height - bh, im0.height, H_ - dh, H_)]
+            for sx0, sx1, dx0, dx1 in xs:
+                for sy0, sy1, dy0, dy1 in ys:
+                    if dx1 > dx0 and dy1 > dy0:
+                        src.paste(im0.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.LANCZOS), (dx0, dy0))
+            ch = [c.point(lambda v, t=t: v * t // 255) for c, t in zip(src.split()[:3], col)]
+            ch.append(src.getchannel("A").point(lambda v: int(v * a)))
+            tmp.alpha_composite(Image.merge("RGBA", ch), (int(x), int(y)))
+        elif stretch:
             src = real_icons.get(path).resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
             ch = [c.point(lambda v, t=t: v * t // 255) for c, t in zip(src.split()[:3], col)]
             ch.append(src.getchannel("A").point(lambda v: int(v * a)))

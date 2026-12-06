@@ -59461,7 +59461,7 @@ static void ls_rpl_keys(void) {                 // = matchflow_widgets.rp_keys_l
     float x = RP_CX - tot / 2.0f;
     for (int i = 0; i < RP_NK; i++) {
         char p[48]; uint64_t w; float px, py;
-        snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) { w_pivot(w, x, py); w_scale(w, kw[i] / 100.0f, 1.0f); }
+        snprintf(p, sizeof p, "t2r.rpl.rpKb%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) { w_pivot(w, x, py); w_scale(w, kw[i] / 64.0f, 1.0f); }   // (the cap's template width = RP_KH 64)
         snprintf(p, sizeof p, "t2r.rpl.rpKt%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] / 2.0f, py);
         snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); w = ls_w(p); if (w && w_pivot_get(w, &px, &py)) w_pivot(w, x + kw[i] + 20.0f, py);
         snprintf(p, sizeof p, "t2r.rpl.rpKl%d", i); ls_text(p, loc_tr(K[i][1]));

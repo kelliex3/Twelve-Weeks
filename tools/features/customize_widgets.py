@@ -39,6 +39,10 @@ LINE_A = 46                         # t2-menu-line: the thin rules (measured ~19
 PROMPT = 0xFFD0CFCE                 # the stock prompt text (208)
 DIM = 0xFF8E8A84
 ICONS = "streaming/t2r/icons/"
+# key caps (customize_icons cz-key*): rounded white caps like the engine's key glyphs; Z / C / U carry their letter, the plain cap gets the
+# text widget's label (TAB, the pad's L3 / R3 / Y: customize.c swaps the cap to the plain one on a pad)
+KEY_CAP, KEY_TINT = ICONS + "cz-key.png", 0xFFE6E6E6
+KEY_SLICED = {"scaleMode": "Slice", "slices": [0.2] * 4}           # a wide cap keeps round corners (customize_icons KEY_SLICE)
 CATS = ("hat", "torso", "lower", "backpack", "face", "melee", "mask", "gloves", "armor", "sex")      # = customize_items.CATS (the saved order; tabIc<i> = CATS[i])
 TAB_ORDER = ("hat", "mask", "torso", "gloves", "armor", "lower", "backpack", "face", "melee", "sex")   # = customize_items.TAB_ORDER: the places on the bar
 LOGO = {"wlf": "streaming/photo-mode/logos/wlf-wolf-logo.png", "scar": "streaming/photo-mode/logos/scar-logo.png"}   # = choose_widgets.LOGO
@@ -211,7 +215,7 @@ def build_switch(b, a):
     Nothing in it moves in game: each name is centred over its own underline, so a translation of any length up to the box stays put;
     the key text (TAB / VIEW), the names' colour and which underline shows are written."""
     g = b.group("sw", a, b.tl(0, 0, 3840, 2160))["guid"]
-    b.rect("swKb", g, b.tl(SW_KEY_X, HEAD_CY - CH_KEY / 2, SW_KEY_W, CH_KEY), 0xFFE6E6E6, 255)
+    b.image("swKb", g, b.tl(SW_KEY_X, HEAD_CY - CH_KEY / 2, SW_KEY_W, CH_KEY), KEY_CAP, KEY_TINT, 255, **KEY_SLICED)
     b.text("swKt", g, b.tl(SW_KEY_X, HEAD_CY - CH_KEY / 2, SW_KEY_W, CH_KEY), "TAB", 34, 0xFF141414, align=1, tracking=1)
     for k, (nm, tx, x, w) in enumerate((("swC", "CHARACTER", SW_C_X, SW_C_W), ("swW", "WEAPONS", SW_W_X, SW_W_W))):
         b.text(nm + "Tx", g, b.ctr(x + w / 2, HEAD_CY, w + 60, 80), tx, PROMPT_PT, WHITE, align=1, tracking=2)
@@ -262,8 +266,8 @@ def build_page(main):
     # UNLOCKED ONLY (customize.c g_cz_uonly): U on the keyboard, L3 on the pad, a click. The grid of every category lists only the
     # unlocked items while it is on. Right of the E glyph on the tab bar (the prompt row's left part belongs to the requirement card);
     # the label names what a press does (as ZOOM IN / ZOOM OUT): UNLOCKED ONLY, then SHOW ALL
-    b.rect("tabUoKb", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), 0xFFE6E6E6, 255)
-    b.text("tabUoKt", tabs, b.ctr(UO_X0 + UO_KEY / 2, BAR_CY, UO_KEY, CH_KEY), "U", 34, 0xFF141414, align=1, tracking=1)     # (centre pivot: customize.c scales "L3" down to fit the square)
+    b.image("tabUoKb", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), ICONS + "cz-key-u.png", KEY_TINT, 255)
+    b.text("tabUoKt", tabs, b.ctr(UO_X0 + UO_KEY / 2, BAR_CY, UO_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)     # (centre pivot: customize.c scales "L3" down to fit the square)
     b.text("tabUoTx", tabs, tlm(UO_X0 + UO_KEY + 16, BAR_CY - 35, UO_W, 70), "UNLOCKED ONLY", UO_PT, PROMPT, tracking=2)
     b.rect("tabUoHit", tabs, b.tl(UO_X0 - 16, BAR_CY - 55, UO_KEY + 16 + UO_W + 32, 110), WHITE, HIT_A)
     # ------------------------------------------------------------ item row: the focused item's name + rule (t2r-ext moves the rule's
@@ -330,16 +334,16 @@ def build_page(main):
     lw = CH_W
     kx = gx - lw - 16 - CH_KEY
     hover_box("pCh", kx - 16, PROMPT_CY - 55, gx - kx + 32, 110)
-    b.rect("pChKb", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), 0xFFE6E6E6, 255)
-    b.text("pChKt", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), "C", 34, 0xFF141414, align=1, tracking=1)
+    b.image("pChKb", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), ICONS + "cz-key-c.png", KEY_TINT, 255)
+    b.text("pChKt", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)
     b.text("pChTx", a, tlm(gx - lw, PROMPT_CY - 40, lw + 40, 80), "CHALLENGES", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pChHit", a, b.tl(kx - 16, PROMPT_CY - 55, gx - kx + 32, 110), WHITE, HIT_A)
     # ZOOM (customize.c g_cz_zoom): Z on the keyboard, R3 on the pad, left of CHALLENGES
     zgx = kx - 80
     zkx = zgx - ZM_W - 16 - ZM_KEY
     hover_box("pZm", zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110)
-    b.rect("pZmKb", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), 0xFFE6E6E6, 255)
-    b.text("pZmKt", a, b.ctr(zkx + ZM_KEY / 2, PROMPT_CY, ZM_KEY, CH_KEY), "Z", 34, 0xFF141414, align=1, tracking=1)      # (centre pivot: "R3" scaled to fit)
+    b.image("pZmKb", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), ICONS + "cz-key-z.png", KEY_TINT, 255)
+    b.text("pZmKt", a, b.ctr(zkx + ZM_KEY / 2, PROMPT_CY, ZM_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)      # (centre pivot: "R3" scaled to fit)
     b.text("pZmTx", a, tlm(zgx - ZM_W, PROMPT_CY - 40, ZM_W + 40, 80), "ZOOM IN", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pZmHit", a, b.tl(zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110), WHITE, HIT_A)
     # a refusal / note, bottom left (its box ends before the ZOOM prompt)

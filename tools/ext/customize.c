@@ -769,11 +769,18 @@ static void cz_prompt_fx(void) {
     ui_visible("anim-group.pZmHv", live && CZ.hv_zm && g_cz_en_zm);
 }
 
-// the key boxes are square like the engine's own key glyphs (customize_widgets ZM_KEY / UO_KEY): a two-character pad label ("R3", "L3")
-// is drawn 80 % size so it stays inside the square (the text widget is centre-pivoted; data built before that only shrinks a little off-centre)
-static void cz_keycap_fit(const char *path) {
-    uint64_t w = ui_w(path);
-    if (w) { const float k = g_pad_mode ? 0.8f : 1.0f; w_scale(w, k, k); }
+// the key caps (customize_widgets KEY_CAP, customize_icons cz-key*): rounded white squares like the engine's own key glyphs. On the keyboard
+// the cap carries its letter (cz-key-<k>.png) and the text widget is empty; on a pad the plain cap gets the button's label, a two-character one
+// ("R3", "L3") at 80 % so it stays inside the square (the text widget is centre-pivoted). base = the prompt's widget path without Kb / Kt.
+static void cz_keycap(const char *base, const char *k, const char *pad) {
+    char p[96], img[64];
+    snprintf(p, sizeof p, "%sKb", base);
+    snprintf(img, sizeof img, g_pad_mode ? "streaming/t2r/icons/cz-key.png" : "streaming/t2r/icons/cz-key-%s.png", k);
+    ui_image(p, img);
+    snprintf(p, sizeof p, "%sKt", base);
+    ui_text(p, g_pad_mode ? pad : "");
+    uint64_t w = ui_w(p);
+    if (w) { const float s = g_pad_mode && strlen(pad) > 1 ? 0.8f : 1.0f; w_scale(w, s, s); }
 }
 
 // ------------------------------------------------------------------ fill (only on a change of what is shown)
@@ -861,8 +868,7 @@ static void cz_fill(void) {
     }
     if (ui_w("anim-group.tabs.tabUoTx")) {      // UNLOCKED ONLY: the label names what a press does; on = white, hovered brighter
         const int uo = (g_cz.flags & CZF_UONLY) != 0;
-        ui_text("anim-group.tabs.tabUoKt", g_pad_mode ? "L3" : "U");
-        cz_keycap_fit("anim-group.tabs.tabUoKt");
+        cz_keycap("anim-group.tabs.tabUo", "u", "L3");
         ui_text("anim-group.tabs.tabUoTx", loc_tr(uo ? "SHOW ALL" : "UNLOCKED ONLY"));
         w_alpha(ui_w("anim-group.tabs.tabUoTx"), uo || CZ.hv_uo ? 1.0f : 0.8f);
     }
@@ -875,15 +881,14 @@ static void cz_fill(void) {
         g_cz_en_zm = cat != CZ_SEX;                                 // (the stage frames nothing for the body type row: cz_fill's zm)
     }
     if (ui_w("anim-group.pZmTx")) {
-        ui_text("anim-group.pZmKt", g_pad_mode ? "R3" : "Z");
-        cz_keycap_fit("anim-group.pZmKt");
+        cz_keycap("anim-group.pZm", "z", "R3");
         cz_prompt_text("pZm", loc_tr(g_cz_zoom ? "ZOOM OUT" : "ZOOM IN"), g_cz_en_zm);
         w_alpha(ui_w("anim-group.pZmKb"), g_cz_en_zm ? 1.0f : 0.4f); w_alpha(ui_w("anim-group.pZmKt"), g_cz_en_zm ? 1.0f : 0.4f);
     }
     cz_prompt_text("pSel", loc_tr("EQUIP"), g_cz_en_sel);
     w_alpha(ui_w("anim-group.pSelIc"), g_cz_en_sel ? 1.0f : 0.4f);
     ui_text("anim-group.pSwTx", loc_tr(wp ? "FLIP WEAPON" : "SWITCH FACTION"));
-    ui_text("anim-group.pChKt", g_pad_mode ? "Y" : "C");
+    cz_keycap("anim-group.pCh", "c", "Y");
     czw_switch_fill();
     ui_text("anim-group.pChTx", loc_tr("CHALLENGES"));
     ui_text("anim-group.pHint", msg ? CZ.msg : g_pad_mode && !wp ? loc_tr("RIGHT STICK  TURN") : "");                // a refusal / note (the requirement card steps aside for it)

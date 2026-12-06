@@ -128,6 +128,8 @@ def week(b, a, week_n=1, day=1, survived=0):
 # prompts: the key is an engine glyph (menu:select ... = the device's own key / button picture, the keyboard key in a white box like
 # No Return's) or, for a key with no menu command (W / S, A / D), white key text in a white box. nrui.c nr_prompts writes all of it.
 PB_W0 = 400.0                  # template width of the scaled outline pieces
+KEYCAP = "streaming/t2r/icons/cz-key.png"     # a text key's cap: rounded white square like the engine's key glyphs (customize_icons.key_cap)
+KEYCAP_W0 = 56.0               # its template width = its height: a one-character key is drawn unscaled (round corners); nrui.c NR_KEYCAP_W0
 
 
 def prompt_slots(b, a, n=NPROMPT):
@@ -144,7 +146,7 @@ def prompt_slots(b, a, n=NPROMPT):
         b.rect(f"pb{k}R", g, b.tl(PB_W0 - HAIR, 0, HAIR, PROMPT_H), WHITE, 70)
         b.image(f"pb{k}Kg", g, b.tl(18, 16, 64, 56), "menu:select", 0xFFFFFFFF, scaleMode="StretchAspect")
         b.image(f"pb{k}Kg2", g, b.tl(90, 16, 64, 56), "menu:next", 0xFFFFFFFF, scaleMode="StretchAspect", visible=0)
-        b.rect(f"pb{k}Kb", g, lpiv(18, 16, 100, 56), 0xFFE6E6E6, 255, visible=0)
+        b.image(f"pb{k}Kb", g, lpiv(18, 16, KEYCAP_W0, 56), KEYCAP, 0xFFE6E6E6, 255, visible=0, scaleMode="Slice", slices=[0.2] * 4)   # (nrui.c scales it to the key from KEYCAP_W0)
         b.text(f"pb{k}Kt", g, b.tl(18, 16, 100, 56), "", PROMPT_KEY_PT, INK, align=1, tracking=1, visible=0)
         b.text(f"pb{k}Tx", g, lm(100, 0, 900, PROMPT_H), "", PROMPT_PT, WHITE, tracking=2)
         b.rect(f"pb{k}Hit", g, b.fill(), WHITE, HIT_A)

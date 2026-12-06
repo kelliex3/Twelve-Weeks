@@ -376,7 +376,8 @@ def build_replay_loading(b, parent):
     b.text("rpT0", g, nr.lm(nr.L0, RP_TY + 52 - 20, 300, 40), "0:00", nr.pt(15), nr.GREY, tracking=3)
     b.text("rpT1", g, nr.lm(x1 - 300, RP_TY + 52 - 20, 300, 40, right=1), "", nr.pt(15), nr.GREY, align=2, tracking=3)
     for i, (k, lab) in enumerate(RP_KEYS):
-        b.rect(f"rpKb{i}", g, nr.lpiv(nr.L0 + i * 300, RP_KY - RP_KH / 2, nr.CHIP_W0, RP_KH), 0xFFEBEBEB, 255)      # (scaled to the key: ls_rpl_keys)
+        b.image(f"rpKb{i}", g, nr.lpiv(nr.L0 + i * 300, RP_KY - RP_KH / 2, RP_KH, RP_KH), nr.KEYCAP, 0xFFEBEBEB, 255, scaleMode="Slice",
+                slices=[0.2] * 4)      # (a rounded key cap, template width = its height; scaled to the key: ls_rpl_keys)
         b.text(f"rpKt{i}", g, b.ctr(nr.L0 + i * 300 + 50, RP_KY, 300, RP_KH), k, RP_KEY_PT, nr.INK, align=1, tracking=1)
         b.text(f"rpKl{i}", g, nr.lm(nr.L0 + i * 300 + 120, RP_KY - RP_KH / 2, 700, RP_KH), lab, RP_KEY_PT, nr.WHITE, tracking=2)
     return g

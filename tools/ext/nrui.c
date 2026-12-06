@@ -263,6 +263,7 @@ static uint64_t g_nr_pb_w, g_nr_pb_wtop;                        // anim-group.pb
 static uint64_t top_page(void);
 // the outline alpha: hovered + available = full white (the native legend's hover box), else 70 (available) / 30 (dimmed)
 static float nr_pb_edge_a(int k) { return k == g_nr_pb_hv && g_nr_pb_on[k] ? 1.0f : g_nr_pb_on[k] ? 70.0f / 255.0f : 30.0f / 255.0f; }
+#define NR_KEYCAP_W0 56.0f                                       // the key cap's template width (nr_style KEYCAP_W0; the ext and the data ship together: an old 100 wide box would draw too wide)
 static void nr_prompts(const nr_prompt_t *it, int n) {
     char p[64];
     float x = NR_R1;
@@ -306,7 +307,7 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg2", k, k); ui_visible(p, glyph && k2[0]); if (glyph && k2[0]) { ui_image(p, k2); w_alpha(ui_w(p), q->on ? 1.0f : 0.4f); }
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKb", k, k);
         ui_visible(p, !glyph);
-        if (!glyph) { uint64_t w = ui_w(p); w_scale(w, kw / 100.0f, 1.0f); w_alpha(w, q->on ? 1.0f : 0.4f); }
+        if (!glyph) { uint64_t w = ui_w(p); w_scale(w, kw / NR_KEYCAP_W0, 1.0f); w_alpha(w, q->on ? 1.0f : 0.4f); }
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKt", k, k);
         ui_visible(p, !glyph);
         if (!glyph) {
