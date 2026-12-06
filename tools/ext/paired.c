@@ -4048,8 +4048,9 @@ static void psync_rate(int k, float ph, double t) {
 //     (machete kill 2.03 / 3.93 s = 0.52: not caught); psync_keep_tick never re-applied the half (it waited for -1).
 // Now: a lost layer is told by the move time (psync_tick: lost[k]), its placement follows the move time, the dropped half is re-applied
 // for the pose, and our own dead body is placed on the clip by psync like a puppet (psync_drive, smoothed take-over, wall guard).
+static int psync_pr_old(void);      // below, at psync_pr_tick
 static int psync_own_vic_needs_drive(void) {
-    if (g_ps.pr_on) return 0;                            // power ragdoll on: the physics owns the body
+    if (g_ps.pr_on && psync_pr_old()) return 0;          // old: power ragdoll on = the physics owns the body (12-06: our dead body stopped at the kill spot)
     if (g_vdf_limp_done) return 0;                       // the half is over and the body limp: the ragdoll owns it
     // Under a truck the bodies were not synced: our own prone body in a pull-out drag stayed under the vehicle - the character
     // controller refused the clip's root motion into the truck (A [11740]-[11845]: victim ap y -1.93 held while the clip went to -0.68, err 1.24 m,
@@ -4692,12 +4693,26 @@ static void psync_base_watch(void) {
 // From the kill frame (the victim is dead / dying) on: power ragdoll on, psync stops placing the root (and re-disabling the collider), the half keeps playing as the motors'
 // target; at the half's end the old limp (vdf_limp / exkill npc-die) runs. Dev builds: on; release: only with t2r-power-ragdoll.txt (a number > 1 in it = ms of lead before the
 // kill; 0 = off). Log lines: "power ragdoll:".
+// 12-06 FIX (it never worked: A/B 11-06 t2r-ext.before-ragdoll-watch.log, 4 back shivs: EnablePowerRagdoll -> 1, composite type 3, and 10 frames later type 0 again
+// while the victim was still alive). RE: the Character's per-frame power ragdoll update 0x141cef250 - with the last argument 1 ([char+0x9b8] = 0, "the clip
+// drives it") it asks the playing animation for its power-ragdoll section every frame (anim lookup 0x9a7ce19baa54c278 / 0x4892483aaad0172e) and, when the clip
+// has none (our baked 2013 halves never do), starts the blend-out 0x141ce4430, which turns the composite off a few frames later. With the last argument 0
+// ([char+0x9b8] = 1, the player Death helpers' way) the update only runs the timer at [char+0x998] (EnablePowerRagdoll leaves -1 = no timeout) and keeps the
+// keyframed ragdoll on until the death ragdoll / the limp at the half's end replaces it. Second fault: while it was on, psync stopped placing the victim's
+// root, so the root stayed at the kill spot while the clip walked on (the same log: "we put ... off it by 0.68 m" at t=4000) - the motors followed a pose
+// that no longer moved with the clip. The root stays placed on the clip now (the motors' target keeps the clip's momentum, contact bends the bodies
+// away from walls and floors). On in release builds too. t2r-power-ragdoll-old.txt = the 11-06 behaviour (last argument 1, no root placement, release off).
+static int psync_pr_old(void) {      // t2r-power-ragdoll-old.txt: the 11-06 call (last argument 1 = the clip's power-ragdoll section decides, the root left unplaced)
+    static int v = -1; static uint64_t at; uint64_t n = GetTickCount64();
+    if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-power-ragdoll-old.txt") != INVALID_FILE_ATTRIBUTES; }
+    return v;
+}
 static int psync_pr_cfg(int *lead) {
     static int on = -1, ld; static uint64_t at; uint64_t n = GetTickCount64();
     if (on < 0 || n - at > 2000) {
         at = n;
 #ifdef T2R_RELEASE
-        on = 0;
+        on = !psync_pr_old();
 #else
         on = 1;
 #endif
@@ -4732,7 +4747,15 @@ static void psync_pr_tick(double t) {
     int lead = 0;
     if (!g_ps.role || !g_ps.ent_vic || !(g_ps.flags & PS_F_LETHAL) || g_ps.kind == PS_REVIVE || g_ps.kill_s <= 0 || g_vdf_limp_done) return;
     if (g_ps.pr_on) {
-        if (++g_ps.pr_n % 10 == 0 && g_ps.pr_n <= 600) psync_pr_state_log(psync_pr_char(), "state");
+        uint8_t *c = psync_pr_char();
+        if (++g_ps.pr_n % 10 == 0 && g_ps.pr_n <= 600) psync_pr_state_log(c, "state");
+        uint8_t *comp = c && !IsBadReadPtr(c + 0x898, 8) ? *(uint8_t **)(c + 0x898) : NULL;
+        int ctype = comp && !IsBadReadPtr(comp, 0x70) ? *(int32_t *)(comp + 0x68) : -1;
+        int dead = g_ps.ent_vic == SID_PLAYER ? psync_own_dead_now() : psync_dead(g_ps.ent_vic);
+        if (ctype != 3 && !dead && !psync_pr_old()) {      // the engine turned it off before the death / limp: psync places and guards the body again
+            g_ps.pr_on = 0;
+            xlog("power ragdoll: u%08x turned off by the engine %d frames after the start (composite type %d, victim alive) - psync owns the body again", g_ps.uid, g_ps.pr_n, ctype);
+        }
         return;
     }
     if (g_ps.pr_tried || !psync_pr_cfg(&lead)) return;
@@ -4747,11 +4770,13 @@ static void psync_pr_tick(double t) {
     if (!settings) settings = fnv64("*follow-anim-ragdoll-control-settings*");
     psync_pr_state_log(c, "before");
     typedef uint8_t (*fn_epr)(uint8_t *, uint8_t, uint64_t, float, uint8_t);
-    uint8_t r = ((fn_epr)(base + 0x141ceb020ULL))(c, 0, settings, 0.2f, 1);
+    uint8_t last = psync_pr_old() ? 1 : 0;              // 0: kept on by the engine (12-06 FIX note above); 1: dropped unless the clip has a power-ragdoll section
+    uint8_t r = ((fn_epr)(base + 0x141ceb020ULL))(c, 0, settings, 0.2f, last);
     g_ps.pr_on = r ? 1 : 0; g_ps.pr_n = 0;
-    xlog("power ragdoll: u%08x EnablePowerRagdoll(char %p, dying 0, settings %016llx, blend 0.20, 1) at t=%.0f ms (kill %.2f s, lead %d) -> %d - %s", g_ps.uid, (void *)c,
-         (unsigned long long)settings, t, (double)g_ps.kill_s, lead, (int)r,
-         r ? "the engine's keyframed ragdoll follows the clip and goes physical on contact; psync no longer places the root" : "REFUSED (the root stays placed on the clip)");
+    xlog("power ragdoll: u%08x EnablePowerRagdoll(char %p, dying 0, settings %016llx, blend 0.20, %d) at t=%.0f ms (kill %.2f s, lead %d) -> %d - %s", g_ps.uid, (void *)c,
+         (unsigned long long)settings, (int)last, t, (double)g_ps.kill_s, lead, (int)r,
+         !r ? "REFUSED (the root stays placed on the clip)" : last ? "the engine's keyframed ragdoll follows the clip and goes physical on contact; psync no longer places the root (old)"
+            : "the engine's keyframed ragdoll follows the clip and goes physical on contact; psync keeps placing the root on the clip (the motors' target keeps its momentum)");
     psync_pr_state_log(c, "after");
 }
 static void psync_tick(void) {
@@ -4999,7 +5024,7 @@ static void psync_tick(void) {
             if (lost && k == 0) { g_ps_att_gone43_f = g_frame; g_ps_att_gone43_uid = g_ps.uid; }   // ps43 P1
             if (lost && ph[k] < 0.0005f) ph[k] = g_ps.mt[k];
         }
-        if (k && g_ps.pr_on) { g_ps.place_ok[k] = 0; continue; }             // power ragdoll on: the physics owns the victim's root (no placement, no clamp)
+        if (k && g_ps.pr_on && psync_pr_old()) { g_ps.place_ok[k] = 0; continue; }   // old: power ragdoll on = the physics owns the victim's root (12-06: the root left at the kill spot)
         g_ps.place_ok[k] = ph[k] >= 0.0f && psync_place(k, ph[k], g_ps.place[k]);
         if (k == 0) pws_D(g_ps.wD);
         if (g_ps.place_ok[k] && (g_ps.wD[0] != 0.0f || g_ps.wD[1] != 0.0f)) { g_ps.place[k][0] += g_ps.wD[0]; g_ps.place[k][2] += g_ps.wD[1]; }   // pair shift: both halves slide together
