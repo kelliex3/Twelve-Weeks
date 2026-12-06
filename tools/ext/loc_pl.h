@@ -993,6 +993,7 @@ static const loc_ent_t LOC_PL[] = {
     {"CONTROLS", "STEROWANIE"},
     {"MATCHMAKING", "DOBIERANIE GRACZY"},
     {"ACCOUNT", "KONTO"},
+    {"AUDIO", "DŹWIĘK"},
     {"MICROPHONE VOLUME", "GŁOŚNOŚĆ MIKROFONU"},
     {"VOICE CHAT VOLUME", "GŁOŚNOŚĆ CZATU GŁOSOWEGO"},
     {"DISABLE VOICE CHAT", "WYŁĄCZ CZAT GŁOSOWY"},
@@ -2264,7 +2265,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2256
+#define LOC_PL_N 2257
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},
