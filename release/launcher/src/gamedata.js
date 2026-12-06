@@ -607,7 +607,7 @@ const GAMEDATA = {
     "supp": 0,
     "desc": "An old bolt-action rifle with iron sights. Small magazine, quick bolt. Two body shots to down.",
     "stats": [
-     1,
+     2,
      4,
      8,
      5

@@ -1631,7 +1631,7 @@ static const struct { const char *weapon, *l1[3], *l2[3], *d1, *d2, *i1, *i2; } 
     // DEAD ROW: the shop offers upgrades for slots 0 / 1 only and a purchasable is not upgradeable (2013), so this text never shows;
     // no UPGRADE_COSTS / WEAPON_STATS row either.  Kept so the row indices stay; no behaviour.
     {"pistol-xcaliber", {"grip"}, {"scope", "armor-penetration"}, "Grip.", "Scope and a high caliber barrel.", BADGE("stability"), BADGE("scope")},
-    // Vintage Rifle: no visual parts (the NPC model has none), stats only: magazine 2 / 3 / 4, bolt 1.15 / 1.05 / 0.95 s (WEAPON_STATS, vintage_bolt.CYCLE; slower, was 0.95 / 0.85 / 0.75).
+    // Vintage Rifle: no visual parts (the NPC model has none), stats only: magazine 3 / 4 / 5, bolt 0.85 / 0.78 / 0.70 s (WEAPON_STATS, vintage_bolt.CYCLE; was 2 / 3 / 4 and 1.15 / 1.05 / 0.95).
     // Appended last so the rows above keep their indices.
     {"rifle-vintage", {NULL}, {NULL}, UP_M1, UP_M2, BADGE("mag-capacity"), BADGE("rate-of-fire")},
 };
@@ -1872,7 +1872,7 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     // a worse frontier rifle; now under the Frontier's FR_CYC 1.10 / 0.95 / 0.80 at every level with RE-TIMED copies: the bolt's own motion at
     // x1.6 .. x2.1, the holds between cut, tools/part1/vintage_bolt.CYCLE; the interval = the cycle in weapon_stats_apply), reload x1 / 1.1 / 1.2 and kick 115 / 100 / 80 yaw 10 like the Frontier, reserve cap 12
     // Both fire rates slower, the Frontier even slower: 1.15 / 1.05 / 0.95 s, still 0.14 / 0.11 / 0.08 s under the Frontier's 1.29 / 1.16 / 1.03
-    {VINTAGE_ID, 0, 0, {2, 3, 4}, {1.15f, 1.05f, 0.95f}, {1, 1.1f, 1.2f}, {115, 100, 80}, {115, 100, 80}, {10, 10, 10}, 12},    // Combat Rifle (vz58, a GEAR UP purchasable: never upgraded, so one flat level). Between the Semi-Auto Rifle's upgrade I and
+    {VINTAGE_ID, 0, 0, {3, 4, 5}, {0.85f, 0.78f, 0.70f}, {1, 1.1f, 1.2f}, {115, 100, 80}, {115, 100, 80}, {10, 10, 10}, 15},    // Combat Rifle (vz58, a GEAR UP purchasable: never upgraded, so one flat level). Between the Semi-Auto Rifle's upgrade I and
     // II and as precise as its upgrade II: shot 0.33 s (u1 0.35 / u2 0.325), magazine 13 (11 / 14), reload x1.35 (x1.25 / x1.5), kick 70 / 70
     // yaw 15 (= u2; aim deviation = the Semi-Auto's row, dc_data_patches.AIM_2013), reserve cap 20 (was reserve_cap_of's VZ58 case)
     {VZ58_ID, 0, 0, {13, 13, 13}, {0.33f, 0.33f, 0.33f}, {1.35f, 1.35f, 1.35f}, {70, 70, 70}, {70, 70, 70}, {15, 15, 15}, 20},
@@ -2333,7 +2333,7 @@ static void weapon_stats_apply(void) {
                 // copies' own speed. The interval (+0x14) = the cycle. t2r-vintage-cycle.txt "c0 c1 c2" (seconds) overrides the INTERVAL only (A/B tuning;
                 // the copies are baked for vintage_bolt.CYCLE).
                 if (!strcmp(ws->weapon, VINTAGE_ID) && b < 8) {
-                    float cyc[3] = {1.15f, 1.05f, 0.95f};          // = vintage_bolt.CYCLE (was 0.95 / 0.85 / 0.75)
+                    float cyc[3] = {0.85f, 0.78f, 0.70f};          // = vintage_bolt.CYCLE (was 1.15 / 1.05 / 0.95)
                     FILE *vf = exe_side_open("t2r-vintage-cycle.txt", "r");
                     if (vf) { float c[3]; if (fscanf(vf, "%f %f %f", &c[0], &c[1], &c[2]) == 3 && c[0] > 0.2f && c[1] > 0.2f && c[2] > 0.2f) memcpy(cyc, c, sizeof cyc); fclose(vf); }
                     g_vbl_level = lv; g_rl_bolt[b].chamber = 1.0f;
@@ -10840,7 +10840,7 @@ static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[]
     {"pistol-el-diablo", 65, 110, 35},      // 2013 El Diablo (net10 pistol-uber 'player' 65): 2 body, 1 head
     {"rifle-frontier", 66, 92, 55},         // 2013 Frontier Rifle (net10 rifle-short 'player' 64): 2 body; NO headshot multiplier (head = body 64; was 110 = a one-shot down)
     {"rifle-milsniper", 55, 110, 55},       // 2013 Military Sniper (net10 rifle-mil-sniper 'player' 55): 2 body, 1 head
-    {VINTAGE_ID, 66, 92, 55},               // Vintage Rifle: the Frontier's (2 body shots to down like the lever rifle; no one-shot head); vintage_range_damage cuts it past 15 m
+    {VINTAGE_ID, 66, 92, 55},               // Vintage Rifle: the Frontier's (2 body shots to down like the lever rifle; no one-shot head; 1 head + 1 9mm / Snubby body downs); vintage_range_damage cuts it past 20 m
 };
 #define N_FACTIONS_DMG (sizeof FACTIONS_DMG / sizeof *FACTIONS_DMG)
 static float fd_head(unsigned i) {      // the row's head damage; the Snubby's old 50 (2 heads) with t2r-no-snubby-head.txt
@@ -11067,10 +11067,10 @@ static void snubby_range_damage(uint8_t *di, uint8_t *peer) {
     static int n;
     if (LOGCAP(n, 200)) xlog("snubby range: %.1f m x%.2f, %.1f -> %.1f", dist, k, was, was * k);
 }
-// Vintage Rifle range falloff: full 66 / 92 to 15 m, then down to 70% at 25 m and
-// 52% from 35 m (body 66 -> 46 / 34: 2 body shots to down out to ~23 m, 3 past that, never more; head 92 -> 64 / 48). After the armour soak, like
-// the Snubby's.
-static const float VINTAGE_FALL[][2] = {{0, 1.0f}, {15, 1.0f}, {25, 0.70f}, {35, 0.52f}};
+// Vintage Rifle range falloff: full 66 / 92 to 20 m, then down to 70% at 30 m and
+// 52% from 40 m (body 66 -> 46 / 34: 2 body shots to down out to ~28 m, 3 past that, never more; head 92 -> 64 / 48; 1 head + 1 9mm body
+// downs out to ~24 m). After the armour soak, like the Snubby's.
+static const float VINTAGE_FALL[][2] = {{0, 1.0f}, {20, 1.0f}, {30, 0.70f}, {40, 0.52f}};
 static float vintage_range_scale(float d) {
     int n = (int)(sizeof VINTAGE_FALL / sizeof *VINTAGE_FALL);
     if (d <= VINTAGE_FALL[0][0]) return VINTAGE_FALL[0][1];
@@ -13753,7 +13753,7 @@ static void dmg_probe(uint64_t p1, uint64_t victim, uint8_t *di, uint32_t p4) {
             g_armor_hit_weapon = 0; }
         burst_range_damage(di, peer);          // Burst Rifle: damage falls off with range (after the armour soak, which keys on the head damage value)
         snubby_range_damage(di, peer);         // Snubby: full damage to 8 m, then SNUBBY_FALL
-        vintage_range_damage(di, peer);        // Vintage Rifle: full damage to 15 m, then VINTAGE_FALL
+        vintage_range_damage(di, peer);        // Vintage Rifle: full damage to 20 m, then VINTAGE_FALL
         // Downed (2013): winmm predicts the target's hp (peer+0x9ec) and a hit that empties it goes
         // out as the lethal marker (250) and kills the puppet here - nobody could be downed. Below
         // 200 (not a finisher / lethal request) a would-kill hit is cut to leave 1 hp: the victim
@@ -40972,7 +40972,7 @@ static const struct { uint64_t gun; const char *ammo; int reserve, per_level; co
     {0x0ULL, "ammo-arrow-explosive", 2, 0, EXPBOW_ID},          // 2013 Launcher (wiki: starting ammunition 3, magazine 1 -> 1 loaded + 2): its own pool, the game's explosive arrow
     {0x0ULL, DBL_AMMO, 2, 1, DRAGON_ID},                        // Dragon's Buckshot (the Double Barrel's shells): start 4 = 2 loaded + 2
     {0x0ULL, "ammo-flamethrower", 0, 0, FLAME_ID},               // 2013 Flamethrower: starting ammunition 30 = the clip (flame_after_spawn sets it), no reserve at spawn (ammo 30 for 360 is bought in the match)
-    {0x0ULL, "ammo-rifle", 4, 1, VINTAGE_ID},                   // Vintage Rifle (the hunting rifle's pool): start 6 = 2 loaded + 4 (our choice)
+    {0x0ULL, "ammo-rifle", 5, 1, VINTAGE_ID},                   // Vintage Rifle (the hunting rifle's pool): start 8 = 3 loaded + 5, the Frontier's 8
     {0x0ULL, MILSNIPER_AMMO, 0, 0, "rifle-milsniper"},           // Military Sniper (its own pool): 2013 start 4, magazine 5 -> the full magazine, no reserve
 };
 
@@ -54963,7 +54963,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)
     {"rifle-galil", 10, 6, 2, 4},       // 2013 Specter: .10 s, clip 20, 17 dmg
-    {VINTAGE_ID, 1, 4, 8, 5},           // Vintage Rifle: bolt 1.15 s (1 bar by the formula, like the Frontier's 1.29 s); the Frontier's reload, damage 8 (the Frontier's 66, falls off past 15 m), accuracy 5 (spread 1.25 x 2013 rifle-short, wider than the Frontier's 9)
+    {VINTAGE_ID, 2, 4, 8, 5},           // Vintage Rifle: bolt 0.85 s (2 bars by the formula; the Frontier's 1.29 s = 1); the Frontier's reload, damage 8 (the Frontier's 66, falls off past 20 m), accuracy 5 (spread 1.25 x 2013 rifle-short, wider than the Frontier's 9)
     {"rifle-milsniper", 3, 3, 9, 10},   // bolt cycle .75 s (a bolt action like the hunting rifle), clip 5, 55 dmg (2 body, 1 head), scoped = most accurate
     {FLAME_ID, 10, 4, 10, 1},           // 2013 Flamethrower: continuous stream, tank of 100, 75 per tick (instantly kills), 6.5 m
     {DRAGON_ID, 2, 3, 10, 2},           // Dragon's Buckshot: the Double Barrel's bars (same gun; the burn is on top)
@@ -54979,7 +54979,7 @@ static const struct { const char *weapon; float t; } ROF_IV[] = {
     {"rifle-burst", 0.24f},                                          // (2 x .11 + .5 gap) / 3
     {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.28f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 1.00f},
     {"rifle-frontier", 1.29f}, {ASSAULT_ID, 0.125f}, {"rifle-galil", 0.10f}, {"rifle-milsniper", 0.75f}, {FLAME_ID, 0.10f},
-    {VINTAGE_ID, 1.15f},                                             // Vintage Rifle level 0 bolt cycle (WEAPON_STATS iv[0])
+    {VINTAGE_ID, 0.85f},                                             // Vintage Rifle level 0 bolt cycle (WEAPON_STATS iv[0])
     {LAUNCHER_ID, 0.30f},                                            // net10 grenade-launcher def +0x0 (dc_data_patches LAUNCHER_INTERVAL)
     {DRAGON_ID, 0.90f},                                              // the Double Barrel's interval (synced to its def, weapon_stats_apply)
 };
