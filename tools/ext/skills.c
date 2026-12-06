@@ -540,12 +540,12 @@ static uint8_t g_mk_hawk[T2R_MAX_PEERS], g_mk_by[T2R_MAX_PEERS];       // per ma
 static uint64_t g_mk_by_frame[T2R_MAX_PEERS];
 static int sk_mark_hawk_lv(uint32_t slot) { return slot < T2R_MAX_PEERS ? g_mk_hawk[slot] : 0; }   // t2r-ext.c feature_mark_style: the outline needs the marker's Hawk-eyed II
 static uint64_t g_sk_selfmark[T2R_MAX_PEERS], g_sk_grp[T2R_MAX_PEERS];   // g_sk_grp: marks made by the Hawk-eyed III group chain
-static void sk_mark(uint32_t slot) {
+static int sk_mark(uint32_t slot) {     // 1 = a new mark (the enemy was not marked), 0 = refreshed or refused
     uint8_t *peer = sk_peer_ptr(slot);
-    if (!peer || !peer[4] || peer[5] || is_teammate(slot)) return;
-    if (sk_peer(slot, SK_COVERT) >= 3) return;              // Covert Training III: can't be marked
+    if (!peer || !peer[4] || peer[5] || is_teammate(slot)) return 0;
+    if (sk_peer(slot, SK_COVERT) >= 3) return 0;              // Covert Training III: can't be marked
     *(float *)(peer + 0xa00) = 0.0f;                        // (re)start the mark
-    if (peer[0x9fc]) return;
+    if (peer[0x9fc]) return 0;
     peer[0x9fc] = 1;
     g_sk_selfmark[slot] = g_frame;
     uint8_t b = (uint8_t)slot;
@@ -553,6 +553,7 @@ static void sk_mark(uint32_t slot) {
         uint8_t *tp = sk_peer_ptr(t);
         if (t != sk_me() && tp && tp[4] && is_teammate(t)) g_send_tramp(9, &b, 1, t);
     }
+    return 1;
 }
 
 // ---- engine upgrades (the game's single-player skill tree), granted for the match
@@ -867,7 +868,14 @@ static void sk_hit_hook(const uint8_t *h) {
     if (head && skl(SK_SHARP) >= 2) sk_heal(skl(SK_SHARP) >= 3 ? 25 : 15, "Sharpshooter headshot");
     uint64_t w = current_weapon();
     if (skl(SK_BRAWLER) && w != ~0ULL && !base_weapon_is_gun(w)) sk_heal(10, "Brawler melee hit");
-    if (skl(SK_DMGMARK)) sk_mark(slot);
+    // Damage Marker: a hit that marks a not-yet-marked enemy is a mark like the mark button's: the "Marked Enemy" award (15, at most once per
+    // 10 s, doubled by Damage Marker II in award_hook) and so the marks mission / challenges (mis_book). Before, the perk's marks paid and counted
+    // nothing. t2r-no-dmgmark-award.txt = the old silent marks.
+    if (skl(SK_DMGMARK) && sk_mark(slot)) {
+        static int off = -1; static uint64_t chk;
+        if (off < 0 || g_frame >= chk) { off = GetFileAttributesA("t2r-no-dmgmark-award.txt") != INVALID_FILE_ATTRIBUTES; chk = g_frame + 600; }
+        if (!off) { award(15, sk_me(), "Marked Enemy"); static int nl; if (LOGCAP(nl, 10)) xlog("skills: Damage Marker: hit marked slot %u -> Marked Enemy award + marks mission", slot); }
+    }
 }
 // FUN_18001d820(amount): winmm's parts perk gate (Collector +10%), called for our own awards
 static int g_sk_no_collector;

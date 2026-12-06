@@ -616,6 +616,7 @@ static int g_downed;               // we are downed (feature_downed)
 // Computed once a frame by hud_state_tick() (main tick); the draw hook and every feature just read it. Elements that live through death / the end screen (messages,
 // toasts, kill feed) use hud_menu_up() only; the rest use hud_hidden(). g_text_menu masks every winmm HUD text draw (radar_text_stub) while a menu is up.
 static volatile int g_hud_menu, g_hud_hid;
+static volatile int g_hud_spec;     // dead and watching a teammate (winmm spectate on), nothing else hiding the HUD: the team figures (who is alive) stay
 extern volatile uint8_t g_text_menu;
 #define hud_menu_up() (g_hud_menu)
 #define hud_hidden() (g_hud_hid)
@@ -57424,7 +57425,7 @@ static void feature_team_figures(void) {
         for (int i = 0; i < 9; i++) want[i] = -1;
         uint8_t *lo = lobby_obj();
         uint8_t *o = ((uint8_t *(*)(void))VMA(0x18004BF70))();
-        if (!g_no_figures && !hud_hidden() && lo && o && !r13_int_mode()) {      // Interrogation: unlimited respawns, no lives row (the INTERROGATIONS block takes its place)
+        if (!g_no_figures && (!hud_hidden() || g_hud_spec) && lo && o && !r13_int_mode()) {      // Interrogation: unlimited respawns, no lives row (the INTERROGATIONS block takes its place)
             uint32_t me = *(uint32_t *)VMA(0x180138090);
             int myteam = team_of_slot(me);
             int cnt = o[0x1a] > 8 ? 8 : o[0x1a];
@@ -67559,7 +67560,7 @@ static int escb_opts_open(void) {
 }
 #define ESCB_PAUSE_PAGE 0x27fd8e283ee18ea2ULL   // fnv64("to1/pause-menu"), winmm's own id for 0x18000E2A0 (0x180061F70)
 static void hud_state_tick(void) {       // see hud_menu_up / hud_hidden (top of file); once a frame, before the HUD features and the draw hook read it
-    int in = match_substate() == 6, menu = 0, hid = 1;
+    int in = match_substate() == 6, menu = 0, hid = 1, spec = 0;
     static int why_prev = -1; static int nlog;
     int why = 0;
     if (in) {
@@ -67568,10 +67569,12 @@ static void hud_state_tick(void) {       // see hud_menu_up / hud_hidden (top of
         int page = tp && tp != 0xebfa61ff33c5e658ULL && !bp;       // (night47: TAB / the backpack is NOT a menu for the HUD - radar, interrogation panel, supply counter stay; its page is ignored too)
         menu = pause || page;
         int dead = local_hp() <= 0.0f;
-        hid = menu || g_text_hide || g_radar_alpha < 8 || g_dui_black > 0.05f || g_dui_text_alpha < 8 || g_icam_on || g_fincam_on || g_ff_ended || dead;
+        hid = menu || g_text_hide || g_radar_alpha < 8 || g_dui_black > 0.05f || g_dui_text_alpha < 8 || g_icam_on || g_fincam_on || g_ff_ended;
+        { uint8_t *slc = lobby_obj(); spec = dead && !hid && slc && slc[0x2c44]; }      // (dead only hides the rest of the HUD; spectating keeps the figures)
+        hid = hid || dead;
         why = pause ? 1 : page ? 2 : g_text_hide ? 4 : g_radar_alpha < 8 ? 5 : (g_dui_black > 0.05f || g_dui_text_alpha < 8) ? 6 : (g_icam_on || g_fincam_on) ? 7 : g_ff_ended ? 8 : dead ? 9 : 0;
     }
-    g_hud_menu = menu; g_hud_hid = hid; g_text_menu = (uint8_t)menu;
+    g_hud_spec = spec; g_hud_menu = menu; g_hud_hid = hid; g_text_menu = (uint8_t)menu;
     if (why != why_prev) {
         static const char *const W[10] = {"visible", "pause menu on the stack", "a page above the base page", "backpack / TAB", "text held (loading / intro / DISABLE MP UI / freecam)", "radar alpha 0", "death black", "intro / finisher cam", "match over", "dead / spectating"};
         if (LOGCAP(nlog, 60)) xlog("hud vis: %s (hidden %d, menu %d)", W[why], hid, menu);
