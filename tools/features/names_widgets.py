@@ -110,7 +110,7 @@ MOCK_NAMES = tuple(r[0] for r in MOCK_ROWS)
 # this player's vote and the matchmaker only groups ALWAYS players together (daemon: 0xC8 flags byte).
 P1_ROWS = (("selectorPartIMaps", "TO1_P1_MAPS", "to1-p1-pref"),)
 P1_NAMES = tuple(r[0] for r in P1_ROWS)
-# MENU MUSIC: NEW / CLASSIC, a plain selector in the INTERFACE block under the DISABLE MP UI rows; t2r-ext settings field 26
+# MENU MUSIC: NEW / CLASSIC, a plain selector under its own AUDIO header (HEADERS[5]) between INTERFACE and VOICE CHAT; t2r-ext settings field 26
 # (menu_music_apply switches the lobby playlist's set)
 MUSIC_ROWS = (("selectorMenuMusic", "TO1_MENU_MUSIC", "to1-menu-music"),)
 MUSIC_NAMES = tuple(r[0] for r in MUSIC_ROWS)
@@ -140,7 +140,7 @@ KEY_NAMES = tuple(r[0] for r in KEY_ROWS)
 # Native section headers, as the stock
 # OPTIONS > AUDIO page (page-options-v3-audio-all): the first one section-header-top-justified (110 high), the others section-header (172)
 HEADERS = (("hdrInterface", "TO1_HDR_INTERFACE"), ("hdrVoice", "TO1_HDR_VOICE"), ("hdrControls", "TO1_HDR_CONTROLS"),
-           ("hdrMatchmaking", "TO1_HDR_MATCHMAKING"), ("hdrAccount", "TO1_HDR_ACCOUNT"))
+           ("hdrMatchmaking", "TO1_HDR_MATCHMAKING"), ("hdrAccount", "TO1_HDR_ACCOUNT"), ("hdrAudio", "TO1_HDR_AUDIO"))
 HDR_NAMES = tuple(h[0] for h in HEADERS)
 KEY_PAGES = ()          # (the to1/key-capture-ptt / -mark pages: gone with the in-place rebind,)
 KEY_CELLS = ("kcPtt", "kcMark", "kcSwap")
@@ -221,7 +221,7 @@ def add_options_hint(wdir, main):
       - last: REGION PREFERENCE (ANY / NORTH AMERICA / EUROPE, a working selector, REGION_ROWS) and INPUT PREFERENCE
         (ANY / CONTROLLER / KEYBOARD AND MOUSE, MOCKUP: MOCK_ROWS, greyed out and locked at ANY by t2r-ext)
       - then PART I MAPS (DEFAULT / ALWAYS), P1_ROWS: a working row (greyed out only when no Part I maps are installed)
-      - MENU MUSIC (NEW / CLASSIC, MUSIC_ROWS): a plain selector right after the DISABLE MP UI child rows
+      - MENU MUSIC (NEW / CLASSIC, MUSIC_ROWS): a plain selector under its own AUDIO header, between INTERFACE and VOICE CHAT
     `contents` gets the summed row height and `list` the stock long-page height (page-options-v3-gameplay: 1650) once the rows no
     longer fit the subtitles-page size spec copied (766 / 1043), so the scroll container sees every row.
     The old mouse-only changeName* / bowArc* widgets are removed. Texts: dc_data_patches.patch_text_ciphers. Returns 1 if changed."""
@@ -264,11 +264,12 @@ def add_options_hint(wdir, main):
         r.update(guid=t2guid.guid(), name=nm, cipherId=ci, source="menu/components/selector-dependent.widget")
         r["tags"] = {"dataSource": ds}
         subs.append(r)
+    music = []
     for nm, ci, ds in MUSIC_ROWS:
         r = copy.deepcopy(sel)
         r.update(guid=t2guid.guid(), name=nm, cipherId=ci)
         r["tags"] = {"dataSource": ds}
-        subs.append(r)
+        music.append(r)
     voice = []
     for nm, ci, ds in VOICE_ROWS:
         r = copy.deepcopy(sel)
@@ -318,7 +319,7 @@ def add_options_hint(wdir, main):
     first = next(k for k, i in enumerate(items) if i["name"] == "selectorReticleMode")      # the page's first stock row
     items.insert(first, header(0))
     last += 1
-    items[last + 1:last + 1] = ([bow] + hud + [ui] + subs + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
+    items[last + 1:last + 1] = ([bow] + hud + [ui] + subs + [header(5)] + music + [header(1)] + voice + [keys["buttonPttKey"], header(2), keys["buttonMarkKey"], keys["buttonSwapKey"], header(3)] + mocks
                                 + [header(4), btn, blk])
     fit_list(items)
     anim = next((i for i in items if i["name"] == "anim-group"), None)
