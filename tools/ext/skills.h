@@ -27,12 +27,13 @@ enum {
     // melee skills (re/melee-skills-1102.md): built on the duel / dodge counter / pin / pull-out / blade-down mechanics
     SK_RIPOSTE, SK_GRIP, SK_BLADE, SK_HEAVY, SK_STEADY,
     SK_FOOTWORK,                   // Boxer's Footwork - shorter dodge cooldown
+    SK_ADRENALINE,                 // Adrenaline - sprinting at a near enemy takes less damage; II turns the rest into a bleed a heal stops
 #if T2R_BODYSHIELD
     SK_BODYSHIELD,                 // grab an enemy player, choke / stab or hold them as a human shield (bodyshield.c, re/bodyshield-1117.md)
 #endif
     SK_COUNT
 };
-#define SK_PICKER_ROWS 32          // rows Skill0..Skill31 in to1/picker-skill (widgets_patch.py add_skill_ui)
+#define SK_PICKER_ROWS 33          // rows Skill0..Skill32 in to1/picker-skill (widgets_patch.py add_skill_ui)
 // peer messages (ours; winmm's own types are below 0x20, the ext's others are 0x41..0x46)
 #define MSG_SK_SYNC   0x50         // [u8 id x4][u8 level x4]: the sender's skills (Covert Training, Reviver ...)
 #define MSG_SK_MARKED 0x51         // [u8 slot]: to that slot - you have been marked (Strategist)
@@ -87,6 +88,10 @@ static float sk_heavy_bleed_mul(void);          // Heavy Hands: bleed-out x0.7 w
 static int g_sk_mf_vic;                         // ctxdown.c: the pair on us is an SP finisher (mf- row); the down it ends in may be lethal (Heavy Hands II)
 static int sk_heavy_lethal(uint64_t w);         // Heavy Hands II: 1 when this blunt-weapon down came out of an SP finisher of a downer with the skill
 static int sk_steady(void);
+static float sk_adr_hit(float dmg, uint32_t slot, uint64_t me, uint64_t att, uint64_t w, uint64_t ammo, uint8_t flag);   // Adrenaline (skills.c): a hit on us while it is on -> the damage that lands now (II: the rest goes to its bleed)
+static float sk_adr_range(void);                 // Adrenaline: enemy distance that turns it on (5 / 10 m)
+static float sk_adr_cut(void);                   // Adrenaline: damage cut (0.15 / 0.30)
+static int sk_footwork_free(const char *what);  // Boxer's Footwork III: 1 once per life - this dodge that dropped no blow pays no cooldown (melee_dodge.c)
 static float sk_footwork_mul(void);             // Boxer's Footwork: dodge cooldown x0.9 / 0.85 / 0.8 (melee_dodge.c MD_COOLDOWN_MS)                     // Steady Stance level (clash / parry recovery, weapon takedown wear)
 // clan supply perks (clanperk.c, tools/clan_perks.py): the clan's surplus as small match perks
 static void cp_set_from(const char *t);         // clan_parse: the perk tail of the state text

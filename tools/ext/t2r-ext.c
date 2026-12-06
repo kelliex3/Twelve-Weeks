@@ -15113,6 +15113,9 @@ static uint64_t recv_hit_hook(uint64_t me, uint64_t att, uint64_t w, uint64_t am
             dmg = nd;
         }
     }
+    // Adrenaline (skills.c): sprinting at a near enemy - an enemy's hit on our standing body is cut (II: 1 hp now, the rest joins its bleed)
+    if (dmg > 0 && dmg < 200.0f && !g_downed && !g_down_dying && !g_self_bomb && g_last_hit_slot < T2R_MAX_PEERS && !is_teammate(g_last_hit_slot))
+        dmg = sk_adr_hit(dmg, g_last_hit_slot, me, att, w, ammo, flag);
     if (dmg > 0 && dmg < 100000.0f && g_last_hit_slot < T2R_MAX_PEERS) g_hit_by_ms[g_last_hit_slot] = GetTickCount64();   // shiv lockout (shiv_enemy_tick)
     if (dmg > 0 && dmg < 100000.0f && !(g_last_hit_slot < T2R_MAX_PEERS && is_teammate(g_last_hit_slot))) g_rv_hit_frame = g_frame ? g_frame : 1;   // (2013: damage interrupts a revive)
     if (dmg > 0 && dmg < 100000.0f) { alertsting_combat("shot / hit out of the quiet"); music_event(3.0f, "we took a hit"); g_mus_hit_rx_ms = GetTickCount64(); }

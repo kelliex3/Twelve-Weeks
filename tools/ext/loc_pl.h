@@ -39,6 +39,7 @@ static const loc_ent_t LOC_PL[] = {
     {"HEAVY HANDS", "CIĘŻKA RĘKA"},
     {"STEADY STANCE", "PEWNA POSTAWA"},
     {"BOXER'S FOOTWORK", "PRACA NÓG BOKSERA"},
+    {"ADRENALINE", "ADRENALINA"},
     {"BODYSHIELD", "ŻYWA TARCZA"},
     {"IRON GRIP!", "ŻELAZNY UCHWYT!"},
     {"Reviver", "Ratownik"},
@@ -60,6 +61,8 @@ static const loc_ent_t LOC_PL[] = {
     {"Revive fallen teammates 55% faster and with 30% more health. Get 50% more Parts from revives.", "Ożywiasz powalonych towarzyszy o 55% szybciej i z 30% większą ilością zdrowia. Za ożywienia dostajesz o 50% więcej części."},
     {"Craft modded weapons in half the time and gain 10 health back with each melee hit.", "Zmodyfikowaną broń wytwarzasz w pół czasu, a każde trafienie w walce wręcz przywraca ci 10 zdrowia."},
     {"Craft modded weapons in half the time, they have an additional hit, and gain 10 health back with each melee hit.", "Zmodyfikowaną broń wytwarzasz w pół czasu, wytrzymuje o jedno uderzenie więcej, a każde trafienie w walce wręcz przywraca ci 10 zdrowia."},
+    {"Sprinting towards an enemy within 5 m makes you take 15% less damage while you sprint.", "Sprint w stronę wroga oddalonego o mniej niż 5 m sprawia, że podczas sprintu otrzymujesz o 15% mniej obrażeń."},
+    {"Sprinting towards an enemy within 10 m makes you take 30% less damage while you sprint. That damage hits you as a bleed instead, and any heal stops the bleed.", "Sprint w stronę wroga oddalonego o mniej niż 10 m sprawia, że podczas sprintu otrzymujesz o 30% mniej obrażeń. Te obrażenia zadaje ci zamiast tego krwawienie, które zatrzymuje każde leczenie."},
     {"Start with a shiv when you spawn.", "Odradzasz się z ostrzem."},
     {"You won't show up in the enemy's listen mode when crouch walking, and start with a shiv when you spawn.", "Nie pojawiasz się w trybie nasłuchiwania wrogów, gdy skradasz się w przysiadzie, i odradzasz się z ostrzem."},
     {"You can't be marked, won't show up in the enemy's listen mode when crouch walking, and start with a shiv when you spawn.", "Nie można cię oznaczyć, nie pojawiasz się w trybie nasłuchiwania wrogów, gdy skradasz się w przysiadzie, i odradzasz się z ostrzem."},
@@ -140,6 +143,8 @@ static const loc_ent_t LOC_PL[] = {
     {"%s  %u LP", "{1}  {2} PKT"},
     {"SKILL %d", "UMIEJĘTNOŚĆ {1}"},
     {"A/D TO SELECT LEVEL", "A/D - WYBÓR POZIOMU"},
+    {"Your dodge is ready again 20% sooner. Once per life, a dodge in melee combat that dodges nothing is free: dodge again right away.", "Twój unik jest gotowy o 20% szybciej. Raz na życie unik w walce wręcz, który niczego nie uniknął, jest darmowy: możesz od razu zrobić kolejny."},
+    {"BOXER'S FOOTWORK!", "PRACA NÓG BOKSERA!"},
     {"GEAR UP", "WYPOSAŻENIE"},
     {"CHOOSE LOADOUT", "WYBIERZ WYPOSAŻENIE"},
     {"CHANGE LOADOUT", "ZMIEŃ WYPOSAŻENIE"},
@@ -228,7 +233,6 @@ static const loc_ent_t LOC_PL[] = {
     {"VEPR RIFLE", "KARABIN VEPR"},
     {"GALIL RIFLE", "KARABIN GALIL"},
     {"HEAD HUNTER", "ŁOWCA GŁÓW"},
-    {"ADRENALINE", "ADRENALINA"},
     {"SUPPRESSED %s", "{1} Z TŁUMIKIEM"},
     {"SUPPRESSED ENFORCER", "EGZEKUTOR Z TŁUMIKIEM"},
     {"SUPPRESSED BURST RIFLE", "CICHY KARABIN SERYJNY"},
@@ -2260,7 +2264,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2252
+#define LOC_PL_N 2256
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},

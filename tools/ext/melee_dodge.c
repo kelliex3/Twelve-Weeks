@@ -2359,7 +2359,7 @@ static void mdg_start(uint32_t slot, uint64_t now) {
     g_mdg.bar_t0 = g_mdg_ch > 0 ? 0 : now; g_mdg.cap_done = 0; g_mdg.combat_at = now + 60;   // (the bar = the real cooldown: only after the last charge)
     if (mdg_cd36()) {      // ps36: no charge / streak cost at the press; the cooldown is decided by the ruling (mdg_ok_note / mdg_tick), until then the press + MD_FAIL_CD_MS
         g_mdg_ch = MDG_CHARGES; if (mdg_no_streak()) g_mdg_streak_n = 1; g_mdg.cooldown_until = now + MD_FAIL_CD_MS; g_mdg.bar_t0 = 0;   // The streak counts (mdg_streak_win)
-        if (g_mdg_whiff) { g_mdg.cooldown_until = now + MD_COOLDOWN_MS; g_mdg.bar_t0 = now; }      // (a press with no swing coming: the cooldown at once)
+        if (g_mdg_whiff && !sk_footwork_free("a duel dodge with no swing coming")) { g_mdg.cooldown_until = now + MD_COOLDOWN_MS; g_mdg.bar_t0 = now; }      // (a press with no swing coming: the cooldown at once; Boxer's Footwork III: once per life only the clip's own MD_FAIL_CD_MS lock)
     }
     g_mdg_heavy_ms = g_mdg_heavy ? now : 0;
     g_md45_inwin = !g_mdg_whiff && !g_mdg_heavy;   // ps45: the failed-dodge cooldown of an in-window press (mdg_tick)
@@ -2794,7 +2794,7 @@ static void mdg_tick(void) {
                 if (!g_mdg.dodged_hits && g_mdg_ok_ms < g_mdg.press_ms && g_md45_inwin && !md45_failcd_old()) {
                     xlog("dodge: ps45 the dodge of %llu ms ago (pressed in the window) dropped no blow - FAILED, cooldown %d ms from its press (ps36: %d) - the next swing is dodgeable", (unsigned long long)(now - g_mdg.press_ms), MD_FAIL_CD_MS, MD_COOLDOWN_MS);
                 } else
-                if (!g_mdg.dodged_hits && g_mdg_ok_ms < g_mdg.press_ms && g_mdg.cooldown_until < g_mdg.press_ms + MD_COOLDOWN_MS) {
+                if (!g_mdg.dodged_hits && g_mdg_ok_ms < g_mdg.press_ms && g_mdg.cooldown_until < g_mdg.press_ms + MD_COOLDOWN_MS && !(g_mdg.last_slot >= 0 && sk_footwork_free("a dodge that dropped no blow"))) {
                     g_mdg.cooldown_until = g_mdg.press_ms + MD_COOLDOWN_MS; g_mdg.bar_t0 = g_mdg.press_ms;
                     xlog("dodge: the dodge of %llu ms ago dropped no blow - FAILED: cooldown %d ms from its press (ps36; a dodge that works has none)", (unsigned long long)(now - g_mdg.press_ms), MD_COOLDOWN_MS);
                 }
