@@ -2637,6 +2637,25 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
 VIS_SKIP = ("-const", "sky-", "audio", "texture-adjust", "-fx", "part-", "to1-pvp-", "t2r-", "-render", "cubemaps", "-vis", "accessibility", "-script", "-pickups")
 
 
+# geometry that leaves its place: the baked visibility (VIS_INFO_1) still counts it as an occluder there
+VIS_OPENING_ACTIONS = ("remove", "move", "rotate", "transform", "scale_y", "strip_parts", "detach", "morph")
+
+
+def opened_boxes(edits):
+    """World boxes [x0,y0,z0,x1,y1,z1] where drawn geometry was removed, moved away, cut out or reshaped: the places whose visibility has to
+    open.  Removals made in the Scene Editor (tools/maps/geoedit.py: tris / instance -> "remove", Enable editing moves -> "transform",
+    detach / morph) count like the map's own.  A move only opens its old place: geometry put somewhere new hides nothing the PVS shows."""
+    out = []
+    for e in edits:
+        a = e.get("action")
+        if a not in VIS_OPENING_ACTIONS or not e.get("box") or not e.get("level"):
+            continue
+        if a == "remove" and e.get("render") is False and e.get("collision") is False:
+            continue
+        out.append([float(x) for x in e["box"]])
+    return out
+
+
 def auto_vis_edits(edits, levels, reach=None, near=None, grid=6.0, merge=12.0, grow_rule=None):
     """Removed geometry (the garage door, shelves, walls ...) still occludes: every level pak carries a precomputed visibility set (VIS_INFO_1,
     section 10 of re/maps/level-edit.md) that was baked with the geometry in place, so a viewer behind a removed wall is culled from everything
@@ -2648,10 +2667,7 @@ def auto_vis_edits(edits, levels, reach=None, near=None, grid=6.0, merge=12.0, g
         return []
     reach = float(os.environ.get("T2R_VIS_REACH", reach if reach is not None else 45.0))
     near = float(os.environ.get("T2R_VIS_NEAR", near if near is not None else 30.0))
-    boxes = []
-    for e in edits:
-        if e.get("action") == "remove" and e.get("box") and e.get("level") and (e.get("render") is not False or e.get("collision") is not False):
-            boxes.append(np.array(e["box"], float))
+    boxes = [np.array(b, float) for b in opened_boxes(edits)]
     if not boxes:
         return []
     cl = []                                                  # greedy clusters: touching boxes (within 2 m) merge while the cluster stays under `merge` m
@@ -2729,7 +2745,7 @@ def edits_for(key, opts):
         else:
             print("  (no %s)" % os.path.basename(pe))
     if not os.path.isfile(key) and not opts.get("--no-vis") and next(x for x in json.load(open(SPEC, encoding="utf-8"))["maps"] if x["key"] == key).get("ray_vis"):
-        edits = edits + [{"name": "ray vis (removed geometry)", "action": "ray_vis", "key": key}]
+        edits = edits + [{"name": "ray vis (removed geometry)", "action": "ray_vis", "key": key, "boxes": opened_boxes(edits)}]
     elif not os.path.isfile(key) and not opts.get("--no-vis") and next(x for x in json.load(open(SPEC, encoding="utf-8"))["maps"] if x["key"] == key).get("auto_vis", True):
         mm_ = next(x for x in json.load(open(SPEC, encoding="utf-8"))["maps"] if x["key"] == key)
         av = auto_vis_edits(edits, map_levels(key), grow_rule=mm_.get("auto_vis_grow_rule"))

@@ -16,6 +16,9 @@ How:
      world (the stock paks), the same rays both times.  Foliage does not block.  A kd leaf of a level gets the bits of that level's placements
      hit from an eye inside it.  add = edited hits - original hits: whatever the ray model and the baked PVS disagree on cancels; only what the
      removals uncover is added (to its own bitset: nothing visible before is ever lost).
+     Gap beams (added after walls / backdrops behind removed objects went missing in game): a ray that runs further in the edited world than
+     in the original one crossed a gap; from that point a "beam_deg" cone of "beam_rays" rays goes on through the edited world and whatever
+     it meets is added too.  It closes the 2.6 deg between eye rays and the camera spots no eye sat on.
   4. Leaves no eye reaches inherit the adds of eyed leaves within 2 m.
   5. Viewers outside every record of a level draw none of it (the interior vanished outside the door): in "grow_levels", for every such viewer
      that sees new objects of the level, the nearest record becomes the box around its hull and that viewer (+- 0.75 m), as long as the new
@@ -27,7 +30,8 @@ How:
   7. Verify: re-read, every leaf decodes to exactly what was planned, the item / submesh tables are unchanged.
 
 Spec: "ray_vis": {"levels": [...vis levels to open], "grow_levels": [...], "same_prio_levels": [...], "reach": 45, "dirs": 6000, "grid": 2}
-CLI:  python vis_rays.py measure <map key> [--write DIR]   (offline numbers on the cached paks; --write: the patched paks too)"""
+CLI:  python vis_rays.py measure <map key> [--write DIR] [--spec-only]   (offline numbers on the cached paks; --write: the patched paks too;
+      --spec-only: eyes near the map's own removals only, as before the Scene Editor's deletions counted)"""
 import hashlib
 import itertools
 import json
@@ -47,11 +51,13 @@ import level_edit as le  # noqa: E402
 import ndpak  # noqa: E402
 
 VERSION = 1
+PLAN_VERSION = 2                                                  # 2: gap beams
 SHADOW = re.compile(r"shadow", re.I)
 VEG = re.compile(r"veg|(?<!s)tree|leaf|leaves|branch|bush|plant|grass|ivy|foliage", re.I)
 SKIP = re.compile(r"^(to1-|sky-|part-|audio-)|-audio$|-const(-|$)")
 PAGE_MAX = 0xFFFE0
-DEFAULTS = {"reach": 45.0, "dirs": 6000, "grid": 2.0, "inherit": 2.0, "widen_max": 16, "cam_r": 2.4, "cam_up": 0.6}
+DEFAULTS = {"reach": 45.0, "dirs": 6000, "grid": 2.0, "inherit": 2.0, "widen_max": 16, "cam_r": 2.4, "cam_up": 0.6,
+            "beam_rays": 400, "beam_deg": 10.0, "beam_vox": 1.0, "beam_bins": 642}
 
 
 # ============================================================================================== geometry
@@ -284,9 +290,7 @@ def eye_rot(pt):
     return np.array([[a*a+b*b-c*c-d*d, 2*(b*c-a*d), 2*(b*d+a*c)], [2*(b*c+a*d), a*a-b*b+c*c-d*d, 2*(c*d-a*b)], [2*(b*d-a*c), 2*(c*d+a*b), a*a-b*b-c*c+d*d]])
 
 
-def cast(world, E, e2l, voids, dirs, log):
-    """world [(level, T, own, fol)]; e2l {level: [leaves per eye]}; voids {level: set of eye ids outside every record}
-    -> ({level: {leaf: set(placements)}}, {level: {eye: set(placements)}})"""
+def scene_of(world):
     from embreex import rtcore_scene as rtcs
     from embreex.mesh_construction import TriangleMesh
     scene = rtcs.EmbreeScene()
@@ -297,43 +301,141 @@ def cast(world, E, e2l, voids, dirs, log):
             if k.any():
                 TriangleMesh(scene, np.ascontiguousarray(T[k], np.float32))
                 gmeta.append((lv, own[k], f))
-    hits = {lv: {} for lv in e2l}
-    vh = {lv: {} for lv in e2l}
+    return scene, gmeta
+
+
+def trace(scene, gmeta, O, Dd, on_hit):
+    """rays O + t Dd through one world, foliage does not block (up to 4 hops): on_hit(ray ids, level, placements) for every surface met
+    -> distance to the first opaque surface per ray (inf = none)"""
+    O = O.copy()
+    dist = np.zeros(len(O))
+    stop = np.full(len(O), np.inf)
+    alive = np.ones(len(O), bool)
+    for hop in range(4):
+        r = scene.run(np.ascontiguousarray(O[alive], np.float32), np.ascontiguousarray(Dd[alive], np.float32), output=1)
+        g, pid, tf = r["geomID"], r["primID"], r["tfar"]
+        idx = np.nonzero(alive)[0]
+        hit = g >= 0
+        folhit = np.zeros(len(idx), bool)
+        for gi in np.unique(g[hit]):
+            lv, own, fol = gmeta[gi]
+            kk = hit & (g == gi)
+            if fol:
+                folhit |= kk
+            on_hit(idx[kk], lv, own[pid[kk]])
+        solid = hit & ~folhit
+        stop[idx[solid]] = dist[idx[solid]] + tf[solid]
+        dist[idx[folhit]] += tf[folhit] + 0.02
+        O[idx[folhit]] = O[idx[folhit]] + Dd[idx[folhit]] * (tf[folhit, None] + 0.02)
+        alive[:] = False
+        alive[idx[folhit]] = True
+        if not alive.any():
+            break
+    return stop
+
+
+def cone(n, half_deg):
+    """n unit directions inside a cone of half_deg around +z (fibonacci cap)"""
+    i = np.arange(n) + 0.5
+    c = 1 - (1 - np.cos(np.radians(half_deg))) * i / n
+    s = np.sqrt(np.maximum(0, 1 - c * c))
+    th = np.pi * (1 + 5 ** 0.5) * i
+    return np.stack([np.cos(th) * s, np.sin(th) * s, c], 1)
+
+
+def cast(worlds, E, e2l, voids, cfg, log):
+    """worlds {"edited": [(level, T, own, fol)], "original": [...]}; e2l {level: [leaves per eye]}; voids {level: set of eye ids outside every record}
+    -> {pass: ({level: {leaf: set(placements)}}, {level: {eye: set(placements)}})} for "edited", "original" and "beam".
+
+    The same rays go through both worlds.  A ray that runs >= 0.25 m further in the edited world than in the original one passes where removed
+    geometry blocked it: a gap.  6000 directions leave ~2.6 deg between rays (1.4 m at 30 m) and the camera is not always where an eye was, so
+    the far side of a gap was sampled thinly (walls / backdrops behind removed objects went missing in game).  Every gap gets a beam:
+    "beam_rays" rays in a "beam_deg" cone from where the ray crossed the removed geometry, through the edited world; what a beam meets counts
+    as seen from the eye's leaves (gaps are pooled per beam_vox m voxel and direction bin)."""
+    dirs = int(cfg["dirs"])
+    sc = {t: scene_of(w) for t, w in worlds.items()}
+    out = {t: ({lv: {} for lv in e2l}, {lv: {} for lv in e2l}) for t in worlds}
+    gaps = {}                                                     # (voxel, direction bin) -> (point, dir, eyes)
     D0 = fib_sphere(dirs)
+    BINS = fib_sphere(int(cfg["beam_bins"]))
+    vox = float(cfg["beam_vox"])
     CH = max(1, 4000000 // dirs)
     want = [i for i in range(len(E)) if any(e2l[lv][i] or i in voids[lv] for lv in e2l)]
     t0 = time.time()
+
+    def collector(t, eye):
+        hits, vh = out[t]
+
+        def f(rid, lv, js):
+            if lv not in e2l:
+                return
+            for e_, j in np.unique(np.stack([eye[rid], js], 1), axis=0):
+                for nd in e2l[lv][e_]:
+                    hits[lv].setdefault(nd, set()).add(int(j))
+                if e_ in voids[lv]:
+                    vh[lv].setdefault(int(e_), set()).add(int(j))
+        return f
     for c0 in range(0, len(want), CH):
         ids = np.array(want[c0:c0 + CH], int)
         O = np.repeat(E[ids], dirs, 0)
         Dd = np.concatenate([D0 @ eye_rot(E[i]).T for i in ids])
         eye = np.repeat(ids, dirs)
-        alive = np.ones(len(O), bool)
-        for hop in range(4):
-            r = scene.run(np.ascontiguousarray(O[alive], np.float32), np.ascontiguousarray(Dd[alive], np.float32), output=1)
-            g, pid, tf = r["geomID"], r["primID"], r["tfar"]
-            idx = np.nonzero(alive)[0]
-            hit = g >= 0
-            folhit = np.zeros(len(idx), bool)
-            for gi in np.unique(g[hit]):
-                lv, own, fol = gmeta[gi]
-                kk = hit & (g == gi)
-                if fol:
-                    folhit |= kk
+        stop = {t: trace(sc[t][0], sc[t][1], O, Dd, collector(t, eye)) for t in worlds}
+        if "original" in stop and cfg["beam_rays"]:
+            to, te = stop["original"], stop["edited"]
+            g = np.nonzero(np.isfinite(to) & (te > to + 0.25) & (to <= cfg["reach"] + 15))[0]
+            if len(g):
+                P = O[g] + Dd[g] * to[g, None]
+                b = np.argmax(Dd[g] @ BINS.T, 1)
+                key = np.concatenate([np.floor(P / vox).astype(np.int64), b[:, None]], 1)
+                _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+                inv = inv.ravel()
+                for u in range(len(first)):
+                    k = tuple(key[first[u]])
+                    if k not in gaps:
+                        gaps[k] = (P[first[u]], Dd[g[first[u]]], set())
+                for u, e_ in set(zip(inv.tolist(), eye[g].tolist())):
+                    gaps[tuple(key[first[u]])][2].add(e_)
+    log("    vis rays: %d eyes x %d rays, %d gap beams, %.0f s" % (len(want), dirs, len(gaps), time.time() - t0))
+    out["beam"] = ({lv: {} for lv in e2l}, {lv: {} for lv in e2l})
+    if gaps:
+        t1 = time.time()
+        C = cone(int(cfg["beam_rays"]), float(cfg["beam_deg"]))
+        G = list(gaps.values())
+        n = len(C)
+        GC = max(1, 4000000 // n)
+        bh = {}                                                   # gap index -> {level: set(placements)}
+        for c0 in range(0, len(G), GC):
+            part = G[c0:c0 + GC]
+            Os, Ds, gid = [], [], []
+            for gi, (p, d, es) in enumerate(part):
+                z = d / np.linalg.norm(d)
+                a = np.array([1.0, 0, 0]) if abs(z[0]) < 0.9 else np.array([0, 1.0, 0])
+                x = np.cross(a, z)
+                x /= np.linalg.norm(x)
+                y = np.cross(z, x)
+                Ds.append(C @ np.stack([x, y, z]))
+                Os.append(np.repeat((p - z * 0.3)[None], n, 0))
+                gid.append(np.full(n, c0 + gi))
+            Os, Ds, gid = np.concatenate(Os), np.concatenate(Ds), np.concatenate(gid)
+
+            def f(rid, lv, js):
                 if lv not in e2l:
-                    continue
-                for e_, j in np.unique(np.stack([eye[idx[kk]], own[pid[kk]]], 1), axis=0):
+                    return
+                for gi, j in np.unique(np.stack([gid[rid], js], 1), axis=0):
+                    bh.setdefault(int(gi), {}).setdefault(lv, set()).add(int(j))
+            trace(sc["edited"][0], sc["edited"][1], Os, Ds, f)
+        hits, vh = out["beam"]
+        for gi, per in bh.items():
+            es = G[gi][2]
+            for lv, js in per.items():
+                for e_ in es:
                     for nd in e2l[lv][e_]:
-                        hits[lv].setdefault(nd, set()).add(int(j))
+                        hits[lv].setdefault(nd, set()).update(js)
                     if e_ in voids[lv]:
-                        vh[lv].setdefault(int(e_), set()).add(int(j))
-            O[idx[folhit]] = O[idx[folhit]] + Dd[idx[folhit]] * (tf[folhit, None] + 0.02)
-            alive[:] = False
-            alive[idx[folhit]] = True
-            if not alive.any():
-                break
-    log("    vis rays: %d eyes x %d rays, %.0f s" % (len(want), dirs, time.time() - t0))
-    return hits, vh
+                        vh[lv].setdefault(int(e_), set()).update(js)
+        log("    vis rays: %d gap beams x %d rays, %.0f s" % (len(G), n, time.time() - t1))
+    return out
 
 
 def mask_of(bits, js):
@@ -349,7 +451,9 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
     """finals / srcs: {level: pak path} for every geometry level (edited world / original world).
     -> {level: {"res": {leaf: (own, add)}, "grown": {record: box}}} for the vis levels, and a report"""
     m = next(x for x in json.load(open(le.SPEC, encoding="utf-8"))["maps"] if x["key"] == key)
-    rem = np.array([e["box"] for e in m["edits"] if e.get("action") == "remove" and e.get("box")], float)
+    # every place geometry left (the map's removals AND the Scene Editor's deletions / moves / cuts: the builder passes them in cfg["boxes"]);
+    # the eyes stand within reach of these, so a deletion far from the map's own removals got no eyes and its objects stayed culled
+    rem = np.array(cfg.get("boxes") or le.opened_boxes(m["edits"]), float).reshape(-1, 6)
     seed = os.path.join(le.MAIN, "re", "maps", "seeds", key + "-nav.json")
     if not os.path.exists(seed):
         raise SystemExit("vis_rays %s: no navmesh seed %s (eyes)" % (key, seed))
@@ -378,14 +482,20 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
         e2l[lv], voids[lv] = el, vo
         vis[lv]["recs"] = recs
         log("    %-34s %d leaves, %d opened, %d eyes outside every record" % (lv, len(L), len(opened), len(vo)))
-    passes = {}
+    worlds = {}
     for tag, paths in (("edited", finals), ("original", srcs)):
-        world = []
+        worlds[tag] = []
         for lv, pth in paths.items():
             T, own, fol, bits = geom_cached(pth, cache_dir)
-            world.append((lv, T, own, fol))
-        passes[tag] = cast(world, E, e2l, voids, cfg["dirs"], log)
-        del world
+            worlds[tag].append((lv, T, own, fol))
+    passes = cast(worlds, E, e2l, voids, cfg, log)
+    del worlds
+    for lv in vis:                                              # beams: behind a gap, never in front in the original world
+        for nd, js in passes["beam"][0][lv].items():
+            passes["edited"][0][lv].setdefault(nd, set()).update(js)
+            passes["beam"][0][lv][nd] = set(js)
+        for e_, js in passes["beam"][1][lv].items():
+            passes["edited"][1][lv].setdefault(e_, set()).update(js)
     vadd = {lv: {} for lv in vis}                           # leaf -> placements newly seen by void viewers that a grown record now holds
     for lv, V in vis.items():
         if lv not in cfg.get("grow_levels", []):
@@ -414,7 +524,7 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
         _, _, _, bits0 = geom_cached(srcs[lv], cache_dir)
         if not np.array_equal(bits, bits0):
             raise SystemExit("vis_rays %s: the edited pak's placement bit ranges differ from the source (placements added / removed?)" % lv)
-        hE, hO = passes["edited"][0][lv], passes["original"][0][lv]
+        hE, hO, hB = passes["edited"][0][lv], passes["original"][0][lv], passes["beam"][0][lv]
         res = {}
         eyed = set(nd for x in e2l[lv] for nd in x) | set(vadd[lv])
         box = {}
@@ -424,7 +534,7 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
                 continue
             r = v.decode(off, base)
             own = int.from_bytes(r[0], "little") if r else 0
-            add = mask_of(bits, (hE.get(nd, set()) - hO.get(nd, set())) | vadd[lv].get(nd, set())) & ~own
+            add = mask_of(bits, (hE.get(nd, set()) - hO.get(nd, set())) | hB.get(nd, set()) | vadd[lv].get(nd, set())) & ~own
             res[nd] = (own, add)
         src_eyed = [nd for nd in res if nd in eyed and res[nd][1]]
         ni = 0
@@ -648,6 +758,8 @@ def apply_to(written, e, work_dir, out_dir, game=None, log=print):
     key = e["key"]
     m = next(x for x in json.load(open(le.SPEC, encoding="utf-8"))["maps"] if x["key"] == key)
     cfg = config(m)
+    if e.get("boxes"):
+        cfg["boxes"] = e["boxes"]                    # (part of the cache signature below)
     by_name = {os.path.basename(f)[:-4]: f for f in written if f.endswith(".pak") and not f.endswith("-phys.pak")}
     levels = [lv for lv in m["levels"] if lv != m.get("pak") and not SKIP.search(lv)]
     cfg["levels"] = [lv for lv in cfg.get("levels", levels) if lv in by_name]
@@ -671,7 +783,7 @@ def apply_to(written, e, work_dir, out_dir, game=None, log=print):
     rdir = os.path.join(out_dir, "rayvis")
     os.makedirs(rdir, exist_ok=True)
     code = hashlib.sha1(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:12]
-    sig = hashlib.sha1(json.dumps({"cfg": cfg, "code": code, "v": VERSION, "rem": [x.get("box") for x in m["edits"] if x.get("action") == "remove"],
+    sig = hashlib.sha1(json.dumps({"cfg": cfg, "code": code, "v": VERSION, "pv": PLAN_VERSION, "rem": [x.get("box") for x in m["edits"] if x.get("action") == "remove"],
                                    "in": {lv: file_digest(p) for lv, p in sorted(finals.items())},
                                    "src": {lv: file_digest(p) for lv, p in sorted(srcs.items())}}, sort_keys=True).encode()).hexdigest()[:16]
     stamp = os.path.join(rdir, key + ".stamp")
@@ -699,6 +811,9 @@ def measure_main(argv):
     key = argv[0]
     m = next(x for x in json.load(open(le.SPEC, encoding="utf-8"))["maps"] if x["key"] == key)
     cfg = config(m)
+    if "--spec-only" not in argv:                    # like the build: the map's removals + the Scene Editor's deletions / moves / cuts
+        import geoedit
+        cfg["boxes"] = le.opened_boxes(m["edits"] + geoedit.edits_for(key))
     levels = [lv for lv in m["levels"] if lv != m.get("pak") and not SKIP.search(lv)]
     srcs, finals = {}, {}
     for lv in levels:
