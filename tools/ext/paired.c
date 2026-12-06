@@ -148,6 +148,7 @@ static struct {
     float start_loc[2][8]; int start_ok[2];    // each body before the start (the puppet drive blends from it)
     double play_ms;                // QPC ms when the halves were started here
     uint8_t vic_throat;            // shivdeath_tick put an SP throat-cut death clip on the victim body: the half is not re-applied over it
+    float blag; uint32_t att_out_at;     // bystander finisher windup (psync_byst_windup_hidden): ms our move clock runs behind the sender; the sender's move time of a deferred attacker take-back
     uint8_t pr_on, pr_tried; int pr_n;   // power ragdoll (psync_pr_tick): the engine's keyframed-till-first-collision ragdoll is on for the victim
     uint8_t vic_keep; int keep_n;  // the victim is dead (engine Death state) but its half plays to its end: re-assert the layer if the state dropped it
     // smoothing (g_ps_smooth)
@@ -708,6 +709,25 @@ static int ps_fin_lock(void) {
     return g_ps.kind == PS_CTXDOWN && cd_fin_lock_row(g_ps.move);
 }
 static int ps_fin_lock_att(void) { return g_ps.role == 1 && ps_fin_lock(); }
+// Bystander finisher windup (player clip: a WLF swung, the Seraphite dodged and finished - on a third player's screen the finisher looked instant, "only the 2nd half
+// of the finisher played, skipping the wind up"; same case in a bystander log: u062a986c 'FINISHER hand-over (role 3): windup ... played 15 ms real'). The finisher's
+// windup is the attacker's SP intro on its own body; its SWING message goes to the victim only (melee_duel.c), and the pair START is sent at the windup's end (its
+// move time = the intro, 533 ms there). A bystander normally sees that windup through winmm's anim replay on the attacker's puppet, so the START jumps to the -sync
+// pair. But when something of ours covered that puppet during the windup - a pair psync was still playing on it (that log: the previous blow's pair was cut by the
+// sender only when this START came, 'released ... after 681 ms') or our dodge replica clip (1.5 s, held to its flat part) - the replay was hidden and the windup was
+// never shown. Then the START now plays the SP intro from frame 0 at up to x1.35 (the late-screen path, fin_late) and our move clock runs behind the sender by the
+// rest of the lateness (g_ps.blag, a bystander only: nothing of ours waits on its timing); the attacker's take-back after the final blow is deferred to the same
+// move time here. Hidden = psync released that puppet, or our dodge replica on it ended, after the windup's first half. t2r-byst-fin-windup-old.txt = old (jump).
+static uint64_t g_ps_pup_rel_ms[T2R_MAX_PEERS];    // GetTickCount64 of psync's last release of that puppet (psync_pup_release)
+static uint64_t g_mdg_pup_end_ms[T2R_MAX_PEERS];   // melee_dodge.c mdg_puppet_dodge: when our dodge replica clip on that puppet is let go (its planned end)
+static int psync_byst_fin_old(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-byst-fin-windup-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
+static const char *psync_byst_windup_hidden(int att, float sent_ms) {
+    if (att < 0 || att >= T2R_MAX_PEERS || !(sent_ms > 50.0f)) return NULL;
+    uint64_t now = GetTickCount64(), half = now - (uint64_t)(sent_ms * 0.5f);       // (the replay runs ~one-way behind the sender: its windup ended about now)
+    if (g_ps_pup_rel_ms[att] && g_ps_pup_rel_ms[att] > half && g_ps_pup_rel_ms[att] <= now) return "a pair we played on its puppet covered it";
+    if (g_mdg_pup_end_ms[att] && g_mdg_pup_end_ms[att] > half && g_mdg_pup_anim_ms[att] && g_mdg_pup_anim_ms[att] < now) return "our dodge replica clip on its puppet covered it";
+    return NULL;
+}
 static void psync_pup_take(int s, uint64_t h, const char *why) {
     if (s < 0 || s > T2R_MAX_PEERS - 1 || !h) return;
     if (g_ps_pup[s].corpse) xlog("psync: slot %d corpse hold ended (%s takes the puppet)", s, why);
@@ -777,6 +797,7 @@ static void psync_pup_release(int s, const char *why, int blend_out) {
     }
     int early = g_ps_pup[s].early;
     g_ps_pup[s].on = 0;
+    if (s >= 0 && s < T2R_MAX_PEERS) g_ps_pup_rel_ms[s] = GetTickCount64();      // (psync_byst_windup_hidden)
     // winmm's replay restarts cleanly: no interpolation from the pose before the move (flags +0x77e4, 0x1800277c0). Not twice: a
     // puppet handed back early is already on the net replay, a second reset now would pop its pose again.
     if (!early && s < T2R_ENGINE_PEERS) InterlockedOr((volatile LONG *)(PA_SLOT(s) + 0x77e4), 3);
@@ -2917,6 +2938,14 @@ static int psync_begin_remote(const psync_wire *w, uint32_t from, float skip_ms,
         fin_seg0 = cd_seg0_ms(w->move);
         if (fin_seg0 > 0.0f && (float)w->sent_ms < fin_seg0 - 1.0f) fin_late = skip_ms < fin_seg0 - 50.0f ? skip_ms : fin_seg0 - 50.0f;
         else if (fin_seg0 > 0.0f && role == 2 && skip_ms < fin_seg0) skip_ms = fin_seg0;      // (intro passed over: the -sync pair at frame 0, the old victim start)
+        else if (fin_seg0 > 0.0f && role == 3 && !psync_byst_fin_old() && skip_ms < fin_seg0 + 1000.0f) {   // the windup was hidden here: the intro plays (note at psync_pup_take)
+            const char *hid = psync_byst_windup_hidden(w->att, (float)w->sent_ms);
+            if (hid) {
+                fin_late = fin_seg0 * (1.0f - 1.0f / 1.35f);
+                xlog("psync: u%08x bystander FINISHER START at the sender's move time %u ms (its windup is over there) - %s: the SP intro plays here from frame 0 at x1.35, our move clock %.0f ms behind the sender's (t2r-byst-fin-windup-old.txt = jump to the -sync pair)",
+                     w->uid, w->sent_ms, hid, skip_ms - fin_late);
+            }
+        }
     }
     // (client-side timing) an open-ground duel pair starts at frame 0 on the victim too - the whole anticipation plays, no 5-frame cut-in
     // (NOT a dodge counter - the dodger plays it from p0 = 0.24 s in; the countered side at frame 0 ran 0.22 s + one-way behind, the counter
@@ -2957,6 +2986,7 @@ static int psync_begin_remote(const psync_wire *w, uint32_t from, float skip_ms,
     uint64_t skipf = (uint64_t)((skip_ms + catch_ms) * 0.06f + 0.5f);       // real time in 1/60 s ticks (g_t60), independent of this client's fps
     if (fin_late >= 0.0f) {                                     // (v5: the duel finisher's intro, see above)
         g_ps.t0 = psync_ms() - fin_late; g_ps.ilate = fin_late; skipf = (uint64_t)(fin_late * 0.06f + 0.5f);
+        if (role == 3 && (float)w->sent_ms >= fin_seg0 - 1.0f) g_ps.blag = (float)w->sent_ms + psync_oneway((int)from) - fin_late;   // (psync_byst_windup_hidden: we run behind)
         float r = fin_late >= 10.0f ? fin_seg0 / (fin_seg0 - fin_late) : 1.0f;
         g_ps.irate = r > 1.35f ? 1.35f : r > 1.0f ? r : 0.0f;
         xlog("psync: u%08x FINISHER on a late screen (role %d): %.0f ms late (its move time %u + one-way %.0f) - the SP intro (%.0f ms) plays from phase 0 at x%.2f%s",
@@ -3121,6 +3151,11 @@ static int psync_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
     // only log an END; a lost copy leaves the old hold to the hand-off.
     if (w.op == PS_OP_END && w.resend == PS_END_ATT_OUT) {
         if (g_ps.role && g_ps.uid == w.uid && from == (uint32_t)g_ps.att && g_ps.ent_att != SID_PLAYER && !g_ps.out_done[0]) {
+            if (g_ps.blag > 0.0f && psync_ms() - g_ps.t0 < (double)w.sent_ms) {   // our move clock runs behind the sender (bystander windup): the same move time here
+                g_ps.att_out_at = w.sent_ms ? w.sent_ms : 1;
+                xlog("psync: u%08x attacker slot %u took control back after the final blow (move time %u ms) - its half fades out here at the same move time (ours is %.0f ms, %.0f ms behind)", w.uid, from, w.sent_ms, psync_ms() - g_ps.t0, (double)g_ps.blag);
+                return 1;
+            }
             xlog("psync: u%08x attacker slot %u took control back after the final blow (its input, move time %u ms) - its half fades out here too", w.uid, from, w.sent_ms);
             psync_att_out(psync_ms() - g_ps.t0);
         }
@@ -4781,6 +4816,11 @@ static void psync_pr_tick(double t) {
 }
 static void psync_tick(void) {
     vdf_noanim_tick();
+    if (g_ps.att_out_at && g_ps.role && !g_ps.out_done[0] && psync_ms() - g_ps.t0 >= (double)g_ps.att_out_at) {   // the deferred take-back (psync_byst_windup_hidden)
+        xlog("psync: u%08x attacker's take-back after the final blow - its half fades out now, at move time %u ms here", g_ps.uid, g_ps.att_out_at);
+        g_ps.att_out_at = 0;
+        psync_att_out(psync_ms() - g_ps.t0);
+    }
     wallho_tick();
     pe45_tick();                    // ps45 item 1: the pin escape hold's fallbacks
 #ifndef T2R_RELEASE

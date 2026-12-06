@@ -1699,6 +1699,7 @@ static void mdg_puppet_dodge(uint32_t slot, uint64_t sid) {
     uint64_t cut = now + (uint64_t)(dur * MD_CLIP_FRAC * 1000.0f); if (cut > now + MD_CLIP_MAX_MS) cut = now + MD_CLIP_MAX_MS;
     cut = now + mdg_sp_hold_ms((int)slot, sid, cut - now);   // SP duel dodge: the dodger holds it to its flat part
     g_mdg.pd[slot].ent = ent; g_mdg.pd[slot].sid = sid; g_mdg.pd[slot].end = cut;
+    if (r && r != ~0ULL) g_mdg_pup_end_ms[slot] = cut;          // paired.c psync_byst_windup_hidden: the clip covers the puppet's replay until then
     if (r != ~0ULL) mdg_dodge_say_at(slot, ent, 150 - (int)age);
     xlog("dodge: puppet slot %u dodge clip %llx started at phase %.2f (age %.0f ms, clip %.2f s) -> %llx", slot, (unsigned long long)sid, ph, age, dur, (unsigned long long)r);
 }
