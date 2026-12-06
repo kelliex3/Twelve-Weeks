@@ -73,7 +73,10 @@ COLS, ROWS = 3, 4
 NCARD = COLS * ROWS
 SB_X = GRID_X + COLS * CARD_W + (COLS - 1) * GAP + 30     # scroll bar
 PROMPT_CY, PROMPT_PT, GLYPH = 2002, 46, 56
-CH_KEY, CH_W = 52, 420             # the CHALLENGES prompt: key box, label width
+CH_KEY, CH_W = GLYPH, 420          # the CHALLENGES prompt: key box (the engine's own glyph size, as the BACK / EQUIP / SWITCH FACTION glyphs), label width
+# the keyboard keys of our own prompts are the game's native key glyphs (pc/html/pc/<key>.svg, the settings pages' keys); on a pad customize.c
+# writes the plain cz-key cap + the button's label into the same image
+NATIVE_KEY = dict(scaleMode="StretchAspect", alignH=1, alignV=1)
 ZM_KEY, ZM_W = CH_KEY, 300         # the ZOOM prompt: square key box like the engine's own key glyphs ("R3" on a pad: customize.c shrinks the text), label width ("ZOOM OUT")
 UO_X0, UO_KEY, UO_W, UO_PT = BAR_E_X + GLYPH // 2 + 70, CH_KEY, 400, 32   # the UNLOCKED ONLY toggle on the tab bar (square key box; ends ~2024, left of the front model)
 # the prompts, right to left from RIGHT_X (the stock row: glyph, 16 gap, label; 80 between prompts)
@@ -217,6 +220,8 @@ def build_switch(b, a):
     g = b.group("sw", a, b.tl(0, 0, 3840, 2160))["guid"]
     b.image("swKb", g, b.tl(SW_KEY_X, HEAD_CY - CH_KEY / 2, SW_KEY_W, CH_KEY), KEY_CAP, KEY_TINT, 255, **KEY_SLICED)
     b.text("swKt", g, b.tl(SW_KEY_X, HEAD_CY - CH_KEY / 2, SW_KEY_W, CH_KEY), "TAB", 34, 0xFF141414, align=1, tracking=1)
+    # the keyboard's TAB: the game's native glyph, at the right end of the cap's box (customize_weapons.c shows it or the pad cap + VIEW)
+    b.image("swKn", g, b.tl(SW_KEY_X + SW_KEY_W - GLYPH, HEAD_CY - GLYPH / 2, GLYPH, GLYPH), "pc/html/pc/tab.svg", WHITE, 255, **NATIVE_KEY)
     for k, (nm, tx, x, w) in enumerate((("swC", "CHARACTER", SW_C_X, SW_C_W), ("swW", "WEAPONS", SW_W_X, SW_W_W))):
         b.text(nm + "Tx", g, b.ctr(x + w / 2, HEAD_CY, w + 60, 80), tx, PROMPT_PT, WHITE, align=1, tracking=2)
         b.rect(nm + "Ul", g, b.tl(x, HEAD_CY + 44, w, 4), WHITE, 255, visible=int(k == 0))
@@ -266,7 +271,7 @@ def build_page(main):
     # UNLOCKED ONLY (customize.c g_cz_uonly): U on the keyboard, L3 on the pad, a click. The grid of every category lists only the
     # unlocked items while it is on. Right of the E glyph on the tab bar (the prompt row's left part belongs to the requirement card);
     # the label names what a press does (as ZOOM IN / ZOOM OUT): UNLOCKED ONLY, then SHOW ALL
-    b.image("tabUoKb", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), ICONS + "cz-key-u.png", KEY_TINT, 255)
+    b.image("tabUoKb", tabs, b.tl(UO_X0, BAR_CY - CH_KEY / 2, UO_KEY, CH_KEY), "pc/html/pc/u.svg", WHITE, 255, **NATIVE_KEY)
     b.text("tabUoKt", tabs, b.ctr(UO_X0 + UO_KEY / 2, BAR_CY, UO_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)     # (centre pivot: customize.c scales "L3" down to fit the square)
     b.text("tabUoTx", tabs, tlm(UO_X0 + UO_KEY + 16, BAR_CY - 35, UO_W, 70), "UNLOCKED ONLY", UO_PT, PROMPT, tracking=2)
     b.rect("tabUoHit", tabs, b.tl(UO_X0 - 16, BAR_CY - 55, UO_KEY + 16 + UO_W + 32, 110), WHITE, HIT_A)
@@ -334,7 +339,7 @@ def build_page(main):
     lw = CH_W
     kx = gx - lw - 16 - CH_KEY
     hover_box("pCh", kx - 16, PROMPT_CY - 55, gx - kx + 32, 110)
-    b.image("pChKb", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), ICONS + "cz-key-c.png", KEY_TINT, 255)
+    b.image("pChKb", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), "pc/html/pc/c.svg", WHITE, 255, **NATIVE_KEY)
     b.text("pChKt", a, b.tl(kx, PROMPT_CY - CH_KEY / 2, CH_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)
     b.text("pChTx", a, tlm(gx - lw, PROMPT_CY - 40, lw + 40, 80), "CHALLENGES", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pChHit", a, b.tl(kx - 16, PROMPT_CY - 55, gx - kx + 32, 110), WHITE, HIT_A)
@@ -342,7 +347,7 @@ def build_page(main):
     zgx = kx - 80
     zkx = zgx - ZM_W - 16 - ZM_KEY
     hover_box("pZm", zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110)
-    b.image("pZmKb", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), ICONS + "cz-key-z.png", KEY_TINT, 255)
+    b.image("pZmKb", a, b.tl(zkx, PROMPT_CY - CH_KEY / 2, ZM_KEY, CH_KEY), "pc/html/pc/z.svg", WHITE, 255, **NATIVE_KEY)
     b.text("pZmKt", a, b.ctr(zkx + ZM_KEY / 2, PROMPT_CY, ZM_KEY, CH_KEY), "", 34, 0xFF141414, align=1, tracking=1)      # (centre pivot: "R3" scaled to fit)
     b.text("pZmTx", a, tlm(zgx - ZM_W, PROMPT_CY - 40, ZM_W + 40, 80), "ZOOM IN", PROMPT_PT, PROMPT, tracking=2)
     b.rect("pZmHit", a, b.tl(zkx - 16, PROMPT_CY - 55, zgx - zkx + 32, 110), WHITE, HIT_A)

@@ -775,7 +775,7 @@ static void cz_prompt_fx(void) {
 static void cz_keycap(const char *base, const char *k, const char *pad) {
     char p[96], img[64];
     snprintf(p, sizeof p, "%sKb", base);
-    snprintf(img, sizeof img, g_pad_mode ? "streaming/t2r/icons/cz-key.png" : "streaming/t2r/icons/cz-key-%s.png", k);
+    snprintf(img, sizeof img, g_pad_mode ? "streaming/t2r/icons/cz-key.png" : "pc/html/pc/%s.svg", k);      // keyboard: the game's native key glyph (as the settings pages)
     ui_image(p, img);
     snprintf(p, sizeof p, "%sKt", base);
     ui_text(p, g_pad_mode ? pad : "");

@@ -263,6 +263,24 @@ static uint64_t g_nr_pb_w, g_nr_pb_wtop;                        // anim-group.pb
 static uint64_t top_page(void);
 // the outline alpha: hovered + available = full white (the native legend's hover box), else 70 (available) / 30 (dimmed)
 static float nr_pb_edge_a(int k) { return k == g_nr_pb_hv && g_nr_pb_on[k] ? 1.0f : g_nr_pb_on[k] ? 70.0f / 255.0f : 30.0f / 255.0f; }
+// a keyboard key the game has its own glyph for (the settings pages' keys: pc/html/pc/<name>.svg, name table near exe+0x2e7ab18): a letter,
+// a digit, TAB, ESC, SPACE, ENTER, SHIFT, CTRL, ALT, BACKSPACE, DEL, HOME, F1-F12. 1 = out holds the image path. Arrow keys / combined keys keep the cap.
+static int nr_native_key(const char *key, char *out, size_t n) {
+    static const char *const W[][2] = {{"TAB", "tab"}, {"ESC", "esc"}, {"SPACE", "space"}, {"ENTER", "enter"}, {"SHIFT", "shift"}, {"CTRL", "ctrl"},
+        {"ALT", "alt"}, {"BACKSPACE", "backspace"}, {"DEL", "del"}, {"DELETE", "del"}, {"HOME", "home"}, {"INSERT", "insert"}, {"PAGE UP", "pageup"}, {"PAGE DOWN", "pagedown"}};
+    static const char *const D[10] = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+    if (!key || !key[0] || GetFileAttributesA("t2r-keycap-drawn.txt") != INVALID_FILE_ATTRIBUTES) return 0;
+    if (!key[1]) {
+        const char c = key[0];
+        if (c >= 'A' && c <= 'Z') { snprintf(out, n, "pc/html/pc/%c.svg", c - 'A' + 'a'); return 1; }
+        if (c >= 'a' && c <= 'z') { snprintf(out, n, "pc/html/pc/%c.svg", c); return 1; }
+        if (c >= '0' && c <= '9') { snprintf(out, n, "pc/html/pc/%s.svg", D[c - '0']); return 1; }
+        return 0;
+    }
+    if ((key[0] == 'F' || key[0] == 'f') && key[1] >= '1' && key[1] <= '9' && atoi(key + 1) >= 1 && atoi(key + 1) <= 12 && strlen(key) <= 3) { snprintf(out, n, "pc/html/pc/f%d.svg", atoi(key + 1)); return 1; }
+    for (size_t i = 0; i < sizeof W / sizeof *W; i++) if (!_stricmp(key, W[i][0])) { snprintf(out, n, "pc/html/pc/%s.svg", W[i][1]); return 1; }
+    return 0;
+}
 #define NR_KEYCAP_W0 56.0f                                       // the key cap's template width (nr_style KEYCAP_W0; the ext and the data ship together: an old 100 wide box would draw too wide)
 static void nr_prompts(const nr_prompt_t *it, int n) {
     char p[64];
@@ -278,7 +296,8 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
         const char *key = g_pad_mode && q->pad ? q->pad : q->kb ? q->kb : "";
         char k1[48] = "", k2[48] = "";
         int glyph = !strncmp(key, "menu:", 5);
-        if (glyph) {
+        if (!glyph && !(g_pad_mode && q->pad) && nr_native_key(key, k1, sizeof k1)) glyph = 1;     // (the game's own key glyphs, as its settings pages; t2r-keycap-drawn.txt = our caps)
+        else if (glyph) {
             const char *plus = strchr(key, '+');
             if (plus) { snprintf(k1, sizeof k1, "%.*s", (int)(plus - key), key); snprintf(k2, sizeof k2, "%s", plus + 1); }
             else snprintf(k1, sizeof k1, "%s", key);
