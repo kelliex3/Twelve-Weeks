@@ -591,6 +591,7 @@ RADAR_GLOW = 600.0                 # make_icons.radar_glow size (the old soft ha
 # with its row outside clan matches.
 COUNTER_CONTENT = (3.0, 12.0, 186.0, 62.0)
 AMOUNT_DY = -9.0
+COUNTER_EXTRA_Y = 6.0                        # a little more room above and below the counters than the other boxes (user: "a tiny bit")
 SUPPLY_ROW_DY = 10.0                         # gap between the parts row and the supply row (the two tight backdrops keep a clear gap)
 
 
@@ -650,8 +651,8 @@ def add_hud_counters(wdir):
         if row is None:
             continue
         at = items.index(row) + 1
-        items[at:at] = hud_backdrop.rect(bd_name, row["guid"], (x0 + x1) / 2, (y0 + y1) / 2, *hud_backdrop.padded(x1 - x0, y1 - y0),
-                                         depth=-1.0)
+        items[at:at] = hud_backdrop.rect(bd_name, row["guid"], (x0 + x1) / 2, (y0 + y1) / 2,
+                                         *hud_backdrop.padded(x1 - x0, y1 - y0 + 2 * COUNTER_EXTRA_Y), depth=-1.0)
     n += add_hud_panels(items, root, grp, img)
     json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
     return n + 2
