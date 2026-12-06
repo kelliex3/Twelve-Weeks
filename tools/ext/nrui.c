@@ -267,7 +267,7 @@ static float nr_pb_edge_a(int k) { return k == g_nr_pb_hv && g_nr_pb_on[k] ? 1.0
 // a digit, TAB, ESC, SPACE, ENTER, SHIFT, CTRL, ALT, BACKSPACE, DEL, HOME, F1-F12. 1 = out holds the image path. Arrow keys / combined keys keep the cap.
 static int nr_native_key(const char *key, char *out, size_t n) {
     static const char *const W[][2] = {{"TAB", "tab"}, {"ESC", "esc"}, {"SPACE", "space"}, {"ENTER", "enter"}, {"SHIFT", "shift"}, {"CTRL", "ctrl"},
-        {"ALT", "alt"}, {"BACKSPACE", "backspace"}, {"DEL", "del"}, {"DELETE", "del"}, {"HOME", "home"}, {"INSERT", "insert"}, {"PAGE UP", "pageup"}, {"PAGE DOWN", "pagedown"}};
+        {"ALT", "alt"}, {"BACKSPACE", "backspace"}, {"BKSP", "backspace"}, {"DEL", "del"}, {"DELETE", "del"}, {"HOME", "home"}, {"INSERT", "insert"}, {"PAGE UP", "pageup"}, {"PAGE DOWN", "pagedown"}};
     static const char *const D[10] = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
     if (!key || !key[0] || GetFileAttributesA("t2r-keycap-drawn.txt") != INVALID_FILE_ATTRIBUTES) return 0;
     if (!key[1]) {
@@ -280,6 +280,36 @@ static int nr_native_key(const char *key, char *out, size_t n) {
     if ((key[0] == 'F' || key[0] == 'f') && key[1] >= '1' && key[1] <= '9' && atoi(key + 1) >= 1 && atoi(key + 1) <= 12 && strlen(key) <= 3) { snprintf(out, n, "pc/html/pc/f%d.svg", atoi(key + 1)); return 1; }
     for (size_t i = 0; i < sizeof W / sizeof *W; i++) if (!_stricmp(key, W[i][0])) { snprintf(out, n, "pc/html/pc/%s.svg", W[i][1]); return 1; }
     return 0;
+}
+#define NR_KG_MAX 4                                              // native glyphs in one prompt (nr_style pb<k>Kg, Kg2, Kg3, Kg4)
+// several keys in one prompt: "A / D" / "W / S" (split at " / ") or "W A S D" (single characters split at spaces); 1 = every one has a
+// native glyph (out[0..*nk-1] = their image paths), 0 = keep the text cap
+static int nr_native_keys(const char *key, char out[][48], int *nk) {
+    char t[NR_KG_MAX][16];
+    int n = 0;
+    *nk = 0;
+    if (strstr(key, " / ")) {
+        for (const char *s = key; n < NR_KG_MAX; ) {
+            const char *e = strstr(s, " / ");
+            size_t l = e ? (size_t)(e - s) : strlen(s);
+            if (!l || l >= sizeof t[0]) return 0;
+            memcpy(t[n], s, l); t[n++][l] = 0;
+            if (!e) break;
+            s = e + 3;
+            if (n == NR_KG_MAX) return 0;
+        }
+    } else {
+        for (const char *s = key; *s; s++) {
+            if (*s == ' ') continue;
+            if (s[1] && s[1] != ' ') return 0;                     // (a word such as "PAGE UP" is one key: nr_native_key)
+            if (n == NR_KG_MAX) return 0;
+            t[n][0] = *s; t[n++][1] = 0;
+        }
+    }
+    if (n < 2) return 0;
+    for (int i = 0; i < n; i++) if (!nr_native_key(t[i], out[i], 48)) return 0;
+    *nk = n;
+    return 1;
 }
 #define NR_KEYCAP_W0 56.0f                                       // the key cap's template width (nr_style KEYCAP_W0; the ext and the data ship together: an old 100 wide box would draw too wide)
 static void nr_prompts(const nr_prompt_t *it, int n) {
@@ -294,15 +324,19 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
         if (k >= n) { ui_visible(p, 0); continue; }
         const nr_prompt_t *q = &it[n - 1 - k];               // right to left: the last item sits at the right edge
         const char *key = g_pad_mode && q->pad ? q->pad : q->kb ? q->kb : "";
-        char k1[48] = "", k2[48] = "";
+        char k1[48] = "", k2[48] = "", kn[NR_KG_MAX][48];
+        int nk = 0;
         int glyph = !strncmp(key, "menu:", 5);
         if (!glyph && !(g_pad_mode && q->pad) && nr_native_key(key, k1, sizeof k1)) glyph = 1;     // (the game's own key glyphs, as its settings pages; t2r-keycap-drawn.txt = our caps)
+        else if (!glyph && !(g_pad_mode && q->pad) && nr_native_keys(key, kn, &nk)) glyph = 1;     // "A / D", "W / S", "W A S D": the native glyphs side by side (not a text cap)
         else if (glyph) {
             const char *plus = strchr(key, '+');
             if (plus) { snprintf(k1, sizeof k1, "%.*s", (int)(plus - key), key); snprintf(k2, sizeof k2, "%s", plus + 1); }
             else snprintf(k1, sizeof k1, "%s", key);
         }
-        float kw = glyph ? (k2[0] ? 136.0f : 64.0f) : nr_tw(key, NR_PROMPT_KEY_PT) + 28.0f;
+        if (nk) { snprintf(k1, sizeof k1, "%s", kn[0]); snprintf(k2, sizeof k2, "%s", kn[1]); }
+        int ng = nk ? nk : k2[0] ? 2 : 1;
+        float kw = glyph ? 72.0f * (float)ng - 8.0f : nr_tw(key, NR_PROMPT_KEY_PT) + 28.0f;     // glyph boxes 64 wide, 8 apart (nr_style pb<k>Kg..Kg4)
         if (!glyph && kw < 56.0f) kw = 56.0f;                 // a one-character key is a square (56 = the key box height), like the engine's key glyphs
         float lw = nr_twf(q->label, NR_PROMPT_PT);
         float tot = 18.0f + kw + 22.0f + lw + 26.0f;            // (the label centred between the key and the box's right edge - was + 34 with the coarser width)
@@ -324,6 +358,9 @@ static void nr_prompts(const nr_prompt_t *it, int n) {
         ui_visible(p, k == g_nr_pb_hv && q->on);
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg", k, k);  ui_visible(p, glyph); if (glyph) { ui_image(p, k1); w_alpha(ui_w(p), q->on ? 1.0f : 0.4f); }
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg2", k, k); ui_visible(p, glyph && k2[0]); if (glyph && k2[0]) { ui_image(p, k2); w_alpha(ui_w(p), q->on ? 1.0f : 0.4f); }
+        for (int g = 2; g < NR_KG_MAX; g++) {                       // (pb<k>Kg3 / Kg4: absent in older data = not drawn)
+            snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg%d", k, k, g + 1); ui_visible(p, glyph && g < nk); if (glyph && g < nk) { ui_image(p, kn[g]); w_alpha(ui_w(p), q->on ? 1.0f : 0.4f); }
+        }
         snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKb", k, k);
         ui_visible(p, !glyph);
         if (!glyph) { uint64_t w = ui_w(p); w_scale(w, kw / NR_KEYCAP_W0, 1.0f); w_alpha(w, q->on ? 1.0f : 0.4f); }

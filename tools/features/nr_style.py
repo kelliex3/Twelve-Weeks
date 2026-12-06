@@ -146,6 +146,8 @@ def prompt_slots(b, a, n=NPROMPT):
         b.rect(f"pb{k}R", g, b.tl(PB_W0 - HAIR, 0, HAIR, PROMPT_H), WHITE, 70)
         b.image(f"pb{k}Kg", g, b.tl(18, 16, 64, 56), "menu:select", 0xFFFFFFFF, scaleMode="StretchAspect")
         b.image(f"pb{k}Kg2", g, b.tl(90, 16, 64, 56), "menu:next", 0xFFFFFFFF, scaleMode="StretchAspect", visible=0)
+        for gi, gx in ((3, 162), (4, 234)):       # (more keys in one prompt: "W A S D" as four native glyphs, nrui.c nr_native_keys)
+            b.image(f"pb{k}Kg{gi}", g, b.tl(gx, 16, 64, 56), "menu:next", 0xFFFFFFFF, scaleMode="StretchAspect", visible=0)
         b.image(f"pb{k}Kb", g, lpiv(18, 16, KEYCAP_W0, 56), KEYCAP, 0xFFE6E6E6, 255, visible=0, scaleMode="Slice", slices=[0.2] * 4)   # (nrui.c scales it to the key from KEYCAP_W0)
         b.text(f"pb{k}Kt", g, b.tl(18, 16, 100, 56), "", PROMPT_KEY_PT, INK, align=1, tracking=1, visible=0)
         b.text(f"pb{k}Tx", g, lm(100, 0, 900, PROMPT_H), "", PROMPT_PT, WHITE, tracking=2)
@@ -286,6 +288,9 @@ def demo_prompts(by, items):
             by[f"pb{k}{s}"]["color.a"] = a
         by[f"pb{k}Kg"]["visible"] = int(bool(glyph))
         by[f"pb{k}Kg2"]["visible"] = 0
+        for gi in (3, 4):
+            if f"pb{k}Kg{gi}" in by:
+                by[f"pb{k}Kg{gi}"]["visible"] = 0
         by[f"pb{k}Kb"]["visible"] = int(not glyph)
         by[f"pb{k}Kt"]["visible"] = int(not glyph)
         if glyph:
