@@ -153,6 +153,32 @@ pub fn selftest(_input: &mut dyn BufRead, out: &mut dyn Write) -> i32 {
         check!(dedicated_rtt_block(&tok("Joiner"), "m1") == Some(ms as i64), "dedicated_rtt_block: a joiner over the limit to the region is blocked with its RTT");
         check!(dedicated_rtt_block(&tok("Nobody"), "m1").is_none(), "dedicated_rtt_block: an unknown RTT passes");
     }
+    // 12-06: mode 1 (live). A stale report still counts (the live client stops reporting after 3 misses); no report at all = taken with an
+    // unknown ping; an opted-out game (report without the bit) is held
+    {
+        DED.mode.store(1, std::sync::atomic::Ordering::SeqCst);
+        let rep = |t: &str, flags: u8, ms: u16| {
+            let mut p = vec![flags, 1, 0];
+            p.extend_from_slice(&ms.to_le_bytes());
+            p.push(0);
+            DED.caps_report(t, &p);
+        };
+        let (stale, none, out_) = (tok("CapStale"), tok("CapNone"), tok("CapOut"));
+        rep(&stale, 1, 60);
+        DED.caps_backdate(&stale, crate::ded_client::CAPS_FRESH_S + 600.0);
+        rep(&out_, 0, 60);
+        let _ = crate::log::take_captured();
+        check!(DED.caps_ok(std::slice::from_ref(&stale)), "caps: a report past CAPS_FRESH_S still counts (sticky)");
+        check!(DED.caps_ok(std::slice::from_ref(&none)), "caps: a player with no report is not held (CAPS_NONE_OK)");
+        check!(!DED.caps_ok(std::slice::from_ref(&out_)), "caps: an opted-out game (report without the bit) is held");
+        let pl = DED.plan(&[stale.clone(), none.clone()], dedicated_limit_ms(), None);
+        check!(pl.as_ref().is_some_and(|p| p.1.len() == 2 && p.2.is_empty()), format!("caps: stale + no-report players get a dedicated plan together ({:?})", pl.as_ref().map(|p| (p.1.len(), p.2.len()))));
+        check!(crate::log::take_captured().join("
+").contains("has no capability report - taken on"), "caps: the no-report player is logged once");
+        DED.caps_backdate(&stale, 21600.0);
+        check!(DED.caps_ok(std::slice::from_ref(&stale)) && DED.plan(std::slice::from_ref(&stale), None, None).is_some(), "caps: a report past CAPS_STICKY_S counts as no report (taken, unknown ping)");
+        DED.mode.store(2, std::sync::atomic::Ordering::SeqCst);
+    }
     // the match goes: its matchd closes it, the flag is gone
     MM.lock.lock().forget_locked("m1");
     check!(wait_for(3.0, || ops("close").iter().any(|v| v["sid"] == json!(sid))) && !DED.is_dedicated(&players), "forget: {op: close} to the region, the flag is gone");
