@@ -246,7 +246,51 @@ static const uint8_t cg_jprobe_exit[] = {0x48,0x8b,0x4c,0x24,0x48,0x48,0x33,0xcc
 static const uint8_t cg_sig_animcmd[] = {0x8b,0x59,0x50,0x49,0x8b,0x46,0x10,0x8b,0x78,0x34,0x40,0x32,0xf6};
 static const uint8_t cg_animcmd_exit[] = {0x48,0x8d,0x8d,0xd8,0x02,0x00,0x00,0xe8};
 
-#define CG_N 59
+// Fourth crash pass . Same family again: freed objects at puppet / own respawns, deaths and the heap compaction.
+// exe+127dce0: hash set insert assert (set full) during the heap compaction (int3 after the assert call). Stepping over it lands on the
+// function's common epilogue, the same one the success path jumps to; only that object's set bit is missing.
+static const uint8_t cg_sig_hsfull[] = {0xcc,0x48,0x8b,0xcf,0x48,0x8b,0x5c,0x24,0x40,0x48,0x8b,0x6c,0x24,0x48,0x48,0x8b,0x74,0x24,0x50,0x48,0x83,0xc4,0x20,0x41,0x5f,0x41,0x5e,0x5f};
+// exe+679630: wrapper that calls a child's virtual and returns its second argument; the child [rcx+0x18] was freed (fault exe+679640,
+// puppet respawn frame). Resume = after the call (exe+679643: mov rax, rbx), the call's result is dropped there anyway.
+static const uint8_t cg_sig_childq[] = {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x49,0x18,0x48,0x8b,0xda,0x48,0x8b,0x01,0xff,0x50,0x68,0x48,0x8b,0xc3,0x48,0x83,0xc4,0x20,0x5b,0xc3};
+// exe+1e60244: notify on the object a getter returned (exe+16319e0); the object was gone (fault exe+1e60257, execution victim, right
+// after the "fg joint set" guard). Two twin calls ([rdx+0x50] / [rdx+0x58]); resume = the code after both (exe+1e6025d), nothing from the call
+// is used there. The signature stops before the second call's rel32 (other address in the -l exes); its tail is checked in g_cg_chk.
+static const uint8_t cg_sig_sgnotify[] = {0x48,0x8b,0xc8,0x48,0x8b,0x10,0xff,0x52,0x50,0xeb,0x0e};
+static const uint8_t cg_sgnotify_b[] = {0x48,0x8b,0xc8,0x48,0x8b,0x10,0xff,0x52,0x58,0x4c,0x8b,0x6c,0x24,0x60};
+// exe+1b01ec0: leaf type test `[rcx+0x40]` bit table (shrx); the type table pointer of a destroyed own Player was garbage (fault exe+1b01edd,
+// death frame, Player destroyed off the tick thread). Returns 0 = not that type; the caller tests rax. The rip-relative index keeps the
+// signature unique (a twin at exe+1b01ef0 reads the same index); armed in the Steam exe only.
+static const uint8_t cg_sig_typetest[] = {0x33,0xc0,0x48,0x85,0xc9,0x74,0x25,0x44,0x8b,0x0d,0x9a,0x35,0x7b,0x07,0x48,0x8b,0x51,0x40,0x45,0x8b,0xc1,0x49,0xc1,0xe9,0x06,
+                                          0x41,0x83,0xe0,0x3f,0xc4,0x22,0xbb,0xf7,0x44,0xca,0x28,0x41,0xf6,0xc0,0x01,0x48,0x0f,0x45,0xc1};
+// exe+1442353: anim layer list sort (insertion sort over [rbx], count [rdi+0x20]) with a garbage array (fault exe+1442370, the same
+// moment in two runs of one match). Resume = the function's own empty-list exit (exe+14424a5: vzeroupper, restores, ret); rbp is not saved
+// or changed before that point on this path.
+static const uint8_t cg_sig_lyrsort[] = {0x48,0x8d,0x41,0xff,0x45,0x32,0xc0,0x8b,0xd0,0x85,0xc0,0x74,0x40,0x8b,0xc2,0x48,0x8d,0x4b,0xe0,0x48,0xc1,0xe0,0x05,0x48,0x03,0xc8,
+                                         0x0f,0x1f,0x40,0x00,0x8b,0x41,0x10,0x39,0x41,0x30,0x73,0x15,0xc5,0xfc,0x10,0x01,0xc5,0xfc,0x10,0x49,0x20,0xc5,0xfc};
+static const uint8_t cg_lyrsort_exit[] = {0xc5,0xf8,0x77,0x48,0x8b,0x5c,0x24,0x48};
+// exe+12300e0: forwarding thunk to a child [rcx+0x38] that was freed during the compaction (fault exe+12300e9). Its own null path is a
+// bare ret; the caller reloads its registers.
+static const uint8_t cg_sig_fwdthunk[] = {0x48,0x8b,0x49,0x38,0x48,0x85,0xc9,0x74,0x07,0x48,0x8b,0x01,0x48,0xff,0x60,0x08};
+// exe+cd51cd: virtual check on a sub-object of the own Player after it was destroyed off the tick thread (fault exe+cd51e0, respawn
+// grant frame). Resume = the function's own "return false" (exe+cd52b6: xor al, al, cookie check, epilogue).
+static const uint8_t cg_sig_plrcheck[] = {0x48,0x8b,0x83,0x18,0x01,0x00,0x00,0x33,0xd2,0x48,0x8b,0x88,0x58,0x2f,0x00,0x00,0x48,0x8b,0x01,0xff,0x90,0xb0,0x00,0x00,0x00,0x84,0xc0,0x0f};
+static const uint8_t cg_plrcheck_exit[] = {0x32,0xc0,0x48,0x8b,0x8c,0x24,0x88,0x00};
+// exe+1e637c9: flag / priority read of an object that is gone (rcx = 0x40, fault exe+1e637ce). Resume = the function's common exit
+// (exe+1e63f34, cookie check, pops) with eax = 0: the caller keeps a running maximum, 0 changes nothing. Off in the -l exes (other exit).
+static const uint8_t cg_sig_flagmax[] = {0x48,0x8b,0xd9,0x33,0xff,0x8b,0x49,0x58,0x0f,0xba,0xe1,0x10,0x73,0x31,0x8b,0xc1,0x25,0x00,0x00,0x00,0x02,0x40,0x0f,0x95,0xc7};
+static const uint8_t cg_flagmax_exit[] = {0x48,0x8b,0x4c,0x24,0x70,0x48,0x33,0xcc};
+// exe+1f2f25b: entry lookup returned a stale handle's record (fault exe+1f2f264, one frame after our special execution). Resume = the
+// function's own early exit (exe+1f2f4e4), which the null result already takes; nothing was changed before it.
+static const uint8_t cg_sig_entlook[] = {0x48,0x85,0xc0,0x0f,0x84,0x80,0x02,0x00,0x00,0x8b,0x48,0x78,0x83,0xc1,0x01,0x0f,0x84,0x74,0x02,0x00,0x00,0x8b,0x48,0x44,0xf6,0xc1,0x05,0x0f};
+static const uint8_t cg_entlook_exit[] = {0x48,0x8b,0x8c,0x24,0x90,0x00,0x00,0x00,0x48,0x33,0xcc};
+// exe+15f8b97: anim layer blend update calls virtuals of its layer r14, which was freed (fault exe+15f8b9d, puppet respawn frame). Same
+// function as "layer prefetch"; here xmm7 is already saved (exe+15f8aa8), so the resume is the epilogue that restores it too (exe+15f8d63).
+static const uint8_t cg_sig_lyrvc[] = {0x49,0x8b,0x06,0x49,0x8b,0xce,0xff,0x50,0x28,0xc4,0xc1,0x78,0x2e,0xc2,0x7a,0x2e,0x75,0x2c,0x49,0x8b,0x06,0x49,0x8b,0xce,0xff,0x50,0x28,
+                                       0x49,0x8b,0x06,0x49,0x8b,0xce,0xc5,0xf8,0x28,0xf0,0xff,0x50,0x30,0xc5};
+static const uint8_t cg_lyrvc_exit[] = {0xc5,0xf8,0x28,0xbc,0x24,0xe0,0x00,0x00,0x00,0x4c,0x8d,0x9c,0x24};
+
+#define CG_N 69
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -373,6 +417,27 @@ static const cg_site g_cg_sites[CG_N] = {
      "jump probe call on a freed interface skipped, function exit (was exe+dfa75f)"},
     {"anim command", 0x169b1ea, cg_sig_animcmd, sizeof cg_sig_animcmd, {{7, 0}}, 1, CG_SKIP, 0x18b6, 0, 0,
      "anim command record that was freed: evaluation ends (was exe+169b1f1)"},
+    // ---- fourth pass ----
+    {"hash set assert", 0x127dce0, cg_sig_hsfull, sizeof cg_sig_hsfull, {{0, 0}}, 1, CG_INT3, 0, 0, 0,
+     "hash set insert assert (set full) in the heap compaction stepped over, the bit is not set (was int3 exe+127dce0)"},
+    {"child query", 0x679630, cg_sig_childq, sizeof cg_sig_childq, {{0xd, 0}, {0x10, 0}}, 2, CG_SKIP, 0x13, 0x13, 0,
+     "virtual call on a freed child skipped, its result was dropped anyway (was exe+679640, puppet respawn, 3 sightings)"},
+    {"getter notify", 0x1e60244, cg_sig_sgnotify, sizeof cg_sig_sgnotify, {{3, 0}, {0x13, 0}}, 2, CG_SKIP, 0x19, 0, 0,
+     "notify on an object that is gone skipped (was exe+1e60257, execution victim)"},
+    {"type test", 0x1b01ec0, cg_sig_typetest, sizeof cg_sig_typetest, {{0x1d, 0}}, 1, CG_RET, 0, 0, 0,
+     "type test of a destroyed own Player answers no (was exe+1b01edd, death frame)"},
+    {"layer sort", 0x1442353, cg_sig_lyrsort, sizeof cg_sig_lyrsort, {{0x1d, 0}}, 1, CG_SKIP, 0x152, 0, 0,
+     "anim layer list with a garbage array: no layer update this frame (was exe+1442370)"},
+    {"child thunk", 0x12300e0, cg_sig_fwdthunk, sizeof cg_sig_fwdthunk, {{9, 0}}, 1, CG_RET, 0, 0, 0,
+     "forward to a freed child skipped (was exe+12300e9, heap compaction)"},
+    {"player sub check", 0xcd51cd, cg_sig_plrcheck, sizeof cg_sig_plrcheck, {{0x10, 0}, {0x13, 0}}, 2, CG_SKIP, 0xe9, 0x19, 0,
+     "check on a sub-object of a destroyed own Player answers false (was exe+cd51e0, respawn)"},
+    {"flag max", 0x1e637c9, cg_sig_flagmax, sizeof cg_sig_flagmax, {{5, 0}}, 1, CG_SKIPZ, 0x76b, 0, 0,
+     "flag read of an object that is gone answers 0 (was exe+1e637ce)"},
+    {"entry lookup", 0x1f2f25b, cg_sig_entlook, sizeof cg_sig_entlook, {{9, 0}, {0x15, 0}}, 2, CG_SKIPZ, 0x289, 0, 0,
+     "record of a stale handle: the function's early exit (was exe+1f2f264, after a special execution)"},
+    {"layer vcall", 0x15f8b97, cg_sig_lyrvc, sizeof cg_sig_lyrvc, {{6, 0}, {0x18, 0}, {0x25, 0}}, 3, CG_SKIP, 0x1cc, 9, 0,
+     "anim layer that was freed: blend update ends (was exe+15f8b9d, puppet respawn)"},
 };
 // bytes outside a signature that must be there too (an exit or a fault instruction the signature does not hold); else the site is not armed
 typedef struct { const uint8_t *sig; int off; const uint8_t *b; int n; } cg_chk;
@@ -385,6 +450,12 @@ static const cg_chk g_cg_chk[] = {
     {cg_sig_lyrpref, 0x325, cg_lyrpref_exit, sizeof cg_lyrpref_exit},
     {cg_sig_jprobe, 0x14b, cg_jprobe_exit, sizeof cg_jprobe_exit},
     {cg_sig_animcmd, 0x18b6, cg_animcmd_exit, sizeof cg_animcmd_exit},
+    {cg_sig_sgnotify, 0x10, cg_sgnotify_b, sizeof cg_sgnotify_b},
+    {cg_sig_lyrsort, 0x152, cg_lyrsort_exit, sizeof cg_lyrsort_exit},
+    {cg_sig_plrcheck, 0xe9, cg_plrcheck_exit, sizeof cg_plrcheck_exit},
+    {cg_sig_flagmax, 0x76b, cg_flagmax_exit, sizeof cg_flagmax_exit},
+    {cg_sig_entlook, 0x289, cg_entlook_exit, sizeof cg_entlook_exit},
+    {cg_sig_lyrvc, 0x1cc, cg_lyrvc_exit, sizeof cg_lyrvc_exit},
 };
 static uint64_t g_cg_at[CG_N];          // armed site address (0 = not armed)
 static volatile LONG g_cg_n[CG_N];
@@ -423,7 +494,14 @@ static const uint8_t cg_sig_vc_1608[] = {0x48,0x8b,0x4b,0x10, 0x48,0x85,0xc9, 0x
 // exe+116a4a3: float query of a freed player layer object (vtable 0: call [rax+0x28] faults, exe+116a4a9, after our own respawn).
 // The result goes to xmm7; 0.0 is taken for that frame.
 static const uint8_t cg_sig_vc_116a[] = {0x49,0x8b,0x07,0x49,0x8b,0xcf,0xff,0x50,0x28,0xc5,0xfa,0x10,0x35};
-#define CGV_N 9
+// exe+e24776: relocate of a sub-object slot whose object was freed (vtable is data; call [r10+8] faults at its REX prefix exe+e24785).
+// The code after the call reloads the slot and applies the delta itself: the dead sub-object is not relocated (as "vcall relocate child").
+static const uint8_t cg_sig_vc_e24[] = {0x4c,0x8b,0x10,0x4c,0x8b,0xce,0x4c,0x8b,0xc5,0x49,0x8b,0xd6,0x48,0x8b,0xc8,0x41,0xff,0x52,0x08,0x4a,0x8b,0x04,0x2f,0x48,0x85,0xc0,0x74,0x12,0x48,0x3b,0xc5};
+// exe+be3fc9: relocate of the member at +0x300 whose object was freed (fault exe+be3fe1). Same shape: the slot is reloaded and range checked after.
+static const uint8_t cg_sig_vc_be3[] = {0x48,0x8b,0x8b,0x00,0x03,0x00,0x00,0x48,0x85,0xc9,0x74,0x30,0x48,0x8b,0x01,0x4c,0x8b,0xcf,0x4c,0x8b,0xc6,0x48,0x8b,0xd5,0xff,0x50,0x08,
+                                        0x48,0x8b,0x8b,0x00,0x03,0x00,0x00,0x48,0x85,0xc9,0x74,0x15,0x48,0x3b,0xce,0x72,0x10,0x48,0x3b,0xcf,0x73,0x0b,0x48,0x8d,0x04,0x29,
+                                        0x48,0x89,0x83,0x00,0x03,0x00,0x00};
+#define CGV_N 11
 static const cg_call g_cgv[CGV_N] = {
     {"vcall reloc ptrs", 0x662cde, cg_sig_vc_662, sizeof cg_sig_vc_662, {0xf}, 1,
      "pointer relocate of a freed sub-object skipped (was rip 0, return exe+662ced)"},
@@ -443,6 +521,10 @@ static const cg_call g_cgv[CGV_N] = {
      "relocate of a freed child skipped (was exe+1608ae5, vtable = data)"},
     {"vcall player layer", 0x116a4a3, cg_sig_vc_116a, sizeof cg_sig_vc_116a, {9}, 1,
      "float query of a freed player layer reads 0 (was exe+116a4a9, after our own respawn)"},
+    {"vcall relocate sub", 0xe24776, cg_sig_vc_e24, sizeof cg_sig_vc_e24, {0x13}, 1,
+     "relocate of a freed sub-object skipped (was exe+e24785, vtable = data)"},
+    {"vcall relocate member", 0xbe3fc9, cg_sig_vc_be3, sizeof cg_sig_vc_be3, {0x1b}, 1,
+     "relocate of a freed member skipped (was exe+be3fe1, vtable = data)"},
 };
 static uint64_t g_cgv_at[CGV_N];
 static volatile LONG g_cgv_n[CGV_N];
@@ -654,7 +736,10 @@ static LONG CALLBACK cg_veh(EXCEPTION_POINTERS *ep) {
             const cg_call *v = &g_cgv[i];
             for (int k = 0; k < v->nr; k++) {
                 int call = cgv_call_at(v, v->ret[k]);
-                if (call < 0 || (rip != at + (uint64_t)call && !(call >= 3 && rip == at + (uint64_t)call - 3 && !memcmp(v->sig + call - 3, "\x48\x8b\x01", 3)))) continue;
+                if (call < 0) continue;
+                // the call itself, its REX prefix (41 ff 52 08: rip is the prefix byte), or the `mov rax, [rcx]` vtable load right before it
+                int at_call = rip == at + (uint64_t)call || (call >= 1 && (v->sig[call - 1] & 0xf0) == 0x40 && rip == at + (uint64_t)call - 1);
+                if (!at_call && !(call >= 3 && rip == at + (uint64_t)call - 3 && !memcmp(v->sig + call - 3, "\x48\x8b\x01", 3))) continue;
                 uint64_t rcx0 = c->Rcx, rax0 = c->Rax;
                 c->Rip = at + (uint64_t)v->ret[k];
                 c->Rax = 0;

@@ -917,3 +917,13 @@ e7c3a9	e88f49	high	1	same instructions checked; crash guards, third pass
 dfa710	e06b80	high	1	same instructions checked; crash guards, third pass
 169b1ea	16b5fca	medium	0	signature found but its exit differs in -l; guard off there
 116a4a3	117b8c3	high	1	same instructions checked; crash guards, third pass
+127dce0	1292cfc	high	1	same instructions checked; crash guards, fourth pass
+679630	67bd20	high	1	same instructions checked; crash guards, fourth pass
+1e60244	1e89ba4	high	1	same instructions checked; crash guards, fourth pass
+1442353	145b2c3	high	1	same instructions checked; crash guards, fourth pass
+12300e0	1242620	high	1	same instructions checked; crash guards, fourth pass
+cd51cd	ce031d	high	1	same instructions checked; crash guards, fourth pass
+15f8b97	1611ea7	high	1	same instructions checked; crash guards, fourth pass
+e24776	e30c06	high	1	same instructions checked; crash guards, fourth pass
+be3fc9	bef0a9	high	1	same instructions checked; crash guards, fourth pass
+1b01ec0	1b23910	medium	0	near; signature holds a rip-relative index; guard armed in the Steam exe only
