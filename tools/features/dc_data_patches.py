@@ -4257,7 +4257,7 @@ def vz58_bank(root):
     return data
 # Vintage Rifle (re/weapons-1117.md 3.1): a scopeless bolt action = the hunting rifle's clone (its bolt clips, overlays, reload) on
 # TLOU2's NPC bolt rifle model rifle-bolt-scar (same rifle-base rig as the hunting rifle; already in the MP level: MP_LEVEL_ADDS). 2 body
-# shots to down like the Frontier, magazine 2 / 3 / 4 and a faster bolt per level (t2r-ext WEAPON_STATS / weapon_stats_apply VT_CYC). Sounds
+# shots to down like the Frontier, magazine 3 / 4 / 5 and a faster bolt per level (t2r-ext WEAPON_STATS / weapon_stats_apply VT_CYC). Sounds
 # (Part I gunshot, NPC reloads and bolt): the gunshot is the Part I hunting rifle's (t2r-ext vintage.c plays p1-vintage.pcm, a
 # side file staged with the Part I pack by release/build_release.py from tools/part1/p1_vintage_sound.py; without it the hunting rifle's own
 # TLOU2 shot event); bolt and reload foley = the Seraphite NPC bolt rifle's audio set (VINTAGE_AUDIO). T2R_VINTAGE=0 = not built.
@@ -4265,9 +4265,9 @@ VINTAGE = "rifle-vintage"
 VINTAGE_SRC = "rifle-remington-bolt"
 VINTAGE_ACTOR = "rifle-bolt-scar"
 VINTAGE_ON = os.environ.get("T2R_VINTAGE", "1") != "0"
-# interval None = the hunting rifle's def (t2r-ext sets the per-level interval); magazine 2 (level 0); kick 115 / 115 / yaw 10 = the
+# interval None = the hunting rifle's def (t2r-ext sets the per-level interval); magazine 3 (level 0); kick 115 / 115 / yaw 10 = the
 # Frontier's base (the hunting rifle's def is 130 - 150): our choice, no 2013 gun to copy
-VINTAGE_STATS = (None, 2, 115.0, 115.0, 10.0)
+VINTAGE_STATS = (None, 3, 115.0, 115.0, 10.0)
 # the shot events -> a name no bank has: the engine's own shot is silent for the Vintage Rifle, t2r-ext vintage.c plays the Part I shot (side file)
 # or, without it, the hunting rifle's own shot event (play-sound-at-joint; the hunting rifle's bank is loaded in MP).
 VINTAGE_SFX = {"sfx-rifle-remington-bolt-player": "sfx-rifle-vintage-shot", "sfx-rifle-remington-bolt-npc": "sfx-rifle-vintage-shot"}
