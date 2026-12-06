@@ -26982,6 +26982,15 @@ static void dm_flesh_sound(uint64_t ent) {     // ent: the body that is hit (3D:
 #define DM_LOCK_S 0.75f             // 2013: joypad-disable-commands-timed 0.75 s after a downed kick (REAL time: the old 45 FRAMES were 0.3 s at 144 fps: three kicks 49 / 47 frames apart)
 #define DM_KICK_REACH 3.1f          // start the strike when the downed body is this close (2013: net-*-downed-intro range 3.1 m, rules/melee.md; was 2.2)
 #define DM_STAND_REACH 2.4f         // a standing enemy in front within this blocks the ground attack (the engine's own melee reach)
+// Standing enemies first (player feedback: a melee press near a downed body kicked it even while sprinting at a standing enemy who aimed at us).
+// Log case: a 2h sprint attack started at a standing enemy 3.42 m ahead, a downed body lay 3.05 m ahead: the far ring above ends at the kick's 3.1 m,
+// so the body won, the sprint attack was stopped and the kick glide carried us 2.35 m onto the body. A sprint attack travels 3.64 m to its contact (the
+// runtime sample of ellie-2hblunt-sprint-attack in the same log) and the -hit pairs stand ~0.9 m apart at contact, so a standing enemy within
+// DM_STAND_CONE_REACH inside DM_STAND_CONE_COS of our facing now wins over any body, at our feet too (the 1 m exception of the far ring does not apply).
+// Not when that enemy is in a paired move (the engine's pick skips it, mcam_body_filter). t2r-dmelee-stand-cone-old.txt = old.
+#define DM_STAND_CONE_REACH 4.5f    // m: 3.64 m sprint attack travel + ~0.9 m contact spacing
+#define DM_STAND_CONE_COS 0.5f      // +-60 deg of our facing
+static int dm_stand_cone_old(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-dmelee-stand-cone-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
 #define MSG_DMELEE 0x4E             // ours: [u8 victim slot][u8 side 0 front-back / 1 left / 2 right][u8 1 = strike started]
 // Round 3 (2013 has its own downed kick, not a segment of the head-stomp execution): the strike is 2013's own
 // downed kick - net-fist-downed-kick-intro / -swing = atk-fist-k^fin-intro + atk-fist-k^fin (anim-melee-common.pak), joined and
@@ -27360,7 +27369,7 @@ static int dm_target(const float *mp, float reach, float *dist) {
     typedef void *(*fn_proc)(uint64_t);
     float fx = 2 * (mp[4] * mp[6] + mp[7] * mp[5]), fz = 1 - 2 * (mp[4] * mp[4] + mp[5] * mp[5]);
     uint32_t self = *(uint32_t *)VMA(0x180138090);
-    int best = -1; float bd = reach * reach, sd = 1e9f, sd_far = 1e9f;
+    int best = -1, cone_sl = -1; float bd = reach * reach, sd = 1e9f, sd_far = 1e9f, cone_d2 = 1e9f;
     for (uint32_t sl = 0; sl < T2R_MAX_PEERS; sl++) {
         if (sl == self || is_teammate(sl)) continue;
         uint8_t *peer = ((fn_peer)t2r_peer)(sl);
@@ -27378,6 +27387,7 @@ static int dm_target(const float *mp, float reach, float *dist) {
                 // (log [275886]-[275893]: a downed body at 0.85 m beat a standing enemy at 2.03 m that stood 143 deg off our pre-press facing - the engine then spun us for its lunge): within the normal engage reach a standing enemy counts at ANY bearing
                 if (d <= DM_STAND_REACH) { if (d2 < sd) sd = d2; }
                 else if (d <= reach && (d <= 0.3f || (fx * dx + fz * dz) >= 0.0f) && d2 < sd_far) sd_far = d2;
+                if (d <= DM_STAND_CONE_REACH && (fx * dx + fz * dz) >= DM_STAND_CONE_COS * d && d2 < cone_d2 && !psync_busy_slot(sl) && !gx_busy_slot(sl) && !dm_stand_cone_old()) { cone_d2 = d2; cone_sl = (int)sl; }
             }
             continue;
         }   // a standing enemy in melee reach
@@ -27389,6 +27399,11 @@ static int dm_target(const float *mp, float reach, float *dist) {
         bd = d2; best = (int)sl;
     }
     if (best >= 0 && (sd < 1e9f || (sd_far < 1e9f && bd > 1.0f))) return -1;      // (a standing enemy wins over any body; the far ring only while the body is more than 1 m away)
+    if (best >= 0 && cone_sl >= 0) {      // standing enemies first: one ahead within DM_STAND_CONE_REACH wins over the body (note at DM_STAND_CONE_REACH)
+        static int nlc; static uint64_t lf;
+        if (g_frame - lf > 30 && LOGCAP(nlc, 40)) { lf = g_frame; xlog("dmelee: standing enemy slot %d %.2f m ahead wins over downed slot %d at %.2f m - no ground attack, the engine's swing is for the standing one (t2r-dmelee-stand-cone-old.txt = old)", cone_sl, __builtin_sqrtf(cone_d2), best, __builtin_sqrtf(bd)); }
+        return -1;
+    }
     if (best >= 0 && dist) *dist = __builtin_sqrtf(bd);
     {   static int last = -2; static uint64_t last_f;
         if ((best != last && g_frame - last_f > 30) ) { last = best; last_f = g_frame; if (best >= 0) xlog("dmelee: target slot %d at %.2f m (2013 downed intro: front half plane, xz <= %.1f m, |dy| < 1.5)", best, __builtin_sqrtf(bd), reach); } }
