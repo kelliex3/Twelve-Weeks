@@ -565,6 +565,11 @@ impl App {
         }
     }
 
+    /// The LIVE / TEST switch of this request points at the test server.
+    fn is_test(&self, a: &Admin) -> bool {
+        self.test.as_ref().map(|t| std::ptr::eq(t, a)).unwrap_or(false)
+    }
+
     fn whoami(&self, ident: &Ident) -> Map<String, Value> {
         let site = self.cfg.site_url.trim_end_matches('/').to_string();
         let mut m = Map::new();
@@ -666,7 +671,7 @@ impl App {
             "/login-token" => return self.bytes(302, Vec::new(), "text/plain", vec![("Location", "/".into())]),
             "/api/whoami" => return self.json(200, &Value::Object(self.whoami(&ident))),
             "/api/server" => {
-                let is_test = self.test.as_ref().map(|t| std::ptr::eq(t, a)).unwrap_or(false);
+                let is_test = self.is_test(a);
                 return self.json(200, &json!({"server": if is_test { "test" } else { "live" }, "test": self.test.is_some()}));
             }
             "/" | "/index.html" => return self.static_file("index.html"),
@@ -729,6 +734,9 @@ impl App {
                 }
             }
             "/api/news" => self.json(200, &self.live.news_get()),
+            "/api/svc" => self.json(200, &crate::svc::status(&crate::svc::script(&self.cfg.static_dir), self.is_test(a))),
+            "/api/svc-job" => self.json(200, &crate::svc::job(&crate::svc::script(&self.cfg.static_dir), &qs("id", ""))),
+            "/api/svc-actions" => self.json(200, &crate::svc::actions(&crate::svc::script(&self.cfg.static_dir))),
             "/api/logs" => {
                 let raw = qs("n", "300");
                 let n = match py::to_int(&Value::String(raw.clone())) {
@@ -808,6 +816,7 @@ impl App {
                 Some(m) => self.json(200, &a.shutdown_schedule(m, &s("reason"), flag("restart", true))),
                 None => bad(),
             },
+            "/api/svc" => self.json(200, &crate::svc::start(&crate::svc::script(&self.cfg.static_dir), self.is_test(a), &s("action"), &s("svc"), &self.who_label(&ident))),
             "/api/shutdown-cancel" => self.json(200, &a.shutdown_cancel()),
             "/api/teams" => self.json(200, &a.teams_set(&s("rules"))),
             "/api/teams-move" => self.json(200, &a.teams_move(&s("pid"))),

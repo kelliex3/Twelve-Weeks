@@ -15,6 +15,7 @@ mod privstub;
 use privstub as private;
 mod py;
 mod store;
+mod svc;
 mod timeutil;
 
 use std::convert::Infallible;
