@@ -53,10 +53,13 @@ rem = [{"name": "a", "level": "L1", "action": "remove", "box": [0, 0, 0, 2, 3, 2
        {"name": "m", "level": "L1", "action": "move", "box": [50, 0, 50, 51, 1, 51]}]
 av = le.auto_vis_edits(rem, ["L1", "L2", "pat-const-fx", "part-x"])
 assert [e["level"] for e in av] == ["L1", "L2"] and all(e["action"] == "vis_open" and e["tolerant"] for e in av), av
-assert len(av[0]["pairs"]) == 2, av[0]["pairs"]                      # a+b merge (touching), c is its own cluster; the move is ignored
+assert len(av[0]["pairs"]) == 3, av[0]["pairs"]                      # a+b merge (touching), c and the move (its old place) are their own clusters
 p0 = av[0]["pairs"][0]
 assert p0["box"][0] < p0["outside"][0] < 0 and p0["box"][3] > p0["outside"][3] > 3, p0   # reach box encloses the near box encloses the removal
-assert le.auto_vis_edits([e for e in rem if e["action"] != "remove"], ["L1"]) == []
+assert le.auto_vis_edits([e for e in rem if e["action"] not in le.VIS_OPENING_ACTIONS], ["L1"]) == []
+# Scene Editor deletions / moves / cuts open like the map's own removals; added geometry and collision-free, render-free removals do not
+assert le.opened_boxes([{"level": "L", "action": a, "box": [0, 0, 0, 1, 1, 1]} for a in ("transform", "detach", "morph", "add", "copy", "vis_open")]) == [[0, 0, 0, 1, 1, 1]] * 3
+assert le.opened_boxes([{"level": "L", "action": "remove", "box": [0, 0, 0, 1, 1, 1], "render": False, "collision": False}]) == []
 os.environ["T2R_AUTO_VIS"] = "0"
 assert le.auto_vis_edits(rem, ["L1"]) == []
 del os.environ["T2R_AUTO_VIS"]

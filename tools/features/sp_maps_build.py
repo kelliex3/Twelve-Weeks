@@ -1354,12 +1354,16 @@ def _strip_step(collectibles, key):
     return r
 
 
-def _auto_vis_on(key, m=None):
+def _auto_vis_on(key, m=None, edits=None):
     """T2R_AUTO_VIS_MAPS=a,b limits the automatic VIS_INFO_1 opening to those maps (every opened level ships whole: opening all maps at once pushed
     the winmm image to 1.95 GB, which Windows refuses to load - 0xC000007B). Unset = every map.
     A map with "auto_vis_always": true in sp_maps.json is opened whatever the env says: release/build_release.py defaults the env to
     jackson-market only, which left the Bookstore garage opening (74a0b7b1) occluded - the Part I levels are DLC side data, not winmm image."""
     if m and m.get("auto_vis_always"):
+        return True
+    # a Scene Editor deletion / move (data/<key>-geoedits.json) always opens: left closed, the objects behind a deleted wall stay invisible until
+    # the viewer walks past it (the release default T2R_AUTO_VIS_MAPS=jackson-market shipped every other map's deletions that way)
+    if edits and any(e.get("geoedit") for e in edits):
         return True
     only = os.environ.get("T2R_AUTO_VIS_MAPS", "").strip()
     return not only or key in [k.strip() for k in only.split(",")]
@@ -1408,8 +1412,8 @@ def stage_edits(stage, maps):
     import geoedit                                           # Scene Editor geometry removals (tools/maps/data/<key>-geoedits.json), applied on the original SP paks
     import level_edit
     todo = [(m, m.get("edits", []) + bench.get(m["key"], []) + geoedit.edits_for(m["key"]) + level_edit.prefab_car_edits(m)) for m in maps]
-    todo = [(m, ed + ([{"name": "ray vis (removed geometry)", "action": "ray_vis", "key": m["key"]}] if m.get("ray_vis") and ed and _auto_vis_on(m["key"], m) else
-                      level_edit.auto_vis_edits(ed, [x for x in m.get("auto_vis_levels", m["levels"]) if x != m["pak"]], grow_rule=m.get("auto_vis_grow_rule")) if m.get("auto_vis", True) and _auto_vis_on(m["key"], m) else [])) for m, ed in todo]      # removed geometry must not keep occluding (VIS_INFO_1); spec "auto_vis_levels" = only these levels (p1-bookstore: the far Part I levels would ship whole for nothing)
+    todo = [(m, ed + ([{"name": "ray vis (removed geometry)", "action": "ray_vis", "key": m["key"], "boxes": level_edit.opened_boxes(ed)}] if m.get("ray_vis") and ed and _auto_vis_on(m["key"], m, ed) else
+                      level_edit.auto_vis_edits(ed, [x for x in m.get("auto_vis_levels", m["levels"]) if x != m["pak"]], grow_rule=m.get("auto_vis_grow_rule")) if m.get("auto_vis", True) and _auto_vis_on(m["key"], m, ed) else [])) for m, ed in todo]      # removed geometry must not keep occluding (VIS_INFO_1); spec "auto_vis_levels" = only these levels (p1-bookstore: the far Part I levels would ship whole for nothing)
     # (a map with "ray_vis" gets tools/maps/vis_rays.py instead of the union auto vis: rays through the edited vs the original world, only what the removals uncover is added)
     todo = [(m, ed) for m, ed in todo if ed]
     if not todo:

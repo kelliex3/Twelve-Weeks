@@ -195,7 +195,8 @@ def edits_for(key):
     others = [lv for lv in _map_levels(key) if lv in touched]
     sh += [dict(e, name=e["name"] + " (" + lv + ")", level=lv) for e in sh if e["render"].get("cut_sub") == "tfrag-merge-shadows"
            for lv in others if lv != e["level"]]
-    return [to_level_edit(g) for g in act] + sh + decal_edits(act) + coll_edit.edits_for(key)
+    # "geoedit": made in the Scene Editor (sp_maps_build opens the visibility around these on every map, whatever T2R_AUTO_VIS_MAPS says)
+    return [dict(to_level_edit(g), geoedit=True) for g in act] + sh + decal_edits(act) + coll_edit.edits_for(key)
 
 
 if __name__ == "__main__":
