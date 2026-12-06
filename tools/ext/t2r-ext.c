@@ -2033,6 +2033,21 @@ static int g_supine_me;               // our current down plays SUPINE_DOWN_CLIP
 static uint8_t g_peer_supine[T2R_MAX_PEERS];   // their MSG_DOWNED state 1 byte [3]: they went down lying on their back
 static float g_supine_sgn;            // the supine probe's learnt rig sign of the chest normal (0 = not learnt yet); supine_body_test uses it too
 static int supine_blend_off(void);
+// fall end prone hold (feature_downed): for this long after the cut a body that is not prone is forced prone at once (no ledge-drop wait)
+#define DOWN_CUT_PRONE_MS 1500
+#define DOWN_CUT_DROP_M 0.10f      // ... unless the root went down this far since the cut (a ledge drop: the wait applies)
+static int down_cut_prone_off(void) { static int off = -1; static uint64_t at; if (off < 0 || GetTickCount64() - at > 2000) { at = GetTickCount64(); off = GetFileAttributesA("t2r-down-cut-prone-old.txt") != INVALID_FILE_ATTRIBUTES; } return off; }
+// Prone down: the same bug on the belly. A player lying PRONE that gets downed played the standing 2013 go-down: animate_now's 0.3 s blend
+// lifted the lying body into the clip's upright first frames and the clip dropped it again (visdiag "pose pop (rise)" 13-15 frames after the
+// go-down start, pelvis 0.43-0.48 -> 0.82-0.90 m, on 7 downs taken prone in one log; the other screens show the same rise). The body already
+// lies: no go-down clip, the downed state takes it from where it lies (cut 0: forced prone + the UC4 renames at once). Lying = prone_body_test:
+// pelvis under PRONE_DOWN_PELVIS over the locator (or player-is-prone?: the hit that downs us may already have taken the stance flag off), torso
+// near level, chest not facing up. Own body: downed_set; puppets: MSG_DOWNED state 1 byte [3] = 2 (older receivers compare it with 1: their old fall), the puppet fall
+// block. t2r-prone-down-old.txt next to the exe = the old go-down. Log lines "prone down:".
+#define PRONE_DOWN_PELVIS 0.55f
+static int prone_down_off(void) { static int off = -1; static uint64_t at; if (off < 0 || GetTickCount64() - at > 2000) { at = GetTickCount64(); off = GetFileAttributesA("t2r-prone-down-old.txt") != INVALID_FILE_ATTRIBUTES; } return off; }
+static int g_prone_down_me;                        // our current down started lying on the belly: no go-down clip
+static uint8_t g_peer_prone_down[T2R_MAX_PEERS];   // their MSG_DOWNED state 1 byte [3] == 2: they went down lying on the belly
 static int g_crouch_now;              // player-is-crouched? / -prone? (recoil tick, every 6 frames)
 static const float *uc4_my_loc(float *buf);
 static int gx_joint_pos(uint64_t h, const char *joint, float *out);
@@ -18538,7 +18553,8 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
     if ((uint8_t)type == MSG_FINISHER_END) { finisher_end_recv((uint32_t)(uint8_t)slot); return 0; }   // ours, not winmm's
     if ((uint8_t)type == MSG_DOWNED) {                   // ours
         if ((uint8_t)slot < T2R_MAX_PEERS && buf && len >= 1 && (buf[0] <= 2 || !pt_deny(PTK_wire, (uint8_t)slot))) {      // (peer msg trust: a state byte past 2 is not ours)
-            // [state 0 up / 1 downed / 2 dying (UC4 death clip), downer, UC4 knock-down side + 1, UC4 death side + 1, bleed s, epoch]
+            // [state 0 up / 1 downed / 2 dying (UC4 death clip), downer, UC4 knock-down side + 1, byte 3 (state 1: 1 on the back / 2 on the belly;
+            //  state 2: UC4 death side + 1), bleed s, epoch]
             // epoch (byte 5): the sender's state-change counter. A state with an OLDER epoch than the newest one seen from that slot in the
             // last 10 s was sent before it and only arrived now (reordering / a resend after loss): ignored, so a late 'downed' never
             // puts a standing player back down and a late 'up' never ends the new down. Same epoch = the resend of the current state.
@@ -18552,6 +18568,7 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
             }
             if (buf[0] == 1 && len >= 3) g_peer_knock_dir[(uint8_t)slot] = buf[2];
             if (buf[0] == 1 && len >= 4) g_peer_supine[(uint8_t)slot] = buf[3] == 1;      // supine down blend: they went down lying on their back (older senders: 0)
+            if (buf[0] == 1 && len >= 4) g_peer_prone_down[(uint8_t)slot] = buf[3] == 2;  // prone down: they went down lying on the belly (older senders: 0)
             if (buf[0] == 2 && len >= 4) g_peer_die_dir[(uint8_t)slot] = buf[3];
             if (buf[0] && len >= 5) g_peer_bleed[(uint8_t)slot] = buf[4];
             uint8_t was = g_peer_downed[(uint8_t)slot];
@@ -18579,7 +18596,7 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
             }
             if (!buf[0]) {   // up again: [0, 0xFE] = revived (no death: the puppet gets up), else the down ended in a death
                 g_down_end[(uint8_t)slot % T2R_MAX_PEERS] = len >= 2 && buf[1] == 0xFE ? 0 : g_t60 ? g_t60 : 1;
-                g_peer_knock_dir[(uint8_t)slot] = 0; rv_clear((uint8_t)slot);
+                g_peer_knock_dir[(uint8_t)slot] = 0; g_peer_supine[(uint8_t)slot] = 0; g_peer_prone_down[(uint8_t)slot] = 0; rv_clear((uint8_t)slot);   // (a later down whose state 1 is lost must not read these)
             }
             finisher_target_rules((uint8_t)slot, 1);   // their puppet can die again (finisher guard off)
             if (buf[0] && is_teammate((uint8_t)slot)) T2R_NO_MSG("A teammate is down - hold E next to them to revive", 3.0f, 0, 0);
@@ -22960,13 +22977,14 @@ static void sl_path_kick(float len) {
         g_sl.pj[i] = world_ray_kick(a, b);
     }
 }
+static void blast_guard_arm(void) {     // the blast guard's reference: the last upright sample (taken before the down), else where we are now
+    float gb[16]; const float *gl = uc4_my_loc(gb);
+    if (g_mom_ok && GetTickCount64() - g_mom_ms < 250) memcpy(g_bg.p, g_mom_p, 12); else if (gl) memcpy(g_bg.p, gl, 12);
+    g_bg.until = (g_mom_ok || gl) ? GetTickCount64() + 400 : 0; g_bg.n = 0;
+}
 static void slide_start(void) {
     static int off = -1;
-    {   // the blast guard's reference: the last upright sample (taken before the down), else where we are now
-        float gb[16]; const float *gl = uc4_my_loc(gb);
-        if (g_mom_ok && GetTickCount64() - g_mom_ms < 250) memcpy(g_bg.p, g_mom_p, 12); else if (gl) memcpy(g_bg.p, gl, 12);
-        g_bg.until = (g_mom_ok || gl) ? GetTickCount64() + 400 : 0; g_bg.n = 0;
-    }
+    blast_guard_arm();
     off = slide_off();
     memset(&g_sl, 0, sizeof g_sl);
     mom_use_peak();
@@ -23446,6 +23464,28 @@ static int supine_body_test(const char *who) {
          ph, hd, sup ? "ON THE BACK: the sit-up half as the go-down" : up > 0.55f ? "on the back but not lying / head ahead: the blend" : "not on the back: the blend");
     return sup;
 }
+// prone down (see PRONE_DOWN_PELVIS): is our body lying face down / on its side right now? The pelvis alone cannot tell: a kneeling reviver or a crouched
+// body sits at 0.4-0.5 m too (revive2013.c, ctxdown.c). So also the torso near level (the neck at most PRONE_DOWN_TORSO over the pelvis; kneeling and
+// crouching hold it up) and the chest not facing up (supine_body_test's chest normal: a body on its back takes the supine path or the old fall).
+// player-is-prone? (live) lifts only the pelvis height rule. No joints / locator = 0 (the old go-down).
+#define PRONE_DOWN_TORSO 0.35f
+static int prone_body_test(int live) {
+    float P[3], N[3], L[3], R[3], lb[16];
+    const float *l = uc4_my_loc(lb);
+    if (!l || !__builtin_isfinite(l[1]) || !gx_joint_pos(SID_PLAYER, "pelvis", P) || !gx_joint_pos(SID_PLAYER, "neck", N) ||
+        !gx_joint_pos(SID_PLAYER, "l_shoulder", L) || !gx_joint_pos(SID_PLAYER, "r_shoulder", R)) { xlog("prone down: no joints / locator - the normal go-down"); return 0; }
+    float a3[3] = {R[0] - L[0], R[1] - L[1], R[2] - L[2]}, u3[3] = {N[0] - P[0], N[1] - P[1], N[2] - P[2]};
+    float f[3] = {a3[1] * u3[2] - a3[2] * u3[1], a3[2] * u3[0] - a3[0] * u3[2], a3[0] * u3[1] - a3[1] * u3[0]};
+    float fl = __builtin_sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (!(fl > 1e-4f) || !__builtin_isfinite(P[1] + N[1])) { xlog("prone down: degenerate joints - the normal go-down"); return 0; }
+    float sg = g_supine_sgn != 0.0f ? g_supine_sgn : -1.0f;          // (as supine_body_test)
+    float up = sg * f[1] / fl, ph = P[1] - l[1], rise = N[1] - P[1];
+    int lying = (live || ph < PRONE_DOWN_PELVIS) && ph > -0.2f && rise < PRONE_DOWN_TORSO && up < 0.55f;
+    xlog("prone down: prone %d (live), pelvis %.2f m over the locator, neck %.2f m over the pelvis, chest up %.2f -> %s", live, (double)ph, (double)rise, (double)up,
+         lying ? "already lying: no go-down clip, the downed state takes the body where it lies (t2r-prone-down-old.txt = old)" :
+         up >= 0.55f ? "on the back - the normal go-down" : "not lying (torso up / pelvis high) - the normal go-down");
+    return lying;
+}
 static void downed_set(int on) {
     if (on && g_downed) { xlog("downed: already down - second down ignored (no second award / bleed-out restart)"); return; }
     g_downed = on;
@@ -23480,9 +23520,18 @@ static void downed_set(int on) {
         g_supine_me = 0;
         static int nps; if (LOGCAP(nps, 20)) xlog("supine down: the pull-out victim already lies - no get-up half as the go-down, the lying loop directly (t2r-pullout-end-fix-off.txt = old)");
     }
+    // prone down (see PRONE_DOWN_PELVIS): lying on the belly at the moment of the down -> no standing go-down clip (decided before the MSG_DOWNED bytes)
+    g_prone_down_me = 0;
+    if (on && g_uc4_down && !g_supine_me && !prone_down_off() && !(STANDING_FINISHER && g_fin_guard_until && g_t60 < g_fin_guard_until) && !g_cd_vic_down && !g_upg_vic_down) {
+        uint64_t none_ = 0, pn = dc_call(fnv64("player-is-prone?"), 0, &none_), sn = dc_call(fnv64("player-is-supine?"), 0, &none_);
+        int live = pn != ~0ULL && (pn & 0xff);
+        if ((sn != ~0ULL && (sn & 0xff)) || (g_supine_seen_ms && GetTickCount64() - g_supine_seen_ms < 500))     // on the back (live or the probe): never the belly path
+            xlog("prone down: on the back (supine live / probe) - the normal go-down");
+        else g_prone_down_me = prone_body_test(live);
+    }
     // UC4: the knock-down for the side the downing hit came from (plain downs; after a finisher there is no fall)
     g_uc4_knock_dir = -1; g_uc4_cut_me = UC4_KNOCK_CUT;
-    if (on && g_uc4_down && !(STANDING_FINISHER && g_fin_guard_until && g_t60 < g_fin_guard_until) && !g_cd_vic_down && !g_upg_vic_down && uc4_ext() && !g_supine_me) {
+    if (on && g_uc4_down && !(STANDING_FINISHER && g_fin_guard_until && g_t60 < g_fin_guard_until) && !g_cd_vic_down && !g_upg_vic_down && uc4_ext() && !g_supine_me && !g_prone_down_me) {
         float lb[16];
         // no hit-direction knock-down any more - a player who is not moving falls with g_down_fall (the lying moment ends it, see
         // fall_lie_check); a moving one falls with the momentum clip of its way of moving (moving backwards = the backward fall + the slide)
@@ -23521,10 +23570,10 @@ static void downed_set(int on) {
         else { g_bleed_secs *= sk_fort_mul();                  // Fortitude (skills.c) - before MSG_DOWNED below, so everyone's ring drains at the real rate
                g_bleed_secs *= sk_heavy_bleed_mul(); }         // Heavy Hands (the downer's synced skill): fist / blunt downs bleed out 30 % faster
     }
-    // [on, downer (state 0: 0xFE = revived, not a death), knock-down dir + 1 (0 = default fall), death dir + 1,
-    //  bleed-out s] (old peers read the first two)
+    // [on, downer (state 0: 0xFE = revived, not a death), knock-down dir + 1 (0 = default fall), state 1: 1 on the back / 2 on the belly
+    //  (state 2: death dir + 1), bleed-out s] (old peers read the first two)
     float bs = g_bleed_secs + 0.5f;
-    uint8_t b[6] = {(uint8_t)on, (uint8_t)(!on && g_down_revived ? 0xFE : g_down_slot), (uint8_t)(g_uc4_knock_dir + 1), (uint8_t)(on && g_supine_me ? 1 : 0),
+    uint8_t b[6] = {(uint8_t)on, (uint8_t)(!on && g_down_revived ? 0xFE : g_down_slot), (uint8_t)(g_uc4_knock_dir + 1), (uint8_t)(on && g_supine_me ? 1 : on && g_prone_down_me ? 2 : 0),
                     (uint8_t)(bs > 255 ? 255 : bs), (uint8_t)++g_dn_ep};
     if (!on && g_down_revived) kf_down_closed(*(uint32_t *)VMA(0x180138090));
     g_down_revived = 0;
@@ -23557,7 +23606,10 @@ static void downed_set(int on) {
         else if (g_down_no_fall && g_vis_pend.vic)
             xlog("downed: finisher half %s blended out -> %llx", g_vis_pend.vic,
                  (unsigned long long)anim_end_blend(SID_PLAYER, g_vis_pend.vic, 0.3f));
-        if (!g_down_no_fall) {
+        if (g_prone_down_me) {      // lying on the belly (see PRONE_DOWN_PELVIS): no go-down clip and no slide; the downed state takes over at once
+            g_uc4_cut_me = 0.0f;
+            blast_guard_arm();
+        } else if (!g_down_no_fall) {
             const char *fa = g_supine_me ? SUPINE_DOWN_CLIP : g_uc4_down && uc4_knock_on() && g_uc4_knock_dir >= UC4_RUN_BASE ? knock_clip(g_uc4_knock_dir) : g_down_fall;
             if (g_supine_me) g_uc4_cut_me = SUPINE_DOWN_CUT;      // the sit-up half of the get-up, cut where the body still sits low (the lying pose blends in from there)
             else if (fa == g_down_fall) { fall_space_turn(); g_fall_me = 1; g_uc4_cut_me = FALL_LIE_MAX; }   // the backward fall: into free space; ends when the body lies
@@ -25183,7 +25235,8 @@ static void feature_downed(void) {
     }
     if (g_downed && !(g_frame % 60) && g_send_tramp) {      // lost packets (state 2 = the UC4 death clip plays)
         float bs = g_bleed_secs + 0.5f;
-        uint8_t rs[6] = {(uint8_t)(g_uc4_dying_until ? 2 : 1), (uint8_t)g_down_slot, (uint8_t)(g_uc4_knock_dir + 1), (uint8_t)(g_uc4_dying_until ? g_uc4_die_dir + 1 : 0),
+        uint8_t rs[6] = {(uint8_t)(g_uc4_dying_until ? 2 : 1), (uint8_t)g_down_slot, (uint8_t)(g_uc4_knock_dir + 1),
+                         (uint8_t)(g_uc4_dying_until ? g_uc4_die_dir + 1 : g_supine_me ? 1 : g_prone_down_me ? 2 : 0),     // (state 1: the lying flags of the first message, for a receiver that lost it)
                          (uint8_t)(bs > 255 ? 255 : bs), g_dn_ep};
         g_send_tramp(MSG_DOWNED, rs, 6, 0xff);
     }
@@ -25263,7 +25316,7 @@ static void feature_downed(void) {
             float flb[16]; const float *fl = uc4_my_loc(flb);
             if (fl) g_uc4_cut_me = fall_lie_check(T2R_US, SID_PLAYER, fl[1], g_down_ms, g_uc4_cut_me);
         }
-        float cutf = g_supine_me ? SUPINE_DOWN_CUT : g_uc4_down && uc4_knock_on() ? g_uc4_cut_me : g_down_cut;
+        float cutf = g_prone_down_me ? 0.0f : g_supine_me ? SUPINE_DOWN_CUT : g_uc4_down && uc4_knock_on() ? g_uc4_cut_me : g_down_cut;   // (prone down: no go-down clip, cut at once)
         static uint64_t draw_for; static int draw_n;       // state, not a frame equality: the fall is down after cutf seconds, drawn twice (+40 ms)
         if (draw_for != g_down_frame) { draw_for = g_down_frame; draw_n = 0; }
         uint64_t dn_ms = g_down_ms ? GetTickCount64() - g_down_ms : 0;
@@ -25289,10 +25342,31 @@ static void feature_downed(void) {
             // edge, and this hold forced prone at once: back to the top. Not prone while the body MOVES (the drop's root motion / the fall)
             // is left alone for up to 2.5 s; a body that is not prone and still for 0.3 s (stood up, knocked) is forced prone as before.
             // (only once the body has been prone in this down: the first forcing right after the fall's cut stays immediate)
-            static uint64_t np_ms, mv_ms, prone_for; static float np_p[3];
+            // Fall end: ending the go-down hands the body back to the engine standing. The frame after the cut requested ellie-tense-idle-hands,
+            // *ellie-mm-tense-walk*, prone-exit-fall -> land^idle ("recoil: standing"), one frame after this hold had seen the body prone, so the
+            // ledge-drop wait applied: the downed body stood up for 0.3 s, or walked upright for up to 2.5 s with the stick held (1.65 s in a log),
+            // visdiag "pose pop (rise)" 14-90 frames after the cut, pelvis 0.48 -> 0.82-0.99 m, on every screen. For DOWN_CUT_PRONE_MS after the cut a
+            // body that is not prone is forced prone on the next frame; the ledge-drop wait applies after that. t2r-down-cut-prone-old.txt = old.
+            // Only after a go-down clip really ended (a prone / finisher down has none: a player crawling at a ledge keeps the wait), never under a
+            // paired move or an execution on the body, and not once the root has gone down DOWN_CUT_DROP_M since the cut (a ledge drop's crawl-down
+            // takes the root down; standing up does not; the unstick glide's own height change is not a drop).
+            static uint64_t np_ms, mv_ms, prone_for, cut_y_for; static float np_p[3], cut_y;
             uint64_t pr = dc_call(fnv64("player-is-prone?"), 0, &none), nowm = GetTickCount64();
-            if ((pr == ~0ULL || !(pr & 0xff)) && prone_for != g_down_frame) dc_call(fnv64("player-force-prone"), 0, &none);
-            else if (pr == ~0ULL || !(pr & 0xff)) {
+            float cyb[16]; const float *cyl = uc4_my_loc(cyb);
+            int yok = cyl && __builtin_isfinite(cyl[1]);
+            if ((cut_y_for != g_down_frame || g_dun.st == 4) && yok) { cut_y_for = g_down_frame; cut_y = cyl[1]; }      // (the unstick glide carries the reference with it)
+            int dropping = cut_y_for == g_down_frame && yok && cut_y - cyl[1] > DOWN_CUT_DROP_M;
+            int notp = pr == ~0ULL || !(pr & 0xff);
+            int settle = !g_down_no_fall && !g_prone_down_me && el - cut < DOWN_CUT_PRONE_MS && !dropping && psync_role() != 2 && !gx_victim_active() && !down_cut_prone_off();
+            if (notp && (prone_for != g_down_frame || settle)) {
+                if (prone_for == g_down_frame) {
+                    static uint64_t said;
+                    if (said != g_down_frame) { said = g_down_frame; xlog("downed: not prone %llu ms after the fall's end - forced prone at once (t2r-down-cut-prone-old.txt = old)", (unsigned long long)(el - cut)); }
+                }
+                dc_call(fnv64("player-force-prone"), 0, &none);
+                np_ms = 0;
+            }
+            else if (notp) {
                 float lb2[16]; const float *l2 = uc4_my_loc(lb2);
                 int moved = 0;
                 if (l2 && __builtin_isfinite(l2[0])) {
@@ -25336,7 +25410,7 @@ static void feature_downed(void) {
             int moving = ((GetAsyncKeyState('W') | GetAsyncKeyState('A') | GetAsyncKeyState('S') | GetAsyncKeyState('D')) & 0x8000) || pad_stick_moving();
             // UC4 loops through the anim overlays (uc4_ov_set): the prone states keep moving us, no animate_
             if (!g_uc4_ov_on && !g_uc4_ov_broken && !g_uc4_own_animate && !uc4_exec) {
-                if (!g_down_no_fall)        // the knock-down (animate_) is down: back to the (renamed) prone states, blended (no instant morph)
+                if (!g_down_no_fall && !g_prone_down_me)        // the knock-down (animate_) is down: back to the (renamed) prone states, blended (no instant morph)
                     anim_end_blend(SID_PLAYER, g_supine_me ? SUPINE_DOWN_CLIP : g_fall_me ? g_down_fall : g_uc4_knock_dir >= 0 ? knock_clip(g_uc4_knock_dir) : UC4_KNOCK, DOWN_MORPH_S);
                 uc4_ov_set(1, "lying");
             }
@@ -25726,9 +25800,11 @@ static void feature_downed(void) {
                 int pulend = pul_end_recent((int)sl, 4000) && GetFileAttributesA("t2r-pullout-death-hold-off.txt") == INVALID_FILE_ATTRIBUTES;
                 int sup_pup = kd < 0 && !pulend && g_peer_supine[sl] && g_uc4_down && !supine_blend_off() && anim_len(h, SUPINE_DOWN_CLIP) > SUPINE_DOWN_CUT + 0.3f;
                 if (g_peer_supine[sl]) xlog("supine down: slot %u went down on its back - %s", sl, sup_pup ? "get-up half as its go-down" : "normal go-down (switch off / clip not loaded / momentum fall)");
-                g_fall_pup[sl] = kd < 0 && !sup_pup && !pulend; g_fall_lie_done[sl] = 0;
-                if (kd >= UC4_RUN_BASE) xlog("%s: slot %u falls with %s (its position stream carries the slide)", kd >= D13_BASE ? "2013 down" : "momentum down", sl, knock_clip(kd));
-                g_uc4_pup_cut[sl] = sup_pup ? SUPINE_DOWN_CUT : !uc4_knock_on() ? g_down_cut : kd >= 0 ? UC4_KNOCK_DIR_CUT(kd) : FALL_LIE_MAX;
+                // prone down (see PRONE_DOWN_PELVIS): the sender went down lying on the belly - no standing fall clip on its puppet, the UC4 lying loop at once (cut 0)
+                int prone_pup = g_peer_prone_down[sl] && !pulend && !sup_pup && g_uc4_down && !prone_down_off();
+                g_fall_pup[sl] = kd < 0 && !sup_pup && !pulend && !prone_pup; g_fall_lie_done[sl] = 0;
+                if (kd >= UC4_RUN_BASE && !prone_pup) xlog("%s: slot %u falls with %s (its position stream carries the slide)", kd >= D13_BASE ? "2013 down" : "momentum down", sl, knock_clip(kd));
+                g_uc4_pup_cut[sl] = prone_pup ? 0.0f : sup_pup ? SUPINE_DOWN_CUT : !uc4_knock_on() ? g_down_cut : kd >= 0 ? UC4_KNOCK_DIR_CUT(kd) : FALL_LIE_MAX;
                 // BYSTANDER 'static crawl pose' (exec audit): a paired move (psync, any role) already plays on this puppet - the third
                 // client's copy of an E execution starts 0.33 s after the down and its START can reach us BEFORE the victim's downed flag does; the
                 // first-down fall below then ran animate_now(fall) on the SAME layer as the victim half and replaced it: the victim lay in the
@@ -25743,12 +25819,15 @@ static void feature_downed(void) {
                     !(h == g_vis_vic_puppet && g_vis_vic_frame && g_t60 - g_vis_vic_frame < 600) &&
                     !((int)sl == g_finpos_victim && g_finisher_frame && g_t60 - g_finisher_frame < 600))
                 {
-                    const char *fa = sup_pup ? SUPINE_DOWN_CLIP : !g_uc4_down || !uc4_knock_on() || kd < 0 ? g_down_fall : knock_clip(kd);
-                    uint64_t fr = sup_pup ? animate_blend(h, fa, 0.35f) : animate_now(h, fa);     // (v5-supine: a bystander's copy comes out of the finisher's victim half - blend, no pop)
-                    // (some momentum downs showed no fall clip and no slide on the watcher's screen): the result + where the puppet is, so the
-                    // next log says whether the clip was refused (visdiag lines give the position)
-                    { static int nl; if (LOGCAP(nl, 40)) xlog("downed: slot %u fall %s -> %llx (kd %d)", sl, fa, (unsigned long long)fr, kd); }
-                    if (g_uc4_down && uc4_knock_on() && kd >= 0) knock_speed_arm((int)sl, h, knock_clip(kd), kd);
+                    if (prone_pup) { static int npp; if (LOGCAP(npp, 30)) xlog("prone down: slot %u went down lying on the belly - no fall clip, the lying loop at once (t2r-prone-down-old.txt = old)", sl); }
+                    else {
+                        const char *fa = sup_pup ? SUPINE_DOWN_CLIP : !g_uc4_down || !uc4_knock_on() || kd < 0 ? g_down_fall : knock_clip(kd);
+                        uint64_t fr = sup_pup ? animate_blend(h, fa, 0.35f) : animate_now(h, fa);     // (v5-supine: a bystander's copy comes out of the finisher's victim half - blend, no pop)
+                        // (some momentum downs showed no fall clip and no slide on the watcher's screen): the result + where the puppet is, so the
+                        // next log says whether the clip was refused (visdiag lines give the position)
+                        { static int nl; if (LOGCAP(nl, 40)) xlog("downed: slot %u fall %s -> %llx (kd %d)", sl, fa, (unsigned long long)fr, kd); }
+                        if (g_uc4_down && uc4_knock_on() && kd >= 0) knock_speed_arm((int)sl, h, knock_clip(kd), kd);
+                    }
                 }
                 else if (sup_pup && !pair_on_it && h == g_vis_vic_puppet && g_vis_vic_anim) {
                     // v5-supine: our finisher / takedown left them on the back (their MSG_DOWNED supine byte, decided from their own body) - the sit-up half
@@ -48024,7 +48103,7 @@ static void feature_respawn_puppet(void) {
         // that is out of winmm's session (peer[4] 0) has no down any more: cleared here, together with the down message epoch.
         if (peer && !peer[4] && g_peer_downed[slot] && !g_no_respawn_fix) {
             xlog("respawn puppet: slot %u left the session while downed (state %u) - its down state cleared (a rejoin starts standing)", slot, g_peer_downed[slot]);
-            g_peer_downed[slot] = 0; g_peer_knock_dir[slot] = 0; g_peer_die_dir[slot] = 0; g_peer_supine[slot] = 0;
+            g_peer_downed[slot] = 0; g_peer_knock_dir[slot] = 0; g_peer_die_dir[slot] = 0; g_peer_supine[slot] = 0; g_peer_prone_down[slot] = 0;
             g_down_end[slot] = g_t60 ? g_t60 : 1; g_dn_ep_ms[slot] = 0; rv_clear(slot);
         }
         if (!h || !peer[4]) { last_h[slot] = 0; stall[slot] = 0; continue; }
@@ -48054,7 +48133,7 @@ static void feature_respawn_puppet(void) {
                  (unsigned long long)h, g_peer_downed[slot], peer[0x4d], peer[0x50], peer[0x51], g_puppet_dead_here[slot]);
             if (g_peer_downed[slot] && !peer[5]) {
                 xlog("respawn puppet: slot %u stale downed state %u cleared (their 'up' message was lost)", slot, g_peer_downed[slot]);
-                g_peer_downed[slot] = 0; g_peer_knock_dir[slot] = 0; g_peer_die_dir[slot] = 0; g_peer_supine[slot] = 0;
+                g_peer_downed[slot] = 0; g_peer_knock_dir[slot] = 0; g_peer_die_dir[slot] = 0; g_peer_supine[slot] = 0; g_peer_prone_down[slot] = 0;
                 g_down_end[slot] = g_t60 ? g_t60 : 1;
             }
         }
@@ -73264,7 +73343,8 @@ static void linux_steam_helper(char *path, char *s) {
 static void downed_resync(uint32_t to) {    // the downed keep-alive (1 s, feature_downed) to one slot: a newcomer sees the player down at once
     if (!g_downed || !g_send_tramp) return;
     float bs = g_bleed_secs + 0.5f;
-    uint8_t rs[6] = {(uint8_t)(g_uc4_dying_until ? 2 : 1), (uint8_t)g_down_slot, (uint8_t)(g_uc4_knock_dir + 1), (uint8_t)(g_uc4_dying_until ? g_uc4_die_dir + 1 : 0),
+    uint8_t rs[6] = {(uint8_t)(g_uc4_dying_until ? 2 : 1), (uint8_t)g_down_slot, (uint8_t)(g_uc4_knock_dir + 1),
+                     (uint8_t)(g_uc4_dying_until ? g_uc4_die_dir + 1 : g_supine_me ? 1 : g_prone_down_me ? 2 : 0),     // (state 1: the lying flags, as feature_downed's keep-alive)
                      (uint8_t)(bs > 255 ? 255 : bs), g_dn_ep};
     g_send_tramp(MSG_DOWNED, rs, 6, (uint8_t)to);
 }
