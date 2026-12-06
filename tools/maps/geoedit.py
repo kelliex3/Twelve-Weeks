@@ -60,7 +60,34 @@ def instance_margin(g):
     return THIN_MARGIN if THIN_COLLISION.search((g.get("asset") or "") + " " + (g.get("name") or "")) else 0.05
 
 
+def transform_parts(g):
+    """kind "transform" (the editor's Inspector > Enable editing move): its world delta matrix (row vectors, new = old @ M) as level_edit's
+    transform = turn about +Y around a pivot, then move.  The build moves whole placements by yaw + offset only: a tilt or a scale is refused
+    with the entry's name (else the game would show something other than the editor)."""
+    import math
+    m = [float(x) for x in g.get("matrix") or [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]]
+    R = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]]
+    t = [m[12], m[13], m[14]]
+    ang = math.degrees(math.atan2(R[2][0], R[0][0]))
+    c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    want = [[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]     # row-vector form of level_edit._rot_y(ang): x' = x c + z s, z' = -x s + z c
+    err = max(abs(R[i][j] - want[i][j]) for i in range(3) for j in range(3))
+    if err > 2e-3:
+        raise SystemExit("geoedit: %s (%s %s) is tilted or scaled in the editor; the build can only turn objects about the up axis and move them. "
+                         "Reset its rotation X / Z and scale to the original in the Inspector." % (g.get("name") or g.get("asset") or "?", g.get("level"), g.get("record")))
+    b = g["box"]
+    pv = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]
+    moved = [sum(pv[i] * R[i][j] for i in range(3)) + t[j] for j in range(3)]
+    return round(ang, 4), [round(x, 4) for x in pv], [round(moved[j] - pv[j], 4) for j in range(3)]
+
+
 def to_level_edit(g):
+    if g.get("kind") == "transform":                  # the editor's whole-object move (Inspector > Enable editing): placement + its collision, in place
+        ang, pv, d = transform_parts(g)
+        mode = g.get("collision", "inside")
+        return {"name": g.get("name") or "editor move " + str(g.get("record")), "level": g["level"], "box": g["box"], "action": "transform",
+                "angle": ang, "pivot": pv, "delta": d, "render": {"offsets": [g["record"]]},
+                "collision": False if mode == "none" else {"obb_of": [g["record"]], "margin": instance_margin(g)}}
     if g.get("kind") in ("morph", "detach", "restore"):     # level_morph.py: vertex flatten / translate and detach-and-transform (applied after the level's ordinary edits)
         return {"name": g["name"], "level": g["level"], "action": "detach" if g["kind"] == "detach" else "morph", "box": g["box"], "geo": g}
     mode = g.get("collision", "inside")
@@ -90,7 +117,7 @@ def shadow_edit(g):
             return None
         return {"name": g["name"] + " shadow proxy", "level": g["level"], "box": b, "action": "remove", "tolerant": True, "collision": False,
                 "render": {"world": True, "instances": False, "skip_shared": True, "cut_name": g["asset"], "cut_sub": "(?i)shadow", "mode": "inside"}}
-    if g.get("kind") != "instance" or g.get("collision") == "keep_shadow":
+    if g.get("kind") not in ("instance", "transform") or g.get("collision") == "keep_shadow":     # a moved object's shadow stays behind too: cut it where it stood
         return None
     if max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > SHADOW_MAX:
         return None
