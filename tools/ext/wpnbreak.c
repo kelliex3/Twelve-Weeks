@@ -166,6 +166,7 @@ static void wb_break(uint64_t w, const char *why) {
 // asks for (weapon cross, aim) takes other callers of exe+bdb720. t2r-auto-equip-old.txt = off (the engine's auto-equip as before). Log prefix "auto-equip:".
 #define NAE_BIG 1.0e6f
 static struct { int latch, raised, nolook; uint64_t life, chk_t60, seen_f; float orig; int nseen; } g_nae;
+static int nae_latched(void) { return g_nae.latch; }      // female knife redraw (t2r-ext.c): nothing in the hand after a break counts as the fists
 static float *nae_tunable(void) {
     typedef float *(*fn_look)(uint64_t sym, uint64_t mod, float *def);
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);

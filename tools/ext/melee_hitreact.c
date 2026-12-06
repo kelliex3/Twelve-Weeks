@@ -942,6 +942,13 @@ static void mhr_shove_tick(uint64_t now) {
         g_msh.job = world_ray_kick_m(a, b, 0, 0x1b07); g_msh.jf = g_frame;
     }
 }
+// How far our root moved up / down over the last 250 ms of samples (mhr_tick keeps 8). The E execution waits while it is over 0.12 m (a vault /
+// mantle / jump still owns the character controller: the pair started in the air sank the body through the floor and out of the map).
+static float mhr_vert_span(void) {
+    uint64_t now = GetTickCount64(); float lo = 1e9f, hi = -1e9f;
+    for (int i = 0; i < 8; i++) if (g_mhr.yt[i] && now - g_mhr.yt[i] <= 250) { if (g_mhr.ys[i] < lo) lo = g_mhr.ys[i]; if (g_mhr.ys[i] > hi) hi = g_mhr.ys[i]; }
+    return hi > lo ? hi - lo : 0.0f;
+}
 static void mhr_tick(void) {
     mhg_tick();
     mhr_shove_tick(GetTickCount64());
