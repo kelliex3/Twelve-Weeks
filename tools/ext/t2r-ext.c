@@ -11274,6 +11274,44 @@ static void hm_kind_flags(uint64_t vid, uint8_t *f2, uint8_t *f3) {
     if (k == 2) { *f2 = 1; *f3 = 0; } else if (!*f2) *f3 = 1;
     if (LOGCAP(nl, 60)) xlog("hit marker: slot %d %s tick", slot, k == 2 ? "KILL (red)" : "DOWN (light red)");
 }
+// The down tick's colour. The MP tick script (projectile-hit-tick-func-mp) picks its tint from three static vectors in its symbol table:
+// ST[3] kill (1, 0, 0), ST[4] down (1, 0.2, 0.2), ST[5] white. The down one is hard to tell from the kill red in play, so it is lifted to
+// (1, x, x) with x = HM_DOWN_GB (t2r-down-tint.txt overrides it, 0.2 = the game's own). Written in place in the loaded script data, only
+// after all three vectors read back as expected; checked again on every tick, since a module reload brings the stock value back.
+#define HM_DOWN_GB 0.55f
+static void hm_down_tint(void) {
+    static const uint64_t sids[2] = {0x2b3e43d0662643d1ULL /* projectile-hit-tick-func-mp */, 0xc813b21d17fdc1e4ULL /* its unnamed twin */};
+    static float gb = -1.0f;
+    static int nl, nm;
+    if (gb < 0.0f) {
+        gb = HM_DOWN_GB;
+        FILE *f = exe_side_open("t2r-down-tint.txt", "r");
+        if (f) { float v; if (fscanf(f, "%f", &v) == 1 && v >= 0.0f && v <= 1.0f) gb = v; fclose(f); }
+    }
+    for (int i = 0; i < 2; i++) {
+        uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(sids[i]);
+        uint8_t *lam = rec && !IsBadReadPtr(rec + 8, 8) ? *(uint8_t **)(rec + 8) : NULL;
+        if (!lam || IsBadReadPtr(lam, 0x20)) continue;
+        int done = 0;
+        for (int o = 0; o < 0x20 && !done; o += 8) {          // the symbol table pointer's place in the lambda (layout not documented: try each)
+            uint64_t *st = *(uint64_t **)(lam + o);
+            if (!st || IsBadReadPtr(st, 6 * 8)) continue;
+            float *k = (float *)st[3], *d = (float *)st[4], *wh = (float *)st[5];
+            if (!k || !d || !wh || IsBadReadPtr(k, 12) || IsBadReadPtr(d, 12) || IsBadReadPtr(wh, 12)) continue;
+            if (k[0] != 1.0f || k[1] != 0.0f || k[2] != 0.0f || wh[0] != 1.0f || wh[1] != 1.0f || wh[2] != 1.0f) continue;
+            if (d[0] != 1.0f || d[1] != d[2] || d[1] <= 0.0f || d[1] >= 1.0f) continue;
+            done = 1;
+            if (d[1] == gb) break;
+            float was = d[1];
+            DWORD old;
+            if (!VirtualProtect(d, 12, PAGE_READWRITE, &old)) break;
+            d[1] = d[2] = gb;
+            VirtualProtect(d, 12, old, &old);
+            if (LOGCAP(nl, 20)) xlog("hit marker: down tint %.2f -> %.2f (script %llx, symbol table at lambda+%d)", was, gb, (unsigned long long)sids[i], o);
+        }
+        if (!done && i == 0 && LOGCAP(nm, 3)) xlog("hit marker: down tint NOT set (no colour vectors found in the MP tick script)");
+    }
+}
 static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uint8_t f2, uint8_t f3, uint8_t f4, uint8_t f5,
                           uint64_t pos, int32_t dmg, uint64_t i0, uint64_t i1) {
     if (psync_active()) {                      // (every execution, gun or melee, runs as a psync paired move)
@@ -11284,6 +11322,7 @@ static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uin
     }
     if (dmg > 0) music_event(3.0f, "we hit an enemy");
     hm_kind_flags(i1, &f2, &f3);
+    if (f3 && !f2) hm_down_tint();
     if (dmg > 0 && f5) hm_tick_sound(f0, f2);
     g_hit_tick_tramp(root, w, f0, f1, f2, f3, f4, f5, pos, dmg, i0, i1);
 }
