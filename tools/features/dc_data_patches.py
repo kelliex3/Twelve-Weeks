@@ -425,7 +425,7 @@ def patch_satchel_item_name(path):
     print("player-inventory: parts item icon -> streaming/t2r/icons/satchel-item.png")
 
 
-def patch_text_ciphers(path, add=(("TO1_BOW_ARC", "BOW AIM ARC"), ("TO1_CHANGE_NAME", "CHANGE NAME"), ("T2R_SATCHEL_NAME", "Supply Satchel"), ("TO1_MP_UI_OFF", "DISABLE MP UI"),
+def patch_text_ciphers(path, add=(("TO1_BOW_ARC", "BOW AIM ARC"), ("TO1_CHANGE_NAME", "CHANGE NAME"), ("TO1_BLOCKED_PLAYERS", "BLOCKED PLAYERS"), ("T2R_SATCHEL_NAME", "Supply Satchel"), ("TO1_MP_UI_OFF", "DISABLE MP UI"),
                                      ("TO1_MP_RADAR_OFF", "DISABLE RADAR"), ("TO1_MP_LIVES_OFF", "DISABLE LIVES COUNTER"),
                                      ("TO1_MP_SUPPLIES_OFF", "DISABLE SUPPLIES / PARTS"), ("TO1_MP_CHAT_OFF", "DISABLE CHAT"),
                                      # mockup rows (greyed out until dedicated servers): labels + their values (t2r-ext bds_item_sid)

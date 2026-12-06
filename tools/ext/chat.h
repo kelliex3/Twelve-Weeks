@@ -253,7 +253,15 @@ static int ch_pchat_parse(ch_pchat_t *d, const char *text, size_t len) {
                 if (d->nvb < 12) ch_clean(nm, strlen(nm), d->vbn[d->nvb++], sizeof d->vbn[0], 23);
             }
         }
-        else if (!strcmp(k, "cmuted")) {
+        else if (!strcmp(k, "pmv")) {                               // the players of our match WE voice-muted or blocked (PLAYER card): silenced like a voice ban
+            if (!fj_eat(&j, '[')) { j.bad = 1; break; }
+            while (fj_more(&j)) {
+                char nm[64]; fj_str(&j, nm, sizeof nm);
+                if (j.bad) break;
+                if (d->nvb < 12) ch_clean(nm, strlen(nm), d->vbn[d->nvb++], sizeof d->vbn[0], 23);
+            }
+        }
+        else if (!strcmp(k, "cmuted") || !strcmp(k, "pmc")) {          // pmc: the players of our match WE chat-muted or blocked: their lines are dropped too
             if (!fj_eat(&j, '[')) { j.bad = 1; break; }
             d->hcm = 1;
             while (fj_more(&j)) {

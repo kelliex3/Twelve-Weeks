@@ -395,6 +395,7 @@ pub fn maybe_game_start(token: &str) -> db::DbResult<bool> {
                 count_match(std::slice::from_ref(j), &mid)?;
             }
             clan_match_started(std::slice::from_ref(j), &mid);
+            recent_note(&mid);
             let after = clock::now() - done.map(|d| d.1).unwrap_or_else(clock::now);
             dlog!("jip: GAME-START 0x0a ->", tag(j), "(joined the running match", mid, format!("after {} s)", py::fixed(after, 0)));
             evt!("jip-start", mid, tag(j));
@@ -428,6 +429,7 @@ pub fn maybe_game_start(token: &str) -> db::DbResult<bool> {
             count_match(&active, &mid)?; // (a private match is not a played match on the leaderboard)
         }
         clan_match_started(&players, &mid);
+        recent_note(&mid);
         let ded = DED.is_dedicated(&players);
         if !ded {
             // a dedicated match has no player host to migrate (hostmig stays out of it)

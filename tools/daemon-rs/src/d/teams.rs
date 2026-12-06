@@ -1264,6 +1264,34 @@ impl SocialHost for SocialHostImpl {
         }
         None
     }
+    fn match_info(&self, token: &str) -> Option<Value> {
+        let (mid, pl, slot, n, ck, lv) = {
+            let g = soc_mm()?;
+            let mut hit = None;
+            for (mid, pl) in &g.matches {
+                let gone = g.departed.get(mid);
+                if !g.started.contains(mid) || g.ended.contains(mid) || gone.is_some_and(|d| d.contains(token)) {
+                    continue;
+                }
+                if let Some(slot) = pl.iter().position(|x| x == token) {
+                    let n = pl.iter().filter(|x| !gone.is_some_and(|d| d.contains(x.as_str()))).count();
+                    hit = Some((mid.clone(), pl.clone(), slot, n, g.clock.get(mid).copied(), g.lives.get(mid).copied()));
+                    break;
+                }
+            }
+            hit?
+        };
+        let now = clock::now();
+        let left = match ck {
+            Some(c) if c.1 > 0.0 && !c.2 => (c.0 - (now - c.3)).clamp(0.0, 65000.0) as i64,
+            _ => -1,
+        };
+        let int = INT.has_match(&mid);
+        let (st, pr) = if int { INT.stage_progress(&mid).unwrap_or(([0, 0], [0, 0])) } else { ([0, 0], [0, 0]) };
+        let lv = lv.map(|l| [l.0, l.1]).unwrap_or([-1, -1]);
+        Some(json!({"map": match_map_get(&key_of(&pl)).unwrap_or(-1), "int": int as i64, "left": left, "lives": lv, "st": st, "pr": pr, "need": INT.need,
+            "team": team_in(&mid, slot as i64, Some(token)).clamp(0, 1), "n": n, "max": *crate::ded_client::MAX_PLAYERS as i64}))
+    }
     fn mm_state(&self, token: &str) -> Option<&'static str> {
         let g = soc_mm()?;
         for (mid, pl) in &g.matches {
@@ -1323,6 +1351,21 @@ pub static SOCIAL: LazyLock<Social> = LazyLock::new(|| {
     s.match_peers = Some(Box::new(|t: &str| Some(chat_match_peers(t))));
     s
 });
+
+/// GAME-START / a join in progress (batch.rs): the players of the match go into each other's LAST PLAYERS (social_recent), on a thread of its own
+/// (the database write never holds up the start).
+pub fn recent_note(mid: &str) {
+    let (pl, gone) = {
+        let g = MM.lock.lock();
+        let Some(pl) = g.matches.get(mid).cloned() else { return };
+        (pl, g.departed.get(mid).cloned().unwrap_or_default())
+    };
+    let roster: Vec<(String, i64)> = pl.iter().enumerate().filter(|(_, t)| !gone.contains(*t)).map(|(i, t)| (t.clone(), team_in(mid, i as i64, Some(t)).clamp(0, 1))).collect();
+    let map = match_map_get(&key_of(&pl)).unwrap_or(-1);
+    let int = INT.has_match(mid);
+    let mid = mid.to_string();
+    std::thread::spawn(move || SOCIAL.note_match(&mid, map, int, &roster));
+}
 
 // py: daemon.py:7341 _chat_match_peers
 /// The tokens of the token's current match, departed ones left out (S_MUTE "vbanned", S_VSPAM).

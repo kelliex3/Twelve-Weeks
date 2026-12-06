@@ -130,7 +130,11 @@ static int fr_start(int sub, const char *arg) {       // 1 = a request went out
     return 1;
 }
 // ------------------------------------------------------------------ state
-enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD, A_POPEN, A_SETNEXT, A_SETPREV, A_PJOIN, A_PASK, A_PLET, A_PNO };
+enum { A_NONE, A_TYPE, A_INVITE, A_ACCEPT, A_JOIN, A_DECLINE_P, A_DECLINE_R, A_REMOVE, A_CANCEL, A_PROMOTE, A_KICK, A_READY, A_LEAVE, A_ADD, A_POPEN, A_SETNEXT, A_SETPREV, A_PJOIN, A_PASK, A_PLET, A_PNO,
+       A_PM, A_CARD, A_REPORT, A_MORE, A_UNBLOCK, A_JOINM };          // (v2, friends13v2.c: mute / block write, PLAYER card, report, SHOW ALL offline, unblock, join a friend's match)
+static void fr2_on_reply(const fr13_t *d);
+static int fr2_net_rd(uint64_t now);
+static const char *fr2_okmsg(void);
 static struct {
     int have, fails, ok_once, dead, ver;
     uint64_t next_poll, ok_at;
@@ -174,6 +178,9 @@ static const char *fr_err(const char *c) {
     if (!strcmp(c, "notmember")) return FRT("THAT PLAYER IS NOT IN YOUR PARTY", "TEN GRACZ NIE JEST W TWOJEJ GRUPIE");
     if (!strcmp(c, "noparty")) return FRT("YOU ARE NOT IN A PARTY", "NIE MASZ GRUPY");
     if (!strcmp(c, "match")) return FRT("NOT POSSIBLE DURING A MATCH", "NIEMOŻLIWE W TRAKCIE MECZU");
+    if (!strcmp(c, "cant")) return FRT("YOU CAN'T INVITE THIS PLAYER", "NIE MOŻESZ ZAPROSIĆ TEGO GRACZA");
+    if (!strcmp(c, "youblocked")) return FRT("YOU BLOCKED THIS PLAYER - UNBLOCK THEM FIRST", "ZABLOKOWAŁEŚ TEGO GRACZA - NAJPIERW GO ODBLOKUJ");
+    if (!strcmp(c, "bad")) return FRT("THAT DID NOT WORK - TRY AGAIN", "TO SIĘ NIE UDAŁO - SPRÓBUJ PONOWNIE");
     return FRT("SOMETHING WENT WRONG - TRY AGAIN", "COŚ POSZŁO NIE TAK - SPRÓBUJ PONOWNIE");
 }
 static void fr_msg(const char *text, int good) {
@@ -193,6 +200,7 @@ static const char *fr_ok_text(int code, int became_friends) {
     case A_KICK: return FRT("REMOVED FROM THE PARTY", "USUNIĘTO Z GRUPY");
     case A_REMOVE: return FRT("FRIEND REMOVED", "ZNAJOMY USUNIĘTY");
     case A_DECLINE_R: case A_DECLINE_P: case A_CANCEL: return FRT("DONE", "GOTOWE");
+    case A_PM: return fr2_okmsg();
     default: return "";
     }
 }
@@ -265,6 +273,7 @@ static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
             }
             fm_reply(&tmp, M13.inflight); M13.inflight = 0; M13.held_at_parse = fm_held();
             if (N13.have && tmp.unread_total > g_f13.unread_total) g_nt_ask_now = 1;    // a new message: its notice line (the toast) is fetched at once (notice.c)
+            fr2_on_reply(&tmp);
             g_f13 = tmp; N13.have = 1; N13.ver++; N13.ok_at = now; N13.fails = 0; N13.ok_once = 1;
             if (g_f13.nf != N13.last_nf || g_f13.nm != N13.last_nm || g_f13.ni != N13.last_ni || g_f13.npi != N13.last_npi) {
                 N13.last_nf = g_f13.nf; N13.last_nm = g_f13.nm; N13.last_ni = g_f13.ni; N13.last_npi = g_f13.npi;
@@ -293,6 +302,7 @@ static void fr_net_tick(uint64_t now, int panel_up, int menu_ok) {
         if (fr_start(13, M13.send_arg)) { M13.send_pending = 0; M13.inflight = 1; }
         return;
     }
+    if (fr2_net_rd(now)) return;                                             // LAST PLAYERS / a PLAYER card's info (S_RECENT / S_PINFO; their replies carry the state too)
     int th = panel_up && M13.with[0] && (F13.col == 2 || !g_f13.has_party);    // the MESSAGES block is up: S_CHAT (the state + the open thread) instead of S_STATE
     if (th && M13.fetch && now - M13.sel_ms >= 200) {
         if (fr_start(14, M13.with)) { M13.fetch = 0; N13.next_poll = now + 3000; }
@@ -638,6 +648,7 @@ static const char *fr_label(int a) {
 #define FR_NAME_CY 46.0f
 #define FR_NAME_PT 39.0f
 #define FR_SM_PT 24.0f
+#define FR_PT_NX 166.0f                              // v2: a row's name after its portrait (= friends13_widgets PT_NX)
 #define FR_SET_SEC_DY 40.0f                           // PARTY SETTINGS: its section line 40 under the slot after the last PARTY row (= friends13_widgets SET_SEC_DY)
 #define FR_S_Y0 54.0f                                 // its compact rows sRow0..3, group-local (= S_Y0, S_DY, S_H)
 #define FR_S_DY 80.0f
@@ -683,7 +694,7 @@ static void fr_place(int k, const char *g, float y) {
     uint64_t w = ui_w(g);
     if (w && (w != g_fr_lw[k] || y != g_fr_lyw[k])) { w_pivot(w, FR_LX, y); g_fr_lw[k] = w; g_fr_lyw[k] = y; }
 }
-typedef struct { const char *name, *st, *ac, *cg, *ca, *cw; int me, edge, wide, flat; } fr_rd_t;       // wide: no action text on the row, the status line may run long; flat: no tile (a read-only line)
+typedef struct { const char *name, *st, *ac, *cg, *ca, *cw, *pt, *fl, *tt; int me, edge, wide, flat; } fr_rd_t;    // v2: pt = the portrait (no rank badge, the name at FR_PT_NX), fl = the clan logo (right rows), tt = the rank title after name; wide: no action text, the status line may run long; flat: no tile (a read-only line)
 static void fr_status_word(const char *st, char *out, size_t n) {
     int p = fr13_presence(st);
     const char *w = p == 4 ? FRT("IN A MATCH", "W MECZU") : p == 3 ? FRT("SEARCHING FOR A MATCH", "SZUKA MECZU") : p == 2 ? FRT("IN THE MENU", "W MENU") : p == 1 ? FRT("IN THE LAUNCHER", "W LAUNCHERZE") : FRT("OFFLINE", "OFFLINE");
@@ -701,32 +712,41 @@ static void fr_chip(const char *g, int col, int i, const char *kind, const char 
     snprintf(p, sizeof p, "%sTx", b); ui_visible(p, on);
     if (on) *right -= nr_chip(b, t, 0.0f, *right, FR_SM_PT) + 10.0f;
 }
-static void fr_set_row(int col, int i, const fr_rd_t *d, int foc, int hov) {          // d NULL = the row is hidden
+static void fr2_img(const char *path, const char *img);
+static uint64_t g_fr_rw2[FR_RROWS]; static float g_fr_ryw[FR_RROWS];       // the same for the right rows (v2: the FRIENDS tab's list has rows of different heights, so every right row is placed)
+static void fr_set_row_at(int col, int i, const fr_rd_t *d, int foc, int hov, float y) {          // d NULL = the row is hidden
     char p[160], g[96];
     snprintf(g, sizeof g, "anim-group.%s.%cRow%d", col ? "rt" : "lf", col ? 'r' : 'l', i);
     int vis = d != NULL;
     ui_visible(g, vis);
     F13.rw[col][i] = vis ? ui_w(g) : 0;
     if (!vis) return;
-    if (!col) { fr_place(i, g, fr_ly(i)); }
+    if (!col) { fr_place(i, g, y); }
+    else { uint64_t w = F13.rw[col][i]; if (w && (w != g_fr_rw2[i] || y != g_fr_ryw[i])) { w_pivot(w, FR_RX, y); g_fr_rw2[i] = w; g_fr_ryw[i] = y; } }
+    snprintf(p, sizeof p, "%s.%cPt%d", g, col ? 'r' : 'l', i); ui_visible(p, d->pt != NULL); if (d->pt) fr2_img(p, d->pt);
+    if (col) { snprintf(p, sizeof p, "%s.rFl%d", g, i); ui_visible(p, d->fl != NULL); if (d->fl) fr2_img(p, d->fl); }
     snprintf(p, sizeof p, "%s.%cBg%d", g, col ? 'r' : 'l', i); ui_visible(p, !d->flat);
     snprintf(p, sizeof p, "%s.%cEd%d", g, col ? 'r' : 'l', i); ui_visible(p, d->edge);
     // rank badge (rankbadge.c; widgets rank_badge_widgets.py, a 39 pt name): a PLAYER row shows the badge and its name moves right by the badge's width; an action row ("ADD A FRIEND" ...) keeps the plain layout
-    int rk = -1, wk = 0, has = d->name && rkb_lookup(d->name, &rk, &wk);
-    if (!has && g_fr_player && d->name && d->name[0] && g_rkb_ver > 0) { has = 1; rk = 0; wk = 0; }      // a party member / inviter the table does not list yet: the lowest rank
+    int rk = -1, wk = 0, has = !d->pt && d->name && rkb_lookup(d->name, &rk, &wk);
+    if (!has && !d->pt && g_fr_player && d->name && d->name[0] && g_rkb_ver > 0) { has = 1; rk = 0; wk = 0; }      // a party member / inviter the table does not list yet: the lowest rank
     { char ri[160], rn[160]; snprintf(ri, sizeof ri, "%s.%cRk%d", g, col ? 'r' : 'l', i); snprintf(rn, sizeof rn, "%s.%cRn%d", g, col ? 'r' : 'l', i); rank_ui(ri, rn, has ? rk : -1, wk); }
     // every line is measured against its box (the widgets pivot at the edge they align to): a long name / status / action shrinks toward that edge, a name that still does not fit gets "..."
-    float res = has ? RKB_RES46 : 0.0f, nx = 36.0f + res, nbox = 1100.0f - res - (d->me ? 160.0f : 0.0f);
+    float res = d->pt ? FR_PT_NX - 36.0f : has ? RKB_RES46 : 0.0f, nx = 36.0f + res, nbox = 1100.0f - res - (d->me || d->tt ? 260.0f : 0.0f);
     fr_rp(p, sizeof p, col, i, "Nm"); w_pivot(ui_w(p), nx, FR_NAME_CY); gu_fit(p, d->name, nbox, FR_NAME_PT);
     fr_rp(p, sizeof p, col, i, "Yu");
-    if (d->me) {                                      // YOU in the accent after the name (the player stats' own row)
+    if (d->me || (d->tt && d->tt[0])) {               // YOU in the accent after the name (the player stats' own row), else the rank title in grey
         float w = nr_tw(d->name, FR_NAME_PT), wf = 24.0f * (float)strlen(d->name);
         if (w < wf) w = wf;
         if (w > nbox) w = nbox;
-        ui_text(p, FRT("<font color=\"#D9D86A\">YOU</font>", "<font color=\"#D9D86A\">TY</font>"));
+        char t[120];
+        if (d->me) snprintf(t, sizeof t, "%s", FRT("<font color=\"#D9D86A\">YOU</font>", "<font color=\"#D9D86A\">TY</font>"));
+        else snprintf(t, sizeof t, "<font color=\"#8C8C8C\">%s</font>", d->tt);
+        ui_text(p, t);
         w_pivot(ui_w(p), nx + w + 36.0f, FR_NAME_CY);
     } else ui_text(p, "");
-    fr_rp(p, sizeof p, col, i, "St"); gu_fit(p, d->st, d->wide ? 1560.0f : 1000.0f, FR_SM_PT);
+    fr_rp(p, sizeof p, col, i, "St"); { uint64_t sw = ui_w(p); float sx, sy; float tx = d->pt ? nx : 36.0f; if (sw && w_pivot_get(sw, &sx, &sy) && sx != tx) w_pivot(sw, tx, sy); }
+    gu_fit(p, d->st, (d->wide ? 1560.0f : 1000.0f) - (d->pt ? res : 0.0f), FR_SM_PT);
     fr_rp(p, sizeof p, col, i, "Ac"); gu_fit(p, foc || hov ? d->ac : "", 560.0f, FR_SM_PT);
     float right = FR_COLW - 24.0f;
     fr_chip(g, col, i, "Cw", d->cw, &right);
@@ -734,16 +754,11 @@ static void fr_set_row(int col, int i, const fr_rd_t *d, int foc, int hov) {    
     fr_chip(g, col, i, "Cg", d->cg, &right);
     fr_rp(p, sizeof p, col, i, "Fill"); gu_fade(p, foc || hov);
 }
-static void fr_window(int n) {                        // the right list's window and focus
-    int rows = FR_RROWS;
-    if (n <= 0) { F13.foc[1] = 0; F13.off[1] = 0; return; }
-    if (F13.foc[1] >= n) F13.foc[1] = n - 1;
-    if (F13.foc[1] < 0) F13.foc[1] = 0;
-    if (F13.foc[1] < F13.off[1]) F13.off[1] = F13.foc[1];
-    if (F13.foc[1] >= F13.off[1] + rows) F13.off[1] = F13.foc[1] - rows + 1;
-    if (F13.off[1] > n - rows) F13.off[1] = n - rows;
-    if (F13.off[1] < 0) F13.off[1] = 0;
-}
+static void fr_set_row(int col, int i, const fr_rd_t *d, int foc, int hov) { fr_set_row_at(col, i, d, foc, hov, col ? FR_RY0 + FR_RDY * (float)i : fr_ly(i)); }
+static void fr_sfx(void);
+static void fr_do(int code, int col, int idx, const fr_row_t *rows, int nr);
+static int fm_avail(void);
+#include "friends13v2.c"
 enum { FR_PR_SEL, FR_PR_ACT, FR_PR_SW, FR_PR_BACK };     // the boxed prompts of the page, left to right (nr_prompts items)
 static int g_fr_pr[4], g_fr_npr;
 static void fr_fill(void) {
@@ -754,7 +769,9 @@ static void fr_fill(void) {
     if (!show) ld = !g_fr_busy && N13.fails >= 2 ? FRT("THE SERVER DID NOT ANSWER", "SERWER NIE ODPOWIADA") : FRT("LOADING YOUR FRIENDS", "WCZYTYWANIE ZNAJOMYCH");
     ui_text("anim-group.ldTx", ld);
     ui_visible("anim-group.ldTx", !show);
-    ui_visible("anim-group.lf", show && !(g_f13.has_party && F13.col == 2 && fm_avail()));     // (with a party, MESSAGES takes the PARTY rows' place while it is the picked list)
+    int cv = show && fr2_card_vis();                                                            // v2: the PLAYER card takes the PARTY column's place while it shows
+    ui_visible("anim-group.lf", show && !cv && !(g_f13.has_party && F13.col == 2 && fm_avail()));     // (with a party, MESSAGES takes the PARTY rows' place while it is the picked list)
+    ui_visible("anim-group.pc", cv);
     ui_visible("anim-group.rt", show);
     nr_prompt_t it[4];
     int np = 0;
@@ -770,9 +787,9 @@ static void fr_fill(void) {
     snprintf(a, sizeof a, FRT("YOUR FRIEND ID  %s", "TWOJE ID  %s"), g_f13.me_id);
     gu_fit("anim-group.hd.hdId", a, 1400.0f, 30.0f);
     // ---- left: PARTY
-    int ln = fr_left_n();
-    if (F13.foc[0] >= ln) F13.foc[0] = ln ? ln - 1 : 0;
-    if (!ln && F13.col == 0) F13.col = 1;
+    int ln = fr_left_n(), cacts[FR2_PC_NR], cn = cv ? fr2_card_acts(cacts) : 0, lcount = cv ? cn : ln;
+    if (F13.foc[0] >= lcount) F13.foc[0] = lcount ? lcount - 1 : 0;
+    if (!lcount && F13.col == 0) F13.col = 1;
     snprintf(a, sizeof a, "%d / %d%s", g_f13.nm, g_f13.pmax ? g_f13.pmax : 4, g_f13.searching ? FRT("  |  SEARCHING", "  |  SZUKA MECZU") : "");
     { int un = fr13_unread_total(); if (g_f13.has_party && un > 0) { size_t l = strlen(a); snprintf(a + l, sizeof a - l, FRT("  |  %d NEW MESSAGES - TAB", "  |  NOWE WIADOMOŚCI: %d - TAB"), un); } }
     nr_section("anim-group.lf.lSec", FR_LX, FR_LX + FR_COLW, FR_SEC_Y, FRT("PARTY", "GRUPA"), g_f13.has_party ? a : "", 36.0f);
@@ -790,7 +807,9 @@ static void fr_fill(void) {
             const fr_m_t *m = &g_f13.m[i];
             fr_status_word(m->status, b, sizeof b);
             if (m->me && m->leader) { size_t l = strlen(b); snprintf(b + l, sizeof b - l, "%s", FRT("  |  YOU START THE SEARCH FROM FIND MATCH", "  |  SZUKANIE ZACZYNASZ W ZNAJDŹ MECZ")); }
-            d.name = m->name; d.st = b; d.ac = fr_label(pri); d.me = m->me;
+            char ptb[200];
+            fr2_portrait(ptb, sizeof ptb, m->name, fr2_my_side());                    // (party members: your own side's looks)
+            d.name = m->name; d.st = b; d.ac = fr_label(pri); d.me = m->me; d.pt = ptb; d.tt = m->me ? NULL : fr2_rank_title(m->name);
             d.edge = m->ready || m->leader || m->me;                                  // no edge = not ready
             d.cg = m->leader ? FRT("LEADER", "LIDER") : m->ready ? "" : FRT("NOT READY", "NIEGOTOWY");
             d.ca = m->ready && !m->leader ? FRT("READY", "GOTOWY") : "";
@@ -831,56 +850,23 @@ static void fr_fill(void) {
             if (!lead) ui_text("anim-group.lf.lSet.lSetSum", sum);
         }
     }
-    // ---- right: FRIENDS
-    fr_window(nr);
-    int on = 0;
-    for (int i = 0; i < g_f13.nf; i++) if (fr13_presence(g_f13.f[i].status) > 0) on++;
-    snprintf(a, sizeof a, FRT("%d ONLINE  |  %d FRIENDS", "%d ONLINE  |  %d ZNAJOMYCH"), on, g_f13.nf);
-    nr_section("anim-group.rt.rSec", FR_RX, FR_RX + FR_COLW, FR_SEC_Y, FRT("FRIENDS", "ZNAJOMI"), a, 36.0f);
-    for (int i = 0; i < FR_RROWS; i++) {
-        int idx = F13.off[1] + i;
-        int foc = F13.col == 1 && F13.foc[1] == idx, hov = F13.hv_col == 1 && F13.hv_row == i;
-        if (idx >= nr) { fr_set_row(1, i, NULL, 0, 0); continue; }
-        int pri, sec; fr_row_actions(1, idx, rows, nr, &pri, &sec);
-        const fr_row_t *r = &rows[idx];
-        fr_rd_t d;
-        memset(&d, 0, sizeof d);
-        d.ac = fr_label(pri);
-        if (r->kind == FR_K_ADD) {
-            if (F13.typing) { fr_set_row(1, i, NULL, 0, 0); continue; }                // the text field (fr_inp_tick) sits over this slot
-            d.name = FRT("ADD A FRIEND", "DODAJ ZNAJOMEGO"); d.st = FRT("BY PLAYER NAME OR STEAM ID", "PO NAZWIE GRACZA LUB ID STEAM"); d.ac = FRT("TYPE A NAME", "WPISZ NAZWĘ");
-            g_fr_player = 0; fr_set_row(1, i, &d, foc, hov); g_fr_player = 1;
-            continue;
-        } else if (r->kind == FR_K_PINV) {
-            d.name = g_f13.pinv[r->idx].name; d.st = FRT("INVITED YOU TO A PARTY", "ZAPRASZA CIĘ DO GRUPY"); d.cw = FRT("INVITE", "ZAPROSZENIE");
-        } else if (r->kind == FR_K_PASK) {
-            d.name = g_f13.pask[r->idx].name; d.st = FRT("ASKS TO JOIN YOUR PARTY", "PROSI O DOŁĄCZENIE DO GRUPY"); d.cw = FRT("REQUEST", "PROŚBA");
-        } else if (r->kind == FR_K_REQ) {
-            d.name = g_f13.in[r->idx].name; d.st = FRT("WANTS TO BE YOUR FRIEND", "CHCE ZOSTAĆ TWOIM ZNAJOMYM"); d.cw = FRT("REQUEST", "PROŚBA");
-        } else if (r->kind == FR_K_FRIEND) {
-            const fr_f_t *x = &g_f13.f[r->idx];
-            fr_status_word(x->status, b, sizeof b);
-            d.name = x->name; d.st = b; d.cg = x->party ? FRT("IN YOUR PARTY", "W TWOJEJ GRUPIE") : x->pasked ? FRT("ASKED TO JOIN", "PROŚBA WYSŁANA") : "";
-        } else {
-            d.name = g_f13.out[r->idx].name; d.st = FRT("REQUEST SENT - WAITING FOR AN ANSWER", "ZAPROSZENIE WYSŁANE - CZEKA NA ODPOWIEDŹ");
-        }
-        fr_set_row(1, i, &d, foc, hov);
-    }
-    int more = nr - (F13.off[1] + FR_RROWS);
-    snprintf(a, sizeof a, more > 0 ? FRT("+ %d MORE", "+ JESZCZE %d") : "", more);
-    ui_text("anim-group.rt.rMore", more > 0 ? a : "");
-    nr_scroll_v("anim-group.rt.rSc", 3694.0f, FR_RY0, FR_RY0 + FR_RDY * (float)FR_RROWS, FR_RDY * (float)FR_RROWS, F13.off[1], FR_RROWS, nr);
+    // ---- the PLAYER card (v2)
+    if (cv) fr2_card_fill(F13.col == 0 ? F13.foc[0] : -1, F13.hv_col == 0 ? F13.hv_row : -1);
+    // ---- right: FRIENDS / INVITES / LAST PLAYERS (v2, friends13v2.c)
+    float ffx = 0.0f, ffy = 0.0f, ffw = 0.0f, ffh = 0.0f;
+    fr2_fill_right(&ffx, &ffy, &ffw, &ffh);
     // ---- MESSAGES
     fm_fill();
     // ---- the focus outline
     {
-        int fc = F13.col, fi = F13.foc[fc], fon = !F13.typing && (fc == 2 ? g_fm_n > 0 : fc ? nr > 0 : ln > 0);
+        int fc = F13.col, fi = F13.foc[fc], fon = !F13.typing && (fc == 2 ? g_fm_n > 0 : fc ? ffh > 0.0f : lcount > 0);
         float fx = fc == 2 ? FM_X : fc ? FR_RX : FR_LX, fy = 0.0f, fw = fc == 2 ? FM_TW : FR_COLW, fh = fc == 2 ? FM_TH : FR_ROWH, my = 0.0f;
         if (fc == 2) {
             if (!fm_shown(&my)) fon = 0;
             else if (M13.ed.on) { fx = FM_X + FM_PX; fy = my + FM_FY; fw = FM_PW; fh = FM_FH; fon = 1; }
             else { int s = fi - F13.off[2]; if (s < 0 || s >= FM_NV) fon = 0; else fy = my + FM_TY + FM_TDY * (float)s; }
-        } else if (fc) { int s = fi - F13.off[1]; if (s < 0 || s >= FR_RROWS) fon = 0; else fy = FR_RY0 + FR_RDY * (float)s; }
+        } else if (fc) { fx = ffx; fy = ffy; fw = ffw; fh = ffh; }
+        else if (cv) { if (fi < 0 || fi >= cn) fon = 0; else { fy = fr2_card_ry(cacts, cn, fi); fh = FR2_PC_RH; } }
         else {
             int k = fr_set_k(fi);
             if (k >= 0) { fy = fr_set_y() + FR_S_Y0 + FR_S_DY * (float)k; fh = FR_S_H; }
@@ -896,8 +882,8 @@ static void fr_fill(void) {
                                           : F13.col == 2 && !F13.typing ? (g_pad_mode ? FRT("STICK / D-PAD  PICK A CHAT     LEFT / RIGHT  QUICK REPLY     THE PROMPTS BELOW DO IT     BUMPERS  SWITCH LIST     BACK  CLOSE", "GAŁKA / KRZYŻAK WYBIERZ ROZMOWĘ     LEWO / PRAWO SZYBKA ODPOWIEDŹ     PRZYCISKI NA DOLE WYKONUJĄ     ZDERZAKI ZMIEŃ LISTĘ     WSTECZ ZAMKNIJ")
                                                                         : FRT("CLICK OR W / S PICK A CHAT     ENTER TYPE     1 - 4 QUICK REPLY     TAB SWITCH LIST     P OR ESC CLOSE", "KLIKNIJ LUB W / S WYBIERZ ROZMOWĘ     ENTER PISZ     1 - 4 SZYBKA ODPOWIEDŹ     TAB ZMIEŃ LISTĘ     P LUB ESC ZAMKNIJ"))
                                           : F13.typing ? FRT("ENTER SEND     ESC CANCEL     CTRL+V PASTE     LEFT / RIGHT / HOME / END MOVE     BACKSPACE / DELETE ERASE", "ENTER WYŚLIJ     ESC ANULUJ     CTRL+V WKLEJ     STRZAŁKI / HOME / END PRZESUWAJĄ     BACKSPACE / DELETE KASUJE")
-                                          : g_pad_mode ? FRT("STICK / D-PAD  SELECT     THE PROMPTS BELOW DO IT     BUMPERS  SWITCH LIST     BACK  CLOSE", "GAŁKA / KRZYŻAK ZAZNACZ     PRZYCISKI NA DOLE WYKONUJĄ     ZDERZAKI ZMIEŃ LISTĘ     WSTECZ ZAMKNIJ")
-                                          : FRT("CLICK OR W / S SELECT     ENTER OR THE PROMPT BELOW DOES IT     X SECOND ACTION     M MESSAGE     R READY     L LEAVE PARTY     TAB SWITCH LIST     P OR ESC CLOSE", "KLIKNIJ LUB W / S ZAZNACZ     ENTER LUB PRZYCISK NA DOLE WYKONUJE     X DRUGA AKCJA     M WIADOMOŚĆ     R GOTOWY     L OPUŚĆ GRUPĘ     TAB ZMIEŃ LISTĘ     P LUB ESC ZAMKNIJ"), 3500.0f, 24.0f);
+                                          : g_pad_mode ? FRT("STICK / D-PAD  SELECT     LEFT / RIGHT  SWITCH LIST     THE PROMPTS BELOW DO IT     BUMPERS  SWITCH TAB     BACK  CLOSE", "GAŁKA / KRZYŻAK ZAZNACZ     LEWO / PRAWO ZMIEŃ LISTĘ     PRZYCISKI NA DOLE WYKONUJĄ     ZDERZAKI ZMIEŃ ZAKŁADKĘ     WSTECZ ZAMKNIJ")
+                                          : FRT("CLICK OR W / S SELECT     ENTER OR THE PROMPT BELOW DOES IT     X SECOND ACTION     Q / E SWITCH TAB     TAB SWITCH LIST     F ADD FRIEND     M MESSAGE     R READY     L LEAVE PARTY     P OR ESC CLOSE", "KLIKNIJ LUB W / S ZAZNACZ     ENTER LUB PRZYCISK NA DOLE WYKONUJE     X DRUGA AKCJA     Q / E ZMIEŃ ZAKŁADKĘ     TAB ZMIEŃ LISTĘ     F DODAJ ZNAJOMEGO     M WIADOMOŚĆ     R GOTOWY     L OPUŚĆ GRUPĘ     P LUB ESC ZAMKNIJ"), 3500.0f, 24.0f);
     int pri = A_NONE, sec = A_NONE;
     int col = F13.col, idx = F13.foc[col];
     if (col == 2) {                                                         // MESSAGES: TYPE / SEND and the quick reply (the pad's SELECT sends it: a pad has no keyboard)
@@ -912,11 +898,14 @@ static void fr_fill(void) {
         nr_prompts(it, np);
         return;
     }
-    fr_row_actions(col, idx, rows, nr, &pri, &sec);
-    if (F13.typing) { pri = A_NONE; sec = A_NONE; }
-    it[np] = (nr_prompt_t){"menu:select", NULL, F13.typing ? FRT("SEND", "WYŚLIJ") : pri != A_NONE ? fr_label(pri) : FRT("SELECT", "WYBIERZ"), F13.typing || pri != A_NONE}; g_fr_pr[np++] = FR_PR_SEL;
-    it[np] = (nr_prompt_t){"menu:action", NULL, sec != A_NONE ? fr_label(sec) : FRT("ACTION", "AKCJA"), sec != A_NONE}; g_fr_pr[np++] = FR_PR_ACT;
-    it[np] = (nr_prompt_t){"menu:prev+menu:next", NULL, FRT("SWITCH LIST", "ZMIEŃ LISTĘ"), (ln != 0 || fm_avail()) && !F13.typing}; g_fr_pr[np++] = FR_PR_SW;
+    const char *pl = NULL, *sl = NULL;
+    if (col == 1) { fr2_entry_acts(idx, &pri, &sec); pl = pri != A_NONE ? fr2_label(pri) : NULL; sl = sec != A_NONE ? fr2_label(sec) : NULL; }
+    else if (cv) { pl = cn > 0 ? FRT("SELECT", "WYBIERZ") : NULL; sl = !G2.crep && G2.cid[0] ? fr2_label(A_REPORT) : NULL; }
+    else { fr_row_actions(col, idx, rows, nr, &pri, &sec); pl = pri != A_NONE ? fr_label(pri) : NULL; sl = sec != A_NONE ? fr_label(sec) : NULL; }
+    if (F13.typing) { pl = NULL; sl = NULL; }
+    it[np] = (nr_prompt_t){"menu:select", NULL, F13.typing ? FRT("SEND", "WYŚLIJ") : pl ? pl : FRT("SELECT", "WYBIERZ"), F13.typing || pl}; g_fr_pr[np++] = FR_PR_SEL;
+    it[np] = (nr_prompt_t){"menu:action", NULL, sl ? sl : FRT("ACTION", "AKCJA"), sl != NULL}; g_fr_pr[np++] = FR_PR_ACT;
+    it[np] = (nr_prompt_t){"menu:prev+menu:next", NULL, FRT("SWITCH TAB", "ZMIEŃ ZAKŁADKĘ"), !G2.blk && !F13.typing}; g_fr_pr[np++] = FR_PR_SW;
     it[np] = (nr_prompt_t){"menu:back", NULL, FRT("BACK", "WSTECZ"), 1}; g_fr_pr[np++] = FR_PR_BACK;
     g_fr_npr = np;
     nr_prompts(it, np);
@@ -936,13 +925,13 @@ static void fr_scan(void) {
         if (M13.with[0] && lx >= FM_PX && lx <= FM_PX + FM_PW && ly >= FM_FY && ly <= FM_FY + FM_FH) M13.hv_fld = 1;
         if (g_f13.has_party) ln = 0;                             // (the PARTY rows are hidden under it)
     }
+    if (fr2_card_vis()) ln = 0;                                  // (v2: the PLAYER card covers the PARTY rows; fr2_scan has its rows)
     if (cx >= FR_LX && cx <= FR_LX + FR_COLW) for (int i = 0; i < ln; i++) {
         int k = fr_set_k(i);
         float y = k >= 0 ? fr_set_y() + FR_S_Y0 + FR_S_DY * (float)k : fr_ly(i), h = k >= 0 ? FR_S_H : FR_ROWH;
         if (cy >= y && cy <= y + h) F13.hv_col = 0, F13.hv_row = i;
     }
-    if (cx >= FR_RX && cx <= FR_RX + FR_COLW) for (int i = 0; i < FR_RROWS; i++) if (cy >= FR_RY0 + FR_RDY * (float)i && cy <= FR_RY0 + FR_RDY * (float)i + FR_ROWH) F13.hv_col = 1, F13.hv_row = i;
-    if (F13.hv_col == 1) { fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF]; if (F13.off[1] + F13.hv_row >= fr_right_rows(rows)) F13.hv_col = F13.hv_row = -1; }
+    { int c2 = -1, r2 = -1; if (fr2_scan(cx, cy, &c2, &r2) && c2 >= 0) F13.hv_col = c2, F13.hv_row = r2; }      // v2: the tabs, the right column's entries (focus index), the card's rows
     int ph = nr_prompt_hover();                                  // the boxed prompts are the action buttons (select only moves, like gear up)
     if (ph >= 0 && ph < g_fr_npr) {
         int r = g_fr_pr[ph];
@@ -952,7 +941,7 @@ static void fr_scan(void) {
 static int fr13_click_hit(void) {
     if (!F13.up) return 0;
     fr_scan();
-    return F13.hv_row >= 0 || F13.hv_back || F13.hv_sel || F13.hv_act || F13.hv_sw || M13.hv_q >= 0 || M13.hv_fld;
+    return F13.hv_row >= 0 || F13.hv_back || F13.hv_sel || F13.hv_act || F13.hv_sw || M13.hv_q >= 0 || M13.hv_fld || G2.hv_tab >= 0;
 }
 // ------------------------------------------------------------------ text entry
 // The ADD FRIEND field: a real one-line editor. Typed: letters, digits, space - _ . : [ ] (Ctrl+V pastes the same set); Left / Right / Home / End move the caret, Backspace / Delete (and Ctrl+Backspace for a
@@ -978,6 +967,7 @@ static void fr_buf_add(char ch) { if (ch == ' ' && !F13.caret) return; fr_ins(&c
 static void fr_typing_start(void) {
     F13.typing = 1; F13.blen = 0; F13.caret = 0; F13.buf[0] = 0;
     F13.col = 1; F13.foc[1] = 0; F13.off[1] = 0;
+    G2.tab = FR2_T_INVITES; G2.card = 0;                // (v2: the ADD A FRIEND row is the INVITES tab's first)
     F13.typ_ms = F13.edit_ms = GetTickCount64(); F13.ul_q = F13.gl_q = -1;
     for (int vk = 8; vk < 0xC0; vk++) F13.hk[vk] = (GetAsyncKeyState(vk) & 0x8000) != 0;      // whatever is held now is no new press
     F13.hk[VK_RETURN] = 1;
@@ -1097,7 +1087,7 @@ static void fr_sfx(void) { uint64_t now = GetTickCount64(); if (now - F13.sfx_ms
 // ------------------------------------------------------------------ MESSAGES: list, thread, sending, input
 static int fm_avail(void) { return N13.have && ui_w("anim-group.msg") != 0; }
 static int fm_shown(float *my) {                       // the block is on screen (and where its section line is)
-    if (!fm_avail()) return 0;
+    if (!fm_avail() || fr2_card_vis()) return 0;          // (v2: the PLAYER card has the left column)
     if (!g_f13.has_party) { *my = FM_Y_LOW; return 1; }
     if (F13.col == 2) { *my = FM_Y_TOP; return 1; }
     return 0;
@@ -1396,7 +1386,8 @@ static void fm_input(int sel, int up, int down, int left, int right, int wn, int
     else if (sel) ui_sfx("sfx-menu-error");
 }
 static int fr_col_step(int col, int dir, int ln) {          // the next list for Tab / the bumpers: PARTY (with a party) - FRIENDS - MESSAGES (with the widgets)
-    for (int k = 0; k < 3; k++) { col = (col + 3 + dir) % 3; if (col == 1 || (col == 0 && ln) || (col == 2 && fm_avail())) return col; }
+    int lp = !G2.blk && G2.tab == FR2_T_LAST;
+    for (int k = 0; k < 3; k++) { col = (col + 3 + dir) % 3; if (col == 1 || (col == 0 && (ln || lp)) || (col == 2 && fm_avail() && !lp)) return col; }
     return 1;
 }
 static void fr_enter(void) {
@@ -1404,6 +1395,14 @@ static void fr_enter(void) {
     uint64_t now = GetTickCount64();
     if (M13.ed.on) ced_stop(&M13.ed);
     g_fr_from_pause = 0;
+    if (!restore) {                                        // v2: the tabs / card start fresh (BLOCKED PLAYERS when OPTIONS > MULTIPLAYER pushed the page)
+        static uint64_t P_OPT_MP;
+        if (!P_OPT_MP) P_OPT_MP = page_id("options-menu-multiplayer");
+        memset(&G2, 0, sizeof G2);
+        G2.rsel = -1; G2.cteam = -1; G2.clp = -1;
+        G2.blk = g_fr2_prev_top && g_fr2_prev_top == P_OPT_MP;
+    }
+    G2.hv_tab = -1; g_fr2_icn = 0;
     memset(&F13, 0, sizeof F13);
     F13.up = 1; F13.enter_ms = now; F13.dirty = 1; F13.col = g_f13.has_party ? 0 : 1; F13.hv_col = F13.hv_row = -1;
     F13.h_sel = F13.h_u = F13.h_d = F13.h_l = F13.h_r = F13.h_back = F13.h_esc = F13.h_pv = F13.h_nx = F13.h_act = F13.h_click = 1;
@@ -1425,7 +1424,7 @@ static void fr_enter(void) {
         xlog("friendsui: page up again (text kept, %d characters, caret %d)", F13.blen, F13.caret);
         return;
     }
-    xlog("friendsui: page up");
+    xlog("friendsui: page up%s", G2.blk ? " (BLOCKED PLAYERS)" : "");
 }
 static void fr_close(const char *how) {
     fm_type_stop();
@@ -1530,7 +1529,7 @@ static void fr_page_tick(uint64_t now, uint64_t top) {
         if (esc || pad_back) { fr_typing_stop(); esc = 0; }
         else if (foc_win && ne_key_edge(VK_RETURN, &F13.hk[VK_RETURN])) fr_send_typed();
         else if (click && F13.hv_sel) fr_send_typed();                                  // the SEND prompt
-        else if (click && !F13.hv_back && !(F13.hv_col == 1 && F13.hv_row == 0 && F13.off[1] == 0)) fr_typing_stop();     // a click anywhere else leaves the field
+        else if (click && !F13.hv_back && !(F13.hv_col == 1 && F13.hv_row == 0 && G2.tab == FR2_T_INVITES)) fr_typing_stop();     // a click anywhere else leaves the field
         back = 0;
         if (!F13.hv_back) click = 0;
         sel = up = down = left = right = bp = bn = pad_act = wn = 0;
@@ -1555,23 +1554,43 @@ static void fr_page_tick(uint64_t now, uint64_t top) {
     if (kp) { fr_close("P"); return; }
     fr_row_t rows[1 + FR_NPI + 2 * FR_RROWS + FR_NF];
     int nr = fr_right_rows(rows), ln = fr_left_n();
-    int kx = 0, kr = 0, kl = 0, ktab = 0, km = 0;
+    int kx = 0, kr = 0, kl = 0, ktab = 0, km = 0, kq = 0, ke = 0, kf = 0;
     if (foc_win && !F13.typing && !M13.ed.on) {
         km = ne_key_edge('M', &F13.hk['M']);
         kx = ne_key_edge('X', &F13.hk['X']) | ne_key_edge(VK_DELETE, &F13.hk[VK_DELETE]);
         kr = ne_key_edge('R', &F13.hk['R']);
         kl = ne_key_edge('L', &F13.hk['L']);
-        ktab = ne_key_edge(VK_TAB, &F13.hk[VK_TAB]) | ne_key_edge('Q', &F13.hk['Q']) | ne_key_edge('E', &F13.hk['E']);
+        ktab = ne_key_edge(VK_TAB, &F13.hk[VK_TAB]);
+        kq = ne_key_edge('Q', &F13.hk['Q']);
+        ke = ne_key_edge('E', &F13.hk['E']);
+        kf = ne_key_edge('F', &F13.hk['F']);
     }
-    if (!N13.have) { sel = up = down = 0; kx = kr = kl = km = 0; }
+    if (!N13.have) { sel = up = down = 0; kx = kr = kl = km = kq = ke = kf = 0; }
     // a click on a row ONLY moves the selection;
     // an action happens by ENTER / the pad's SELECT / X / the pad's ACTION or a click on the prompt in the footer (the prompt names the action). The menu-select the
     // engine raises with a mouse click is dropped (a few frames after any click).
     if (click) F13.click_f = g_frame ? g_frame : 1;
     if (sel && F13.click_f && g_frame - F13.click_f <= 8) { sel = 0; xlog("friendsui: menu-select ignored: it came with a click (select only moves)"); }
-    int sw = ktab || bp || bn || ((left || right) && F13.col != 2) || (click && F13.hv_sw);      // (on MESSAGES left / right pick the quick reply)
+    // v2: the right column's tabs. Q / E, the bumpers (except on MESSAGES, where they still switch the list), a click on a tab or on the SWITCH TAB prompt.
+    if (N13.have && !G2.blk) {
+        int td = kq ? -1 : ke ? 1 : (F13.col != 2 && (bp || bn)) ? (bp ? -1 : 1) : (click && F13.hv_sw && F13.col != 2) ? 1 : 0;
+        if (click && G2.hv_tab >= 0) { fr2_tab_set(G2.hv_tab); td = 0; click = 0; }
+        if (td) fr2_tab_set((G2.tab + 3 + td) % 3);
+        if (td) { bp = bn = 0; sel = up = down = wn = left = right = 0; if (F13.hv_sw) click = 0; }
+        if (kf) { fr2_tab_set(FR2_T_INVITES); fr_typing_start(); ui_sfx("sfx-select"); kf = 0; }
+    }
+    int lp_grid = !G2.blk && G2.tab == FR2_T_LAST && F13.col == 1;
+    int cv = N13.have && fr2_card_vis();
+    if (lp_grid && (left || right) && N13.have) {                          // LAST PLAYERS: left / right walk the tiles; left from your team's side goes to the card
+        int f = fr2_lp_nav(F13.foc[1], left ? -1 : 1, 0);
+        if (f < 0) { F13.col = 0; F13.foc[0] = 0; fr_sfx(); }
+        else if (f != F13.foc[1]) { F13.foc[1] = f; fr_sfx(); }
+        F13.dirty = 1; left = right = 0;
+    }
+    if (cv && F13.col == 0 && G2.tab == FR2_T_LAST && right && !G2.blk) { F13.col = 1; fr_sfx(); F13.dirty = 1; right = 0; }      // (the card: right goes back to the tiles)
+    int sw = ktab || (F13.col == 2 && (bp || bn)) || ((left || right) && F13.col != 2) || (click && F13.hv_sw && F13.col == 2);      // (on MESSAGES left / right pick the quick reply)
     if (sw && N13.have) {
-        int c = fr_col_step(F13.col, bp || left ? -1 : 1, ln);
+        int c = fr_col_step(F13.col, (bp || left) ? -1 : 1, ln);
         if (c != F13.col) {
             F13.col = c;
             if (c == 2) { fm_list_build(); fm_window(g_fm_n); if (!M13.with[0] && g_fm_n) fm_pick(F13.foc[2]); }
@@ -1584,35 +1603,63 @@ static void fr_page_tick(uint64_t now, uint64_t top) {
         fm_input(sel && !g_pad_mode, up, down, left, right, wn, click, kx || pad_act || (sel && g_pad_mode), foc_win);
         if (sel || kx || pad_act || up || down) F13.dirty = 1;
     } else {
-    int col = F13.col, n = col ? nr : ln;                               // (col 2 here only with a click on a PARTY / FRIENDS row: the click below picks that list)
+    cv = N13.have && fr2_card_vis();
+    int col = F13.col, cn = 0;
+    if (col == 0 && cv) { int ca[FR2_PC_NR]; cn = fr2_card_acts(ca); }
+    int n = col == 1 ? fr2_nfoc() : col == 0 && cv ? cn : ln;              // (col 2 here only with a click on a PARTY / FRIENDS row: the click below picks that list)
     int foc = F13.foc[col];
-    if (up && n) { foc = (foc + n - 1) % n; fr_sfx(); }
-    if (down && n) { foc = (foc + 1) % n; fr_sfx(); }
-    if (wn && n) { foc -= wn; if (foc < 0) foc = 0; if (foc >= n) foc = n - 1; fr_sfx(); }
+    int grid = !G2.blk && G2.tab == FR2_T_LAST && col == 1;
+    if (grid) {                                                             // LAST PLAYERS: up / down walk one side's tiles through the matches
+        int st = (up ? -1 : 0) + (down ? 1 : 0) - wn;
+        while (st) { int f = fr2_lp_nav(foc, 0, st > 0 ? 1 : -1); if (f == foc) break; foc = f; st += st > 0 ? -1 : 1; }
+        if (up || down || wn) fr_sfx();
+    } else {
+        if (up && n) { foc = (foc + n - 1) % n; fr_sfx(); }
+        if (down && n) { foc = (foc + 1) % n; fr_sfx(); }
+        if (wn && n) { foc -= wn; if (foc < 0) foc = 0; if (foc >= n) foc = n - 1; fr_sfx(); }
+    }
     int clk_row = 0;
-    if (click && F13.hv_row >= 0) {
-        int ci = F13.hv_col, ri = F13.hv_col ? F13.off[1] + F13.hv_row : F13.hv_row;
-        col = ci; F13.col = col; foc = ri; n = col ? nr : ln; fr_sfx(); clk_row = 1;
+    if (click && F13.hv_row >= 0) {                                         // (v2: hv_row is the focus index on the right, the card row on the card)
+        col = F13.hv_col; F13.col = col; foc = F13.hv_row; fr_sfx(); clk_row = 1;
+        cv = N13.have && fr2_card_vis();
+        if (col == 0 && cv) { int ca[FR2_PC_NR]; cn = fr2_card_acts(ca); }
+        n = col == 1 ? fr2_nfoc() : col == 0 && cv ? cn : ln;
     }
     if (click && !clk_row && F13.hv_sel && !F13.typing) sel = 1;        // the footer prompt (primary action of the focused row)
     if (click && !clk_row && F13.hv_act && !F13.typing) pad_act = 1;    // the footer prompt (second action)
     if (foc >= n) foc = n ? n - 1 : 0;
     if (foc != F13.foc[col] || col != F13.col) { F13.foc[col] = foc; F13.col = col; F13.dirty = 1; }
-    int pri, sec;
-    fr_row_actions(col, F13.foc[col], rows, nr, &pri, &sec);
-    if (sel) { if (pri != A_NONE) fr_do(pri, col, F13.foc[col], rows, nr); else if (n) ui_sfx("sfx-menu-error"); }
-    if (kx || pad_act) { if (sec != A_NONE) fr_do(sec, col, F13.foc[col], rows, nr); }
+    if (col == 1) {                                                         // v2: FRIENDS / INVITES / LAST PLAYERS / BLOCKED
+        int pri, sec;
+        fr2_entry_acts(F13.foc[1], &pri, &sec);
+        if (sel) { if (pri != A_NONE) fr2_entry_do(pri, F13.foc[1]); else if (n) ui_sfx("sfx-menu-error"); }
+        if (kx || pad_act) { if (sec != A_NONE) fr2_entry_do(sec, F13.foc[1]); }
+        if (km && !G2.blk && G2.tab == FR2_T_FRIENDS) {                    // M: a message to the focused friend
+            fr2_e_t e[FR2_NE];
+            int ne = fr2_entries(e, FR2_NE), ei = fr2_foc_entry(e, ne, F13.foc[1]);
+            if (ei >= 0 && (e[ei].kind == FR2_E_ON || e[ei].kind == FR2_E_BAN || e[ei].kind == FR2_E_OFF) && fm_avail()) fm_open_id(g_f13.f[e[ei].idx].id);
+        }
+    } else if (col == 0 && cv) {                                           // the PLAYER card: SELECT does the row, X / ACTION = REPORT
+        if (sel) { if (cn) fr2_card_do(F13.foc[0]); else ui_sfx("sfx-menu-error"); }
+        if ((kx || pad_act) && !G2.crep && G2.cid[0]) { G2.crep = 1; G2.rsel = -1; F13.foc[0] = 0; ui_sfx("sfx-select"); F13.dirty = 1; }
+    } else {
+        int pri, sec;
+        fr_row_actions(col, F13.foc[col], rows, nr, &pri, &sec);
+        if (sel) { if (pri != A_NONE) fr_do(pri, col, F13.foc[col], rows, nr); else if (n) ui_sfx("sfx-menu-error"); }
+        if (kx || pad_act) { if (sec != A_NONE) fr_do(sec, col, F13.foc[col], rows, nr); }
+    }
     if (kr && g_f13.has_party && !g_f13.me_leader) fr_do(A_READY, 0, g_f13.nm, rows, nr);
     if (kl && g_f13.has_party) fr_do(A_LEAVE, 0, fr_leave_idx(), rows, nr);
-    if (km && col == 1 && F13.foc[1] < nr && rows[F13.foc[1]].kind == FR_K_FRIEND) fm_open_id(g_f13.f[rows[F13.foc[1]].idx].id);     // M: a message to the focused friend
-    if (sel || kx || pad_act || kr || kl || up || down || sw) F13.dirty = 1;
+    if (sel || kx || pad_act || kr || kl || up || down || sw || wn) F13.dirty = 1;
     }
+    fr2_tick(now);
     static const uint32_t OFF_MS[] = {33, 100, 250, 670, 1500, 3000};
     if (F13.stage < (int)(sizeof OFF_MS / sizeof OFF_MS[0]) && now - F13.enter_ms >= OFF_MS[F13.stage]) { F13.stage++; F13.dirty = 1; gu_fade_reassert(); }
     {   // the hover highlight follows the cursor
         static int lh = -9, lc = -9;
         static int lq = -9, lf = -9;
-        if (lh != F13.hv_row || lc != F13.hv_col) { lh = F13.hv_row; lc = F13.hv_col; F13.dirty = 1; }
+        static int lt = -9;
+        if (lh != F13.hv_row || lc != F13.hv_col || lt != G2.hv_tab) { lh = F13.hv_row; lc = F13.hv_col; lt = G2.hv_tab; F13.dirty = 1; }
         if (lq != M13.hv_q || lf != M13.hv_fld) {                    // (a quick reply chip under the cursor never lit up - its hover set no redraw)
             if (M13.hv_q >= 0 && M13.hv_q != lq) { M13.qf = M13.hv_q; fr_sfx(); }     // like the rows: the chip under the cursor becomes the picked one
             lq = M13.hv_q; lf = M13.hv_fld; F13.dirty = 1;
@@ -2028,6 +2075,7 @@ static void feature_friends13(void) {
     fr_net_tick(now, panel, !in_match && ms_on_menu());
     ft_tick(now, panel, !in_match && (top == P_MAIN || top == P_FM), in_match && !panel && !hud_hidden() && !g_veil_on);
     if (!panel) {
+        g_fr2_prev_top = top;                            // (v2: fr_enter opens BLOCKED PLAYERS when the page was pushed from OPTIONS > MULTIPLAYER)
         if (M13.ed.on) fm_type_stop();                   // (the key catcher never outlives the page)
         if (F13.up) {
             F13.up = 0;

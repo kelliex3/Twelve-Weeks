@@ -52,6 +52,16 @@ pub const S_PSET: i64 = 24;
 pub const S_PASK: i64 = 25;
 /// answer a join request: arg "id\n1" (let in) or "id\n0" (say no)
 pub const S_PANS: i64 = 26;
+/// mute / block a player by account: arg "id\nv=1|0" (voice), "id\nc=1|0" (chat), "id\nk=1|0" (block = both mutes, ends the friendship)
+pub const S_PMUTE: i64 = 27;
+/// the players of our last RECENT_MATCHES matches ("lp" in the reply)
+pub const S_RECENT: i64 = 28;
+/// one player's card: arg = the account id ("pinfo" in the reply)
+pub const S_PINFO: i64 = 29;
+/// matches kept per account in social_recent
+pub const RECENT_MATCHES: i64 = 5;
+/// mute / block rows kept per account
+pub const PM_MAX: i64 = 200;
 /// `SUB_NAMES[sub]`
 pub fn sub_name(sub: i64) -> Option<&'static str> {
     Some(match sub {
@@ -81,6 +91,9 @@ pub fn sub_name(sub: i64) -> Option<&'static str> {
         24 => "pset",
         25 => "pask",
         26 => "pans",
+        27 => "pmute",
+        28 => "recent",
+        29 => "pinfo",
         _ => return None,
     })
 }
@@ -101,7 +114,7 @@ pub const VBAN_SHOW: usize = 12;
 /// slur mute seconds by strike (24 h, 7 days, 30 days)
 pub const SLUR_MUTE_S: [i64; 3] = [86400, 7 * 86400, 30 * 86400];
 /// `WRITE_SUBS`
-pub const WRITE_SUBS: [i64; 16] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY, S_POPEN, S_PSET, S_PASK, S_PANS];
+pub const WRITE_SUBS: [i64; 17] = [S_ADD, S_ACCEPT, S_REMOVE, S_INVITE, S_JOIN, S_DECLINE, S_LEAVE, S_KICK, S_PROMOTE, S_READY, S_MSG, S_PSAY, S_POPEN, S_PSET, S_PASK, S_PANS, S_PMUTE];
 pub fn is_write_sub(sub: i64) -> bool {
     WRITE_SUBS.contains(&sub)
 }
@@ -1423,6 +1436,11 @@ pub trait SocialHost: Send + Sync {
     fn region_pref(&self, _token: &str) -> Option<&'static str> {
         None
     }
+    /// The running match of the token for the friends list's match banner: {"map": index, "int": 0|1, "left": seconds or -1, "lives": [a, b],
+    /// "st": [stage a, stage b], "pr": [progress a, progress b], "need": n, "team": 0|1, "n": players, "max": seats}; None = not in a started match
+    fn match_info(&self, _token: &str) -> Option<Value> {
+        None
+    }
 }
 
 #[derive(Clone)]
@@ -1745,6 +1763,14 @@ impl Social {
         )?;
         c.execute("CREATE INDEX IF NOT EXISTS chat_log_ts ON chat_log(ts)", [])?;
         c.execute("CREATE INDEX IF NOT EXISTS chat_log_acct ON chat_log(acct, ts)", [])?;
+        // mutes and blocks one player set on another (by account): v = voice muted, c = chat muted, k = blocked (both mutes)
+        c.execute("CREATE TABLE IF NOT EXISTS social_pm(a TEXT, b TEXT, v INT DEFAULT 0, c INT DEFAULT 0, k INT DEFAULT 0, ts REAL, name TEXT, PRIMARY KEY(a, b))", [])?;
+        // the players of each account's last matches (LAST PLAYERS): one row per (account, match, other player)
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS social_recent(a TEXT, mid TEXT, ts REAL, map INT, int INT, team INT, b TEXT, bteam INT, name TEXT, PRIMARY KEY(a, mid, b))",
+            [],
+        )?;
+        c.execute("CREATE INDEX IF NOT EXISTS social_recent_a ON social_recent(a, ts)", [])?;
         Ok(())
     }
 
@@ -1882,6 +1908,22 @@ impl Social {
     /// The 202 client drops their MATCH / TEAM lines on arrival, so a client that does not ask the server first is not shown either.
     fn cmuted_in_match(&self, token: &str) -> Vec<String> {
         self.match_names_where(token, &|acct| self.mute_left(acct) != 0)
+    }
+
+    /// (names of the players in our match WE voice-muted or blocked, names WE chat-muted or blocked): S_MUTE "pmv" / "pmc"
+    fn pm_in_match(&self, token: &str, me: &str) -> (Vec<String>, Vec<String>) {
+        let mut pm: IndexMap<String, (bool, bool, bool, String)> = IndexMap::new();
+        let r = self.h.with_db_ro(&mut |c| {
+            pm = self.pm_map(c, me)?;
+            Ok(())
+        });
+        if r.is_err() || pm.is_empty() {
+            return (Vec::new(), Vec::new());
+        }
+        (
+            self.match_names_where(token, &|a| pm.get(a).is_some_and(|x| x.0)),
+            self.match_names_where(token, &|a| pm.get(a).is_some_and(|x| x.1)),
+        )
     }
 
     fn match_names_where(&self, token: &str, hit: &dyn Fn(&str) -> bool) -> Vec<String> {
@@ -2675,6 +2717,17 @@ impl Social {
                 } else {
                     res.insert("chat".into(), self.chat(c, &me, key)?);
                 }
+            } else if sub == S_PMUTE {
+                err = self.pm_set(c, &me, arg, &om)?;
+            } else if sub == S_RECENT {
+                res.insert("lp".into(), self.recent_view(c, &me, &om)?);
+            } else if sub == S_PINFO {
+                let key = strip(arg);
+                if !is_acct_key(key) {
+                    err = Some("bad".to_string());
+                } else {
+                    res.insert("pinfo".into(), self.pinfo(c, &me, key, &om)?);
+                }
             } else if sub != S_STATE {
                 err = Some("bad".to_string());
             }
@@ -2971,7 +3024,9 @@ impl Social {
             let why = if self.mute_left(me) != 0 { self.mute_why(me).chars().take(120).collect::<String>() } else { String::new() };
             let vb = self.vban_left(me);
             let vwhy = if vb != 0 { self.vban_why(me).chars().take(120).collect::<String>() } else { String::new() };
-            return json!({"ok": 1, "err": "", "why": why, "vban": vb, "vwhy": vwhy, "vbanned": self.vbanned_in_match(token), "cmuted": self.cmuted_in_match(token)});
+            let (pmv, pmc) = self.pm_in_match(token, me);
+            return json!({"ok": 1, "err": "", "why": why, "vban": vb, "vwhy": vwhy, "vbanned": self.vbanned_in_match(token), "cmuted": self.cmuted_in_match(token),
+                "pmv": pmv, "pmc": pmc});
         }
         if sub == S_VSPAM {
             return self.vspam(token, me, arg);
@@ -3197,6 +3252,12 @@ impl Social {
         if key == me {
             return Ok(Some("self".into()));
         }
+        if self.pm_of(c, me, &key)?.2 {
+            return Ok(Some("youblocked".into()));
+        }
+        if self.pm_of(c, &key, me)?.2 {
+            return Ok(Some("cant".into())); // (blocked by that player: dropped, the sender is not told why)
+        }
         let rel = self.rel(c, me, &key)?;
         if rel == Some("friend") {
             return Ok(Some("already".into()));
@@ -3334,6 +3395,9 @@ impl Social {
     // py: social.py:1309 Social._party_op
     fn party_op(&self, c: &Connection, token: &str, me: &str, sub: i64, arg: &str) -> Res<Option<String>> {
         let key = strip(arg);
+        if (sub == S_INVITE || sub == S_PASK) && (self.pm_of(c, key, me)?.2 || self.pm_of(c, me, key)?.2) {
+            return Ok(Some("cant".into()));
+        }
         if sub == S_INVITE {
             if self.rel(c, me, key)? != Some("friend") {
                 return Ok(Some("notfriend".into()));
@@ -3374,6 +3438,219 @@ impl Social {
         Ok(if sub == S_KICK { self.p.kick(token, &target) } else { self.p.promote(token, &target) }.map(|s| s.to_string()))
     }
 
+    // --- mutes / blocks / last players / player card (friends page v2)
+    /// (voice muted, chat muted, blocked) that `a` set on `b` (a block counts as both mutes)
+    fn pm_of(&self, c: &Connection, a: &str, b: &str) -> Res<(bool, bool, bool)> {
+        let r: Option<(i64, i64, i64)> =
+            c.query_row("SELECT v, c, k FROM social_pm WHERE a=? AND b=?", params![a, b], |r| Ok((r.get::<_, Option<i64>>(0)?.unwrap_or(0), r.get::<_, Option<i64>>(1)?.unwrap_or(0), r.get::<_, Option<i64>>(2)?.unwrap_or(0)))).optional()?;
+        Ok(match r {
+            Some((v, cm, k)) => (v != 0 || k != 0, cm != 0 || k != 0, k != 0),
+            None => (false, false, false),
+        })
+    }
+
+    /// Every mute / block row of `me`: account -> (voice, chat, blocked, stored name)
+    fn pm_map(&self, c: &Connection, me: &str) -> Res<IndexMap<String, (bool, bool, bool, String)>> {
+        let mut out = IndexMap::new();
+        let mut stmt = c.prepare("SELECT b, v, c, k, name FROM social_pm WHERE a=? ORDER BY ts DESC LIMIT ?")?;
+        let rows = stmt
+            .query_map(params![me, PM_MAX], |r| {
+                Ok((
+                    r.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                    r.get::<_, Option<i64>>(1)?.unwrap_or(0),
+                    r.get::<_, Option<i64>>(2)?.unwrap_or(0),
+                    r.get::<_, Option<i64>>(3)?.unwrap_or(0),
+                    r.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                ))
+            })?
+            .collect::<Res<Vec<_>>>()?;
+        for (b, v, cm, k, n) in rows {
+            if !b.is_empty() && (v != 0 || cm != 0 || k != 0) {
+                out.insert(b, (v != 0 || k != 0, cm != 0 || k != 0, k != 0, n));
+            }
+        }
+        Ok(out)
+    }
+
+    /// S_PMUTE "id\nv=1" / "c=0" / "k=1": a block sets both mutes and ends the friendship (requests and messages between the two go too);
+    /// an unblock clears both mutes. The other player is never told.
+    fn pm_set(&self, c: &Connection, me: &str, arg: &str, om: &Om) -> Res<Option<String>> {
+        let (key, kv) = match arg.find('\n') {
+            Some(p) => (strip(&arg[..p]), strip(&arg[p + 1..])),
+            None => return Ok(Some("bad".into())),
+        };
+        if !is_acct_key(key) {
+            return Ok(Some("bad".into()));
+        }
+        if key == me {
+            return Ok(Some("self".into()));
+        }
+        let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
+        let on = strip(v) != "0";
+        let (mut pv, mut pc, mut pk) = self.pm_of(c, me, key)?;
+        match strip(k) {
+            "v" => pv = on,
+            "c" => pc = on,
+            "k" => {
+                pk = on;
+                pv = on;
+                pc = on;
+            }
+            _ => return Ok(Some("bad".into())),
+        }
+        if pk && !(pv && pc) {
+            pk = false; // (unmuting one side of a blocked player lifts the block, the other mute stays)
+        }
+        if !pv && !pc && !pk {
+            c.execute("DELETE FROM social_pm WHERE a=? AND b=?", params![me, key])?;
+        } else {
+            let n: i64 = c.query_row("SELECT COUNT(*) FROM social_pm WHERE a=? AND b<>?", params![me, key], |r| r.get(0))?;
+            if n >= PM_MAX {
+                return Ok(Some("limit".into()));
+            }
+            let name = self.name_of(c, key, om)?;
+            c.execute(
+                "INSERT INTO social_pm(a, b, v, c, k, ts, name) VALUES(?,?,?,?,?,?,?) ON CONFLICT(a, b) DO UPDATE SET v=excluded.v, c=excluded.c, k=excluded.k, ts=excluded.ts, name=excluded.name",
+                params![me, key, pv as i64, pc as i64, pk as i64, self.h.now(), name],
+            )?;
+        }
+        if pk && strip(k) == "k" {
+            c.execute("DELETE FROM social_friends WHERE (a=? AND b=?) OR (a=? AND b=?)", params![me, key, key, me])?;
+            c.execute("DELETE FROM social_msgs WHERE (a=? AND b=?) OR (a=? AND b=?)", params![me, key, key, me])?;
+        }
+        commit(c)?;
+        let a12: String = me.chars().take(12).collect();
+        let k14: String = key.chars().take(14).collect();
+        self.log(&["SOCIAL pm", &a12, "->", &k14, &format!("v={} c={} k={}", pv as i64, pc as i64, pk as i64)]);
+        Ok(None)
+    }
+
+    /// The clan side of an account (1 WLF, 2 Seraphites, 0 none / unknown)
+    fn fac_of(c: &Connection, key: &str) -> i64 {
+        c.query_row("SELECT faction FROM clans WHERE token_id=?", params![key], |r| r.get::<_, Option<i64>>(0)).optional().ok().flatten().flatten().unwrap_or(0)
+    }
+
+    /// GAME-START (and a join in progress): every player of the match books the others in its LAST PLAYERS. `roster` = (token, team).
+    /// Bots / placeholders and players with no name are left out; each account keeps its RECENT_MATCHES newest matches.
+    pub fn note_match(&self, mid: &str, map: i64, int: bool, roster: &[(String, i64)]) {
+        let mut ppl: Vec<(String, i64, String)> = Vec::new();
+        for (t, team) in roster {
+            if t.starts_with('~') || t.starts_with("f0f0f0") {
+                continue;
+            }
+            let n = self.h.name(t);
+            if n.is_empty() {
+                continue;
+            }
+            let a = self.acct(t);
+            if !ppl.iter().any(|p| p.0 == a) {
+                ppl.push((a, *team, n));
+            }
+        }
+        if ppl.len() < 2 {
+            return;
+        }
+        let now = self.h.now();
+        let r = self.h.with_db(&mut |c| {
+            self.ensure(c)?;
+            for (a, ta, _) in &ppl {
+                for (b, tb, nb) in &ppl {
+                    if a == b {
+                        continue;
+                    }
+                    c.execute(
+                        "INSERT INTO social_recent(a, mid, ts, map, int, team, b, bteam, name) VALUES(?,?,?,?,?,?,?,?,?) \
+                         ON CONFLICT(a, mid, b) DO UPDATE SET bteam=excluded.bteam, team=excluded.team, name=excluded.name",
+                        params![a, mid, now, map, int as i64, ta, b, tb, nb],
+                    )?;
+                }
+                c.execute(
+                    "DELETE FROM social_recent WHERE a=? AND mid NOT IN (SELECT mid FROM social_recent WHERE a=? GROUP BY mid ORDER BY MAX(ts) DESC LIMIT ?)",
+                    params![a, a, RECENT_MATCHES],
+                )?;
+            }
+            commit(c)
+        });
+        if let Err(e) = r {
+            self.log(&["SOCIAL recent db error", &exc_repr(&e)]);
+        }
+    }
+
+    /// S_RECENT: [{"mid", "map", "int", "age", "team", "pl": [{"id", "name", "team", "fac", "rel"}]}] newest match first
+    fn recent_view(&self, c: &Connection, me: &str, om: &Om) -> Res<Value> {
+        let rows: Vec<(String, f64, i64, i64, i64, String, i64, String)> = {
+            let mut stmt = c.prepare("SELECT mid, ts, map, int, team, b, bteam, name FROM social_recent WHERE a=? ORDER BY ts DESC, bteam, name LIMIT 120")?;
+            let r = stmt
+                .query_map(params![me], |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                        r.get::<_, Option<f64>>(1)?.unwrap_or(0.0),
+                        r.get::<_, Option<i64>>(2)?.unwrap_or(0),
+                        r.get::<_, Option<i64>>(3)?.unwrap_or(0),
+                        r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                        r.get::<_, Option<String>>(5)?.unwrap_or_default(),
+                        r.get::<_, Option<i64>>(6)?.unwrap_or(0),
+                        r.get::<_, Option<String>>(7)?.unwrap_or_default(),
+                    ))
+                })?
+                .collect::<Res<Vec<_>>>()?;
+            r
+        };
+        let now = self.h.now();
+        let mut out: Vec<Value> = Vec::new();
+        let mut cur = String::new();
+        for (mid, ts, map, int, team, b, bteam, name) in rows {
+            if mid != cur {
+                cur = mid.clone();
+                out.push(json!({"mid": mid, "map": map, "int": int, "age": std::cmp::max(0, (now - ts).trunc() as i64), "team": team, "pl": []}));
+            }
+            let rel = self.rel(c, me, &b)?.unwrap_or("");
+            let shown = if om.m.contains_key(&b) { self.name_of(c, &b, om)? } else { name };
+            let fac = Self::fac_of(c, &b);
+            if let Some(Value::Array(pl)) = out.last_mut().and_then(|m| m.get_mut("pl")) {
+                pl.push(json!({"id": b, "name": shown, "team": bteam, "fac": fac, "rel": rel}));
+            }
+        }
+        Ok(Value::Array(out))
+    }
+
+    /// S_PINFO: one player's card - relation, presence, clan side / day / survivors, lifetime matches / wins / kills / deaths (Steam accounts),
+    /// our mutes / block, friends since, matches played together (LAST PLAYERS)
+    fn pinfo(&self, c: &Connection, me: &str, key: &str, om: &Om) -> Res<Value> {
+        let rel = self.rel(c, me, key)?.unwrap_or("");
+        let name = self.name_of(c, key, om)?;
+        let since: Option<Option<f64>> = c.query_row("SELECT since FROM social_friends WHERE ((a=? AND b=?) OR (a=? AND b=?)) AND state=1", params![me, key, key, me], |r| r.get(0)).optional()?;
+        let (v, cm, k) = self.pm_of(c, me, key)?;
+        let mut o = json!({"id": key, "name": name, "rel": rel, "status": self.status_of(key, Some(om)), "since": since.flatten().unwrap_or(0.0).trunc() as i64,
+            "v": v, "c": cm, "k": k});
+        let cl: Option<(Option<i64>, Option<i64>, Option<i64>, Option<i64>)> =
+            c.query_row("SELECT faction, day, healthy, status FROM clans WHERE token_id=?", params![key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().ok().flatten();
+        if let (Some((f, d, h, st)), Some(m)) = (cl, o.as_object_mut()) {
+            m.insert("fac".into(), json!(f.unwrap_or(0)));
+            m.insert("day".into(), json!(d.unwrap_or(0)));
+            m.insert("surv".into(), json!(h.unwrap_or(0)));
+            m.insert("cst".into(), json!(st.unwrap_or(0)));
+        }
+        if let Some(sid) = key.strip_prefix("s:").filter(|x| is_digits(x)) {
+            let q = "SELECT SUM(matches), SUM(wins), SUM(kills), SUM(deaths) FROM players WHERE steamid=?";
+            let sidv = bind_int(c, q, sid)?;
+            let r: Option<(Option<i64>, Option<i64>, Option<i64>, Option<i64>)> = c.query_row(q, params![sidv], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().ok().flatten();
+            if let (Some((mt, w, kk, d)), Some(m)) = (r, o.as_object_mut()) {
+                m.insert("st".into(), json!([mt.unwrap_or(0), w.unwrap_or(0), kk.unwrap_or(0), d.unwrap_or(0)]));
+            }
+        }
+        let together: i64 = c.query_row("SELECT COUNT(DISTINCT mid) FROM social_recent WHERE a=? AND b=?", params![me, key], |r| r.get(0)).unwrap_or(0);
+        if let Some(m) = o.as_object_mut() {
+            m.insert("tog".into(), json!(together));
+            if let Some(t) = self.token_for(key) {
+                if let Some(mi) = self.h.match_info(&t) {
+                    m.insert("mi".into(), mi);
+                }
+            }
+        }
+        Ok(o)
+    }
+
     // --- the reply state
     // py: social.py:1336 Social._state
     fn state(&self, c: &Connection, token: &str, me: &str, lang: i64) -> Res<Vec<(String, Value)>> {
@@ -3387,6 +3664,8 @@ impl Social {
         let mates: HashMap<String, String> = if self.p.pid(token).is_some() { self.p.members(token).into_iter().map(|t| (self.acct(&t), t)).collect() } else { HashMap::new() };
         let my_pid = self.p.pid(token);
         let asked = self.p.asked_pids(token);
+        let pm = self.pm_map(c, me)?;
+        let blocked = |k: &str| pm.get(k).is_some_and(|x| x.2);
         let rows: Vec<(String, String, Option<i64>, Option<f64>)> = {
             let mut stmt = c.prepare("SELECT a, b, state, since FROM social_friends WHERE a=? OR b=?")?;
             let r = stmt
@@ -3427,12 +3706,17 @@ impl Social {
                         }
                     }
                 }
-                friends.push((
-                    rank(status),
-                    lname,
-                    json!({"id": other, "name": name, "status": status, "seen": seen, "party": mates.contains_key(&other) && other != me, "since": sn.unwrap_or(0.0).trunc() as i64,
-                        "pj": pj, "pasked": pasked}),
-                ));
+                let mut fv = json!({"id": other, "name": name, "status": status, "seen": seen, "party": mates.contains_key(&other) && other != me, "since": sn.unwrap_or(0.0).trunc() as i64,
+                    "pj": pj, "pasked": pasked, "fac": Self::fac_of(c, &other)});
+                // the IN A MATCH banner: map, mode, clock, lives / interrogation state of the friend's running match
+                if status == "match" {
+                    if let Some(mi) = self.token_for(&other).and_then(|t| self.h.match_info(&t)) {
+                        if let Some(m) = fv.as_object_mut() {
+                            m.insert("mi".into(), mi);
+                        }
+                    }
+                }
+                friends.push((rank(status), lname, fv));
             } else if a == me {
                 out.push(((now - sn.unwrap_or(now)).trunc() as i64, json!({"id": other, "name": name, "age": (now - sn.unwrap_or(now)).trunc() as i64})));
             } else {
@@ -3475,8 +3759,8 @@ impl Social {
                 let mut asks = Vec::new();
                 for (t, age) in self.p.asks_for(token) {
                     let k = self.acct(&t);
-                    if !is_lead && !fset.contains(&k) {
-                        continue; // (a member answers its own friends only)
+                    if (!is_lead && !fset.contains(&k)) || blocked(&k) {
+                        continue; // (a member answers its own friends only; a blocked player's request is not shown)
                     }
                     let n = self.h.name(&t);
                     asks.push(json!({"id": k, "name": if n.is_empty() { "PLAYER".to_string() } else { n }, "age": age.trunc() as i64}));
@@ -3490,6 +3774,9 @@ impl Social {
         }
         let mut pinv = Vec::new();
         for (inviter, age) in self.p.invites_for(token) {
+            if blocked(&self.acct(&inviter)) {
+                continue;
+            }
             let n = self.h.name(&inviter);
             pinv.push(json!({"id": self.acct(&inviter), "name": if n.is_empty() { "PLAYER".to_string() } else { n }, "age": age.trunc() as i64}));
         }
@@ -3545,6 +3832,10 @@ impl Social {
             ("max".into(), json!(self.p.max)),
             ("unread".into(), Value::Object(unread_v)),
             ("recent".into(), Value::Array(recent)),
+            (
+                "pm".into(),
+                Value::Array(pm.iter().map(|(k, (v, cm, b, n))| json!({"id": k, "name": if n.is_empty() { "PLAYER" } else { n.as_str() }, "v": v, "c": cm, "k": b})).collect()),
+            ),
         ])
     }
 }
