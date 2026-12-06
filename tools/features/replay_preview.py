@@ -136,7 +136,7 @@ def main(src, out, bg=None):
         cur = s.get("cursor")
         if cur:
             it["rCursor"]["visible"] = 1
-            it["rCursor"]["pivotAs.x"], it["rCursor"]["pivotAs.y"] = float(cur[0]), float(cur[1])
+            it["rCursor"]["pivotAs.x"], it["rCursor"]["pivotAs.y"] = float(R._x(cur[0])), float(cur[1])
         n = 0
         placed = []
         for (t, kind, actor, victim) in MARKS:       # free camera: every mark; following: only the followed player's own downs / kills
