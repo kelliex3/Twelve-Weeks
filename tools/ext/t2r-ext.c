@@ -567,6 +567,12 @@ static void mv3_tick(void);                                  // mv3_glue.c: per 
 #define MSG_HIT_REL 0x6C           // peer msg (ours): [u8 op][u16 seq][u8 victim][payload] op 0 hello (capability), 1 type-3 hit (0x16), 2 MSG_ARMOR_HIT (11)
 static void hr_send_burst(const uint8_t *m, uint8_t len);   // MSG_BOMB_BURST: reliable (x3) for capable peers, plain otherwise
 static uint32_t g_hit_send_seq;   // every type-3 hit send (winmm's, ours): dmg_probe sees whether winmm sent one
+static uint64_t g_barrel_deny_frame;   // last frame winmm's barrel check denied one of our gun hits (dmg_probe gate (a)): the Tac fixes skip that shot
+static int barrel_fwd_old(void) {      // t2r-barrel-forward-old.txt: our own hit sends ignore the barrel check again (the old behaviour)
+    static int v = -1; static uint64_t at;
+    if (v < 0 || GetTickCount64() - at > 5000) { at = GetTickCount64(); v = GetFileAttributesA("t2r-barrel-forward-old.txt") != INVALID_FILE_ATTRIBUTES; }
+    return v;
+}
 static uint64_t hr_send_hit(uint8_t *buf, uint64_t len, uint64_t slot);   // a type-3 hit to slot: reliable for capable peers, plain otherwise
 static uint64_t g_snipe_hit_t60;           // (award_hook) g_t60 of our last Military Sniper hit sent
 static void hr_send_armor(uint8_t *buf, uint64_t len);                    // MSG_ARMOR_HIT to every peer
@@ -13052,6 +13058,7 @@ static void tac_shot_tick(void) {
         else if (g_tac_hit_frame[sl] >= g_tacshot.frame) res = "sent by attached-object fix";
         else if (!g_tacshot.pel[sl]) res = "not sent (no pellet on them)";
         else if (g_dhb_drop_frame[sl] >= g_tacshot.frame) res = "not sent (downed hitbox: above the lying body)";
+        else if (g_barrel_deny_frame >= g_tacshot.frame && !barrel_fwd_old()) res = "not sent (barrel check denied this shot: X reticle)";
         else if (g_no_tac_fix) res = "NOT SENT (t2r-no-tac-fix.txt)";
         else if (!peer || !g_send_tramp) res = "not sent (no peer)";
         else if (g_grace_dead[sl] || g_t60 < g_grace_until[sl]) res = "not sent (dead / respawning)";
@@ -13645,7 +13652,13 @@ static void dmg_probe(uint64_t p1, uint64_t victim, uint8_t *di, uint32_t p4) {
                      peer && *(uint32_t *)peer < T2R_MAX_PEERS ? g_t60 < g_grace_until[*(uint32_t *)peer] : -1,
                      peer && *(uint32_t *)peer < T2R_MAX_PEERS ? g_grace_dead[*(uint32_t *)peer] : -1);
             ev_no++;
-            if (!peer && victim != ((fn_me)VMA(0x180050390))()) tac_forward_attached(victim, di);
+            if (!peer && victim != ((fn_me)VMA(0x180050390))()) {
+                // a pellet on a helmet / plate of a player: winmm's barrel check (gate (a), see the hit forward below) denies it like any blocked hit
+                if (!barrel_fwd_old() && p1 && (p4 & 0xff) && (((uint64_t (*)(uint64_t, uint64_t))VMA(0x180015930))(p1, 0) & 1)) {
+                    g_barrel_deny_frame = g_frame;
+                    static int nbt; if (LOGCAP(nbt, 100)) xlog("tac: pellet on an attached object denied by the barrel check (X reticle) - not forwarded");
+                } else tac_forward_attached(victim, di);
+            }
         }
     }
     if (peer) {
@@ -13801,8 +13814,19 @@ static void dmg_probe(uint64_t p1, uint64_t victim, uint8_t *di, uint32_t p4) {
             fb_slot != *(uint32_t *)VMA(0x180138090) && !g_grace_dead[fb_slot] && g_t60 >= g_grace_until[fb_slot]) fb_try = 1;
     }
     uint64_t fb_gate_a = 0;
-    if (fb_try) fb_gate_a = ((uint64_t (*)(uint64_t))VMA(0x180015930))(p1) & 1;   // read before the call: what winmm's gate (a) will see
+    if (fb_try) fb_gate_a = ((uint64_t (*)(uint64_t, uint64_t))VMA(0x180015930))(p1, 0) & 1;   // read before the call: what winmm's gate (a) will see
+    // Gate (a) IS winmm's barrel check (gameplay/barrel-check.cpp ImpactBlocked -> NotifyDeniedImpact = the counter at 0x180015a60): the gun end or
+    // the head cannot see the point under the crosshair, the reticle shows the X, and the hit is denied on purpose. Sending it ourselves made
+    // every blocked shot land anyway (every forward in the field logs had gate-a 1). A barrel-denied hit stays denied; the forward is kept for any other silent skip. t2r-barrel-forward-old.txt = the old forward.
+    int bf_old = fb_try ? barrel_fwd_old() : 0;
     g_dmg_tramp(p1, victim, di, p4);
+    if (fb_try && fb_gate_a && !bf_old && g_hit_send_seq == fb_seq) {
+        g_barrel_deny_frame = g_frame;
+        static int nbd;
+        if (LOGCAP(nbd, 200)) xlog("hit forward: winmm's barrel check denied weapon %llx dmg %.1f on slot %u (X reticle: the gun end / head cannot see the aim point) - not sent",
+                                   (unsigned long long)fb_w, fb_dmg, fb_slot);
+        return;
+    }
     if (fb_try && g_hit_send_seq == fb_seq) {
         // winmm swallowed it. Weapon = the held one when winmm knows it (FUN_18002c390), as its own send does.
         uint64_t hw = ((uint64_t (*)(uint64_t))VMA(0x18002c390))(((fn_me)VMA(0x180050390))());
