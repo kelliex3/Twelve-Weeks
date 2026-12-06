@@ -56176,7 +56176,7 @@ static uint64_t music_play(const char *name, const char *why) {
 // classic), else the row does nothing and the log says why. A change while the menu music plays restarts it with the other set.
 static volatile int32_t g_menu_music;      // 0 NEW, 1 CLASSIC (the row's value)
 static void menu_music_apply(uint64_t now) {
-    static uint64_t chk; static int last = -1, fails; static uint8_t *obj, *arr_new;
+    static uint64_t chk, fail_at; static int last = -1, fails; static uint8_t *obj, *arr_new;
     if (now - chk < 500) return;
     chk = now;
     int want = g_menu_music ? 1 : 0;
@@ -56186,8 +56186,10 @@ static void menu_music_apply(uint64_t now) {
     }
     uint64_t sid = music_sid("music-playlist-t2r-credits-in-menu");
     if (!obj) {
-        if (fails > 3) return;
+        if (fails > 3 && now - fail_at < 10000) return;      // (after 4 misses: one more look every 10 s)
         uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(sid);
+        static int nulls;
+        if (!rec) { if (++nulls == 120) xlog("menu music: no symbol record for the credits-in-menu playlist after 60 s - MENU MUSIC row has no effect yet"); return; }   // module not loaded yet: no miss
         static const int OFF[2] = {8, 0x10};
         for (int k = 0; k < 2 && rec && !obj && !IsBadReadPtr(rec, 0x18); k++) {
             uint8_t *o = *(uint8_t **)(rec + OFF[k]);
@@ -56202,7 +56204,8 @@ static void menu_music_apply(uint64_t now) {
             xlog("menu music: playlist object %p (symbol record %p +0x%x), %u chunks now, NEW set at %p", (void *)o, (void *)rec, OFF[k], n, (void *)an);
         }
         if (!obj) {
-            if (++fails > 3) xlog("menu music: credits-in-menu playlist object not found or not the 8-cue overlay (record %p) - MENU MUSIC row has no effect", (void *)rec);
+            if (++fails == 4) xlog("menu music: credits-in-menu playlist object not found or not the 8-cue overlay (record %p) - MENU MUSIC row has no effect (looking again every 10 s)", (void *)rec);
+            fail_at = now;
             return;
         }
     }
