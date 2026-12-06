@@ -1344,6 +1344,17 @@ impl SocialHost for SocialHostImpl {
             pl.iter().any(|x| x == token) && !g.departed.get(mid).is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) && !g.started.contains(mid)
         })
     }
+    fn match_seats(&self, token: &str) -> Option<(usize, usize)> {
+        let g = soc_mm()?;
+        for (mid, pl) in &g.matches {
+            let gone = g.departed.get(mid);
+            if pl.iter().any(|x| x == token) && !gone.is_some_and(|d| d.contains(token)) && !g.ended.contains(mid) {
+                let n = pl.iter().filter(|x| !gone.is_some_and(|d| d.contains(x.as_str()))).count();
+                return Some((n, *crate::ded_client::MAX_PLAYERS as usize));
+            }
+        }
+        None
+    }
     fn mm_state(&self, token: &str) -> Option<&'static str> {
         let g = soc_mm()?;
         for (mid, pl) in &g.matches {
