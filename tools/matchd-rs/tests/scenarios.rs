@@ -1191,6 +1191,35 @@ fn overtime() {
 }
 
 #[test]
+fn empty_team_before_buzzer() {
+    // the stuck match: a team left BEFORE the buzzer, overtime started with players [n, 0] and never ended
+    let mut w = World::new(4, "", 3, 8.0, 8, 1, 0.0);
+    w.join_all();
+    w.run(1.0);
+    w.goodbye(1);
+    w.goodbye(3);
+    w.run(5.5);
+    assert!(w.m().over.is_none(), "an empty team with lives left waits (join in progress) until the buzzer");
+    w.mm().lives = [0, 3];
+    w.run(2.0);
+    assert!(w.m().ot.as_ref().map_or(false, |o| o.state == 1 && o.had == [true, true]), "overtime remembers the team that left");
+    w.run(5.5);
+    assert_eq!(w.m().over, Some(0), "overtime: the team that left before the buzzer loses 5 s later");
+    // a team out of lives that leaves can never come back: it loses 5 s later, no need to wait for the buzzer
+    let mut w = World::new(4, "", 3, 60.0, 8, 1, 0.0);
+    w.join_all();
+    w.run(1.0);
+    w.mm().lives = [3, 0];
+    w.goodbye(1);
+    w.goodbye(3);
+    w.run(4.0);
+    assert!(w.m().over.is_none(), "empty 4 s: not yet");
+    w.run(1.5);
+    assert_eq!(w.m().over, Some(0), "out of lives and empty 5 s: team 0 wins");
+    assert!(w.m().ot.is_none(), "before the buzzer");
+}
+
+#[test]
 fn weather() {
     use matchd::weather::Weather;
     for seed in 0..60u64 {
