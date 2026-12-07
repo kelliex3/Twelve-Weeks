@@ -9,9 +9,11 @@ line, NFace -x (toward the car), NUp = the roof's own normal at the eave.  Heigh
 
   ledge_edges(src) -> [edge dicts] (prev / next relative to the chain, starting at 0; fence_vault.featuredb offsets them)
 
-The car moves CAR_MOVE m toward the porch (+x): from the trunk the eave was 3.0 - 3.3 m away and 1.66 m up, longer than the car-to-roof
-grabs of the stock SP Houses level (its own FEATURE_DB: 2.2 - 2.5 m across, 1.5 - 2.0 m up).  Moved, the trunk end stands 2.1 - 2.2 m from
-the eave.  The birch at x 47.52 .. 47.76, z 442.33 .. 442.57 (trunk collision, houses -phys item 2) stays 0.38 m clear of the trunk end (jump left or right of it).
+The car moves CAR_MOVE m toward the porch (+x): from the trunk the eave was 3.0 - 3.3 m away.  Moved, on the solid collision (kind 0x100 items
+only) the trunk deck is y 0.2 - 0.36 with its end at x 46.95: the eave is 2.3 m across and 1.6 - 1.7 m up.  The SP Houses level's own climb
+ledges (6, ..) that are reached across a gap (22 of them, solid collision) rise at most 1.30 m once the gap is >= 1.9 m (2.0 m / 1.30,
+2.3 m / 1.11, 2.8 m / 1.16): this jump asks 0.3 - 0.4 m more than any of ND's, and it failed in game.  The records stay (nothing else uses
+the eave); a shorter gap needs the birch at x 47.52 .. 47.76, z 442.33 .. 442.57 moved (the trunk end stands 0.38 m from it).
 
   python porch_ledge.py car      writes data/houses-geoedits-auto.json: one editor "transform" entry per placement of the car (body, interior,
                                  2 wheels, leaf kit; level_edit.py group), the body's carrying the car's collision (its oriented box takes the
@@ -92,7 +94,10 @@ CAR_WET = 0x157ba0                       # compact-sedan-a-wet.ma: the body's ra
                                          # (find_instances skips it: the first move left it, the car's windows, behind)
 CAR_MOVE = 0.9                           # m toward the porch (+x)
 # float runs of the level pak that are the car's but no placement (found by the car's world coordinates in the pak):
-CAR_OCCLUDER = (0x124180, 24)            # INTERACTIVE_BG_1: the car's occlusion box, 6 faces x 4 corners, world vec3s (x 41.97 .. 46.18)
+CAR_OCCLUDER = (0x124180, 24)            # INTERACTIVE_BG_1: the car's hull as 6 faces x 4 corners, world vec3s (x 41.97 .. 46.18)
+CAR_BG_BOX = 0x173850                    # ... its table entry's world AABB (min3, max3; entry @0x173820, id 0x1f0: faces ptr -> 0x123fa0 -> the corners,
+CAR_BG_PLANES = (0x16d740, 6)            # planes ptr -> these 6 planes (n, d) with n.p + d = 0 on each face): the shot / break test uses box + planes,
+                                         # so moving the corners alone left the breakable windows at the old place (204q)
 CAR_CULL_LEAF = 0x1af9d8                 # a 7-dword node tree (min3, max3, child) after the VRAM_DESC of car-modular-undercarriage: the leaf box of
 CAR_CULL_PARENT = 0x1af9bc               # leaf kit + wheels (0x40005) and its parent (the sedan-big next to it shares it)
 CAR_REC_FLAGS = {"belt": [2, 1, 129, 1], "roof": [6, 1, 129, 1]}         # the SP compact-sedan-b records (data/prefabs/compact-sedan-b.json):
@@ -142,9 +147,21 @@ def car_entries(src):
         raise SystemExit("porch_ledge: the cull box @%#x is not the leaf kit's" % CAR_CULL_LEAF)
     nleaf = [leaf[0] + CAR_MOVE] + leaf[1:3] + [leaf[3] + CAR_MOVE] + leaf[4:6]
     npar = par[:3] + [max(par[3], nleaf[3])] + par[4:6]
+    bgb = f(CAR_BG_BOX, 6)
+    if not all(abs(bgb[k] - (q.min(0) if k < 3 else q.max(0))[k % 3]) < 1e-3 for k in range(6)):
+        raise SystemExit("porch_ledge: @%#x is not the AABB of the car's hull corners" % CAR_BG_BOX)
+    pl = f(CAR_BG_PLANES[0], 4 * CAR_BG_PLANES[1])
+    for k in range(CAR_BG_PLANES[1]):
+        n_, d_ = np.array(pl[4 * k:4 * k + 3]), pl[4 * k + 3]
+        r = q @ n_ + d_
+        if r.max() > 2e-3 or (np.abs(r) < 2e-3).sum() != 12:
+            raise SystemExit("porch_ledge: plane %d @%#x is not a face of the car's hull" % (k, CAR_BG_PLANES[0]))
+    npl = [v - CAR_MOVE * pl[k - 3] if k % 4 == 3 else v for k, v in enumerate(pl)]           # d' = d - n . (CAR_MOVE, 0, 0)
     out.append({"name": "compact-sedan-a occluder + cull box (porch jump car move)", "level": CAR_LEVEL, "kind": "patch_floats", "box": body_box,
                 "active": True, "writes": [
                     {"off": hex(CAR_OCCLUDER[0]), "expect": occ, "new": [v + (CAR_MOVE if k % 3 == 0 else 0.0) for k, v in enumerate(occ)]},
+                    {"off": hex(CAR_BG_BOX), "expect": bgb, "new": [v + (CAR_MOVE if k % 3 == 0 else 0.0) for k, v in enumerate(bgb)]},
+                    {"off": hex(CAR_BG_PLANES[0]), "expect": pl, "new": npl},
                     {"off": hex(CAR_CULL_LEAF), "expect": leaf, "new": nleaf},
                     {"off": hex(CAR_CULL_PARENT), "expect": par, "new": npar}]})
     return out
