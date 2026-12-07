@@ -5,16 +5,9 @@ It builds as `winmm.dll`. The game loads that file as its winmm proxy, and the s
 
 ## How the shipped winmm.dll is made
 
-Twelve Weeks does **not** build its `winmm.dll` from this folder. The release build:
-
-1. starts from a fixed prebuilt binary (`tools/local/winmm-nocave-127.0.0.1-7001.dll`);
-2. applies byte patches at fixed offsets (`tools/features/winmm_patches.py`, applied by `tools/features/build_dll.py`);
-3. adds the `t2r-ext.dll` loader and the data caves, and sets the server address (`tools/features/patch_winmm.py`).
-
-All these patches use fixed offsets. A `winmm.dll` rebuilt from this folder has different offsets, so the patches
-do not fit it. Use this folder to read how the client works and to port changes. New features go in `tools/ext/`.
-
-To install the prebuilt binary, see `tools/fetch_base_dll.py` and [CONTRIBUTING.md](../CONTRIBUTING.md).
+The shipped `winmm.dll` is built from this folder with `tools/winmm_abi/build_winmm.py`. See the Client section
+of [CONTRIBUTING.md](../CONTRIBUTING.md): it lists what the build needs and where the movement and animation sync
+code lives.
 
 ## Two game exes
 

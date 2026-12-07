@@ -28,7 +28,7 @@ and updates the mod files, and starts the game.
 | `tools/update_server/` | The update / file server the launcher talks to (manifests, news, status, clan views, bug reports). |
 | `tools/admin_site/` | A local admin web page for the server owner. |
 | `tools/web/`, `site/` | The public website (landing page, news, leaderboards, player pages). |
-| `winmm/` | The client source (C++). Reference only: the shipped `winmm.dll` is a prebuilt binary plus our patches, see CONTRIBUTING.md. |
+| `winmm/` | The client source (C++). The shipped `winmm.dll` is built from it with `tools/winmm_abi/build_winmm.py`, see CONTRIBUTING.md. |
 | `servers/` | A C++ matchmaker and relay for the client protocol. Reference only. |
 | `tools/ext/` | `t2r-ext.dll`, the in-game feature extension (C, one unity build: `t2r-ext.c`). |
 | `tools/features/`, `tools/maps/`, `tools/part1/`, `tools/loc/` | Data-build tools that patch the game's own data from your local install (UI widgets, DC script patches, maps, translations). |
