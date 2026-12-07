@@ -1392,11 +1392,18 @@ EV13_LINE0_Y, EV13_LINE1_Y = 1880, 2000
 # drawn 5120 x 2160 units behind the page. t2r-ext ev_fill picks the images (ev-<key>-<wlf|ser>-L<i>), ev_tick moves them.
 EV_ART_TEX = "streaming/t2r/clanev/ev-%s-%s-L%d.png"
 EV_ART_KEYS = ("horde", "raid", "trespass", "spoil", "sick", "friends", "rescue")
+# (No Return frame) the key art fills the screen; dark fades (tools/models/figures/ship.py make_nr_fade) under the header (top .. EV_FADE_TOP)
+# and from above the title down (EV_FADE_Y0 .. EV_FADE_Y1, solid below)
+EV_FADE_TEX, EV_FADE_TOP_TEX = "streaming/t2r/clan/nr-fade.png", "streaming/t2r/clan/nr-fade-top.png"
+EV_FADE_TOP = 460
+EV_FADE_Y0, EV_FADE_Y1 = 640, 1400
 
 
 def build_event_page(main):
-    """to1/clan-event.widget.json content (the 2013 frame, style A - f13_header, the plate, the key art as a band with a torn lower edge,
-    the title on the art, the description + the stat block + the dot circle left, the tiers right with cog bullets)."""
+    """to1/clan-event.widget.json content in the No Return frame of the other clan pages (like the post-match page, not the old
+    2013 plate): the live blur backdrop, the breadcrumb "WLF CLAN | INCOMING EVENT" + the week block (pmnr_header), the key art full screen
+    behind the page with dark fades top and bottom, the title over it, the description + the stat block + the dot circle left, the tiers right
+    as dark row tiles with cog bullets."""
     t, root0, anim0 = _templates(main)
     b = Builder(t)
     root = copy.deepcopy(root0); root.update(guid=t2guid.guid())
@@ -1404,23 +1411,26 @@ def build_event_page(main):
     b.items += [root]
     a = anim["guid"]
     # the backdrop is its own group (opaque from frame 1, faded only when the page goes out), the content fades in
-    bg = b.group("evBg", root["guid"], b.bleed())
-    f13_plate(b, bg)
+    bg = b.group("evBg", root["guid"], b.tl(0, 0, W, H))
     bg = bg["guid"]
-    # --- the event key art (hidden until t2r-ext has an art key for the event): 5 layers, a cool mute over them (the 2013 desaturated still),
-    # then the plate again above the band (under the header) and below it (a torn edge with a dark fade above it: the title reads).
-    # (evBg is a bleed group: its rect starts one canvas up and left of the screen, so canvas coordinates are + (W, H) in it.)
-    art = b.group("evArt", bg, b.tl(W, H, W, H), visible=0)["guid"]
+    NR.backdrop(b, bg)                                # bgBlur / bgDim / bgVig, as every No Return page
+    # --- the event key art (hidden until t2r-ext has an art key for the event): 5 layers full screen, a cool mute over them, the clan end
+    # screens' vignette, the No Return left vignette, then dark fades under the header and under the title (the text reads on any picture).
+    art = b.group("evArt", bg, b.tl(0, 0, W, H), visible=0)["guid"]
     for i in (4, 3, 2, 1, 0):                         # far first (drawn under)
         b.image("evL%d" % i, art, b.ctr(1920, 1080, 5120, 2160), EV_ART_TEX % ("horde", "wlf", i))
-    b.rect("evArtMute", art, b.tl(0, 0, W, H), 0xFF10161C, 64)
+    b.rect("evArtMute", art, b.bleed(), 0xFF10161C, 64)
     b.image("evArtVig", art, b.tl(0, 0, W, H), "streaming/t2r/clanend/ce-vig.png")
-    b.image("evArtTopP", art, b.tl(0, 0, W, EV13_BAND_Y0), PLATE_TOP_TEX, 0xFFFFFFFF, 255)
-    b.image("evArtBotP", art, b.tl(0, EV13_BOT_Y0, W, H - EV13_BOT_Y0), PLATE_EVBOT_TEX, 0xFFFFFFFF, 255)
+    b.image("evArtLeft", art, b.tl(NR.VIG_X0, -2160, NR.VIG_W, 2160 * 3), NR.VIG_IMG, 0xFFFFFFFF, 255)
+    b.rect("evArtTopF", art, b.tl(-W, -H, 3 * W, H), 0xFF000000, int(255 * 0.80))      # (above the canvas: the top fade's first row, solid)
+    b.image("evArtTop", art, b.tl(-W, 0, 3 * W, EV_FADE_TOP), EV_FADE_TOP_TEX, 0xFFFFFFFF, 255)
+    b.image("evArtBot", art, b.tl(-W, EV_FADE_Y0, 3 * W, EV_FADE_Y1 - EV_FADE_Y0), EV_FADE_TEX, 0xFFFFFFFF, 255)
+    b.rect("evArtBotF", art, b.tl(-W, EV_FADE_Y1, 3 * W, 2 * H), 0xFF000000, int(255 * 0.88))      # (= the fade's last row: solid on below)
     anim["depth"] = float(len(b.items)) * 0.01
     b.items.append(anim)
 
-    f13_header(b, a, "INCOMING EVENT")
+    NR.header(b, a, "WLF CLAN", "INCOMING EVENT")
+    NR.week(b, a)
 
     # --- EVENT_TITLE on the art's lower edge, the risk / buff / tier reached under it
     b.text("evName", a, NR.lm(NR.L0, EV13_TITLE_Y - 75, 3400, 150), "SERAPHITE ATTACK", NR.pt(76), NR.WHITE, face="Alternate", tracking=4)
@@ -1436,9 +1446,7 @@ def build_event_page(main):
     b.image("evGlowEnemy", sc, b.ctr(fw / 2, fh / 2, fw * 2.0, fh * 2.0), "hud/player-menu/gradient/radial-gradient.png", SICK, 255)
     b.image("evGlowFriend", sc, b.ctr(fw / 2, fh / 2, fw * 2.0, fh * 2.0), "hud/player-menu/gradient/radial-gradient.png", HEALTHY, 255)
     cg = b.group("evCircle", sc, b.ctr(fw / 2, fh / 2, EV_CIRCLE, EV_CIRCLE))["guid"]
-    b.image("evCircleSoft", cg, b.ctr(EV_CIRCLE / 2, EV_CIRCLE / 2, EV_CIRCLE * 1.3, EV_CIRCLE * 1.3),
-            "hud/player-menu/gradient/radial-gradient.png", 0xFF9A9A9A, 40)
-    b.ellipse("evCircleBg", cg, b.ctr(EV_CIRCLE / 2, EV_CIRCLE / 2, EV_CIRCLE, EV_CIRCLE), 0xFFFFFFFF, 12)
+    b.ellipse("evCircleBg", cg, b.ctr(EV_CIRCLE / 2, EV_CIRCLE / 2, EV_CIRCLE, EV_CIRCLE), NR.TILE, NR.TILE_A)     # (a dark disc, as the post-match circle)
     for k in range(EV_DOTS):
         d = b.group(f"evDot{k}", cg, b.ctr(EV_CIRCLE / 2, EV_CIRCLE / 2, EV_DOT, EV_DOT), visible=0)["guid"]
         for suf, argb in (("H", EV_DOT_H), ("U", EV_DOT_U), ("S", EV_DOT_S)):
@@ -1460,21 +1468,20 @@ def build_event_page(main):
         b.image("evBigIc" + k, st, b.tl(NR.L0 + 380, EV13_STAT_Y - 70, 140 * 120 / 260, 140), PERSON_ICON, col, 255, visible=int(k == "R"))
     b.text("evBigL1", st, NR.lm(NR.L0 + 470, EV13_STAT_Y - 30 - 32, 1300, 64), "AT RISK", NR.pt(22), NR.WHITE, tracking=4)
     b.text("evBigL2", st, NR.lm(NR.L0 + 470, EV13_STAT_Y + 30 - 28, 1300, 56), "", NR.pt(20), NR.GREY, tracking=3)
-    b.rect("evDiv", a, b.tl(EV13_DIV_X - NR.HAIR / 2, EV13_COL_Y0, NR.HAIR, EV13_COL_Y1 - EV13_COL_Y0), NR.WHITE, 70)
 
-    # --- the three tiers: rows over hairlines in the right column (the cog, grey TIER n, the goal cyan, the effect red / cyan right aligned).
+    # --- the three tiers: dark row tiles in the right column (the cog, grey TIER n, the goal cyan, the effect red / cyan right aligned).
     # On the result the reached one has a cyan outline over a faint cyan fill and REACHED, the others are dimmed (t2r-ext ev_tick).
     NR.section(b, a, "evTiers", EV_TIER_X, NR.R1, EV13_COL_Y0 + 20, "TIERS")
     tw = NR.R1 - EV_TIER_X
     for k in range(3):
         c = b.group(f"evChip{k}", a, b.tl(EV_TIER_X, EV_TIER_Y + k * (EV_TIER_H + EV_TIER_GAP), tw, EV_TIER_H))["guid"]
-        b.rect(f"evChip{k}Bg", c, b.tl(0, EV_TIER_H + EV_TIER_GAP / 2 - NR.HAIR / 2, tw, NR.HAIR), F13_HAIR, 255, visible=int(k < 2))
-        b.rect(f"evChip{k}Hi", c, b.tl(-20, 0, tw + 40, EV_TIER_H), HEALTHY, 26, visible=0)
-        b.frame(f"evChip{k}Frame", c, b.tl(-20, 0, tw + 40, EV_TIER_H), HEALTHY, 210, 4.0, visible=0)    # the tier reached (result page)
-        b.image(f"evChip{k}Cog", c, b.tl(6, (EV_TIER_H - 50) / 2, 50, 50), GEAR_ICON, F13_COG, 255, scaleMode="StretchAspect")
-        b.text(f"evChip{k}Tier", c, NR.lm(84, 0, 280, EV_TIER_H), f"TIER {k + 1}", NR.pt(18), NR.GREY, tracking=3)
+        b.rect(f"evChip{k}Bg", c, b.tl(0, 0, tw, EV_TIER_H), NR.TILE, NR.TILE_A)
+        b.rect(f"evChip{k}Hi", c, b.tl(0, 0, tw, EV_TIER_H), HEALTHY, 26, visible=0)
+        b.frame(f"evChip{k}Frame", c, b.tl(0, 0, tw, EV_TIER_H), HEALTHY, 210, 4.0, visible=0)    # the tier reached (result page)
+        b.image(f"evChip{k}Cog", c, b.tl(36, (EV_TIER_H - 50) / 2, 50, 50), GEAR_ICON, NR.GREY, 255, scaleMode="StretchAspect")
+        b.text(f"evChip{k}Tier", c, NR.lm(114, 0, 250, EV_TIER_H), f"TIER {k + 1}", NR.pt(18), NR.GREY, tracking=3)
         b.text(f"evChip{k}Big", c, NR.lm(EV_TIER_BIG_X, 0, 760, EV_TIER_H), "3 DOWNS", NR.pt(30), HEALTHY, tracking=2)
-        b.text(f"evChip{k}Pct", c, NR.lm(tw - 10 - 620, 0, 620, EV_TIER_H, right=1), "LOSE 40%", NR.pt(24), SICK, align=2,
+        b.text(f"evChip{k}Pct", c, NR.lm(tw - 40 - 620, 0, 620, EV_TIER_H, right=1), "LOSE 40%", NR.pt(24), SICK, align=2,
                tracking=3)
         tg = b.group(f"evChip{k}Tag", c, b.fill(), visible=0)["guid"]
         b.text(f"evChip{k}TagTx", tg, NR.lm(EV_TIER_TAG_R - 400, 0, 400, EV_TIER_H, right=1), "REACHED", NR.pt(16), HEALTHY, align=2, tracking=5)
@@ -1505,7 +1512,8 @@ def event_demo(page, mode, kind, fac=1, day=14, tier=0, lost=0, join=0, survivor
     txt = lambda n, s: by[n].update(text=s)
     grey = lambda s: '<font color="#8C8C8C">%s</font>' % s
     wk, dw = day // 7 + 1, day % 7 + 1
-    f13_demo(by, fac, "INCOMING EVENT" if mode == "announce" else "EVENT RESULT", day, day)
+    NR.demo_header(by, "SERAPHITE CLAN" if fac == 2 else "WLF CLAN", "INCOMING EVENT" if mode == "announce" else "EVENT RESULT")   # = ev_nr_fill / pmnr_header
+    NR.demo_week(by, wk, dw, day)
     NR.demo_prompts(by, [("", "CONTINUE", 1, "menu:select")])
     NR.demo_section(by, "evTiers", EV_TIER_X, NR.R1, "TIERS")
     red = lambda s: '<font color="#fd6d51">%s</font>' % s
@@ -1700,7 +1708,7 @@ def preview_event(wdir, out_dir):
     for name, kw in shots:
         tmp = os.path.join(tempfile.gettempdir(), "t2r-" + name + ".widget.json")
         json.dump(event_demo(page, **kw), open(tmp, "w", encoding="utf-8"))
-        print(widget_preview.render(tmp, os.path.join(out_dir, name + ".png")))
+        print(widget_preview.render(tmp, os.path.join(out_dir, name + ".png"), bg=nr.preview_bg(os.path.join(tempfile.gettempdir(), "t2r-nr-bg.png"))))
 
 
 # which event each key art stands behind (t2r-ext ev_art_key) -> the demo that shows it

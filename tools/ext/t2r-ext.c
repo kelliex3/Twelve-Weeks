@@ -52982,7 +52982,7 @@ static int cl13_post_open(int day, int won, const char *map);      // clan13.c: 
 static int cl13_post_active(void);
 static void cl13_post_end(const char *how);
 #include "pmsfx.c"             // post-match sounds: No Return's score count / stamp / page waves (rip_postmatch_sfx.py)
-#include "fac13ui.c"           // the 2013 Factions header of the clan event page (f13_header; clan_widgets.py f13_header); the post-match page has the No Return frame (pmnr_header)
+#include "fac13ui.c"           // the 2013 Factions header (f13_header; clan_widgets.py f13_header) - unused now: the post-match and clan event pages have the No Return frame (pmnr_header)
 static float nr_tw(const char *t, float pt);        // nrui.c (included far below): a text's estimated width (translated, tags skipped)
 // UI redesign: the supply counter, the clan event page and the mission pick fill the shared No Return frame (nrui.c, included far below this
 // point); these glue functions are defined right after that include (pmnr_* below friends13.c)
@@ -74703,12 +74703,12 @@ static void ac_note_down(uint32_t downer, uint32_t victim) { (void)downer; (void
 static void ac_tick(void) {}
 #endif
 #include "nrui.c"              // the shared No Return page frame of the redesign: breadcrumb, Q/E tab strip + extension tabs, week block, boxed prompts (tools/features/nr_style.py)
-// the clan event page's frame (ev_fill, far above; the 2013 header f13_header, fac13ui.c): the tier section rule, the one prompt.
+// the clan event page's frame (ev_fill, far above; the No Return breadcrumb + week block, pmnr_header): the tier section rule, the one prompt.
 // (the REACHED label of the result's tier is a plain cyan text in the row: ev_fill shows it)
 #define EV_TIER_X 2020.0f                // clan_widgets.py EV_TIER_X / EV13_COL_Y0 + 20
 static void ev_nr_fill(const clan_t *c, int fac, int d, int tier) {
     (void)c; (void)tier;
-    f13_header(fac, g_eva_page_test ? "EVENT ART TEST" : g_ev.mode == 1 ? "INCOMING EVENT" : "EVENT RESULT", d, d);
+    pmnr_header(fac, g_eva_page_test ? "EVENT ART TEST" : g_ev.mode == 1 ? "INCOMING EVENT" : "EVENT RESULT", d, d);
     nr_section("anim-group.evTiers", EV_TIER_X, NR_R1, 1390.0f + 20.0f, "TIERS", "", 36.0f);
     static const nr_prompt_t P[1] = {{"menu:select", NULL, "CONTINUE", 1}};
     nr_prompts(P, 1);
