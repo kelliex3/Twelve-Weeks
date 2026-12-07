@@ -25,6 +25,9 @@ public partial class MainWindow
 	private MapItem? _geoItem;
 	private MeshData? _geoMesh;
 	private HashSet<int> _geoSel = new HashSet<int>();
+	// one object is often split into several submeshes of the SAME name (a fence in two partitions): a drag / Ctrl-click / 'Whole object'
+	// also selects in those parts.  _geoSel = the active part (_geoMesh), this = the other parts of the same object (same item, same name).
+	private readonly Dictionary<MeshData, HashSet<int>> _geoSelMore = new Dictionary<MeshData, HashSet<int>>();
 	private List<GeoEditEntry> _geoEdits = new List<GeoEditEntry>();
 	private List<GeoEditEntry> _geoAuto = new List<GeoEditEntry>();         // snow_fill.py's <key>-geoedits-auto.json: applied after the user's file, read-only, never saved
 	private bool _geoTrack;
@@ -174,6 +177,105 @@ public partial class MainWindow
 		}
 	}
 
+	/// <summary>The submesh an edit names.  by its record offset (sm_offset) when the edit has one: the item holds two submeshes of that name
+	/// (a fence in two partitions) and the first one by name is the wrong one - 'Remove triangles' on the second part redrew the first and looked like
+	/// it did nothing.</summary>
+	private static MeshData? GeoMeshOf(MapItem it, GeoEditEntry o)
+	{
+		string s = o.SubOffset ?? "";
+		if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && long.TryParse(s.Substring(2), System.Globalization.NumberStyles.HexNumber, Inv, out long off))
+		{
+			MeshData? at = it.Meshes.FirstOrDefault(x => x.FileOffset == off && x.Name == o.Mesh);
+			if (at != null)
+			{
+				return at;
+			}
+		}
+		return it.Meshes.FirstOrDefault(x => x.Name == o.Mesh);
+	}
+
+	/// <summary>The other submeshes of the selected object: same item, same name as the active one.</summary>
+	private List<MeshData> GeoSiblings()
+	{
+		if (_geoItem == null || _geoMesh == null)
+		{
+			return new List<MeshData>();
+		}
+		MeshData a = _geoMesh;
+		return _geoItem.Meshes.Where(m => !ReferenceEquals(m, a) && m.Name == a.Name).ToList();
+	}
+
+	/// <summary>Every selected (part, triangles) of the object: the active part first.</summary>
+	private List<(MeshData Mesh, HashSet<int> Tris)> GeoSelParts()
+	{
+		List<(MeshData, HashSet<int>)> r = new List<(MeshData, HashSet<int>)>();
+		if (_geoMesh != null && _geoSel.Count > 0)
+		{
+			r.Add((_geoMesh, _geoSel));
+		}
+		foreach (MeshData m in GeoSiblings())
+		{
+			if (_geoSelMore.TryGetValue(m, out HashSet<int>? s) && s.Count > 0)
+			{
+				r.Add((m, s));
+			}
+		}
+		return r;
+	}
+
+	/// <summary>Drops other-part selections that no longer belong to the active object; an empty active part hands over to the biggest other one.</summary>
+	private void GeoTidyParts()
+	{
+		List<MeshData> sib = GeoSiblings();
+		if (_viewport != null && _geoItem != null)
+		{
+			// triangles a geometry edit already removed are not drawn: a flood / grow / 'Whole object' must not count them (304 of 304 selected, nothing to remove)
+			if (_geoMesh != null && _viewport.RemovedTris(_geoItem, _geoMesh) is HashSet<int> g0)
+			{
+				_geoSel.ExceptWith(g0);
+			}
+			foreach (var kv in _geoSelMore)
+			{
+				if (_viewport.RemovedTris(_geoItem, kv.Key) is HashSet<int> g1)
+				{
+					kv.Value.ExceptWith(g1);
+				}
+			}
+		}
+		foreach (MeshData k in _geoSelMore.Keys.ToList())
+		{
+			if (!sib.Contains(k) || _geoSelMore[k].Count == 0)
+			{
+				_geoSelMore.Remove(k);
+			}
+		}
+		if (_geoSel.Count == 0 && _geoSelMore.Count > 0)
+		{
+			MeshData big = _geoSelMore.OrderByDescending(kv => kv.Value.Count).First().Key;
+			_geoSel = _geoSelMore[big];
+			_geoSelMore.Remove(big);
+			_geoMesh = big;
+		}
+	}
+
+	private int GeoPartNo(MeshData m) => _geoItem == null ? 1 : _geoItem.Meshes.Where(x => x.Name == m.Name).ToList().IndexOf(m) + 1;
+
+	/// <summary>Makes another part of the same object the active one, keeping what is selected in each part.</summary>
+	private void GeoActivatePart(MeshData m)
+	{
+		if (ReferenceEquals(m, _geoMesh))
+		{
+			return;
+		}
+		if (_geoMesh != null && _geoSel.Count > 0)
+		{
+			_geoSelMore[_geoMesh] = _geoSel;
+		}
+		_geoSel = _geoSelMore.TryGetValue(m, out HashSet<int>? s) ? s : new HashSet<int>();
+		_geoSelMore.Remove(m);
+		_geoMesh = m;
+	}
+
 	/// <summary>Redraws one level item from every active edit of its asset (except `exclude`): removed triangles (tris, detach), moved vertices (morph, in list order),
 	/// the detached pieces at their moved pose.</summary>
 	private void RefreshGeoItem(MapItem it, GeoEditEntry? exclude)
@@ -197,7 +299,7 @@ public partial class MainWindow
 		}
 		foreach (GeoEditEntry o in allEdits.Where(e => e.Kind != "instance" && e.Kind != "transform" && e.Level == level && e.Asset == it.BaseName))
 		{
-			MeshData? m = it.Meshes.FirstOrDefault(x => x.Name == o.Mesh);
+			MeshData? m = GeoMeshOf(it, o);
 			if (m == null)
 			{
 				continue;
@@ -296,6 +398,7 @@ public partial class MainWindow
 			_kit.GeoTris = new List<float[]>();
 		}
 		_geoSel.Clear();
+		_geoSelMore.Clear();
 		GeoLiveClearPreview();
 		if (_snowPreview != null)
 		{
@@ -326,7 +429,17 @@ public partial class MainWindow
 			_geoStatus.Text = "Nothing selected. Click the geometry in the scene.";
 			return;
 		}
+		List<(MeshData Mesh, HashSet<int> Tris)> parts = GeoSelParts();
 		float[] box = GeoEditStore.WorldBox(_geoMesh, _geoSel, _geoItem.Transform, 0.03f);
+		foreach (var (pm, pt) in parts.Skip(1))
+		{
+			float[] b2 = GeoEditStore.WorldBox(pm, pt, _geoItem.Transform, 0.03f);
+			for (int k = 0; k < 3; k++)
+			{
+				box[k] = Math.Min(box[k], b2[k]);
+				box[k + 3] = Math.Max(box[k + 3], b2[k + 3]);
+			}
+		}
 		GeoCollisionPreview(box);
 		if (_snPreview?.IsChecked == true)
 		{
@@ -340,7 +453,11 @@ public partial class MainWindow
 		}
 		var (bShared, bFree) = GeoTopo.DetachFit(_geoMesh, _geoSel);
 		int shared = _viewport?.MapItems.Count(i => ReferenceEquals(i.Meshes, _geoItem.Meshes)) ?? 1;
-		_geoStatus.Text = $"{_geoItem.Name} / {_geoMesh.Name}: {_geoSel.Count} of {_geoMesh.Indices.Count / 3} triangles selected. Collision triangles wholly inside the selection box: {(ct.HasValue ? coll.ToString() : "unknown (collision not loaded)")}."
+		int nParts = 1 + GeoSiblings().Count;
+		string what = parts.Count > 1
+			? $"{parts.Sum(x => x.Tris.Count)} of {parts.Sum(x => x.Mesh.Indices.Count / 3)} triangles selected in {parts.Count} of the {nParts} parts of this object"
+			: $"{_geoSel.Count} of {_geoMesh.Indices.Count / 3} triangles selected" + (nParts > 1 ? $" (part {GeoPartNo(_geoMesh)} of {nParts}: drag over the rest or 'Whole object' to take every part)" : "");
+		_geoStatus.Text = $"{_geoItem.Name} / {_geoMesh.Name}: {what}. Collision triangles wholly inside the selection box: {(ct.HasValue ? coll.ToString() : "unknown (collision not loaded)")}."
 			+ (shared > 1 ? $"  This mesh is shared by {shared} placements: only 'Remove whole instance' works." : "")
 			// an ivy / leaf card over a wall: its triangles are big and mostly see-through, cutting them barely changes the look
 			+ (_geoMesh.Material?.AlphaTested == true ? "  This is a see-through card (ivy, leaves, grass) lying over other geometry: click a bare spot to reach the surface behind it." : "")
@@ -390,7 +507,7 @@ public partial class MainWindow
 		return inside;
 	}
 
-	/// <summary>Releases a drag: every triangle of the active submesh (else the one under the drag start) whose centre projects into the rectangle / lasso.</summary>
+	/// <summary>Releases a drag: every drawn triangle of the selected object (else the one under the drag start), in all its same-name parts, that the rectangle / lasso touches.</summary>
 	private void GeoDragEnd(Point up, bool shift, bool ctrl)
 	{
 		if (_overlay != null)
@@ -407,51 +524,71 @@ public partial class MainWindow
 		{
 			return;
 		}
-		if (_geoMesh == null || _geoItem == null)
+		// which object: the one already selected (click the fence, then drag around it: starting the drag on the ground beside it keeps the
+		// fence); with nothing selected, the object under the drag start
+		bool none = _geoItem == null || _geoMesh == null || (_geoSel.Count == 0 && _geoSelMore.Values.All(s => s.Count == 0));
+		var hit = none ? _viewport.PickTriangle((int)_geoDown.X, (int)_geoDown.Y) : null;
+		if (hit != null)
 		{
-			var hit = _viewport.PickTriangle((int)_geoDown.X, (int)_geoDown.Y);
-			if (hit == null)
-			{
-				NoticeKit("Start the drag on the geometry (or click a part first): the box / lasso selects inside the active submesh.");
-				return;
-			}
 			_geoItem = hit.Value.Item;
 			_geoMesh = hit.Value.Mesh;
-			_geoSel.Clear();
+			_geoSel = new HashSet<int>();
+			_geoSelMore.Clear();
+		}
+		if (_geoMesh == null || _geoItem == null)
+		{
+			NoticeKit("Click the object first (or start the drag on it): the box / lasso selects inside the selected object, in all its parts.");
+			return;
 		}
 		Rect rect = new Rect(_geoDown, up);
-		HashSet<int> inside = new HashSet<int>();
-		MeshData m = _geoMesh!;
-		for (int t = 0; t < m.Indices.Count / 3; t++)
+		bool In(System.Numerics.Vector3 w) => _viewport.WorldToView(w, out Point sp) && (_geoLasso && poly.Count > 2 ? InPoly(poly, sp) : rect.Contains(sp));
+		// every part of the object (the submeshes of this item with the active one's name: a fence in two partitions); a triangle is taken when its
+		// centre or any corner is inside (thin planks: the centre alone missed some that were drawn inside the lasso); removed ones are skipped
+		foreach (MeshData m in new[] { _geoMesh }.Concat(GeoSiblings()).ToList())
 		{
-			int a = m.Indices[3 * t], b = m.Indices[3 * t + 1], c = m.Indices[3 * t + 2];
-			if (a == b || (uint)a >= (uint)m.Vertices.Count || (uint)b >= (uint)m.Vertices.Count || (uint)c >= (uint)m.Vertices.Count)
+			HashSet<int> inside = new HashSet<int>();
+			HashSet<int>? gone = _viewport.RemovedTris(_geoItem, m);
+			System.Numerics.Matrix4x4 T = _geoItem.Transform;
+			for (int t = 0; t < m.Indices.Count / 3; t++)
 			{
-				continue;
-			}
-			System.Numerics.Vector3 ctr = System.Numerics.Vector3.Transform((m.Vertices[a] + m.Vertices[b] + m.Vertices[c]) / 3f, _geoItem!.Transform);
-			if (_viewport.WorldToView(ctr, out Point sp) && (_geoLasso && poly.Count > 2 ? InPoly(poly, sp) : rect.Contains(sp)))
-			{
-				inside.Add(t);
-			}
-		}
-		if (ctrl)
-		{
-			foreach (int t in inside)
-			{
-				if (!_geoSel.Remove(t))
+				int a = m.Indices[3 * t], b = m.Indices[3 * t + 1], c = m.Indices[3 * t + 2];
+				if (a == b || (uint)a >= (uint)m.Vertices.Count || (uint)b >= (uint)m.Vertices.Count || (uint)c >= (uint)m.Vertices.Count || (gone != null && gone.Contains(t)))
 				{
-					_geoSel.Add(t);
+					continue;
+				}
+				System.Numerics.Vector3 wa = System.Numerics.Vector3.Transform(m.Vertices[a], T), wb = System.Numerics.Vector3.Transform(m.Vertices[b], T), wc = System.Numerics.Vector3.Transform(m.Vertices[c], T);
+				if (In((wa + wb + wc) / 3f) || In(wa) || In(wb) || In(wc))
+				{
+					inside.Add(t);
 				}
 			}
-		}
-		else if (shift)
-		{
-			_geoSel.UnionWith(inside);
-		}
-		else
-		{
-			_geoSel = inside;
+			HashSet<int> cur = ReferenceEquals(m, _geoMesh) ? _geoSel : (_geoSelMore.TryGetValue(m, out HashSet<int>? s0) ? s0 : new HashSet<int>());
+			if (ctrl)
+			{
+				foreach (int t in inside)
+				{
+					if (!cur.Remove(t))
+					{
+						cur.Add(t);
+					}
+				}
+			}
+			else if (shift)
+			{
+				cur.UnionWith(inside);
+			}
+			else
+			{
+				cur = inside;
+			}
+			if (ReferenceEquals(m, _geoMesh))
+			{
+				_geoSel = cur;
+			}
+			else
+			{
+				_geoSelMore[m] = cur;
+			}
 		}
 		GeoShow();
 		_overlay?.Surface.Invalidate();
@@ -530,13 +667,22 @@ public partial class MainWindow
 			return;
 		}
 		var (item, mesh, tri) = hit.Value;
-		if (!ReferenceEquals(item, _geoItem) || !ReferenceEquals(mesh, _geoMesh))
+		bool multi = shift || ctrl;
+		if (multi && ReferenceEquals(item, _geoItem) && _geoMesh != null && mesh.Name == _geoMesh.Name)
 		{
-			_geoSel.Clear();
+			GeoActivatePart(mesh);                  // Ctrl / Shift + click on another part of the same object adds to the selection
+		}
+		else if (!ReferenceEquals(item, _geoItem) || !ReferenceEquals(mesh, _geoMesh))
+		{
+			_geoSel = new HashSet<int>();
+			_geoSelMore.Clear();
 			_geoItem = item;
 			_geoMesh = mesh;
 		}
-		bool multi = shift || ctrl;
+		if (!multi)
+		{
+			_geoSelMore.Clear();
+		}
 		if (dbl)
 		{
 			HashSet<int> f = GeoFlood(mesh, tri);
@@ -565,9 +711,31 @@ public partial class MainWindow
 
 	private void GeoShow()
 	{
+		GeoTidyParts();
 		if (_geoItem != null && _geoMesh != null)
 		{
-			_viewport?.ShowGeoHighlight(_geoItem, _geoMesh, _geoSel);
+			List<(MeshData Mesh, HashSet<int> Tris)> parts = GeoSelParts();
+			if (parts.Count <= 1)
+			{
+				_viewport?.ShowGeoHighlight(_geoItem, _geoMesh, _geoSel);
+			}
+			else
+			{
+				// several parts: one highlight mesh holding the selected triangles of each (item-local positions, like the parts)
+				MeshData h = new MeshData { Name = "geo-selection-parts" };
+				foreach (var (pm, pt) in parts)
+				{
+					foreach (int t in pt)
+					{
+						int o = h.Vertices.Count;
+						h.Vertices.Add(pm.Vertices[pm.Indices[3 * t]]);
+						h.Vertices.Add(pm.Vertices[pm.Indices[3 * t + 1]]);
+						h.Vertices.Add(pm.Vertices[pm.Indices[3 * t + 2]]);
+						h.Indices.Add(o); h.Indices.Add(o + 1); h.Indices.Add(o + 2);
+					}
+				}
+				_viewport?.ShowGeoHighlight(_geoItem, h, Enumerable.Range(0, h.Indices.Count / 3));
+			}
 		}
 		GeoLiveSync();
 		GeoStatus();
@@ -597,8 +765,12 @@ public partial class MainWindow
 		case "island":
 			_geoSel = _geoSel.SelectMany(x => t.IslandOf(x)).ToHashSet();
 			break;
-		case "all":
+		case "all":                                  // the whole object: every part of it (same-name submeshes of this item)
 			_geoSel = Enumerable.Range(0, _geoMesh.Indices.Count / 3).Where(i => _geoMesh.Indices[3 * i] != _geoMesh.Indices[3 * i + 1]).ToHashSet();
+			foreach (MeshData m in GeoSiblings())
+			{
+				_geoSelMore[m] = Enumerable.Range(0, m.Indices.Count / 3).Where(i => m.Indices[3 * i] != m.Indices[3 * i + 1]).ToHashSet();
+			}
 			break;
 		}
 		GeoShow();
@@ -1228,17 +1400,40 @@ public partial class MainWindow
 				NoticeKit("Two submeshes of this item have the same name and this package has no submesh offsets: use 'Remove whole instance'.");
 				return;
 			}
-			g.Kind = "tris";
-			g.Mesh = _geoMesh.Name;
-			if (repeated)
-			{
-				g.SubOffset = "0x" + _geoMesh.FileOffset.ToString("x");      // the same name twice: the pipeline picks the submesh by its record offset
-			}
-			g.Tris = _geoSel.OrderBy(x => x).ToList();
-			g.Box = GeoEditStore.WorldBox(_geoMesh, _geoSel, it.Transform, 0.03f);
-			g.Name = $"{it.BaseName} part {_geoEdits.Count(e => e.Asset == it.BaseName) + 1}";
+			// one entry per selected part of the object (a lasso over a fence split in two partitions), one undo step for all of them
+			List<(MeshData Mesh, HashSet<int> Tris)> parts = GeoSelParts();
 			var ct = _viewport.CollisionOf(g.Level);
-			g.CollisionTriangles = ct.HasValue ? GeoEditStore.CollisionInside(ct.Value.Tris, ct.Value.Count, g.Box).Count : 0;
+			List<GeoEditEntry> made = new List<GeoEditEntry>();
+			int nextNo = _geoEdits.Count(e => e.Asset == it.BaseName) + 1;
+			foreach (var (pm, pt) in parts)
+			{
+				GeoEditEntry e = new GeoEditEntry { Level = g.Level, Asset = g.Asset, Collision = g.Collision, Kind = "tris", Mesh = pm.Name };
+				if (repeated)
+				{
+					e.SubOffset = "0x" + pm.FileOffset.ToString("x");      // the same name twice: the pipeline picks the submesh by its record offset
+				}
+				e.Tris = pt.OrderBy(x => x).ToList();
+				e.Box = GeoEditStore.WorldBox(pm, pt, it.Transform, 0.03f);
+				e.Name = $"{it.BaseName} part {nextNo++}";
+				e.CollisionTriangles = ct.HasValue ? GeoEditStore.CollisionInside(ct.Value.Tris, ct.Value.Count, e.Box).Count : 0;
+				made.Add(e);
+			}
+			if (made.Count > 1)
+			{
+				GeoClear();
+				int undoAt = _document.Undo.UndoCount;
+				foreach (GeoEditEntry e in made)
+				{
+					_geoEdits.RemoveAll(x => x.Kind == e.Kind && x.Level == e.Level && x.Id == e.Id);
+					GeoRemoveCommand c = new GeoRemoveCommand(this, e, fresh: true, active: true, $"Remove {e.Name}");
+					c.Apply();
+					_document.Undo.Record(c);
+				}
+				_document.Undo.MergeSince(undoAt, $"Remove {made.Sum(e => e.Tris.Count)} triangles ({made.Count} parts of {it.BaseName})");
+				NoticeKit($"Removed {made.Sum(e => e.Tris.Count)} triangles in {made.Count} parts of the object ({string.Join(", ", made.Select(e => e.Name))}). Saved to {Path.GetFileName(GeoSpecPath() ?? "(not saved)")}; Ctrl+Z brings them back.");
+				return;
+			}
+			g = made[0];
 		}
 		// removing the same thing again replaces its older entries (a restored copy would otherwise keep the record "restored" in the build)
 		_geoEdits.RemoveAll(e => e.Kind == g.Kind && e.Level == g.Level && e.Id == g.Id);
@@ -1384,7 +1579,7 @@ public partial class MainWindow
 		_geoStatus = ToolUi.Note();
 		Button B(string t, string tip, Action a, bool primary = false) => ToolUi.Btn(t, tip, () => { a(); NoteModeAction(t, a); }, primary);
 		// ---- select
-		_geoLassoBox = new CheckBox { Content = "Lasso drag (L)", Margin = new Thickness(0, 2, 0, 6), ToolTip = "Drag in the scene: box (default) or lasso selects the triangles of the active submesh whose centre is inside; Shift adds, Ctrl toggles" };
+		_geoLassoBox = new CheckBox { Content = "Lasso drag (L)", Margin = new Thickness(0, 2, 0, 6), ToolTip = "Drag in the scene: box (default) or lasso selects every drawn triangle of the selected object (click it first; else the object under the drag start) that it touches, in all parts of that object; Shift adds, Ctrl toggles" };
 		_geoLassoBox.Click += (_, _) => _geoLasso = _geoLassoBox.IsChecked == true;
 		StackPanel selBody = new StackPanel();
 		selBody.Children.Add(ToolUi.Flow(
@@ -1393,7 +1588,7 @@ public partial class MainWindow
 			B("Same plane", "Grow over attached triangles with (nearly) the same normal (was: Coplanar)", () => GeoOp("coplanar")),
 			B("Closed part", "Grow the selection to the whole connected part(s) (shared vertex indices): what Detach needs", () => GeoOp("closed")),
 			B("Island", "Grow the selection to the whole triangle island(s) it touches", () => GeoOp("island")),
-			B("Whole submesh", "Select every triangle of this submesh (= one material)", () => GeoOp("all")),
+			B("Whole object", "Select every triangle of this object, in all its parts (an object can be split into several submeshes of the same name)", () => GeoOp("all")),
 			B("Clear", "Clear the selection", GeoClear)));
 		selBody.Children.Add(_geoLassoBox);
 		// ---- collision that goes with the edits: one toggle, the old pickers under Advanced

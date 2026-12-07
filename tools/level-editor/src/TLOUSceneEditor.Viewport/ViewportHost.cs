@@ -3881,6 +3881,7 @@ public sealed partial class ViewportHost : IDisposable
 		_selectedMapItem = null;
 		_mapSel.Clear();
 		_mapItems.Clear();
+		_geoGone.Clear();
 		_mapLocalBounds.Clear();
 		_mapTrianglesLoaded = 0L;
 		_mapGroupsSkipped = 0;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -1650,6 +1650,16 @@ public sealed partial class ViewportHost
 
 	private readonly HashSet<ModelInstance> _geoOut = new HashSet<ModelInstance>();
 
+	// triangles a geometry edit removed (RebuildItemWithout): not drawn, so a click / drag must not take them.  The MeshData keeps them
+	// (the edit is reversible), and the pick used to land on the invisible removed face: 'Remove triangles' then "did nothing".
+	private readonly Dictionary<MapItem, Dictionary<MeshData, HashSet<int>>> _geoGone = new Dictionary<MapItem, Dictionary<MeshData, HashSet<int>>>();
+
+	/// <summary>Triangles of this submesh that the viewport no longer draws (removed by a geometry edit), or null.</summary>
+	public HashSet<int>? RemovedTris(MapItem item, MeshData mesh)
+	{
+		return _geoGone.TryGetValue(item, out Dictionary<MeshData, HashSet<int>>? d) && d.TryGetValue(mesh, out HashSet<int>? s) ? s : null;
+	}
+
 	/// <summary>Nearest triangle of the visible level geometry under a surface pixel: (item, submesh, triangle index).</summary>
 	public (MapItem Item, MeshData Mesh, int Tri)? PickTriangle(int x, int y)
 	{
@@ -1722,12 +1732,13 @@ public sealed partial class ViewportHost
 				}
 				int vc = md.Vertices.Count;
 				bool twoSided = TwoSided(item, md);
+				HashSet<int>? gone = visibleOnly ? RemovedTris(item, md) : null;
 				for (int i = 0; i + 2 < md.Indices.Count; i += 3)
 				{
 					int a = md.Indices[i], b = md.Indices[i + 1], c = md.Indices[i + 2];
-					if ((uint)a >= (uint)vc || (uint)b >= (uint)vc || (uint)c >= (uint)vc || a == b)
+					if ((uint)a >= (uint)vc || (uint)b >= (uint)vc || (uint)c >= (uint)vc || a == b || (gone != null && gone.Contains(i / 3)))
 					{
-						continue;   // degenerate (already cut) triangles are not pickable
+						continue;   // degenerate (already cut) and removed-in-the-editor triangles are not pickable
 					}
 					float? t = RayTriangleSided(lo, ld, md.Vertices[a], md.Vertices[b], md.Vertices[c], out bool front, out float bu, out float bv);
 					if (!t.HasValue || (visibleOnly && twoSided && CutOutAt(md, a, b, c, bu, bv)))
@@ -1885,6 +1896,15 @@ public sealed partial class ViewportHost
 	public void RebuildItemWithout(MapItem item, Dictionary<MeshData, HashSet<int>> removed, Dictionary<MeshData, Dictionary<int, Vector3>>? moved = null)
 	{
 		NoteLiveEdit(item, removed, moved);
+		Dictionary<MeshData, HashSet<int>> gone = removed.Where(kv => kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => new HashSet<int>(kv.Value));
+		if (gone.Count > 0)
+		{
+			_geoGone[item] = gone;
+		}
+		else
+		{
+			_geoGone.Remove(item);
+		}
 		List<MeshData> list = new List<MeshData>();
 		foreach (MeshData m in item.Meshes)
 		{

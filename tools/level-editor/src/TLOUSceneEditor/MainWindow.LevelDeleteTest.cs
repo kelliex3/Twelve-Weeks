@@ -117,6 +117,9 @@ public partial class MainWindow
 					rep.Add($"     geometry edit pick: {rays} rays at drawn faces, old pick took a face not drawn there (back face / see-through) {oldHidden}x; e.g. {first}");
 					Check(oldHidden == 0 || newSeen == spots, $"Geometry edit picks the drawn face, not a hidden layer on it ({newSeen} of {spots})");
 				}
+				// an object split into two submeshes of the same name (Houses fence res_bow_house_fence_a: 656 + 304 triangles): a removal of the
+				// second part redrew the first ("Remove triangles did nothing"), the lasso took one part only, removed faces stayed pickable
+				await GeoPartsTest(rep, Check);
 				// a child spawner is stored in its parent's space (window papers / drawer pickups stood near the world origin)
 				Spawner par = SpawnerPresets.SimpleObject(new Vector3(10f, 0f, 0f), _ => _document.GenerateSpawnerName("selftest-parent-1"));
 				par.RotationEuler = new Vector3(0f, 90f, 0f);
@@ -179,5 +182,109 @@ public partial class MainWindow
 			}
 		};
 		return true;
+	}
+
+	/// <summary>self-test (leveldelete): Geometry edit on an object split into several submeshes of the same name.</summary>
+	private async Task GeoPartsTest(List<string> rep, Action<bool, string> Check)
+	{
+		MapItem? it = _viewport!.MapItems.Where(i => !i.Hidden && i.Meshes.Any(m => m.Name.Contains("bow_house_fence_aShape_shader1")) && i.Meshes.Count(m => m.Name.Contains("bow_house_fence_aShape_shader1")) > 1).FirstOrDefault()
+			?? _viewport.MapItems.FirstOrDefault(i => !i.Hidden && i.Meshes.GroupBy(m => m.Name).Any(g => g.Count() > 1 && g.All(m => m.FileOffset >= 0 && m.Indices.Count >= 30)));
+		if (it == null)
+		{
+			Check(false, "an object split into two submeshes of the same name exists in this map");
+			return;
+		}
+		string nm = it.Meshes.GroupBy(m => m.Name).First(g => g.Count() > 1).Key;
+		List<MeshData> parts = it.Meshes.Where(m => m.Name == nm).ToList();
+		rep.Add($"     parts test: {it.Name} ({LevelOf(it)}) / {nm}: {parts.Count} parts, {string.Join(" + ", parts.Select(m => $"{m.Indices.Count / 3} @0x{m.FileOffset:x}"))} triangles");
+		SetGeoMode(true);
+		await Task.Delay(500);
+		// 1. saved removals of this object (the designer's Houses parts 1 + 2): each is drawn removed on ITS part
+		List<GeoEditEntry> saved = _geoEdits.Where(e => e.Active && e.Kind == "tris" && e.Level == LevelOf(it) && e.Mesh == nm).ToList();
+		foreach (GeoEditEntry e in saved)
+		{
+			MeshData? m = GeoMeshOf(it, e);
+			HashSet<int>? gone = m == null ? null : _viewport.RemovedTris(it, m);
+			Check(m != null && (e.SubOffset.Length == 0 || "0x" + m.FileOffset.ToString("x") == e.SubOffset) && gone != null && e.Tris.All(gone.Contains), $"saved removal {e.Name} ({e.Tris.Count} triangles, {e.SubOffset}) is drawn removed on its own part ({gone?.Count ?? 0} removed there)");
+		}
+		foreach (GeoEditEntry e in saved)
+		{
+			e.Active = false;
+			ApplyOne(e, false);
+		}
+		await Task.Delay(300);
+		Check(parts.All(m => (_viewport.RemovedTris(it, m)?.Count ?? 0) == 0), "with them off every part is drawn whole");
+		// 2. a box drag over the object takes every part
+		Vector3 lo = new Vector3(float.MaxValue), hi = new Vector3(float.MinValue);
+		foreach (MeshData m in parts)
+		{
+			foreach (Vector3 v in m.Vertices)
+			{
+				Vector3 w = Vector3.Transform(v, it.Transform);
+				lo = Vector3.Min(lo, w);
+				hi = Vector3.Max(hi, w);
+			}
+		}
+		Vector3 c = (lo + hi) * 0.5f;
+		float r = MathF.Max(3f, (hi - lo).Length() * 1.2f);
+		Vector3 eye = c + Vector3.Normalize(new Vector3(0.7f, 0.45f, 0.55f)) * r;
+		_viewport.CameraController.PlaceAt(new Location(eye.X, eye.Y, eye.Z), c - eye);
+		await Task.Delay(400);
+		double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
+		int inView = 0, total = 0;
+		foreach (MeshData m in parts)
+		{
+			foreach (Vector3 v in m.Vertices)
+			{
+				total++;
+				if (_viewport.WorldToView(Vector3.Transform(v, it.Transform), out System.Windows.Point sp))
+				{
+					inView++;
+					x0 = Math.Min(x0, sp.X); y0 = Math.Min(y0, sp.Y); x1 = Math.Max(x1, sp.X); y1 = Math.Max(y1, sp.Y);
+				}
+			}
+		}
+		_geoItem = it;
+		_geoMesh = parts[0];
+		_geoSel = new HashSet<int> { Enumerable.Range(0, parts[0].Indices.Count / 3).First(t => parts[0].Indices[3 * t] != parts[0].Indices[3 * t + 1]) };   // as a user does: click the fence, then drag around it
+		_geoSelMore.Clear();
+		bool wasLasso = _geoLasso;
+		_geoLasso = false;
+		_geoDown = new System.Windows.Point(x0 - 4, y0 - 4);
+		GeoDragEnd(new System.Windows.Point(x1 + 4, y1 + 4), false, false);
+		_geoLasso = wasLasso;
+		int live = parts.Sum(m => Enumerable.Range(0, m.Indices.Count / 3).Count(t => m.Indices[3 * t] != m.Indices[3 * t + 1]));
+		var sel = GeoSelParts();
+		rep.Add($"     drag box ({x0:0},{y0:0})-({x1:0},{y1:0}), {inView} of {total} vertices in view: {sel.Count} parts, {sel.Sum(p => p.Tris.Count)} of {live} triangles; status: {_geoStatus?.Text}");
+		Check(sel.Count == parts.Count && sel.Sum(p => p.Tris.Count) == live, $"a drag over the whole object selects every part ({sel.Sum(p => p.Tris.Count)} of {live} triangles in {sel.Count} of {parts.Count} parts)");
+		// 3. Remove triangles: one entry per part (each with its submesh offset), each drawn removed on its part, one undo step
+		int undo0 = _document.Undo.UndoCount;
+		GeoRemove(false);
+		await Task.Delay(300);
+		List<GeoEditEntry> made = _geoEdits.Where(e => e.Active && e.Kind == "tris" && !saved.Contains(e) && e.Level == LevelOf(it) && e.Mesh == nm).ToList();
+		Check(made.Count == parts.Count && made.Select(e => e.SubOffset).Distinct().Count() == parts.Count, $"Remove triangles wrote one entry per part ({made.Count}: {string.Join(", ", made.Select(e => e.SubOffset + " x" + e.Tris.Count))})");
+		Check(parts.All(m => (_viewport.RemovedTris(it, m)?.Count ?? 0) == Enumerable.Range(0, m.Indices.Count / 3).Count(t => m.Indices[3 * t] != m.Indices[3 * t + 1])), "every part is drawn without its triangles");
+		Check(_document.Undo.UndoCount == undo0 + 1, $"one undo step ({_document.Undo.UndoCount - undo0})");
+		// a click on a removed face goes through it
+		MeshData p1 = parts[parts.Count - 1];
+		int tt = Enumerable.Range(0, p1.Indices.Count / 3).First(t => p1.Indices[3 * t] != p1.Indices[3 * t + 1]);
+		Vector3 ta = Vector3.Transform(p1.Vertices[p1.Indices[3 * tt]], it.Transform), tb = Vector3.Transform(p1.Vertices[p1.Indices[3 * tt + 1]], it.Transform), tc = Vector3.Transform(p1.Vertices[p1.Indices[3 * tt + 2]], it.Transform);
+		Vector3 tctr = (ta + tb + tc) / 3f, tn = Vector3.Normalize(Vector3.Cross(tb - ta, tc - ta));
+		var pk = _viewport.PickTriangleRay(tctr + tn * 2f, -tn);
+		Check(pk == null || !ReferenceEquals(pk.Value.Mesh, p1) || pk.Value.Tri != tt, "a click on a removed face does not take it");
+		Undo_Click(this, null!);
+		await Task.Delay(300);
+		Check(!_geoEdits.Any(made.Contains) && parts.All(m => (_viewport.RemovedTris(it, m)?.Count ?? 0) == 0), "Ctrl+Z brings every part back");
+		foreach (GeoEditEntry e in saved)
+		{
+			if (!_geoEdits.Contains(e))
+			{
+				_geoEdits.Add(e);
+			}
+			e.Active = true;
+			ApplyOne(e, true);
+		}
+		SaveGeoEdits();
+		SetGeoMode(false);
 	}
 }
