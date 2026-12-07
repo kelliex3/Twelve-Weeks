@@ -38084,6 +38084,11 @@ static void set_hp_hook(uint8_t *comp, int32_t hp) {
             uint8_t *pp = ph ? ((uint8_t *(*)(uint64_t))VMA(0x18000A200))(ph) : NULL;
             if (pp && !IsBadReadPtr(pp + 0x610, 8) && *(uint8_t **)(pp + 0x610) == comp) {
                 char w[64]; mod_off((uint64_t)__builtin_return_address(0), w, sizeof w);
+                if (!IsBadReadPtr(comp + 0x40, 4) && *(int32_t *)(comp + 0x40) < 1) {   // already dead here (a 2nd lethal hit on the corpse):
+                    // holding it at 1 brought the corpse back - read alive, stood up idle, hitmarker / heal prompt / outline on a dead player
+                    static int nd; if (LOGCAP(nd, 30)) xlog("blast guard: lethal hp %d on slot %u's puppet passed through - it is already dead here (no hold), caller %s", hp, s, w);
+                    break;
+                }
                 static int nb; if (LOGCAP(nb, 30)) xlog("blast guard: lethal hp %d on slot %u's puppet held at 1 (the victim's machine decides), caller %s", hp, s, w);
                 hp = 1; break;
             }
