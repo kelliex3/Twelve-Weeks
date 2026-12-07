@@ -33,6 +33,7 @@ Edit entry (sp_maps.json "edits" of a map, or an apply-spec file):
   submesh name>", "cut_tris": [triangle indices of that submesh]}  (one piece of the ivy cards of a level-section mesh;
   tools/maps/ivy_float.py writes these)
   "cut_index": [submesh indices] restricts a world cut to those submeshes (converted Part I paks have no submesh names; box = world box)
+  collision may carry its own "box" (else the edit box): a triangle cut's collision is looser than its render faces (geoedit.coll_box)
   "cut_offset": "0x142d40" restricts it to the submesh whose record sits at that pak offset (Scene Editor sm_offset: an item with two
   submeshes of the same name, e.g. a fence split in two partitions).  An explicit cut_tris cut also cuts the matching triangles of the
   submesh's LOD_1/LOD_2 copies (lod_cut), else the removed piece comes back when the camera is far away.
@@ -2508,7 +2509,7 @@ def plan_edits(level_edits, src_render, src_phys):
                             keys = np.array(k2, np.int64)
                             T = Ta_[[pos_[x] for x in k2]]
                 else:
-                    keys, T = _tri_sel(it.mesh, box, cc.get("tags"), cc.get("mode", "inside"), cc.get("not_tags"))
+                    keys, T = _tri_sel(it.mesh, cc.get("box") or box, cc.get("tags"), cc.get("mode", "inside"), cc.get("not_tags"))   # cc box: geoedit.coll_box (a cut's collision stands off its render faces)
                 if len(keys):
                     # whole primitives only: a quad that loses ONE of its two triangles (key ^ 1 = the other half) leaves the simd tree with a leaf
                     # that no longer matches its primitive (validate_mesh "simd leaves != prims", measured on the Jackson supermarket)

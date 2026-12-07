@@ -88,6 +88,16 @@ def transform_parts(g):
     return round(ang, 4), [round(x, 4) for x in pv], [round(moved[j] - pv[j], 4) for j in range(3)], rot
 
 
+COLL_PAD_XZ, COLL_PAD_DOWN, COLL_PAD_UP = 0.15, 0.03, 0.25     # m
+
+
+def coll_box(b):
+    """the collision box of a triangle cut (Remove triangles): the render box grown 15 cm sideways and 25 cm up, 3 cm down.  A fence's collision
+    is a thicker, taller hull than its planks (Houses res_bow_house_fence_a 12-07: 6 of its 108 collision triangles lay wholly inside the render box,
+    the rest stood as an invisible wall in the opened gap); 3 cm down keeps the ground under it."""
+    return [b[0] - COLL_PAD_XZ, b[1] - COLL_PAD_DOWN, b[2] - COLL_PAD_XZ, b[3] + COLL_PAD_XZ, b[4] + COLL_PAD_UP, b[5] + COLL_PAD_XZ]
+
+
 def to_level_edit(g):
     if g.get("kind") == "transform":                  # the editor's whole-object move (Inspector > Enable editing): placement + its collision, in place
         ang, pv, d, rot = transform_parts(g)
@@ -113,6 +123,8 @@ def to_level_edit(g):
              "collision": False if mode == "none" else {"mode": mode, "orphans": True}}
         if not e["render"]["cut_name"]:
             del e["render"]["cut_name"]
+        if e["collision"] is not False and mode in ("inside", "centroid"):
+            e["collision"]["box"] = coll_box(g["box"])
         if g.get("sm_offset"):                        # the item has two submeshes of this name: the editor saved which one (its record offset)
             e["render"]["cut_offset"] = g["sm_offset"]
     return e
