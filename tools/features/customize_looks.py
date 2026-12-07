@@ -142,9 +142,21 @@ def patch_customize_looks(chars_path, modules_path):
 
     # every mesh / prop record by name (the first look that wears it)
     mesh_any, prop_any = {}, {}
+    # the first record by name that carries a skin tint key (+0x30 -> {count, keys}, count >= 1 and a key): for the lower-arm templates below
+    mesh_keyed = {}
+
+    def has_key(m):
+        if not f.is_ptr(m + 0x30):
+            return False
+        ko = f.q(m + 0x30)
+        kc = struct.unpack_from("<I", f.data, ko)[0]
+        return bool(kc) and f.is_ptr(ko + 8) and any(f.q(f.q(ko + 8) + 8 * q) for q in range(kc))
+
     for sid, lo in sorted(looks.items(), key=lambda kv: kv[1]):
         for m in arr(lo, 0xa0):
             mesh_any.setdefault(cstr(f.q(m + 0x10)), m)
+            if has_key(m):
+                mesh_keyed.setdefault(cstr(f.q(m + 0x10)), m)
         for m in arr(lo, 0xb0):
             prop_any.setdefault(cstr(f.q(m + 0x10)), m)
 
@@ -199,6 +211,15 @@ def patch_customize_looks(chars_path, modules_path):
                 struct.pack_into("<Q", blob, 8 + 0x10, strings[n])
                 struct.pack_into("<Q", blob, 8 + 0x18, dp._fnv(n))
                 blob[8 + 0x48] = int(n in ci.ARMOR_PARTS)       # (an armour piece spawns hidden, the armour rig shows it)
+                if (tpl.endswith("-loarm-l") or tpl.endswith("-loarm-r")) and not has_key(mesh_any[tpl]) and tpl in mesh_keyed:
+                    # A lower arm holds the kit hands (scar-m-hands / scar-f-hands, the material the face's palette colour tints). The
+                    # first record of a template by name can be a look without a palette whose record has no tint key: for
+                    # scar-male-a-jacket-torso-loarm-r that is joel-player-seraphite's. Every male part copied from it (the hand kit
+                    # scar-t2r-handm-kit and the Seraphite coat / robe / poncho / skin kits) drew its RIGHT hand untinted: one hand in
+                    # the face's colour, the other in the stock texture's. Take the key of a record of the same name that has one.
+                    if 8 + 0x30 not in slots:
+                        slots.append(8 + 0x30)
+                    struct.pack_into("<Q", blob, 8 + 0x30, f.q(mesh_keyed[tpl] + 0x30))
                 if n in ci.HANDTINT_PARTS:
                     # a WLF top's hand-tint copy: the skin on it takes the outfit's palette colour only through a tint KEY in the part's
                     # record (+0x30 -> {count, keys}; the engine colours a part with palette-map[key]). The key object of a Seraphite
@@ -707,4 +728,26 @@ def verify_customize_looks(chars_path, info):
                         for q in range(min(kc, 4)):
                             key = f.q(f.q(ko + 8) + 8 * q)
                             assert not key or key in have or key in dp.TINT_DEFAULT_KEYS, f"{name}: part {dp._cstr(f, f.q(m + 0x10))} tint key {key:x} not in its palette"
+    # every lower arm a t2r-cz record wears holds hands on the face-tinted material: it needs a tint key, else that hand keeps the stock
+    # texture's colour under every face (the male right hand of every top that wears the hand kit or a Seraphite kit copy).
+    # KELLIE parts are baked on purpose (no key).
+    nokey = set()
+    for name in info:
+        lo = looks.get(dp._fnv(name))
+        nm = struct.unpack_from("<I", f.data, lo + 0xa8)[0]
+        a = f.q(lo + 0xa0)
+        for k in range(nm):
+            m = f.q(a + 8 * k)
+            pn = dp._cstr(f, f.q(m + 0x10))
+            if not (pn.endswith("-loarm-l") or pn.endswith("-loarm-r")) or pn.startswith("t2r-kl-"):
+                continue
+            ok = False
+            if f.is_ptr(m + 0x30):
+                ko = f.q(m + 0x30)
+                kc = struct.unpack_from("<I", f.data, ko)[0]
+                ok = bool(kc) and f.is_ptr(ko + 8) and any(f.q(f.q(ko + 8) + 8 * q) for q in range(kc))
+            if not ok:
+                nokey.add(pn)
+    if nokey:
+        raise SystemExit("customize looks: lower arms without a skin tint key (that hand ignores the face's colour): " + ", ".join(sorted(nokey)[:12]))
     print(f"customize looks: verified {len(info)} records")
