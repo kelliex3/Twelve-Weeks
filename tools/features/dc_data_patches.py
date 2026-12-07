@@ -779,7 +779,7 @@ T1_AIM_FLINCH = [(17, 50), (20, 100), (21, 60), (22, 100), (25, 175), (34, 225),
 T1_NONAIM_FLINCH = [(0, 150), (20, 200), (100, 425)]
 FACTIONS_2013 = {
     # exactly 2013's values (exactly like 2013)
-    "rifle-vepr":                 ("variable-rifle",        0.30, 10,   70,  70, 12, 200, 1.2),   # 2013 kick 90 / 90 / 15 felt far stronger here (scoped shots missed): -45 %; then a bit too strong: 70 / 70 / 12
+    "rifle-vepr":                 ("variable-rifle",        0.36, 10,   80,  80, 14, 200, 1.2),   # 2013 kick 90 / 90 / 15 felt far stronger here (scoped shots missed): -45 %; then a bit too strong: 70 / 70 / 12; nerf: .36 s (2013 .30; t2r-ext WEAPON_STATS sets it per level), kick 80 / 80 / 14
     "rifle-remington-bolt":       ("rifle-bolt",            0.75, 1,    30,  60, 10, 144, 1.75),
     "rifle-mpx5":                 ("full-auto rifle",       0.24, 12,   41.85, 55.8, 9.77, None, None),  # kick tuned (2013: 40-55 / 18)
     "pistol-beretta":             ("pistol-9mm",            0.23, 7,   105, 105, 12, 200, 1.2),
@@ -806,7 +806,7 @@ AIM_2013 = {
     # Variable Rifle spam fix: one shot's bloom took .3 s to go = the .30 s interval, so full-speed fire stayed at the standing .23 deg.
     # Now .5 s: paced (>= .5 s) shots stay at .23, full speed adds ~.08 deg per shot (base) to the 1.05 cap.
     "rifle-vepr":             ("variable-rifle",   0.20, 0.3, 20, [(0, .23), (1.5, .60), (1000, .75)], [(0, 0), (5, 0), (40, .50), (1000, .66)],
-                               {"gone": 0.5}),
+                               {"bloom": 0.28, "gone": 0.65}),   # nerf: bloom per shot .20 -> .28, one shot gone in .65 s (> the .36 s interval)
     # Semi-Auto Rifle (the crosshair got rather large when shooting consecutively): the straight 2013 port (shot .25, cap
     # = worst move .70 + the 2013 +0x10 delay .4 = 1.10 deg, one shot gone in 1.36 s x .25/.85 = .4 s) let spam fire climb to 4.4x the standing .25 deg
     # (38 cm at 20 m) because TLOU2 holds the bloom while the player-state check is true.  Last element = overrides: shot .15 (between the auto .13 and
