@@ -220,7 +220,7 @@ a{color:var(--white)}
 <li>Every removal is listed at the bottom of the panel. <b>Restore</b> brings one back. <kbd>Ctrl</kbd> <kbd>Z</kbd> works too.</li>
 <li><kbd>Esc</kbd> leaves Geometry edit.</li>
 </ol>
-<div class="warn"><b>Check the collision.</b> Turn on <b>Collision</b> on the Scene toolbar and look at the spot. If a wall of collision is left where the object was, players will hit something they cannot see. Remove it in Collision edit (part 9).</div>
+<div class="note"><b>The collision goes with it.</b> Removing an object (here, or with <kbd>Delete</kbd> on a selected object) takes its collision out too. Moving an object (part 6) moves its collision. You do not need to delete that collision yourself. Turn on <b>Collision</b> on the Scene toolbar to see it: only if a piece is still left where the object was, remove that piece in Collision edit (part 9).</div>
 <p>Right-click in Geometry edit for a menu with every action. <kbd>Shift</kbd> <kbd>R</kbd> repeats the last one.</p>
 
 <!-- ================================================================ -->
@@ -245,7 +245,8 @@ a{color:var(--white)}
 <!-- ================================================================ -->
 <h2 id="coll">9. Fix invisible walls and holes <a class="top" href="#">top</a></h2>
 <p>Collision is what players stand on and bump into. Turn on <b>Collision</b> on the Scene toolbar to see it. <b>Other</b> also shows plants and water in orange (players are not stopped by those).</p>
-<p>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd> for <b>Collision edit</b>:</p>
+<p><b>Why collision is separate:</b> in this game, a level's collision is not part of its objects. Each level has one big collision mesh for the whole level, and an object's collision is just the triangles of that mesh inside the object's box. That is how the editor knows what to take along when you move or remove an object.</p>
+<p>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd> for <b>Collision edit</b>. It shows the collision as the game will have it: objects you moved show their collision at the new spot, and the collision of what you removed is already gone (a message says how many).</p>
 <table>
 <tr><td>Pick</td><td>Click a triangle. <kbd>Shift</kbd> adds, <kbd>Ctrl</kbd> toggles, double-click = connected, drag = box. The box also picks through walls.</td></tr>
 <tr><td>Only show what is near</td><td><b>r (m)</b>: only collision within this many metres of the camera (30 by default).</td></tr>
