@@ -4,6 +4,7 @@ use crate::desk::Desk;
 use crate::log;
 use crate::model::{AutomodExecution, Channel, Envelope, Guild, Interaction, Member, MemberRemove, Ready, RoleDelete, RoleEvent};
 use crate::net::{Body, File, Rest};
+use crate::msglog;
 use crate::{commands, desk, live, piracy};
 use hyper::Method;
 use serde_json::{json, Value};
@@ -30,6 +31,7 @@ pub struct Bot {
     pub automod_dirty: Notify,
     started: AtomicBool,
     pub piracy_rule: Mutex<Option<u64>>,
+    pub msglog: Mutex<msglog::Store>,
 }
 
 fn parse<'a, T: serde::Deserialize<'a>>(d: &'a serde_json::value::RawValue) -> Option<T> {
@@ -41,7 +43,12 @@ impl Bot {
         let rest = Rest::new(&cfg.token)?;
         let reports = cfg.desk.as_ref().map(|d| d.reports_dir.clone()).unwrap_or_default();
         let desk = Desk::new(&dir, reports);
+        let store = match cfg.msg_log.as_ref() {
+            Some(m) => msglog::Store::open(&dir.join("msglog"), m.days, crate::util::now_secs() as i64),
+            None => msglog::Store::default(),
+        };
         Ok(Bot {
+            msglog: Mutex::new(store),
             cfg,
             dir,
             rest,
@@ -147,6 +154,16 @@ impl Bot {
                     tokio::spawn(piracy::on_execution(self.clone(), ex));
                 }
             }
+            "MESSAGE_CREATE" | "MESSAGE_UPDATE" => {
+                if let Some(m) = parse::<msglog::Msg>(d) {
+                    msglog::on_message(self, m, t == "MESSAGE_UPDATE");
+                }
+            }
+            "MESSAGE_DELETE" | "MESSAGE_DELETE_BULK" => {
+                if let Some(gone) = parse::<msglog::Deleted>(d) {
+                    tokio::spawn(msglog::on_delete(self.clone(), gone));
+                }
+            }
             "INTERACTION_CREATE" => {
                 if let Some(it) = parse::<Interaction>(d) {
                     if it.guild_id == Some(guild) {
@@ -172,6 +189,9 @@ impl Bot {
         });
         if self.cfg.desk.is_some() {
             tokio::spawn(desk::run(self.clone()));
+        }
+        if self.cfg.msg_log.is_some() {
+            tokio::spawn(msglog::setup(self.clone()));
         }
         if self.cfg.live.is_some() {
             tokio::spawn(live::run(self.clone()));
@@ -283,7 +303,11 @@ async fn interaction(bot: Arc<Bot>, it: Interaction) {
 }
 
 pub async fn run(bot: Arc<Bot>) -> Result<(), String> {
-    let mut shard = Shard::new(ShardId::ONE, bot.cfg.token.clone(), Intents::GUILDS | Intents::GUILD_MEMBERS | Intents::AUTO_MODERATION_EXECUTION);
+    let mut intents = Intents::GUILDS | Intents::GUILD_MEMBERS | Intents::AUTO_MODERATION_EXECUTION;
+    if bot.cfg.msg_log.is_some() {
+        intents |= Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+    }
+    let mut shard = Shard::new(ShardId::ONE, bot.cfg.token.clone(), intents);
     loop {
         let next = poll_fn(|cx| futures_core::Stream::poll_next(Pin::new(&mut shard), cx)).await;
         match next {

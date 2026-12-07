@@ -6,6 +6,7 @@ mod config;
 mod desk;
 mod live;
 mod model;
+mod msglog;
 mod net;
 mod piracy;
 mod post;

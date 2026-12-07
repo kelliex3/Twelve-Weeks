@@ -67,6 +67,7 @@ pub fn definitions(desk: bool) -> Value {
         cmd("ping", "Why your ping is high and how matches connect (P2P)", None, vec![]),
         cmd("cnd", "How Twelve Weeks keeps the risk of a cease and desist (C&D) from Sony low", None, vec![]),
         cmd("rank", "How ranks work and what the numbers mean", None, vec![]),
+        cmd("cantconnect", "Stuck on the TWELVE WEEKS loading screen? Fixes, and how to tell if the servers are down", None, vec![]),
         cmd("kofi", "How to support the developer personally (Ko-fi)", None, vec![]),
     ];
     if desk {
@@ -371,13 +372,33 @@ Matches are P2P: one player hosts, and everyone connects to that player through 
 - A lagging host is replaced when a better one is in the match.
 **Tips:** use a cable, not Wi-Fi. No downloads, streams or VPN while you play.";
 
+pub fn cantconnect_text(downloads: &str, reports: &str) -> String {
+    format!(
+        "## Stuck on the TWELVE WEEKS loading screen?
+Give it 2 minutes first. If it does not move on, or drops you back to the title screen, the game cannot reach the server.
+
+**1. Are the servers down?** Look at the **LIVE PLAYERS** channels. If they say **offline**, or an announcement says so, it is not your PC: wait a few minutes and try again. Busy evenings can also slow the server down.
+
+**2. If the servers are up:**
+- Close the game. Close Steam completely, start it again and log in.
+- Open the launcher (latest from {downloads}), press **UPDATE**, then **PLAY** there, not in Steam.
+- Verify the game files in Steam, remove other mods, then press **UPDATE** again.
+- Turn off VPNs. Allow `tlou-ii.exe` and `t2r-steam.exe` through your firewall.
+- Your internet provider or antivirus may block `twelve-weeks.com` (web protection, safe browsing). Allow the site, or set your DNS to `1.1.1.1`.
+
+**Still stuck?** Press **REPORT A BUG** in the launcher, then post your report code in {reports}."
+    )
+}
+
 pub fn safe_text(downloads: &str) -> String {
     format!(
         "## Is it safe?
 Yes. Windows or your antivirus warns because the launcher is not signed. A signing certificate costs hundreds of dollars a year, and the creator cannot afford one.
 **To run it:** More info > Run anyway.
 **Check it yourself:** the source is public on <https://github.com/kelliex3/Twelve-Weeks> (only the anti-cheat is private).
-Download only from {downloads}."
+Download only from {downloads}.
+
+**Want to help?** You can support the creator personally on Ko-fi: <https://ko-fi.com/kelliex3>. Optional, no perks."
     )
 }
 
@@ -408,6 +429,12 @@ pub async fn command(bot: &Bot, it: &Interaction) {
         "ping" => plain(bot, it, PING_TEXT, None).await,
         "cnd" => plain(bot, it, CND_TEXT, None).await,
         "rank" => rank(bot, it).await,
+        "cantconnect" => {
+            let downloads = bot.cache().mention("downloads");
+            // a forum, so not text_named
+            let reports = bot.cache().any_named("bug-reports").map(|c| format!("<#{}>", c.id)).unwrap_or_else(|| "#bug-reports".into());
+            plain(bot, it, &cantconnect_text(&downloads, &reports), None).await
+        }
         "safe" => {
             let where_ = bot.cache().mention("downloads");
             plain(bot, it, &safe_text(&where_), None).await
@@ -595,8 +622,8 @@ mod tests {
     fn command_set() {
         let all = definitions(true);
         let names: Vec<&str> = all.as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["lfg", "sneakpeek", "announce", "patchnotes", "welcome-preview", "files", "install", "singleplayer", "mark", "spacewar", "safe", "ping", "cnd", "rank", "kofi", "known-issue", "report"]);
-        assert_eq!(definitions(false).as_array().unwrap().len(), 10);
+        assert_eq!(names, ["lfg", "sneakpeek", "announce", "patchnotes", "welcome-preview", "files", "install", "singleplayer", "mark", "spacewar", "safe", "ping", "cnd", "rank", "cantconnect", "kofi", "known-issue", "report"]);
+        assert_eq!(definitions(false).as_array().unwrap().len(), 16);
         for c in all.as_array().unwrap() {
             let opts = c["options"].as_array().unwrap();
             let first_optional = opts.iter().position(|o| o["required"] == false).unwrap_or(opts.len());
