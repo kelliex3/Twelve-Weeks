@@ -487,10 +487,10 @@ const GAMEDATA = {
     "supp": 2,
     "desc": "A rifle with a variable zoom scope. Press jump while aiming to change the zoom level. Four body shots to down.",
     "stats": [
-     6,
      5,
      5,
-     7
+     5,
+     6
     ]
    },
    {

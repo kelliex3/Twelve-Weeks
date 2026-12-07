@@ -1832,7 +1832,10 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     {"rifle-burst", 0, 0, {9, 12, 15}, {0.11f, 0.1f, 0.09f}, {1, 1.25f, 1.5f}, {28, 22, 15}, {40, 32, 20}, {19, 15, 10}, 30},
     // Burst Pistol: .11 s inside the burst (.107 / .105 upgraded), the gap after it stays the 2013 base (.48 s)
     {"pistol-glock", 0x16878, 1, {9, 9, 12}, {0.11f, 0.107f, 0.105f}, {1, 1.2f, 1.8f}, {22, 20, 17}, {32, 27, 25}, {15, 13, 10}, 30},
-    {"rifle-vepr", 0, 0, {10, 12, 15}, {0.3f, 0.265f, 0.243f}, {1, 1.25f, 1.5f}, {90, 70, 60}, {90, 70, 60}, {15, 12, 10}, 30},           // Variable Rifle
+    // Variable Rifle nerf: interval .30 / .265 / .243 -> .36 / .33 / .30 (level II = the old level 0; 4 body shots 1.08 / .99 / .90 s, was
+    // .90 / .80 / .73), upgrades take off less kick: ratio 90 / 80 / 70 (was 90 / 70 / 60) on the def base 80 / 80 / 14
+    // (dc_data_patches.FACTIONS_2013) = 80 / 71 / 62 (was 70 / 54 / 47)
+    {"rifle-vepr", 0, 0, {10, 12, 15}, {0.36f, 0.33f, 0.30f}, {1, 1.25f, 1.5f}, {90, 80, 70}, {90, 80, 70}, {15, 13, 12}, 30},           // Variable Rifle
     // Hunting Rifle (2013: reload x1 / 1 / 1.33, no rate row): reload x1 / 1.15 / 1.33; the bolt per level = re-timed rechamber clips
     // (vintage_bolt.HUNT_SPEED, hbl_answer), aimed 1.97 / 1.66 / 1.46 s shot to shot
     {"rifle-remington-bolt", 0, 0, {0}, {0}, {1, 1.15f, 1.33f}, {0}, {0}, {0}, 7},
@@ -55070,7 +55073,7 @@ static void lo_list_page(char entered) {
 // every bar from ROF_IV and checks ROF_IV against the real tables (WEAPON_STATS, dc_data_patches); gen-gamedata.py reads this table for the launcher.
 // The reload / damage / accuracy bars are the 2013 stats (not derived).
 static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS[] = {
-    {"rifle-vepr", 6, 5, 5, 7},  {"rifle-remington-bolt", 3, 3, 9, 10}, {"rifle-mpx5", 7, 6, 3, 5},
+    {"rifle-vepr", 5, 5, 5, 6},  {"rifle-remington-bolt", 3, 3, 9, 10}, {"rifle-mpx5", 7, 6, 3, 5},
     {"shotgun-baserri-over-under", 2, 3, 10, 2}, {"shotgun-remington-pump", 6, 3, 10, 3},
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
@@ -55088,7 +55091,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
 };
 // Real sustained interval T per gun (the input of the rate-of-fire formula above); test_stat_display.py checks each against its source.
 static const struct { const char *weapon; float t; } ROF_IV[] = {
-    {"rifle-vepr", 0.30f}, {"rifle-remington-bolt", 0.75f}, {"rifle-mpx5", 0.214f}, {"shotgun-baserri-over-under", 0.90f}, {"shotgun-remington-pump", 0.30f},
+    {"rifle-vepr", 0.36f}, {"rifle-remington-bolt", 0.75f}, {"rifle-mpx5", 0.214f}, {"shotgun-baserri-over-under", 0.90f}, {"shotgun-remington-pump", 0.30f},
     {"bow-ellie", 0.75f}, {"crossbow", 0.90f}, {EXPBOW_ID, 0.30f},
     {"pistol-beretta", 0.23f}, {"pistol-glock", 0.2333f},             // glock: (2 x .11 + .48 gap) / 3
     {"pistol-revolver-taurus", 0.50f}, {"rifle-m14-semi", 0.40f},
