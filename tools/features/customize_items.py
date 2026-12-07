@@ -1035,6 +1035,11 @@ def stock_of(part):
     return part
 
 
+def own_fit(part, copy):
+    """1 = copy is the part's own armour copy (armor_fit.py names: a 7-character alias, same length), 0 = another part's copy"""
+    return len(copy) == len(part) and copy[7:] == part[7:]
+
+
 def armor_fit():
     """{original part / prop: its entry of the list} of this build's tier-1 rows"""
     if not _FIT_CACHE:
@@ -2043,7 +2048,10 @@ def header():
     for fac in FACTIONS:
         L.append("  {" + ", ".join("{" + ", ".join(str(DEFAULTS[(fac, sex)].get(c, 0)) for c in CATS) + "}" for sex in SEXES) + "},")
     L.append("};")
-    fit = armor_fit()
+    # Only a part's OWN copy (same length, same name after the 7-character alias). The nine Seraphite coats shared the WAXED RAINCOAT
+    # shirt copy under armour; with a robe / poncho / belted coat that pair crashed the game at the match-start spawn on Houses
+    # (pose copy into a stale output descriptor, tlou-ii.exe+135667b). Those torsos keep no armour copy.
+    fit = {p: e for p, e in armor_fit().items() if own_fit(p, e["copy"])}
     L.append("// the armour-fitted copies beside the pool looks' own (armor_fit.py): original part / prop, its copy")
     L.append("#define CZ_NPUSHED_FIT %d" % len(fit))
     L.append("static const char *const CZ_PUSHED_FIT[CZ_NPUSHED_FIT + 1][2] = {%s{NULL, NULL}};" %
