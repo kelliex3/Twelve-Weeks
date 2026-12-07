@@ -33,6 +33,9 @@ Edit entry (sp_maps.json "edits" of a map, or an apply-spec file):
   submesh name>", "cut_tris": [triangle indices of that submesh]}  (one piece of the ivy cards of a level-section mesh;
   tools/maps/ivy_float.py writes these)
   "cut_index": [submesh indices] restricts a world cut to those submeshes (converted Part I paks have no submesh names; box = world box)
+  "cut_offset": "0x142d40" restricts it to the submesh whose record sits at that pak offset (Scene Editor sm_offset: an item with two
+  submeshes of the same name, e.g. a fence split in two partitions).  An explicit cut_tris cut also cuts the matching triangles of the
+  submesh's LOD_1/LOD_2 copies (lod_cut), else the removed piece comes back when the camera is far away.
   render may instead list explicit placements: {"offsets": ["0x553020", ...]}  (pak offsets of the instance matrices; `find` prints them)
   collision may select by the oriented boxes of render instances: {"obb_of": ["0x553020", ...], "margin": 0.1, "tags": [...]}
   move / rotate / transform collision is edited IN PLACE (move_in_place: vertices re-quantised, trees refitted, same size, same
@@ -1449,6 +1452,82 @@ def world_cut(p, box, mode="inside", insts=None, name=None, sub=None, tris=None,
     return out
 
 
+def submesh_at(p, offset, sub=None, what=None):
+    """[index] of the submesh whose record is at pak offset `offset` (the Scene Editor's MeshData.FileOffset, saved as sm_offset)"""
+    off = int(offset, 16) if isinstance(offset, str) else int(offset)
+    hit = [i for i, s in enumerate(p.submeshes) if s["offset"] == off]
+    if not hit or (sub and not re.search(sub, p.submeshes[hit[0]]["name"])):
+        raise SystemExit("edit %r: no submesh %s at pak offset %#x (the level pak differs from the one the Scene Editor read)"
+                         % (what, sub or "", off))
+    return hit
+
+
+def _lod_of(name):
+    """(1, 'asset|res_bow_house_fence_a|..._partition0') for 'asset|LOD_1|res_bow_house_fence_a|..._partition0', (None, name) without a LOD token"""
+    parts = name.split("|")
+    for k, t in enumerate(parts):
+        m = re.match(r"(?i)^lod_?(\d+)$", t)
+        if m:
+            return int(m.group(1)), "|".join(parts[:k] + ["*"] + parts[k + 1:])
+    return None, name
+
+
+def lod_cut(p, cut, insts=None):
+    """An explicit triangle cut (Scene Editor 'Remove triangles') names LOD_0 triangles; the game draws the submesh's LOD_1 / LOD_2 copy
+    from further away, so the removed piece came back at a distance.  -> cut with every LOD_k (k > 0) copy of a cut LOD_0 submesh cut
+    where its triangle centres lie nearest a removed LOD_0 triangle (the copy that best matches the LOD_0 bounds, used by one placement).
+    LOD_k entries that world_cut made from the LOD_0 triangle numbers (cut_sub matches every LOD) are replaced: those numbers mean other
+    triangles there."""
+    out = {i: t for i, t in cut.items() if not (_lod_of(p.submeshes[i]["name"])[0] or 0)}
+    owners = {}
+    for it in (insts if insts is not None else find_instances(p)):
+        for _, ids in it.names:
+            for i in ids:
+                owners[i] = owners.get(i, 0) + 1
+
+    def hdr(i):
+        o = p.submeshes[i]["offset"]
+        return np.array(struct.unpack_from("<3f", p.d, o) + struct.unpack_from("<3f", p.d, o + 16))
+
+    for i in list(out):
+        lv, rest = _lod_of(p.submeshes[i]["name"])
+        if lv != 0:
+            continue
+        T0 = submesh_tris(p, i)
+        I0 = np.array(p.indices(p.submeshes[i]), np.int64).reshape(-1, 3)
+        live = I0[:, 0] != I0[:, 1]
+        gone = np.zeros(len(T0), bool)
+        gone[np.asarray(out[i], np.int64)] = True
+        keep = live & ~gone
+        c0 = T0.mean(1)
+        sibs = {}
+        for j, s in enumerate(p.submeshes):
+            lj, rj = _lod_of(s["name"])
+            if lj and rj == rest and owners.get(j, 0) <= 1:
+                d = np.abs(hdr(j) - hdr(i)).sum()
+                if lj not in sibs or d < sibs[lj][1]:
+                    sibs[lj] = (j, d)
+        for lj, (j, _) in sorted(sibs.items()):
+            T1 = submesh_tris(p, j)
+            I1 = np.array(p.indices(p.submeshes[j]), np.int64).reshape(-1, 3)
+            if not len(T1):
+                continue
+            c1 = T1.mean(1)
+            if not keep.any():
+                sel = I1[:, 0] != I1[:, 1]
+            else:
+                near_gone = np.full(len(c1), np.inf)
+                near_keep = np.full(len(c1), np.inf)
+                for a in range(0, len(c1), 512):                           # chunked: merged meshes reach 10k+ triangles
+                    D = ((c1[a:a + 512, None, :] - c0[None, :, :]) ** 2).sum(2)
+                    near_gone[a:a + 512] = np.where(gone[None, :], D, np.inf).min(1)
+                    near_keep[a:a + 512] = np.where(keep[None, :], D, np.inf).min(1)
+                sel = (near_gone < near_keep) & (I1[:, 0] != I1[:, 1])
+            if sel.any():
+                out[j] = np.nonzero(sel)[0]
+    return out
+
+
 def cut_triangles(buf, p, i, tris):
     sm = p.submeshes[i]
     base = sm["index"]
@@ -2364,9 +2443,14 @@ def plan_edits(level_edits, src_render, src_phys):
                 if e["action"] != "remove":
                     raise SystemExit("edit %r: world-space render meshes can only be cut ('remove')" % e.get("name"))
                 hid = []
+                index = rc.get("cut_index")
+                if rc.get("cut_offset"):
+                    index = submesh_at(src_render, rc["cut_offset"], rc.get("cut_sub"), e.get("name"))
                 pl["cut"] = world_cut(src_render, box, rc.get("mode", "inside"), insts, rc.get("cut_name"), rc.get("cut_sub"),
                                       rc.get("cut_tris"), hide=hid, skip_shared=bool(rc.get("skip_shared")),
-                                      index=rc.get("cut_index"))
+                                      index=index)
+                if rc.get("cut_tris") is not None and pl["cut"]:
+                    pl["cut"] = lod_cut(src_render, pl["cut"], insts)
                 pl["render"] = list(pl["render"]) + hid
         cc = e.get("collision", {})
         if cc is not False:

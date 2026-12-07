@@ -113,6 +113,8 @@ def to_level_edit(g):
              "collision": False if mode == "none" else {"mode": mode, "orphans": True}}
         if not e["render"]["cut_name"]:
             del e["render"]["cut_name"]
+        if g.get("sm_offset"):                        # the item has two submeshes of this name: the editor saved which one (its record offset)
+            e["render"]["cut_offset"] = g["sm_offset"]
     return e
 
 
