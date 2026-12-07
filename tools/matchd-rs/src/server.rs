@@ -11,6 +11,8 @@
 //!                          {"op": "join", "sid", "slot", "name", "team"}       join in progress (see tools/matchd/server.py for the full spec)
 //!                          {"op": "intstate", "sid", "stages": [s0, s1], "progress": [p0, p1], "need": 5}   interrogation progress
 //!                          {"op": "ping", "t"} | {"op": "status"}
+//!                          {"op": "voice_keep", "mid", "slot", "tag"}   keep one player's match voice (a player report; see voicerec.rs)
+//!                          "create" may carry "mid" (the daemon's match id): the voice files are named by it
 //!        matchd -> daemon: {"ev": "result", "sid", "gen", "winner", "info"} | {"ev": "closed", "sid", "gen", "why"} | {"ev": "pong", "t", "matches"}
 //!                          {"ev": "status", "matches": [...]}
 //!        Results wait for a daemon link (kept until one is connected and has read them).
@@ -20,6 +22,7 @@ use crate::loot::SpotDef;
 use crate::json::Json;
 use crate::log::Log;
 use crate::rng::Rng;
+use crate::voicerec::VoiceRec;
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, SocketAddr};
 
@@ -58,6 +61,8 @@ pub struct Server {
     vaddr: HashMap<(u32, u8), SocketAddr>,
     vbudget: HashMap<(u32, u8), (f64, u32)>,
     pub voice_fwd: u64,
+    /// the match voice recorder (off until main sets it from the environment)
+    pub voice: VoiceRec,
     /// sid -> caught panics of its match tick
     match_panics: HashMap<u32, u32>,
     pub counters: Counters,
@@ -88,6 +93,7 @@ impl Server {
             vaddr: HashMap::new(),
             vbudget: HashMap::new(),
             voice_fwd: 0,
+            voice: VoiceRec::off(),
             match_panics: HashMap::new(),
             counters: Counters::default(),
             udp_out: Vec::new(),
@@ -195,6 +201,8 @@ impl Server {
                 if let Some(&to) = self.vaddr.get(&(sid, dst)) {
                     self.voice_fwd += 1;
                     self.sendto(data.to_vec(), to);
+                    // only voice that reached another player of this match is ever written (copies for more receivers once)
+                    self.voice.on_voice(sid, src, &data[7..], now);
                 }
             }
             _ => self.counters.bad += 1,
@@ -285,6 +293,9 @@ impl Server {
                     if changed {
                         m.broadcast_roster();
                     }
+                    let names = roster_names(&m.roster);
+                    self.voice.on_create(sid, gen, &req.get("mid").map(|v| v.as_string()).unwrap_or_default(), now, names);
+                    let m = self.matches.get_mut(&sid).unwrap();
                     let line = format!("[{:08x}] updated: map {}, mode '{}', roster {}", sid, m.map_idx, m.mode, roster_line(&m.roster));
                     self.created.insert(sid, now); // (the empty-match timer counts from the daemon's latest word)
                     self.log.line(&line);
@@ -304,6 +315,7 @@ impl Server {
                 let mrng = Rng::new(self.rng.next_u64());
                 let m = Match::new(sid, roster, cfg, spots, mrng, self.log.prefixed(format!("[{:08x}]", sid)));
                 self.log.line(&format!("[{:08x}] created: map {}, mode '{}', roster {}", sid, m.map_idx, m.mode, roster_line(&m.roster)));
+                self.voice.on_create(sid, gen, &req.get("mid").map(|v| v.as_string()).unwrap_or_default(), now, roster_names(&m.roster));
                 self.matches.insert(sid, m);
                 self.gen.insert(sid, gen);
                 self.created.insert(sid, now);
@@ -364,6 +376,7 @@ impl Server {
                 }
                 None
             }
+            "voice_keep" => Some(self.voice.keep(req)),
             "ping" => Some(Json::obj(vec![("ev", Json::str("pong")), ("t", req.get("t").cloned().unwrap_or(Json::Null)), ("matches", Json::Int(self.matches.len() as i64))])),
             "status" => {
                 let c = &self.counters;
@@ -407,6 +420,7 @@ impl Server {
         self.addr_ts.retain(|k, _| k.0 != sid);
         self.vaddr.retain(|k, _| k.0 != sid);
         self.vbudget.retain(|k, _| k.0 != sid);
+        self.voice.on_close(sid, m.as_ref().map(|m| roster_names(&m.roster)).unwrap_or_default());
         if m.is_some() {
             self.log.line(&format!("[{:08x}] closed ({})", sid, why));
             self.emit(Json::obj(vec![("ev", Json::str("closed")), ("sid", Json::Int(sid as i64)), ("gen", Json::Int(gen)), ("why", Json::str(why))]));
@@ -434,6 +448,9 @@ impl Server {
     }
 
     pub fn tick(&mut self, now: f64) {
+        if let Some(line) = self.voice.tick(now, self.linked) {
+            self.emit_q.push(line);
+        }
         let sids: Vec<u32> = self.matches.keys().copied().collect();
         for sid in sids {
             let m = self.matches.get_mut(&sid).unwrap();
@@ -476,6 +493,10 @@ impl Server {
 
 fn err(why: &str) -> Json {
     Json::obj(vec![("ev", Json::str("error")), ("why", Json::str(why))])
+}
+
+fn roster_names(r: &crate::game::Roster) -> Vec<(u8, String, i64)> {
+    r.iter().map(|(s, v)| (*s, v.name.clone().unwrap_or_default(), v.team.unwrap_or(-1))).collect()
 }
 
 fn roster_line(r: &crate::game::Roster) -> String {
