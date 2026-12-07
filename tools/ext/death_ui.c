@@ -985,13 +985,16 @@ static int pmr_is_onoff(const char *t) {
 static void feature_photo_row(void) {
     static int off = -1; static uint64_t chk;
     if (ov_off("t2r-photo-mode.txt", &off, &chk)) return;
-    if (!g2_ok() || match_substate() == 6) return;
-    static uint64_t page, val, desc, walk_at; static int nlog;
+    if (!g2_ok()) return;
+    // the row is also reached from the pause menu in a live match (OPTIONS > CONTROLS over the game): walked there too, but only
+    // for 60 s per page (a match page that never holds the row is not walked forever)
+    const int live = match_substate() == 6;
+    static uint64_t page, val, desc, walk_at, since; static int nlog;
     uint64_t top = top_page(), now = GetTickCount64();
-    if (top != page) { page = top; val = desc = 0; walk_at = now + 300; }
+    if (top != page) { page = top; val = desc = 0; walk_at = now + 300; since = now; }
     if (!top) return;
     const int pl = nt_pl();
-    if ((!val || !desc) && now >= walk_at) {                 // (the description text appears once the row has the focus)
+    if ((!val || !desc) && now >= walk_at && (!live || now - since < 60000)) {                 // (the description text appears once the row has the focus)
         walk_at = now + 1000;
         typedef uint64_t (*fn_wid)(const char *, uint64_t);
         uint64_t root = ((fn_wid)VMA(0x18000E180))("anim-group", MENU_STACK);
