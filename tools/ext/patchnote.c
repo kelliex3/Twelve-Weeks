@@ -158,7 +158,7 @@ static void pn_tick(void) {
     last_top = top;
     if (top == g_pn_page) { pn_page(entered || g_pn.st != 3); return; }
     if (g_pn.st == 3) { g_pn.st = 4; xlog("patch notes: page gone (closed another way)"); return; }
-    if (top != PMAIN || g_lds_hold || ln_own_busy() || ru_busy()) return;
+    if (ru_busy() || !notes_ready(top, PMAIN, now)) return;
     if (g_pn.st == 2) {
         if (now - g_pn.pushed_at <= 1500) return;
         if (g_pn.pushes >= 3) { g_pn.st = 4; xlog("patch notes: to1/patch-notes never came up - dropped"); return; }

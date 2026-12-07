@@ -3,7 +3,7 @@
 // permanent for heavy abuse), bans are final, how to report.
 //   - I ACCEPT THE RULES is locked for RU_READ_MS (countdown in its label); CONTINUE is greyed until it is ticked. Back does nothing.
 //   - CONTINUE writes t2r-rules.txt ("accepted <RU_VER>") next to the exe: the box comes back only when RU_VER goes up (the rules text changed).
-//   - pushed on the MP menu once the TWELVE WEEKS title has gone and the launch notice is done; while it is due / up ln_busy() is true (the
+//   - pushed on the MP menu after the TWELVE WEEKS loading screen (notes_ready: the page gone, the entry hand-off over) and the launch notice; while it is due / up ln_busy() is true (the
 //     kick box, reconnect box and clan pages wait).
 //   - text: English with <font color> emphasis; the loc layer translates it piece by piece (tools/loc/pl/11-notice.txt).
 // t2r-test-autofind.txt: ticks + continues by itself once unlocked.   Logs: 'rules: ...'.   Included from t2r-ext.c after launchnote.c.
@@ -25,6 +25,16 @@ static void ru_init(void) {
     else { g_ru.st = 1; xlog("rules: due this launch (version %d, accepted %d)", RU_VER, v); }
 }
 static int ru_busy(void) { ru_init(); return g_ru.st >= 1 && g_ru.st <= 3; }
+// the RULES box and the patch notes come AFTER the TWELVE WEEKS loading screen: the MP menu on top, the loading page gone (g_lds_hold 0), the
+// entry hand-off over (g_ent_st 0; a page pushed during it would make the hand-off miss the MP menu) and the launch notice done - all of that
+// for NOTES_SETTLE_MS in a row, so the box fades in over the settled menu, not in the hand-off's fade-up
+#define NOTES_SETTLE_MS 500
+static int notes_ready(uint64_t top, uint64_t pmain, uint64_t now) {
+    static uint64_t since;
+    if (top != pmain || g_lds_hold || g_ent_st != 0 || ln_own_busy()) { since = 0; return 0; }
+    if (!since) since = now;
+    return now - since >= NOTES_SETTLE_MS;
+}
 static void ru_fill(int left_s) {
     char b[160];
     mb_text("anim-group.ruBox.ruP0", "These rules apply to every match, the voice chat and the text chat.");
@@ -126,7 +136,7 @@ static void ru_tick(void) {
     last_top = top;
     if (top == g_ru_page) { ru_page(entered || g_ru.st != 3); return; }
     if (g_ru.st == 3) { g_ru.st = 4; xlog("rules: page gone (closed another way)"); return; }
-    if (top != PMAIN || g_lds_hold || ln_own_busy()) return;
+    if (!notes_ready(top, PMAIN, now)) return;
     if (g_ru.st == 2) {
         if (now - g_ru.pushed_at <= 1500) return;
         if (g_ru.pushes >= 3) { g_ru.st = 4; xlog("rules: to1/rules-notice never came up - dropped"); return; }
