@@ -547,7 +547,7 @@ const GAMEDATA = {
     "supp": 2,
     "desc": "A reliable mid-range killer. Three body shots to down.",
     "stats": [
-     5,
+     4,
      5,
      5,
      8

@@ -1823,7 +1823,10 @@ static const struct { const char *weapon, *bundle; } FREE_BUNDLES[] = {
 #define WS_MAX 24          // weapon_stats_apply's per-row state (applied[]): at least the row count below
 static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; float iv[3], rl[3], kp0[3], kp1[3], ky[3]; int rcap; } WEAPON_STATS[] = {
     {"rifle-mpx5", 0x14408, 0, {12, 15, 18}, {0.214f, 0.205f, 0.201f}, {1, 1.25f, 1.5f}, {40, 35, 30}, {55, 45, 35}, {18, 15, 12}, 30},    // Full-Auto Rifle
-    {"rifle-m14-semi", 0, 0, {8, 11, 14}, {0.4f, 0.35f, 0.325f}, {1, 1.25f, 1.5f}, {100, 80, 70}, {100, 80, 70}, {20, 17, 15}, 30},       // Semi-Auto Rifle
+    // Semi-Auto Rifle: slower so the gap to the Variable Rifle matches 2013 again. The Variable Rifle's nerf made it
+    // x1.2 / x1.245 / x1.235 slower, so the Semi-Auto takes the same x1.2: interval 2013 .40 / .35 / .325 -> .48 / .435 / .40. Three body shots
+    // down in .96 / .87 / .80 s against the Variable's four in 1.08 / .99 / .90 (2013: .80 / .70 / .65 against .90 / .80 / .73, the same ratio).
+    {"rifle-m14-semi", 0, 0, {8, 11, 14}, {0.48f, 0.435f, 0.40f}, {1, 1.25f, 1.5f}, {100, 80, 70}, {100, 80, 70}, {20, 17, 15}, 30},       // Semi-Auto Rifle
     // Burst Rifle (net10 rifle-improvised-assault d78936b6, tools/re/t1_upgrades.py): .11 s inside the burst (.1 / .09 upgraded), the gap after a
     // burst is the build's burst-fire-settings (0.5 s, dc_data_patches.BURST_GAP); clip 9 / 12 / 15, kick 20-30 / 17-25 / 15-20, yaw 15 / 13 / 10
     // Tier 0 recoil is much more unforgiving: base kick x2.25 (45-65 / yaw 30), level 1 30-42 / 20, level 2 = the old
@@ -1941,6 +1944,11 @@ static struct { uint8_t *def; uint64_t gun; float reload, chamber; const char *n
 static int g_rl_nbolt;
 static const float LEVEL_RPM[3] = {1.0f, 1.15f, 1.3f}, LEVEL_KICK[3] = {1.0f, 0.85f, 0.7f};
 #define CROUCH_KICK 0.75f      // 2013 *net-crouch-recoil-modifier* (net10.bin): kick x0.75 crouched / prone
+// Variable Rifle scoped kick (a balance choice: the 2013
+// data has no such row): x0.75 while the scope is up (aim component player+0x2F68 byte +0x698), on top of the crouch x0.75. Aimed without the scope
+// and hip fire keep the full kick. t2r-no-vepr-scope-kick.txt next to the exe: off.
+#define VEPR_SCOPE_KICK 0.75f
+static volatile int g_vzoom_gun;                 // (defined with the variable zoom, feature_rifle_scope sets it)
 #define BURST_SHOT_GAP 0.11f          // 2013 Burst Pistol (net10.bin firearm def +0x000)
 #ifndef BURST_GAP_AFTER
 #define DOWN_PROT_MS 350              // recv-hit down protection (was 1000): hits on a downed body this soon after the down are dropped
@@ -2257,12 +2265,25 @@ static void weapon_stats_apply(void) {
         if (now != crouched) xlog("recoil: %s (kick x%.2f)", now ? "crouched" : "standing", now ? CROUCH_KICK : 1.0f);
         crouched = now;
     }
+    int vsc = 0;          // the Variable Rifle's scope is up (VEPR_SCOPE_KICK)
+    {
+        static int voff = -1; static uint64_t vchk; uint64_t vn = GetTickCount64();
+        if (voff < 0 || vn - vchk > 3000) { vchk = vn; FILE *vf = exe_side_open("t2r-no-vepr-scope-kick.txt", "r"); voff = vf != NULL; if (vf) fclose(vf); }
+        if (!voff && g_vzoom_gun && match_substate() == 6) {
+            uint8_t *me = ((uint8_t *(*)(void))VMA(0x180050390))();
+            uint8_t *fa = me && !IsBadReadPtr(me + 0x2F68, 8) ? *(uint8_t **)(me + 0x2F68) : NULL;
+            vsc = fa && !IsBadReadPtr(fa + 0x698, 1) && fa[0x698];
+        }
+        static int vlast, nvl;
+        if (vsc != vlast) { vlast = vsc; if (LOGCAP(nvl, 20)) xlog("recoil: variable rifle %s (kick x%.2f)", vsc ? "scoped" : "unscoped", vsc ? VEPR_SCOPE_KICK : 1.0f); }
+    }
     for (size_t k = 0; k < sizeof WEAPON_STATS / sizeof *WEAPON_STATS; k++) {
         int lv = upgrade_level(fnv64(WEAPON_STATS[k].weapon));
         if (lv < 0) lv = 0;
         if (lv > 2) lv = 2;
         if (k >= WS_MAX) break;
-        float key = (float)lv + (crouched ? 10.0f : 0.0f);
+        int vk = vsc && !strcmp(WEAPON_STATS[k].weapon, "rifle-vepr");
+        float key = (float)lv + (crouched ? 10.0f : 0.0f) + (vk ? 100.0f : 0.0f);
         if (key == applied[k]) continue;
         int only_kick = applied[k] >= 0 && (int)applied[k] % 10 == lv;     // stance change only
         uint8_t *def = WEAPON_STATS[k].def ? (uint8_t *)g_wg_base + WEAPON_STATS[k].def : wg_firearm_def(WEAPON_STATS[k].weapon);
@@ -2294,7 +2315,7 @@ static void weapon_stats_apply(void) {
             if (!koff) { rmin *= 1.3f; rmax *= 1.3f; ryaw *= 1.3f; }
         }
         if (spring && base_kick[k][1] > 0) {
-            float cm = crouched ? CROUCH_KICK : 1.0f;
+            float cm = (crouched ? CROUCH_KICK : 1.0f) * (vk ? VEPR_SCOPE_KICK : 1.0f);
             *(float *)(spring + 4) = base_kick[k][0] * rmin * cm;
             *(float *)(spring + 8) = base_kick[k][1] * rmax * cm;
             for (int j = 0; j < 4; j++) *(float *)(spring + 0xc + 4 * j) = base_yaw[k][j] * ryaw * cm;
@@ -55064,7 +55085,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
-    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
+    {"rifle-m14-semi", 4, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
     {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 1.0 s (nerfed)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)
@@ -55080,7 +55101,7 @@ static const struct { const char *weapon; float t; } ROF_IV[] = {
     {"rifle-vepr", 0.36f}, {"rifle-remington-bolt", 0.75f}, {"rifle-mpx5", 0.214f}, {"shotgun-baserri-over-under", 0.90f}, {"shotgun-remington-pump", 0.30f},
     {"bow-ellie", 0.75f}, {"crossbow", 0.90f}, {EXPBOW_ID, 0.30f},
     {"pistol-beretta", 0.23f}, {"pistol-glock", 0.2333f},             // glock: (2 x .11 + .48 gap) / 3
-    {"pistol-revolver-taurus", 0.50f}, {"rifle-m14-semi", 0.40f},
+    {"pistol-revolver-taurus", 0.50f}, {"rifle-m14-semi", 0.48f},
     {VZ58_ID, 0.33f},                                                // vz58: semi-auto 0.33 s (dc_data_patches.VZ58_STATS)
     {"rifle-burst", 0.24f},                                          // (2 x .11 + .5 gap) / 3
     {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.28f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 1.00f},
