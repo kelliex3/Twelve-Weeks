@@ -372,6 +372,8 @@ def sweep_to(written, edits, out_dir, log=print):
         boxes.append((e.get("name", "?"), g))
     sdir = os.path.join(out_dir, "swept")
     todo = [f for f in written if f.endswith(".pak") and not f.endswith("-phys.pak")]       # every render pak, with or without boxes: see the docstring
+    import lightmap_fix                 # inputs an older build injected in place (also the ray vis pass-through copies, added after the collision pass)
+    lightmap_fix.clean_stage_outputs(todo, None, log)
     import parjobs
     res = parjobs.run([("ghost_shadow_audit", "sweep_pak_to", (f, boxes, os.path.join(sdir, os.path.basename(f))), {}) for f in todo], log=log)
     new = {}
