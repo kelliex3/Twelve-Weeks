@@ -40,7 +40,8 @@ CONT_W = SEGS * SEG_W + (SEGS - 1) * SEG_GAP + LOCK_GAP + LOCK_W + PIP_LGAP + PI
 BX = round(FIG_CX * 3.0 - CONT_W / 2.0)                # content left
 INT_DROP = 45                                          # a little too close to the radar, moved downwards a little (4K page px, ~22 px at 1080p)
 BY = round(FIG_TOP * 3.0) + INT_DROP                   # content top (the label's top)
-LBL_PT, LBL_TRACK, LBL_CY = 40, 6, 22                  # CHUNKY variant: 40 pt white label, tracking 6, centre 22 px below the content top
+LBL_PT, LBL_TRACK, LBL_CY = 40, 6, 32                  # CHUNKY variant: 40 pt white label, tracking 6, centre 22 px below the content top
+                                                       # LBL_CY 32: the label ink sits midway between the backdrop's top hairline and the separator (UL_Y)
 LBL_W = 520                                            # label text box width (wider than the ink, so the engine never clips or wraps it)
 LBL_INK_W = 460                                        # the label's drawn width (40 pt, tracking 6: ~460 px); the backdrop is at least this + padding
 UL_Y = 62                                              # separator between the label and the bars (centre, below the content top): a dim hairline across the
