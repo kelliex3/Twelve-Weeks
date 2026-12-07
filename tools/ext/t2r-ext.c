@@ -52982,7 +52982,7 @@ static int cl13_post_open(int day, int won, const char *map);      // clan13.c: 
 static int cl13_post_active(void);
 static void cl13_post_end(const char *how);
 #include "pmsfx.c"             // post-match sounds: No Return's score count / stamp / page waves (rip_postmatch_sfx.py)
-#include "fac13ui.c"           // the 2013 Factions header of the clan event + post-match pages (f13_header; clan_widgets.py f13_header)
+#include "fac13ui.c"           // the 2013 Factions header of the clan event page (f13_header; clan_widgets.py f13_header); the post-match page has the No Return frame (pmnr_header)
 static float nr_tw(const char *t, float pt);        // nrui.c (included far below): a text's estimated width (translated, tags skipped)
 // UI redesign: the supply counter, the clan event page and the mission pick fill the shared No Return frame (nrui.c, included far below this
 // point); these glue functions are defined right after that include (pmnr_* below friends13.c)
@@ -53084,7 +53084,7 @@ static void pm_fill(const clan_t *c) {              // the page's static parts (
     char p[96];
     memset(g_pm_last, 0, sizeof g_pm_last);
     int d = g_pm.day < 84 ? g_pm.day : 83, fac = c->fac >= 1 && c->fac <= 2 ? c->fac : 1;
-    f13_header(fac, "SUPPLIES", d, c->ok ? c->day : d);
+    pmnr_header(fac, "SUPPLIES", d, c->ok ? c->day : d);      // the No Return breadcrumb + week block (was the 2013 f13_header)
     static const char *const SEC[][3] = {   // section rows: path base, title, right text (static labels: translated through the setter, loc_tr)
         {"anim-group.earned.pmSecA", "AWARDS", "PARTS"}, {"anim-group.earned.pmSecP", "PARTS EARNED", ""},
         {"anim-group.convert.pmSecC", "CONVERTED", ""}, {"anim-group.result.pmSecD", "DAILY SUPPLIES", ""},
@@ -53296,9 +53296,11 @@ static void pm_tick(int entered, const clan_t *c) {
         w_alpha(ui_w("anim-group"), pa);
         cur_a = pa;
         static const char *const TOT[] = {"pmSecPTx", "pmSecPRt", "pmSecPRl", "pmPartsTile", "pmPartsCap", "pmPartsNum", "pmPartsNumB", "pmPartsPic"};   // PARTS EARNED fades in last
+        // gui2-set-widget-alpha is absolute: each one fades up to its built alpha (the section rule 40, the dark tile nr_style TILE_A 175), not to 1
+        static const float TOT_A[] = {1.0f, 1.0f, 40.0f / 255.0f, 175.0f / 255.0f, 1.0f, 1.0f, 1.0f, 1.0f};
         for (int k = 0; k < 8; k++) {
             snprintf(p, sizeof p, "anim-group.earned.%s", TOT[k]);
-            w_alpha(ui_w(p), ta);
+            w_alpha(ui_w(p), ta * TOT_A[k]);
         }
         w_alpha(ui_w("anim-group.convert"), ca);
         for (int k = 0; k < g_pm.n; k++) {
@@ -53326,7 +53328,7 @@ static void pm_tick(int entered, const clan_t *c) {
         ui_visible("anim-group.result", 1);
         pm_result(c);
         pm_mission(c);
-        f13_header(c->fac >= 1 && c->fac <= 2 ? c->fac : 1, "SUPPLIES", g_pm.day < 84 ? g_pm.day : 83, c->ok ? c->day : g_pm.day);   // (the clan's day has moved on by now)
+        pmnr_header(c->fac >= 1 && c->fac <= 2 ? c->fac : 1, "SUPPLIES", g_pm.day < 84 ? g_pm.day : 83, c->ok ? c->day : g_pm.day);   // (the clan's day has moved on by now)
         plast = !pmu_count(c);                      // NEXT when the UNLOCKS stage follows (the achievement reply can still land: re-checked below)
         pm_prompt(plast);
         return;
@@ -53363,7 +53365,7 @@ static void pm_tick(int entered, const clan_t *c) {
         pms_play(PMSK_PAGE);
         ui_visible("anim-group.result", 0);
         ui_visible("anim-group.unlocks", 1);
-        f13_header(c->fac >= 1 && c->fac <= 2 ? c->fac : 1, "UNLOCKS", g_pm.day < 84 ? g_pm.day : 83, c->ok ? c->day : g_pm.day);
+        pmnr_header(c->fac >= 1 && c->fac <= 2 ? c->fac : 1, "UNLOCKS", g_pm.day < 84 ? g_pm.day : 83, c->ok ? c->day : g_pm.day);
         pmu_fill(c);
         pmu_frame(c, 0);
         pm_prompt(1);

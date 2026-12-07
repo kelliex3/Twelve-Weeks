@@ -1100,8 +1100,9 @@ def add_supply_row(wdir):
 #   "convert" CONVERTED: parts tick down while the supplies tick up (50 parts = 1), as 2013;
 #   "result"  two columns: DAILY SUPPLIES (+surplus / -deficit, gathered vs needed, what the day
 #             did to the clan) | SURVIVORS GAINED, N SURVIVORS, HEALTHY / HUNGRY / SICK, dot circle.
-# Header (WEEK n: DAY d of the day played, faction emblem, faction name where 2013 had the version
-# number), the 2013 scroll line on the right, NEXT / CONTINUE bottom right.
+# The frame is the No Return one of the scoreboard just before it (nr_style: the engine's live menu blur, the breadcrumb
+# "WLF CLAN | SUPPLIES", the WEEK n: DAY d block top right, dark row tiles, white numbers, the boxed NEXT / CONTINUE bottom right).
+# (It used to be the 2013 frame: the dark cracked-paint plate + f13_header; the clan event page still has it.)
 PM_PAGE = "clan-postmatch"
 PM_ROWS = 5
 PM_TEXT = 0xFFD8D4CC                 # the 2013 post-match labels: warm light grey
@@ -1198,9 +1199,11 @@ def f13_plate(b, bg):
 
 
 def build_postmatch_page(main):
-    """to1/clan-postmatch.widget.json content: the SUPPLY COUNTER in the 2013 frame (f13_header, the plate): two columns of section rows over
-    hairlines (AWARDS | PARTS EARNED -> CONVERTED, then DAILY SUPPLIES + OUTCOME | SURVIVORS GAINED + HEALTHY / HUNGRY / SICK + the dot circle
-    + the daily mission), cyan numbers with the 2013 pictograms, one boxed prompt (NEXT / CONTINUE). t2r-ext pm_fill / pm_tick fill it."""
+    """to1/clan-postmatch.widget.json content: the SUPPLY COUNTER in the No Return frame of the scoreboard before it (the
+    TLOU2-style pages, not the old noisy plate): the live blur backdrop, the breadcrumb + week block (nrui.c nr_header / nr_week via
+    pmnr_header), two columns of section rows over dark tiles (AWARDS | PARTS EARNED -> CONVERTED, then DAILY SUPPLIES + OUTCOME |
+    SURVIVORS GAINED + HEALTHY / HUNGRY / SICK + the dot circle + the daily mission), white numbers with the 2013 pictograms, one boxed
+    prompt (NEXT / CONTINUE). t2r-ext pm_fill / pm_tick fill it."""
     t, root0, anim0 = _templates(main)
     b = Builder(t)
     root = copy.deepcopy(root0); root.update(guid=t2guid.guid())
@@ -1209,16 +1212,17 @@ def build_postmatch_page(main):
     a = anim["guid"]
     # the backdrop is its own group under the root (drawn first), NOT under anim-group: anim-group is the content that fades in, the backdrop
     # is opaque from the very first frame (t2r-ext pm_tick fades "pmBg" only when the page goes out, 0.3 s)
-    bg = b.group("pmBg", root["guid"], b.bleed())
-    f13_plate(b, bg)
+    bg = b.group("pmBg", root["guid"], b.tl(0, 0, W, H))
+    nr.backdrop(b, bg["guid"])                      # bgBlur / bgDim / bgVig, as every No Return page
     anim["depth"] = float(len(b.items)) * 0.01     # above the backdrop
     b.items.append(anim)
-    f13_header(b, a, "SUPPLIES")
+    nr.header(b, a, "WLF CLAN", "SUPPLIES")
+    nr.week(b, a)
     nr.prompt_slots(b, a, 1)
 
     def tile(g, name, x, y, w, h, vis=1):
-        """(the NR tile's name, ext-driven) = the row's hairline at its foot"""
-        return b.rect(name, g, b.tl(x, y + h - nr.HAIR, w, nr.HAIR), F13_HAIR, 255, visible=vis)
+        """a row (ext-driven visibility): the No Return tile, a dark fill"""
+        return b.rect(name, g, b.tl(x, y, w, h), nr.TILE, nr.TILE_A, visible=vis)
 
     def cap(g, name, x, y, text, w=900):
         b.text(name, g, nr.lm(x, y - 30, w, 60), text, nr.pt(20), nr.GREY, tracking=3)
@@ -1232,8 +1236,8 @@ def build_postmatch_page(main):
         tile(g, prefix + "Tile", x0, y, x1 - x0, PM_HERO_H)
         cap(g, prefix + "Cap", x0 + 50, y + PM_HERO_H / 2, caption)
         for s, v in (("", 1), ("B", 0)):
-            b.text(prefix + "Num" + s, g, b.tl(x1 - 170 - 800, y, 800, PM_HERO_H), num, nr.pt(72), F13_CYAN, align=2, tracking=2, visible=v)
-        icon(g, prefix + "Pic", pic, x1 - 140, y + PM_HERO_H / 2, pic_h, F13_CYAN, pic_aspect)
+            b.text(prefix + "Num" + s, g, b.tl(x1 - 170 - 800, y, 800, PM_HERO_H), num, nr.pt(72), nr.WHITE, align=2, tracking=2, visible=v)
+        icon(g, prefix + "Pic", pic, x1 - 140, y + PM_HERO_H / 2, pic_h, nr.WHITE, pic_aspect)
 
     # --- stage 0: the match's parts per award (left) + PARTS EARNED (right)
     e = b.group("earned", a, b.tl(0, 0, W, H))["guid"]
@@ -1245,11 +1249,11 @@ def build_postmatch_page(main):
         r = b.group(f"pmRow{k}", rows, b.tl(0, 0, W, H))["guid"]
         lab, cnt, pts = demo[k]
         tile(r, f"pmRow{k}Bg", PM_LX0, y, PM_LX1 - PM_LX0, PM_RH)
-        icon(r, f"pmRow{k}Cog", GEAR_ICON, PM_LX0 + 8, y + PM_RH / 2, 50, F13_COG)
-        b.text(f"pmRow{k}Label", r, nr.lm(PM_LX0 + 90, y, 960, PM_RH), lab, nr.pt(26), nr.WHITE, tracking=2)
+        icon(r, f"pmRow{k}Cog", GEAR_ICON, PM_LX0 + 40, y + PM_RH / 2, 50, nr.GREY)
+        b.text(f"pmRow{k}Label", r, nr.lm(PM_LX0 + 122, y, 930, PM_RH), lab, nr.pt(26), nr.WHITE, tracking=2)
         b.text(f"pmRow{k}Count", r, nr.lm(PM_LX0 + 1060, y, 260, PM_RH), f"x{cnt}", nr.pt(22), nr.GREY, tracking=2)
-        b.text(f"pmRow{k}Num", r, nr.lm(PM_LX1 - 100 - 400, y, 400, PM_RH, right=1), str(pts), nr.pt(28), F13_CYAN, align=2, tracking=2)
-        icon(r, f"pmRow{k}Pic", GEAR_ICON, PM_LX1 - 76, y + PM_RH / 2, 46, F13_CYAN)
+        b.text(f"pmRow{k}Num", r, nr.lm(PM_LX1 - 110 - 400, y, 400, PM_RH, right=1), str(pts), nr.pt(28), nr.WHITE, align=2, tracking=2)
+        icon(r, f"pmRow{k}Pic", GEAR_ICON, PM_LX1 - 86, y + PM_RH / 2, 46, nr.GREY)
     nr.section(b, e, "pmSecP", PM_RX0, PM_RX1, PM_SEC_Y, "PARTS EARNED", "")
     hero(e, "pmParts", PM_HERO_Y, "PARTS", "1325")
 
@@ -1268,7 +1272,7 @@ def build_postmatch_page(main):
     cap(rs, "pmDailyCap", PM_LX0 + 50, PM_HERO_Y + PM_HERO_H / 2, "SUPPLIES")
     for s, v in (("", 1), ("B", 0)):
         b.text("pmDailyNum" + s, rs, b.tl(PM_LX1 - 170 - 800, PM_HERO_Y, 800, PM_HERO_H), "+4", nr.pt(72), nr.WHITE, align=2, tracking=2, visible=v)
-    icon(rs, "pmDailyPic", SUPPLY_ICON13, PM_LX1 - 140, PM_HERO_Y + PM_HERO_H / 2, 120, F13_CYAN)
+    icon(rs, "pmDailyPic", SUPPLY_ICON13, PM_LX1 - 140, PM_HERO_Y + PM_HERO_H / 2, 120, nr.WHITE)
     for k, (nm, lb, v) in enumerate((("pmGathered", "SUPPLIES GATHERED", "26"), ("pmNeeded", "NEEDED PER DAY", "22"))):
         y = PM_STAT_Y0 + k * PM_STAT_DY
         tile(rs, nm + "Tile", PM_LX0, y, PM_LX1 - PM_LX0, PM_STAT_H)
@@ -1284,25 +1288,25 @@ def build_postmatch_page(main):
     cap(rs, "pmGainCap", PM_RX0 + 50, PM_HERO_Y + PM_HERO_H / 2, "SURVIVORS")
     for s, v in (("", 1), ("B", 0)):
         b.text("pmGainNum" + s, rs, b.tl(PM_RX1 - 170 - 800, PM_HERO_Y, 800, PM_HERO_H), "0", nr.pt(72), nr.WHITE, align=2, tracking=2, visible=v)
-    icon(rs, "pmGainPic", PERSON_ICON, PM_RX1 - 128, PM_HERO_Y + PM_HERO_H / 2, 120, F13_CYAN, 120 / 260)
+    icon(rs, "pmGainPic", PERSON_ICON, PM_RX1 - 128, PM_HERO_Y + PM_HERO_H / 2, 120, nr.WHITE, 120 / 260)
     nr.section(b, rs, "pmSecH", PM_RX0, PM_RX1, PM_SEC2_Y, "SURVIVORS", "21")
     for k, (nm, lb, v, col) in enumerate((("pmHealthy", "HEALTHY", 19, HEALTHY), ("pmHungry", "HUNGRY", 2, HUNGRY), ("pmSick", "SICK", 0, SICK))):
         y = PM_ST_Y0 + k * PM_ST_DY
         tile(rs, nm + "Tile", PM_RX0, y, PM_ST_W, PM_ST_H)
         b.text(nm, rs, nr.lm(PM_RX0 + 44, y, 380, PM_ST_H), lb, nr.pt(22), col, tracking=3)
         b.text(nm + "N", rs, nr.lm(PM_RX0 + PM_ST_W - 44 - 200, y, 200, PM_ST_H, right=1), str(v), nr.pt(30), col, align=2, tracking=2)
-    # the 2013 dot circle: one dot per survivor (up to 60), healthy cyan / hungry grey / sick red, drifting (t2r-ext clan_dots), a soft cyan light
+    # the 2013 dot circle: one dot per survivor (up to 60), healthy cyan / hungry grey / sick red, drifting (t2r-ext clan_dots), on a dark
+    # disc in the tiles' fill (no cyan light - the No Return frame has no glows)
     cg = b.group("pmCircle", rs, b.ctr(PM_CIR_X, PM_CIR_Y, PM_CIRCLE, PM_CIRCLE))["guid"]
-    b.image("pmCirGlow", cg, b.ctr(PM_CIRCLE / 2, PM_CIRCLE / 2, PM_CIRCLE * 1.9, PM_CIRCLE * 1.9), "hud/player-menu/gradient/radial-gradient.png", F13_CYAN, 46)
-    b.ellipse("pmCirBg", cg, b.ctr(PM_CIRCLE / 2, PM_CIRCLE / 2, PM_CIRCLE, PM_CIRCLE), 0xFFFFFFFF, 12)
+    b.ellipse("pmCirBg", cg, b.ctr(PM_CIRCLE / 2, PM_CIRCLE / 2, PM_CIRCLE, PM_CIRCLE), nr.TILE, nr.TILE_A)
     for k in range(MAX_DOTS):
         d = b.group(f"pmDot{k}", cg, b.ctr(PM_CIRCLE / 2, PM_CIRCLE / 2, PM_DOT, PM_DOT), visible=0)["guid"]
         for suf, argb in (("H", HEALTHY), ("U", HUNGRY), ("S", SICK)):
             b.ellipse(f"pmDot{k}{suf}", d, b.fill(), argb, 255)
     vd = b.group("pmVerdict", rs, b.tl(0, 0, W, H), visible=0)["guid"]       # t2r-ext pm_result: shown when the clan died / survived the 12 weeks
-    b.rect("pmVdBg", vd, b.tl(nr.L0, PM_VD_Y, nr.R1 - nr.L0, PM_VD_H), 0xFF000000, 110)
+    b.rect("pmVdBg", vd, b.tl(nr.L0, PM_VD_Y, nr.R1 - nr.L0, PM_VD_H), nr.TILE, nr.TILE_FA)
     b.rect("pmVdBar", vd, b.tl(nr.L0, PM_VD_Y, 12, PM_VD_H), PM_VD_RED, 255)
-    b.rect("pmVdBarA", vd, b.tl(nr.L0, PM_VD_Y, 12, PM_VD_H), F13_CYAN, 255, visible=0)
+    b.rect("pmVdBarA", vd, b.tl(nr.L0, PM_VD_Y, 12, PM_VD_H), nr.ACC, 255, visible=0)
     b.text("pmVdTx", vd, nr.lm(nr.L0 + 80, PM_VD_Y + 27, nr.R1 - nr.L0 - 160, 110), "YOUR CLAN DIED", nr.pt(40), nr.WHITE, face="Alternate", tracking=10)
     b.text("pmVdSub", vd, nr.lm(nr.L0 + 82, PM_VD_Y + 120, nr.R1 - nr.L0 - 160, 60), "DAYS SURVIVED: 10", nr.pt(20), nr.GREY, tracking=4)
     ml = b.group("pmMisLine", rs, b.tl(0, 0, W, H))["guid"]      # the daily mission (t2r-ext pm_mission), shown only when there is something to say
@@ -1310,13 +1314,11 @@ def build_postmatch_page(main):
     b.text("pmMis0", rs, nr.lm(PM_RX0, PM_MIS_Y + 60, PM_RX1 - PM_RX0, 80), "", nr.pt(26), nr.WHITE, tracking=3)
     b.text("pmMis1", rs, nr.lm(PM_RX0, PM_MIS_Y + 140, PM_RX1 - PM_RX0, 70), "", nr.pt(22), nr.GREY, tracking=3)
     b.text("pmMis2", rs, nr.lm(PM_RX0, PM_MIS_Y + 210, PM_RX1 - PM_RX0, 70), "", nr.pt(22), nr.GREY, tracking=3)
-    b.rect("pmDivR", rs, b.tl((PM_LX1 + PM_RX0) / 2 - nr.HAIR / 2, PM_SEC_Y - 20, nr.HAIR, PM_VD_Y - 60 - PM_SEC_Y), nr.WHITE, 60)   # 2013: the hairline between the columns
 
     # --- stage 3: what the match unlocked (only when something is new; t2r-ext pmu_fill)
     un = b.group("unlocks", a, b.tl(0, 0, W, H), visible=0)["guid"]
     nr.section(b, un, "pmSecUa", PM_LX0, PM_LX1, PM_SEC_Y, "ACHIEVEMENTS", "2")
     nr.section(b, un, "pmSecUc", PM_RX0, PM_RX1, PM_SEC_Y, "NEW UNLOCKS", "2")
-    b.rect("pmDivU", un, b.tl((PM_LX1 + PM_RX0) / 2 - nr.HAIR / 2, PM_SEC_Y - 20, nr.HAIR, PM_VD_Y - 60 - PM_SEC_Y), nr.WHITE, 60)
     demo_a = [("HAMMER TIME", "50 Special Executions with a hammer in your hand.", "se_hammer"),
               ("FIRST RAID", "Finish your first match.", "raid_1")]
     demo_c = [("PATROL CAP", "WLF  |  HEADWEAR", "THE LONG ROAD", "czc-militia-male-hat-08"),
@@ -1344,7 +1346,7 @@ def build_postmatch_page(main):
         b.image(f"pmUc{k}Ic", g, b.tl(x0 + 30 + (PM_U_PW - 120) / 2, y + (PM_U_H - 120) / 2, 120, 120), "streaming/t2r/icons/cz-hat.png",
                 0xFFFFFFFF, 255, scaleMode="StretchAspect", visible=0)       # (an item without a card picture: its category icon)
         b.text(f"pmUc{k}Ti", g, nr.lm(x0 + PM_U_TX, y + 30, tw - 160, 64), ti, nr.pt(26), nr.WHITE, tracking=2)
-        b.text(f"pmUc{k}New", g, nr.lm(PM_RX1 - 20 - 300, y + 30, 300, 64, right=1), "NEW", nr.pt(16), F13_CYAN, align=2, tracking=6)
+        b.text(f"pmUc{k}New", g, nr.lm(PM_RX1 - 40 - 300, y + 30, 300, 64, right=1), "NEW", nr.pt(16), nr.ACC, align=2, tracking=6)
         b.text(f"pmUc{k}Sub", g, nr.lm(x0 + PM_U_TX, y + 98, tw, 52), sb, nr.pt(20), nr.GREY, tracking=3)
         icon(g, f"pmUc{k}ChCog", GEAR_ICON, x0 + PM_U_TX, y + 176, 34, nr.ACC)
         b.text(f"pmUc{k}Ch", g, nr.lm(x0 + PM_U_TX + 50, y + 150, tw - 50, 52), ch, nr.pt(20), nr.ACC, tracking=3)
@@ -1796,7 +1798,9 @@ def postmatch_demo(page, stage, day=None):
     sup = 0 if d.get("lleft") else parts // 50
     wk, dw = (d.get("day", 0) // 7 + 1, d.get("day", 0) % 7 + 1)
     fac = 2 if d.get("fac") == 2 else 1
-    f13_demo(by, fac, "SUPPLIES", d.get("day", 0), d.get("day", 0) + 1)
+    clan = "SERAPHITE CLAN" if fac == 2 else "WLF CLAN"
+    nr.demo_header(by, clan, "SUPPLIES")              # = pmnr_header
+    nr.demo_week(by, wk, dw, d.get("day", 0) + 1)
     by["pmPartsNum"]["text"] = str(parts if stage == 0 else 0)
     by["pmConvNum"]["text"] = str(sup)
     nr.demo_section(by, "pmSecA", PM_LX0, PM_LX1, "AWARDS", "PARTS")
@@ -1832,7 +1836,7 @@ def postmatch_demo(page, stage, day=None):
     vis("pmVerdict", vd in (2, 3))
     if vd in (2, 3):
         by["pmVdTx"]["text"] = "YOUR CLAN DIED" if vd == 2 else "YOUR CLAN SURVIVED 12 WEEKS"
-        by["pmVdSub"]["text"] = "DAYS SURVIVED: %s" % by["f13Sv"]["text"].split()[2]   # (= the header's number, as in game: both c->day)
+        by["pmVdSub"]["text"] = "DAYS SURVIVED: %s" % by["wkSv"]["text"].split()[2]   # (= the week block's number, as in game: both c->day)
         vis("pmVdBar", vd == 2); vis("pmVdBarA", vd == 3)
     ms = d.get("mis", ("MISSION: 3 / 6 DOWNS", "MARK REACHED", ""))
     for k in range(3):
@@ -1841,7 +1845,7 @@ def postmatch_demo(page, stage, day=None):
     vis("unlocks", stage == 3)
     if stage == 3:                                     # = t2r-ext pmu_fill: d["ach"] = [(title, desc, icon id)], d["gear"] = [(name, sub, challenge, pic)]
         vis("earned", 0); vis("result", 0)
-        f13_demo(by, fac, "UNLOCKS", d.get("day", 0), d.get("day", 0) + 1)
+        nr.demo_header(by, clan, "UNLOCKS")
         nr.demo_prompts(by, [("", "CONTINUE", True, "menu:select")])
         ach, gear = d.get("ach", []), d.get("gear", [])
         nr.demo_section(by, "pmSecUa", PM_LX0, PM_LX1, "ACHIEVEMENTS", str(len(ach)) if ach else "")
