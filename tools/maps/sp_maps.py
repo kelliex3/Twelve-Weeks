@@ -91,13 +91,31 @@ def spec(key):
 
 
 def save_spec_props(key, props):
-    d = json.load(open(SPEC, encoding="utf-8"))
+    """replace the map's "props" list in the spec TEXT: the rest of the file keeps its formatting (a full re-dump
+    expanded hand-formatted parts such as p1-plaza's one-line edits into ~120k lines)"""
+    import re
+    txt = open(SPEC, encoding="utf-8").read()
+    d = json.loads(txt)
     for m in d["maps"]:
         if m["key"] == key:
             m["props"] = props
+    new = None
+    k = re.search(r'\n   "key": %s,' % re.escape(json.dumps(key)), txt)
+    if k:
+        nxt = re.search(r'\n   "key": ', txt[k.end():])
+        end_map = k.end() + nxt.start() if nxt else len(txt)
+        p = txt.find('\n   "props": ', k.end(), end_map)
+        if p >= 0:
+            s = p + len('\n   "props": ')
+            _, e = json.JSONDecoder().raw_decode(txt, s)
+            body = json.dumps(props, indent=1).replace("\n", "\n   ")
+            cand = txt[:s] + body + txt[e:]
+            if json.loads(cand) == d:
+                new = cand
+    if new is None:                                   # layout not recognised: the old full re-dump
+        new = json.dumps(d, indent=1) + "\n"
     with open(SPEC, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(d, f, indent=1)
-        f.write("\n")
+        f.write(new)
 
 
 def modfs_file(rel):

@@ -493,6 +493,10 @@ def run(key, write=False):
     if write:
         keep = [p for p in m.get("props", []) if not p.get("auto")]      # (hand-placed props and ND's copied walls: nd_walls.py)
         sp_maps.save_spec_props(key, keep + allp)
+        # the walls above follow straight lines between navmesh samples: put each piece on the collision ground under it
+        # (floating walls let low bodies - prone, knocked down, melee reactions - slide out of the map)
+        import seat_walls
+        seat_walls.run(key, write=True)
     return ops, allp
 
 
