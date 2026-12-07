@@ -61784,7 +61784,8 @@ static unsigned g_acc_rows_locked;
 static const char *(*g_acc_txt_orig)(void *, uint64_t, uint8_t *);
 // extra Menu2 row sids that belong to a locked option (a row of its own, not a saved option of ACC_OPTS)
 static const char *const ACC_LOCK_ROWS[] = {"screen-magnifier-toggle", "no-return-listen-mode-indicator",   // (camera-fov-confirm is out: FOV is the player's, held at -5 .. +5)
-                                            "no-return-enemy-markers"};
+                                            "no-return-enemy-markers",
+                                            "photo-mode-toggle"};   // OPTIONS > CONTROLS "Photo Mode Shortcut" (Photo Mode is blocked: feature_no_photo_mode)
 static int acc_row_locked(void *item) {
     if (g_fair_off || !item) return 0;
     uint64_t sid = *(const uint64_t *)((const uint8_t *)item + 8);

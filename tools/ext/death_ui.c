@@ -983,6 +983,9 @@ static int pmr_is_onoff(const char *t) {
     return !strcmp(t, "on") || !strcmp(t, "off") || !strcmp(t, "wł.") || !strcmp(t, "wył.") || !strcmp(t, "wł") || !strcmp(t, "wył");
 }
 static void feature_photo_row(void) {
+    // retired: the row is locked natively (t2r-ext.c ACC_LOCK_ROWS "photo-mode-toggle": padlock + the red "Not available in
+    // Twelve Weeks." line, like Unlock Camera Movement); rewriting its texts would hide that line
+    if (1) return;
     static int off = -1; static uint64_t chk;
     if (ov_off("t2r-photo-mode.txt", &off, &chk)) return;
     if (!g2_ok()) return;
