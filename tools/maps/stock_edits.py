@@ -13,6 +13,9 @@ stage(stage_dir, paths, order) (build_dll, after the level pak copies):
      editor_stock.apply) whose art no block of the map loads gets an `actor <art>` line in the map's own block (package to1-pvp-<pak>-ingame).
      A vehicle preset draws its actor with the actor's own collision hull; the SP maps' extra exact collision + vault / cover records
      (vehicle_presets.expand_map) are not added on stock maps.
+  3. climb / vault records: data/fixes/openings-<key>.json "featuredb" (world coordinates, openings.featuredb) is appended to the FEATURE_DB_2 of
+     the staged stock map pak (make_map_pak.ps1 with a featuredb-only spec: every spawner stays).  Houses: the sunk bow-house fence
+     (fence_vault.py); the stock Houses pak had an empty FEATURE_DB_2.
 T2R_STOCK_EDITS=0 = off (the stock levels ship as the game has them).
 
   python stock_edits.py show <key>               the level_edit edits and the actor lines a build would add
@@ -118,6 +121,71 @@ def stage_actors(stage_dir, key, log=print):
     return add
 
 
+def _run_ps(args):
+    import subprocess
+    r = subprocess.run(["pwsh", "-NoProfile", "-File"] + args, capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("stock edits: %s failed: %s" % (os.path.basename(args[0]), (r.stderr or r.stdout).strip()[-400:]))
+
+
+def read_features(pak):
+    """{"edges", "posts", "outlines"} of a pak's FEATURE_DB_2 (dump_featuredb.ps1)"""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    try:
+        _run_ps([os.path.join(HERE, "dump_featuredb.ps1"), "-Pak", os.path.abspath(pak), "-Out", tmp])
+        d = json.load(open(tmp, encoding="utf-8-sig"))
+    finally:
+        os.remove(tmp)
+    return {k: d.get(k) or [] for k in ("edges", "posts", "outlines")}
+
+
+def stage_features(stage_dir, key, log=print):
+    """step 3 of the module docstring; -> number of edges added"""
+    import editor_stock
+    import openings
+    fx = openings.featuredb(key)
+    if not fx or not (fx["edges"] or fx["posts"] or fx["outlines"]):
+        return 0
+    stem = "to1-pvp-%s-ingame" % editor_stock.STOCK[key]["pak"]
+    pak = os.path.join(stage_dir, "pak68", stem + ".pak")
+    if not os.path.exists(pak):
+        raise SystemExit("stock edits: %s has climb / vault records (openings-%s.json) but %s is not staged" % (key, key, stem))
+    cur = read_features(pak)
+    first = fx["edges"][0]["p0"] if fx["edges"] else None
+    if first and any(max(abs(a - b) for a, b in zip(e["p0"], first)) < 1e-3 for e in cur["edges"]):
+        log("stock edits: %s: climb / vault records already in %s" % (key, stem))
+        return 0
+    n0 = len(cur["edges"])
+    edges = [dict(e) for e in cur["edges"]]
+    for e in fx["edges"]:
+        e = {k: v for k, v in e.items() if k != "name"}
+        for k in ("prev", "next"):
+            e[k] = e[k] if e[k] == 65535 else e[k] + n0
+        edges.append(e)
+    spec = {"featuredb": {"edges": edges, "posts": cur["posts"] + fx["posts"], "outlines": cur["outlines"] + fx["outlines"]}}
+    js, tmp = pak + ".fdb.json", pak + ".new"
+    json.dump(spec, open(js, "w", encoding="utf-8"))
+    try:
+        _run_ps([os.path.join(HERE, "make_map_pak.ps1"), "-Template", os.path.abspath(pak), "-Spec", os.path.abspath(js), "-Out", os.path.abspath(tmp)])
+    finally:
+        os.remove(js)
+    got = read_features(tmp)
+    if (len(got["edges"]), len(got["posts"]), len(got["outlines"])) != (len(edges), len(spec["featuredb"]["posts"]), len(spec["featuredb"]["outlines"])):
+        os.remove(tmp)
+        raise SystemExit("stock edits: %s: FEATURE_DB_2 of the rewritten %s has %d / %d / %d records, expected %d / %d / %d" % (
+            key, stem, len(got["edges"]), len(got["posts"]), len(got["outlines"]), len(edges), len(spec["featuredb"]["posts"]), len(spec["featuredb"]["outlines"])))
+    import editor_import as EI
+    before, after = len(EI.read_pak(pak)), len(EI.read_pak(tmp))
+    if before != after:
+        os.remove(tmp)
+        raise SystemExit("stock edits: %s: rewriting %s for its FEATURE_DB_2 changed the spawner count %d -> %d" % (key, stem, before, after))
+    os.replace(tmp, pak)
+    log("stock edits: %s: %d climb / vault edges + %d posts added to %s (FEATURE_DB_2 %d -> %d edges)" % (key, len(fx["edges"]), len(fx["posts"]), stem, n0, len(edges)))
+    return len(fx["edges"])
+
+
 def stage(stage_dir, paths=None, order=None, log=print):
     """build-time step (module docstring); -> manifest paths of the edited level paks"""
     if os.environ.get("T2R_STOCK_EDITS", "1") == "0":
@@ -127,6 +195,7 @@ def stage(stage_dir, paths=None, order=None, log=print):
     written = []
     for key in editor_stock.STOCK:
         stage_actors(stage_dir, key, log)
+        stage_features(stage_dir, key, log)
         if not has_edits(key):
             continue
         ed = level_edits(key, log)
