@@ -8,6 +8,14 @@ the side you jump from, edge 3.0 m from the container you jump off and 0.31 m ab
 line, NFace -x (toward the car), NUp = the roof's own normal at the eave.  Heights and the eave line are read from the stock collision.
 
   ledge_edges(src) -> [edge dicts] (prev / next relative to the chain, starting at 0; fence_vault.featuredb offsets them)
+
+The car moves CAR_MOVE m toward the porch (+x): from the trunk the eave was 3.0 - 3.3 m away and 1.66 m up, longer than the car-to-roof
+grabs of the stock SP Houses level (its own FEATURE_DB: 2.2 - 2.5 m across, 1.5 - 2.0 m up).  Moved, the trunk end stands 2.1 - 2.2 m from
+the eave.  The birch at x 47.52 .. 47.76, z 442.33 .. 442.57 (trunk collision, houses -phys item 2) stays 0.38 m clear of the trunk end (jump left or right of it).
+
+  python porch_ledge.py car      writes data/houses-geoedits-auto.json: one editor "transform" entry per placement of the car (body, interior,
+                                 2 wheels, leaf kit; level_edit.py group), the body's carrying the car's collision (its oriented box takes the
+                                 whole hull), the others none (their boxes lie inside the body's: the hull would move twice)
 """
 import math
 import os
@@ -75,3 +83,52 @@ def ledge_edges(src):
                       "nup": _normal(T, (x0 + x1) / 2, (z0 + z1) / 2, (y0 + y1) / 2), "nf": nf, "f": list(FLAGS),
                       "prev": k - 1 if k else 65535, "next": k + 1 if k < n - 1 else 65535, "name": "houses porch ledge"})
     return edges
+
+
+CAR_LEVEL = "t2r-assault-level-layout-1"
+CAR_BODY = 0x157540                      # compact-sedan-a-body (level_edit.py group t2r-assault-level-layout-1 0x157540)
+CAR_PARTS = (0x157540, 0x157870, 0x158ec0, 0x159410, 0x158420)
+CAR_MOVE = 0.9                           # m toward the porch (+x)
+
+
+def car_entries(src):
+    import level_edit as L
+    import level_morph as M
+    p = M.Render(os.path.join(src, CAR_LEVEL + ".pak")).p
+    by = {it.pak_off: it for it in L.find_instances(p)}
+    out = []
+    for off in CAR_PARTS:
+        it = by.get(off)
+        if it is None or not it.names:
+            raise SystemExit("porch_ledge: no placement record @%#x in %s" % (off, CAR_LEVEL))
+        nm = it.names[0][0].replace(".ma", "")
+        if not any(k in nm for k in ("compact-sedan", "car-wheel")):
+            raise SystemExit("porch_ledge: @%#x is %s, not a part of the compact sedan" % (off, nm))
+        box = [round(float(v), 3) for v in list(it.wlo) + list(it.whi)]
+        out.append({"name": "%s (porch jump car move)" % nm, "level": CAR_LEVEL, "kind": "transform", "asset": nm, "box": box,
+                    "collision": "inside" if off == CAR_BODY else "none", "collision_triangles": 1 if off == CAR_BODY else 0, "active": True,
+                    "record": hex(off), "matrix": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, CAR_MOVE, 0.0, 0.0, 1.0]})
+    return out
+
+
+def main(a):
+    import json
+    if a[:1] != ["car"]:
+        print(__doc__)
+        return 1
+    src = a[a.index("--src") + 1] if "--src" in a else os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "re", "maps", "level-edit-cache", "src")
+    here = os.path.dirname(os.path.abspath(__file__))
+    pa = os.path.join(here, "data", "houses-geoedits-auto.json")
+    d = json.load(open(pa, encoding="utf-8")) if os.path.exists(pa) else {"key": "houses", "version": 1, "edits": []}
+    d["_comment"] = "build-only geometry edits of Houses written by scripts (tools/maps/porch_ledge.py car), never by the Scene Editor"
+    d["edits"] = [e for e in d["edits"] if "(porch jump car move)" not in e.get("name", "")] + car_entries(src)
+    json.dump(d, open(pa, "w", encoding="utf-8", newline="\n"), indent=1)
+    print("car: %d placements moved %.2f m +x -> %s" % (len(car_entries(src)), CAR_MOVE, pa))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models"))
+    sys.exit(main(sys.argv[1:]))
