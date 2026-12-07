@@ -931,3 +931,4 @@ be3fc9	be4c29	high	1	same instructions checked; crash guards, fourth pass
 1b01ec0	1b02a70	medium	0	near; signature holds a rip-relative index; guard armed in the Steam exe only
 14d1810	14d3fd0	high	1	code-exact+off bytes-equal (exe_l_map s-e)
 3e04cd8	3e072d8	high	1	data-ref x10 bytes-equal (exe_l_map s-e); setter pattern agrees
+be8e00	be9a60	high	1	same 18-byte prologue + aim sids e701c01905288cb6 / e0a44738d18d9300 in the function; player input update (hunting rifle aim lock)

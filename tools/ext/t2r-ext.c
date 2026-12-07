@@ -71988,17 +71988,9 @@ static int hfix_patch(uint32_t off, const uint8_t *expect, int n, void *hook, vo
 // aim 0xbbb35d, aim-hold 0xbbe13e, hold-breath 0xb1fb6f, melee-attack 0xd9c875 ...). While the move plays those read "not pressed".
 static uint8_t (*g_btn_tramp)(void *, uint64_t, uint64_t);
 static uint64_t g_btn_ids[20]; static int g_btn_n;
-// Hunting rifle aim lock: the aim ran over the shoulder for ~1 s after a reload; the rifle is scope only, so the aim now waits until the
-// scope is ready. The scope update (exe 0x140aea270) unscopes while the aim component's
-// vfunc +0x68 answers "blocked" (exe 0x140ae5590: +0x70 = the time since the component's stamp +0x658 is under 0x3c00000000 clock units, the
-// ~1 s after a reload), so the aim ran over the shoulder in that window. While the hunting rifle / Military Sniper is held and that same check
-// answers "blocked" (hr_scope_blocked, feature_rifle_scope), the aim actions read "not pressed": no aim at all until the scope can come up,
-// then the held aim button scopes straight in. t2r-no-hr-aimlock.txt next to the exe: off.
-static volatile int g_hr_aimlock;                 // set per frame by feature_rifle_scope
-static int g_hr_aimlock_off;
-static uint64_t g_aim_ids[3];                     // aim, aim-press, aim-hold
+static volatile int g_hr_aimlock;                 // hunting rifle aim lock (hr_aimin_hook, next to feature_rifle_scope)
+static void install_hr_aimlock(void);
 static uint8_t exec_btn_hook(void *in, uint64_t act, uint64_t r8) {
-    if (g_hr_aimlock && (act == g_aim_ids[0] || act == g_aim_ids[1] || act == g_aim_ids[2])) return 0;
     if (g_btn_n && exec_input_blocked() && !xcam_ads_active()) {
         for (int i = 0; i < g_btn_n; i++) if (g_btn_ids[i] == act) {
             static int logged; if (LOGCAP(logged, 30)) xlog("exec input: action sid %llx masked during our execution half", (unsigned long long)act);
@@ -72016,21 +72008,10 @@ static void install_exec_btn_hook(void) {
     // not from this hook, but this one is not yet verified in game. Disassembly: the function returns a bool in al (0x1d9d363: xor al,al;
     // ret - the function's own "not pressed"), 15-byte prologue on instruction boundaries without rip-relative operands, tail-jumps to
     // 0x158f370 (bool); the release edges (fire-release) are NOT masked so no held-fire state is left without its release.
-    // The hook also carries the hunting rifle aim lock (on by default, t2r-no-hr-aimlock.txt = off); the execution mask stays opt-in.
-    FILE *ff = exe_side_open("t2r-exec-input-mask.txt", "r");
-    int mask = ff != NULL;
-    if (ff) fclose(ff); else xlog("exec input: mask off (opt-in: t2r-exec-input-mask.txt)");
-    if ((ff = exe_side_open("t2r-no-hr-aimlock.txt", "r"))) { fclose(ff); g_hr_aimlock_off = 1; xlog("hunting rifle aim lock: off (t2r-no-hr-aimlock.txt)"); }
-    if (!mask && g_hr_aimlock_off) return;
-    g_aim_ids[0] = fnv64("aim"); g_aim_ids[1] = fnv64("aim-press"); g_aim_ids[2] = fnv64("aim-hold");
-    int n = 0;
-    while (N[n]) n++;
-    if (!hfix_patch(0x1D9D2E0, P, 15, (void *)exec_btn_hook, (void **)&g_btn_tramp, "native button read")) { g_btn_n = 0; g_hr_aimlock_off = 1; return; }
-    if (mask) {
-        for (int i = 0; i < n; i++) g_btn_ids[i] = fnv64(N[i]);
-        g_btn_n = n;
-    }
-    xlog("exec input: native button read hooked, %d actions masked while our execution half plays; hunting rifle aim lock %s", g_btn_n, g_hr_aimlock_off ? "off" : "on");
+    { FILE *ff = exe_side_open("t2r-exec-input-mask.txt", "r"); if (!ff) { xlog("exec input: mask off (opt-in: t2r-exec-input-mask.txt)"); return; } fclose(ff); }
+    for (g_btn_n = 0; N[g_btn_n]; g_btn_n++) g_btn_ids[g_btn_n] = fnv64(N[g_btn_n]);
+    if (!hfix_patch(0x1D9D2E0, P, 15, (void *)exec_btn_hook, (void **)&g_btn_tramp, "native button read")) g_btn_n = 0;
+    else xlog("exec input: native button read hooked, %d actions masked while our execution half plays", g_btn_n);
 }
 // ---- long-gun sling during the execution (the character put the weapon sling on its back at the start of each
 // execution anim featuring a long gun). Hardware watch on the gun's attach index (log 00:41: written at exe+0x1f19a2d 29 frames
@@ -72357,6 +72338,7 @@ static void install_holster_fix(void) {
     // 0x141608b50: mov [rsp+8], rbx; mov [rsp+10h], rbp; mov [rsp+18h], rsi; push rdi; sub rsp, 40h; mov rbx, rcx  (20 bytes)
     static const uint8_t PS[20] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57,
                                    0x48, 0x83, 0xEC, 0x40};
+    install_hr_aimlock();
     FILE *f = exe_side_open("t2r-no-holster-fix.txt", "r");
     if (f) { fclose(f); xlog("holster fix: off (t2r-no-holster-fix.txt)"); return; }
     install_exec_btn_hook();
@@ -73184,43 +73166,67 @@ static uint64_t current_weapon(void) {
     uint8_t *me = ((fn_me)VMA(0x180050390))();
     return me ? ((fn_w)*(void **)(rec + 0x10))(me) : ~0ULL;
 }
-// The aim component's own "scope blocked" answer (vfunc +0x68, exe 0x140ae5590; see the aim lock above exec_btn_hook). Checked by code bytes, no
-// address: slot 0x138 must be `movzx eax, byte [rcx+0x698]; ret` (the scoped byte) and +0x68 the function's prologue. -1 = unreadable.
-static int hr_scope_blocked(void) {
+// Hunting rifle aim lock: the rifle is scope only. After a shot or a reload the aim ran over the shoulder (pose, camera zoom, a small
+// reticle) for up to ~1 s before the scope could come up; now there is no aim at all until it can.
+// The scope update (exe 0x140aea270) scopes only while the player's script state is Move / Prone / GunMove / GunMoveHorse / Bipod (IsInState
+// 0x141341430: [[player+0x98]] -> +0x10 -> +0x18 = the current state's sid) and the player input's aim byte +0x294 is set (0x140be8c70; the
+// input is inline at player+0x4cb0). After a shot or a reload the player stays in another state for a while with that byte set: the
+// over-the-shoulder pose, camera and reticle, no scope. The input update 0x140be8e00 (vtable call, one per player input) computes +0x296 (aim:
+// the "aim" button, the analog "aim-press" past the weapon's threshold through 0x141d9d860, or the toggle) and +0x294 (= +0x296 unless
+// blocked; +0x295 = the last frame's +0x294; 34 call sites read +0x294 through 0x140be8c70 / 0x140be8c90; +0x296 is read by the script
+// native player-is-aiming-desired? 0x140ca1100). Our hook clears both right after that update while the hunting rifle / Military Sniper is
+// held, the scope is down (aim component player+0x2F68 byte +0x698) and the state is none of those five: no aim at all, for the code and the
+// player script, until the scope can come up; then the held button reads as a fresh press (+0x295 = 0) and scopes straight in. The real
+// +0x296 is put back before the next update, so toggle aim (which flips +0x296 on a press) keeps its toggle. (The first version
+// masked the button reads behind the aim component's vfunc +0x68, which is the friend-aim check, and our friend-aim vtable copy made its
+// byte check fail; the analog "aim-press" read does not go through the button read either.) t2r-no-hr-aimlock.txt next to the exe: off.
+static int g_hr_aimlock_off;
+static void (*g_aimin_tramp)(uint8_t *in);
+static uint8_t *g_hr_aimin; static uint8_t g_hr_desired;      // the locked input and its real +0x296
+static uint64_t hr_player_state(uint8_t *me) {
+    if (IsBadReadPtr(me + 0x98, 8)) return 0;
+    uint8_t **m = *(uint8_t ***)(me + 0x98);
+    if (!m || IsBadReadPtr(m, 8) || !*m || IsBadReadPtr(*m + 0x10, 8)) return 0;
+    uint8_t *d = *(uint8_t **)(*m + 0x10);
+    return d && !IsBadReadPtr(d + 0x18, 8) ? *(uint64_t *)(d + 0x18) : 0;
+}
+static void hr_aimin_hook(uint8_t *in) {
+    if (g_hr_aimlock && in && in == g_hr_aimin) in[0x296] = g_hr_desired;   // the update (toggle aim) reads last frame's real value
+    g_aimin_tramp(in);
+    if (!g_rifle_in_hand || !in) { g_hr_aimlock = 0; return; }
     typedef uint8_t *(*fn_me)(void);
-    typedef uint8_t (*fn_b)(void *);
     uint8_t *me = ((fn_me)VMA(0x180050390))();
-    if (!me || IsBadReadPtr(me + 0x2F68, 8)) return -1;
+    if (!me || in != me + 0x4cb0 || IsBadReadPtr(me + 0x2F68, 8)) return;
     uint8_t *fa = *(uint8_t **)(me + 0x2F68);
-    if (!fa || IsBadReadPtr(fa, 0x6a0)) return -1;
-    void **vt = *(void ***)fa;
-    if (!vt || IsBadReadPtr(vt, 0x140)) return -1;
-    static const uint8_t SCOPED[8] = {0x0F, 0xB6, 0x81, 0x98, 0x06, 0x00, 0x00, 0xC3};
-    static const uint8_t BUSY[8] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80, 0x3D};
-    const uint8_t *f138 = vt[0x138 / 8], *f68 = vt[0x68 / 8];
-    if (!is_code(f138) || !is_code(f68) || memcmp(f138, SCOPED, 8) || memcmp(f68, BUSY, 8)) {
-        static int nl; if (LOGCAP(nl, 3)) xlog("hunting rifle aim lock: aim component vtable differs, lock off");
-        return -1;
-    }
-    return ((fn_b)f68)(fa) != 0;
+    if (!fa || IsBadReadPtr(fa + 0x698, 1)) return;
+    uint64_t st = hr_player_state(me);
+    int scope_state = st == 0x379c18aec5654894ULL /* Move */ || st == 0xb928688adfbb60c5ULL /* Prone */ || st == 0x275edb7727b759d4ULL /* GunMove */
+                      || st == 0xf191a5d0f8309d71ULL /* GunMoveHorse */ || st == 0x52fb362a49be3697ULL /* Bipod */;
+    int lock = in[0x296] && !fa[0x698] && !scope_state;
+    static uint64_t since, why;
+    static int nl;
+    if (lock && !g_hr_aimlock) { since = GetTickCount64(); why = st; }
+    if (!lock && g_hr_aimlock && LOGCAP(nl, 40))
+        xlog("hunting rifle aim lock: %llu ms in state %llx (aim held back until the scope could come up), now state %llx scoped %d",
+             (unsigned long long)(GetTickCount64() - since), (unsigned long long)why, (unsigned long long)st, fa[0x698]);
+    g_hr_aimlock = lock;
+    if (lock) { g_hr_aimin = in; g_hr_desired = in[0x296]; in[0x294] = 0; in[0x296] = 0; }
+}
+static void install_hr_aimlock(void) {
+    FILE *f = exe_side_open("t2r-no-hr-aimlock.txt", "r");
+    if (f) { fclose(f); g_hr_aimlock_off = 1; xlog("hunting rifle aim lock: off (t2r-no-hr-aimlock.txt)"); return; }
+    // 0x140be8e00: mov [rsp+10h], rbx; mov [rsp+18h], rbp; push rsi; push rdi; push r14  (14 bytes, no rip-relative operand)
+    static const uint8_t P[14] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x56, 0x57, 0x41, 0x56};
+    if (hfix_patch(0xBE8E00, P, 14, (void *)hr_aimin_hook, (void **)&g_aimin_tramp, "player input update")) xlog("hunting rifle aim lock: on (player input update hooked)");
+    else g_hr_aimlock_off = 1;
 }
 // dev probe: player component +0x2f68, vfunc 0x138 (exe 0x1408469fd stores it as the
 // player's scoped byte +0x5e84). Logs changes while aiming.
 static void feature_rifle_scope(void) {
     static uint64_t rifle;
     if (!rifle) rifle = fnv64("rifle-remington-bolt");
-    if (g_free_scope || match_substate() != 6) { g_rifle_in_hand = 0; g_hr_aimlock = 0; g_vepr_noscope = 0; g_vzoom_gun = 0; g_vz_wid = 0; vz_reset("left the match / died"); return; }
+    if (g_free_scope || match_substate() != 6) { g_rifle_in_hand = 0; g_vepr_noscope = 0; g_vzoom_gun = 0; g_vz_wid = 0; vz_reset("left the match / died"); return; }
     vzoom_tick();
-    {   // hunting rifle aim lock: no aim while the scope cannot come up (the lock itself is in exec_btn_hook)
-        int lock = g_rifle_in_hand && !g_hr_aimlock_off && hr_scope_blocked() == 1;
-        static uint64_t since;
-        if (lock != g_hr_aimlock) {
-            static int nl;
-            if (lock) since = GetTickCount64();
-            else if (LOGCAP(nl, 30)) xlog("hunting rifle aim lock: %llu ms (aim held back until the scope was ready)", (unsigned long long)(GetTickCount64() - since));
-            g_hr_aimlock = lock;
-        }
-    }
     if (!(g_frame % 4)) {
         uint64_t held = current_weapon(), w = base_weapon(held);
         g_rifle_in_hand = w == rifle || w == fnv64("rifle-milsniper");   // (the Military Sniper: the hunting rifle clone, scope from spawn too)
