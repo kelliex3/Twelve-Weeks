@@ -492,7 +492,7 @@ if PORTS_ON:
 #           net = a part of the coat's row that only one mask shows (every other mask row hides it)
 #   masks   Seraphites only: gas = one part; faces = one part per group of faces (as HALF MASK: each FACE row wears its group's, the row hides none)
 SERA_LIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "data", "sera_stuff.json")
-SERA_DIR = os.environ.get("T2R_CZ_SERA_DIR", "../t2r-wt/cz-sera1")
+SERA_DIR = os.environ.get("T2R_CZ_SERA_DIR", "../t2r-wt/cz-sera2")           # cz-sera1 + cloth paks re-skinned onto their sim
 SERA_COATS = {
     "m": (("WAXED RAINCOAT", dict(kit="scar-t2r-waxcoat-m", cloth="scar-t2r-wxcoatm-jkcloth", hoods=("scar-t2r-waxhood-d", "scar-t2r-waxhd-u"))),
           # (the plain NOMAD PONCHO is cut; ISLANDER NOMAD PONCHO is the 12 weeks reward. The olive one is an item of its own. GREEN ROBE cut:
@@ -1023,7 +1023,7 @@ if ARMOR:
 # every branch; a build uses the entries whose original is a part of its own rows (armor_fit()). The copies are hidden at spawn (customize_looks) and
 # the armour rig swaps them in by CZ_PUSHED_FIT (customize_items.h). No list / T2R_CZ_ARMOR_FIT=0 = only the pool looks' copies, as before.
 ARMOR_FIT_LIST = os.path.join(os.path.dirname(HATS_LIST), "armor_fit.json")
-ARMOR_FIT_DIR = os.environ.get("T2R_CZ_ARMOR_FIT_DIR", "../t2r-wt/cz-armorfit1")
+ARMOR_FIT_DIR = os.environ.get("T2R_CZ_ARMOR_FIT_DIR", "../t2r-wt/cz-armorfit2")      # cz-armorfit1 + fitted cloth copies re-skinned
 _FIT_CACHE = []
 
 
