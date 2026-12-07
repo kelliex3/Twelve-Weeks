@@ -187,6 +187,7 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         if nd.get('BentNormal') is not None: bn=nd['BentNormal'][y,x].astype(float)/255; v=k(k(np.einsum('nij,nj->ni',Rm,k(bn[:,:3]*2-1)))+(k(b1['bent'])-k(b0['bent']))*w)*np.linalg.norm(bn[:,:3]*2-1,axis=1,keepdims=True); new['BentNormal']=np.c_[v*.5+.5,bn[:,3]+(np.clip(1-(1-bn[:,3])*np.clip((b1['open']+.02)/(b0['open']+.02),0,4),0,1)-bn[:,3])*w[:,0]]
         for j,c in enumerate(('LightDir','LightColor','BaseColor','BentNormal')):
             if c in new: new[c][dark]=l1[j][dark]
+        if os.environ.get('LB_DBG'): os.makedirs(os.path.dirname(out.rstrip('/'))+'/lbdbg',exist_ok=True); np.savez(os.path.dirname(out.rstrip('/'))+'/lbdbg/'+h+'.npz',pos=P_,n=s['n'],E0=E0,b0=b0['E'],b1=b1['E'],s0=b0['sun'],s1=b1['sun'],g=g,w=w[:,0],wo=wo,trust=trust,sig=sig,dark=dark,ok=ok,go=go,kl=kl)
         same=(w[:,0]<.01)&~dark&~mvd; log('around: %s, ours alone %d (uncovered %d, moved %d), ratio %d, kept as ND %d'%(h,int(dark.sum()),int(was.sum()),int(mvd.sum()),int((~same&~dark).sum()),int(same.sum())))     # nothing to change here: ND's texel exactly, its block keeps its bytes
         for c,v in new.items():
             if c not in lm: continue
@@ -196,6 +197,7 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         z=dict(np.load(out+'host.npz'))
         for kk,v in z.items(): res[kk]=np.unique(np.concatenate([v,res[kk]]),axis=0) if kk in res else v
     np.savez(out+'host.npz',**res)
+def moved_(mv,i): return bool(mv) and i in mv and np.abs(np.asarray(mv[i],float).reshape(3,4)-np.eye(3,4)).max()>1e-3
 def host_vtx(S,W0,W1,rig,boxes,out,spp,log,clear=True,mv=None):
     """the same for pieces lit per corner point (grass, props): vtx.bin = draw, count, 4 numbers a point"""
     P=[];N=[];V=[];PL=[];DR=[];k=0
@@ -215,7 +217,7 @@ def host_vtx(S,W0,W1,rig,boxes,out,spp,log,clear=True,mv=None):
             b=R.bake(S,w,rig,[p_,n_,z,z],spp,aor=1.); e=b['E']@LUM
             if PL.any(): c=R.bake(S,w,rig,[p_[PL],-n_[PL],z[PL],z[PL]],spp,aor=1.); e[PL]+=c['E']@LUM
             r.append((e,b['sun'],b['inv']))
-        (e0,s0,i0),(e1,s1,i1)=r; sg=np.where(s0>.02,np.clip(s1/np.maximum(s0,.02),0,1),1); k=0
+        (e0,s0,i0),(e1,s1,i1)=r; AA=np.concatenate([a_ for _,_,a_ in V]); MV=np.concatenate([np.full(n_,moved_(mv,i_)) for i_,n_,_ in V]); sg=np.where(s0>.02,np.clip(s1/np.maximum(s0,.02),0,1),1); k=0
         # 128 samples a corner: one corner's after / before swings 0..4 (fence laid flat).  Average the stops over the corner's neighbours on the same side
         ok_=(i0<.5)&(i1<.5); lg=np.log2((e1+5e-4)/(e0+5e-4)); g=np.ones(len(P))
         for d_ in np.unique(DR):
@@ -224,8 +226,16 @@ def host_vtx(S,W0,W1,rig,boxes,out,spp,log,clear=True,mv=None):
             s_=np.where(wt.sum(1)>=3,s_,0); s_=np.sign(s_)*np.maximum(np.abs(s_)-.1,0); g[j]=2**np.clip(s_,-3,3)
         for i,n,a in V:
             q=g[k:k+n]; sq=sg[k:k+n]; k+=n
-            if (np.abs(np.log2(np.maximum(q,1e-3)))>.05).mean()<.02 and (sq<.95).mean()<.02: continue
-            v=np.zeros((n,4),'<f4'); v[:,:2]=a[:,:2]*q[:,None]; v[:,2]=a[:,2]*sq; f.write(struct.pack('<2I',i,n)+v.tobytes()); cnt+=1
+            if (np.abs(np.log2(np.maximum(q,1e-3)))>.05).mean()<.02 and (sq<.95).mean()<.02 and not moved_(mv,i): continue
+            v=np.zeros((n,4),'<f4'); v[:,:2]=a[:,:2]*q[:,None]; v[:,2]=a[:,2]*sq
+            if moved_(mv,i):     # a moved piece: ND's corner light belongs to where it stood (its old shadows would move with it).  Our light at the new place, smoothed over same-side neighbours, at ND's level for this piece
+                j=np.arange(k-n,k); tr=cKDTree(P1[j]); kk=min(12,n); _,nb=tr.query(P1[j],kk); nb=nb.reshape(n,kk); wt=((N1[j][nb]*N1[j][:,None]).sum(2)>.5)&ok_[j][nb]
+                av=lambda e:np.where(wt.sum(1)>0,(wt*e[j][nb]).sum(1)/np.maximum(wt.sum(1),1),e[j]); m0,m1,u0,u1=av(e0),av(e1),av(s0),av(s1)
+                c_=P1[j].mean(0); r_=np.linalg.norm(P1[j]-c_,axis=1).max()+4; nbr=np.where((np.linalg.norm(P-c_,axis=1)<r_)&~MV&ok_&(e0>1e-3))[0]     # ND's level from the unmoved pieces around the new place (the old place may sit in a shadow ours does not have)
+                if len(nbr)<30: nbr=np.where(~MV&ok_&(e0>1e-3))[0]
+                kl=np.median(AA[nbr,:2]/e0[nbr,None],0) if len(nbr) else np.ones(2); v[:,:2]=m1[:,None]*kl[None]
+                sn=nbr[s0[nbr]>.1]; ks=float(np.clip(np.median(AA[sn,2]/s0[sn]),0,4)) if len(sn)>=10 else 1.; v[:,2]=np.clip(u1*ks,0,1)
+            f.write(struct.pack('<2I',i,n)+v.tobytes()); cnt+=1
     f.close(); log('around: %d pieces lit per corner point change'%cnt)
 def run(name,jf,spp=256,log=lambda t:print(t,flush=True),rig=None,S=None,clear=True,E=None):
     t0=time.time(); J=jf if isinstance(jf,dict) else json.load(open(jf)); out=L.CACHE+name+'/bake/'; os.makedirs(out,exist_ok=True); S=S or L.load(name); mat=C.matbake.run(name,S); rig=rig or R.load(name); rx=str(rig['drop']) if 'drop' in rig else ''; sp=R.left_out(S,rx); hide=list(J.get('hide',[])); add=[]; two=[]; As={}; boxes=[]
