@@ -9,6 +9,9 @@
 //!   T2R_MATCHD_STATE_HZ   State relay cap per player (default 30; 0 = forward every State, as the Python)
 //!                         (175-byte State matches only: a packed match, 52 / 72, forwards every State)
 //!   T2R_MATCHD_BUNDLE     0 = a 72 match sends each State on its own instead of one Bundle per link per pass
+//!   T2R_MATCHD_VOICE      0 = no match voice recorder (default on; see voicerec.rs: only reported players' voice is kept)
+//!   T2R_MATCHD_VOICE_DIR  its directory (default ./voice); T2R_MATCHD_VOICE_HOLD_S how long an unreported file stays (default 3600)
+//!   T2R_MATCHD_VOICE_FILE_MB / T2R_MATCHD_VOICE_DIR_MB  caps per file (32) and for the directory (4000)
 //!
 //! Threads: the main thread owns the Server (UDP receive, 60 Hz tick, control replies); one thread accepts control links and
 //! one thread per link reads its lines and hands them to the main thread.
@@ -18,6 +21,7 @@ use matchd::log::Log;
 use matchd::loot::load_itemspots;
 use matchd::rng::Rng;
 use matchd::server::{Server, TICK_HZ};
+use matchd::voicerec::VoiceRec;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
@@ -130,6 +134,16 @@ fn main() {
     let itemspots = std::fs::read_to_string(&isp_path).map(|s| load_itemspots(&s)).unwrap_or_default();
     let mut srv = Server::new(&secret, itemspots, Rng::from_entropy(), log.clone(), state_hz);
     srv.default_duration = env("T2R_MATCHD_DURATION", "900").parse().unwrap_or(900.0);
+    let von = env("T2R_MATCHD_VOICE", "1") != "0";
+    let vdir = std::path::PathBuf::from(env("T2R_MATCHD_VOICE_DIR", "voice"));
+    let vhold: f64 = env("T2R_MATCHD_VOICE_HOLD_S", "3600").parse().unwrap_or(3600.0);
+    let vfile: u64 = env("T2R_MATCHD_VOICE_FILE_MB", "32").parse().unwrap_or(32);
+    let vdirmb: u64 = env("T2R_MATCHD_VOICE_DIR_MB", "4000").parse().unwrap_or(4000);
+    srv.voice = VoiceRec::new(von, vdir.clone(), vhold.max(60.0), vfile << 20, vdirmb << 20, log.clone());
+    log.line(&format!(
+        "voice rec: {}",
+        if von { format!("on, {} (unreported files deleted after {} s)", vdir.display(), vhold.max(60.0) as i64) } else { "off".into() }
+    ));
 
     let sock = UdpSocket::bind(format!("{}:{}", host, udp_port)).expect("UDP bind");
     big_buffers(&sock);
