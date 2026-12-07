@@ -28,7 +28,7 @@ def near_atlases(S,lo,hi,most=10):
     return [h for h,a in sorted(n.items(),key=lambda x:-x[1])[:most] if a>20]
 def rig_for(name,S,lo,hi,tick):
     """the lights around a place: kept ones if they were found close by, else found now from ND's own light pictures"""
-    D=L.CACHE+name+'/lb/'; os.makedirs(D,exist_ok=True); dm=os.path.getmtime(L.CACHE+name+'/map/draws.bin')
+    D=L.CACHE+name+'/lb/'; os.makedirs(D,exist_ok=True); dm=max(os.path.getmtime(L.CACHE+name+'/map/draws.bin'),os.path.getmtime(D+'mat.bin') if os.path.exists(D+'mat.bin') else 0)     # lights found with older surface colours are found again
     for f in sorted(glob.glob(D+'rig-*.npz')):
         r=dict(np.load(f))
         if 'lo' in r and os.path.getmtime(f)>dm and (lo>=r['lo']+[15,5,15]).all() and (hi<=r['hi']-[15,5,15]).all(): return f,r
