@@ -147,6 +147,7 @@ FILL_ITEM = 9
 FILL_OUT = 1.1                                         # m out from each fence face
 FILL_Z = (467.0, 469.38)                               # the south post .. the south face of run B (the edges run z 467.07 .. 469.40)
 FILL_SEGS = 3
+B_NORTH_X = (59.40, 60.75)                             # run B's north face, from run A's corner post to past its east cap
 
 
 def _ray_y(T, x, z):
@@ -205,6 +206,31 @@ def fill_quads(src):
             like = [round(float(np.mean([q[i] for q in P])), 3) for i in range(3)]
             out.append({"name": "fence vault fill %s %d" % (face, k + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
                         "thickness": 0.04, "like": like, "_terrain_found_m_out": gaps})
+    # run B's north face: a 0.35 - 0.7 m wide strip of base collision (-2.43 .. -2.26) between the planks and a bank (the assault level's
+    # ground, -1.55 .. -1.45): from the strip the plank top stood 2.1 m up.  Slabs flush with the bank from the face to past the bank's foot.
+    _, ai = L.phys_items(os.path.join(src, LEVEL + "-phys.pak"))
+    _, TA, _ = L.hc.triangles(ai[0].mesh)
+    na = np.cross(TA[:, 1] - TA[:, 0], TA[:, 2] - TA[:, 0])
+    TA = TA[na[:, 1] / (np.linalg.norm(na, axis=1) + 1e-12) > 0.8]
+    zn = fc["B-north"][0][1]
+
+    def bank(x):
+        for k in range(30):                                   # north from the face, 5 cm steps, up to 1.5 m
+            y = _ray_y(TA, x, zn + 0.05 + 0.05 * k)
+            y = y[(y > -1.8) & (y < -1.1)]
+            if len(y):
+                return float(y.max()), round(0.05 + 0.05 * k, 2)
+        raise SystemExit("fence_vault: no bank north of run B at x %.2f" % x)
+    xs = np.linspace(B_NORTH_X[0], B_NORTH_X[1], 3)
+    for k in range(2):
+        x0, x1 = xs[k], xs[k + 1]
+        (y0, g0), (y1, g1) = bank(x0), bank(x1)
+        zo = zn + max(g0, g1) + 0.25                          # past the bank's foot (the slab runs on under the rising bank)
+        P = [[round(x0, 4), round(y0, 4), round(zn - 0.02, 4)], [round(x1, 4), round(y1, 4), round(zn - 0.02, 4)],
+             [round(x1, 4), round(y1, 4), round(zo, 4)], [round(x0, 4), round(y0, 4), round(zo, 4)]]
+        like = [round(float(np.mean([q[i] for q in P])), 3) for i in range(3)]
+        out.append({"name": "fence vault fill B-north %d" % (k + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
+                    "thickness": 0.04, "like": like, "_terrain_found_m_out": [g0, g1]})
     return out
 
 
