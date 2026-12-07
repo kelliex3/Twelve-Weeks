@@ -322,4 +322,9 @@ pub struct AutomodExecution {
     #[serde(deserialize_with = "id")]
     pub user_id: u64,
     pub action: AutomodAction,
+    #[serde(default)]
+    pub channel_id: Option<String>,
+    /// the rule's own keyword or regex that matched (sent without the message content intent)
+    #[serde(default)]
+    pub matched_keyword: Option<String>,
 }

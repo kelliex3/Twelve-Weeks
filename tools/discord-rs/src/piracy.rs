@@ -57,6 +57,14 @@ pub async fn on_execution(bot: Arc<Bot>, ex: AutomodExecution) {
     if ex.guild_id != guild || ex.action.kind != BLOCK_MESSAGE_ACTION {
         return;
     }
+    // every rule: which pattern blocked it, to find false hits (no message text)
+    log!(
+        "automod: rule {} user {} channel {} matched {:?}",
+        ex.rule_id,
+        ex.user_id,
+        ex.channel_id.as_deref().unwrap_or("-"),
+        ex.matched_keyword.as_deref().unwrap_or("-")
+    );
     let result: Result<(), String> = async {
         if rule_id(&bot, guild).await? != Some(ex.rule_id) {
             return Ok(());
@@ -89,10 +97,9 @@ mod tests {
     fn steps_match_python() {
         let p = std::env::temp_dir().join(format!("tw_strikes_{}.json", std::process::id()));
         let _ = std::fs::remove_file(&p);
-        let got: Vec<_> = (0..4)
-            .map(|i| record_strike(&p, 1, 1000.0 + f64::from(i)))
-            .chain([record_strike(&p, 2, 1000.0), record_strike(&p, 1, 1000.0 + STRIKE_WINDOW + 10.0)])
-            .collect();
+        let mut got: Vec<_> = (0..4).map(|i| record_strike(&p, 1, 1000.0 + f64::from(i))).collect();
+        got.push(record_strike(&p, 2, 1000.0)); // pushed one by one: a chained array would run before the lazy map
+        got.push(record_strike(&p, 1, 1000.0 + STRIKE_WINDOW + 10.0));
         assert_eq!(got, [(1, 600), (2, 1800), (3, 3600), (4, 3600), (1, 600), (1, 600)]);
         let _ = std::fs::remove_file(&p);
     }
