@@ -321,6 +321,7 @@ public partial class MainWindow
 		}
 		NoticeKit($"Extracting the geometry of {key} from the game archives (editor_geometry.py)... this can take a minute.");
 		SetSceneStatus($"Extracting geometry for {key}...");
+		string why = "";   // the script's last line: why nothing came out (a Part I map, no game folder, ...)
 		Task.Run(() =>
 		{
 			try
@@ -329,8 +330,13 @@ public partial class MainWindow
 				psi.ArgumentList.Add(Path.Combine("tools", "maps", "editor_geometry.py"));
 				psi.ArgumentList.Add(key);
 				using Process? p = Process.Start(psi);
-				p?.StandardOutput.ReadToEnd();
-				p?.WaitForExit(600000);
+				if (p != null)
+				{
+					Task<string> err = p.StandardError.ReadToEndAsync();
+					string o = p.StandardOutput.ReadToEnd();
+					p.WaitForExit(600000);
+					why = (o + "\n" + err.Result).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
+				}
 			}
 			catch (Exception ex)
 			{
@@ -346,7 +352,7 @@ public partial class MainWindow
 			string[] found = dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.pak")).GroupBy(Path.GetFileName).Select(g => g.First()).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray();
 			if (found.Length == 0)
 			{
-				NoticeKit($"Geometry extraction for {key} produced nothing (game folder / python?). Markers only.");
+				NoticeKit($"Geometry extraction for {key} produced nothing{(why.Length > 0 ? ": " + why : " (game folder / python?)")}. Markers only.");
 				SetSceneStatus("");
 				return;
 			}
