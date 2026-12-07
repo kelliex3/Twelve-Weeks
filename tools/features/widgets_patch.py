@@ -508,6 +508,7 @@ def patch_widgets(pak_path):
         print(f"gui2-widgets: teammate health bars under the nametags in hud-root (t2rMh*0-7, positioned + scaled by t2r-ext tag_mate_hp): {mate_hp_widgets.add_mate_hp(tmp)} widgets")
         import voice_widgets
         print(f"gui2-widgets: voice chat speaker icons next to the nametags in hud-root (t2rVc0-7, placed by t2r-ext voice.c vc_tag_icon): {voice_widgets.add_voice_tags(tmp)} widgets")
+        print(f"gui2-widgets: own voice speaker right of the match timer (score-banner pnlVoice + t2rVcMe, t2r-ext voice.c vc_hud_me_tick): {voice_widgets.add_voice_hud(tmp)} widgets")
         import denynote_widgets
         print(f"gui2-widgets: blocked notice (loadout / picker refusals) on the 4 pickers + hud-root: {denynote_widgets.add_deny_notes(tmp)} widgets")
         import msg_widgets

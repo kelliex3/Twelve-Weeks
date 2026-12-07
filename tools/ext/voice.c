@@ -1559,6 +1559,26 @@ static void vc_distlog(uint64_t now) {
         }
     }
 }
+// ---------------------------------------------------------------- the HUD speaker 
+// score-banner teamPanel (voice_widgets.add_voice_hud): pnlVoice = the game's HUD backdrop right of the match timer, t2rVcMe / L2 / L3 = voice-1..3
+// (one layer per loudness: no image swap, the row icons' flicker fix). Shown while we transmit (push to talk held / the open mic gate open), in a match,
+// with the HUD (hud_hidden: menus, loading, DISABLE MP UI, freecam). Written only when the state changes. Data without the widgets: nothing.
+static uint64_t sb_w(const char *leaf);
+static void vc_hud_me_tick(void) {
+    static uint64_t w[4], bn0; static unsigned gen = ~0u; static int shown = -2;
+    uint64_t bn = *(uint64_t *)VMA(0x180189B90);
+    if (bn != bn0 || gen != g_ui_gen) { bn0 = bn; gen = g_ui_gen; memset(w, 0, sizeof w); shown = -2; }
+    int st = 0;
+    if (g_vc.on && g_vc.txing && match_substate() == 6 && !hud_hidden()) { LONG l = g_vc.level_me; st = l > 300 ? 3 : l > 120 ? 2 : 1; }
+    if (st == shown) return;
+    shown = st;
+    if (!w[0]) {
+        static const char *const N[4] = {"pnlVoice", "t2rVcMe", "t2rVcMeL2", "t2rVcMeL3"};
+        for (int k = 0; k < 4; k++) w[k] = sb_w(N[k]);
+        if (!w[0] || !w[1]) { w[0] = 0; return; }       // (an older gui2-widgets.pak: tried again on the next change)
+    }
+    for (int k = 0; k < 4; k++) if (w[k]) w_visible(w[k], k == 0 ? st > 0 : k == st);
+}
 static void vc_tick(void) {
     uint64_t now = GetTickCount64();
     if (!g_vc.inited) {
@@ -1582,6 +1602,7 @@ static void vc_tick(void) {
     }
     vc_vs_tick(now);                                        // dedicated match voice socket
     vc_rows_tick();                                                // scoreboard / lobby speaker icons + click to mute
+    vc_hud_me_tick();                                              // our own speaker on the HUD while we transmit
     { static int32_t lm = -1; if (lm != g_mic_dev) { if (lm >= 0 && g_vc.th) { vc_cap_stop(); xlog("voice: MICROPHONE changed to %d - capture reopened", g_mic_dev); } lm = g_mic_dev; } }
     int in_match = g_vc.on && match_substate() == 6;
     static int was_m;

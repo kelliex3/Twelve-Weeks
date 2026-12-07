@@ -41,6 +41,45 @@ def add_voice_tags(wdir):
 
 SB_W, SB_H, SB_GAP = 54, 48, 16      # scoreboard row icon (108 x 96 art at half size), left of the row's input-device icon
 
+# the HUD speaker : to1/score-banner teamPanel (the
+# top-left match HUD, 4K px, matchflow_widgets.remake_score_banner), right of the match timer: pnlVoice = the game's HUD backdrop (hud_backdrop.rect,
+# as the timer's own, same height, 16 px gap like the stacked boxes) + t2rVcMe / L2 / L3 = voice-1..3 (one layer per loudness, never an image swap).
+# All hidden; t2r-ext voice.c vc_hud_me_tick shows them while we transmit (push to talk held / the open mic gate open).
+HUD_ME_W, HUD_ME_H, HUD_ME_GAP = 60.0, 53.0, 16.0     # the icon (108 x 96 art), the gap after the timer's backdrop
+HUD_ME_LAYERS = (("", "voice-1.png"), ("L2", "voice-2.png"), ("L3", "voice-3.png"))
+
+
+def hud_me_box():
+    """(cx, cy, w, h) 4K px of pnlVoice: the timer backdrop's height, the icon + hud_backdrop.PAD_X each side, right of the timer's box"""
+    import clan_widgets
+    import hud_backdrop
+    tcx, tcy, tw, th = clan_widgets.hud_backdrop_boxes()["pnlTimer"]
+    w = HUD_ME_W + 2 * hud_backdrop.PAD_X
+    return tcx + tw / 2 + HUD_ME_GAP + w / 2, tcy, w, th
+
+
+def add_voice_hud(wdir):
+    """score-banner teamPanel: pnlVoice (backdrop) + t2rVcMe / t2rVcMeL2 / t2rVcMeL3, hidden. Call AFTER matchflow_widgets.remake_score_banner.
+    Returns the widget count."""
+    import re
+    import hud_backdrop
+    path = D.os.path.join(wdir, "to1", "score-banner.widget.json")
+    w = D.json.load(open(path, encoding="utf-8"))
+    items = w["items"]
+    items[:] = [i for i in items if not re.match(r"(t2rVcMe(L[23])?|pnlVoice\w*)$", i["name"])]
+    tp = next(i for i in items if i["name"] == "teamPanel")
+    cx, cy, bw, bh = hud_me_box()
+    bd = hud_backdrop.rect("pnlVoice", tp["guid"], cx, cy, bw, bh)
+    bd[0]["visible"] = 0
+    first = next(k for k, i in enumerate(items) if i["name"] == "panelBg")
+    items[first:first] = bd                             # behind everything else in teamPanel, as the timer's backdrop
+    for suf, img in HUD_ME_LAYERS:
+        v = hud_backdrop._item(hud_backdrop._IMAGE, "t2rVcMe" + suf, tp["guid"], path=PATH + img, scaleMode="StretchAspect", alignH=1, alignV=1,
+                               visible=0, depth=3.0, **hud_backdrop._at(cx, cy, HUD_ME_W, HUD_ME_H))
+        items.append(v)
+    D.json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
+    return len(bd) + len(HUD_ME_LAYERS)
+
 
 def add_voice_rows(wdir):
     """ESC scoreboard (pause-menu) + end-of-match scoreboard: team<t>_row<r>_vcIcon, a clone of the row's input icon placed SB_GAP left of it, same vertical
