@@ -201,9 +201,6 @@ pub struct Overtime {
     pub state: u8, // 1 holding, 2 released
     pub t0: f64,
     pub had: [bool; 2],
-    empty_since: Option<f64>,
-    empty_team: i32,
-    ended: bool,
 }
 
 /// interrogation progress pushed by the daemon.
@@ -282,6 +279,11 @@ pub struct Match {
     pub deaths: BTreeMap<u8, u32>,
     pub overtime_on: bool,
     pub ot: Option<Overtime>,
+    /// teams that had a player in the match at any time (checked every tick while the clock runs), for the 'a team left' end
+    pub seen: [bool; 2],
+    /// (team, since): a team that had players has none in the match; `empty_ended` once that end fired
+    empty: Option<(u8, f64)>,
+    empty_ended: bool,
     pub int_state: Option<IntState>,
     /// the Interrogation spawn rules of spawns.rs (T2R_MATCHD_INT_SPAWNS=0 = off)
     pub int_zones: bool,
@@ -318,6 +320,9 @@ impl Match {
             deaths: BTreeMap::new(),
             overtime_on: true,
             ot: None,
+            seen: [false, false],
+            empty: None,
+            empty_ended: false,
             int_state: None,
             int_zones: std::env::var("T2R_MATCHD_INT_SPAWNS").map(|v| v != "0").unwrap_or(true),
             wx: Weather::new(),
@@ -1062,8 +1067,12 @@ impl Match {
             self.remaining += d;
         }
         let n = self.team_counts();
-        self.ot = Some(Overtime { state: 1, t0: now, had: [n[0] > 0, n[1] > 0], empty_since: None, empty_team: -1, ended: false });
-        self.log.line(&format!("overtime: START - team lives {:?}, players {:?}: the round goes on until a team is eliminated", self.lives, n));
+        self.seen = [self.seen[0] || n[0] > 0, self.seen[1] || n[1] > 0];
+        self.ot = Some(Overtime { state: 1, t0: now, had: self.seen });
+        self.log.line(&format!(
+            "overtime: START - team lives {:?}, players {:?}, teams seen this match {:?}: the round goes on until a team is eliminated",
+            self.lives, n, self.seen
+        ));
     }
 
     fn overtime_hold(&mut self, now: f64) {
@@ -1085,23 +1094,41 @@ impl Match {
         }
     }
 
-    /// A team that left the match entirely (both had players at the start) for OT_EMPTY_S: the other team wins. Overtime only.
-    fn overtime_empty(&mut self, now: f64) {
-        let n = self.team_counts();
-        let Some(ot) = self.ot.as_mut() else { return };
-        let mut et: i32 = -1;
-        if ot.had[0] && ot.had[1] {
-            et = if n[0] == 0 && n[1] > 0 { 0 } else if n[1] == 0 && n[0] > 0 { 1 } else { -1 };
+    /// A team that left the match entirely for OT_EMPTY_S: the other team wins. Both teams must have had a player at some time in the match
+    /// (`seen`, tracked all match, so a team that emptied BEFORE the buzzer counts too: a team out of lives quit minutes before time-up,
+    /// overtime then saw players [0, 4] at its start and waited for an elimination that could never come). Armed in overtime, and
+    /// before it when the empty team is out of lives: nobody can join a team with no lives (the daemon offers no join in progress then),
+    /// so it can never come back. With lives left an empty team waits for join in progress as before.
+    fn empty_team(&mut self, now: f64) {
+        if self.empty_ended || self.mode == "interrogation" {
+            return;
         }
-        if et < 0 {
-            ot.empty_since = None;
-        } else if ot.empty_since.is_none() || ot.empty_team != et {
-            ot.empty_since = Some(now);
-            ot.empty_team = et;
-            self.log.line(&format!("overtime: team {} has no player in the match any more - ends in {:.0} s unless one is back", et, OT_EMPTY_S));
-        } else if !ot.ended && now - ot.empty_since.unwrap() >= OT_EMPTY_S {
-            ot.ended = true;
-            self.end((et ^ 1) as i64, &format!("team {} left the match (overtime)", et), now);
+        let n = self.team_counts();
+        let holding = self.ot.as_ref().map_or(false, |o| o.state == 1);
+        let mut et: Option<u8> = None;
+        if self.seen[0] && self.seen[1] {
+            for t in 0..2u8 {
+                if n[t as usize] == 0 && n[(t ^ 1) as usize] > 0 && (holding || self.lives[t as usize] <= 0) {
+                    et = Some(t);
+                }
+            }
+        }
+        let why = if holding { "overtime" } else { "out of lives" };
+        match (et, self.empty) {
+            (None, _) => self.empty = None,
+            (Some(t), Some((e, since))) if e == t => {
+                if now - since >= OT_EMPTY_S {
+                    self.empty_ended = true;
+                    self.end((t ^ 1) as i64, &format!("team {} left the match ({})", t, why), now);
+                }
+            }
+            (Some(t), _) => {
+                self.empty = Some((t, now));
+                self.log.line(&format!(
+                    "team {} has no player in the match any more ({}, lives {:?}) - ends in {:.0} s unless one is back",
+                    t, why, self.lives, OT_EMPTY_S
+                ));
+            }
         }
     }
 
@@ -1304,6 +1331,8 @@ impl Match {
                 self.log.line(&format!("match live: {:.0} s, lives {:?}, map {}, mode '{}'", self.duration, self.lives, self.map_idx, self.mode));
             }
             if self.running {
+                let n = self.team_counts();
+                self.seen = [self.seen[0] || n[0] > 0, self.seen[1] || n[1] > 0];
                 self.overtime_start(now);
                 self.remaining = (self.remaining - dt).max(0.0);
                 self.overtime_hold(now);
@@ -1365,8 +1394,8 @@ impl Match {
                 };
                 let why = if self.expired && !(e0 || e1) { "time up" } else { "elimination" };
                 self.end(w, why, now);
-            } else if self.ot.as_ref().map_or(false, |o| o.state == 1) {
-                self.overtime_empty(now);
+            } else if self.running {
+                self.empty_team(now);
             }
         }
         if self.over.is_some() && !self.honours_done && now - self.ended_at.unwrap_or(now) >= HONOURS_AT_S {
