@@ -991,26 +991,26 @@ static void feature_photo_row(void) {
     if (top != page) { page = top; val = desc = 0; walk_at = now + 300; }
     if (!top) return;
     const int pl = nt_pl();
-    if (!val && now >= walk_at) {
+    if ((!val || !desc) && now >= walk_at) {                 // (the description text appears once the row has the focus)
         walk_at = now + 1000;
         typedef uint64_t (*fn_wid)(const char *, uint64_t);
         uint64_t root = ((fn_wid)VMA(0x18000E180))("anim-group", MENU_STACK);
         if (root && root != ~0ULL && g2_find(root)) {
             uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
-            static uint64_t st[3000], sp_par[3000], sp_gpar[3000];
-            static struct { uint64_t id, par, gpar; char t[96]; } tw[400];
+            static uint64_t st[3000], sp_par[3000], sp_gpar[3000], sp_ggpar[3000];
+            static struct { uint64_t id, par, gpar, ggpar; char t[96]; } tw[1200];
             int sp = 0, ntw = 0, seen = 0;
-            st[sp] = root; sp_par[sp] = 0; sp_gpar[sp++] = 0;
+            st[sp] = root; sp_par[sp] = 0; sp_gpar[sp] = 0; sp_ggpar[sp++] = 0;
             while (sp > 0 && seen < 3000) {
                 --sp;
-                uint64_t id = st[sp], par = sp_par[sp], gpar = sp_gpar[sp];
+                uint64_t id = st[sp], par = sp_par[sp], gpar = sp_gpar[sp], ggpar = sp_ggpar[sp];
                 seen++;
                 char t[96];
-                if (ntw < 400 && pmr_text(id, t, sizeof t)) { tw[ntw].id = id; tw[ntw].par = par; tw[ntw].gpar = gpar; memcpy(tw[ntw].t, t, sizeof t); ntw++; }
+                if (ntw < 1200 && pmr_text(id, t, sizeof t)) { tw[ntw].id = id; tw[ntw].par = par; tw[ntw].gpar = gpar; tw[ntw].ggpar = ggpar; memcpy(tw[ntw].t, t, sizeof t); ntw++; }
                 uint64_t c = 0;
                 ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_CHILD))(&c, id);
                 for (int guard = 0; c && guard < 300 && sp < 3000; guard++) {
-                    st[sp] = c; sp_par[sp] = id; sp_gpar[sp++] = par;
+                    st[sp] = c; sp_par[sp] = id; sp_gpar[sp] = par; sp_ggpar[sp++] = gpar;
                     uint64_t nx = 0;
                     ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_SIBLING))(&nx, c);
                     if (!nx || nx == c) break;
@@ -1024,14 +1024,30 @@ static void feature_photo_row(void) {
                 if (lab && li < 0) li = i;
                 if ((strstr(t, "photo mode") || strstr(t, "fotograf")) && strlen(t) > 40) desc = tw[i].id;
             }
-            if (li >= 0)                                     // the row's ON / OFF: same group as the label, else one group further out
-                for (int pass = 0; pass < 2 && !val; pass++)
-                    for (int i = 0; i < ntw && !val; i++)
-                        if (pmr_is_onoff(tw[i].t) && (pass == 0 ? tw[i].par == tw[li].par : (tw[i].gpar == tw[li].gpar || tw[i].par == tw[li].gpar))) val = tw[i].id;
-            if (li >= 0 && nlog < 4 && ++nlog)
-                xlog("photo mode: options row found (page %llx, label %llx, value %llx, description %llx, %d widgets walked)", (unsigned long long)top,
-                     (unsigned long long)tw[li].id, (unsigned long long)val, (unsigned long long)desc, seen);
-            if (li >= 0 && !val) val = ~0ULL;                // (found the label only: stop walking; the description still gets rewritten)
+            // the row's ON / OFF (the value can sit outside the label's group and the next group out): the ON / OFF text that
+            // shares the nearest ancestor with the label (group, one out, two out), the one nearest the label in walk order (each row's
+            // label and value are walked together)
+            if (li >= 0 && !val)
+                for (int pass = 0; pass < 3 && !val; pass++) {
+                    int best = -1;
+                    for (int i = 0; i < ntw; i++) {
+                        if (!pmr_is_onoff(tw[i].t)) continue;
+                        uint64_t a = pass == 0 ? tw[li].par : pass == 1 ? tw[li].gpar : tw[li].ggpar;
+                        uint64_t b = pass == 0 ? tw[i].par : pass == 1 ? tw[i].gpar : tw[i].ggpar;
+                        if (!a || a != b) continue;
+                        if (best < 0 || abs(i - li) < abs(best - li)) best = i;
+                    }
+                    if (best >= 0) val = tw[best].id;
+                }
+            if (li >= 0 && nlog < 4 && ++nlog) {
+                xlog("photo mode: options row found (page %llx, label %llx, value %llx, description %llx, %d widgets walked, %d texts)", (unsigned long long)top,
+                     (unsigned long long)tw[li].id, (unsigned long long)val, (unsigned long long)desc, seen, ntw);
+                if (nlog == 1)                               // the texts around the label, once (ids of the text and its 3 groups)
+                    for (int i = li - 8 < 0 ? 0 : li - 8; i < ntw && i <= li + 12; i++)
+                        xlog("photo mode:   [%d] '%.40s' id %llx par %llx gpar %llx ggpar %llx", i - li, tw[i].t, (unsigned long long)tw[i].id,
+                             (unsigned long long)tw[i].par, (unsigned long long)tw[i].gpar, (unsigned long long)tw[i].ggpar);
+            }
+            if (li >= 0 && !val && desc) val = ~0ULL;        // (label + description, no value: stop walking; the description still gets rewritten)
         }
     }
     typedef void (*fn_set)(uint64_t, const char *);
