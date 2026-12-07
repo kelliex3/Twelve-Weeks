@@ -40013,7 +40013,21 @@ static void kill_drop_gate(uint32_t killer, uint32_t victim, uint64_t weapon) {
     // own guns), the victim's and bystanders' too. 2013: the downer / executer gets the ammo spawn - only the killer's screen spawns it.
     if (owner != me_k) { if (lg) xlog("drops: kill by slot %u (downer slot %u), not ours - no pack on this screen", killer, owner); return; }
     uint64_t item = 0, count = 0;
-    if (!b13_drop_pick(down && killer == me_k ? 1 : 0, &item, &count) || !strncmp(b13_name(item), "?", 2)) { if (lg) xlog("drops: no valid ammo for the killer's guns, nothing dropped"); return; }
+    // OUR kill WITH a purchasable drops that gun's ammo
+    // (min 1), whatever is in hand by now (the pick below follows the gun in hand / last held). An ammo item with no pickup look in the MP level
+    // (b13_name "?": a ground pack would be a question mark that gives nothing) goes straight into the inventory instead.
+    const char *kgun = NULL;
+    if (killer == me_k && weapon && weapon != ~0ULL && is_purchasable(weapon) && b13_ammo_for_weapon(weapon, &item, &count, &kgun)) {
+        if (count < 1) count = 1;
+        if (!strncmp(b13_name(item), "?", 2)) {
+            uint64_t q0 = inv_qty(item);
+            dc_direct(0x7258db3b9e03e625ULL /* player-inventory-add-item-quantity */, item, count, 0);
+            if (lg) xlog("drops: purchasable kill (%s): +%llu ammo %llx straight into the inventory (no MP pickup look) %llu -> %llu", kgun ? kgun : "?",
+                         (unsigned long long)count, (unsigned long long)item, (unsigned long long)q0, (unsigned long long)inv_qty(item));
+            return;
+        }
+        if (lg) xlog("drops: purchasable kill (%s): its own ammo %s x%llu", kgun ? kgun : "?", b13_name(item), (unsigned long long)count);
+    } else if (!b13_drop_pick(down && killer == me_k ? 1 : 0, &item, &count) || !strncmp(b13_name(item), "?", 2)) { if (lg) xlog("drops: no valid ammo for the killer's guns, nothing dropped"); return; }
     const float *l = kill_body_locator(victim);
     if (!l) { if (lg) xlog("drops: no body locator for slot %u, nothing dropped", victim); return; }
     if (sk_scav_pay(item, &count)) return;   // (owner == us here) Scavenger: x1.5 pack (I) / picked up straight away (II, III)
@@ -76617,6 +76631,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_denynote());                           // blocked notice (log denynote:)
     PF(feature_notify());                             // the styled notification (log notify:)
     PF(cc_frame());                                   // the clan card: status updates / perk pops (log clancard:)
+    PF(feature_photo_row());                         // death_ui.c: OPTIONS > CONTROLS Photo Mode Shortcut reads UNAVAILABLE
     PF(feature_no_photo_mode());                      // death_ui.c: Photo Mode off (P on the main menu crashed it)
     PF(feature_death_ui());                           // death screen (log 'death ui:'), after the banner / end hold / stingers ran this frame
     PF(feature_no_fling());

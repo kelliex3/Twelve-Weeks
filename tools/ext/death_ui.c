@@ -959,13 +959,112 @@ static void du_legend_buy(void) {
 // Photo Mode off everywhere (P on the main menu opened it from the friends page, froze and crashed in
 // PhotoModeManager::ClosePhotomodeFromPopup). Every frame: the toggle commands disabled (frame-scoped) and photo-mode-disable (the
 // cinematics' frame-scoped block). t2r-photo-mode.txt = allowed.
+// OPTIONS > CONTROLS "Photo Mode Shortcut" (L3 + R3 / P): the shortcut opens Photo Mode, which froze and crashed the game on EXIT
+// (PhotoModeManager::ClosePhotomodeFromPopup). Photo Mode is blocked every frame (feature_no_photo_mode); the row says so: its value reads
+// UNAVAILABLE and its description "Unavailable in Twelve Weeks." The stock rows are only reachable through the page root, so the menu
+// stack's top page is walked about once a second (text widgets read with gui2-get-widget-text, markup stripped) until the row is found;
+// the found widgets are rewritten every frame while that page stays on top.
+static int pmr_text(uint64_t id, char *t, int tn) {          // the widget's text without markup, lower case; 0 = none
+    uint64_t a[2] = {id, 0};
+    uint64_t v = dc_call(fnv64("gui2-get-widget-text"), 1, a);
+    const char *s = (const char *)(uintptr_t)v;
+    if (v == ~0ULL || v < 0x10000 || v >= 0x7fffffffffffULL || IsBadReadPtr(s, 1)) return 0;
+    int n = 0, in = 0;
+    for (int i = 0; i < 400 && n < tn - 1 && !IsBadReadPtr(s + i, 1) && s[i]; i++) {
+        char c = s[i];
+        if (c == '<') { in = 1; continue; }
+        if (c == '>') { in = 0; continue; }
+        if (!in) t[n++] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+    }
+    t[n] = 0;
+    return n > 0;
+}
+static int pmr_is_onoff(const char *t) {
+    return !strcmp(t, "on") || !strcmp(t, "off") || !strcmp(t, "wł.") || !strcmp(t, "wył.") || !strcmp(t, "wł") || !strcmp(t, "wył");
+}
+static void feature_photo_row(void) {
+    static int off = -1; static uint64_t chk;
+    if (ov_off("t2r-photo-mode.txt", &off, &chk)) return;
+    if (!g2_ok() || match_substate() == 6) return;
+    static uint64_t page, val, desc, walk_at; static int nlog;
+    uint64_t top = top_page(), now = GetTickCount64();
+    if (top != page) { page = top; val = desc = 0; walk_at = now + 300; }
+    if (!top) return;
+    const int pl = nt_pl();
+    if (!val && now >= walk_at) {
+        walk_at = now + 1000;
+        typedef uint64_t (*fn_wid)(const char *, uint64_t);
+        uint64_t root = ((fn_wid)VMA(0x18000E180))("anim-group", MENU_STACK);
+        if (root && root != ~0ULL && g2_find(root)) {
+            uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+            static uint64_t st[3000], sp_par[3000], sp_gpar[3000];
+            static struct { uint64_t id, par, gpar; char t[96]; } tw[400];
+            int sp = 0, ntw = 0, seen = 0;
+            st[sp] = root; sp_par[sp] = 0; sp_gpar[sp++] = 0;
+            while (sp > 0 && seen < 3000) {
+                --sp;
+                uint64_t id = st[sp], par = sp_par[sp], gpar = sp_gpar[sp];
+                seen++;
+                char t[96];
+                if (ntw < 400 && pmr_text(id, t, sizeof t)) { tw[ntw].id = id; tw[ntw].par = par; tw[ntw].gpar = gpar; memcpy(tw[ntw].t, t, sizeof t); ntw++; }
+                uint64_t c = 0;
+                ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_CHILD))(&c, id);
+                for (int guard = 0; c && guard < 300 && sp < 3000; guard++) {
+                    st[sp] = c; sp_par[sp] = id; sp_gpar[sp++] = par;
+                    uint64_t nx = 0;
+                    ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_SIBLING))(&nx, c);
+                    if (!nx || nx == c) break;
+                    c = nx;
+                }
+            }
+            int li = -1;
+            for (int i = 0; i < ntw; i++) {
+                const char *t = tw[i].t;
+                int lab = !strcmp(t, "photo mode shortcut") || (strstr(t, "fotograf") && strlen(t) < 40 && !strstr(t, "."));
+                if (lab && li < 0) li = i;
+                if ((strstr(t, "photo mode") || strstr(t, "fotograf")) && strlen(t) > 40) desc = tw[i].id;
+            }
+            if (li >= 0)                                     // the row's ON / OFF: same group as the label, else one group further out
+                for (int pass = 0; pass < 2 && !val; pass++)
+                    for (int i = 0; i < ntw && !val; i++)
+                        if (pmr_is_onoff(tw[i].t) && (pass == 0 ? tw[i].par == tw[li].par : (tw[i].gpar == tw[li].gpar || tw[i].par == tw[li].gpar))) val = tw[i].id;
+            if (li >= 0 && nlog < 4 && ++nlog)
+                xlog("photo mode: options row found (page %llx, label %llx, value %llx, description %llx, %d widgets walked)", (unsigned long long)top,
+                     (unsigned long long)tw[li].id, (unsigned long long)val, (unsigned long long)desc, seen);
+            if (li >= 0 && !val) val = ~0ULL;                // (found the label only: stop walking; the description still gets rewritten)
+        }
+    }
+    typedef void (*fn_set)(uint64_t, const char *);
+    if (val && val != ~0ULL && g2_find(val)) {
+        char t[96];
+        const char *u = pl ? "NIEDOSTĘPNE" : "UNAVAILABLE";
+        if (!pmr_text(val, t, sizeof t) || pmr_is_onoff(t)) ((fn_set)VMA(0x180064450))(val, u);
+    }
+    if (desc && g2_find(desc)) {
+        char t[200];
+        if (pmr_text(desc, t, sizeof t) && (strstr(t, "photo mode") || strstr(t, "fotograf")))
+            ((fn_set)VMA(0x180064450))(desc, pl ? "Niedostępne w Twelve Weeks." : "Unavailable in Twelve Weeks.");
+    }
+}
 static void feature_no_photo_mode(void) {
     static int off = -1; static uint64_t chk;
     if (ov_off("t2r-photo-mode.txt", &off, &chk)) return;
     static uint64_t c[4];
     if (!c[0]) { c[0] = fnv64("photo-mode-toggle"); c[1] = fnv64("photo-mode-toggle-si"); c[2] = fnv64("photo-mode-toggle-dev"); c[3] = fnv64("photo-mode"); }
-    dc_call(fnv64("joypad-disable-commands"), 4, c);
-    dc_call(fnv64("photo-mode-disable"), 0, NULL);
+    // one command per call (as every other caller: chat.c's cross, death_ui's tabs) - a 4-command call blocked nothing (P still opened it)
+    uint64_t r[4], z = 0;
+    {   // which of them the input fires (read before the block; a press logs once per command per second)
+        static uint64_t seen[4];
+        for (int i = 0; i < 4; i++)
+            if (((char (*)(uint64_t))VMA(0x180068AF0))(c[i]) && GetTickCount64() - seen[i] > 1000) {
+                seen[i] = GetTickCount64();
+                xlog("photo mode: input command %s pressed (blocked)", i == 0 ? "photo-mode-toggle" : i == 1 ? "photo-mode-toggle-si" : i == 2 ? "photo-mode-toggle-dev" : "photo-mode");
+            }
+    }
+    for (int i = 0; i < 4; i++) r[i] = dc_call(fnv64("joypad-disable-commands"), 1, &c[i]);
+    uint64_t rd = dc_call(fnv64("photo-mode-disable/f"), 1, &z);     // (the native is named with /f: frame-scoped)
+    static int nl; if (nl < 2 && ++nl) xlog("photo mode: blocked (joypad-disable-commands %llx %llx %llx %llx, photo-mode-disable %llx)",
+                                           (unsigned long long)r[0], (unsigned long long)r[1], (unsigned long long)r[2], (unsigned long long)r[3], (unsigned long long)rd);
 }
 static void feature_death_ui(void) {
     du_legend_buy();

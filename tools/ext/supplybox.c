@@ -56,7 +56,15 @@ static const struct { const char *gun; uint8_t pistol, big, small, ideal[3]; con
     {"rifle-vintage",              0, 3, 2, {7, 4, 3}, "Vintage Rifle (no 2013 gun: the hunting rifle's row, same ammo)"},
     {VZ58_ID,                      0, 4, 2, {8, 6, 4}, "Combat Rifle (was missing = no kill drops; the Semi-Auto's sizes; no supply box ammo, see the box loop)"},
     {"pistol-xcaliber",            0, 1, 1, {1, 1, 1}, "Hunting Pistol (one round from a kill; a purchasable: no supply box ammo, see the box loop)"},
-    // not assessed in 2013 (power weapons / purchasables): El Diablo, pump + tactical shotgun
+    // a kill with a purchasable drops at least one of its rounds: the purchasables without a row dropped
+    // nothing from a kill with them (El Diablo). Kill drops only: b13_purch_box keeps them out of the supply boxes (only the Crossbow's is in).
+    {"pistol-el-diablo",           0, 1, 1, {1, 1, 1}, "El Diablo (one round per kill)"},
+    {"shotgun-remington-pump",     0, 1, 1, {1, 1, 1}, "Pump Shotgun (one shell per kill)"},
+    {"rifle-galil",                0, 1, 1, {1, 1, 1}, "Specter (one round per kill)"},
+    {"rifle-milsniper",            0, 1, 1, {1, 1, 1}, "Military Sniper (one round per kill)"},
+    {EXPBOW_ID,                    0, 1, 1, {1, 1, 1}, "Explosive Bow (one arrow per kill)"},
+    {LAUNCHER_ID,                  0, 1, 1, {1, 1, 1}, "Launcher (one round per kill; the explosive arrow)"},
+    {FLAME_ID,                     0, 1, 1, {1, 1, 1}, "Flamethrower (the minimum, 1 fuel)"},
 };
 // Recipe gaps: holding none of the crafted item and none of an ingredient -> the box spawns one
 // missing ingredient (both missing: a coin flip), and with 'all_pct' % every missing one.
@@ -117,7 +125,8 @@ static const char *b13_name(uint64_t item) {
     static const char *const N[] = {"alcohol", "rag", "canister", "explosive", "binding", "blade", "health-kit",
         "pipe-bomb", "molotov", "smoke-bomb", "shiv", "crowbar", "machete", "tomahawk", "hatchet", "two-by-four", "baseball-bat",
         "lead-pipe", "pipe-wrench", "hammer-modern", "hammer-scar", "club-1h-police", "club-1h-scar", "health-small", "ammo-pistol", "ammo-revolver", "ammo-revolver-joel", "ammo-rifle", "ammo-rifle-vepr", "ammo-rifle-mpx5", "ammo-rifle-tommy", MILSNIPER_AMMO, PUMP_AMMO, DBL_AMMO, GALIL_AMMO, VZ58_AMMO, "ammo-arrow",
-        "ammo-crossbow", "ammo-shotgun", "ammo-shotgun-baserri", "parts"};
+        "ammo-crossbow", "ammo-shotgun", "ammo-shotgun-baserri", "parts",
+        "ammo-arrow-explosive", "ammo-flamethrower"};   // (pickup looks in the MP level: arrow-bundle (MP_LEVEL_ADDS), flamethrower-canister. NOT ammo-xcaliber: no proven look, kill_drop_gate gives it straight to the inventory)
     for (size_t i = 0; i < sizeof N / sizeof *N; i++) if (fnv64(N[i]) == item) return N[i];
     return "?";
 }
