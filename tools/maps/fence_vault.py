@@ -142,6 +142,72 @@ def faces(src):
     return out, y
 
 
+FILL_LEVEL = "t2r-res-neighborhood-fight-houses"      # its -phys item 9 = the grass terrain the player walks on here
+FILL_ITEM = 9
+FILL_OUT = 1.1                                         # m out from each fence face
+FILL_Z = (467.0, 469.38)                               # the south post .. the south face of run B (the edges run z 467.07 .. 469.40)
+FILL_SEGS = 3
+
+
+def _ray_y(T, x, z):
+    """heights of the triangles T (n, 3, 3) under the point (x, z)"""
+    A, v0, v1 = T[:, 0], T[:, 2] - T[:, 0], T[:, 1] - T[:, 0]
+    px, pz = x - A[:, 0], z - A[:, 2]
+    d00, d01, d11 = v0[:, 0] ** 2 + v0[:, 2] ** 2, v0[:, 0] * v1[:, 0] + v0[:, 2] * v1[:, 2], v1[:, 0] ** 2 + v1[:, 2] ** 2
+    d20, d21 = px * v0[:, 0] + pz * v0[:, 2], px * v1[:, 0] + pz * v1[:, 2]
+    den = d00 * d11 - d01 * d01
+    ok = np.abs(den) > 1e-12
+    den = np.where(ok, den, 1.0)
+    u, v = (d11 * d20 - d01 * d21) / den, (d00 * d21 - d01 * d20) / den
+    m = ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+    return (A[:, 1] + u * v0[:, 1] + v * v1[:, 1])[m]
+
+
+def fill_quads(src):
+    """collision slabs over the hole the terrain collision (houses -phys item FILL_ITEM, ~-2.2) leaves along run A: under it the base collision
+    lies at -2.45 .. -2.77, so a player standing in the hole had the plank top 2.2 - 2.5 m above its feet (over the 2 m vault) and the vault
+    failed there (both ends of the west face).  Per face FILL_SEGS slabs from the face to FILL_OUT m out; each corner takes the terrain height
+    at the first terrain hit walking out from the fence along z (the hole bridged flat-ish at the terrain's own height); top 2 cm over it."""
+    import level_edit as L
+    _, items = L.phys_items(os.path.join(src, FILL_LEVEL + "-phys.pak"))
+    _, T, _ = L.hc.triangles(items[FILL_ITEM].mesh)
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    up = n[:, 1] / (np.linalg.norm(n, axis=1) + 1e-12) > 0.8
+    c = T.mean(1)
+    T = T[up & (c[:, 0] > 56.5) & (c[:, 0] < 63.0) & (c[:, 2] > 465.0) & (c[:, 2] < 471.0)]
+    fc, _ = faces(src)
+
+    def terrain(x, z, sgn, face_x):
+        for j in range(11):                                   # at the corner with run B the terrain's hole also runs along run B: step south
+            for k in range(30):                               # out from (x, z) away from the fence, 5 cm steps, up to 1.5 m
+                xx = x + sgn * 0.05 * k
+                if (xx - face_x) * sgn < 0.05:
+                    continue
+                y = _ray_y(T, xx, z - 0.05 * j)
+                y = y[(y > -2.6) & (y < -1.6)]
+                if len(y):
+                    return float(y.max()), [round((xx - x) * sgn, 2), round(0.05 * j, 2)]
+        raise SystemExit("fence_vault: no terrain collision within 4 m of %s" % [round(x, 2), round(z, 2)])
+    out = []
+    for face, sgn in (("A-west", -1.0), ("A-east", 1.0)):
+        a, b = sorted(fc[face], key=lambda q: q[1])
+
+        def fx(z):
+            return a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])
+        zs = np.linspace(FILL_Z[0], FILL_Z[1], FILL_SEGS + 1)
+        for k in range(FILL_SEGS):
+            z0, z1 = zs[k], zs[k + 1]
+            P, gaps = [], []
+            for x, z in ((fx(z0) - sgn * 0.02, z0), (fx(z0) + sgn * FILL_OUT, z0), (fx(z1) + sgn * FILL_OUT, z1), (fx(z1) - sgn * 0.02, z1)):
+                y, g = terrain(x, z, sgn, fx(z))
+                P.append([round(x, 4), round(y, 4), round(z, 4)])
+                gaps.append(g)
+            like = [round(float(np.mean([q[i] for q in P])), 3) for i in range(3)]
+            out.append({"name": "fence vault fill %s %d" % (face, k + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
+                        "thickness": 0.04, "like": like, "_terrain_found_m_out": gaps})
+    return out
+
+
 def featuredb(src):
     fc, y = faces(src)
     edges, posts = [], []
@@ -182,6 +248,13 @@ def main(a):
     d["edits"] += new
     json.dump(d, open(a[1], "w", encoding="utf-8", newline="\n"), indent=1)
     print("geoedits: %d fence removal / old sink entries out, %d sink entries in (%d triangles), -> %s" % (len(old), len(new), sum(len(e["tris"]) for e in new), a[1]))
+    ca = os.path.join(HERE, "data", "houses-colledits-auto.json")
+    cd = json.load(open(ca, encoding="utf-8")) if os.path.exists(ca) else {"key": "houses", "version": 1, "edits": []}
+    cd["_comment"] = "collision slabs over the terrain collision's hole along the bow-house corner fence (tools/maps/fence_vault.py fill_quads)"
+    fill = fill_quads(src)
+    cd["edits"] = [e for e in cd["edits"] if not e.get("name", "").startswith("fence vault fill ")] + fill
+    json.dump(cd, open(ca, "w", encoding="utf-8", newline="\n"), indent=1)
+    print("fill: %d collision slabs -> %s (%s)" % (len(fill), ca, ", ".join("%s %s" % (e["name"][-8:], e["_terrain_found_m_out"]) for e in fill)))
     fx = os.path.join(HERE, "data", "fixes", "openings-houses.json")
     cur = json.load(open(fx, encoding="utf-8")) if os.path.exists(fx) else {"_comment": "", "key": "houses", "openings": [], "edits": []}
     cur["_comment"] = "featuredb = vault edges + low-cover posts of the sunk bow-house fence (tools/maps/fence_vault.py); stock_edits.stage writes them into the Houses map pak's FEATURE_DB_2"
