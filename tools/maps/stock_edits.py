@@ -154,13 +154,18 @@ def stage_features(stage_dir, key, log=print):
         raise SystemExit("stock edits: %s has climb / vault records (openings-%s.json) but %s is not staged" % (key, key, stem))
     cur = read_features(pak)
     # records of an earlier run of this step (a stage reused in place, or older openings-<key>.json values) lie in the same place: drop every edge /
-    # post inside the XZ box of this map's records (padded 0.5 m) and put the current ones in, so a changed height replaces the old edges
+    # post whose XZ points lie within 0.5 m of this map's records (any height) and put the current ones in, so a changed height replaces the old ones
     pts = [e[k] for e in fx["edges"] for k in ("p0", "p1")] + [q["p0"] for q in fx["posts"]] + [q["p0"] for q in fx["outlines"] if "p0" in q]
-    lo = [min(q[0] for q in pts) - 0.5, min(q[2] for q in pts) - 0.5]
-    hi = [max(q[0] for q in pts) + 0.5, max(q[2] for q in pts) + 0.5]
+    segs = [(e["p0"], e["p1"]) for e in fx["edges"]] + [(q, q) for q in pts]
 
     def inside(q):
-        return lo[0] <= q[0] <= hi[0] and lo[1] <= q[2] <= hi[1]
+        for a, b in segs:
+            ax, az, bx, bz = a[0], a[2], b[0], b[2]
+            L2 = (bx - ax) ** 2 + (bz - az) ** 2
+            t = 0.0 if L2 < 1e-12 else max(0.0, min(1.0, ((q[0] - ax) * (bx - ax) + (q[2] - az) * (bz - az)) / L2))
+            if (q[0] - ax - t * (bx - ax)) ** 2 + (q[2] - az - t * (bz - az)) ** 2 < 0.25:
+                return True
+        return False
     keep = [i for i, e in enumerate(cur["edges"]) if not (inside(e["p0"]) and inside(e["p1"]))]
     remap = {i: n for n, i in enumerate(keep)}
     edges = []

@@ -259,6 +259,12 @@ def featuredb(src):
             c = a + (b - a) * (k + 0.5) / m
             posts.append({"p0": [round(float(c[0]), 4), g, round(float(c[1]), 4)], "p1": [round(float(c[0]), 4), y, round(float(c[1]), 4)],
                           "n0": nf, "n1": [0.0, 1.0, 0.0], "f": POST_FLAGS})
+    import porch_ledge                                    # the porch roof's jump-grab ledge by the car (porch_ledge.py): same map, same FEATURE_DB_2
+    base = len(edges)
+    for e in porch_ledge.ledge_edges(src):
+        for k in ("prev", "next"):
+            e[k] = e[k] if e[k] == 65535 else e[k] + base
+        edges.append(e)
     return {"edges": edges, "posts": posts, "outlines": []}
 
 
