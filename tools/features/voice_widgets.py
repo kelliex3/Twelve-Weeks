@@ -41,44 +41,47 @@ def add_voice_tags(wdir):
 
 SB_W, SB_H, SB_GAP = 54, 48, 16      # scoreboard row icon (108 x 96 art at half size), left of the row's input-device icon
 
-# the HUD speaker : to1/score-banner teamPanel (the
-# top-left match HUD, 4K px, matchflow_widgets.remake_score_banner), right of the match timer: pnlVoice = the game's HUD backdrop (hud_backdrop.rect,
-# as the timer's own, same height, 16 px gap like the stacked boxes) + t2rVcMe / L2 / L3 = voice-1..3 (one layer per loudness, never an image swap).
-# All hidden; t2r-ext voice.c vc_hud_me_tick shows them while we transmit (push to talk held / the open mic gate open).
-HUD_ME_W, HUD_ME_H, HUD_ME_GAP = 60.0, 53.0, 16.0     # the icon (108 x 96 art), the gap after the timer's backdrop
+# the HUD speaker (our own voice, next to the ammo / health HUD): to1/currency-hud (4K px, full page, like the upgrade arrows / armour icons by the weapon block), left of the native weapon box
+# (health-code-root: box x 3207..3348, y 1854..1956 at 4K, read off a game frame; the MP weapon HUD has no quick-throw box there): group vcHud >
+# pnlVoice = the game's HUD backdrop (hud_backdrop.rect, the weapon box's height, 16 px gap) + t2rVcMe / L2 / L3 = voice-1..3 (one layer per
+# loudness, never an image swap). All hidden; t2r-ext voice.c vc_hud_me_tick shows them while we transmit (push to talk held / the open mic gate).
+HUD_ME_W, HUD_ME_H, HUD_ME_GAP = 72.0, 64.0, 16.0     # the icon (108 x 96 art at 2/3), the gap before the weapon box
+HUD_ME_WEAPON_X0, HUD_ME_WEAPON_Y0, HUD_ME_WEAPON_Y1 = 3207.0, 1854.0, 1956.0
 HUD_ME_LAYERS = (("", "voice-1.png"), ("L2", "voice-2.png"), ("L3", "voice-3.png"))
 
 
 def hud_me_box():
-    """(cx, cy, w, h) 4K px of pnlVoice: the timer backdrop's height, the icon + hud_backdrop.PAD_X each side, right of the timer's box"""
-    import clan_widgets
+    """(cx, cy, w, h) 4K px of pnlVoice: the weapon box's height, the icon + hud_backdrop.PAD_X each side, left of the weapon box"""
     import hud_backdrop
-    tcx, tcy, tw, th = clan_widgets.hud_backdrop_boxes()["pnlTimer"]
-    w = HUD_ME_W + 2 * hud_backdrop.PAD_X
-    return tcx + tw / 2 + HUD_ME_GAP + w / 2, tcy, w, th
+    w, h = HUD_ME_W + 2 * hud_backdrop.PAD_X, HUD_ME_WEAPON_Y1 - HUD_ME_WEAPON_Y0
+    return HUD_ME_WEAPON_X0 - HUD_ME_GAP - w / 2, (HUD_ME_WEAPON_Y0 + HUD_ME_WEAPON_Y1) / 2, w, h
 
 
 def add_voice_hud(wdir):
-    """score-banner teamPanel: pnlVoice (backdrop) + t2rVcMe / t2rVcMeL2 / t2rVcMeL3, hidden. Call AFTER matchflow_widgets.remake_score_banner.
-    Returns the widget count."""
-    import re
+    """currency-hud: group vcHud (full page) > pnlVoice (backdrop) + t2rVcMe / t2rVcMeL2 / t2rVcMeL3, hidden. Returns the widget count."""
     import hud_backdrop
-    path = D.os.path.join(wdir, "to1", "score-banner.widget.json")
+    path = D.os.path.join(wdir, "to1", "currency-hud.widget.json")
     w = D.json.load(open(path, encoding="utf-8"))
     items = w["items"]
-    items[:] = [i for i in items if not re.match(r"(t2rVcMe(L[23])?|pnlVoice\w*)$", i["name"])]
-    tp = next(i for i in items if i["name"] == "teamPanel")
+    old = {i["guid"] for i in items if i["name"] == "vcHud"}
+    while True:                                         # (run twice: the old group and everything under it go)
+        more = {i["guid"] for i in items if i.get("parent") in old} - old
+        if not more:
+            break
+        old |= more
+    items[:] = [i for i in items if i["guid"] not in old]
+    root = next(i for i in items if i["name"] == "root")
+    top = hud_backdrop._item(hud_backdrop._GROUP, "vcHud", root["guid"], **hud_backdrop._at(1920.0, 1080.0, 3840.0, 2160.0))
     cx, cy, bw, bh = hud_me_box()
-    bd = hud_backdrop.rect("pnlVoice", tp["guid"], cx, cy, bw, bh)
+    bd = hud_backdrop.rect("pnlVoice", top["guid"], cx, cy, bw, bh)
     bd[0]["visible"] = 0
-    first = next(k for k, i in enumerate(items) if i["name"] == "panelBg")
-    items[first:first] = bd                             # behind everything else in teamPanel, as the timer's backdrop
+    items += [top] + bd
     for suf, img in HUD_ME_LAYERS:
-        v = hud_backdrop._item(hud_backdrop._IMAGE, "t2rVcMe" + suf, tp["guid"], path=PATH + img, scaleMode="StretchAspect", alignH=1, alignV=1,
+        v = hud_backdrop._item(hud_backdrop._IMAGE, "t2rVcMe" + suf, top["guid"], path=PATH + img, scaleMode="StretchAspect", alignH=1, alignV=1,
                                visible=0, depth=3.0, **hud_backdrop._at(cx, cy, HUD_ME_W, HUD_ME_H))
         items.append(v)
     D.json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
-    return len(bd) + len(HUD_ME_LAYERS)
+    return 1 + len(bd) + len(HUD_ME_LAYERS)
 
 
 def add_voice_rows(wdir):
