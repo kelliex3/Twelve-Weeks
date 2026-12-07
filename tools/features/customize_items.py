@@ -893,14 +893,14 @@ OUTFIT_DIR = os.environ.get("T2R_CZ_OUTFITS_DIR", "")
 OUTFIT_SW = os.environ.get("T2R_CZ_OUTFITS", "0")
 OUTFIT_ROWS = {
     # (durags and the pilot hat are out until their hair has had a full pass: OUTFIT_CUT)
-    "m": {"hat": (("CAMO CAP", "t2r-hw-mjc"), ("PATCH BEANIE", "t2r-hw-nk")),
+    "m": {"hat": (("CAMO CAP", "t2r-hw-mjc"), ("PATCH BEANIE", "t2r-hw-nk"), ("BERET", "t2r-hw-m-beret-0001")),
           "torso": (("PUFFER VEST AND JACKET", "t2rnk-top", "t2rnk-vst-cloth"), ("DENIM JACKET", "t2rot-m-seths-shirt", "t2rot-m-sethj-jacket-cloth"),
                     ("FIELD PARKA", "t2rot-m-isaac-jacket-body", "t2rot-m-isaac-jacket-cloth"), ("PULLOVER HOODIE", "t2rjo-mtopa", "t2rot-m-jrdan-string-cloth"),
                     ("HOODED PARKA", "t2rot-m-owent-no-backpack-body")),
           "lower": (("BELTED WORK PANTS", "t2rnk-low"), ("RANCHER JEANS", "t2rsth-lw"), ("STONE CARGO PANTS", "t2rot-m-isalo-jacket-body"),
                     ("CARGO PANTS, THIGH HOLSTER", "t2rjo-mlowa"), ("WORN CARGO PANTS", "t2rot-m-owenl-no-backpack-body")),
           "backpack": (("ASSAULT PACK", "t2rot-m-owenb-body", "t2rot-m-owenb-backpack-chains-cloth"),)},
-    "f": {"hat": (("CAMO CAP", "t2r-hw-fjc"),),
+    "f": {"hat": (("CAMO CAP", "t2r-hw-fjc"), ("BERET", "t2r-hw-f-beret-0001")),
           "torso": (("TAN PUFFER VEST", "t2rle-top", "t2rle-vst-cloth"), ("TWO-TONE JACKET", "t2rot-f-whitney-nogore-torso"),
                     ("CHORE COAT", "t2rot-f-mas", "t2rot-f-maja-cloth"), ("SHEARLING JACKET", "t2rotf-dina-no-backpack-jacket", "t2rotf-dins-jacket-shirt"),
                     ("BOMBER JACKET", "t2rot-f-abby-nobackpack-jacket")),
@@ -914,21 +914,23 @@ OUTFIT_FACES = {"m": (dict(label="FACE 18", cap=("t2rnkface",), bare=("t2rnkfac2
 # A crown hat outside these groups draws the head under it without hair, as before.
 OUTFIT_HAT_HAIR = {"WLF CAP": "cap", "PATROL CAP": "cap", "FIELD CAP": "cap", "BALL CAP": "cap", "PATCH CAP": "cap", "CAMO CAP": "jc",
                    "COWBOY HAT": "cap", "RANCHER HAT": "cap", "SLOUCH BEANIE": "jc",
-                   "BEANIE": "bnc", "WOOL BEANIE": "bnc", "FOLDED BEANIE": "fp", "PATCH BEANIE": "fp"}
+                   "BEANIE": "bnc", "WOOL BEANIE": "bnc", "FOLDED BEANIE": "fp", "PATCH BEANIE": "fp", "BERET": "cap"}
 OUTFIT_HALFMASK = {"FACE 18": "FACE 14"}          # (a face without a cloth of its own wears the cloth of this FACE row)
 OUTFIT_OWN_HOLSTER = ("CARGO PANTS, THIGH HOLSTER",)     # (a thigh holster of their own, at the place of the d-legs kit's)
 # the cut rows (the paks stay in OUTFIT_DIR): {sex: ((label, pak), ...)}
 OUTFIT_CUT = {"m": (("PILOT HAT", "t2r-hw-m-aviator-001"), ("BLACK DURAG", "t2r-hw-m-durag-blk1"), ("PURPLE DURAG", "t2r-hw-m-durag-pur1")),
               "f": (("PILOT HAT", "t2r-hw-f-aviator-001"), ("BLACK DURAG", "t2r-hw-f-durag-blk1"), ("PURPLE DURAG", "t2r-hw-f-durag-pur1"))}
 OUTFIT_TIGHT = ("PILOT HAT", "BLACK DURAG", "PURPLE DURAG")
-OUTFIT_SMALL_HATS = ("CAMO CAP", "BLACK DURAG", "PURPLE DURAG", "PATCH BEANIE")      # (a gas mask's under-hat shape: not the big hats')
-OUTFIT_LIKE = {"CAMO CAP": "BALL CAP", "PATCH BEANIE": "BEANIE", "PILOT HAT": "BEANIE", "BLACK DURAG": "BEANIE", "PURPLE DURAG": "BEANIE"}   # the hair parts of which hat row
+OUTFIT_SMALL_HATS = ("CAMO CAP", "BLACK DURAG", "PURPLE DURAG", "PATCH BEANIE", "BERET")      # (a gas mask's under-hat shape: not the big hats')
+OUTFIT_LIKE = {"CAMO CAP": "BALL CAP", "PATCH BEANIE": "BEANIE", "PILOT HAT": "BEANIE", "BLACK DURAG": "BEANIE", "PURPLE DURAG": "BEANIE", "BERET": "WLF CAP"}   # the hair parts of which hat row
 # per face, where another row's hair cut fits better (a clip check of every combination: PATCH BEANIE is tighter than BEANIE;
 # on FACE 02 the BEANIE cut stood through it at the temple, the FOLDED BEANIE cut much less)
 OUTFIT_LIKE_FACE = {("PATCH BEANIE", "FACE 02"): "FOLDED BEANIE"}
 # per body type: the male CAMO CAP wears the FIELD CAP cut (its strap opening showed scalp over the BALL CAP cut); the female
 # rows have no FIELD CAP and keep the BALL CAP cut
-OUTFIT_LIKE_SEX = {("CAMO CAP", "m"): "FIELD CAP"}
+# (the beret's band sits where the WLF CAP / PATROL CAP band is and stays outside that cap's crown: that cap's hair cut fits under it;
+#  the women's list has no WLF CAP)
+OUTFIT_LIKE_SEX = {("CAMO CAP", "m"): "FIELD CAP", ("BERET", "f"): "PATROL CAP"}
 
 
 def _outfits():
@@ -1093,7 +1095,7 @@ def table():
                 _all = [_hg["bare"], _hg["masked"]] + [_set[g] for g in _set] + [_setm[g] for g in _setm]
                 _grp = {lab: g for g, labs in _hg["hats"].items() for lab in labs}
                 for it in T["hat"]:
-                    g = _grp.get(it["label"]) or (_grp.get(OUTFIT_LIKE.get(it["label"])) if fac == "wlf" and OUTFITS else None)
+                    g = _grp.get(it["label"]) or (_grp.get(OUTFIT_LIKE_SEX.get((it["label"], sex), OUTFIT_LIKE.get(it["label"]))) if fac == "wlf" and OUTFITS else None)
                     if g is not None:
                         _add(it, [x for x in _all if x not in (_set[g], _setm[g])])
                     else:
@@ -1497,7 +1499,7 @@ def _new_unlocks():
 
 
 # the rows of OUTFITS: a feat of their own (feat, level), off the ladder (a row on it moves the feats of every row behind it)
-U_OUTFITS = {"PILOT HAT": ("long-range-downs", 6), "BLACK DURAG": ("rapid-kills", 4), "PURPLE DURAG": ("rapid-kills", 6), "CAMO CAP": ("downs-hunting-rifle", 4),
+U_OUTFITS = {"PILOT HAT": ("long-range-downs", 6), "BLACK DURAG": ("rapid-kills", 4), "PURPLE DURAG": ("rapid-kills", 6), "CAMO CAP": ("downs-hunting-rifle", 4), "BERET": ("headshots", 4),
              "PATCH BEANIE": ("marks", 4), "PUFFER VEST AND JACKET": ("exec-9mm", 6), "DENIM JACKET": ("weeks", 5), "FIELD PARKA": ("executions", 8),
              "PULLOVER HOODIE": ("downs-9mm", 5), "HOODED PARKA": ("revives", 6), "BELTED WORK PANTS": ("assists", 4), "RANCHER JEANS": ("matches", 4),
              "STONE CARGO PANTS": ("executions", 6), "CARGO PANTS, THIGH HOLSTER": ("downs-revolver", 4), "WORN CARGO PANTS": ("gifts", 5), "ASSAULT PACK": ("crafts", 6),
