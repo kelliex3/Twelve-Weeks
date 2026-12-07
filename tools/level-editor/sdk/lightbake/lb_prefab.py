@@ -45,8 +45,9 @@ def edits(S,J,skip=()):
         if not n: return
         ok=(src>=0)&(src<n); t,src=t[ok],src[ok]; old=S.V[a:a+n].astype(float)
         ch=np.abs(t-old[src]).reshape(len(t),9).max(1)>2e-3 if len(t) else np.zeros(0,bool)
-        gone=np.setdiff1d(np.arange(n),src); p=np.concatenate([old[gone].reshape(-1,3),old[src[ch]].reshape(-1,3),t[ch].reshape(-1,3)]); p=p[np.isfinite(p).all(1)]
-        if len(p): E[i]=(t.astype(np.float32),src,(p.min(0),p.max(0)),int(len(gone)+ch.sum()))
+        gone=np.setdiff1d(np.arange(n),src); po=np.concatenate([old[gone].reshape(-1,3),old[src[ch]].reshape(-1,3)]); pn=t[ch].reshape(-1,3); po=po[np.isfinite(po).all(1)]; pn=pn[np.isfinite(pn).all(1)]; p=np.concatenate([po,pn])
+        # where it was and where it is now are two places: a piece moved 15 m must not make one 15 m box (that rebaked the whole house)
+        if len(p): E[i]=(t.astype(np.float32),src,(p.min(0),p.max(0)),int(len(gone)+ch.sum()),[(q.min(0),q.max(0)) for q in (po,pn) if len(q)])
     for e in J.get('move',[]):
         i=int(e['draw'])
         if i<len(S.dr): a,b=S.first[i],S.first[i+1]; put(i,xf(mat34(e['m']),S.V[a:b].reshape(-1,3).astype(float)).reshape(-1,3,3),np.arange(b-a))
@@ -146,32 +147,50 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         T=C.texels(S,h)
         if T is None: continue
         near=np.zeros(len(T['x']),bool); log('light on the ground around it')
-        for a,b in boxes: r=np.clip(np.linalg.norm(b-a)*NEAR,4,40); d=np.maximum(np.maximum(a-T['pos'],T['pos']-b),0); near|=np.linalg.norm(d,axis=1)<r
+        for a,b in boxes: r=np.clip(np.linalg.norm(b-a)*NEAR,4,16); d=np.maximum(np.maximum(a-T['pos'],T['pos']-b),0); near|=np.linalg.norm(d,axis=1)<r
         i=np.where(near)[0]
         if not len(i): continue
         # cheap look first: which texels change at all
-        t0,t1,_=placed(T,i,mv); q=[R.bake(S,w,rig,t,32,aor=1.,bounce=1) for w,t in ((W0,t0),(W1,t1))]; df=np.abs(q[1]['E']-q[0]['E']).max(1)>.01*q[0]['E'].max(1)+1e-5; df|=np.abs(q[1]['sun']-q[0]['sun'])>.02; df|=np.abs(q[1]['open']-q[0]['open'])>.02
+        t0,t1,_=placed(T,i,mv); q=[R.bake(S,w,rig,t,32,aor=1.,bounce=1) for w,t in ((W0,t0),(W1,t1))]; df=np.abs(q[1]['E']-q[0]['E']).max(1)>.06*np.maximum(q[0]['E'],q[1]['E']).max(1)+1e-5; df|=np.abs(q[1]['sun']-q[0]['sun'])>.02; df|=np.abs(q[1]['open']-q[0]['open'])>.02
         if df.sum()<16: continue
         m=np.zeros((T['H'],T['W']),bool); m[T['y'][i[df]],T['x'][i[df]]]=True; m=ndimage.binary_dilation(ndimage.binary_opening(m,iterations=1)|(ndimage.uniform_filter(m.astype(np.float32),5)>.3),iterations=3); i=i[m[T['y'][i],T['x'][i]]]
         if len(i)<16: continue
-        t0,t1,mvd=placed(T,i,mv); b0=R.bake(S,W0,rig,t0,spp,aor=1.); b1=R.bake(S,W1,rig,t1,spp,aor=1.); s={k:T[k][i] for k in ('x','y','pos','n','size')}; s.update(W=T['W'],H=T['H']); ok=(b0['inv']<.5)&(b1['inv']<.5); was=b0['inv']>=.5
+        # two independent halves a side: where their two answers for the change disagree it is sample noise (dim rooms lit through a small gap), kept as ND
+        t0,t1,mvd=placed(T,i,mv); hs=max(spp//2,16); pa=[R.bake(S,W,rig,t,hs,aor=1.,seed=sd) for sd in (1,2) for W,t in ((W0,t0),(W1,t1))]
+        lgh=[np.log2((pa[k+1]['E'].mean(1)+5e-4)/(pa[k]['E'].mean(1)+5e-4)) for k in (0,2)]; b0,b1=[{k_:(v_+pa[j+2][k_])/2 if k_!='nan' else v_+pa[j+2][k_] for k_,v_ in pa[j].items()} for j in (0,1)]
+        s={k:T[k][i] for k in ('x','y','pos','n','size')}; s.update(W=T['W'],H=T['H']); ok=(b0['inv']<.5)&(b1['inv']<.5); was=b0['inv']>=.5
         b0=A.smooth(s,b0,ok); b1=A.smooth(s,b1,ok); nd=C.nd(S,h); x,y=s['x'],s['y']; f=.0005; g=np.clip((b1['E']+f)/(b0['E']+f),0,8); lm=next(m['lm'] for m in S.M if m['lm'].get('LightColor')==h)
-        E0,_,_=C.irr(nd,x,y,s['n']); l1=A.layers(b1,s['n']); dark=was|((E0.mean(1)<.15*b0['E'].mean(1))&(g.mean(1)>1.5))     # was buried: ours alone
-        dark|=mvd     # a moved piece: our light alone at its new place
+        E0,_,_=C.irr(nd,x,y,s['n']); l1=A.layers(b1,s['n']); inb=np.zeros(len(x),bool); P_=s['pos']
+        for a_,b_ in boxes: inb|=((P_>=a_-.3)&(P_<=b_+.3)).all(1)
+        was&=inb&(b1['inv']<.2); dark=was.copy()     # uncovered = buried before, free after AND under a changed piece: a texel touching other geometry flips at random     # was buried under the piece: ours alone.  NOT where ND is only darker than ours: indoors ours leaks sun
+        dark|=mvd     # a moved piece: our light alone at its new place 
         dark&=b1['inv']<.5
-        w=np.clip(np.abs(np.log2(np.maximum(g.mean(1),1e-3)))/.1,0,1)[:,None]; g=1+(g-1)*w
+        g=np.clip(g,.25,4); w=np.clip((np.abs(np.log2(np.maximum(g.mean(1),1e-3)))-.12)/.25,0,1)     # changes under ~0.12 stop are sample noise, kept as ND
+        sg=np.zeros((T['H'],T['W']),np.float32); sg[y,x]=((lgh[0]-lgh[1])/2)**2; cv=np.zeros_like(sg); cv[y,x]=1; sg=np.sqrt(ndimage.uniform_filter(sg,5)/np.maximum(ndimage.uniform_filter(cv,5),1e-3))[y,x]     # noise of the change, from the texels around
+        sig=np.clip((np.abs(lgh[0]+lgh[1])/2/np.maximum(sg,.03)-2)/2,0,1); w=w*sig; log('around: %s, %d texels change less than their own noise, kept as ND'%(h,int((sig<.5).sum())))
+        # only where our own light before the change matches ND's: indoors ours leaks sun and its before / after ratio is noise (a garage)
+        fit=np.abs(np.log2((b0['E'].mean(1)+.002)/(E0.mean(1)+.002))); fm=np.zeros((T['H'],T['W']),np.float32); fm[y,x]=np.clip(1.6-fit,0,1); fm=ndimage.uniform_filter(fm,5); trust=fm[y,x]
+        # where ours does not match ND (trust low) the ratio is not usable, but what the change adds or takes is: ND + (ours after - ours before), scaled to ND's level
+        # from the texels around that the change leaves alone.  Only close to a changed piece and over 1/4 stop: the shadow of a moved fence on the wall
+        lr=np.log2((E0.mean(1)+.002)/(b0['E'].mean(1)+.002)); q_=(w<.01)&ok; nm=np.zeros((T['H'],T['W']),np.float32); dn=np.zeros_like(nm); nm[y[q_],x[q_]]=lr[q_]; dn[y[q_],x[q_]]=1
+        nm=ndimage.uniform_filter(nm,41); dn=ndimage.uniform_filter(dn,41); kl=np.where(dn[y,x]>1e-3,nm[y,x]/np.maximum(dn[y,x],1e-3),np.median(lr[q_]) if q_.any() else 0); kl=2**np.clip(kl,-3,3)
+        go=np.clip(1+kl[:,None]*(b1['E']-b0['E'])/np.maximum(E0,1e-4),.25,4); cl=np.zeros(len(x),bool)
+        for a_,b_ in boxes: cl|=(np.maximum(np.maximum(a_-P_,P_-b_),0)**2).sum(1)<4
+        wo=np.clip((np.abs(np.log2(np.maximum(g.mean(1),1e-3)))-.25)/.25,0,1)*cl*(1-trust)*sig; go=1+(go-1)*wo[:,None]
+        w=(w*trust)[:,None]; g=(1+(g-1)*w)*go; w=np.maximum(w,wo[:,None]); log('around: %s, %d texels near a change take ours after - before (ours does not match ND there)'%(h,int((wo>.5).sum()))); log('around: %s, %d of %d texels trusted (ours matches ND within a stop)'%(h,int((trust>.5).sum()),len(trust)))
         D0=nd['LightDir'][y,x].astype(float)/255; m0,m1=[np.einsum('ijk,j->ik',b['M'].astype(float),LUM) for b in (b0,b1)]; k=lambda v:v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-9)
         Rm=np.repeat(np.eye(3)[None],len(i),0)     # a moved piece keeps ND's light, turned with it, times what the move does
         for q_,M_ in (mv or {}).items(): Rm[T['draw'][i]==q_]=M_[:,:3]
-        D=k(np.einsum('nij,nj->ni',Rm,k(D0[:,:3]*2-1)))+(k(m1)-k(m0))*w; D=k(D)
-        sn=np.clip(D0[:,3]*np.where(b0['sun']>.02,b1['sun']/np.maximum(b0['sun'],.02),1),0,1); sn=np.where((b0['sun']<.02)&(b1['sun']>.1),b1['sun'],sn)
+        L0=np.linalg.norm(D0[:,:3]*2-1,axis=1,keepdims=True); D=k(np.einsum('nij,nj->ni',Rm,k(D0[:,:3]*2-1)))+(k(m1)-k(m0))*w; D=k(D)*L0     # ND's length kept: a short vector = light from all around (making it 1 lit from a random side: black blocks)
+        sn=np.clip(D0[:,3]*np.where(b0['sun']>.02,b1['sun']/np.maximum(b0['sun'],.02),1),0,1); sn=np.where((b0['sun']<.02)&(b1['sun']>.1),b1['sun'],sn); sn=D0[:,3]+(sn-D0[:,3])*w[:,0]     # sun seen: only where trusted, like the light
         new={'LightDir':np.c_[D*.5+.5,sn],'LightColor':nd['LightColor'][y,x]*g,'BaseColor':nd['BaseColor'][y,x]*g}
-        if nd.get('BentNormal') is not None: bn=nd['BentNormal'][y,x].astype(float)/255; v=k(k(np.einsum('nij,nj->ni',Rm,k(bn[:,:3]*2-1)))+(k(b1['bent'])-k(b0['bent']))); new['BentNormal']=np.c_[v*.5+.5,np.clip(1-(1-bn[:,3])*np.clip((b1['open']+.02)/(b0['open']+.02),0,4),0,1)]
+        if nd.get('BentNormal') is not None: bn=nd['BentNormal'][y,x].astype(float)/255; v=k(k(np.einsum('nij,nj->ni',Rm,k(bn[:,:3]*2-1)))+(k(b1['bent'])-k(b0['bent']))*w)*np.linalg.norm(bn[:,:3]*2-1,axis=1,keepdims=True); new['BentNormal']=np.c_[v*.5+.5,bn[:,3]+(np.clip(1-(1-bn[:,3])*np.clip((b1['open']+.02)/(b0['open']+.02),0,4),0,1)-bn[:,3])*w[:,0]]
         for j,c in enumerate(('LightDir','LightColor','BaseColor','BentNormal')):
             if c in new: new[c][dark]=l1[j][dark]
+        same=(w[:,0]<.01)&~dark&~mvd; log('around: %s, ours alone %d (uncovered %d, moved %d), ratio %d, kept as ND %d'%(h,int(dark.sum()),int(was.sum()),int(mvd.sum()),int((~same&~dark).sum()),int(same.sum())))     # nothing to change here: ND's texel exactly, its block keeps its bytes
         for c,v in new.items():
             if c not in lm: continue
-            v=v.astype(np.float32); v[~(ok|dark)]=nd[c][y,x][~(ok|dark)]/(255. if c in ('LightDir','BentNormal') else 1); im=nd[c].astype(np.float32)/(255. if c in ('LightDir','BentNormal') else 1); im[y,x]=v; ch=np.zeros((T['H'],T['W']),bool); ch[y,x]=True; q=out+'host/'+lm[c]+'.bin'; BC.patch(q if os.path.exists(q) else L.TEX+lm[c]+'.bin',q,im,ch)
+            v=v.astype(np.float32); kp=~(ok|dark)|same; v[kp]=nd[c][y,x][kp]/(255. if c in ('LightDir','BentNormal') else 1); im=nd[c].astype(np.float32)/(255. if c in ('LightDir','BentNormal') else 1); im[y,x]=v; ch=np.zeros((T['H'],T['W']),bool); ch[y[~kp],x[~kp]]=True; q=out+'host/'+lm[c]+'.bin'; BC.patch(q if os.path.exists(q) else L.TEX+lm[c]+'.bin',q,im,ch)
         res['idx_'+h]=np.stack([x,y],1); log('around: %s, %d texels change%s'%(h,len(i),', %d bad'%(b0['nan']+b1['nan']) if b0['nan']+b1['nan'] else ''))
     if not clear and os.path.exists(out+'host.npz'):     # earlier groups of the same bake: their texels stay (a texel baked twice: the later one)
         z=dict(np.load(out+'host.npz'))
@@ -196,7 +215,13 @@ def host_vtx(S,W0,W1,rig,boxes,out,spp,log,clear=True,mv=None):
             b=R.bake(S,w,rig,[p_,n_,z,z],spp,aor=1.); e=b['E']@LUM
             if PL.any(): c=R.bake(S,w,rig,[p_[PL],-n_[PL],z[PL],z[PL]],spp,aor=1.); e[PL]+=c['E']@LUM
             r.append((e,b['sun'],b['inv']))
-        (e0,s0,i0),(e1,s1,i1)=r; g=np.where((i0<.5)&(i1<.5),np.clip((e1+5e-4)/(e0+5e-4),0,4),1); sg=np.where(s0>.02,np.clip(s1/np.maximum(s0,.02),0,1),1); k=0
+        (e0,s0,i0),(e1,s1,i1)=r; sg=np.where(s0>.02,np.clip(s1/np.maximum(s0,.02),0,1),1); k=0
+        # 128 samples a corner: one corner's after / before swings 0..4 (fence laid flat).  Average the stops over the corner's neighbours on the same side
+        ok_=(i0<.5)&(i1<.5); lg=np.log2((e1+5e-4)/(e0+5e-4)); g=np.ones(len(P))
+        for d_ in np.unique(DR):
+            j=np.where(DR==d_)[0]; tr=cKDTree(P1[j]); kk=min(12,len(j)); _,nb=tr.query(P1[j],kk); nb=nb.reshape(len(j),kk)
+            wt=(ok_[j][nb]&((N1[j][nb]*N1[j][:,None]).sum(2)>.5)).astype(float); s_=(wt*lg[j][nb]).sum(1)/np.maximum(wt.sum(1),1e-9)
+            s_=np.where(wt.sum(1)>=3,s_,0); s_=np.sign(s_)*np.maximum(np.abs(s_)-.1,0); g[j]=2**np.clip(s_,-3,3)
         for i,n,a in V:
             q=g[k:k+n]; sq=sg[k:k+n]; k+=n
             if (np.abs(np.log2(np.maximum(q,1e-3)))>.05).mean()<.02 and (sq<.95).mean()<.02: continue
@@ -211,8 +236,8 @@ def run(name,jf,spp=256,log=lambda t:print(t,flush=True),rig=None,S=None,clear=T
         v=S.V[S.first[i]:S.first[i+1]].reshape(-1,3)
         if len(v): boxes.append((v.min(0),v.max(0)))
     E={i:e for i,e in (edits(S,J,sp+hide) if E is None else E).items() if i not in set(sp)}; cull=np.array([1 if x['cull'] else 0 for x in S.M],'<u4')
-    for i,(t,src,bx,nc) in E.items():     # level pieces removed / moved in the editor: the changed scene has them as they are now
-        r=S.first[i]+src; ok=(mat[r,0]>>24)>0; add.append((t[ok],colour(mat[r[ok]]))); two.append(np.full(ok.sum(),cull[S.dr['m'][i]],'<u4')); boxes.append(bx); log('level piece %d (%s): %d triangles changed'%(i,S.names[i][0],nc))
+    for i,(t,src,bx,nc,bxs) in E.items():     # level pieces removed / moved in the editor: the changed scene has them as they are now
+        r=S.first[i]+src; ok=(mat[r,0]>>24)>0; add.append((t[ok],colour(mat[r[ok]]))); two.append(np.full(ok.sum(),cull[S.dr['m'][i]],'<u4')); boxes.extend(bxs); log('level piece %d (%s): %d triangles changed'%(i,S.names[i][0],nc))
     mv={int(e['draw']):mat34(e['m']) for e in J.get('move',[]) if int(e['draw']) in E}
     W0=C.World(S,mat,drop=sp); W1=C.World(S,mat,drop=sp+hide+list(E),add=add); W1.two=np.concatenate(two) if two else None; keep=dict(dst=[]); log('scene ready, %.0f s'%(time.time()-t0))
     for j,bx in zip(J['add'],boxes): keep['dst'].append(bake_asset(S,W1,rig,j,*As[j['pack']],out,spp,log)); dry(S,mat,*As[j['pack']],bx,keep['dst'][-1]+'/',log); log('%s done, %.0f s'%(j['id'],time.time()-t0))

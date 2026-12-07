@@ -12,7 +12,7 @@ cbuffer Cb:register(b0){uint N,SPP,BOUNCE,SEED,BASE,NL;float EPS,JIT,R0,SX,SY,SZ
 float3 sky(float3 d){uint x=min(1023,uint((atan2(d.z,d.x)/6.2831853+.5)*1024)),y=min(511,uint((d.y*.5+.5)*512));uint o=(y*1024+x)*3;return float3(SKY[o],SKY[o+1],SKY[o+2]);}
 bool back(uint t,float3 d){return !TWO[t]&&dot(cross(v3(t,1)-v3(t,0),v3(t,2)-v3(t,0)),d)>0;}
 #define TEXEL float3 p0=float3(TX[12*i],TX[12*i+1],TX[12*i+2]),n0=float3(TX[12*i+3],TX[12*i+4],TX[12*i+5]),du=float3(TX[12*i+6],TX[12*i+7],TX[12*i+8]),dv=float3(TX[12*i+9],TX[12*i+10],TX[12*i+11]);uint s=i*9781u+SEED*6271u+1;pcg(s);
-#define START float3 n=n0,w=1,o=p0+n*EPS+du*((rnd(s)-.5)*JIT)+dv*((rnd(s)-.5)*JIT);float3 d=cosdir(n,float2((q+rnd(s))/SPP,rnd(s)));HIT h;bool hit=trace(o+d*TMIN,d,20000,h);h.d+=TMIN;
+#define START s=(i*9781u+SEED*6271u+1u)^(q*2654435769u);pcg(s);pcg(s);float3 n=n0,w=1,o=p0+n*EPS+du*((rnd(s)-.5)*JIT)+dv*((rnd(s)-.5)*JIT);float3 d=cosdir(n,float2((q+rnd(s))/SPP,rnd(s)));HIT h;bool hit=trace(o+d*TMIN,d,20000,h);h.d+=TMIN;
 #define NEXT float3 g=gnorm(h.t,d);w*=alb3(MB[h.t].x);o=o+d*h.d+g*.002;n=g;d=cosdir(n,float2(rnd(s),rnd(s)));hit=trace(o,d,20000,h);
 '''
 SRC_SKY=C.TRACE+HEAD+'''
@@ -53,7 +53,7 @@ float3 sunl(float3 o,float3 n,inout uint s,out float3 dir,bool bounced){float3 s
   for(uint b=0;;b++){if(b>0)rest+=w*(lights(o,n,s,ld)+sunl(o,n,s,ld,true));if(!hit){rest+=w*sky(d);break;}rest+=w*glow3(MB[h.t].y);if(b>=BOUNCE)break;NEXT}
   {float m=max(rest.x,max(rest.y,rest.z));if(m>FIRE)rest*=FIRE/m;}E+=rest;M0+=rest.x*f;M1+=rest.y*f;M2+=rest.z*f;}
  float k=1/max(1,cnt);uint z=i*18;OUT[z]=E.x*k;OUT[z+1]=E.y*k;OUT[z+2]=E.z*k;OUT[z+3]=M0.x*k;OUT[z+4]=M0.y*k;OUT[z+5]=M0.z*k;OUT[z+6]=M1.x*k;OUT[z+7]=M1.y*k;OUT[z+8]=M1.z*k;OUT[z+9]=M2.x*k;OUT[z+10]=M2.y*k;OUT[z+11]=M2.z*k;OUT[z+12]=bent.x*k;OUT[z+13]=bent.y*k;OUT[z+14]=bent.z*k;OUT[z+15]=open_*k;OUT[z+16]=bk/SPP;
- float3 sd=normalize(float3(SX,SY,SZ));float v=0;uint m=SPP/4+1;for(uint j=0;j<m;j++){float3 o=p0+n0*EPS+du*((rnd(s)-.5)*JIT)+dv*((rnd(s)-.5)*JIT),sa,sb;onb(sd,sa,sb);float r=sqrt(rnd(s))*.01,f=rnd(s)*6.2831853;if(!blocked(o,normalize(sd+sa*(r*cos(f))+sb*(r*sin(f))),20000))v++;}OUT[z+17]=v/m;}
+ float3 sd=normalize(float3(SX,SY,SZ));float v=0;uint m=SPP/4+1;s=(i*9781u+SEED*6271u+1u)^0x85ebca6bu;pcg(s);for(uint j=0;j<m;j++){float3 o=p0+n0*EPS+du*((rnd(s)-.5)*JIT)+dv*((rnd(s)-.5)*JIT),sa,sb;onb(sd,sa,sb);float r=sqrt(rnd(s))*.01,f=rnd(s)*6.2831853;if(!blocked(o,normalize(sd+sa*(r*cos(f))+sb*(r*sin(f))),20000))v++;}OUT[z+17]=v/m;}
 '''
 _p={}
 def sh(n,s,d=()):
