@@ -4227,7 +4227,7 @@ VZ58_SRC = "rifle-vepr"
 VZ58_ACTOR = "rifle-vz58"                           # same length as rifle-vepr (rename_pak)
 VZ58_ON = os.environ.get("T2R_VZ58", "1") != "0"
 VZ58_SLING = os.environ.get("T2R_VZ58_SLING") == "1"      # no sling in 202 (stuck over the shoulder in hand at times); 1 = its own sling (vz58_strap)
-VZ58_STATS = (0.33, 13, 70.0, 70.0, 15.0)           # interval, magazine, kick pitch min / max, yaw (between Semi-Auto u1 and u2, kick = u2; was 10 / 80 / 14)
+VZ58_STATS = (0.33, 13, 55.0, 55.0, 12.0)           # interval, magazine, kick pitch min / max, yaw (between Semi-Auto u1 and u2; less recoil since 70 / 70 / 15; was 10 / 80 / 14)
 VZ58_EVENT = "sfx-rifle-dina-npc"
 VZ58_SFX = {"sfx-rifle-vepr-player": VZ58_EVENT, "sfx-rifle-vepr-npc": VZ58_EVENT}
 VZ58_BANK = "wpn-rifle-dina"
@@ -4236,7 +4236,9 @@ VZ58_BLOOMS = ("wpn-rifle-mini-14", {"wpn-bolt-rifle-bloom-st-v1-01.wav": "wpn-r
                                      "wpn-bolt-rifle-bloom-st-v1-03.wav": "wpn-rifle-mini-14-bloom-st-v2-2.wav"})
 VZ58_PCM = [("wpn-rifle-autorifle2", {"wpn-spike-r700.wav": "spik-ak47-draco.wav"}),
             ("wpn-rifle-boar", {f"wpn-m14-thump-v2-{i}.wav": f"wpn-rifle-vepr-thump-v1-{j}.wav" for i, j in ((1, 2), (2, 4), (3, 1), (4, 5))})]
-AIM_2013[VZ58] = AIM_2013["rifle-m14-semi"]           # as precise as the Semi-Auto Rifle (was the Variable Rifle's row)
+# the Semi-Auto Rifle's row (was the Variable Rifle's), a tad more accurate standing still: .25 -> .18 deg; moving / turning / bloom stay the Semi-Auto's
+AIM_2013[VZ58] = ("semi-auto rifle", 0.25, 0.4, 30, [(0, .18), (1.5, .70), (1000, .70)], [(0, 0), (5, 0), (40, .357), (1000, .357)],
+                  {"bloom": 0.25, "cap": 0.80, "gone": 0.6})
 if VZ58_ON:
     ART_ICONS[VZ58] = ICON_DIR + "vz58.png"
     MP_LEVEL_ADDS += ["actor " + VZ58_ACTOR, "sound-bank " + VZ58_BANK]
@@ -4293,9 +4295,11 @@ if FRONTIER_ON:
 # Vintage Rifle bolt cycle per level (tools/part1/vintage_bolt.py, build_dll.stage_vintage_bolt): fps-scaled copies of the hunting rifle's
 # rechamber clips on carrier slots of anim-ellie-workbench-bow (body) / anim-npc-m-lg (gun), the Vintage's own overlay module rifle-hunting-bolt,
 # t2r-ext vbl_answer picks the level's copy for our body.  T2R_VINTAGE_BOLT=0: the hunting rifle's clips at x1 (1.97 s shot to shot at every level).
+# The Hunting Rifle's own level 1 / 2 copies (vintage_bolt.HUNT_SPEED) ride anim-ellie-player-rope (body) / anim-ellie-workbench-shared-lg (gun).
 VINTAGE_BOLT = VINTAGE_ON and os.environ.get("T2R_VINTAGE_BOLT", "1") != "0"
 if VINTAGE_BOLT:
-    MP_LEVEL_ADDS += [_a for _a in ("actor anim-ellie-workbench-bow", "actor anim-npc-m-lg") if _a not in MP_LEVEL_ADDS]
+    MP_LEVEL_ADDS += [_a for _a in ("actor anim-ellie-workbench-bow", "actor anim-npc-m-lg", "actor anim-ellie-player-rope",
+                                    "actor anim-ellie-workbench-shared-lg") if _a not in MP_LEVEL_ADDS]
 # both OFF unless T2R_FACTION_GUNS=1 (also t2r-faction-guns.txt for the ext's picker rows)
 FACTION_GUNS = os.environ.get("T2R_FACTION_GUNS", "0") == "1"
 if FACTION_GUNS:

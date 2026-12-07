@@ -1620,7 +1620,7 @@ static const struct { const char *weapon, *l1[3], *l2[3], *d1, *d2, *i1, *i2; } 
      UP_M1, UP_M2, BADGE("stability"), BADGE("rate-of-fire")},
     {"rifle-vepr", {"stock", "increase-capacity"}, {"scope"}, UP_M1, UP_M2,    // no burst-fire-kit (it gave a non-working fire-mode toggle on Y; the Variable Rifle is always semi-auto)
      BADGE("mag-capacity"), BADGE("scope")},
-    {"rifle-remington-bolt", {"stock", "magazine-reload"}, {"longer-barrel"}, UP_D1, UP_D1, BADGE("stability"), BADGE("rate-of-fire")},
+    {"rifle-remington-bolt", {"stock", "magazine-reload"}, {"longer-barrel"}, UP_D1, UP_D1, BADGE("reload-speed"), BADGE("rate-of-fire")},   // both levels speed the bolt + reload
     {"bow-ellie", {"new-string", "grip"}, {"rangefinder"}, "Upgrade draw speed, reload speed, starting ammo and accuracy.", "Upgrade draw speed, reload speed, starting ammo and accuracy.", BADGE("draw-speed"), BADGE("accuracy")},
     // DEAD ROW: the shop offers upgrades for slots 0 / 1 only and a purchasable is not upgradeable (2013), so this text never shows;
     // no UPGRADE_COSTS / WEAPON_STATS row either.  Kept so the row indices stay; no behaviour.
@@ -1833,7 +1833,9 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     // Burst Pistol: .11 s inside the burst (.107 / .105 upgraded), the gap after it stays the 2013 base (.48 s)
     {"pistol-glock", 0x16878, 1, {9, 9, 12}, {0.11f, 0.107f, 0.105f}, {1, 1.2f, 1.8f}, {22, 20, 17}, {32, 27, 25}, {15, 13, 10}, 30},
     {"rifle-vepr", 0, 0, {10, 12, 15}, {0.3f, 0.265f, 0.243f}, {1, 1.25f, 1.5f}, {90, 70, 60}, {90, 70, 60}, {15, 12, 10}, 30},           // Variable Rifle
-    {"rifle-remington-bolt", 0, 0, {0}, {0}, {1, 1, 1.33f}, {0}, {0}, {0}, 7},                                                       // Hunting Rifle: reload only (+ zoom)
+    // Hunting Rifle (2013: reload x1 / 1 / 1.33, no rate row): reload x1 / 1.15 / 1.33; the bolt per level = re-timed rechamber clips
+    // (vintage_bolt.HUNT_SPEED, hbl_answer), aimed 1.97 / 1.66 / 1.46 s shot to shot
+    {"rifle-remington-bolt", 0, 0, {0}, {0}, {1, 1.15f, 1.33f}, {0}, {0}, {0}, 7},
     {"pistol-beretta", 0, 0, {7, 9, 11}, {0}, {1, 1.5f, 2.0f}, {105, 90, 75}, {105, 90, 75}, {12, 10, 8}, 14},                          // 9mm: no rate row in 2013
     {"pistol-revolver-taurus", 0, 0, {6, 7, 8}, {0.5f, 0.45f, 0.4f}, {1, 1.33f, 1.66f}, {150, 135, 120}, {150, 135, 120}, {20, 18, 15}, 12},
     {"pistol-cz75-enforcer", 0, 0, {7, 9, 11}, {0.3f, 0.26f, 0.24f}, {1, 1.2f, 1.8f}, {120, 107, 85}, {120, 107, 85}, {15, 12, 10.5f}, 14},
@@ -1882,7 +1884,9 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     {VINTAGE_ID, 0, 0, {3, 4, 5}, {0.85f, 0.78f, 0.70f}, {1, 1.1f, 1.2f}, {115, 100, 80}, {115, 100, 80}, {10, 10, 10}, 15},    // Combat Rifle (vz58, a GEAR UP purchasable: never upgraded, so one flat level). Between the Semi-Auto Rifle's upgrade I and
     // II and as precise as its upgrade II: shot 0.33 s (u1 0.35 / u2 0.325), magazine 13 (11 / 14), reload x1.35 (x1.25 / x1.5), kick 70 / 70
     // yaw 15 (= u2; aim deviation = the Semi-Auto's row, dc_data_patches.AIM_2013), reserve cap 20 (was reserve_cap_of's VZ58 case)
-    {VZ58_ID, 0, 0, {13, 13, 13}, {0.33f, 0.33f, 0.33f}, {1.35f, 1.35f, 1.35f}, {70, 70, 70}, {70, 70, 70}, {15, 15, 15}, 20},
+    // Now less recoil: kick 55 / 55 yaw 12 (dc_data_patches.VZ58_STATS; flat, so this row's kick is only its ratio 1), standing spread .18 (its own
+    // AIM_2013 row; moving as the Semi-Auto's)
+    {VZ58_ID, 0, 0, {13, 13, 13}, {0.33f, 0.33f, 0.33f}, {1.35f, 1.35f, 1.35f}, {55, 55, 55}, {55, 55, 55}, {12, 12, 12}, 20},
 };
 // the Double Barrel is a 2013 purchasable (no upgrades), the Crossbow / Hunting Pistol have no 2013 row: no stats here
 // ---- RELOAD_2013: reload speed, 2013 EXACT (re/factions2013/upgrades-2013-table.md "Reload audit").  The engine's reload playback rate
@@ -1913,7 +1917,8 @@ static const struct { const char *weapon; float clip, round; int rechamber; } RE
     {"pistol-el-diablo", 2.17f, 0, 0}, {"pistol-xcaliber", 1.967f, 0, 0}, {"crossbow", 3.733f, 0, 0}, {"rifle-galil", 0, 0, 0},
 };
 // guns without a WEAPON_STATS row (purchasables, no 2013 upgrade row): native speed x1 ABSOLUTE (the MP def had pump 0.75,
-// Hunting Pistol 0.85; El Diablo / Crossbow / Galil already 1.0)
+// Hunting Pistol 0.85; El Diablo / Crossbow / Galil already 1.0). The Hunting Pistol reloads slower: x0.60 (XCAL_RELOAD: 1.97 s -> 3.28 s)
+#define XCAL_RELOAD 0.60f
 static const char *const RELOAD_NATIVE[] = {"shotgun-remington-pump", "pistol-xcaliber", "pistol-el-diablo", "crossbow", "rifle-galil", ASSAULT_ID};
 static int reload_clip_row(const char *w) {
     for (size_t i = 0; i < sizeof RELOAD_CLIP / sizeof *RELOAD_CLIP; i++) if (!strcmp(RELOAD_CLIP[i].weapon, w)) return (int)i;
@@ -1935,6 +1940,7 @@ static const float LEVEL_RPM[3] = {1.0f, 1.15f, 1.3f}, LEVEL_KICK[3] = {1.0f, 0.
 #define CROUCH_KICK 0.75f      // 2013 *net-crouch-recoil-modifier* (net10.bin): kick x0.75 crouched / prone
 #define BURST_SHOT_GAP 0.11f          // 2013 Burst Pistol (net10.bin firearm def +0x000)
 #ifndef BURST_GAP_AFTER
+#define DOWN_PROT_MS 350              // recv-hit down protection (was 1000): hits on a downed body this soon after the down are dropped
 #define BURST_GAP_AFTER 0.48f         // 2013 Burst Pistol gap after a burst (was undefined on features 51fd48f: build break)
 #endif
 static volatile uint8_t *g_wg_base;     // loaded weapon-gameplay.bin (0 until found)
@@ -2132,6 +2138,8 @@ static void bow_draw_apply(uint8_t *def, float mult, int lv) {
 }
 static volatile int g_frl_level;      // our Frontier's upgrade level (0..2): frl_answer picks the lever clips of that level for OUR body
 static volatile int g_vbl_level;      // our Vintage Rifle's upgrade level (0..2): vbl_answer picks the rechamber copies of that level for OUR body
+static volatile int g_hbl_level;      // the level of the Hunting Rifle in OUR hands (0 = another gun / level 0): hbl_answer
+static void hbl_init(void);
 // Vintage Rifle rechamber copies per level (build_dll.stage_vintage_bolt -> tools/ext/vintage_bolt_built.h, generated, not committed):
 // VBL_CAR[row] = {level-0 carrier clip sid, level 1, level 2}; without the header (no data build yet / T2R_VINTAGE_BOLT=0) an empty table
 #if __has_include("vintage_bolt_built.h")
@@ -2139,6 +2147,10 @@ static volatile int g_vbl_level;      // our Vintage Rifle's upgrade level (0..2
 #else
 #define T2R_VBL_N 0
 static const uint64_t VBL_CAR[1][3] = {{0}};
+#endif
+#ifndef T2R_HBL_N                     // (a header of an older data build: no Hunting Rifle rows)
+#define T2R_HBL_N 0
+static const uint64_t HBL_CAR[1][3] = {{0}};
 #endif
 static int g_prone_now;               // player-is-prone? alone (same poll; the stun / blast probes lower with the stance)
 // down stow (see dh2h_off): t2r-down-stow-anim.txt = old
@@ -2391,9 +2403,9 @@ static void weapon_stats_apply(void) {
         for (size_t i = 0; i < sizeof RELOAD_NATIVE / sizeof *RELOAD_NATIVE; i++) {
             uint8_t *def = wg_firearm_def(RELOAD_NATIVE[i]);
             if (!def || *(uint64_t *)(def - 8) != fnv64("firearm-gameplay-def")) { xlog("reload 2013: %s def not found", RELOAD_NATIVE[i]); continue; }
-            float was = *(float *)(def + 0x2c);
-            *(float *)(def + 0x2c) = 1.0f;
-            reload_log(RELOAD_NATIVE[i], 0, was, 1.0f, "absolute (purchasable, native speed)");
+            float was = *(float *)(def + 0x2c), sp = !strcmp(RELOAD_NATIVE[i], "pistol-xcaliber") ? XCAL_RELOAD : 1.0f;
+            *(float *)(def + 0x2c) = sp;
+            reload_log(RELOAD_NATIVE[i], 0, was, sp, sp != 1.0f ? "absolute (purchasable, slowed)" : "absolute (purchasable, native speed)");
         }
     }
 }
@@ -2408,6 +2420,18 @@ static void weapon_reload_rate_tick(void) {
     if (!sid) sid = fnv64("player-is-reloading?");
     uint64_t cw = match_substate() == 6 ? current_weapon() : ~0ULL;
     if (cw != ~0ULL) cw = base_weapon(cw);
+    {   // Hunting Rifle bolt per level (hbl_answer): the level of the gun in our hands; 0 for every other gun (the Military Sniper plays the same game clips)
+        static uint64_t hr; static int hlast = -1;
+        if (!hr) { hr = fnv64("rifle-remington-bolt"); hbl_init(); }
+        int l = cw == hr ? upgrade_level(hr) : 0;
+        l = l < 0 ? 0 : l > 2 ? 2 : l;
+        g_hbl_level = l;
+        if (cw == hr && l != hlast) {
+            hlast = l;
+            xlog("hunting bolt: level %d in hand (%s)", l, !l ? "the game's rechamber clips" : T2R_HBL_N ? "the level's re-timed rechamber copies for our body" :
+                 "NO level copies in this build - the game's clips");
+        }
+    }
     int hold = -1;
     for (int b = 0; b < g_rl_nbolt; b++) if (g_rl_bolt[b].gun == cw) hold = b;
     int rel = 0;
@@ -10821,7 +10845,7 @@ static void feature_no_puppet_drops(void) {
 // damage lookups can't change it.  The rows below are the truth (body / head dealt, 100 hp):
 //   revolver 34 / 68, Vepr 32 / 64, M14 34 / 68         -> 3 / 4 / 3 body shots  (Variable Rifle, too strong before: net10 32 x the engine head 2 = 64: 2 head or 1 head + 2 body, 1 head + 1 body no longer downs)
 //   9mm 22 / 60 (5 body), Burst Pistol 17 / 40, Burst Rifle 22 / 60, Enforcer 25 / 52 (4 body)
-//   hunting rifle 64 / 110, Military Sniper 55 / 110, El Diablo 65 / 110, Frontier 64 / 64 (2 body; the Frontier has no head bonus)
+//   hunting rifle 75 / 110 (1 body + 1 Revolver or Snubby body downs: 75 + 34 / 25 >= 100; net10 64), Military Sniper 55 / 110, El Diablo 65 / 110, Frontier 64 / 64 (2 body; the Frontier has no head bonus)
 //   bow, crossbow 55 / 110 (2 body); Full-Auto Rifle, Assault Rifle 22 / 52 (5 body); Specter 17 / 52; Explosive Bow 1 / 1 (the blast is the damage)
 // Shotguns: the exact 2013 formula (SG_2013).
 static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[] = {
@@ -10833,7 +10857,7 @@ static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[]
     // bow / crossbow 55, Full-Auto Rifle 22 (5 body; 2 head or 1 head + 3 body -> head 52)
     {"pistol-revolver-taurus", 34, 68, 35}, {"rifle-vepr", 32, 64, 35},
     {"pistol-beretta", 20, 60, 20}, {"pistol-glock", 22, 44, 20},
-    {"rifle-remington-bolt", 64, 110, 55}, {"bow-ellie", 55, 110, 60}, {"crossbow", 55, 110, 55},
+    {"rifle-remington-bolt", 75, 110, 55}, {"bow-ellie", 55, 110, 60}, {"crossbow", 55, 110, 55},
     {"rifle-mpx5", 20, 52, 1e6f},      // Full-Auto 5 body, 2 head (or 1 head + 3 body) to down, 1 head executes: 40 made 2 head 80 (no down); 52 as before
     {LAUNCHER_ID, 1, 1, 60},       // Launcher: the same explosive arrow, the same rule (a 1 hp tick; the blast is the damage)
     {EXPBOW_ID, 1, 1, 60},         // Explosive Bow: the arrow itself does nothing but a 1 hp tick (2013 Launcher: the blast is the damage, expbow2013.c); never the bow's 55 / 110
@@ -13217,14 +13241,14 @@ static int gore_fix_off(void) {
     return g_no_gore_fix;
 }
 // Gore protection:
-// head / fatal gore may only come from a hit that KILLS. The victim ignores every hit in the first second of its down (down protection, recv-hit
+// head / fatal gore may only come from a hit that KILLS. The victim ignores every hit in the first DOWN_PROT_MS of its down (down protection, recv-hit
 // path), so a shot in that window can never kill - but the shooter's screen counted it against a stale (pre-down) puppet health and called it a
 // "killing shot on a downed target": lethal gore pick on the puppet + MSG_GORE_SYNC broadcast (bystanders blow the head off at once) while the
 // victim lived on, headless. gore_down_guard = the window (1 s protection + 0.5 s for the down message / health lag): no kill, no gore pick, no
 // broadcast, on the shooter's screen, in the Gore_Spawn hook (two bullets in one frame: the first downs, the second must not pick lethal) and on receipt.
 static int gore_down_guard(uint32_t slot) {
     if (slot >= T2R_MAX_PEERS || g_peer_downed[slot] != 1) return 1;       // not (yet / any more) downed on this screen: a hit here cannot be the killing one
-    return !g_peer_down_ms[slot] || GetTickCount64() - g_peer_down_ms[slot] < 1100;   // was 1500; the victim protects 1000 ms from ITS down, which is never later than our down notice, so a hit at 1.1 s+ by our clock can kill (1.2-1.4 s bow hits killed with plain blood: no head gore)
+    return !g_peer_down_ms[slot] || GetTickCount64() - g_peer_down_ms[slot] < DOWN_PROT_MS + 100;   // the protection + 100 ms (was 1100 with the 1000 ms protection; before that 1500); the victim protects 1000 ms from ITS down, which is never later than our down notice, so a hit at 1.1 s+ by our clock can kill (1.2-1.4 s bow hits killed with plain blood: no head gore)
 }
 // called from the damage detour for a gun hit on a remote player's puppet, after every damage rule (factions numbers, armour, Tac range)
 static void xb_puppet_hit(uint32_t slot, uint8_t *peer, uint8_t *di);   // crossbow: the puppet's hit reaction held off (defined with xb_hit)
@@ -15231,8 +15255,9 @@ static uint64_t recv_hit_hook(uint64_t me, uint64_t att, uint64_t w, uint64_t am
     // 2013 downed state: a hit that would kill (gunfire etc.; 250 = lethal markers - finishers,
     // molotov / explosion kills - kill outright) leaves 1 hp and downs us; any enemy hit while
     // downed finishes us (feature_downed)
-    // players need protection for the first second of going downed, so a burst of fire does not insta-kill them:
-    // every hit in the first 60 frames of the down is dropped (explosions / molotov included; the E execution is not a hit)
+    // players need protection right after going downed, so one burst of fire does not down AND kill them: every hit in the first
+    // DOWN_PROT_MS of the down is dropped (explosions / molotov included; the E execution is not a hit). 350 ms = the rest of a burst at its
+    // slowest level (Burst Rifle / Burst Pistol level 0: 2 x 0.11 s, a down on the 1st shot) + 130 ms network jitter; was 1000 ms
     // Finisher lock (paired.c ps_fin_lock): a hit that would down or kill us while we play the attacker half of a melee finisher does not cut the
     // move. The engine takes us to 1 hp, the move plays to its end on every screen, and the hit comes back through here when our half ends
     // (finlk_tick): the down / kill rules below decide it then. A later would-down hit inside the move replaces the held one (the last hit downs us).
@@ -15248,9 +15273,9 @@ static uint64_t recv_hit_hook(uint64_t me, uint64_t att, uint64_t w, uint64_t am
             return r0;
         }
     }
-    if (g_downed && dmg > 0 && dmg < 100000.0f && g_down_ms && GetTickCount64() - g_down_ms < 1000) {   // not the execution kill (1e6)
+    if (g_downed && dmg > 0 && dmg < 100000.0f && g_down_ms && GetTickCount64() - g_down_ms < DOWN_PROT_MS) {   // not the execution kill (1e6)
         static int nd;
-        if (LOGCAP(nd, 30)) xlog("downed: hit %.1f in the first second of the down - ignored (down protection)", dmg);
+        if (LOGCAP(nd, 30)) xlog("downed: hit %.1f %llu ms into the down - ignored (down protection %d ms)", dmg, (unsigned long long)(GetTickCount64() - g_down_ms), DOWN_PROT_MS);
         return 0;
     }
     if (g_downed && dmg > 0) {
@@ -23165,6 +23190,39 @@ static uint64_t *srk_find(uint64_t *st, uint64_t *out, uint64_t *q) {   // befor
     }
     return g_ovfind_tramp(st, out, q);
 }
+// ---- Hunting Rifle bolt per upgrade level (tools/part1/vintage_bolt.py HUNT_SPEED). The Hunting Rifle's module has no overlay entry for its
+// rechamber clips (the state asks the game's clip by its own name and the engine misses), so on OUR body's miss for one of them while an upgraded
+// Hunting Rifle is in our hands the answer is a rename to the level's re-timed copy (HBL_CAR: carriers on anim-ellie-player-rope / anim-ellie-
+// workbench-shared-lg), as dbre_answer renames.  Puppets keep the game's clip (their levels are not synced).  g_hbl_tab is filled once on the main
+// thread (hbl_init, before g_hbl_level is ever set); the lookup only reads it.
+static __attribute__((aligned(16))) uc4_ov_entry g_hbl_tab[2 * (T2R_HBL_N ? T2R_HBL_N : 1)];
+static volatile LONG g_hbl_hits;
+static void hbl_init(void) {
+    for (int k = 0; k < (int)T2R_HBL_N; k++)
+        for (int l = 0; l < 2; l++) {
+            uc4_ov_entry *t = &g_hbl_tab[2 * k + l];
+            memset(t, 0, sizeof *t);
+            t->from = HBL_CAR[k][0]; t->to = HBL_CAR[k][l + 1]; t->kind = 1;
+        }
+    xlog("hunting bolt: %d rechamber clips with level 1 / 2 copies in this build", (int)T2R_HBL_N);
+}
+static uint64_t *hbl_answer(uint64_t *out, uint64_t *q, uint64_t *r, uint64_t *st) {
+    int lv = g_hbl_level;
+    if (!T2R_HBL_N || lv <= 0 || lv > 2 || !r || r[2] || !q || !st || *((uint8_t *)q + 0x18)) return r;
+    for (int k = 0; k < (int)T2R_HBL_N; k++) if (HBL_CAR[k][0] && HBL_CAR[k][0] == q[0]) {
+        if ((uint64_t)st != (uint64_t)uc4_pl_ovstate()) return r;
+        int i = 2 * k + lv - 1;
+        out[0] = q[0];
+        out[1] = (uint64_t)(uint32_t)i << 32;                  // layer 0, entry i (the resolver restarts from layer 0 with the new name, as dbre_synth)
+        out[2] = (uint64_t)&g_hbl_tab[i];
+        out[3] = 0;
+        if (InterlockedIncrement(&g_hbl_hits) <= 8)
+            xlog("hunting bolt: level %d rechamber copy answered for our body (row %d, %016llx -> %016llx)", lv, k, (unsigned long long)q[0],
+                 (unsigned long long)g_hbl_tab[i].to);
+        return out;
+    }
+    return r;
+}
 static uint64_t *vbl_answer(uint64_t *out, uint64_t *q, uint64_t *r, uint64_t *st) {
     int lv = g_vbl_level;
     if (!T2R_VBL_N || lv <= 0 || lv > 2 || !r || !r[2] || !q || !st || *((uint8_t *)q + 0x18)) return r;
@@ -23409,7 +23467,7 @@ static uint64_t *ovfind_hook0(uint64_t *st, uint64_t *out, uint64_t *q) {
     if (g_ovdbg && q && out && !g_uc4_own_st) {
         uint64_t *r = srk_find(st, out, q);
         uint64_t miss_name = r && !r[2] ? q[0] : 0;
-        r = scar_draw_answer(out, q, vbl_answer(out, q, frl_answer(out, q, pmiss_answer(out, q, dbre_answer(out, q, r, st), st), st), st), st);
+        r = scar_draw_answer(out, q, hbl_answer(out, q, vbl_answer(out, q, frl_answer(out, q, pmiss_answer(out, q, dbre_answer(out, q, r, st), st), st), st), st), st);
         ovdbg_log(q[0], q, r, st, miss_name && r && r[2]);
         return r;
     }
@@ -23433,7 +23491,7 @@ static uint64_t *ovfind_hook0(uint64_t *st, uint64_t *out, uint64_t *q) {
             uc4_rec_add(name, 0, mode);
         }
     }
-    return scar_draw_answer(out, q, vbl_answer(out, q, frl_answer(out, q, pmiss_answer(out, q, dbre_answer(out, q, srk_find(st, out, q), st), st), st), st), st);
+    return scar_draw_answer(out, q, hbl_answer(out, q, vbl_answer(out, q, frl_answer(out, q, pmiss_answer(out, q, dbre_answer(out, q, srk_find(st, out, q), st), st), st), st), st), st);
 }
 static uint64_t *ovfind_hook(uint64_t *st, uint64_t *out, uint64_t *q) {      // + the holster tracer: put-away / draw anim lookups of our bodies
     uint64_t *r = ovfind_hook0(st, out, q);
@@ -31880,7 +31938,7 @@ static void own_gore_kill(uint64_t w, uint32_t att_slot, int snipe) {
     }
     int head = g_gore_in.head; g_gore_in.ms = 0;
     if (snipe) { if (!head) { xlog("gore: own body - Military Sniper body-shot kill: no head gore"); return; } }
-    else if (!g_downed || !g_down_ms || GetTickCount64() - g_down_ms < 1000) { xlog("gore: guard - own body gore dropped (not downed / inside the down protection): no head gore"); return; }
+    else if (!g_downed || !g_down_ms || GetTickCount64() - g_down_ms < DOWN_PROT_MS) { xlog("gore: guard - own body gore dropped (not downed / inside the down protection): no head gore"); return; }
     if (head) hs_mark(SID_PLAYER);
     uint64_t wb = base_weapon(w);
     static const char *const W1[] = {"pistol-beretta", "pistol-glock", "pistol-cz75-enforcer", "pistol-snubby", "rifle-mpx5", ASSAULT_ID};
@@ -40534,6 +40592,7 @@ static void install_weapon_tables(void) {
     // GEAR UP purchasable details: what each row does; the picker's DETAILS panel adds the in-match prices itself
     // (feature_purch_details). Rows 0..3 = Pump, Hunting Pistol, Galil, Crossbow (the game's own rows kept their SP blurbs).
     *(const char **)(np + 0x30) = "Pump-action shotgun with a tighter spread than the double barrel. Pumps a shell between shots; deadly up close.";
+    *(uint32_t *)(np + 1 * 0x40 + 0x28) = 3;      // Hunting Pistol: 3 rounds per ammo buy (the game's row gave 6)
     *(const char **)(np + 1 * 0x40 + 0x30) = "Precision sidearm with huge stopping power. Slow between shots, so make the first one count.";
     *(const char **)(np + 2 * 0x40 + 0x30) = "Full-auto assault rifle with a deep magazine. Steady damage at mid range.";
     *(const char **)(np + 3 * 0x40 + 0x30) = "Silent. Two body shots to down, a headshot kills. A bolt sticks in the enemy, forcing them to pull it out.";
@@ -55002,7 +55061,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
-    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
+    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 8}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
     {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 1.0 s (nerfed)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)
