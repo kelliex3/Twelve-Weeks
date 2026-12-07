@@ -161,7 +161,7 @@ public sealed partial class ViewportHost
 			{
 				return 1;
 			}
-			var (_, dir) = RayFromSurface((int)(el.ActualWidth * 0.9), (int)(el.ActualHeight * 0.5));
+			var (_, dir) = RawRayFromSurface((int)(el.ActualWidth * 0.9), (int)(el.ActualHeight * 0.5));   // raw: the DIP factor is measured with this sign
 			int sign = Vector3.Dot(dir, right) >= 0f ? 1 : -1;
 			Log.Info($"Overlay projection calibrated (x sign {sign}).");
 			return sign;
@@ -407,13 +407,23 @@ public sealed partial class ViewportHost
 	/// <summary>Indices of the collision triangles of a level that lie wholly inside the item's oriented box (current transform, + margin) and are not in 'claimed' (same rule as level_edit.py obb_of; the pipeline additionally closes the selection to whole primitives).</summary>
 	public List<int> CollisionInsideItem(string level, MapItem item, Matrix4x4 world, float margin, HashSet<int>? claimed = null)
 	{
-		List<int> r = new List<int>();
 		var ct = CollisionOf(level);
-		if (!ct.HasValue || !Matrix4x4.Invert(world, out Matrix4x4 inv))
+		if (!ct.HasValue)
+		{
+			return new List<int>();
+		}
+		var (lo, hi) = MapItemLocalBounds(item);
+		return TrisInsideBox(ct.Value.Tris, ct.Value.Count, lo, hi, world, margin, claimed);
+	}
+
+	/// <summary>CollisionInsideItem on any triangle array (xyz x 3 per triangle): local box lo..hi placed by world (Collision edit builds its own copy).</summary>
+	public static List<int> TrisInsideBox(float[] t, int count, Vector3 lo, Vector3 hi, Matrix4x4 world, float margin, HashSet<int>? claimed = null)
+	{
+		List<int> r = new List<int>();
+		if (!Matrix4x4.Invert(world, out Matrix4x4 inv))
 		{
 			return r;
 		}
-		var (lo, hi) = MapItemLocalBounds(item);
 		Vector3 wlo = new Vector3(float.MaxValue), whi = new Vector3(float.MinValue);
 		for (int c = 0; c < 8; c++)
 		{
@@ -430,8 +440,7 @@ public sealed partial class ViewportHost
 		{
 			ybot = MathF.Min(ybot, Vector3.Transform(new Vector3((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z), world).Y);
 		}
-		float[] t = ct.Value.Tris;
-		for (int i = 0; i < ct.Value.Count; i++)
+		for (int i = 0; i < count; i++)
 		{
 			int o = i * 9;
 			if (claimed != null && claimed.Contains(i))

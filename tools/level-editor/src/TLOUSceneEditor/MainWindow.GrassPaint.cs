@@ -98,6 +98,12 @@ public partial class MainWindow
 					GpRegister(it, _viewport.MapItems.Count(i => i.BaseName == it.BaseName));
 				}
 			}
+			// Painted grass came back as grey boxes after reopening the map. The clumps' art was asked for before the level
+			// geometry existed, came back empty and stayed cached as "no mesh" (placeholder cube). Now that the level is in, load it again.
+			if (LevelMeshArt.Get(art) != null && !_viewport.ArtMeshReady(art))
+			{
+				_viewport.ReloadArt(art);
+			}
 		}
 	}
 

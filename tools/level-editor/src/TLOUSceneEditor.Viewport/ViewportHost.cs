@@ -609,22 +609,23 @@ public sealed partial class ViewportHost : IDisposable
 		}
 		ILatestKeyboardAndMouseInputRetriever keyboardAndMouse = input.KeyboardAndMouse;
 		_lastMousePosition = keyboardAndMouse.MouseCursorPosition;
+		ILatestKeyboardAndMouseInputRetriever gizmoInput = SurfaceInput.Wrap(keyboardAndMouse, SurfaceScale);
 		_multiSelectHeld = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
 		if (_gizmo.IsDragging)
 		{
 			ApplyStageCamera();
-			_gizmo.Update(keyboardAndMouse);
+			_gizmo.Update(gizmoInput);
 		}
 		else if (ApplyStageCamera())
 		{
-			_gizmo.Update(keyboardAndMouse);   // CUSTOMIZE stage preview: the view is the stage camera; models / lights stay draggable
+			_gizmo.Update(gizmoInput);   // CUSTOMIZE stage preview: the view is the stage camera; models / lights stay draggable
 		}
 		else
 		{
 			CameraController.Tick(keyboardAndMouse);
 			if (!CameraController.IsControllingCamera(keyboardAndMouse))
 			{
-				_gizmo.Update(keyboardAndMouse);
+				_gizmo.Update(gizmoInput);
 			}
 			else
 			{
@@ -821,7 +822,7 @@ public sealed partial class ViewportHost : IDisposable
 			Log.Phase("viewport: native window attached: " + host.Describe());
 			if (Math.Abs(dpi.DpiScaleX - 1.0) > 0.01)
 			{
-				Log.Warn($"Display scaling is {dpi.DpiScaleX:P0}: gizmo picking uses DIP cursor coordinates against a pixel-sized window and will be offset.");
+				Log.Info($"Display scaling is {dpi.DpiScaleX:P0}: picks and the move handle convert the cursor to render-surface pixels (see \"Pick rays\").");
 			}
 		}
 		catch (Exception ex)
@@ -1370,7 +1371,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			return null;
 		}
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 dir = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		return RaycastMapItems(origin, dir, out _, exactOnly: false, skipLocked: true);
@@ -1383,7 +1384,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			return null;
 		}
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 dir = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		float len = dir.Length();
@@ -1393,8 +1394,103 @@ public sealed partial class ViewportHost : IDisposable
 	/// <summary>Ray from a render-surface pixel (camera ray).</summary>
 	public (Vector3 Origin, Vector3 Direction) RayFromSurface(int x, int y)
 	{
+		Ray ray = CastDip(new XYPair<int>(x, y));
+		return (new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z), Vector3.Normalize(new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z)));
+	}
+
+	/// <summary>Raw renderer ray, no DIP conversion (the projection sign calibration).</summary>
+	internal (Vector3 Origin, Vector3 Direction) RawRayFromSurface(int x, int y)
+	{
 		Ray ray = _sceneRenderer.CastRayFromRenderSurface(new XYPair<int>(x, y));
 		return (new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z), Vector3.Normalize(new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z)));
+	}
+
+	// Picks landed beside the pointer and the move handle's arrows could not be grabbed at Windows display scaling above 100 %.
+	// The cursor (TinyFFR.Wpf UiInputSource: e.GetPosition = DIP) and every WPF point are in DIPs of the scene view, but the renderer casts through
+	// pixels of the native window (DIP x Windows display scaling). At 125 % every pick landed up-left of the pointer, more so towards the
+	// bottom-right corner. The factor is measured from the renderer itself (two raw rays projected back with WorldToView), so it holds for any
+	// scaling, monitor move or render scale; at 100 % it is exactly 1 and nothing changes.
+	private float _surfKx = 1f, _surfKy = 1f;
+	private (double W, double H, double Dpi) _surfKey;
+	private long _surfAt;
+
+	private Ray CastDip(XYPair<int> p)
+	{
+		UpdateSurfaceScale();
+		if (_surfKx == 1f && _surfKy == 1f)
+		{
+			return _sceneRenderer.CastRayFromRenderSurface(p);
+		}
+		return _sceneRenderer.CastRayFromRenderSurface(new XYPair<int>((int)MathF.Round(p.X * _surfKx), (int)MathF.Round(p.Y * _surfKy)));
+	}
+
+	/// <summary>Cursor DIP -> renderer surface factor (x, y): 1 at 100 % display scaling.</summary>
+	public (float X, float Y) SurfaceScale
+	{
+		get
+		{
+			UpdateSurfaceScale();
+			return (_surfKx, _surfKy);
+		}
+	}
+
+	private void UpdateSurfaceScale()
+	{
+		System.Windows.FrameworkElement? el = _sceneViewRef;
+		if (el == null || el.ActualWidth < 64 || el.ActualHeight < 64)
+		{
+			return;
+		}
+		double dpi = 1.0;
+		try
+		{
+			dpi = System.Windows.Media.VisualTreeHelper.GetDpi(el).DpiScaleX;
+		}
+		catch
+		{
+		}
+		var key = (el.ActualWidth, el.ActualHeight, dpi);
+		long now = Environment.TickCount64;
+		if (key == _surfKey && now - _surfAt < 1500)
+		{
+			return;
+		}
+		_surfAt = now;
+		try
+		{
+			double w = el.ActualWidth, h = el.ActualHeight;
+			float Measure(bool alongX)
+			{
+				int ax = alongX ? (int)(w * 0.25) : (int)(w * 0.5), ay = alongX ? (int)(h * 0.5) : (int)(h * 0.25);
+				int bx = alongX ? (int)(w * 0.75) : (int)(w * 0.5), by = alongX ? (int)(h * 0.5) : (int)(h * 0.75);
+				var (oa, da) = RawRayFromSurface(ax, ay);
+				var (ob, db) = RawRayFromSurface(bx, by);
+				if (!WorldToView(oa + da * 10f, out System.Windows.Point qa) || !WorldToView(ob + db * 10f, out System.Windows.Point qb))
+				{
+					return float.NaN;
+				}
+				double din = alongX ? bx - ax : by - ay, dout = alongX ? qb.X - qa.X : qb.Y - qa.Y;
+				return Math.Abs(dout) < 1.0 ? float.NaN : (float)(din / dout);
+			}
+			float kx = Measure(true), ky = Measure(false);
+			if (float.IsNaN(kx) || float.IsNaN(ky) || kx < 0.25f || kx > 4f || ky < 0.25f || ky > 4f)
+			{
+				return;                     // camera not ready: keep the last factor, try again later
+			}
+			kx = MathF.Abs(kx - 1f) < 0.02f ? 1f : kx;
+			ky = MathF.Abs(ky - 1f) < 0.02f ? 1f : ky;
+			_surfKey = key;
+			if (kx != _surfKx || ky != _surfKy)
+			{
+				Log.Info($"Pick rays: cursor DIP x {kx:0.###} / {ky:0.###} = render surface (display scaling {dpi:P0}, view {w:0}x{h:0} DIP).");
+			}
+			_surfKx = kx;
+			_surfKy = ky;
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Pick ray scale: " + ex.Message);
+		}
 	}
 
 	/// <summary>Where a new object goes (Unity: the surface under the cursor / view centre, else the pivot; never the world origin).
@@ -2561,7 +2657,7 @@ public sealed partial class ViewportHost : IDisposable
 
 	private int PickNavPoly(NavMeshInfo nav, out float hitDistance)
 	{
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z) - new Vector3(nav.WorldPosition.X, nav.WorldPosition.Y + 0.04f, nav.WorldPosition.Z);
 		Vector3 direction = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		float num = float.MaxValue;
@@ -2590,7 +2686,7 @@ public sealed partial class ViewportHost : IDisposable
 
 	private int PickNavEdge(NavMeshInfo nav)
 	{
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 direction = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		Vector3 vector = new Vector3(nav.WorldPosition.X, nav.WorldPosition.Y, nav.WorldPosition.Z);
@@ -2632,7 +2728,7 @@ public sealed partial class ViewportHost : IDisposable
 
 	private Spawner? PickSpawnerAlongRay(float maxDistance)
 	{
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 vector = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 vector2 = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		Spawner result = null;
@@ -4125,7 +4221,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			return -1;
 		}
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 direction = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		int result = -1;
@@ -4418,7 +4514,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			return null;
 		}
-		Ray ray = _sceneRenderer.CastRayFromRenderSurface(_lastMousePosition);
+		Ray ray = CastDip(_lastMousePosition);
 		Vector3 origin = new Vector3(ray.StartPoint.X, ray.StartPoint.Y, ray.StartPoint.Z);
 		Vector3 direction = new Vector3(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
 		foreach (TLOUSceneEditor.Core.RegionInfo region2 in _regionDoc.Regions)

@@ -208,16 +208,21 @@ public partial class MainWindow
 		}
 		_colLoading = srcs.Count;
 		ColStatus("Loading the level collision (once per level it is converted by phys_dump.py)...");
+		_colGeoNote.Clear();
 		foreach (var (stem, full) in srcs)
 		{
+			List<ColGeoOp> geoOps = ColGeoOps(stem);         // the Geometry edits run before the collision edits in the build: start from their result
 			CollisionCache.LoadBaseAsync(stem, full).ContinueWith(t =>
 			{
 				ColLevel? built = null;
+				(int Moved, int Removed) geo = (0, 0);
 				if (t.IsCompletedSuccessfully && t.Result.HasValue)
 				{
 					try
 					{
-						built = BuildColLevel(stem, t.Result.Value.Tris, t.Result.Value.Count);
+						var (gt, gn, gm, gr) = ColApplyGeo(t.Result.Value.Tris, t.Result.Value.Count, geoOps);
+						geo = (gm, gr);
+						built = BuildColLevel(stem, gt, gn);
 					}
 					catch (Exception ex)
 					{
@@ -234,6 +239,7 @@ public partial class MainWindow
 					{
 						built.Idx = _colLevels.Count;
 						_colLevels.Add(built);
+						_colGeoNote[stem] = (geo.Moved, geo.Removed, built.Tri.Length / 3);
 					}
 					if (--_colLoading == 0)
 					{
@@ -244,6 +250,12 @@ public partial class MainWindow
 						ColStatus();
 						RefreshColList();
 						_overlay?.Surface.Invalidate();
+						string geoLine = ColGeoSummary();
+						if (geoLine.Length > 0)
+						{
+							NoticeKit(geoLine);
+							Log.Info("Collision edit: " + geoLine);
+						}
 					}
 				});
 			});

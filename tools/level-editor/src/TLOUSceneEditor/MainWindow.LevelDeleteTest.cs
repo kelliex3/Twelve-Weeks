@@ -156,6 +156,10 @@ public partial class MainWindow
 				Spawner? g0 = _document.Spawners.LastOrDefault(s => LevelMeshArt.IsArt(s.ArtGroup));
 				Check(painted > 0 && g0 != null, $"a dab paints clumps ({painted}, ground {gy})");
 				Check(g0 != null && _viewport.MarkerUsesArt(g0), "a clump draws with the level's own mesh");
+				if (g0 != null)
+				{
+					await GrassReopenTest(g0, Check);
+				}
 				Undo_Click(this, null!);
 				await Task.Delay(300);
 				Check(_document.Spawners.Count == before0, $"one Ctrl+Z takes the stroke back ({_document.Spawners.Count - before0} left)");
@@ -163,6 +167,8 @@ public partial class MainWindow
 				List<MapKit.Issue> issues = RunChecks();
 				rep.Add($"     map check: {issues.Count(i => i.Level == MapKit.Severity.Error)} errors, {issues.Count(i => i.Level == MapKit.Severity.Warn)} warnings, collision loaded {_viewport!.CollisionDataLoaded}");
 				Check(!_viewport.CollisionOnlyProbes, "the map check leaves the probes as they were");
+				PickRayTest(rep, Check);
+				await ColGeoTest(rep, Check);
 			}
 			catch (Exception ex)
 			{

@@ -256,6 +256,9 @@ public sealed partial class ViewportHost
 		return t0;
 	}
 
+	/// <summary>True when the art group's mesh is loaded (not missing, not still loading).</summary>
+	public bool ArtMeshReady(string art) => _artGroupMeshCache.TryGetValue(art, out var m) && m.HasValue;
+
 	/// <summary>An art group's files changed (a level prefab was cut again): drop the cached mesh and load it once more.</summary>
 	public void ReloadArt(string art)
 	{
