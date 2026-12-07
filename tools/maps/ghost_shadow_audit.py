@@ -138,6 +138,26 @@ def tri_dist(p, T):
     return best
 
 
+_STREE = [None, None, None]                                     # [key, tree, weakref of the last R]
+
+
+def _sample_tree(R):
+    """KD tree of the render surface samples (surface_points, 0.15 m) of the world triangles R, kept for the next call with the same R (the sweep's
+    re-audit of the cut pak: only shadow proxies were cut, its render triangles are the same).  Unbalanced build: same answers, a fraction of the
+    build time on tens of millions of samples."""
+    import hashlib
+    import weakref
+    from scipy.spatial import cKDTree
+    if _STREE[2] is not None and _STREE[2]() is R:                # the same pak's next box: no hash
+        return _STREE[1]
+    k = hashlib.sha1(np.ascontiguousarray(R).view(np.uint8)).hexdigest() + str(R.shape)
+    if _STREE[0] != k:
+        _STREE[:] = [None, None, None]
+        _STREE[:2] = [k, cKDTree(surface_points(R, 0.15), balanced_tree=False, compact_nodes=False)]
+    _STREE[2] = weakref.ref(R)
+    return _STREE[1]
+
+
 def orphans(P, lo, hi, near=0.5, step=None):
     """mask over P's proxy triangles: CENTROID inside [lo, hi] and no visible render surface within `near` m of it (exact point-triangle distance):
     a ghost, the thing it shadowed is gone.  Sun came through the Supermarket ceiling because the old test (triangle merely meets the box, render
@@ -164,11 +184,45 @@ def orphans(P, lo, hi, near=0.5, step=None):
         return out
     Rs, sl, sh = R[sel], rl[sel], rh[sel]
     idx = np.nonzero(cand)[0]
-    d, _ = cKDTree(surface_points(Rs, step or 0.15)).query(cen[idx], distance_upper_bound=near)
-    for k in idx[~np.isfinite(d)]:                              # samples are ON render surfaces: a hit is proof; a miss gets the exact test
-        c = cen[k]
-        m = (sh >= c - near).all(1) & (sl <= c + near).all(1)
-        out[k] = not m.any() or tri_dist(c, Rs[m]).min() > near
+    if step is None and 4 * len(Rs) >= len(R):                  # a box over much of the pak: one sample tree per pak, every such box queries it.  A sample
+        tree = _sample_tree(R)                                  # within `near` of a centroid in the box lies on a render triangle whose box meets
+    else:                                                       # [c - near, c + near], i.e. one of `sel`: the per-box tree's hits (into-the-city: 64 s
+        tree = cKDTree(surface_points(Rs, step or 0.15))        # on 8 whole-map trees).  Small boxes: their own small tree, as before
+    d, _ = tree.query(cen[idx], distance_upper_bound=near)
+    miss = idx[~np.isfinite(d)]                                 # samples are ON render surfaces: a hit is proof; a miss gets the exact test
+    if not len(miss):
+        return out
+    # the exact test's candidates = render triangles whose box meets the cube [c - near, c + near].  Before, every miss scanned all render
+    # triangles: 240 of the 248 s of into-the-city's sweep (its LOD collision box spans the whole map).  Now: the boxes in size classes (extent up to 2, 4,
+    # 8 .. m), one KD tree of box centres per class (a box of extent <= S that meets the cube has its centre within sqrt(3) * (near + S / 2)),
+    # pairs filtered by the same box test, tri_dist row-wise: the same candidate set and the same minimum as the scan.
+    ext = (sh - sl).max(1)
+    cls = np.ceil(np.log2(np.maximum(ext, 1e-9) / 2.0)).clip(0).astype(int)
+    trees = []
+    for k in np.unique(cls):
+        ids = np.nonzero(cls == k)[0]
+        S = float(ext[ids].max())
+        trees.append((ids, cKDTree((sl[ids] + sh[ids]) * 0.5), np.sqrt(3.0) * (near + S * 0.5) + 1e-6))
+    for a in range(0, len(miss), 1024):
+        mk = miss[a:a + 1024]
+        C = cen[mk]
+        PI, TI = [], []
+        for ids, tr, r in trees:
+            L = tr.query_ball_point(C, r)
+            ln = np.fromiter(map(len, L), np.int64, len(L))
+            if ln.sum():
+                PI.append(np.repeat(np.arange(len(mk)), ln))
+                TI.append(ids[np.concatenate([np.asarray(x, np.int64) for x in L if len(x)])])
+        best = np.full(len(mk), np.inf)
+        has = np.zeros(len(mk), bool)
+        if PI:
+            P, T = np.concatenate(PI), np.concatenate(TI)
+            keep = (sh[T] >= C[P] - near).all(1) & (sl[T] <= C[P] + near).all(1)
+            P, T = P[keep], T[keep]
+            if len(P):
+                has[P] = True
+                np.minimum.at(best, P, tri_dist(C[P], Rs[T]))
+        out[mk] = ~has | (best > near)
     return out
 
 
@@ -301,7 +355,11 @@ def sweep_to(written, edits, out_dir, log=print):
     """Like sweep(fix=True) but NEVER edits an input pak: a pak with orphan proxy triangles is written, cut, to <out_dir>/swept/<name> and that path replaces the
     input in the returned list (paks without orphans stay as they are).  The earlier in-place sweep changed the cached morph outputs behind the stamps of the
     later stages (the collision pass keys on the render paks), so a second build recomputed them from different inputs than the first.  The result per input pak
-    is remembered (<out>.sig = hash of the pak, the boxes and this code): an unchanged pak is neither audited nor cut again.  -> new list of paths"""
+    is remembered (<out>.sig = hash of the pak, the boxes and this code): an unchanged pak is neither audited nor cut again.  -> new list of paths
+    EVERY render pak comes back as its <out_dir>/swept copy (a plain copy when nothing is cut, also on maps without boxes).  The later stages
+    (roof shadow caps, lightmap fix, editor bake) write in place; before, a pak with nothing to cut was the cached stage output itself, so each build
+    changed the inputs of the next one: Supermarket's collision edits (408 s) and every sweep ran again on a build with nothing changed.  On a hit
+    the copy is reused as the later stages left it (they recognise their own work, as for the cut copies before)."""
     if os.environ.get("T2R_NO_PROXY_SWEEP"):
         return list(written)
     boxes = []
@@ -313,14 +371,15 @@ def sweep_to(written, edits, out_dir, log=print):
             g = dict(g, kind="instance")
         boxes.append((e.get("name", "?"), g))
     sdir = os.path.join(out_dir, "swept")
-    todo = [f for f in written if not (f.endswith("-phys.pak") or not f.endswith(".pak") or not boxes)]
+    todo = [f for f in written if f.endswith(".pak") and not f.endswith("-phys.pak")]       # every render pak, with or without boxes: see the docstring
     import parjobs
     res = parjobs.run([("ghost_shadow_audit", "sweep_pak_to", (f, boxes, os.path.join(sdir, os.path.basename(f))), {}) for f in todo], log=log)
     new = {}
     for f, (n, lines, path) in zip(todo, res):
         for ln in lines:
             log(ln)
-        log("ghost shadow proxy sweep %s: %d cut" % (os.path.basename(f), n))
+        if boxes:
+            log("ghost shadow proxy sweep %s: %d cut" % (os.path.basename(f), n))
         new[f] = path
     return [new.get(f, f) for f in written]
 
@@ -341,29 +400,35 @@ def sweep_pak_to(f, boxes, dst):
     if not os.environ.get("T2R_NO_BUILD_CACHE") and os.path.exists(sig):
         try:
             m = json.load(open(sig))
-            if m["key"] == key and (not m["n"] or os.path.exists(dst)):
-                return m["n"], m["lines"], dst if m["n"] else f
+            if m["key"] == key and os.path.exists(dst):
+                return m["n"], m["lines"], dst
         except (OSError, ValueError, KeyError):
             pass
     lines = []
     log = lines.append
-    P = Proxy(f)
-    mask = np.zeros(len(P.T), bool)
-    who = {}
-    for nm, g in boxes:
-        lo, hi = region(g)
-        orp = orphans(P, lo, hi) & ~P.shared
-        for k in np.nonzero(orp & ~mask)[0]:
-            who[int(k)] = nm
-        mask |= orp
-    n = int(mask.sum())
+    n = 0
+    if boxes:
+        P = Proxy(f)
+        mask = np.zeros(len(P.T), bool)
+        who = {}
+        for nm, g in boxes:
+            lo, hi = region(g)
+            orp = orphans(P, lo, hi) & ~P.shared
+            for k in np.nonzero(orp & ~mask)[0]:
+                who[int(k)] = nm
+            mask |= orp
+        n = int(mask.sum())
     per = {}
-    for k in np.nonzero(mask)[0]:
+    for k in (np.nonzero(mask)[0] if n else ()):
         per[who[int(k)]] = per.get(who[int(k)], 0) + 1
     for nm, c in sorted(per.items()):
         log("  ghost shadow proxy: %s: %d orphan proxy triangle(s) cut" % (nm, c))
     if os.path.exists(dst):
         os.remove(dst)
+    if not n:                                                           # nothing to cut: a plain copy (the later stages write into it, never into f)
+        import shutil
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(f, dst)
     if n:
         buf = bytearray(P.p.d)
         for si in np.unique(P.sub[mask]):
@@ -381,7 +446,7 @@ def sweep_pak_to(f, boxes, dst):
             raise SystemExit("ghost shadow proxy sweep: %d orphan proxy triangles still live in %s" % (left, f))
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     json.dump({"key": key, "n": n, "lines": lines}, open(sig, "w"))
-    return n, lines, dst if n else f
+    return n, lines, dst
 
 
 def main(argv):

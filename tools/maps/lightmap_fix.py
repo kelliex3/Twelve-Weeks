@@ -1964,6 +1964,31 @@ def _clean_input(f, done, donef, log):
                      "stage step rebuilds it clean" % (f, ", ".join(sorted(inj))))
 
 
+def clean_stage_outputs(written, work_dir=None, log=print):
+    """undo an injection of ours that an older build left IN a cached stage output (level edit / morph pak): back then a pak the ghost
+    sweep did not cut reached this step as the stage output itself.  Now the sweep hands every render pak on as a copy, so the stage outputs
+    stay what their stages wrote and the collision pass / sweep keys on them hold from build to build.  Only paks with their own sidecar
+    record whose 'after' sha is the file's.  -> paks restored"""
+    paks = [f for f in written if f.endswith(".pak") and not f.endswith("-phys.pak") and os.path.exists(f) and os.path.exists(_rec_path(f))]
+    if not paks:
+        return 0
+    done = _load_done(paks, os.path.join(_cache_dir(work_dir or le.CACHE), "done.json"))
+    n = 0
+    for f in paks:
+        d = done.get(os.path.abspath(f))
+        if not d or d.get("after") != _sha(f):
+            continue
+        buf0 = restore(open(f, "rb").read(), d["undo"])
+        if hashlib.sha1(buf0).hexdigest() != d["before"]:
+            raise SystemExit("lightmap fix: undo of the in-place injection of %s did not give the stage output back" % f)
+        with open(f, "wb") as fh:
+            fh.write(buf0)
+        _drop_rec(f)
+        n += 1
+        log("lightmap fix: %s: stage output carried an in-place injection of an older build: undone" % _level_name(f))
+    return n
+
+
 def apply(written, edits=None, work_dir=None, game=None, log=print, png=None, src_dir=None):
     """build step: repair + inject the atlas of every written render pak whose charted texels meet gone geometry.  In place; idempotent via
     <pak>.lmfix.json next to each pak (sha1 after injection, sha1 before, undo)."""

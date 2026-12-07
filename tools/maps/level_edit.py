@@ -2900,9 +2900,12 @@ def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print, key=No
     for lv, files in order:
         written += files if files is not None else done[lv]
     _phase("level edits (%d of %d levels stale)" % (len(todo), len(order)))
+    import lightmap_fix                             # (stage outputs an older build injected in place: back to what their stage wrote, before anything keys on them)
+    lightmap_fix.clean_stage_outputs(written, work_dir, log)
     if morph:
         import level_morph
         written = level_morph.apply_all(morph, written, work_dir, out_dir, game, log)
+        lightmap_fix.clean_stage_outputs(written, work_dir, log)
         _phase("morph / detach")
     if colled:
         import coll_edit
