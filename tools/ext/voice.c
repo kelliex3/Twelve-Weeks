@@ -1563,22 +1563,34 @@ static void vc_distlog(uint64_t now) {
 // currency-hud group vcHud (voice_widgets.add_voice_hud): pnlVoice = the game's HUD backdrop left
 // of the native weapon box, t2rVcMe / L2 / L3 = voice-1..3
 // (one layer per loudness: no image swap, the row icons' flicker fix). Shown while we transmit (push to talk held / the open mic gate open), in a match,
-// with the HUD (hud_hidden: menus, loading, DISABLE MP UI, freecam). Written only when the state changes. Data without the widgets: nothing.
+// with the HUD (hud_hidden: menus, loading, DISABLE MP UI, freecam). Box + icon fade in (VC_HUD_IN_MS) and out (VC_HUD_OUT_MS) together: the
+// alpha goes on the vcHud group (built at 255, children inherit), so the backdrop's own layer alphas stay as built. The loudness layer switches
+// at once; fading out keeps the last one. Writes only on a change (w_alpha / w_visible skip repeats). Data without the widgets: nothing.
+#define VC_HUD_IN_MS 150.0f
+#define VC_HUD_OUT_MS 350.0f
 static void vc_hud_me_tick(void) {
-    static uint64_t w[4], pg0; static unsigned gen = ~0u; static int shown = -2;
-    uint64_t pg = *(uint64_t *)VMA(0x180189BA0);                 // the currency-hud page (hud_widget's)
-    if (pg != pg0 || gen != g_ui_gen) { pg0 = pg; gen = g_ui_gen; memset(w, 0, sizeof w); shown = -2; }
-    if (!pg) return;
+    static uint64_t w[5], pg0, last; static unsigned gen = ~0u; static int cur = 1, missing; static float f;
+    uint64_t pg = *(uint64_t *)VMA(0x180189BA0), now = GetTickCount64();   // the currency-hud page (hud_widget's)
+    float dt = last ? (float)(now - last) : 0.0f;
+    last = now;
+    if (dt > 100.0f) dt = 100.0f;                                // (a hitch or a pause: no jump over the whole fade)
+    if (pg != pg0 || gen != g_ui_gen) { pg0 = pg; gen = g_ui_gen; memset(w, 0, sizeof w); missing = 0; f = 0.0f; }
+    if (!pg || missing) return;
     int st = 0;
     if (g_vc.on && g_vc.txing && match_substate() == 6 && !hud_hidden()) { LONG l = g_vc.level_me; st = l > 300 ? 3 : l > 120 ? 2 : 1; }
-    if (st == shown) return;
-    shown = st;
+    if (!st && f <= 0.0f && !w[0]) return;                       // never shown on this page: no lookup
     if (!w[0]) {
         static const char *const N[4] = {"pnlVoice", "t2rVcMe", "t2rVcMeL2", "t2rVcMeL3"};
-        for (int k = 0; k < 4; k++) w[k] = hud_widget("vcHud", N[k], NULL);
-        if (!w[0] || !w[1]) { w[0] = 0; return; }       // (an older gui2-widgets.pak: tried again on the next change)
+        w[0] = hud_widget("vcHud", NULL, NULL);
+        for (int k = 0; k < 4; k++) w[k + 1] = hud_widget("vcHud", N[k], NULL);
+        if (!w[0] || !w[1] || !w[2]) { memset(w, 0, sizeof w); missing = 1; return; }   // (an older gui2-widgets.pak: until the next page)
     }
-    for (int k = 0; k < 4; k++) if (w[k]) w_visible(w[k], k == 0 ? st > 0 : k == st);
+    if (st) { cur = st; f += dt / VC_HUD_IN_MS; if (f > 1.0f) f = 1.0f; }
+    else { f -= dt / VC_HUD_OUT_MS; if (f < 0.0f) f = 0.0f; }
+    float e = f * f * (3.0f - 2.0f * f);                         // smoothstep: eases both ends
+    w_alpha(w[0], (float)(int)(e * 50.0f + 0.5f) / 50.0f);       // 2 % steps
+    w_visible(w[1], f > 0.0f);
+    for (int k = 1; k <= 3; k++) if (w[k + 1]) w_visible(w[k + 1], f > 0.0f && k == cur);
 }
 static void vc_tick(void) {
     uint64_t now = GetTickCount64();

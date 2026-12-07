@@ -48,6 +48,7 @@ SB_W, SB_H, SB_GAP = 54, 48, 16      # scoreboard row icon (108 x 96 art at half
 HUD_ME_W, HUD_ME_H, HUD_ME_GAP = 72.0, 64.0, 16.0     # the icon (108 x 96 art at 2/3), the gap before the weapon box
 HUD_ME_WEAPON_X0, HUD_ME_WEAPON_Y0, HUD_ME_WEAPON_Y1 = 3207.0, 1854.0, 1956.0
 HUD_ME_LAYERS = (("", "voice-1.png"), ("L2", "voice-2.png"), ("L3", "voice-3.png"))
+HUD_ME_LINE_A = 25        # the weapon box's own hairline alpha (health-code-ref lineUp / lineDown), not hud_backdrop.LINE_A: it sits beside that box
 
 
 def hud_me_box():
@@ -73,7 +74,7 @@ def add_voice_hud(wdir):
     root = next(i for i in items if i["name"] == "root")
     top = hud_backdrop._item(hud_backdrop._GROUP, "vcHud", root["guid"], **hud_backdrop._at(1920.0, 1080.0, 3840.0, 2160.0))
     cx, cy, bw, bh = hud_me_box()
-    bd = hud_backdrop.rect("pnlVoice", top["guid"], cx, cy, bw, bh)
+    bd = hud_backdrop.rect("pnlVoice", top["guid"], cx, cy, bw, bh, line_a=HUD_ME_LINE_A)     # blur + dark + both hairlines
     bd[0]["visible"] = 0
     items += [top] + bd
     for suf, img in HUD_ME_LAYERS:

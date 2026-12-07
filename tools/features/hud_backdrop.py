@@ -86,7 +86,7 @@ def _measure_dark(name, parent, gid, fill_tpl, dark_depth=0.5, **fill_kv):
     return [meas, dark, fill]
 
 
-def rect(name, parent, cx, cy, w, h, lines=True, box=None, depth=0.0):
+def rect(name, parent, cx, cy, w, h, lines=True, box=None, depth=0.0, line_a=LINE_A):
     """[group, blur, dark, (lineUp, lineDown)]: the game's rectangle backdrop centred on (cx, cy), w x h. box = the group's own
     placement keys instead of a centred box in top-left space (for a parent that anchors differently)."""
     g = _item(_GROUP, name, parent, depth=depth, **(box or _at(cx, cy, w, h)))
@@ -98,7 +98,7 @@ def rect(name, parent, cx, cy, w, h, lines=True, box=None, depth=0.0):
             out.append(_item(_IMAGE, name + nm, g["guid"], path=SQUARE, scaleMode="Stretch", depth=1.0 + 2 * k,
                              **{"anchorMinN.x": 0.0, "anchorMaxN.x": 1.0, "anchorMinN.y": ay, "anchorMaxN.y": ay, "pivotN.x": 0.0,
                                 "pivotN.y": ay, "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 0.0,
-                                "rectSizeDelta.height": LINE_H, "color.a": LINE_A}))
+                                "rectSizeDelta.height": LINE_H, "color.a": line_a}))
     return out
 
 
