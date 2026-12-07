@@ -51,6 +51,12 @@ public sealed partial class ViewportHost
 			IReadOnlyCollection<(string, Matrix4x4)> copies = LevelPrefabCopies();
 			string sig = LevelEditSig();
 			_gameView.UseBakedSurroundings = (copies.Count > 0 || sig.Length > 0) && _gameView.BakeOutOfDate(copies) == 0 && _gameView.BakedSig() == sig;
+			if (!_gameView.UseBakedSurroundings && (copies.Count > 0 || sig.Length > 0) && _gameView.HasBake)
+			{
+				// a bake made for other edits: its light is not shown (moved pieces would keep the shadows of where they stood), so say why the map looks unbaked
+				Log.Info($"Game view: the light bake was made for other edits ({_gameView.BakedSig()}, now {sig}, {_gameView.BakeOutOfDate(copies)} placed object(s) changed): stock light until Bake Light.");
+				_gameView.ReadyNote = "The light bake is older than your edits: the map shows its stock light. Press Bake Light (it redoes only what changed).";
+			}
 		}
 		return _gameView != null;
 	}

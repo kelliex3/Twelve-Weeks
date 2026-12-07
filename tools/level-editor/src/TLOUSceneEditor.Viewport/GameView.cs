@@ -270,7 +270,7 @@ public sealed partial class GameView : IDisposable
 			if (st == 2)
 			{
 				Ready = true;
-				Say("");
+				Say(ReadyNote);
 				Log.Info($"Game view: ready after {sw.Elapsed.TotalSeconds:F1} s.");
 				return;
 			}

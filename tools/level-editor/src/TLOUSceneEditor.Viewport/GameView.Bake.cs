@@ -20,6 +20,12 @@ public sealed partial class GameView
 	/// <summary>The light pictures of the level around the baked copies are used (only when every copy stands where it was baked).</summary>
 	internal bool UseBakedSurroundings { get; set; }
 
+	/// <summary>A light bake of this map is on disk (used or not).</summary>
+	internal bool HasBake => File.Exists(Path.Combine(BakeRoot, "job.json"));
+
+	/// <summary>Status line left up once the view is ready ("" = none): why the bake on disk is not shown.</summary>
+	internal string ReadyNote { get; set; } = "";
+
 	/// <summary>Level pieces drawn with removed / moved triangles (Geometry edit), as last sent: draw number, local corners, index list.</summary>
 	private readonly Dictionary<int, (IReadOnlyList<Vector3> V, IReadOnlyList<int> I)> _edited = new Dictionary<int, (IReadOnlyList<Vector3>, IReadOnlyList<int>)>();
 
