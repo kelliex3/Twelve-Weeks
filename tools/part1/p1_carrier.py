@@ -42,6 +42,9 @@ def fnv(s):
     return h
 
 
+ARCHIVE_OF = {"anim-ellie-player-ledge-walk": "world-tracking.psarc"}   # game paks outside sp-common.psarc that carry our clips
+
+
 def game_pak(name):
     """actor97/<name>.pak of TLOU2 (cached in re/gamebin/actor97 of this or the main checkout, else read from the
     install via dsar_list, read-only)"""
@@ -51,7 +54,8 @@ def game_pak(name):
             return open(p, "rb").read()
     import dsar_list
     game = os.environ.get("T2_GAME", "C:/Games/The Last of Us Part II Remastered")
-    d, ent, bs, bsz = dsar_list.open_files(os.path.join(game, "build", "pc", "main", "sp-common.psarc"))
+    # (a carrier from a single-player world archive, never mounted in MP: we ship the whole pak, ARCHIVE_OF)
+    d, ent, bs, bsz = dsar_list.open_files(os.path.join(game, "build", "pc", "main", ARCHIVE_OF.get(name, "sp-common.psarc")))
     data = dsar_list.extract(d, ent, bs, bsz, "actor97/" + name + ".pak")
     dst = os.path.join(MAIN, "re", "gamebin", "actor97", name + ".pak")
     os.makedirs(os.path.dirname(dst), exist_ok=True)

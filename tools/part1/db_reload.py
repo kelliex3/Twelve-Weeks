@@ -51,7 +51,10 @@ BODY_CARRIER, GUN_CARRIERS = "anim-abby-workbench", ["anim-abby-workbench-boar",
 # more SP-only Abby workbench paks for body clips once BODY_CARRIER's 39 body slots are taken (the M14 right-hand clips, m14_hand.py)
 EXTRA_BODY_CARRIERS = ["anim-abby-workbench-crossbow", "anim-abby-workbench-military", "anim-abby-workbench-velazquez"]
 # body clips authored on ellie-skel (the M14's prone Vepr grips): the Ellie-rig slots of an SP-only Ellie workbench pak no other feature uses
-ELLIE_SIG, ELLIE_BODY_CARRIERS = 0x5abe1b4c, ["anim-ellie-workbench-a-semi-auto"]
+# anim-ellie-player-ledge-walk (the Tac shell reload clips outgrew the first four: 68 Ellie slots): 14 Ellie clips, only in
+# world-tracking.psarc (never mounted in MP, so none of its clips plays there; the stage ships our whole copy, p1_carrier.ARCHIVE_OF)
+ELLIE_SIG, ELLIE_BODY_CARRIERS = 0x5abe1b4c, ["anim-ellie-workbench-a-semi-auto", "anim-ellie-player-horse-backpack", "anim-horse",
+                                              "anim-npc-m-buddy-swim", "anim-ellie-player-ledge-walk"]
 
 
 def clip_name(stance, layer):

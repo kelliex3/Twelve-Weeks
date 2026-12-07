@@ -18,8 +18,9 @@ hand) is not a grip-* name, so the grip-* bake left it as the game's.  The rack'
 props (aimed stances: ONLY the props, the stock aim part's r_hand_prop held still; hip / prone: the right arm and fingers too).  Its
 r_hand_prop per frame = the game's x the grip move GRIP_FIX (stock aim part prop -> the Tac's, in the gun frame): an aimed rack shows exactly
 the Tac's aim hand, a hip rack keeps its own gun motion in the hand.  Arm clips are re-solved so the gun keeps its world pose; fingers =
-the stance's MPX5 hand (fallback_for).  Not carried: the -gun clips (pump slide, gun rig), -sub (the reference pose of the additive -spine
-layer, never shown), supine (downed), the shell reload (its own clips, not asked for).
+the stance's MPX5 hand (fallback_for).  The shell reload's arms clips (shotgun-remington-pump-reload-<stance>-<start|mid|end>-arms)
+get the same treatment (they write the right arm, prop and fingers).  Not carried: the -gun clips (pump slide, gun rig), -sub (the
+reference pose of the additive -spine layer, never shown), supine (downed).
 Aim adds (shotgun-remington-pump-grip-{stand,crouch}-aim-add, additive over Ellie's motion-matching aim base) are re-baked here like
 db_hold.py does for the M14: composite on the MP base, prop + fingers swapped, right arm re-solved, add rows rewritten.
 
@@ -46,7 +47,7 @@ PAK = "anim-player-gun-ellie"
 MP = "base-male-skel"
 DATA = os.path.join(TOOLS, "features", "data", "tac-hand")
 PRE = ("shotgun-pump-grip-", "shotgun-remington-pump-grip-")
-RACK_PRE = "shotgun-remington-pump-"         # + a stance + "-rechamber-arms": the rack (rack_clips)
+RACK_PRE = "shotgun-remington-pump-"         # + a stance + "-rechamber-arms" (the rack) / "reload-" + a stance + a piece + "-arms" (rack_clips)
 # the grip move per rack stance: the stock aim part whose r_hand_prop the rack starts from, and the Tac hand of that part (tac_hand)
 RACK_REST = {"crouch-aim": "shotgun-remington-pump-grip-crouch-aim-part", "crouch-aim-block": "shotgun-remington-pump-grip-crouch-aim-part"}
 RACK_REST_DEFAULT = "shotgun-remington-pump-grip-stand-aim-part"
@@ -80,8 +81,21 @@ def rack_clips():
     """the pump's absolute rack arms clips (the hand props, and on the hip / prone racks the right arm, while the pump is worked)"""
     a = _anims()
     p = p1_carrier.load(p1_carrier.game_pak(PAK))
-    return [n for n in sorted(a) if n.startswith(RACK_PRE) and n.endswith("-rechamber-arms") and "grip" not in n and "supine" not in n
+    return [n for n in sorted(a) if is_rack(n) and "supine" not in n
             and not any(s in n for s in SKIP) and struct.unpack_from("<H", p.d, a[n][1] + 0x20)[0] != 2]
+
+
+def is_rack(n):
+    """a pump rack or shell reload arms clip (not a grip-* name)"""
+    return n.startswith(RACK_PRE) and "grip" not in n and (n.endswith("-rechamber-arms") or (n.startswith(RACK_PRE + "reload-") and n.endswith("-arms")))
+
+
+def rack_stance(n):
+    """the stance of a rack / reload clip: aim, crouch-aim, crouch, prone, stand, stand-relaxed, ..."""
+    s = n[len(RACK_PRE):-len("-arms")]
+    if s.startswith("reload-"):
+        return s[len("reload-"):].rsplit("-", 1)[0]          # reload-<stance>-<start|mid|end>
+    return s[:-len("-rechamber")]
 
 
 def _tcomp(a, b):
@@ -102,8 +116,7 @@ def _tinv(a):
 
 def grip_fix(rack):
     """(stock rest prop, Tac rest prop, the gun-frame move stock -> Tac) for a rack clip"""
-    st = rack[len(RACK_PRE):-len("-rechamber-arms")]
-    part = RACK_REST.get(st, RACK_REST_DEFAULT)
+    part = RACK_REST.get(rack_stance(rack), RACK_REST_DEFAULT)
     E = H.rig("ellie-skel")
     stock = p1_anims.decode(H.clip_bytes(PAK, part))[0][0, E.idx["r_hand_prop"]].copy()
     tac, _ = tac_hand(part, 1)
@@ -162,13 +175,13 @@ def tac_hand(name, nf):
     R = H.rig(MP)
     if "r_hand_prop" in t:
         t["r_hand_prop"] = np.stack([shift_prop(r, R) for r in t["r_hand_prop"]])
-    if name.startswith(RACK_PRE) and name.endswith("-rechamber-arms"):     # the rack: its own prop motion x the grip move (grip_fix)
+    if is_rack(name):                         # the rack / shell reload: its own prop motion x the grip move (grip_fix)
         E = H.rig("ellie-skel")
         own = p1_anims.decode(H.clip_bytes(PAK, name))[0][:, E.idx["r_hand_prop"]]
         assert len(own) == nf, f"{name}: {len(own)} frames, asked {nf}"
         _, _, fix = grip_fix(name)
         t["r_hand_prop"] = np.stack([_tcomp(r, fix) for r in own])
-        used.append(f"own prop x grip fix ({RACK_REST.get(name[len(RACK_PRE):-len('-rechamber-arms')], RACK_REST_DEFAULT)})")
+        used.append(f"own prop x grip fix ({RACK_REST.get(rack_stance(name), RACK_REST_DEFAULT)})")
     return t, used
 
 
@@ -288,7 +301,7 @@ def main():
     names = clips()
     print(f"{len(names)} absolute pump clips")
     racks = rack_clips()
-    print(f"{len(racks)} rack arms clips")
+    print(f"{len(racks)} rack / shell reload arms clips")
     for rk in racks:      # the convention check: an aimed rack (prop held at the stock aim part's) must land exactly on the Tac aim hand
         stock, tac, fix = grip_fix(rk)
         own = p1_anims.decode(H.clip_bytes(PAK, rk))[0][0, H.rig("ellie-skel").idx["r_hand_prop"]]
