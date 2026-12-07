@@ -60,6 +60,16 @@ pub fn env_parse<T: std::str::FromStr>(key: &str, default: T) -> T {
 pub fn env_str(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
 }
+/// the daemon side of a matchd "ac" finding (ded_client.rs event "ac"): not part of these tests
+pub mod d {
+    pub fn dedicated_players(_sid: u32) -> Option<(String, Vec<String>)> {
+        None
+    }
+    pub mod ext_k5 {
+        #[allow(clippy::too_many_arguments)]
+        pub fn matchd_finding(_t: &str, _mid: &str, _sid: &str, _slot: i64, _kind: &str, _n: i64, _v1: f64, _v2: f64, _w: &str, _act: &str, _detail: &str) {}
+    }
+}
 
 #[path = "../../../src/ded_client.rs"]
 mod ded_client;
@@ -496,6 +506,7 @@ fn main() {
     // ---- a REAL matchd on loopback (test_ded_ctl_real_1124.py)
     if let Some(exe) = args.get(1) {
         real_matchd(exe);
+        real_voice(exe);
     } else {
         println!("(no matchd binary given: the real-matchd test is skipped)");
     }
@@ -609,4 +620,116 @@ fn real_matchd(exe: &str) {
     let _ = child.kill();
     let _ = child.wait();
     println!("(matchd pid {} stopped)", pid);
+}
+
+/// A reported player's match voice, end to end with a REAL matchd: voice A -> B through matchd, a report (voice_keep) while the
+/// match runs, the match closes, the matchd sends the file, the daemon stores it with the report code; a second report adds its code;
+/// the unreported player's file stays on the match server only until a report after the match asks for it.
+fn real_voice(exe: &str) {
+    use std::net::UdpSocket;
+    let base = std::env::temp_dir().join(format!("ded-voice-{}", std::process::id()));
+    let (mdv, dv) = (base.join("matchd"), base.join("daemon"));
+    let _ = std::fs::remove_dir_all(&base);
+    std::env::set_var("T2R_VOICE_DIR", &dv);
+    let mut child = std::process::Command::new(exe)
+        .env("T2R_MATCHD_SECRET", "itest")
+        .env("T2R_MATCHD_UDP", "17101")
+        .env("T2R_MATCHD_CTL", "17103")
+        .env("T2R_MATCHD_BIND", "127.0.0.1")
+        .env("T2R_MATCHD_VOICE_DIR", &mdv)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("start matchd");
+    std::thread::sleep(Duration::from_millis(1500));
+    let d = Arc::new(Dedicated::new(2, vec![Region::new("loc", "127.0.0.1", 17101, 17103, None)], "itest".into(), sys_clock(), fake_sid));
+    d.start_links();
+    let r = d.regions[0].clone();
+    check(wait_for(10.0, || r.linked() && r.healthy()), "VOICE: link to the real matchd");
+    let sid = 0x3333_0001u32;
+    let mid = "0a1b2c3d";
+    d.assign(sid, &r);
+    d.note_mid(sid, mid);
+    let mut ro: BTreeMap<i64, (String, i64)> = BTreeMap::new();
+    ro.insert(0, ("A".into(), 0));
+    ro.insert(1, ("B".into(), 1));
+    check(d.sync(sid, &ro, 5, 8, "", None), "VOICE: create (with the daemon match id) sent");
+    std::thread::sleep(Duration::from_millis(400));
+    let md = "127.0.0.1:17101";
+    let sock = || {
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        s
+    };
+    let (ag, bg, av, bv) = (sock(), sock(), sock(), sock());
+    let sb = sid.to_le_bytes();
+    let frame = |t: u8, slot: u8, dst: Option<u8>, pl: &[u8]| {
+        let mut v = vec![t];
+        v.extend_from_slice(&sb);
+        v.push(slot);
+        if let Some(d) = dst {
+            v.push(d);
+        }
+        v.extend_from_slice(pl);
+        v
+    };
+    ag.send_to(&frame(0x00, 0, None, &[]), md).unwrap();
+    bg.send_to(&frame(0x00, 1, None, &[]), md).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    av.send_to(&frame(0x05, 0, Some(0xFF), &[]), md).unwrap();
+    bv.send_to(&frame(0x05, 1, Some(0xFF), &[]), md).unwrap();
+    let mut b1 = [0u8; 2048];
+    let acked = matches!(av.recv_from(&mut b1), Ok((1, _))) && b1[0] == 0x06 && matches!(bv.recv_from(&mut b1), Ok((1, _))) && b1[0] == 0x06;
+    check(acked, "VOICE: both voice sockets bound (0x06)");
+    // A talks: 10 packets (2 frames each, IMA ADPCM 16 kHz layout) to B
+    for i in 0..10u16 {
+        let mut pkt = vec![0x11];
+        pkt.extend_from_slice(&(i * 2).to_le_bytes());
+        pkt.extend_from_slice(&[2, 0]);
+        pkt.extend(std::iter::repeat(i as u8).take(2 * 163));
+        av.send_to(&frame(0x05, 0, Some(1), &pkt), md).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // B says one packet to A
+    bv.send_to(&frame(0x05, 1, Some(0), &[0x11, 0, 0, 2, 0, 7, 7, 7]), md).unwrap();
+    let mut got = 0;
+    while let Ok((n, _)) = bv.recv_from(&mut b1) {
+        if n > 7 && b1[0] == 0x05 {
+            got += 1;
+        }
+    }
+    check(got == 10, &format!("VOICE: B heard A's 10 packets ({})", got));
+    // the report while the match runs
+    check(d.voice_keep(mid, 0, "R77") == 1, "VOICE: report -> voice_keep asked the linked match server");
+    std::thread::sleep(Duration::from_millis(300));
+    check(!dv.join("0a1b2c3d-s0.t2rv").exists(), "VOICE: nothing stored while the match runs");
+    d.forget(sid); // the daemon closes the match
+    check(wait_for(8.0, || dv.join("0a1b2c3d-s0.json").exists()), "VOICE: the reported player's voice is stored after the match closed");
+    let side: Value = serde_json::from_str(&std::fs::read_to_string(dv.join("0a1b2c3d-s0.json")).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side["name"] == json!("A") && side["tags"] == json!(["R77"]) && side["region"] == json!("loc"), &format!("VOICE: sidecar name / code / region: {}", side));
+    let body = std::fs::read(dv.join("0a1b2c3d-s0.t2rv")).unwrap_or_default();
+    let mut recs = 0;
+    let mut i = 5;
+    while i + 6 <= body.len() {
+        let n = u16::from_le_bytes([body[i + 4], body[i + 5]]) as usize;
+        recs += 1;
+        i += 6 + n;
+    }
+    check(body.starts_with(b"T2RV") && recs == 10 && i == body.len(), &format!("VOICE: the stored file has A's 10 packets ({} records, {} bytes)", recs, body.len()));
+    check(!mdv.join("0a1b2c3d-s0.t2rv").exists(), "VOICE: sent = deleted from the match server");
+    // a second report of A in that match: only the code is added
+    check(d.voice_keep(mid, 0, "R78") == 0, "VOICE: second report: no new request");
+    let side: Value = serde_json::from_str(&std::fs::read_to_string(dv.join("0a1b2c3d-s0.json")).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side["tags"] == json!(["R77", "R78"]), &format!("VOICE: second report code added: {}", side["tags"]));
+    // B was not reported: the file stays on the match server (until the hold time), nothing on the daemon
+    check(mdv.join("0a1b2c3d-s1.t2rv").exists() && !dv.join("0a1b2c3d-s1.t2rv").exists(), "VOICE: unreported B: kept only on the match server, not stored");
+    // a report of B after the match: sent from the closed match's file
+    check(d.voice_keep(mid, 1, "R79") == 1, "VOICE: report after the match asked");
+    check(wait_for(8.0, || dv.join("0a1b2c3d-s1.json").exists()), "VOICE: B's voice stored after a report made after the match");
+    let pid = child.id();
+    d.stop_links();
+    let _ = child.kill();
+    let _ = child.wait();
+    println!("(voice matchd pid {} stopped)", pid);
+    let _ = std::fs::remove_dir_all(&base);
 }

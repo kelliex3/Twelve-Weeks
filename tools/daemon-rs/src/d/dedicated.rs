@@ -83,6 +83,9 @@ pub fn dedicated_sync(players: &[String], mode: Option<&str>) -> bool {
         let now = clock::now();
         MM.lock.peek(|g| g.clock.get(mid).copied()).filter(|c| !c.2 && c.1 > 0.0 && now - c.3 <= *JIP_CLOCK_TTL).map(|c| c.0 - (now - c.3))
     });
+    if let Some(mid) = &mid {
+        DED.note_mid(sid, mid); // (the matchd names this match's voice files by the daemon match id; see voice_keep)
+    }
     DED.sync(sid, &roster, idx, spawns, &m, left)
 }
 

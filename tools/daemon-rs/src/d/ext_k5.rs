@@ -265,7 +265,28 @@ pub fn ac_op(op: u8, pl: &[u8]) -> Option<Vec<u8>> {
     if fake_kp() {
         return if pl.len() % 2 == 0 { None } else { Some(vec![b'A', b'C', op, pl[0]]) };
     }
-    crate::private::ac_op(op, pl)
+    let rep = crate::private::ac_op(op, pl);
+    if op == 0xD4 {
+        if let Some(r) = &rep {
+            report_voice_keep(pl, r);
+        }
+    }
+    rep
+}
+
+/// A player report that was taken (reply "ok=1 code=R<n>") keeps the reported player's voice of that match on the match
+/// server that hosted it (only voice other players of the match heard; see matchd voicerec.rs). Payload of op 0xD4 after the 64-byte
+/// token: [u8 1][u8 reasons][u8 slot][8 B match id] (anticheat.rs ac_report_op).
+fn report_voice_keep(pl: &[u8], reply: &[u8]) {
+    if pl.len() < 75 || pl[64] != 1 {
+        return;
+    }
+    let txt = String::from_utf8_lossy(reply);
+    let Some(code) = txt.split("ok=1 code=").nth(1).map(|c| c.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>()).filter(|c| !c.is_empty()) else { return };
+    let mid: String = pl[67..75].iter().filter(|b| **b < 128).map(|&b| (b as char).to_ascii_lowercase()).collect();
+    if mid.len() == 8 && mid.bytes().all(|c| c.is_ascii_hexdigit()) && crate::d::dedicated::DED.enabled() {
+        crate::d::dedicated::DED.voice_keep(&mid, pl[66] as i64, &code);
+    }
 }
 /// `AC.note_ip(token, ip)` of the login (daemon.py:8890): Some((kind, weight, evidence)) = a shared token
 pub fn ac_note_login_ip(token: &str, ip: &str) -> Option<(i64, f64, String)> {
