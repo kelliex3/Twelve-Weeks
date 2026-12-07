@@ -42,7 +42,7 @@ def fnv(s):
     return h
 
 
-ARCHIVE_OF = {"anim-ellie-player-ledge-walk": "world-tracking.psarc"}   # game paks outside sp-common.psarc that carry our clips
+ARCHIVE_OF = {"anim-ellie-player-ledge-walk": "world-tracking.psarc", "anim-ellie-player-boat": "world-flooded-city.psarc"}   # game paks outside sp-common.psarc that carry our clips
 
 
 def game_pak(name):
