@@ -18,6 +18,16 @@ const CSP: &str = "default-src 'self'; img-src 'self' data:; media-src 'self'; s
 const STEAM_SVG: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-9.96 9.2l5.35 2.21a2.8 2.8 0 0 1 1.6-.5h.16l2.38-3.45v-.05a3.77 3.77 0 1 1 3.77 3.77h-.09l-3.4 2.42v.13a2.83 2.83 0 0 1-5.6.57L2.4 15.1A10 10 0 1 0 12 2zM8.28 17.17l-1.22-.5a2.12 2.12 0 1 0 1.16-2.9l1.27.52a1.56 1.56 0 1 1-1.2 2.88zm9.51-7.74a2.51 2.51 0 1 0-2.51 2.51 2.51 2.51 0 0 0 2.51-2.51zm-4.4 0a1.89 1.89 0 1 1 1.89 1.89 1.89 1.89 0 0 1-1.89-1.89z"/></svg>"#;
 const STATIC_FILES: [&str; 6] = ["admin.css", "admin.js", "clan.html", "clanframe.js", "news.html", "newsframe.js"];
 
+/// JavaScript rounds whole numbers above 2^53. Steam IDs are larger, so the pages get them as text.
+fn exact_ints(v: &Value) -> Value {
+    match v {
+        Value::Array(l) => Value::Array(l.iter().map(exact_ints).collect()),
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), exact_ints(x))).collect()),
+        Value::Number(n) if n.as_i64().map_or(n.is_u64(), |i| i.unsigned_abs() > 1 << 53) => Value::String(n.to_string()),
+        _ => v.clone(),
+    }
+}
+
 pub struct Config {
     pub port: u16,
     pub users_file: PathBuf,
@@ -474,7 +484,7 @@ impl App {
     }
 
     fn json(&self, code: u16, v: &Value) -> Resp {
-        self.bytes(code, serde_json::to_vec(v).unwrap_or_default(), "application/json; charset=utf-8", vec![])
+        self.bytes(code, serde_json::to_vec(&exact_ints(v)).unwrap_or_default(), "application/json; charset=utf-8", vec![])
     }
 
     fn result(&self, r: Result<Value, String>) -> Resp {
@@ -559,6 +569,11 @@ impl App {
             Some(t) if test_cookie_re().is_match(r.header("cookie").unwrap_or("")) => t,
             _ => &self.live,
         }
+    }
+
+    /// The LIVE / TEST switch of this request points at the test server.
+    fn is_test(&self, a: &Admin) -> bool {
+        self.test.as_ref().map(|t| std::ptr::eq(t, a)).unwrap_or(false)
     }
 
     fn whoami(&self, ident: &Ident) -> Map<String, Value> {
@@ -662,7 +677,7 @@ impl App {
             "/login-token" => return self.bytes(302, Vec::new(), "text/plain", vec![("Location", "/".into())]),
             "/api/whoami" => return self.json(200, &Value::Object(self.whoami(&ident))),
             "/api/server" => {
-                let is_test = self.test.as_ref().map(|t| std::ptr::eq(t, a)).unwrap_or(false);
+                let is_test = self.is_test(a);
                 return self.json(200, &json!({"server": if is_test { "test" } else { "live" }, "test": self.test.is_some()}));
             }
             "/" | "/index.html" => return self.static_file("index.html"),
@@ -727,6 +742,9 @@ impl App {
             "/api/news" => self.json(200, &self.live.news_get()),
             "/api/telemetry" => self.result(self.tel.query(&qs("range", "6h"))),
             "/api/telemetry-do" => self.result(self.tel.do_query(&qs("range", "6h"))),
+            "/api/svc" => self.json(200, &crate::svc::status(&crate::svc::script(&self.cfg.static_dir), self.is_test(a))),
+            "/api/svc-job" => self.json(200, &crate::svc::job(&crate::svc::script(&self.cfg.static_dir), &qs("id", ""))),
+            "/api/svc-actions" => self.json(200, &crate::svc::actions(&crate::svc::script(&self.cfg.static_dir))),
             "/api/logs" => {
                 let raw = qs("n", "300");
                 let n = match py::to_int(&Value::String(raw.clone())) {
@@ -806,6 +824,7 @@ impl App {
                 Some(m) => self.json(200, &a.shutdown_schedule(m, &s("reason"), flag("restart", true))),
                 None => bad(),
             },
+            "/api/svc" => self.json(200, &crate::svc::start(&crate::svc::script(&self.cfg.static_dir), self.is_test(a), &s("action"), &s("svc"), &self.who_label(&ident))),
             "/api/shutdown-cancel" => self.json(200, &a.shutdown_cancel()),
             "/api/teams" => self.json(200, &a.teams_set(&s("rules"))),
             "/api/teams-move" => self.json(200, &a.teams_move(&s("pid"))),

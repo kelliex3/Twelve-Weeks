@@ -64,21 +64,35 @@ with the launcher.
 
 ## Client (`winmm.dll`)
 
-The shipped `winmm.dll` is **not** built from the source in `winmm/`. The release build:
+The shipped `winmm.dll` is built from source. The current client source is on the **`winmm-source`** branch
+(newer client work branches off it, for example `winmm204-1201`). `winmm/` on `main` is an older copy from
+before the client was built from source, and it does not hold the current netcode yet.
 
-1. starts from a fixed prebuilt binary, `tools/local/winmm-nocave-127.0.0.1-7001.dll`;
-2. applies byte patches at fixed offsets (`tools/features/winmm_patches.py`), run by `tools/features/build_dll.py`;
-3. adds the `t2r-ext.dll` loader and the data caves, and sets the server address (`tools/features/patch_winmm.py`).
-
-The base binary is not in git. Get a copy from a team member, then install it:
+You do not need a prebuilt DLL from anyone. On `winmm-source`:
 
 ```bash
-python tools/fetch_base_dll.py --from <path to the dll>
+git checkout winmm-source
+python tools/winmm_abi/build_winmm.py --slots 8 --out build/winmm
 ```
 
-The script checks the SHA-256 and refuses any other file. A `winmm.dll` rebuilt from `winmm/` has different
-offsets, so the patches do not fit it. Read and port from `winmm/`; put new features in `tools/ext/`.
-See `winmm/README.md` for how to build the client source on its own.
+`build_winmm.py` needs no game files. Its docstring lists the toolchain: LLVM 19.1.7 (`clang-cl`, `lld-link`, ...)
+and an xwin Windows sysroot under `T2R_TOOLS` (or `T2R_LLVM_BIN` / `T2R_WINSYSROOT`), plus `cmake` and `ninja`
+on PATH. The build fetches safetyhook from GitHub. To run the DLL in game you also need a data build of your own
+install (`t2r-data.bin`); `tools/winmm_abi/stamp_pack.py` writes that build's values into the DLL.
+
+Where the multiplayer movement sync lives (on `winmm-source`):
+
+- `winmm/src/net/game/net-replication.cpp`: `CaptureLocalState` builds the per-player State (position, rotation,
+  root motion, health, weapon) that every peer sends each tick; `ApplyRemote` moves a remote player's puppet from
+  the State it received. Damage, death and respawn are here too.
+- `winmm/src/net/match/net-player.cpp`: remote players as puppets (spawn, teleport, reset).
+- `winmm/src/net/protocol/net-protocol.hpp`, `net-state2.hpp`: the wire layout (`net-state2.hpp` = the packed State).
+- `winmm/src/net/anim/`: animation sync. `anim-tx.cpp` captures the local player's animation commands,
+  `anim-codec.cpp` is the bitstream, `anim-rx.cpp` replays them on the remote puppet.
+- `winmm/src/net/online/net-transport.cpp`, `net-session.cpp`: sockets, peers, the relay.
+- `tools/ext/netsmooth.c`: smoothing of remote players' motion in the in-game extension.
+
+`tools/fetch_base_dll.py` and the byte patches in `tools/features/` belong to the old prebuilt-binary build.
 
 ## In-game extension (`tools/ext`)
 

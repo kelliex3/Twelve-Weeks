@@ -2,8 +2,8 @@
 // Twelve Weeks admin: single page, polls the local API every 3 s; a view is only re-rendered when its HTML changed (no flicker).
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const TABS = ["overview", "players", "matches", "teams", "clans", "reports", "chat", "logs", "notes", "wiki", "telemetry"];
-const TITLES = { overview: "OVERVIEW", players: "PLAYERS", matches: "MATCHES", teams: "TEAMS", clans: "CLANS", reports: "REPORTS", chat: "CHAT", logs: "LOGS", notes: "PATCH NOTES", wiki: "WIKI", telemetry: "TELEMETRY" };
+const TABS = ["overview", "players", "matches", "teams", "clans", "reports", "chat", "logs", "notes", "wiki", "servers", "telemetry"];
+const TITLES = { overview: "OVERVIEW", players: "PLAYERS", matches: "MATCHES", teams: "TEAMS", clans: "CLANS", reports: "REPORTS", chat: "CHAT", logs: "LOGS", notes: "PATCH NOTES", wiki: "WIKI", servers: "SERVERS", telemetry: "TELEMETRY" };
 const POLL_MS = 3000;
 const S = { route: { tab: "overview", arg: "" }, paused: false, q: "", logQ: "", logLevel: "all", logFile: "0", logQuiet: true, logFollow: true, chatQ: "", chatKind: "", telRange: "6h", tel: null, telAt: 0, telDo: null, telDoRange: "", tipPlot: null, last: {}, ov: null, timer: null, busy: 0, ovp: null, gen: 0, fileView: {} };
 
@@ -158,6 +158,110 @@ function viewOverview(ov, on, nt) {
   h += ov.errors.length ? ov.errors.map(e => `<div class="ll err logbox">${esc(when(e.ts))}  ${esc(e.line)}</div>`).join("") : '<div class="empty">NO ERRORS IN THE LOG</div>';
   return h + "</div>";
 }
+
+// SERVERS tab: health of the host's services, one-click FIX, restarts. The work is done by t2r_svc.py on the server; an action runs as
+// a background job and this page follows its steps (the job id survives a reload, e.g. after the admin site itself restarted).
+const SVC_POLL_MS = 10000;
+const SVC_TXT = {
+  fix: ["FIX SERVERS", "Checks everything and repairs only what is broken. It saves a diagnostic snapshot first, then: restarts the game server if it is jammed (players turned away, thousands of threads, long database waits, silent log), folds the database log back and restarts the update server if that one keeps it pinned, restarts any service that stopped, and restarts the relay if its log went silent. Then it checks again and shows the result. Press it when players report NO ANSWER FROM THE SERVER, cannot queue, parties will not ready up, or the launcher hangs. When everything is healthy it changes nothing."],
+  snapshot: ["SAVE DIAGNOSTICS", "Writes what every thread waits on, the log tails, connections and the process list to diag/ on the server, so we can work out later why it broke. Changes nothing. Press it before restarting by hand."],
+  checkpoint: ["FLUSH DATABASE LOG", "Folds the database's write log (WAL) back into the database file. Helps when DATABASE LOG below is large and saving is slow. Safe while people play: database writes pause for at most about a second."],
+  "restart-all": ["RESTART EVERYTHING", "Last resort: restarts every service one after another (game server, update server, relay, dedicated server, links, HTTPS front, website, then the tunnel and this page). Everyone online drops for about a minute, relay and EU dedicated matches end, downloads are cut. Use it when several things are broken at once and FIX SERVERS did not help."],
+};
+function svcDot(lvl) { return `<i class="vdot ${esc(lvl)}"></i>`; }
+function svcUnitLabel(d, name) { const u = d && d.units && d.units.find(x => x.name === name); return u ? u.label : name.toUpperCase(); }
+function svcJobBox() {
+  const j = S.svcJob;
+  if (!j) return "";
+  const head = j.done ? (j.ok ? '<span class="ok">FINISHED</span>' : '<span class="bad">FINISHED WITH PROBLEMS</span>') : '<span class="warn">RUNNING ...</span>';
+  const title = j.action === "restart" ? "RESTART " + svcUnitLabel(S.svc, j.svc) : (SVC_TXT[j.action] || [j.action || "ACTION"])[0];
+  const steps = (j.steps || []).map(s => `<div class="jl ${esc(s.level)}"><span class="faint">${esc(new Date(s.t * 1000).toLocaleTimeString())}</span> ${esc(s.text)}</div>`).join("");
+  return `<div class="sec jobbox"><h3>${esc(title)} ${head} <span class="faint">${j.who ? "by " + esc(j.who) : ""}${j.env === "test" ? " · TEST server" : ""}</span>${j.done ? ' <button class="btn sm" data-svcjobclose="1">CLOSE</button>' : ""}</h3>${steps || '<div class="faint">starting ...</div>'}${j.lost ? '<div class="jl warn">Lost contact with the server (it may be restarting this page). Still trying ...</div>' : ""}</div>`;
+}
+function viewServers(d) {
+  if (!d) return '<div class="empty">LOADING ...</div>';
+  if (d.ok === false) return note("Server tool not reachable: " + (d.error || "unknown"), true) + svcJobBox();
+  const h0 = d.host, db = d.db, dm = d.daemon, u = {};
+  for (const x of d.units) u[x.name] = x;
+  let h = d.env === "test" ? note("TEST server: the buttons act on the test server's services only. Switch to LIVE at the top for the real servers.") : "";
+  const worst = d.verdicts.some(v => v.level === "bad") ? "bad" : d.verdicts.some(v => v.level === "warn") ? "warn" : "ok";
+  h += `<div class="svc-top"><div class="sec svc-fix"><button class="btn main big" data-svc="fix" ${S.svcJob && !S.svcJob.done ? "disabled" : ""}>FIX SERVERS</button><p>${esc(SVC_TXT.fix[1])}</p></div>`;
+  h += `<div class="sec svc-health ${worst}"><h3>HEALTH <span class="faint">checked ${esc(new Date(d.time * 1000).toLocaleTimeString())}, every ${SVC_POLL_MS / 1000} s while this tab is open</span></h3>` +
+    d.verdicts.map((v, i) => {
+      let btn = "";
+      if (v.fix && v.fix.startsWith("restart:") && !d.verdicts.slice(0, i).some(w => w.fix === v.fix)) { const n = v.fix.slice(8); btn = ` <button class="btn sm ${v.level === "bad" ? "danger" : ""}" data-svc="restart" data-unit="${esc(n)}">RESTART ${esc(svcUnitLabel(d, n))}</button>`; }
+      return `<div class="vd ${esc(v.level)}">${svcDot(v.level)}<span>${esc(v.text)}</span>${btn}</div>`;
+    }).join("") + "</div></div>";
+  h += svcJobBox();
+  const g = u.daemon;
+  const wal = db.used_mb;
+  h += '<div class="facts">' +
+    fact("GAME SERVER", g ? (g.active === "active" ? (g.threads > 1500 ? "JAMMED" : "UP") : g.active.toUpperCase()) : "-", g ? `${g.threads} threads · up ${dur(g.uptime_s)}` : "", g && g.active === "active" && g.threads <= 1500 ? "ok" : "bad") +
+    fact("CONNECTIONS", dm.conns == null ? "?" : dm.conns, (dm.close_wait ? dm.close_wait + " half-closed · " : "") + (dm.refused_2m ? dm.refused_2m + " refused in 2 min" : "none refused"), dm.refused_2m ? "bad" : "") +
+    fact("DATABASE BUSY", dm.db_lock ? dm.db_lock.held_pct + "%" : "-", `longest wait ${(dm.db_wait_max_ms / 1000).toFixed(1)} s (2 min)`, dm.db_lock && dm.db_lock.held_pct > 80 ? "warn" : dm.db_wait_max_ms > 60000 ? "bad" : "") +
+    fact("DATABASE LOG", wal == null ? "-" : Math.round(wal) + " MB", `database ${db.size_mb} MB · file ${db.wal_mb} MB`, wal > 256 ? "warn" : "") +
+    fact("CPU", h0.busy_pct + "%", `steal ${h0.steal_pct}% · load ${h0.load[0].toFixed(0)} on ${h0.cpus} · ${Math.round(h0.mem_avail_mb / 1024 * 10) / 10} GB memory free · disk ${h0.disk_free_gb} GB free`, h0.steal_pct > 25 || h0.load[0] > 4 * h0.cpus ? "warn" : "") +
+    "</div>";
+  h += '<div class="sec"><h3>SERVICES <span class="faint">(restart one only when its WHEN fits; each button says what it cuts)</span></h3><div class="svc-grid">';
+  for (const x of d.units) {
+    const lvl = x.active === "active" ? "ok" : "bad";
+    const stats = x.active === "active" ? [`up ${dur(x.uptime_s)}`, x.threads ? x.threads + " threads" : "", x.rss_mb ? x.rss_mb + " MB" : "", x.cpu_pct + "% CPU", x.db_handles ? x.db_handles + " database handles" : "", x.restarts ? `<span class="warn">${x.restarts} crash restarts</span>` : ""].filter(Boolean).join(" · ") : `<span class="bad">${esc(x.active)} (${esc(x.sub)})</span>`;
+    h += `<div class="svc-card ${lvl}"><div class="sc-h">${svcDot(lvl)}<b>${esc(x.label)}</b><span class="faint">${esc(x.unit)}</span></div><div class="sc-s dim">${stats}</div>` +
+      `<p class="sc-w">${esc(x.what)}</p><p><label>WHEN</label>${esc(x.when)}</p><p><label>CUTS</label>${esc(x.cost)}</p>` +
+      `<button class="btn sm ${x.name === "daemon" || x.name === "relay" || x.name === "matchd" || x.name === "files" ? "danger" : ""}" data-svc="restart" data-unit="${esc(x.name)}" ${S.svcJob && !S.svcJob.done ? "disabled" : ""}>RESTART ${esc(x.label)}</button></div>`;
+  }
+  h += "</div></div>";
+  h += '<div class="sec"><h3>TOOLS</h3><div class="svc-tools">' + ["snapshot", "checkpoint", "restart-all"].map(a =>
+    `<div><button class="btn ${a === "restart-all" ? "danger" : ""}" data-svc="${a}" ${S.svcJob && !S.svcJob.done ? "disabled" : ""}>${esc(SVC_TXT[a][0])}</button><p class="dim">${esc(SVC_TXT[a][1])}</p></div>`).join("") + "</div></div>";
+  const acts = (S.svcActs && S.svcActs.actions) || [];
+  h += '<div class="sec"><h3>RECENT ACTIONS</h3>' + (acts.length ? '<div class="tbl" style="--cols:170px 160px 70px 1fr">' + acts.slice(0, 20).map(a =>
+    `<div class="tr"><span class="dim">${esc(a.time)}</span><span>${esc(a.who)}</span><span class="faint">${esc(a.env.toUpperCase())}</span><span class="${/FAILED/.test(a.text) ? "bad" : ""}">${esc(a.text)}</span></div>`).join("") + "</div>" : '<div class="empty">NO ACTIONS YET</div>') + "</div>";
+  return h;
+}
+async function svcLoad(force) {
+  if (!force && S.svc && Date.now() - S.svcAt < SVC_POLL_MS) return S.svc;
+  S.svcAt = Date.now();
+  const [st, ac] = await Promise.all([api("/api/svc"), api("/api/svc-actions").catch(() => null)]);
+  S.svc = st; if (ac) S.svcActs = ac;
+  if (st && st.job && (!S.svcJob || S.svcJob.done) && st.job !== (S.svcJob && S.svcJob.id)) svcFollow(st.job);
+  return st;
+}
+function svcPaintJob() {
+  const box = $(".jobbox");
+  if (S.route.tab !== "servers") return;
+  if (box) { const tmp = document.createElement("div"); tmp.innerHTML = svcJobBox(); box.replaceWith(tmp.firstChild || document.createTextNode("")); }
+  else { S.last.body = null; refresh(true); }
+}
+function svcFollow(id) {
+  S.svcJob = S.svcJob && S.svcJob.id === id ? S.svcJob : { id, steps: [] };
+  try { localStorage.setItem("t2r-svc-job", id); } catch (e) { /* private mode */ }
+  clearTimeout(S.svcJobT);
+  const tick = async () => {
+    try {
+      const j = await api("/api/svc-job?id=" + encodeURIComponent(id));
+      if (j && j.id === id) S.svcJob = j; else S.svcJob.lost = true;
+    } catch (e) { S.svcJob.lost = true; }
+    svcPaintJob();
+    if (S.svcJob.done) { S.svcAt = 0; S.last.body = null; refresh(true); return; }
+    S.svcJobT = setTimeout(tick, 1500);
+  };
+  tick();
+}
+async function svcAct(action, unit) {
+  const d = S.svc, x = d && d.units && d.units.find(u => u.name === unit);
+  const test = d && d.env === "test" ? "<br><br><b>TEST server.</b>" : "";
+  let ok;
+  if (action === "restart") ok = await confirmBox("RESTART " + (x ? x.label : unit), `<b>Cuts:</b> ${esc(x ? x.cost : "")}<br><br><b>When it helps:</b> ${esc(x ? x.when : "")}${test}`, "RESTART", true);
+  else if (action === "fix") ok = await confirmBox("FIX SERVERS", `${esc(SVC_TXT.fix[1])}<br><br>It may restart the game server (about 40 s of title loop for everyone) or the update server (cuts downloads in progress), but only when they are broken.${test}`, "FIX NOW", false);
+  else ok = await confirmBox(SVC_TXT[action][0], esc(SVC_TXT[action][1]) + test, SVC_TXT[action][0], action === "restart-all");
+  if (!ok) return;
+  let r;
+  try { r = await post("/api/svc", { action, svc: unit || "" }); } catch (e) { flash("Not started: the admin site did not answer (" + e.message + ")", true); return; }
+  if (!r.ok) { flash("Not started: " + (r.error || "unknown") + (r.job ? " (" + r.job + ")" : ""), true); if (r.job) svcFollow(r.job); return; }
+  flash("Started - the steps show below.");
+  svcFollow(r.job);
+}
+(function () { let id = null; try { id = localStorage.getItem("t2r-svc-job"); } catch (e) { /* private mode */ } if (id) api("/api/svc-job?id=" + encodeURIComponent(id)).then(j => { if (j && j.id === id && (!j.done || Date.now() / 1000 - (j.ended || 0) < 600)) { S.svcJob = j; if (!j.done) svcFollow(id); } }).catch(() => {}); })();
 
 // ban / unban (a ban button on every player for the mods; the server writes bans.txt, the daemon refuses the player from then on)
 function banBtn(id, name, banned) { return `<button class="btn sm ${banned ? "" : "danger"}" data-${banned ? "unban" : "ban"}="${esc(id)}" data-name="${esc(name)}">${banned ? "UNBAN" : "BAN"}</button>`; }
@@ -492,12 +596,20 @@ const PREP_STATE = { new: ["NEW", "warn"], investigating: ["INVESTIGATING", "rs-
 function prepLabel(r) { const [t, c] = PREP_STATE[r.state || "new"]; return `<span class="${c}">${t}</span>`; }
 function prepReasons(r) { return (r.reasons || []).map(x => `<span class="pill ${x === "abuse" ? "warn" : "bad"}">${esc(x)}</span>`).join(" "); }
 function plink(id, name) { return id ? `<a href="#player/${esc(id)}">${esc(name || "?")}</a>` : esc(name || "?"); }
+// the reported player's name as it was when the report came in, then the name the same Steam account has now
+function prepName(r) { return r.targetName || r.targetDisplay || "?"; }
+function prepNow(r) {
+  const bare = s => String(s || "").replace(/^\[[^\]]*\] /, "").trim().toLowerCase();
+  let h = r.targetName && r.targetDisplay && bare(r.targetName) !== bare(r.targetDisplay) ? ` <span class="faint">now ${esc(r.targetDisplay)}</span>` : "";
+  if (r.installNowId) h += ` <span class="warn" title="The same install plays on another Steam account now">same install now plays as ${plink(r.installNowId, r.installNowName)}</span>`;
+  return h;
+}
 function prepTable(list, short) {
   let h = `<div class="tbl" style="--cols:64px 130px ${short ? "" : "150px "}150px 170px 1fr ${short ? "120px" : "210px"}"><div class="tr th"><span>CODE</span><span>RECEIVED</span>${short ? "" : "<span>REPORTED</span>"}<span>BY</span><span>REASON</span><span>TEXT</span><span>STATE</span></div>`;
   for (const r of list) {
     h += `<div class="tr click" data-go="preport/${esc(r.id)}"><span>${esc(r.code)}</span><span class="dim">${esc(when(r.ts))}</span>` +
-      (short ? "" : `<span>${plink(r.targetId, r.targetDisplay || r.targetName)}</span>`) + `<span class="dim">${plink(r.reporterId, r.reporterName)}</span>` +
-      `<span>${prepReasons(r)}</span><span class="dim">${esc(r.text || "")}</span><span class="rstate">${short ? "" : prepChecks(r) + " "}${prepLabel(r)}</span></div>`;
+      (short ? "" : `<span>${plink(r.targetId, prepName(r))}${prepNow(r)}</span>`) + `<span class="dim">${plink(r.reporterId, r.reporterName)}</span>` +
+      `<span>${prepReasons(r)}</span><span class="dim">${r.sameInstall ? `<span class="warn" title="Another Steam account of the same install was reported">reported as ${plink(r.targetId, prepName(r))}, same install</span> ` : ""}${esc(r.text || "")}</span><span class="rstate">${short ? "" : prepChecks(r) + " "}${prepLabel(r)}</span></div>`;
   }
   return h + "</div>";
 }
@@ -526,9 +638,9 @@ function noticeBtn(id, name) { return id ? `<button class="btn sm" data-pnotice=
 function viewPreport(r) {
   const back = '<button class="back" data-go="reports/players">&lt; PLAYER REPORTS</button>';
   if (!r.ok) return back + `<div class="empty">${esc(r.error || "no such report")}</div>`;
-  const tname = r.targetDisplay || r.targetName;
+  const tname = prepName(r);
   let h = back + `<div class="match" style="margin-top:10px"><div class="mh"><b>${esc(r.code)} · ${esc(tname)}</b><span class="rstate">${prepLabel(r)} ${prepChecks(r)}</span></div>`;
-  h += '<div class="kvs" style="margin:0">' + kv("RECEIVED", esc(when(r.ts)) + ` <span class="faint">${esc(ago(r.ts))}</span>`) + kv("REPORTED PLAYER", plink(r.targetId, tname) + (r.targetSid ? ` <span class="faint">${esc(r.targetSid)}</span>` : "")) +
+  h += '<div class="kvs" style="margin:0">' + kv("RECEIVED", esc(when(r.ts)) + ` <span class="faint">${esc(ago(r.ts))}</span>`) + kv("REPORTED PLAYER", plink(r.targetId, tname) + (r.targetSid ? ` <span class="faint">${esc(r.targetSid)}</span>` : "") + prepNow(r)) +
     kv("REPORTED BY", plink(r.reporterId, r.reporterName)) + kv("REASON", prepReasons(r)) + kv("MATCH", r.mid ? `<a href="#match/${esc(r.mid)}">${esc(r.mid)}</a>` : "-") +
     kv("ANTI-CHEAT CASE", r.case ? `#${esc(r.case.id)} ${esc(r.case.status || "")}${r.case.decision ? " · " + esc(r.case.decision) : ""} <span class="faint">score ${r.targetScore != null ? Math.round(r.targetScore * 10) / 10 : "-"}</span>` : "-") + "</div>";
   h += `<div class="row-in" style="margin-top:10px;gap:8px;display:flex;flex-wrap:wrap">${r.targetId ? muteBtn(r.targetId, tname, !!r.mute) + " " + banBtn(r.targetId, tname, !!r.ban) + " " + noticeBtn(r.targetId, tname) + ` <button class="btn sm" data-go="chat/${esc(r.targetId)}">THEIR CHAT</button>` : ""}` +
@@ -553,7 +665,7 @@ function viewPreport(r) {
   } else if (r.mid) h += `<div class="sec"><h3>THE MATCH</h3><div class="empty">MATCH ${esc(r.mid)} IS NOT IN THE RETAINED SERVER LOGS OR THE CHAT LOG ANY MORE</div></div>`;
   const ro = r.roster || [];
   if (ro.length && !(m && m.players && m.players.length)) h += `<div class="sec"><h3>PLAYERS IN THAT MATCH (${ro.length}) <span class="faint">(the server's roster)</span></h3>` +
-    ro.map(p => `<span class="pill">${esc(p.slot)}</span> ${plink(p.playerId, p.display || p.name)}${p.name === r.targetName ? ' <span class="bad">REPORTED</span>' : ""}`).join(" &nbsp; ") + "</div>";
+    ro.map(p => `<span class="pill">${esc(p.slot)}</span> ${plink(p.playerId, p.display || p.name)}${p.reported ? ' <span class="bad">REPORTED</span>' : ""}`).join(" &nbsp; ") + "</div>";
   const tc = r.targetChat || [];
   h += `<div class="sec"><h3>RECENT CHAT OF THE REPORTED PLAYER (${tc.length}) <span class="faint">(all channels, newest first)</span></h3>` +
     (tc.length ? '<div class="mchat">' + tc.map(l => `<div class="ml"><span class="dim">${esc(when(l.ts))}</span> <span class="pill ch-${esc(l.kind)}">${esc(CHAT_KIND[l.kind] || l.kind)}</span> <span class="chatline">${esc(l.text)}</span></div>`).join("") + "</div>" : '<div class="empty">NO CHAT LINES</div>') + "</div>";
@@ -1018,6 +1130,7 @@ async function refresh(force) {
         });
       }
     }
+    else if (r.tab === "servers") { const d = await svcLoad(force); if (!live()) return; html = viewServers(d); }
     else if (r.tab === "logs") {
       const d = await tp;
       if (!live()) return;
@@ -1221,6 +1334,9 @@ document.addEventListener("click", async e => {
     flash(r.ok ? "Restart scheduled." : "Failed: " + (r.error || "unknown"), !r.ok);
     S.last.body = null; return refresh(true);
   }
+  const svb = t.closest("[data-svc]");
+  if (svb) return svcAct(svb.dataset.svc, svb.dataset.unit || "");
+  if (t.closest("[data-svcjobclose]")) { S.svcJob = null; try { localStorage.removeItem("t2r-svc-job"); } catch (e) { /* private mode */ } S.last.body = null; return refresh(true); }
   const ncan = t.closest("[data-ncancel]");
   if (ncan) { const r = await post("/api/shutdown-cancel", {}); flash(r.ok ? "Restart cancelled." : "Nothing scheduled.", !r.ok); S.last.body = null; return refresh(true); }
   const go_ = t.closest("[data-go]");

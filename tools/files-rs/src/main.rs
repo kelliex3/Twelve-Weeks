@@ -15,7 +15,7 @@ use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
@@ -60,6 +60,9 @@ pub struct Shared {
     clip_lock: Mutex<()>,
     mirror: mirror::Mirror,
     cache: Mutex<std::collections::HashMap<String, (Instant, Arc<Encoded>)>>,
+    /// keys being rebuilt right now (one builder per key; the others take the old reply or wait for the new one)
+    building: Mutex<std::collections::HashSet<String>>,
+    built: Condvar,
 }
 
 fn client_ip(req: &Request, peer: &SocketAddr) -> (String, bool) {
@@ -115,21 +118,52 @@ fn send_encoded(s: &mut TcpStream, req: &Request, e: &Encoded, head: bool) -> io
 /// (11-25 live server.py reply cache) the polled replies every open launcher asks for again and again, encoded once per TTL. Key = the
 /// request target (path + query) plus the base URL the manifest embeds.
 fn cached(sh: &Shared, key: String, ttl: f64, build: impl FnOnce() -> Reply) -> Arc<Encoded> {
-    let now = Instant::now();
-    if let Some((t, e)) = sh.cache.lock().unwrap().get(&key) {
-        if now.duration_since(*t).as_secs_f64() < ttl {
-            return e.clone();
+    let look = || -> (Option<Arc<Encoded>>, Option<Arc<Encoded>>) {
+        match sh.cache.lock().unwrap().get(&key) {
+            Some((t, e)) if t.elapsed().as_secs_f64() < ttl => (Some(e.clone()), None),
+            Some((_, e)) => (None, Some(e.clone())),
+            None => (None, None),
         }
+    };
+    let (fresh, stale) = look();
+    if let Some(e) = fresh {
+        return e;
+    }
+    // single flight: when the entry runs out, ONE request rebuilds it; the others answer with the old reply, or wait for the new one
+    {
+        let mut b = sh.building.lock().unwrap();
+        if b.contains(&key) {
+            if let Some(e) = stale {
+                return e;
+            }
+            let end = Instant::now() + Duration::from_secs(5);
+            while b.contains(&key) {
+                let Some(left) = end.checked_duration_since(Instant::now()) else { break };
+                b = sh.built.wait_timeout(b, left).unwrap().0;
+            }
+            drop(b);
+            if let (Some(e), _) = look() {
+                return e;
+            }
+            b = sh.building.lock().unwrap();
+        }
+        b.insert(key.clone());
     }
     let e = Arc::new(encode(guarded(sh, build)));
+    let now = Instant::now();
     if e.code < 500 {
         let mut c = sh.cache.lock().unwrap();
         if c.len() > 4000 {
             c.retain(|_, (t, _)| now.duration_since(*t).as_secs_f64() < 30.0);
         }
-        c.insert(key, (now, e.clone()));
+        c.insert(key.clone(), (now, e.clone()));
     }
-    e
+    sh.building.lock().unwrap().remove(&key);
+    sh.built.notify_all();
+    match (e.code >= 500, stale) {
+        (true, Some(old)) => old, // (busy: the last good reply beats an error)
+        _ => e,
+    }
 }
 
 fn guarded(sh: &Shared, f: impl FnOnce() -> Reply) -> Reply {
@@ -330,8 +364,9 @@ fn get(sh: &Shared, s: &mut TcpStream, req: &Request, peer: &SocketAddr) -> io::
             Arc::new(encode(guarded(sh, || sh.api.status(if real { Some(&ip) } else { None }))))
         }
         "/versions.json" => Arc::new(encode(guarded(sh, || sh.api.versions(&q)))),
-        "/clan.json" => Arc::new(encode(guarded(sh, || sh.api.clan(&q)))),
-        "/ban-check" => Arc::new(encode(guarded(sh, || sh.api.ban_check(&q, &req.target)))),
+        // (polled by every launcher: a few seconds old is fine, and one build per player and window instead of one per poll)
+        "/clan.json" => cached(sh, req.target.clone(), 8.0, || sh.api.clan(&q)),
+        "/ban-check" => cached(sh, req.target.clone(), 15.0, || sh.api.ban_check(&q, &req.target)),
         _ => Arc::new(encode(api::reply(404, &json!({"error": "not found"})))),
     };
     send_encoded(s, req, &e, head)
@@ -519,6 +554,8 @@ fn main() {
         clip_lock: Mutex::new(()),
         mirror: mirror::Mirror::from_env(),
         cache: Mutex::new(std::collections::HashMap::new()),
+        building: Mutex::new(std::collections::HashSet::new()),
+        built: Condvar::new(),
     });
     log!("{}", sh.mirror.describe());
     if let Some(sf) = sh.cfg.status_file.clone() {

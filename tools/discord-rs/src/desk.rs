@@ -51,12 +51,22 @@ If the report could not be uploaded, use `R-EMPTY` in place of the code.
 Reports made anywhere else, or without a code, cannot be followed up.";
 pub const GENERAL_RULE: &str = "TW bug talk in #general";
 pub const GENERAL_BLOCK_MSG: &str = "In order to receive help, send a report from the launcher (REPORT A BUG) first, then post its code in #bug-reports.";
-pub const GENERAL_WORDS: [&str; 27] = [
-    "bug", "bugs", "bugged", "buggy", "glitch*", "crash*", "freez*", "froze", "softlock*", "broken", "not working", "doesnt work", "doesn't work",
+pub const GENERAL_WORDS: [&str; 26] = [
+    "bug", "bugs", "bugged", "buggy", "glitch*", "freez*", "froze", "softlock*", "broken", "not working", "doesnt work", "doesn't work",
     "dont work", "don't work", "won't launch", "wont launch", "won't load", "wont load", "can't connect", "cant connect", "kicked me", "keeps kicking",
     "im stuck", "i'm stuck", "i\u{2019}m stuck", "i am stuck",
 ];
 pub const GENERAL_ALLOW: [&str; 2] = ["debug*", "bugatti"];
+/// "crash" in every form unless "out" follows ("crash out" is slang). One simple pattern per case: Discord rejects deeply
+/// bracketed regexes.
+pub const GENERAL_REGEX: [&str; 6] = [
+    r"(?i)\bcrash(?:es|ed|ing)?(?:$|[^a-z \-])",
+    r"(?i)\bcrash(?:es|ed|ing)?[ \-]+[^o \-]",
+    r"(?i)\bcrash(?:es|ed|ing)?[ \-]+o[^u]",
+    r"(?i)\bcrash(?:es|ed|ing)?[ \-]+ou[^t]",
+    r"(?i)\bcrash(?:es|ed|ing)?[ \-]+(?:o|ou)?$",
+    r"(?i)\bcrash(?:y\b|log|dump)",
+];
 
 fn word(c: char) -> bool {
     c.is_ascii_alphanumeric()
@@ -442,7 +452,7 @@ pub async fn automod(bot: &Arc<Bot>) -> Result<(), String> {
         None => {
             let body = json!({
                 "name": GENERAL_RULE, "event_type": 1, "trigger_type": 1,
-                "trigger_metadata": {"keyword_filter": GENERAL_WORDS, "allow_list": GENERAL_ALLOW},
+                "trigger_metadata": {"keyword_filter": GENERAL_WORDS, "regex_patterns": GENERAL_REGEX, "allow_list": GENERAL_ALLOW},
                 "actions": [{"type": 1, "metadata": {"custom_message": GENERAL_BLOCK_MSG}}],
                 "enabled": true, "exempt_roles": ids(&roles), "exempt_channels": ids(&exempt),
             });
@@ -467,9 +477,11 @@ pub async fn automod(bot: &Arc<Bot>) -> Result<(), String> {
             };
             let have_words = lower(r.get("trigger_metadata").and_then(|m| m.get("keyword_filter")));
             let want_words: HashSet<String> = GENERAL_WORDS.iter().map(|w| w.to_lowercase()).collect();
-            if have_words != want_words || msg != Some(GENERAL_BLOCK_MSG) {
+            let have_regex = lower(r.get("trigger_metadata").and_then(|m| m.get("regex_patterns")));
+            let want_regex: HashSet<String> = GENERAL_REGEX.iter().map(|w| w.to_lowercase()).collect();
+            if have_words != want_words || have_regex != want_regex || msg != Some(GENERAL_BLOCK_MSG) {
                 let body = json!({
-                    "trigger_metadata": {"keyword_filter": GENERAL_WORDS, "allow_list": GENERAL_ALLOW},
+                    "trigger_metadata": {"keyword_filter": GENERAL_WORDS, "regex_patterns": GENERAL_REGEX, "allow_list": GENERAL_ALLOW},
                     "actions": [{"type": 1, "metadata": {"custom_message": GENERAL_BLOCK_MSG}}],
                 });
                 bot.rest.patch(&path, &body, Some("bug talk words / notice updated")).await.map_err(|e| format!("automod: {e}"))?;

@@ -322,3 +322,21 @@ body.srv-test .bar { border-bottom-color: #d9822b; box-shadow: inset 0 -2px 0 #d
 .tch-tip .tt { color: var(--faint); margin-bottom: 2px; }
 .tch-tip .tt-sum { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 3px; }
 @media (max-width: 700px) { .tch-x.odd { display: none; } .tch-plot { margin-left: 38px; } .tch-y { left: -38px; width: 33px; } }
+/* SERVERS tab */
+.svc-top { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 18px; margin-bottom: 18px; } .svc-top > .sec { margin: 0; }
+.svc-fix p { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--dim); }
+.btn.big { min-height: 64px; width: 100%; font-size: 18px; letter-spacing: .2em; }
+.svc-health.bad { border-left: 3px solid var(--bad); } .svc-health.warn { border-left: 3px solid var(--warn); } .svc-health.ok { border-left: 3px solid var(--ok); }
+.vd { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.45; } .vd:first-of-type { border-top: 0; }
+.vd span { flex: 1; } .vd.bad span { color: #f0a699; } .vd.warn span { color: var(--warn); }
+.vdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); } .vdot.ok { background: var(--ok); } .vdot.warn { background: var(--warn); } .vdot.bad { background: var(--bad); box-shadow: 0 0 8px rgba(212, 84, 74, .7); }
+.jobbox .jl { font-family: ui-monospace, Consolas, monospace; font-size: 13px; padding: 3px 0; color: var(--dim); } .jobbox .jl.ok { color: var(--ok); } .jobbox .jl.warn { color: var(--warn); } .jobbox .jl.bad { color: #f0a699; }
+.jobbox h3 .btn { margin-left: 10px; }
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.svc-card { border: 1px solid var(--line); background: var(--bg); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; } .svc-card.bad { border-color: rgba(212, 84, 74, .55); }
+.svc-card .sc-h { display: flex; align-items: center; gap: 9px; } .svc-card .sc-h b { font-family: var(--ui); font-weight: 700; letter-spacing: .12em; font-size: 14px; color: #fff; } .svc-card .sc-h .faint { margin-left: auto; font-size: 12px; }
+.svc-card .sc-s { font-size: 13px; } .svc-card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+.svc-card p label { display: inline-block; min-width: 48px; font-family: var(--ui); font-weight: 600; font-size: 11px; letter-spacing: .16em; color: var(--faint); }
+.svc-card .sc-w { color: var(--text); } .svc-card .btn { align-self: flex-start; margin-top: 6px; }
+.svc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; } .svc-tools p { margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+@media (max-width: 900px) { .svc-top, .svc-tools { grid-template-columns: 1fr; } .svc-grid { grid-template-columns: 1fr; } }

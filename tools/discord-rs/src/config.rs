@@ -11,6 +11,8 @@ pub const DEFAULT_DOWNLOADS: [(&str, &str); 2] = [
 #[derive(Deserialize, Default)]
 struct RawConfig {
     #[serde(default)]
+    message_log: Option<RawMsgLog>,
+    #[serde(default)]
     token: Option<String>,
     #[serde(default)]
     guild_id: Option<Value>,
@@ -67,7 +69,30 @@ pub struct DeskCfg {
     pub general_automod: bool,
 }
 
+#[derive(Deserialize, Default)]
+struct RawMsgLog {
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default)]
+    channel: Option<String>,
+    #[serde(default)]
+    days: Option<i64>,
+    #[serde(default)]
+    edits: Option<bool>,
+    #[serde(default)]
+    skip: Option<Vec<String>>,
+}
+
+/// the deleted-message log for moderators (msglog.rs)
+pub struct MsgLogCfg {
+    pub channel: String,
+    pub days: i64,
+    pub edits: bool,
+    pub skip: Vec<String>,
+}
+
 pub struct Config {
+    pub msg_log: Option<MsgLogCfg>,
     pub token: String,
     pub guild_id: u64,
     pub downloads: Vec<(String, String)>,
@@ -126,7 +151,13 @@ impl Config {
             reports_dir: expand_user(&nonempty(d.reports_dir).unwrap_or_else(|| "~/t2r-live/update-data/reports".into())),
             general_automod: d.general_automod.unwrap_or(true),
         });
-        Ok(Config { token, guild_id, downloads, live, desk })
+        let msg_log = raw.message_log.filter(|m| m.enabled == Some(true)).map(|m| MsgLogCfg {
+            channel: nonempty(m.channel).unwrap_or_else(|| "message-log".into()),
+            days: m.days.filter(|d| (1..=30).contains(d)).unwrap_or(7),
+            edits: m.edits.unwrap_or(false),
+            skip: m.skip.unwrap_or_else(|| vec!["admin-chat".into()]),
+        });
+        Ok(Config { msg_log, token, guild_id, downloads, live, desk })
     }
 }
 

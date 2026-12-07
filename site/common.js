@@ -4,10 +4,10 @@
 // script: a blocked or failed script left href="#" and the button only reloaded the page). download = the home page's download panel.
 const LINKS = {
   download: '/#download',
-  win: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.54.exe',
-  linux: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.54.AppImage',
+  win: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.60.exe',
+  linux: 'https://dl.twelve-weeks.com/download/TwelveWeeks-Launcher-0.1.60.AppImage',
   source: 'https://github.com/kelliex3/Twelve-Weeks',
-  mirror: 'https://github.com/kelliex3/twelve-weeks-releases/releases/tag/launcher-0.1.54',
+  mirror: 'https://github.com/kelliex3/twelve-weeks-releases/releases/tag/launcher-0.1.60',
   discord: 'https://discord.gg/wmVgW2wxge',
 };
 
@@ -90,7 +90,9 @@ const api = async (path) => {
     if (!me.loggedIn) return;
     const l = document.getElementById('login');
     const name = (me.player && me.player.name) || 'My profile';
-    l.outerHTML = `<a href="/player.html?id=${esc(me.id)}" class="login me${page === 'me' ? ' on' : ''}">${esc(name)}</a><a href="/auth/logout" class="logout">Log out</a>`;
+    // the social media team (and admins) get a SOCIAL tab for the video editor
+    const social = me.social ? `<a href="/social.html"${page === 'social' ? ' class="on"' : ''}>Social</a>` : '';
+    l.outerHTML = social + `<a href="/player.html?id=${esc(me.id)}" class="login me${page === 'me' ? ' on' : ''}">${esc(name)}</a><a href="/auth/logout" class="logout">Log out</a>`;
   }).catch(() => {});
 
   // a section shows once its top is 12% into the screen: a ratio threshold never fired for a section taller than ~8 screens (the news list on a phone)
