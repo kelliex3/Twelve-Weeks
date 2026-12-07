@@ -3528,6 +3528,10 @@ def _vbl_prepare():
     _VBL_ROWS[:] = rows
     _VBL_EXTRA[vb.BODY_PAK] = js["body"]
     _VBL_EXTRA[vb.GUN_PAK] = js["gun"]
+    # the Hunting Rifle's level 1 / 2 bolt copies (vintage_bolt.HUNT_SPEED): body copies on the rope pak (own build below), gun copies on a
+    # Frontier carrier pak (stage_frontier's build)
+    _VBL_EXTRA.setdefault(vb.HUNT_BODY_PAK, []).extend(js["hbody"])
+    _VBL_EXTRA.setdefault(vb.HUNT_GUN_PAK, []).extend(js["hgun"])
 
 
 def stage_vintage_bolt(paths, order, wa, mdata):
@@ -3557,7 +3561,7 @@ def stage_vintage_bolt(paths, order, wa, mdata):
             if gx3 and pak not in _GX_FRONTIER_STAGED:
                 _GX_FRONTIER_STAGED.append(pak)        # (stage_gunexec then checks its clips decode back from this final file)
         else:
-            data, nm = p1_carrier.build(js, print, pak=pak, use_gun=False)
+            data, nm = p1_carrier.build(js, print, pak=pak, use_gun=any(j[2] == "gun" for j in js), gun_sig=vb.GUN_SIG)
         p1_carrier.check(data, {nm[k]: c for k, c, _, _ in js})
         open(os.path.join(STAGE, "actor97", pak + ".pak"), "wb").write(data)
         cp = "actor97/" + pak + ".pak"
@@ -3571,6 +3575,10 @@ def stage_vintage_bolt(paths, order, wa, mdata):
     want_keys = {j for r in _VBL_ROWS for lv in r["levels"] for j in (vb.key("arms", r["v"], lv), vb.key("gun", r["v"], lv))}
     if want_keys - set(_VBL_NAMES):
         raise SystemExit(f"Vintage bolt: no carrier for {sorted(want_keys - set(_VBL_NAMES))}")
+    hunt_keys = {j for r in _VBL_ROWS if r["v"] in vb.FULL for lv in vb.HUNT_LEVELS for j in (vb.hkey("arms", r["v"], lv), vb.hkey("gun", r["v"], lv))}
+    if hunt_keys - set(_VBL_NAMES):
+        raise SystemExit(f"Hunting Rifle bolt: no carrier for {sorted(hunt_keys - set(_VBL_NAMES))}")
+    print(f"hunting bolt: {len(hunt_keys)} level copies on {len(set(_VBL_NAMES[k] for k in hunt_keys))} carriers of {vb.HUNT_BODY_PAK} / {vb.HUNT_GUN_PAK}")
     for pak, sig in ((vb.BODY_PAK, "body"), (vb.GUN_PAK, "gun")):
         ks = [k for k in want_keys if k.split("|")[1] == ("arms" if sig == "body" else "gun")]
         print(f"vintage bolt: {len(ks)} {sig} copies on {len(set(_VBL_NAMES[k] for k in ks))} carriers of {pak}")

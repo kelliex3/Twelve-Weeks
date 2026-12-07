@@ -55,6 +55,7 @@ static const struct { const char *gun; uint8_t pistol, big, small, ideal[3]; con
     {"rifle-frontier",             0, 4, 2, {10, 6, 4}, "rifle-short (Frontier; reserve cap 15; pickup sizes not in the data: between the hunting rifle and the M14)"},
     {"rifle-vintage",              0, 3, 2, {7, 4, 3}, "Vintage Rifle (no 2013 gun: the hunting rifle's row, same ammo)"},
     {VZ58_ID,                      0, 4, 2, {8, 6, 4}, "Combat Rifle (was missing = no kill drops; the Semi-Auto's sizes; no supply box ammo, see the box loop)"},
+    {"pistol-xcaliber",            0, 1, 1, {1, 1, 1}, "Hunting Pistol (one round from a kill; a purchasable: no supply box ammo, see the box loop)"},
     // not assessed in 2013 (power weapons / purchasables): El Diablo, pump + tactical shotgun
 };
 // Recipe gaps: holding none of the crafted item and none of an ingredient -> the box spawns one
