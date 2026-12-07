@@ -1274,7 +1274,7 @@ def _rot_y(deg):
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])      # column convention: x' = x c + z s, z' = -x s + z c
 
 
-def transform_point(P, action, pivot=None, delta=None, angle=0.0):
+def transform_point(P, action, pivot=None, delta=None, angle=0.0, rot=None):
     P = np.asarray(P, float)
     if action == "move":
         return P + np.array(delta, float)
@@ -1282,14 +1282,17 @@ def transform_point(P, action, pivot=None, delta=None, angle=0.0):
         pv = np.array(pivot, float)
         return (P - pv) @ _rot_y(angle).T + pv
     if action == "transform":                          # rotate about the pivot (if an angle is given), then move
-        if angle:
+        if rot is not None:                            # full rotation (row vectors, new = old @ rot): a tilted Scene Editor move (geoedit.transform_parts)
+            pv = np.array(pivot, float)
+            P = (P - pv) @ np.asarray(rot, float) + pv
+        elif angle:
             pv = np.array(pivot, float)
             P = (P - pv) @ _rot_y(angle).T + pv
         return P + np.array(delta if delta is not None else (0.0, 0.0, 0.0), float)
     raise ValueError(action)
 
 
-def edit_matrix(M, action, pivot=None, delta=None, angle=0.0, hide_dy=-1000.0):
+def edit_matrix(M, action, pivot=None, delta=None, angle=0.0, hide_dy=-1000.0, rot=None):
     """new 4x4 (row-vector convention: p_world = p_local @ M) for remove (= hide) / move / rotate"""
     M = M.copy()
     if action == "remove":
@@ -1301,7 +1304,11 @@ def edit_matrix(M, action, pivot=None, delta=None, angle=0.0, hide_dy=-1000.0):
         M[:3, :3] = M[:3, :3] @ R.T
         M[3, :3] = (M[3, :3] - np.array(pivot, float)) @ R.T + np.array(pivot, float)
     elif action == "transform":
-        if angle:
+        if rot is not None:
+            R = np.asarray(rot, float)
+            M[:3, :3] = M[:3, :3] @ R
+            M[3, :3] = (M[3, :3] - np.array(pivot, float)) @ R + np.array(pivot, float)
+        elif angle:
             R = _rot_y(angle)
             M[:3, :3] = M[:3, :3] @ R.T
             M[3, :3] = (M[3, :3] - np.array(pivot, float)) @ R.T + np.array(pivot, float)
@@ -2347,8 +2354,8 @@ def plan_edits(level_edits, src_render, src_phys):
             if offs:                                           # explicit placements (pak offsets of their matrices)
                 want = {int(o, 16) if isinstance(o, str) else int(o) for o in offs}
                 pl["render"] = resolve_records(src_render, insts, want, e.get("name"), union=union if e["action"] == "remove" else None)
-                if e["action"] != "remove" and any(h.loc is not None for h in pl["render"]):
-                    raise SystemExit("edit %r: a draw entry of a placement can only be removed, not %s" % (e.get("name"), e["action"]))
+                if e["action"] not in ("remove", "move", "rotate", "transform") and any(h.loc is not None for h in pl["render"]):
+                    raise SystemExit("edit %r: a draw entry of a placement can only be removed or moved, not %s" % (e.get("name"), e["action"]))
             elif isinstance(rc, dict) and rc.get("instances") is False:
                 pl["render"] = []                              # a sub-mesh cut (Scene Editor geoedits): the placements in the box stay
             else:
@@ -2431,7 +2438,7 @@ def plan_edits(level_edits, src_render, src_phys):
                 if len(keys):
                     pl["collision"][k] = (keys, T)
         piv = e.get("pivot")
-        if e["action"] == "rotate" or (e["action"] == "transform" and e.get("angle")):
+        if e["action"] == "rotate" or (e["action"] == "transform" and (e.get("angle") or e.get("rot") is not None)):
             if piv == "hinge" or piv is None:
                 if len(pl["render"]) != 1:
                     raise SystemExit("edit %r: pivot 'hinge' needs exactly one render instance in the box (found %d)"
@@ -2505,6 +2512,14 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
         for o_, data_ in (pl.get("vis") or {}).get("writes", []):
             rb[o_:o_ + len(data_)] = data_
         for it in pl["render"]:
+            if it.loc is not None and act in ("move", "rotate", "transform"):     # a draw entry moved on its own (Scene Editor move of one ivy clump of a group):
+                W = edit_matrix(it.M, act, pl["pivot"], e.get("delta"), e.get("angle", 0.0), -1000.0, e.get("rot"))   # its new world matrix,
+                M = W @ np.linalg.inv(it.parent.M)                                                                      # stored placement-relative
+                rb[it.pak_off:it.pak_off + 64] = M.astype("<f4").tobytes()
+                log("  render %-34s %s draw entry %d of %d (placement %#x) @%#x  world %s -> %s" % (
+                    ", ".join(n for n, _ in it.names) or "(unnamed)", act, it.idx, it.count, it.parent.pak_off, it.pak_off,
+                    np.round(it.M[3, :3], 3).tolist(), np.round(W[3, :3], 3).tolist()))
+                continue
             if it.loc is not None:        # one draw entry of a placement: its own matrix (placement-relative) hidden like a placement
                 M = edit_matrix(it.loc, "remove", None, None, 0.0, (e.get("render") or {}).get("hide_dy", -1000.0) if isinstance(e.get("render"), dict) else -1000.0)
                 rb[it.pak_off:it.pak_off + 64] = M.astype("<f4").tobytes()
@@ -2519,7 +2534,7 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
                 M[3, 1] = top - float(e["sy"]) * (top - it.M[3, 1])
             else:
                 M = edit_matrix(it.M, act, pl["pivot"], e.get("delta"), e.get("angle", 0.0),
-                                (e.get("render") or {}).get("hide_dy", -1000.0) if isinstance(e.get("render"), dict) else -1000.0)
+                                (e.get("render") or {}).get("hide_dy", -1000.0) if isinstance(e.get("render"), dict) else -1000.0, e.get("rot"))
             rb[it.pak_off:it.pak_off + 64] = M.astype("<f4").tobytes()
             log("  render %-34s %s  instance @%#x  %s -> %s" % (", ".join(n for n, _ in it.names) or "(unnamed)", act, it.pak_off,
                                                               np.round(it.M[3, :3], 3).tolist(), np.round(M[3, :3], 3).tolist()))
@@ -2538,7 +2553,7 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
                 # same triangles, same shape keys: vertices re-quantised in place, trees refitted (no growth); primitives that
                 # share vertices with unselected ones (or use packed vertices) fall back to remove + add in apply below
                 def fnc(P, e=e, pv=pl["pivot"], act=act):
-                    return np.asarray(transform_point(np.asarray(P, float), act, pv, e.get("delta"), e.get("angle", 0.0)), float)
+                    return np.asarray(transform_point(np.asarray(P, float), act, pv, e.get("delta"), e.get("angle", 0.0), e.get("rot")), float)
                 d.setdefault("inplace", []).append((np.asarray(keys, np.int64), np.asarray(T, float), fnc))
                 log("  collision item %d: %s %d triangles (%s), in place" % (k, act, len(keys), "sections " + ",".join(str(s) for s in sorted({int(x) >> 8 for x in keys}))))
                 continue
@@ -2546,7 +2561,7 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
             if act == "remove" and ccfg.get("orphans"):    # Scene Editor removals: their floating remnants go too (orphan_fragments)
                 d.setdefault("removed", []).extend(int(x) for x in keys)
             if act != "remove":
-                new = np.array([transform_point(t, act, pl["pivot"], e.get("delta"), e.get("angle", 0.0)) for t in T])
+                new = np.array([transform_point(t, act, pl["pivot"], e.get("delta"), e.get("angle", 0.0), e.get("rot")) for t in T])
                 d["add"].append((keys, new))
             log("  collision item %d: %s %d triangles (%s)" % (k, act, len(keys), "sections " + ",".join(str(s) for s in sorted({int(x) >> 8 for x in keys}))))
     report = {"items": {}}
@@ -2656,7 +2671,7 @@ def opened_boxes(edits):
     return out
 
 
-def auto_vis_edits(edits, levels, reach=None, near=None, grid=6.0, merge=12.0, grow_rule=None):
+def auto_vis_edits(edits, levels, reach=None, near=None, grid=6.0, merge=12.0, grow_rule=None, skip=None):
     """Removed geometry (the garage door, shelves, walls ...) still occludes: every level pak carries a precomputed visibility set (VIS_INFO_1,
     section 10 of re/maps/level-edit.md) that was baked with the geometry in place, so a viewer behind a removed wall is culled from everything
     the wall used to hide.  One tolerant "vis_open" edit per art level of the map, with one pair per cluster of removals: every kd cell within
@@ -2683,7 +2698,7 @@ def auto_vis_edits(edits, levels, reach=None, near=None, grid=6.0, merge=12.0, g
     allb = np.r_[np.min([c[:3] for c in cl], 0), np.max([c[3:] for c in cl], 0)]
     out = []
     for lv in levels:
-        if any(t in lv for t in VIS_SKIP) or lv.endswith(("-rs", "-audio", "-audio-rgn")):      # (-rs = the Part I render-settings level, -audio* = the Part I ambience levels: no geometry)
+        if any(t in lv for t in (VIS_SKIP if skip is None else skip)) or lv.endswith(("-rs", "-audio", "-audio-rgn")):     # (skip: stock_edits.py passes its own list: every stock map level is t2r-*)      # (-rs = the Part I render-settings level, -audio* = the Part I ambience levels: no geometry)
             continue
         out.append({"name": "auto vis (removed geometry)", "level": lv, "action": "vis_open", "tolerant": True, "grid": grid, "pairs": pairs, "grow": float(os.environ.get("T2R_VIS_GROW", 24.0)), "grow_rule": os.environ.get("T2R_VIS_GROW_RULE") or grow_rule or "default",
                     "box": allb.round(2).tolist(), "outside": allb.round(2).tolist(), "render": False, "collision": False})
@@ -2817,7 +2832,17 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
     need_c = any(e.get("collision", {}) is not False for e in le)
     suf = tuple(s for s, f in (("", need_r), ("-phys", need_c)) if f)
     stamp = os.path.join(out_dir, lv + ".stamp")
-    src = fetch(lv, os.path.join(work_dir, "src"), game, suf)
+    if "-phys" in suf and "" in suf:
+        try:
+            src = fetch(lv, os.path.join(work_dir, "src"), game, suf)
+        except SystemExit as ex:
+            if "-phys" not in str(ex):
+                raise
+            log("level %s: no %s-phys.pak in the game (a render-only level): its edits change only what is drawn" % (lv, lv))
+            le = [dict(e, collision=False) for e in le if e["action"] != "colledit"]
+            src = fetch(lv, os.path.join(work_dir, "src"), game, ("",))
+    else:
+        src = fetch(lv, os.path.join(work_dir, "src"), game, suf)
     sr = ndpak.Pak(src[""]) if "" in src else None
     plans = plan_edits(le, sr, src.get("-phys"))
     for pl in plans:
@@ -3092,7 +3117,7 @@ def verify_phys(src_path, out_path, edits_level, log=print):
                     if e["action"] != "move" and not (isinstance(piv, (list, tuple)) and len(piv) == 3):
                         hit = True                      # pivot resolved at plan time ('hinge'): rigidity is checked above
                         break
-                    w = transform_point(t0, e["action"], np.asarray(piv, float) if piv is not None else None, e.get("delta"), e.get("angle", 0.0))
+                    w = transform_point(t0, e["action"], np.asarray(piv, float) if piv is not None else None, e.get("delta"), e.get("angle", 0.0), e.get("rot"))
                     if np.abs(w - t1).max() < 5e-3:
                         hit = True
                         break
@@ -3123,12 +3148,12 @@ def entry_records(level_edits, src_path):
     out = {}
     for e in level_edits:
         rc = e.get("render", {})
-        if e.get("action") != "remove" or not isinstance(rc, dict) or not rc.get("offsets"):
+        if e.get("action") not in ("remove", "move", "rotate", "transform") or not isinstance(rc, dict) or not rc.get("offsets"):
             continue
         want = {int(o, 16) if isinstance(o, str) else int(o) for o in rc["offsets"]}
-        for h in resolve_records(p, insts, want, e.get("name"), lambda *a: None, union=union):
+        for h in resolve_records(p, insts, want, e.get("name"), lambda *a: None, union=union if e.get("action") == "remove" else None):
             if h.loc is not None:
-                out[h.pak_off] = float(rc.get("hide_dy", -1000.0))
+                out[h.pak_off] = float(rc.get("hide_dy", -1000.0)) if e.get("action") == "remove" else None
     return out
 
 
@@ -3159,7 +3184,10 @@ def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None
             cover[do:do + REC] = True
     for x, y in moved:
         cover[x.pak_off:x.pak_off + 64] = True
-    for eo, dy in sorted((entries or {}).items()):             # hidden draw entries: ONLY the translation y of the entry's own matrix, by hide_dy
+    for eo, dy in sorted((entries or {}).items(), key=lambda kv: kv[0]):   # hidden draw entries: ONLY the translation y of the entry's own matrix, by hide_dy
+        if dy is None:                                         # a draw entry moved on its own: its matrix may change, nothing else
+            cover[eo:eo + 64] = True
+            continue
         fa = np.frombuffer(a, "<f4", 16, eo).copy()
         fb = np.frombuffer(b, "<f4", 16, eo)
         want = fa.copy()

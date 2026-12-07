@@ -62,8 +62,9 @@ def instance_margin(g):
 
 def transform_parts(g):
     """kind "transform" (the editor's Inspector > Enable editing move): its world delta matrix (row vectors, new = old @ M) as level_edit's
-    transform = turn about +Y around a pivot, then move.  The build moves whole placements by yaw + offset only: a tilt or a scale is refused
-    with the entry's name (else the game would show something other than the editor)."""
+    transform = turn about +Y around a pivot, then move.  A tilt (any rigid rotation, e.g. a fence laid flat) comes back as "rot" (3x3, row
+    vectors) and level_edit turns the placement and its collision by it; a scale is refused with the entry's name (else the game would show
+    something other than the editor).  -> (yaw deg, pivot, delta, rot or None)"""
     import math
     m = [float(x) for x in g.get("matrix") or [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]]
     R = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]]
@@ -72,22 +73,33 @@ def transform_parts(g):
     c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     want = [[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]     # row-vector form of level_edit._rot_y(ang): x' = x c + z s, z' = -x s + z c
     err = max(abs(R[i][j] - want[i][j]) for i in range(3) for j in range(3))
+    rot = None
     if err > 2e-3:
-        raise SystemExit("geoedit: %s (%s %s) is tilted or scaled in the editor; the build can only turn objects about the up axis and move them. "
-                         "Reset its rotation X / Z and scale to the original in the Inspector." % (g.get("name") or g.get("asset") or "?", g.get("level"), g.get("record")))
+        ortho = max(abs(sum(R[i][k] * R[j][k] for k in range(3)) - (1.0 if i == j else 0.0)) for i in range(3) for j in range(3))
+        det = (R[0][0] * (R[1][1] * R[2][2] - R[1][2] * R[2][1]) - R[0][1] * (R[1][0] * R[2][2] - R[1][2] * R[2][0])
+               + R[0][2] * (R[1][0] * R[2][1] - R[1][1] * R[2][0]))
+        if ortho > 5e-3 or det < 0:
+            raise SystemExit("geoedit: %s (%s %s) is scaled or mirrored in the editor; the build can turn and move objects, not resize them. "
+                             "Reset its scale to the original in the Inspector." % (g.get("name") or g.get("asset") or "?", g.get("level"), g.get("record")))
+        rot, ang = [[round(x, 6) for x in r] for r in R], 0.0
     b = g["box"]
     pv = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2]
     moved = [sum(pv[i] * R[i][j] for i in range(3)) + t[j] for j in range(3)]
-    return round(ang, 4), [round(x, 4) for x in pv], [round(moved[j] - pv[j], 4) for j in range(3)]
+    return round(ang, 4), [round(x, 4) for x in pv], [round(moved[j] - pv[j], 4) for j in range(3)], rot
 
 
 def to_level_edit(g):
     if g.get("kind") == "transform":                  # the editor's whole-object move (Inspector > Enable editing): placement + its collision, in place
-        ang, pv, d = transform_parts(g)
+        ang, pv, d, rot = transform_parts(g)
         mode = g.get("collision", "inside")
-        return {"name": g.get("name") or "editor move " + str(g.get("record")), "level": g["level"], "box": g["box"], "action": "transform",
-                "angle": ang, "pivot": pv, "delta": d, "render": {"offsets": [g["record"]]},
-                "collision": False if mode == "none" else {"obb_of": [g["record"]], "margin": instance_margin(g)}}
+        if g.get("collision_triangles") == 0:          # the editor moved no collision with it (ivy / grass on a fence: the fence's collision is
+            mode = "none"                              # claimed by the fence's own move): the build's box search would drag the fence's along
+        e = {"name": g.get("name") or "editor move " + str(g.get("record")), "level": g["level"], "box": g["box"], "action": "transform",
+             "angle": ang, "pivot": pv, "delta": d, "render": {"offsets": [g["record"]]},
+             "collision": False if mode == "none" else {"obb_of": [g["record"]], "margin": instance_margin(g)}}
+        if rot is not None:
+            e["rot"] = rot
+        return e
     if g.get("kind") in ("morph", "detach", "restore"):     # level_morph.py: vertex flatten / translate and detach-and-transform (applied after the level's ordinary edits)
         return {"name": g["name"], "level": g["level"], "action": "detach" if g["kind"] == "detach" else "morph", "box": g["box"], "geo": g}
     mode = g.get("collision", "inside")

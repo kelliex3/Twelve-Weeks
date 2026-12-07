@@ -570,6 +570,11 @@ def stage_modfs(salt=0):
     # Level Editor grass painter: spawners with art t2r-lv-<asset> (a mesh of the map's own levels) -> one actor pak per kind and scale step,
     # the spawners' art rewritten to it, `actor` lines in the block that loads the pak (tools/maps/level_props.py). T2R_LEVEL_PROPS=0 = off.
     sys.path.insert(0, os.path.join(TOOLS, "maps"))
+    # Scene Editor edits of the stock Factions II maps (Houses ...): data/<key>-geoedits.json / -colledits.json -> edited level paks, and
+    # `actor` lines for the props / vehicle presets placed in their level paks (tools/maps/stock_edits.py). T2R_STOCK_EDITS=0 = off.
+    import stock_edits
+    stock_edits.stage(STAGE, paths, order)
+    _prof.lap('stock map edits')
     import level_props
     level_props.stage(STAGE, paths, order)
     _prof.lap('level props (painted level meshes)')
