@@ -65618,6 +65618,7 @@ static void *dlg_filter(uint8_t *dst, void *r) {
     buf[k][0] = P[0]; buf[k][1] = P[1]; buf[k][2] = P[2];
     return buf[k];
 }
+#include "speccam.c"         // winmm's spectate / kill camera on the render camera, not the engine's debug camera (Supermarket LOD boxes while spectating)
 __attribute__((used)) void *icam_filter(uint8_t *dst, const float *loc) {
     static float buf[2][32] __attribute__((aligned(16)));
     if (!g_icam_on) {
@@ -65627,8 +65628,8 @@ __attribute__((used)) void *icam_filter(uint8_t *dst, const float *loc) {
         //  move instead of out to the raw game camera, then a second blend back to the pair)
         int mo_vw = -1; { uint8_t *mo_m = icam_manager(); mo_vw = !mo_m ? -1 : dst == mo_m + 0x130 ? 0 : dst == mo_m + 0x550 ? 1 : -1; }      // motion.c: camwrite attribution (view 0 is judged)
         if (mo_vw == 0) mo_cam_begin(loc);
-        void *r = g_xcam_on ? xcam_filter(dst, g_spm_ho || g_pcam.ho || (g_xcam_out && g_spm_xout && g_spm.ok) ? (const float *)gsh_filter(dst, loc) : loc) : g_fcam_on ? fcam_filter(dst, loc) : g_mcam_watch ? mcam_filter(dst, loc) : (void *)loc;
-        if (mo_vw == 0 && r != (void *)loc) mo_cam_stage(g_xcam_on ? "xcam_filter" : g_fcam_on ? "fcam_filter" : "mcam_filter", loc, (const float *)r, 0);
+        void *r = g_xcam_on ? xcam_filter(dst, g_spm_ho || g_pcam.ho || (g_xcam_out && g_spm_xout && g_spm.ok) ? (const float *)gsh_filter(dst, loc) : loc) : g_fcam_on ? fcam_filter(dst, loc) : scm_live() ? scm_filter(dst, loc) : g_mcam_watch ? mcam_filter(dst, loc) : (void *)loc;
+        if (mo_vw == 0 && r != (void *)loc) mo_cam_stage(g_xcam_on ? "xcam_filter" : g_fcam_on ? "fcam_filter" : scm_live() ? "scm_filter" : "mcam_filter", loc, (const float *)r, 0);
         if (r == (void *)loc && !g_gdn.on) gdn_stand_capture(dst, loc, gsh_now());
         if (r == (void *)loc && g_gsh_any) { r = gsh_filter(dst, loc); if (mo_vw == 0) mo_cam_stage("gsh_filter", loc, (const float *)r, 0); }      // gameplay shake only on the unmodified game camera
         { void *mo_r = r; r = cam2_filter(dst, loc, r); if (mo_vw == 0) mo_cam_stage("cam2_filter", (const float *)mo_r, (const float *)r, 0); }   // v5-cam2 (melee_camcont.c): one duel camera - a switch between its states (game / framing / pin / takedown / down / hand-back) blends at SP times
@@ -76776,6 +76777,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(test_clock2_tick());                      // test server: Supply Raid clock x2 (flag 0x10)
     PF(pv_clock_tick());                         // privlobby.c: private match TEAM LIVES / MATCH TIME
     PF(feature_replay());                        // match replay viewer (off unless t2r-replay.txt and a replay hub answers)
+    PF(speccam_tick());                         // spectate / kill camera on the render camera (speccam.c)
     PF(feature_freecam());                       // free-fly debug camera (off unless t2r-freecam.txt; re/freecam.md)
     PF(downed_hud_tick());                         // downed: full red health bar draining (re/downed-hud.md)
     PF(feature_puppet_anim());
