@@ -41,8 +41,10 @@ BX = round(FIG_CX * 3.0 - CONT_W / 2.0)                # content left
 INT_DROP = 45                                          # a little too close to the radar, moved downwards a little (4K page px, ~22 px at 1080p)
 BY = round(FIG_TOP * 3.0) + INT_DROP                   # content top (the label's top)
 LBL_PT, LBL_TRACK, LBL_CY = 40, 6, 22                  # CHUNKY variant: 40 pt white label, tracking 6, centre 22 px below the content top
-LBL_W = 420                                            # label box width (the 40 pt label is ~408 px wide, a touch wider than the bars; centred on the same axis)
-UL_W, UL_H, UL_Y, UL_A = 120, 6, 56, 200               # P1 underline: 120 x 6 white (alpha 200) under the label, centred
+LBL_W = 520                                            # label text box width (wider than the ink, so the engine never clips or wraps it)
+LBL_INK_W = 460                                        # the label's drawn width (40 pt, tracking 6: ~460 px); the backdrop is at least this + padding
+UL_Y = 62                                              # separator between the label and the bars (centre, below the content top): a dim hairline across the
+                                                       # whole backdrop, like its top / bottom edges
 ROW_Y = (BY + 80, BY + 80 + 40)                        # P1 spacing under the label + underline (bars unchanged: 14 px, 40 px pitch)
 CONT_H = (ROW_Y[1] + 21) - BY                          # label top .. the lower padlock's bottom
 LOCK_X = BX + SEGS * SEG_W + (SEGS - 1) * SEG_GAP + LOCK_GAP
@@ -111,12 +113,12 @@ def _top_group(b, name, parent, depth, place=None, vis=0):
 def build_hud(b, parent):
     g = _top_group(b, "t2rIntHud", parent, 31.0)
     gid = g["guid"]
-    pw = max(CONT_W, LBL_W)                             # the wider of label / bars drives the panel width
+    pw = max(CONT_W, LBL_INK_W)                         # the wider of label ink / bars drives the panel width (the label fits inside the box)
     bw, bh = hud_backdrop.padded(pw, CONT_H)            # the game's HUD backdrop (blur + hairlines), centred on the content box
     b.items.extend(hud_backdrop.rect("shade", gid, BX + CONT_W / 2.0, BY + CONT_H / 2.0, bw, bh))
     cxm = BX + CONT_W / 2.0                            # content centre
     b.text("lbl", gid, b.tl(cxm - LBL_W / 2.0, BY + LBL_CY - 30, LBL_W, 60), "INTERROGATIONS", LBL_PT, WHITE, face="Alternate", align=1, tracking=LBL_TRACK, valign=1)      # P1 CHUNKY label
-    b.rect("ul", gid, b.tl(cxm - UL_W / 2.0, BY + UL_Y, UL_W, UL_H), WHITE, UL_A)      # P1 underline
+    b.rect("ul", gid, b.tl(cxm - bw / 2.0, BY + UL_Y - hud_backdrop.LINE_H / 2.0, bw, hud_backdrop.LINE_H), WHITE, hud_backdrop.LINE_A)   # separator = the backdrop's dim hairline, edge to edge
     for r in range(2):
         col = BLUE if r == 0 else RED
         y = ROW_Y[r]
