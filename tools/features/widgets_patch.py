@@ -434,6 +434,9 @@ def patch_widgets(pak_path):
         import notice_widgets
         print(f"gui2-widgets: launch notice page to1/launch-notice ({notice_widgets.add_notice_page(tmp)})")
         print(f"gui2-widgets: kick notice page to1/kick-notice ({notice_widgets.add_kick_page(tmp)})")
+        import notice_widgets2
+        print(f"gui2-widgets: rules page to1/rules-notice ({notice_widgets2.add_rules_page(tmp)})")
+        print(f"gui2-widgets: patch notes page to1/patch-notes ({notice_widgets2.add_patch_page(tmp)})")
         import reconnect_widgets
         print(f"gui2-widgets: reconnect page to1/reconnect ({reconnect_widgets.add_reconnect_page(tmp)})")
         import matchflow_widgets

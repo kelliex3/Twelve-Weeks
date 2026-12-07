@@ -29,7 +29,11 @@ static void ln_init(void) {
     if (ln_seen()) { g_ln.st = 4; xlog("notice: not shown (t2r-notice.txt: seen, version %d)", LN_VER); }
     else { g_ln.st = 1; xlog("notice: due this launch (version %d)", LN_VER); }
 }
-static int ln_busy(void) { ln_init(); return g_ln.st >= 1 && g_ln.st <= 3; }
+static int ln_own_busy(void) { ln_init(); return g_ln.st >= 1 && g_ln.st <= 3; }
+// the RULES box (rulesnote.c) and the patch notes (patchnote.c) follow this notice; the pages that wait for it wait for them too
+static int ru_busy(void);
+static int pn_busy(void);
+static int ln_busy(void) { return ln_own_busy() || ru_busy() || pn_busy(); }
 // loadseq.c: hold the entry page's hand-off fade while the notice is due but not up yet (at most 4 s: a notice that never comes must not
 // keep the title on screen)
 static int ln_hold_fade(uint64_t now) {

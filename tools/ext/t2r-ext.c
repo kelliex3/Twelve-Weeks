@@ -53261,6 +53261,9 @@ static int g_lds_hold, g_ent_st;
 #include "mbox.c"              // the message box all our boxes share (msgbox_widgets.py): layout, buttons, double-buffered texts
 #include "launchnote.c"        // the unfinished-state notice once per game start: to1/launch-notice under the TWELVE WEEKS title
 #include "kicknote.c"          // the kick text as a box on the MP menu that stays until closed: to1/kick-notice
+static int wheel_notches(void);
+#include "rulesnote.c"         // RULES box after the launch notice: to1/rules-notice, until accepted (RU_VER)
+#include "patchnote.c"         // the update's patch notes once per update: to1/patch-notes, scrollable, pictures
 #include "reconnect.c"         // RECONNECT? after a lost connection (to1/reconnect); no server side yet: dev test file only
 static int g_eva_page_test;    // the event page on screen was pushed by t2r-ev-test.txt (no event behind it: it books nothing)
 static int ev_art_test_push(void);
@@ -54356,7 +54359,7 @@ static int ent_tick(void) {                    // 0 = waiting, 1 = finished, -1 
         }
         // launch notice (launchnote.c): it goes on first (over the MP menu, or the veiled one), so the hand-off waits for IT - else the wait for main-menu on top
         // re-pushed main-menu every frame under the notice and fell back to the plain fade-in after 5 s
-        if (g_lds_hold && g_ln_page && ln_busy() && now - t0 < 4500) { want = g_ln_page; static int lnn; if (LOGCAP(lnn, 2)) xlog("entry: launch notice due - the hand-off waits for the notice page"); }
+        if (g_lds_hold && g_ln_page && ln_own_busy() && now - t0 < 4500) { want = g_ln_page; static int lnn; if (LOGCAP(lnn, 2)) xlog("entry: launch notice due - the hand-off waits for the notice page"); }
         if (top != want || now - top_at < 60) return 0;
         mix_under_black();                                        // ONLY the ~120 ms from the page being up to the release (the page-enable click window); the sound trace / filter below finds the real sound
         uint64_t c = ui_w("anim-group.t2rEnter");
@@ -61261,6 +61264,10 @@ static void ui_click_gate_tick(void) {
         hit = ln_click_hit();                    // launchnote.c: the I ACKNOWLEDGE box and the two buttons
     } else if (g_kn_page && top == g_kn_page) {
         hit = kn_click_hit();                    // kicknote.c: the CLOSE button
+    } else if (g_ru_page && top == g_ru_page) {
+        hit = ru_click_hit();                    // rulesnote.c: I ACCEPT THE RULES + CONTINUE
+    } else if (g_pn_page && top == g_pn_page) {
+        hit = pn_click_hit();                    // patchnote.c: CLOSE
     } else if (g_rc_page && top == g_rc_page) {
         hit = rc_click_hit();                    // reconnect.c: the two buttons
     } else gated = 0;
@@ -76543,6 +76550,8 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_steam_status_text());
     PF(ui_click_gate_tick());                      // mouse clicks count only over a clickable widget (hook of the menu-select query)
     PF(ln_tick());                                 // launch notice (launchnote.c), before the clan pages
+    PF(ru_tick());                                 // RULES box (rulesnote.c), after the launch notice
+    PF(pn_tick());                                 // patch notes (patchnote.c), after the rules
     PF(kn_tick());                                 // kick box (kicknote.c), after the launch notice, before the clan pages
     PF(rf_tick());                                 // rejoin.c: asks the server for a held spot, feeds RECONNECT?
     PF(rc_tick());                                 // RECONNECT? (reconnect.c), after the kick box

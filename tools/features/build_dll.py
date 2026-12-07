@@ -1529,6 +1529,18 @@ def stage_modfs(salt=0):
                 last = max(i for i, x in enumerate(lst) if x.startswith("gtex1/"))
                 lst.insert(last + 1, p)
         print("scope: Military Sniper reticle PNG staged " + p)
+    import notice_widgets2                              # the update's patch notes pictures (to1/patch-notes): re/patch-notes/<VERSION>/*.png -> streaming/t2r/pn/<VERSION>-<file>
+    _pn = notice_widgets2.patch_pictures()
+    for src, nm in _pn:
+        sp = os.path.join(STAGE, "gtex1", "streaming", "t2r", "pn", nm)
+        os.makedirs(os.path.dirname(sp), exist_ok=True)
+        shutil.copyfile(src, sp)
+        p = "gtex1/streaming/t2r/pn/" + nm
+        for lst in (paths, order):
+            if p not in lst:
+                last = max(i for i, x in enumerate(lst) if x.startswith("gtex1/"))
+                lst.insert(last + 1, p)
+    print(f"patch notes: {len(_pn)} pictures staged in gtex1/streaming/t2r/pn")
     import loading_art                                  # TWELVE WEEKS entry screen (connecting_widgets variant L): title + torn bar textures
     for src, tex in ((loading_art.TITLE_PNG, loading_art.TITLE_TEX), (loading_art.BAR_PNG, loading_art.BAR_TEX), (loading_art.FEATHER_PNG, loading_art.FEATHER_TEX)):
         sp = os.path.join(STAGE, "gtex1", *tex.split("/"))
