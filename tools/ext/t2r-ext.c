@@ -1887,9 +1887,9 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     {VINTAGE_ID, 0, 0, {3, 4, 5}, {0.85f, 0.78f, 0.70f}, {1, 1.1f, 1.2f}, {115, 100, 80}, {115, 100, 80}, {10, 10, 10}, 15},    // Combat Rifle (vz58, a GEAR UP purchasable: never upgraded, so one flat level). Between the Semi-Auto Rifle's upgrade I and
     // II and as precise as its upgrade II: shot 0.33 s (u1 0.35 / u2 0.325), magazine 13 (11 / 14), reload x1.35 (x1.25 / x1.5), kick 70 / 70
     // yaw 15 (= u2; aim deviation = the Semi-Auto's row, dc_data_patches.AIM_2013), reserve cap 20 (was reserve_cap_of's VZ58 case)
-    // Now less recoil: kick 55 / 55 yaw 12 (dc_data_patches.VZ58_STATS; flat, so this row's kick is only its ratio 1), standing spread .18 (its own
+    // Now less recoil: kick 62 / 62 yaw 13 (dc_data_patches.VZ58_STATS; flat, so this row's kick is only its ratio 1), standing spread .21 (its own
     // AIM_2013 row; moving as the Semi-Auto's)
-    {VZ58_ID, 0, 0, {13, 13, 13}, {0.33f, 0.33f, 0.33f}, {1.35f, 1.35f, 1.35f}, {55, 55, 55}, {55, 55, 55}, {12, 12, 12}, 20},
+    {VZ58_ID, 0, 0, {13, 13, 13}, {0.33f, 0.33f, 0.33f}, {1.35f, 1.35f, 1.35f}, {62, 62, 62}, {62, 62, 62}, {13, 13, 13}, 20},
 };
 // the Double Barrel is a 2013 purchasable (no upgrades), the Crossbow / Hunting Pistol have no 2013 row: no stats here
 // ---- RELOAD_2013: reload speed, 2013 EXACT (re/factions2013/upgrades-2013-table.md "Reload audit").  The engine's reload playback rate
@@ -55064,7 +55064,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
-    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 8}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
+    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
     {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 1.0 s (nerfed)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)

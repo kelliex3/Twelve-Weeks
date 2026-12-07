@@ -4227,7 +4227,7 @@ VZ58_SRC = "rifle-vepr"
 VZ58_ACTOR = "rifle-vz58"                           # same length as rifle-vepr (rename_pak)
 VZ58_ON = os.environ.get("T2R_VZ58", "1") != "0"
 VZ58_SLING = os.environ.get("T2R_VZ58_SLING") == "1"      # no sling in 202 (stuck over the shoulder in hand at times); 1 = its own sling (vz58_strap)
-VZ58_STATS = (0.33, 13, 55.0, 55.0, 12.0)           # interval, magazine, kick pitch min / max, yaw (between Semi-Auto u1 and u2; less recoil since 70 / 70 / 15; was 10 / 80 / 14)
+VZ58_STATS = (0.33, 13, 62.0, 62.0, 13.0)           # interval, magazine, kick pitch min / max, yaw (between Semi-Auto u1 and u2; less recoil than 70 / 70 / 15, halfway to 55 / 55 / 12; was 10 / 80 / 14)
 VZ58_EVENT = "sfx-rifle-dina-npc"
 VZ58_SFX = {"sfx-rifle-vepr-player": VZ58_EVENT, "sfx-rifle-vepr-npc": VZ58_EVENT}
 VZ58_BANK = "wpn-rifle-dina"
@@ -4236,8 +4236,8 @@ VZ58_BLOOMS = ("wpn-rifle-mini-14", {"wpn-bolt-rifle-bloom-st-v1-01.wav": "wpn-r
                                      "wpn-bolt-rifle-bloom-st-v1-03.wav": "wpn-rifle-mini-14-bloom-st-v2-2.wav"})
 VZ58_PCM = [("wpn-rifle-autorifle2", {"wpn-spike-r700.wav": "spik-ak47-draco.wav"}),
             ("wpn-rifle-boar", {f"wpn-m14-thump-v2-{i}.wav": f"wpn-rifle-vepr-thump-v1-{j}.wav" for i, j in ((1, 2), (2, 4), (3, 1), (4, 5))})]
-# the Semi-Auto Rifle's row (was the Variable Rifle's), a tad more accurate standing still: .25 -> .18 deg; moving / turning / bloom stay the Semi-Auto's
-AIM_2013[VZ58] = ("semi-auto rifle", 0.25, 0.4, 30, [(0, .18), (1.5, .70), (1000, .70)], [(0, 0), (5, 0), (40, .357), (1000, .357)],
+# the Semi-Auto Rifle's row (was the Variable Rifle's), a tad more accurate standing still: .25 -> .21 deg; moving / turning / bloom stay the Semi-Auto's
+AIM_2013[VZ58] = ("semi-auto rifle", 0.25, 0.4, 30, [(0, .21), (1.5, .70), (1000, .70)], [(0, 0), (5, 0), (40, .357), (1000, .357)],
                   {"bloom": 0.25, "cap": 0.80, "gone": 0.6})
 if VZ58_ON:
     ART_ICONS[VZ58] = ICON_DIR + "vz58.png"
