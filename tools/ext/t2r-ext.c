@@ -12776,30 +12776,76 @@ static void feature_armor_hud(void) {
     }
 }
 // ---------------------------------------------------------------- weapon upgrade level on the HUD (2013)
-// The 2013 HUD showed the upgrade level by the gun picture. Two up-arrows stacked left of the native weapon block (to1/currency-hud
+// The 2013 HUD showed the upgrade level by the gun picture. Two up-arrows stacked right of the gun picture (to1/currency-hud
 // upgHud/upgHud0 = level I, upgHud1 = level II; clan_widgets.add_upgrade_hud), shown while an upgradeable gun is in the hand: a
 // bought level at full alpha, the rest dimmed. Hidden with the HUD, for melee / throwables and guns without upgrades (the
 // purchasable). t2r-no-upgrade-hud.txt: off. Logs "upgrade hud: ...".
 #define UPG_HUD_DIM 25                      // alpha (%) of a level not bought yet
 static float weapon_hud_alpha(void);         // the native weapon / health block's fade (its auto-hide): the arrows follow it
+static void w_pivot(uint64_t w, float x, float y);
+// The arrows sit just RIGHT of the gun picture, above the ammo count, so their x follows the picture's width. The native weapon block
+// draws the picture at texel size (scaleMode Original: 1 texel = 1 px of the 3840 x 2160 HUD page), left edge at x 3229, centred on
+// y 1911 (measured on a game frame against the block's own hairlines and ring; the bow slot sits at 3233 / 1902). Per gun (exact id
+// first, so a '-supp' clone gets its longer picture, then the base gun): the picture's last inked column and its inked rows, read from
+// the icon the HUD shows (ART_ICONS of dc_data_patches / the stock hud/weapons/guns textures). A gun not listed keeps the pistol spot.
+static const struct { const char *weapon; short ink_x1, ink_y0, ink_y1, h; } UPG_ICONS[] = {
+    {"pistol-beretta", 92, 3, 63, 66}, {"pistol-beretta-supp", 157, 3, 63, 66},              // colt / colt-supp
+    {"pistol-glock", 103, 2, 64, 66}, {"pistol-glock-supp", 140, 2, 64, 66},
+    {"pistol-revolver-taurus", 116, 2, 70, 72},                                               // revolver-brl
+    {"rifle-vepr", 225, 4, 62, 66}, {"rifle-vepr-supp", 270, 6, 54, 60},                      // vepr-scp
+    {"rifle-remington-bolt", 231, 3, 58, 60}, {"rifle-remington-bolt-supp", 270, 3, 58, 60},  // remington-bolt-scp
+    {"bow-ellie", 188, 2, 39, 42}, {"crossbow", 201, 2, 76, 78},
+    {"rifle-mpx5", 209, 2, 86, 88}, {"rifle-mpx5-supp", 235, 2, 86, 88},                      // mpx5-nocan / mpx5
+    {"rifle-m14-semi", 224, 8, 51, 60}, {"rifle-m14-semi-supp", 266, 8, 51, 60},
+    {"rifle-burst", 224, 5, 55, 60}, {"rifle-burst-supp", 266, 5, 55, 60},
+    {"pistol-cz75-enforcer", 104, 2, 64, 66}, {"pistol-cz75-enforcer-supp", 169, 1, 64, 66},
+    {"pistol-snubby", 93, 3, 63, 66},
+    {"shotgun-tactical", 225, 4, 55, 60}, {"shotgun-tactical-supp", 271, 4, 55, 60},
+    {"rifle-frontier", 217, 7, 51, 60}, {"rifle-frontier-supp", 259, 7, 51, 60},
+    {"shotgun-shorty", 117, 13, 66, 80}, {"pistol-xcaliber", 147, 6, 73, 78}, {"rifle-vintage", 225, 10, 50, 60},
+};
+#define UPG_ICON_X 3229.0f                   // the picture's left edge (HUD page px)
+#define UPG_ICON_CY 1911.0f                  // the picture's vertical centre
+#define UPG_GAP 14.0f                        // the picture's last inked column -> the arrows' left edge
+#define UPG_H 20.0f                          // = clan_widgets.UPG_HUD_H; rows UPG_PITCH apart
+#define UPG_PITCH 26.0f
+#define UPG_RAISE 6.0f                       // the pair's centre sits this much above the inked rows' centre
+static void upg_place(uint64_t w, float *x, float *cy) {     // the arrows' left edge and the pair's centre for gun w
+    int k = -1, n = (int)(sizeof UPG_ICONS / sizeof *UPG_ICONS);
+    for (int i = 0; i < n && k < 0; i++) if (fnv64(UPG_ICONS[i].weapon) == w) k = i;
+    uint64_t b = base_weapon(w);
+    for (int i = 0; i < n && k < 0; i++) if (fnv64(UPG_ICONS[i].weapon) == b) k = i;
+    if (k < 0) k = 0;
+    int bow = b == fnv64("bow-ellie");
+    float x0 = bow ? UPG_ICON_X + 4.0f : UPG_ICON_X, c = bow ? UPG_ICON_CY - 9.0f : UPG_ICON_CY;
+    float top = c - UPG_ICONS[k].h * 0.5f;
+    *x = x0 + UPG_ICONS[k].ink_x1 + UPG_GAP;
+    *cy = top + (UPG_ICONS[k].ink_y0 + UPG_ICONS[k].ink_y1) * 0.5f - UPG_RAISE;
+}
 static void feature_upgrade_hud(void) {
-    static uint64_t pg, logged_w; static int vis[2] = {-1, -1}, aq[2] = {-1, -1}, off = -1, retry, logged_lv = -1;
+    static uint64_t pg, logged_w, placed_w[2]; static int vis[2] = {-1, -1}, aq[2] = {-1, -1}, off = -1, retry, logged_lv = -1;
     static const char *const ROW[2] = {"upgHud0", "upgHud1"};
     if (off < 0) { FILE *f = exe_side_open("t2r-no-upgrade-hud.txt", "r"); off = f != NULL; if (f) fclose(f); if (off) xlog("upgrade hud: off (t2r-no-upgrade-hud.txt)"); }
     uint64_t page = *(uint64_t *)VMA(0x180189BA0);
-    if (page != pg) { pg = page; vis[0] = vis[1] = aq[0] = aq[1] = -1; }
+    if (page != pg) { pg = page; vis[0] = vis[1] = aq[0] = aq[1] = -1; placed_w[0] = placed_w[1] = 0; }
     if (!page) return;
     if (retry > 0) { retry--; return; }
     uint64_t w = (!off && !hud_hidden() && match_substate() == 6) ? current_weapon() : 0;
     int up = w && upgrade_row_of(w) >= 0, lv = up ? upgrade_level(w) : 0;
-    if (up && (w != logged_w || lv != logged_lv)) { xlog("upgrade hud: %llx in the hand, level %d", (unsigned long long)w, lv); logged_w = w; logged_lv = lv; }
+    float px = 0.0f, pcy = 0.0f;
+    if (up) upg_place(w, &px, &pcy);
+    if (up && (w != logged_w || lv != logged_lv)) { xlog("upgrade hud: %llx in the hand, level %d, arrows at x %.0f, centre y %.0f", (unsigned long long)w, lv, px, pcy); logged_w = w; logged_lv = lv; }
     // The arrows auto-hide with the ammo / health HUD: their alpha = level alpha x the weapon block's fade (in 5 % steps)
     int fade = up ? (int)(weapon_hud_alpha() * 20.0f + 0.5f) * 5 : 100;
     for (int k = 0; k < 2; k++) {
         int want = up, q = want ? (k < lv ? 100 : UPG_HUD_DIM) * fade / 100 : -1;
-        if (want == vis[k] && q == aq[k]) continue;
+        if (want == vis[k] && q == aq[k] && (!want || placed_w[k] == w)) continue;
         uint64_t row = hud_widget("upgHud", ROW[k], NULL);
         if (!row) { if (want) { retry = 60; static int nl; if (LOGCAP(nl, 3)) xlog("upgrade hud: widget %s not found (older widget pak) - no arrows", ROW[k]); } continue; }
+        if (want && placed_w[k] != w) {         // row k = level k + 1: level II above level I, the pair centred on pcy (rows: top-left pivot)
+            w_pivot(row, px, pcy + (k ? -0.5f : 0.5f) * UPG_PITCH - UPG_H * 0.5f);
+            placed_w[k] = w;
+        }
         if (want != vis[k]) { uint64_t a[2] = {row, (uint64_t)want}; dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a); vis[k] = want; }
         if (want && q != aq[k]) { union { float f; uint32_t u; } al = {q / 100.0f}; uint64_t a[2] = {row, al.u}; dc_call(0x48d6c1859a4eba13ULL /* gui2-set-widget-alpha */, 2, a); }
         aq[k] = q;
@@ -56271,7 +56317,7 @@ static uint64_t music_play(const char *name, const char *why) {
 // when the front end shows; the build's music-settings.bin overlay (dc_data_patches.make_menu_music_overlay) gives that playlist five
 // cues (one per track, tools/features/menu_music.py slices them), which the engine plays once each in random order like any other
 // multi-chunk playlist. Nothing here selects a track: this only logs when the playlist starts / ends (to time a visit, polled 0.5 s).
-// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 26,
+// MENU MUSIC (OPTIONS > MULTIPLAYER): settings field 26,
 // 0 = NEW (the default: end credits score / theater arrival / finding Owen, tools/features/menu_music.py NEW_TRACKS), 1 = CLASSIC (the five 2013
 // lobby tracks). The build's music-settings.bin overlay puts all eight cues in one row of the donor playlist's chunk array (0..4 classic, 5..7 new)
 // and points *music-playlist-t2r-credits-in-menu* (the playlist winmm fires and re-fires) at chunk 5 with count 3. CLASSIC = the same playlist
