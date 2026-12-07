@@ -2218,6 +2218,8 @@ impl Admin {
             o.insert("targetReports".into(), Value::Array(others.into_iter().filter(|x| x.get("id").and_then(Value::as_i64) != Some(nid)).collect()));
             o.insert("mute".into(), tgt.map(|g| self.mute_state(g)).unwrap_or(Value::Null));
             o.insert("ban".into(), tgt.map(|g| self.ban_state(g)).unwrap_or(Value::Null));
+            // the reported player's voice in that match, when the match server kept it for this report
+            o.insert("voice".into(), crate::voice::info(&crate::voice::dir(&self.dbdir), &format!("R{}", nid), &mid));
             if let Some(Value::Array(ro)) = o.get_mut("roster") {
                 for p in ro.iter_mut() {
                     if let Some(po) = p.as_object_mut() {
@@ -2260,6 +2262,14 @@ impl Admin {
         self.audit(&format!("PLAYER REPORT R{} -> {} by {}", nid, state, if who.is_empty() { "?" } else { who }));
         self.state().preports_new = None;
         Ok(json!({"ok": true, "id": nid, "state": state}))
+    }
+
+    /// The reported player's match voice of one player report as a WAV (see voice.rs).
+    pub fn preport_voice(&self, id: &str) -> Option<(PathBuf, u64)> {
+        let nid = id.trim_start_matches(['R', 'r']).parse::<i64>().ok()?;
+        let raw = crate::private::preport(&self.ac_db(), nid)?;
+        let mid = raw.get("mid").and_then(Value::as_str).unwrap_or("").to_string();
+        crate::voice::wav_file(&crate::voice::dir(&self.dbdir), &format!("R{}", nid), &mid)
     }
 
     pub fn preport_demo(&self, id: &str, demo: &str) -> Option<(PathBuf, u64)> {

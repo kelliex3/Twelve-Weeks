@@ -17,6 +17,7 @@ mod py;
 mod store;
 mod svc;
 mod timeutil;
+mod voice;
 
 use std::convert::Infallible;
 use std::io::{Read, Seek, SeekFrom};

@@ -669,6 +669,15 @@ function viewPreport(r) {
   const tc = r.targetChat || [];
   h += `<div class="sec"><h3>RECENT CHAT OF THE REPORTED PLAYER (${tc.length}) <span class="faint">(all channels, newest first)</span></h3>` +
     (tc.length ? '<div class="mchat">' + tc.map(l => `<div class="ml"><span class="dim">${esc(when(l.ts))}</span> <span class="pill ch-${esc(l.kind)}">${esc(CHAT_KIND[l.kind] || l.kind)}</span> <span class="chatline">${esc(l.text)}</span></div>`).join("") + "</div>" : '<div class="empty">NO CHAT LINES</div>') + "</div>";
+  const vo = r.voice;
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  h += `<div class="sec"><h3>VOICE CHAT OF THE REPORTED PLAYER <span class="faint">(that match only; only what other players in it heard; kept because of a report)</span></h3>` +
+    (!vo ? '<div class="empty">NO VOICE KEPT (not a dedicated match, the player said nothing anyone heard, or the report came after the match server let it go)</div>' :
+      !vo.seconds ? `<div class="empty">${esc(vo.name || "THE PLAYER")} SAID NOTHING ANYONE HEARD IN THAT MATCH</div>` :
+      `<div class="kvs" style="margin:0 0 8px">${kv("PLAYER", esc(vo.name || "-"))}${kv("TALK", `${Math.round(vo.talk)} s in ${vo.stretches.length} stretch(es)`)}${kv("SERVER", esc(vo.region || "-"))}</div>` +
+      `<audio id="pr-voice" controls preload="metadata" style="width:100%" src="/api/preport-voice?id=${encodeURIComponent(r.id)}"></audio>` +
+      '<div class="tbl" style="--cols:120px 120px 1fr"><div class="tr th"><span>MATCH TIME</span><span>LENGTH</span><span></span></div>' +
+      vo.stretches.map(s => `<div class="tr"><span>${mmss(s.t)}</span><span class="dim">${s.len.toFixed(1)} s</span><span><button class="btn sm" data-voice-at="${s.at}">PLAY</button></span></div>`).join("") + "</div>") + "</div>";
   const dm = r.demos || [];
   h += `<div class="sec"><h3>RECORDINGS (${dm.length}) <span class="faint">(movement / shot recordings the server asked the players of that match for)</span></h3>` +
     (dm.length ? '<div class="tbl" style="--cols:1fr 160px 90px 110px">' + dm.map(x => `<div class="tr"><span>${esc(x.name)}</span><span class="dim">${esc(when(x.ts))}</span><span class="dim">${(x.size / 1024).toFixed(1)} KB</span><span><a class="btn sm" href="/api/preport-demo?id=${encodeURIComponent(r.id)}&demo=${encodeURIComponent(x.id)}">DOWNLOAD</a></span></div>`).join("") + "</div>" : '<div class="empty">NO RECORDINGS</div>') + "</div>";
@@ -833,7 +842,7 @@ async function refresh(force) {
       else html = viewTeams(d);
     }
     else if (r.tab === "reports") html = r.arg === "players" ? viewPreports(await tp) : viewReports(await tp);
-    else if (r.tab === "preport") html = viewPreport(await tp);
+    else if (r.tab === "preport") { const vo = $("#pr-voice"); const d = await tp; html = vo && (!vo.paused || vo.currentTime > 0) ? null : viewPreport(d); }   // (no redraw while the voice is played: it would start over)
     else if (r.tab === "report") html = viewReport(await tp, r.arg);
     else if (r.tab === "notes") { if ($("#nwframe")) html = null; else { setHTML(body, "body", viewNotes()); html = null; } }
     else if (r.tab === "wiki") { if ($("#wkframe")) html = null; else { setHTML(body, "body", viewWiki()); html = null; } }      // (never re-render the frame: unsaved edits)      // (never re-render the editor: unsaved edits)
@@ -903,6 +912,8 @@ function onRoute() {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const vat = t.closest("[data-voice-at]");
+  if (vat) { const a = $("#pr-voice"); if (a) { a.currentTime = parseFloat(vat.dataset.voiceAt) || 0; a.play().catch(() => {}); } return; }
   const tab = t.closest("[data-tab]");
   if (tab) return go(tab.dataset.tab);
   const mvb = t.closest("[data-move]");

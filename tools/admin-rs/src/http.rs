@@ -718,6 +718,10 @@ impl App {
             "/api/match" => self.result(a.match_detail(&qs("id", ""))),
             "/api/preports" => self.result(a.preports_list()),
             "/api/preport" => self.result(a.preport_detail(&qs("id", ""))),
+            "/api/preport-voice" => match a.preport_voice(&qs("id", "")) {
+                Some((path, size)) => self.range(r, path, "audio/wav", size),
+                None => self.text(404, "no voice kept for this report"),
+            },
             "/api/preport-demo" => match a.preport_demo(&qs("id", ""), &qs("demo", "")) {
                 Some((path, size)) => self.range(r, path, "application/gzip", size),
                 None => self.text(404, "no such recording"),
