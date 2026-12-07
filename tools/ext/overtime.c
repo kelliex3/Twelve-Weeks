@@ -24,7 +24,8 @@
 // player of the team in the match, none of them alive; a downed player still counts as alive, so a revive keeps the team in it), which picks
 // the survivor as the winner, or when a team has no players left in the match at all (everyone of it quit: winmm's check needs >= 1 player
 // of the team, so an emptied team would never be "eliminated" - ot_empty_team ends the match for the other team on every peer, as
-// interrogation.c does). No time-out rule, no lives tie-break. The HUD reads OVERTIME without a clock. The held value is OT_FLOOR s, with the
+// interrogation.c does; a team that emptied BEFORE the buzzer counts too: 'had a player' is tracked all match, it was only sampled at the
+// start of overtime, so an enemy team gone before it left the match in overtime forever). No time-out rule, no lives tie-break. The HUD reads OVERTIME without a clock. The held value is OT_FLOOR s, with the
 // duration raised by the same amount at the start (elapsed = duration - remaining unchanged: the respawn-wave clock does not jump), so a hitch
 // of up to OT_FLOOR s in one frame cannot expire the clock any more (it was 2 s). Released only by: t2r-no-overtime.txt (host), both teams
 // having lives again (then nobody can be eliminated), or t2r-ot-fixed-cap.txt = the old 60 s cap (shown as a countdown).
@@ -32,7 +33,7 @@
 #define OT_FLOOR 30.0f      // s kept on the clock while overtime runs (< the daemon's JIP_MIN_LEFT 90 s: still never offered to joiners)
 #define OT_MAX_S 60         // t2r-ot-fixed-cap.txt only: s of overtime, then the time-out rule (the old rule)
 #define OT_EMPTY_MS 5000    // a team with no player in the match for this long (host migration hiccups are shorter) = it left: the other team wins
-static struct { int state; uint64_t t0, last_log, empty_since; int al0, en0, said_no, had[2], empty_team, ended_empty; } g_ot;   // state 0 none, 1 holding, 2 released (opt-out / lives back)
+static struct { int state; uint64_t t0, last_log, empty_since, had_chk; int al0, en0, said_no, had[2], empty_team, ended_empty; } g_ot;   // state 0 none, 1 holding, 2 released (opt-out / lives back)
 static int ot_fixed_cap(void) {
     static int on = -1; static uint64_t chk;
     uint64_t now = GetTickCount64();
@@ -71,7 +72,7 @@ static const char *ot_role(void) { uint8_t r = *(volatile uint8_t *)VMA(HM_ROLE)
 static void ot_reset(void) { memset(&g_ot, 0, sizeof g_ot); g_ot_hud = 0; g_ot_left = -1; }
 static void feature_overtime(void) {
     uint8_t *lo = lobby_obj();
-    if (!lo || IsBadReadPtr(lo + 0x2b8c, 0x2ca8 - 0x2b8c)) { if (g_ot.state) ot_reset(); return; }
+    if (!lo || IsBadReadPtr(lo + 0x2b8c, 0x2ca8 - 0x2b8c)) { if (g_ot.state || g_ot.had[0] || g_ot.had[1]) ot_reset(); return; }
     uint64_t now = GetTickCount64();
     if (match_substate() != 6 || lo[0x2ca4]) {
         if (g_ot.state) {
@@ -79,9 +80,12 @@ static void feature_overtime(void) {
                                  *(int *)(lo + 0x2ca0), ((int (*)(void *))VMA(0x18004C120))(lo), ((int (*)(void *))VMA(0x18004C150))(lo), ot_role());
             else xlog("overtime: END after %.1f s - left the match (state %u)", (now - g_ot.t0) / 1000.0, match_substate());
         }
-        if (g_ot.state || g_ot.said_no) ot_reset();
+        if (g_ot.state || g_ot.said_no || g_ot.had[0] || g_ot.had[1]) ot_reset();
         return;
     }
+    // which teams had a player in the match at any time (checked every 1 s from the start, not only when overtime starts): a team that left BEFORE the buzzer
+    // (join in progress keeps winmm's own 'a team is empty' end off) must still count as gone, or overtime waits for an elimination that never comes
+    if (now - g_ot.had_chk >= 1000) { int n[2]; g_ot.had_chk = now; ot_team_counts(n); g_ot.had[0] |= n[0] > 0; g_ot.had[1] |= n[1] > 0; }
     float *tm = (float *)(lo + 0x2b8c);                 // [0] duration, [1] remaining
     int run = lo[0x2b94];
     // DEV (the A/B test bench lost every batch to the 15 min clock - the match ended to the menu and autofind does not requeue):
@@ -114,10 +118,10 @@ static void feature_overtime(void) {
         g_ot.state = 1; g_ot.t0 = g_ot.last_log = now; g_ot.al0 = al; g_ot.en0 = en; g_ot_hud = 1;
         g_ot_left = ot_fixed_cap() ? OT_MAX_S : -1;
         if (run && tm[1] < OT_FLOOR) { float d = OT_FLOOR - tm[1]; tm[0] += d; tm[1] += d; }   // margin against a long frame; elapsed kept
-        { int n[2]; ot_team_counts(n); g_ot.had[0] = n[0] > 0; g_ot.had[1] = n[1] > 0;
+        { int n[2]; ot_team_counts(n); g_ot.had[0] |= n[0] > 0; g_ot.had[1] |= n[1] > 0;
           xlog("overtime: START - clock %.2f s of %.0f s, team lives %d (ours) / %d (theirs), players team0 %d team1 %d: a team is out of lives, the round "
-               "goes on until a team is eliminated (no time cap%s) (%s)", tm[1], tm[0], al, en, n[0], n[1],
-               ot_fixed_cap() ? "; t2r-ot-fixed-cap.txt: the old 60 s cap" : "", ot_role()); }
+               "goes on until a team is eliminated (no time cap%s), teams seen this match %d / %d (%s)", tm[1], tm[0], al, en, n[0], n[1],
+               ot_fixed_cap() ? "; t2r-ot-fixed-cap.txt: the old 60 s cap" : "", g_ot.had[0], g_ot.had[1], ot_role()); }
     }
     if (g_ot.state != 1) { if (g_ot_left > 0) g_ot_left = 0; return; }   // released: the clock runs out by itself, OVERTIME stays on the HUD until the end
     const char *why = NULL;
