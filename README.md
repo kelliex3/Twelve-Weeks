@@ -30,7 +30,7 @@ and updates the mod files, and starts the game.
 | `tools/web/`, `site/` | The public website (landing page, news, leaderboards, player pages). |
 | `tools/admin-rs/`, `tools/web-rs/` | The Rust admin server and website server that run on the live box (admin-rs builds without its private player-report module). |
 | `tools/wiki/` | The player wiki: markup notes, seed and content fill scripts. |
-| `winmm/` | The client source (C++). Reference only: the shipped `winmm.dll` is a prebuilt binary plus our patches, see CONTRIBUTING.md. |
+| `winmm/` | The client source (C++). On `main` this is an older copy: the current client source and its build script are on the `winmm-source` branch, see CONTRIBUTING.md. |
 | `servers/` | A C++ matchmaker and relay for the client protocol. Reference only. |
 | `tools/ext/` | `t2r-ext.dll`, the in-game feature extension (C, one unity build: `t2r-ext.c`). |
 | `tools/features/`, `tools/maps/`, `tools/part1/`, `tools/loc/` | Data-build tools that patch the game's own data from your local install (UI widgets, DC script patches, maps, translations). |
