@@ -14,6 +14,7 @@ Canvas 3840 x 2160."""
 import json
 import os
 import re
+import struct
 
 import msgbox_widgets as mb
 import notice_widgets as nw
@@ -101,9 +102,11 @@ def pic_path(f, ver=None):
 
 def _pic_size(f):
     """(w, h) on the canvas: the picture at twice its pixels (screenshots), at most the column width"""
-    from PIL import Image
-    with Image.open(os.path.join(pic_dir(), f)) as im:
-        w, h = im.size
+    with open(os.path.join(pic_dir(), f), "rb") as fh:          # the PNG header (no PIL needed)
+        head = fh.read(24)
+    if head[1:4] != b"PNG":
+        raise ValueError("patch notes picture %s is not a PNG" % f)
+    w, h = struct.unpack(">II", head[16:24])
     cw = min(float(mb.FW), 2.0 * w)
     return cw, round(h * cw / w)
 
