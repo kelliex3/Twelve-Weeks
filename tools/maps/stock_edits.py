@@ -132,7 +132,7 @@ def stage(stage_dir, paths=None, order=None, log=print):
         ed = level_edits(key, log)
         if not ed:
             continue
-        files = level_edit.build_edits(ed, out_dir=os.path.join(level_edit.CACHE, "out", "stock-" + key))
+        files = level_edit.build_edits(ed, out_dir=os.path.join(level_edit.CACHE, "out", "stock-" + key), key=key)   # key: editor_bake finds the Bake Light of this map
         for f in files:
             p = "pak68/" + os.path.basename(f)
             shutil.copyfile(f, os.path.join(stage_dir, p))
