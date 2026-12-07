@@ -127,6 +127,14 @@ public partial class MainWindow
 		{
 			return;
 		}
+		if (MaybeRunSpPrefabTest())   // T2R_EDITOR_SELFTEST=spprefab (MainWindow.SpPrefabTest.cs)
+		{
+			return;
+		}
+		if (MaybeRunGrassReopenTest())   // T2R_EDITOR_SELFTEST=grassreopen (MainWindow.GrassReopenTest.cs)
+		{
+			return;
+		}
 		if (MaybeRunLevelDeleteTest())   // T2R_EDITOR_SELFTEST=leveldelete (MainWindow.LevelDeleteTest.cs)
 		{
 			return;

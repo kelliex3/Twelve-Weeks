@@ -2200,6 +2200,10 @@ public partial class MainWindow : Window, IComponentConnector, IStyleConnector
 			_document.SelectMany(pasted);
 		});
 		Log.Info($"Pasted {pasted.Count} spawner(s).");
+		if (pasted.Any(s => LevelMeshArt.IsArt(s.ArtGroup)))
+		{
+			GpRegisterPainted();   // painted grass copied from another map: says so (grey boxes, not built)
+		}
 	}
 
 	private void DropToGround_Click(object sender, RoutedEventArgs e)

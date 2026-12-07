@@ -788,6 +788,7 @@ public partial class MainWindow
 				_viewport.MapGeometryCompleted += ApplyGeoEditsToViewport;
 				_viewport.MapGeometryCompleted += () => LoadCollisionSurfaces(false);
 				_viewport.MapGeometryCompleted += GpRegisterLevelMeshes;   // painted grass draws with the level's own meshes
+				_viewport.MapItemsCleared += () => { LevelMeshArt.Clear(); _gpMissingSaid = ""; };   // the grass of the map that was open before is not paintable here
 				_viewport.SkippedMapGroupsChanged += UpdateWarnBar;
 				_viewport.ArtGroupLoadProgress += (n, name) => SetSceneStatus(n > 0 ? $"Loading art groups: {n} left ({name})" : "");
 				// scene draw mode (Shaded / Wireframe / Textured): level meshes are rebuilt a slice per frame

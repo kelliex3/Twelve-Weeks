@@ -201,9 +201,13 @@ def check_tree4(m, tol=1e-4):
             bad["section tree leaves != prims"] = bad.get("section tree leaves != prims", 0) + 1
             continue
         V = hc.section_vertices(m, s, sv)
-        P = V[prims[s.po:s.po + s.npr].astype(np.int64)]
+        idx = prims[s.po:s.po + s.npr].astype(np.int64)
+        filler = idx.max(1) >= len(V)                  # ND filler primitives (indices past the vertices, hc.triangles): no box to check
+        P = V[np.minimum(idx, max(len(V) - 1, 0))]
         pb = np.stack([P.min(1), P.max(1)], 1)
         for pi, node, nmin, nmax in leaves:
+            if filler[pi]:
+                continue
             if (pb[pi, 0] < nmin - tol).any() or (pb[pi, 1] > nmax + tol).any():
                 bad["prim outside its leaf box"] = bad.get("prim outside its leaf box", 0) + 1
     return bad
@@ -378,8 +382,11 @@ def remove_keys(m, drop):
             po += len(sp)
             continue
         private = bool((share[s.ro:s.ro + s.nru] == 1).all())
+        V = hc.section_vertices(m, s, sv)
         newp, pmap = [], {}
         for p, (a, b, c, d) in enumerate(sp):
+            if max(a, b, c, d) >= len(V):           # ND filler primitive (indices past the section's vertices, no triangle and no key,
+                continue                            # hc.triangles): left out of the rebuilt section, it has no box for the new tree
             k0 = si << 8 | p << 1
             quad = c != d
             keep0 = k0 not in drop
@@ -422,7 +429,6 @@ def remove_keys(m, drop):
             ro += len(ra)
         po += len(pa)
         if len(newp):
-            V = hc.section_vertices(m, s, sv)
             P = V[pa.astype(np.int64)]
             b = section_box(s)
             t.nodes = build_tree4(np.stack([P.min(1), P.max(1)], 1), b[0], b[1])

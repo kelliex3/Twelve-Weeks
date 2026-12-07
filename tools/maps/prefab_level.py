@@ -420,6 +420,9 @@ def collision_keep(r, margin, log=print):
         out[k] = (np.asarray(ka, np.int64), np.asarray(kk, np.int64))
     n = sum(len(v[1]) for v in out.values())
     log("  collision: %d of %d triangles kept (%d items)" % (n, sum(len(v[0]) for v in out.values()), sum(1 for v in out.values() if len(v[1]))))
+    if n == 0 and mode == "shape":
+        log("  no collision lies on this object's faces (its art is drawn only, e.g. a *-no-collision plank): choose Collision: box to keep "
+            "the level's collision inside the box")
     return out
 
 

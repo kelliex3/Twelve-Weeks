@@ -110,7 +110,7 @@ public partial class MainWindow
 			await Task.Delay(250);
 		}
 		bool grey = !_viewport.MarkerUsesArt(g0);
-		GpRegisterLevelMeshes();                    // what MapGeometryCompleted runs
+		GpRegisterPainted();                        // what MapGeometryCompleted runs
 		for (int i = 0; i < 40 && (_viewport.ArtGroupsLoading > 0 || !_viewport.MarkerUsesArt(g0)); i++)
 		{
 			await Task.Delay(250);

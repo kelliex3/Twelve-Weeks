@@ -88,6 +88,18 @@ public partial class MainWindow
 		{
 			GpRegister(g.First(), g.Count());
 		}
+		GpRegisterPainted();
+	}
+
+	/// <summary>Painted clumps already in the scene get their level mesh (MapGeometryCompleted runs GpRegisterLevelMeshes, MainWindow.Unity.cs;
+	/// a paste runs this too). Clumps whose grass is not in this map (copied from another map) are said once: they stay grey boxes and are not built.</summary>
+	private void GpRegisterPainted()
+	{
+		if (_viewport == null || _viewport.MapItems.Count == 0)
+		{
+			return;
+		}
+		List<string> missing = new List<string>();
 		foreach (string art in _document.Spawners.Where(s => LevelMeshArt.IsArt(s.ArtGroup)).Select(s => s.ArtGroup).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
 		{
 			if (LevelMeshArt.Get(art) == null)
@@ -98,14 +110,34 @@ public partial class MainWindow
 					GpRegister(it, _viewport.MapItems.Count(i => i.BaseName == it.BaseName));
 				}
 			}
+			if (LevelMeshArt.Get(art) == null)
+			{
+				missing.Add(art);
+				if (_viewport.ArtMeshReady(art))
+				{
+					_viewport.ReloadArt(art);   // still drawn with the mesh of the map it was painted in: show what this map really has
+				}
+				continue;
+			}
 			// Painted grass came back as grey boxes after reopening the map. The clumps' art was asked for before the level
 			// geometry existed, came back empty and stayed cached as "no mesh" (placeholder cube). Now that the level is in, load it again.
-			if (LevelMeshArt.Get(art) != null && !_viewport.ArtMeshReady(art))
+			if (!_viewport.ArtMeshReady(art))
 			{
 				_viewport.ReloadArt(art);
 			}
 		}
+		string said = string.Join("|", missing.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+		if (missing.Count > 0 && said != _gpMissingSaid)
+		{
+			int n = _document.Spawners.Count(s => missing.Contains(s.ArtGroup, StringComparer.OrdinalIgnoreCase));
+			string kinds = string.Join(", ", missing.Take(4).Select(a => a.Substring(LevelMeshArt.Prefix.Length))) + (missing.Count > 4 ? $" +{missing.Count - 4} more" : "");
+			Log.Warn($"{n} painted grass clump(s) use grass this map does not have ({kinds}). They were painted in another map and copied here: they show as grey boxes and are left out of the build. Delete them and paint this map's own grass (Grass painter).");
+			NoticeKit($"{n} painted grass clump(s) come from another map ({kinds}): grey boxes, not built. Delete them and paint this map's own grass.");
+		}
+		_gpMissingSaid = said;
 	}
+
+	private string _gpMissingSaid = "";
 
 	private LevelMeshArt.Source GpRegister(MapItem it, int count)
 	{
