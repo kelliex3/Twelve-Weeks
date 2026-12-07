@@ -110,6 +110,8 @@ def to_level_edit(g):
         if rot is not None:
             e["rot"] = rot
         return e
+    if g.get("kind") == "patch_floats":               # script-written raw floats that go with a moved prop (porch_ledge.py car: occluder + cull box)
+        return {"name": g["name"], "level": g["level"], "box": g["box"], "action": "patch_floats", "writes": g["writes"], "collision": False}
     if g.get("kind") in ("morph", "detach", "restore"):     # level_morph.py: vertex flatten / translate and detach-and-transform (applied after the level's ordinary edits)
         return {"name": g["name"], "level": g["level"], "action": "detach" if g["kind"] == "detach" else "morph", "box": g["box"], "geo": g}
     mode = g.get("collision", "inside")

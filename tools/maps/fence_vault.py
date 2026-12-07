@@ -205,34 +205,56 @@ def fill_quads(src):
             like = [round(float(np.mean([q[i] for q in P])), 3) for i in range(3)]
             out.append({"name": "fence vault fill %s %d" % (face, k + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
                         "thickness": 0.04, "like": like, "_terrain_found_m_out": gaps})
-    # the ditch north of run B and around run A's corner post: base collision at -2.26 .. -2.45 between the planks, the bank in the north (the
-    # assault level's ground, -1.55 .. -1.45), the bank in the west (-1.6 .. -1.9) and the deck in the east (-2.13).  From the ditch the plank
-    # top stood 2.1 - 2.2 m up (over the 2 m vault).  A flat slab at bank height (the first fix) stood 0.7 - 0.9 m over the ditch on its
-    # sides, so a player who stepped off it could not get back to the fence.  Now: one sloped fill over the whole ditch, a grid whose
-    # vertices on firm ground keep the ground's height and whose ditch vertices are solved smooth between them (Laplace), so every open
-    # edge meets the ground next to it.  At the fence face (and under the planks) the field is free (no ground to meet there).
-    out += ditch_quads(src, fc, out)
+    # north of run B: the assault level's invisible block (BOXN: 27 triangles of its -phys item 0, top -1.2 .. -1.57, sides down to the
+    # ground at -1.8 .. -2.13, 0.3 - 0.6 m proud: the "square block" players met there) goes (boxn_delete), and the ditch along the fence
+    # (-2.2 .. -2.45, a 0.5 m cliff to the west bank) is filled: one grid over the whole corner (ground_grid), its outer edges and the gentle firm
+    # ground inside keep the ground's height, the ditch, the bank's cliff and the fence face are solved smooth between them (Laplace).
+    out += ground_grid(src, fc, out)
     return out
 
 
-DITCH_X = (58.55, 59.40, 60.85)                        # west part (x 58.55 .. 59.40: from A-west 3's north edge) and east part (to run B's east cap)
-DITCH_Z1 = 470.48                                      # the north edge, on the bank
-DITCH_LOW = -1.95                                      # ground below this inside the grid = ditch (solved), above = firm (kept): bank -1.4 .. -1.9, ditch -2.0 .. -2.45
-DITCH_CELL = 0.25
-DITCH_FACE_Y = None
+BOXN_LEVEL, BOXN_ITEM = LEVEL, 0
+BOXN = (58.6, 61.0, 469.8, 472.3)                       # x0 x1 z0 z1: wholly inside = the block's triangles (27, checked)
+BOXN_TRIS = 27
+GRID_X = (57.5, 59.40, 61.75)                          # west edge (the bank, -1.4 .. -1.9), the corner post (run B starts east of it), east edge (deck -2.13,
+                                                       # past the stock 0.28 m step at x 61.3)
+GRID_Z1 = 472.25                                       # the north edge (ground -1.36 .. -1.85; the row north of it has raised scraps)
+GRID_CELL = 0.5                                        # m (one quad = one new section of the item: 118 quads at 0.25 m ran out of slots)
+GRID_GENTLE = 0.12                                     # m: firm ground vertex kept when every grid neighbour's ground is within this (else solved: cliff)
+GRID_LOW = -1.95                                       # ground below this = ditch (solved)
+GRID_SKIP = 0.03                                       # m: a cell whose solved corners and the ground inside it agree to this is left to the ground
+
+
+def _boxn_tris(src):
+    import level_edit as L
+    _, items = L.phys_items(os.path.join(src, BOXN_LEVEL + "-phys.pak"))
+    _, T, _ = L.hc.triangles(items[BOXN_ITEM].mesh)
+    m = (T[:, :, 0].min(1) >= BOXN[0]) & (T[:, :, 0].max(1) <= BOXN[1]) & (T[:, :, 2].min(1) >= BOXN[2]) & (T[:, :, 2].max(1) <= BOXN[3])
+    if int(m.sum()) != BOXN_TRIS:
+        raise SystemExit("fence_vault: expected %d block triangles in %s item %d, found %d" % (BOXN_TRIS, BOXN_LEVEL, BOXN_ITEM, int(m.sum())))
+    return T[m]
+
+
+def boxn_delete(src):
+    """colledit "delete" of the invisible block (world positions, as the Scene Editor's own deletes)"""
+    T = _boxn_tris(src)
+    return [{"name": "fence corner invisible block (assault item 0)", "level": BOXN_LEVEL, "kind": "delete", "active": True,
+             "tris": [[round(float(v), 5) for v in t.reshape(-1)] for t in T]}]
 
 
 def _ground_tris(src, extra):
-    """up-facing collision triangles of both levels near the fence corner (+ the run A fill slabs' tops)"""
+    """up-facing collision triangles of both levels near the fence corner, without the invisible block (+ the run A fill slabs' tops)"""
     import level_edit as L
     allT = []
     for lv in (FILL_LEVEL, LEVEL):
         _, items = L.phys_items(os.path.join(src, lv + "-phys.pak"))
-        for it in items:
+        for k, it in enumerate(items):
             _, T, _ = L.hc.triangles(it.mesh)
             n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-            up = n[:, 1] / (np.linalg.norm(n, axis=1) + 1e-12) > 0.5
-            m = up & (T[:, :, 0].max(1) > 57.5) & (T[:, :, 0].min(1) < 62.0) & (T[:, :, 2].max(1) > 468.5) & (T[:, :, 2].min(1) < 471.5)
+            up = np.abs(n[:, 1]) / (np.linalg.norm(n, axis=1) + 1e-12) > 0.5
+            m = up & (T[:, :, 0].max(1) > 57.0) & (T[:, :, 0].min(1) < 62.0) & (T[:, :, 2].max(1) > 468.5) & (T[:, :, 2].min(1) < 472.8)
+            if lv == BOXN_LEVEL and k == BOXN_ITEM:
+                m &= ~((T[:, :, 0].min(1) >= BOXN[0]) & (T[:, :, 0].max(1) <= BOXN[1]) & (T[:, :, 2].min(1) >= BOXN[2]) & (T[:, :, 2].max(1) <= BOXN[3]))
             allT.append(T[m])
     for e in extra:
         P = np.array(e["points"], float) + [0.0, e.get("thickness", 0.04) / 2, 0.0]
@@ -246,35 +268,49 @@ def ground_y(T, x, z, top=-1.0):
     return float(y.max()) if len(y) else float("nan")
 
 
-def ditch_quads(src, fc, slabs):
+def _grid(src, fc, slabs):
+    """-> xs, zs, used, fixed, G (ground), H (solved), T"""
     T = _ground_tris(src, slabs)
     zn = fc["B-north"][0][1]
-    zs = [FILL_Z[1]] + list(np.linspace(zn - 0.02, DITCH_Z1, int(round((DITCH_Z1 - zn) / DITCH_CELL)) + 1))
-    nw = max(1, int(round((DITCH_X[1] - DITCH_X[0]) / DITCH_CELL)))
-    ne = max(1, int(round((DITCH_X[2] - DITCH_X[1]) / DITCH_CELL)))
-    xs = list(np.linspace(DITCH_X[0], DITCH_X[1], nw + 1)) + list(np.linspace(DITCH_X[1], DITCH_X[2], ne + 1))[1:]
+    nzr = int(round((GRID_Z1 - zn) / GRID_CELL))
+    zs = [FILL_Z[1]] + list(np.linspace(zn - 0.02, GRID_Z1, nzr + 1))
+    nw = max(1, int(round((GRID_X[1] - GRID_X[0]) / GRID_CELL)))
+    ne = max(1, int(round((GRID_X[2] - GRID_X[1]) / GRID_CELL)))
+    xs = list(np.linspace(GRID_X[0], GRID_X[1], nw + 1)) + list(np.linspace(GRID_X[1], GRID_X[2], ne + 1))[1:]
     nx, nz = len(xs), len(zs)
     used = np.ones((nz, nx), bool)
     used[0, nw + 1:] = False                           # the row at z 469.38 is only the west part's (east of the corner post it is run B / A-east)
-    used[0, nw] = True
+    for b in range(nw + 1, nx):                        # ... and east of run B's east post (else a 14 cm crack 0.4 m deep along the grid's south edge)
+        used[0, b] = xs[b] >= RUN_B_X[1] + 0.2
     G = np.array([[ground_y(T, x, z) for x in xs] for z in zs])
-    free = np.zeros((nz, nx), bool)                    # at the fence: no ground to meet
-    for i, x in enumerate(xs):
-        if x >= DITCH_X[1] - 1e-6 and x <= RUN_B_X[1] + 0.25:
-            free[1, i] = True
-    free[0, nw] = True                                 # the corner post's west foot
+    face = np.zeros((nz, nx), bool)                    # under / at the fence's north face and east of it to the deck: no ground to meet
+    face[1, nw:] = True
+    face[0, nw] = True                                 # the corner post's west foot
+    face[0, nw + 1:] = used[0, nw + 1:]                # east of run B: the ditch's end and the deck's crack (x 61.5, z 469.5, -4.8): solved
     edge = np.zeros((nz, nx), bool)
     edge[-1, :] = True
     edge[:, 0] = True
-    edge[1:, -1] = True
+    edge[2:, -1] = True                                # (the east edge's face-row corner is solved: the deck's crack at x 61.5, z 469.5 drops to -4.8)
     edge[0, :nw] = True                                # A-west 3's north edge
-    fixed = used & ~free & (edge | (G > DITCH_LOW)) & np.isfinite(G)
+    gentle = np.zeros((nz, nx), bool)
+    for a in range(nz):
+        for b in range(nx):
+            nb = [G[a2, b2] for a2, b2 in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)) if 0 <= a2 < nz and 0 <= b2 < nx and used[a2, b2]]
+            gentle[a, b] = bool(nb) and np.isfinite(G[a, b]) and all(np.isfinite(v) and abs(v - G[a, b]) <= GRID_GENTLE for v in nb)
+    calm = gentle.copy()                               # a firm vertex next to a cliff vertex is solved too: the slope spreads over 2 more cells
+    for a in range(nz):
+        for b in range(nx):
+            if any(0 <= a2 < nz and 0 <= b2 < nx and used[a2, b2] and not gentle[a2, b2]
+                   for a2, b2 in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1))):
+                calm[a, b] = False
+    top = np.zeros((nz, nx), bool)                     # a cliff's top (no neighbour higher by more than GRID_GENTLE) stays: the slope goes down from it
+    for a in range(nz):
+        for b in range(nx):
+            nb = [G[a2, b2] for a2, b2 in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)) if 0 <= a2 < nz and 0 <= b2 < nx and used[a2, b2]]
+            top[a, b] = np.isfinite(G[a, b]) and all(not np.isfinite(v) or v - G[a, b] <= GRID_GENTLE for v in nb)
+    fixed = used & ~face & np.isfinite(G) & (edge | ((calm | top) & (G > GRID_LOW)))
     H = np.where(fixed, G, np.nan)
     H[used & ~fixed] = np.nanmean(G[fixed])
-    if DITCH_FACE_Y is not None:                       # the fence face row held at this height (vault: feet <= 2 m below the plank top)
-        for i in range(nx):
-            if free[1, i]:
-                fixed[1, i], H[1, i] = True, DITCH_FACE_Y
     for _ in range(4000):
         for a in range(nz):
             for b in range(nx):
@@ -283,18 +319,33 @@ def ditch_quads(src, fc, slabs):
                 nb = [H[a2, b2] for a2, b2 in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1))
                       if 0 <= a2 < nz and 0 <= b2 < nx and used[a2, b2]]
                 H[a, b] = sum(nb) / len(nb)
+    return xs, zs, used, fixed, G, H, T, nw
+
+
+def ground_grid(src, fc, slabs):
+    xs, zs, used, fixed, G, H, T, nw = _grid(src, fc, slabs)
+    nx, nz = len(xs), len(zs)
     out = []
     for a in range(nz - 1):
         for b in range(nx - 1):
             cell = [(a, b), (a, b + 1), (a + 1, b + 1), (a + 1, b)]
             if not all(used[q] for q in cell):
                 continue
-            P = [[round(float(xs[q[1]]), 4), round(float(H[q]), 4), round(float(zs[q[0]]), 4)] for q in cell]
-            P = [[p[0], round(p[1] - 0.02, 4), p[2]] for p in P]       # top (2 cm over the points) = the ground / the solved height
+            over = []                                  # the solved surface over the ground inside the cell
+            for u in np.linspace(0, 1, 5):
+                for v in np.linspace(0, 1, 5):
+                    x = xs[b] + (xs[b + 1] - xs[b]) * u
+                    z = zs[a] + (zs[a + 1] - zs[a]) * v
+                    h = (H[a, b] * (1 - u) * (1 - v) + H[a, b + 1] * u * (1 - v) + H[a + 1, b + 1] * u * v + H[a + 1, b] * (1 - u) * v)
+                    g = ground_y(T, x, z)
+                    over.append(h - g if np.isfinite(g) else 1.0)
+            if max(over) <= GRID_SKIP:                 # the ground is already there (or higher): left to it (Houses item 7 has ~50 free section slots)
+                continue
+            P = [[round(float(xs[q[1]]), 4), round(float(H[q]) - 0.02, 4), round(float(zs[q[0]]), 4)] for q in cell]   # top 2 cm over the points
             like = [round(float(np.mean([q[i] for q in P])), 3) for i in range(3)]
-            out.append({"name": "fence vault fill ditch %d" % (len(out) + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
+            out.append({"name": "fence vault fill ground %d" % (len(out) + 1), "level": FILL_LEVEL, "kind": "quad", "active": True, "points": P,
                         "thickness": 0.04, "like": like, "_terrain_found_m_out": [int(fixed[q]) for q in cell]})
-    face = [H[1, i] for i in range(nx) if free[1, i] and xs[i] <= RUN_B_X[1]]
+    face = [H[1, i] for i in range(nx) if xs[i] >= RUN_B_X[0] - 1e-6 and xs[i] <= RUN_B_X[1] + 1e-6]
     GROUND["B-north"] = round(float(np.mean(face)), 3)
     return out
 
@@ -330,6 +381,11 @@ def featuredb(src):
         for k in ("prev", "next"):
             e[k] = e[k] if e[k] == 65535 else e[k] + base
         edges.append(e)
+    base = len(edges)
+    for e in porch_ledge.car_edges(src):                  # the moved sedan's belt-line vault + roof climb records (it had none)
+        for k in ("prev", "next"):
+            e[k] = e[k] if e[k] == 65535 else e[k] + base
+        edges.append(e)
     return {"edges": edges, "posts": posts, "outlines": []}
 
 
@@ -347,11 +403,13 @@ def main(a):
     print("geoedits: %d fence removal / old sink entries out, %d sink entries in (%d triangles), -> %s" % (len(old), len(new), sum(len(e["tris"]) for e in new), a[1]))
     ca = os.path.join(HERE, "data", "houses-colledits-auto.json")
     cd = json.load(open(ca, encoding="utf-8")) if os.path.exists(ca) else {"key": "houses", "version": 1, "edits": []}
-    cd["_comment"] = "collision slabs over the terrain collision's hole along the bow-house corner fence (tools/maps/fence_vault.py fill_quads)"
+    cd["_comment"] = ("collision slabs over the terrain collision's hole along the bow-house corner fence and the ground north of it, and the "
+                      "invisible block there deleted (tools/maps/fence_vault.py fill_quads, boxn_delete)")
     fill = fill_quads(src)
-    cd["edits"] = [e for e in cd["edits"] if not e.get("name", "").startswith("fence vault fill ")] + fill
+    gone = boxn_delete(src)
+    cd["edits"] = [e for e in cd["edits"] if not e.get("name", "").startswith(("fence vault fill ", "fence corner invisible block"))] + gone + fill
     json.dump(cd, open(ca, "w", encoding="utf-8", newline="\n"), indent=1)
-    print("fill: %d collision slabs -> %s (%s)" % (len(fill), ca, ", ".join("%s %s" % (e["name"][-8:], e["_terrain_found_m_out"]) for e in fill)))
+    print("fill: %d collision slabs + %d triangles deleted -> %s" % (len(fill), sum(len(e["tris"]) for e in gone), ca))
     fx = os.path.join(HERE, "data", "fixes", "openings-houses.json")
     cur = json.load(open(fx, encoding="utf-8")) if os.path.exists(fx) else {"_comment": "", "key": "houses", "openings": [], "edits": []}
     cur["_comment"] = "featuredb = vault edges + low-cover posts of the sunk bow-house fence (tools/maps/fence_vault.py); stock_edits.stage writes them into the Houses map pak's FEATURE_DB_2"

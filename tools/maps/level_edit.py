@@ -1787,6 +1787,55 @@ def _variant_only(p):
     return [it for it in find_instances(p, True) if it.pak_off not in base]
 
 
+def unbounded_record(p, o):
+    """a placement record whose two boxes are +1e38 / -1e38 (min > max: no own geometry box; find_instances skips it): the "-wet" companion of a
+    vehicle (compact-sedan-a-wet.ma at the body's own matrix, Houses t2r-assault-level-layout-1 0x157ba0: the car's rain / glass layer).
+    -> Instance (idx = -1, wlo = whi = its translation) or None.  Only by explicit offset: box searches never select it."""
+    try:
+        a = np.frombuffer(p.d, "<f4", 32, o).astype(np.float64)
+    except Exception:
+        return None
+    if a[3] != 0 or a[7] != 0 or a[11] != 0 or a[15] != 1 or not np.isfinite(a[:15]).all() or np.abs(a[12:15]).max() > 1e5:
+        return None
+    if not ((a[16:19] >= 1e37).all() and (a[20:23] <= -1e37).all() and (a[24:27] >= 1e37).all() and (a[28:31] <= -1e37).all()):
+        return None
+    nm = _proto_of(p, o)
+    if not nm:
+        return None
+    it = Instance()
+    it.pak_off, it.page = o, None
+    it.loc = it.parent = it.count = None
+    it.idx = -1
+    it.M = a[:16].reshape(4, 4).copy()
+    it.lo = it.hi = np.zeros(3)
+    it.wlo = it.whi = it.M[3, :3].copy()
+    it.proto = nm
+    it.subs = []
+    it.names = [(nm.split("/")[-1], [])]
+    return it
+
+
+def patch_plan(e, p):
+    """edit "patch_floats": {"action": "patch_floats", "level": L, "box": [...], "collision": false,
+    "writes": [{"off": "0x124180", "expect": [floats], "new": [floats]}]}: raw float32 runs of a level pak that belong to a moved prop but are not
+    its placement (the occluder quads and the leaf-kit cull box of a car, porch_ledge.py car).  The source must hold `expect` exactly (to 1e-4):
+    a re-extracted pak with other contents stops the build.  -> [(offset, bytes)]"""
+    out = []
+    for w in e["writes"]:
+        o = int(w["off"], 16) if isinstance(w["off"], str) else int(w["off"])
+        old = np.frombuffer(p.d, "<f4", len(w["expect"]), o).astype(np.float64)
+        if len(w["new"]) != len(w["expect"]) or np.abs(old - np.asarray(w["expect"], float)).max() > 1e-4:
+            raise SystemExit("edit %r: the floats at %#x are %s, not the expected %s" % (e.get("name"), o, np.round(old, 4).tolist()[:6], w["expect"][:6]))
+        out.append((o, np.asarray(w["new"], "<f4").tobytes()))
+    return out
+
+
+def patch_records(level_edits):
+    """for verify: [(offset, length)] written by the 'patch_floats' edits"""
+    return [(int(w["off"], 16) if isinstance(w["off"], str) else int(w["off"]), 4 * len(w["new"]))
+            for e in level_edits if e.get("action") == "patch_floats" for w in e["writes"]]
+
+
 def _variants(p):
     """{offset: variant-layout Instance} of a pak, cached on the pak object (an id()-keyed cache served a freed pak's data to a new one)"""
     v = getattr(p, "_t2r_variants", None)
@@ -1850,6 +1899,12 @@ def resolve_records(p, insts, want, name=None, log=print, union=None, entries=Fa
                 out.append(it)
             continue
         var = _variants(p)
+        ub = unbounded_record(p, o)
+        if ub is not None:
+            if o not in seen:
+                seen.add(o)
+                out.append(ub)
+            continue
         h = entry_of(p, insts + list(var.values()), o)
         if h is None:
             raise SystemExit("edit %r: offset %#x is neither a placement record nor a draw entry of one" % (name, o))
@@ -2425,6 +2480,9 @@ def plan_edits(level_edits, src_render, src_phys):
         if e["action"] == "copy":                          # placement records copied over donor records (an RV for the Overpass cover)
             plans.append({"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}, "copy": copy_plan(e, src_render, insts)})
             continue
+        if e["action"] == "patch_floats":                  # occluder / cull-box floats that go with a moved prop (checked against the source)
+            plans.append({"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}, "patch": patch_plan(e, src_render)})
+            continue
         box = _spec_box(e)
         pl = {"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}}
         rc = e.get("render", {})
@@ -2596,6 +2654,9 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
                                                                                 dit.proto.split("/")[-1], np.round(np.frombuffer(rec, "<f4", 3, 48), 3).tolist()))
         for o_, data_ in (pl.get("vis") or {}).get("writes", []):
             rb[o_:o_ + len(data_)] = data_
+        for o_, data_ in pl.get("patch", []):
+            rb[o_:o_ + len(data_)] = data_
+            log("  render %s: %d floats patched @%#x" % (e.get("name"), len(data_) // 4, o_))
         for it in pl["render"]:
             if it.loc is not None and act in ("move", "rotate", "transform"):     # a draw entry moved on its own (Scene Editor move of one ivy clump of a group):
                 W = edit_matrix(it.M, act, pl["pivot"], e.get("delta"), e.get("angle", 0.0), -1000.0, e.get("rot"))   # its new world matrix,
@@ -2931,7 +2992,7 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
     sr = ndpak.Pak(src[""]) if "" in src else None
     plans = plan_edits(le, sr, src.get("-phys"))
     for pl in plans:
-        if not pl["render"] and not pl["collision"] and not pl["cut"] and not pl.get("copy") and not (pl.get("vis") or {}).get("writes") and not pl["edit"].get("tolerant"):
+        if not pl["render"] and not pl["collision"] and not pl["cut"] and not pl.get("copy") and not (pl.get("vis") or {}).get("writes") and not pl.get("patch") and not pl["edit"].get("tolerant"):
             raise SystemExit("level edit %r: nothing inside the box %s (no render instance, no collision triangle)" % (
                 pl["edit"].get("name"), pl["edit"]["box"]))
     out_r = os.path.join(out_dir, lv + ".pak") if sr else None
@@ -3237,12 +3298,12 @@ def entry_records(level_edits, src_path):
             continue
         want = {int(o, 16) if isinstance(o, str) else int(o) for o in rc["offsets"]}
         for h in resolve_records(p, insts, want, e.get("name"), lambda *a: None, union=union if e.get("action") == "remove" else None):
-            if h.loc is not None:
+            if h.loc is not None or h.idx == -1:              # a draw entry, or an unbounded record (its own matrix, no box: find_instances misses it)
                 out[h.pak_off] = float(rc.get("hide_dy", -1000.0)) if e.get("action") == "remove" else None
     return out
 
 
-def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None):
+def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None, patches=()):
     a, b = open(src_path, "rb").read(), open(out_path, "rb").read()
     if len(a) != len(b):
         log("  render pak size changed")
@@ -3269,6 +3330,8 @@ def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None
             cover[do:do + REC] = True
     for x, y in moved:
         cover[x.pak_off:x.pak_off + 64] = True
+    for o_, n_ in patches:                                     # 'patch_floats' edits: the listed float runs only
+        cover[o_:o_ + n_] = True
     for eo, dy in sorted((entries or {}).items(), key=lambda kv: kv[0]):   # hidden draw entries: ONLY the translation y of the entry's own matrix, by hide_dy
         if dy is None:                                         # a draw entry moved on its own: its matrix may change, nothing else
             cover[eo:eo + 64] = True
@@ -3560,7 +3623,8 @@ def main(argv):
             if os.path.exists(os.path.join(out, lv + ".pak")):
                 ok &= verify_render(os.path.join(src, lv + ".pak"), os.path.join(out, lv + ".pak"), copies=copy_records([e for e in edits if e["level"] == lv], os.path.join(src, lv + ".pak")),
                                      entries=entry_records([e for e in edits if e["level"] == lv], os.path.join(src, lv + ".pak")),
-                                     vis=[e for e in edits if e["level"] == lv and e["action"] == "vis_open"])
+                                     vis=[e for e in edits if e["level"] == lv and e["action"] == "vis_open"],
+                                     patches=patch_records([e for e in edits if e["level"] == lv]))
         for e in edits:
             if "clear" not in e:
                 continue
