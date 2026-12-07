@@ -4,7 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); import
 def run(name,S=None,force=False,exe='gvmat.exe'):
     D=L.CACHE+name; O=D+'/lb/'; os.makedirs(O,exist_ok=True)
     if S is None: S=L.load(name)
-    if not force and os.path.exists(O+'mat.bin') and os.path.getsize(O+'mat.bin')==20*len(S.V) and os.path.getmtime(O+'mat.bin')>max(os.path.getmtime(D+'/map/draws.bin'),os.path.getmtime(HERE+'/../gameview/'+exe) if os.path.exists(HERE+'/../gameview/'+exe) else 0): return     # a newer gvmat.exe makes them again (older shaders came out black in earlier builds) np.fromfile(O+'mat.bin','<u4').reshape(-1,5)
+    if not force and os.path.exists(O+'mat.bin') and os.path.getsize(O+'mat.bin')==20*len(S.V) and os.path.getmtime(O+'mat.bin')>max(os.path.getmtime(D+'/map/draws.bin'),os.path.getmtime(HERE+'/../gameview/'+exe) if os.path.exists(HERE+'/../gameview/'+exe) else 0): return np.fromfile(O+'mat.bin','<u4').reshape(-1,5)     # a newer gvmat.exe makes them again (older shaders came out black in earlier builds) np.fromfile(O+'mat.bin','<u4').reshape(-1,5)
     if not os.path.exists(D+'/map/gs.txt') or os.path.getmtime(D+'/map/gs.txt')<os.path.getmtime(D+'/map/draws.bin'): lb_gs.run(D+'/map')
     S.first.astype('<u4').tofile(O+'first.bin'); h=sorted({int(x,16) for m in S.M for x in m['lm'].values()}); np.array(h,'<u8').tofile(O+'skip.bin')
     e=dict(os.environ,LB_MAT=O+'mat.bin',LB_FIRST=O+'first.bin',LB_SKIP=O+'skip.bin'); g=HERE+'/../gameview/'; x=g+exe
