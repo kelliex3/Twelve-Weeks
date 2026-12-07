@@ -1448,7 +1448,9 @@ def stage_modfs(salt=0):
     sys.path.insert(0, os.path.join(TOOLS, "models", "figures"))
     import ship
     fdir = os.path.join(STAGE, "gtex1", "streaming", "t2r", "clan")
-    for f in ship.main(os.path.join(ROOT, "re", "figures"), fdir):
+    _fig_files = _bc.cached("art-figures", [_bc.Code("ship"), _env_scoped("ship"), _re("figures"), _re("tips-1118", "src")],     # (pure image work: cached by code + art)
+                            lambda: ship.main(os.path.join(ROOT, "re", "figures"), fdir), dirs=[fdir])
+    for f in _fig_files:
         p = "gtex1/streaming/t2r/clan/" + f
         for lst in (paths, order):
             if p not in lst:
@@ -1459,7 +1461,8 @@ def stage_modfs(salt=0):
     # tools/ext/clanend.c) -> streaming/t2r/clanend/*.png from re/clan-end/tex (re/win-screen-1112/src/make_ingame.py)
     import clanend_ship
     cdir = os.path.join(STAGE, "gtex1", "streaming", "t2r", "clanend")
-    for f in clanend_ship.main(os.path.join(ROOT, "re", "clan-end", "tex"), cdir):
+    for f in _bc.cached("art-clanend", [_bc.Code("clanend_ship"), _env_scoped("clanend_ship"), _re("clan-end", "tex")],
+                        lambda: clanend_ship.main(os.path.join(ROOT, "re", "clan-end", "tex"), cdir), dirs=[cdir]):
         p = "gtex1/streaming/t2r/clanend/" + f
         for lst in (paths, order):
             if p not in lst:
@@ -1470,7 +1473,8 @@ def stage_modfs(salt=0):
     # streaming/t2r/choose/*.png from re/choose-1115/tex (re/choose-1115/src/make_ingame_choose.py)
     import choose_ship
     chdir = os.path.join(STAGE, "gtex1", "streaming", "t2r", "choose")
-    for f in choose_ship.main(os.path.join(ROOT, "re", "choose-1115", "tex"), chdir):
+    for f in _bc.cached("art-choose", [_bc.Code("choose_ship"), _env_scoped("choose_ship"), _re("choose-1115", "tex")],
+                        lambda: choose_ship.main(os.path.join(ROOT, "re", "choose-1115", "tex"), chdir), dirs=[chdir]):
         p = "gtex1/streaming/t2r/choose/" + f
         for lst in (paths, order):
             if p not in lst:
@@ -1485,7 +1489,8 @@ def stage_modfs(salt=0):
     if os.path.isdir(evtex) and any(f.endswith(".png") for f in os.listdir(evtex)):
         import clanev_ship
         evdir = os.path.join(STAGE, "gtex1", "streaming", "t2r", "clanev")
-        _evf = clanev_ship.main(evtex, evdir)
+        _evf = _bc.cached("art-clanev", [_bc.Code("clanev_ship"), _env_scoped("clanev_ship"), _re("clan-events-1117", "tex")],
+                          lambda: clanev_ship.main(evtex, evdir), dirs=[evdir])
         for f in os.listdir(evdir):                 # (a stage dir of an older build: its resolution copies must not ride along)
             if f not in _evf:
                 os.remove(os.path.join(evdir, f))
@@ -1500,7 +1505,8 @@ def stage_modfs(salt=0):
     # re/achievements-1117/tex (re/achievements-1117/src: fist.py / obj.py / glyph.py + emblem.py)
     import ach_ship
     adir = os.path.join(STAGE, "gtex1", "streaming", "t2r", "ach")
-    for f in ach_ship.main(os.path.join(ROOT, "re", "achievements-1117", "tex"), adir):
+    for f in _bc.cached("art-ach", [_bc.Code("ach_ship"), _env_scoped("ach_ship"), _re("achievements-1117", "tex")],
+                        lambda: ach_ship.main(os.path.join(ROOT, "re", "achievements-1117", "tex"), adir), dirs=[adir]):
         p = "gtex1/streaming/t2r/ach/" + f
         for lst in (paths, order):
             if p not in lst:

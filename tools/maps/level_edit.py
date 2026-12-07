@@ -2771,7 +2771,8 @@ def levels_of(edits):
     return out
 
 
-_CODE_DEPS = ("level_edit.py", "geoedit.py", "level_morph.py", "coll_edit.py", "havok_convert.py", "snow_fill.py", "snow_stitch.py", "openings.py")
+# (geoedit.py is not here: it only turns the editor's files into edit dicts, and the edits are hashed themselves)
+_CODE_DEPS = ("level_edit.py", "level_morph.py", "coll_edit.py", "havok_convert.py", "snow_fill.py", "snow_stitch.py", "openings.py")
 
 
 def _digest_parts(edits, src_paths):
@@ -2782,7 +2783,8 @@ def _digest_parts(edits, src_paths):
         for d in (HERE, os.path.join(HERE, "..", "models")):
             f = os.path.join(d, n)
             if os.path.exists(f):
-                parts["code:" + n] = hashlib.sha1(open(f, "rb").read()).hexdigest()[:10]
+                import codesig
+                parts["code:" + n] = codesig.code_sig(f)          # code, not text: a comment edit no longer makes every level stale
                 break
     return parts
 
@@ -2847,6 +2849,14 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
 def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print, key=None):
     """Run every edit of a map: fetch the source paks of each level, write <out_dir>/<level>[-phys].pak.
     -> [paths written]  (sp_maps_build.stage_edits copies them into the staged mod tree's pak68/)"""
+    import time as _time
+    _t = [_time.time()]
+    _mk = key or os.path.basename(os.path.normpath(out_dir or os.path.join(work_dir or CACHE, "out")))
+
+    def _phase(nm):       # wall time per stage in the build log (one stage once hid most of the map step)
+        now = _time.time()
+        log("  map %s: %s %.1f s" % (_mk, nm, now - _t[0]))
+        _t[0] = now
     work_dir = work_dir or CACHE
     out_dir = out_dir or os.path.join(work_dir, "out")
     written = []
@@ -2889,32 +2899,41 @@ def build_edits(edits, work_dir=None, out_dir=None, game=None, log=print, key=No
         done = {t[0]: b for t, b in zip(todo, built)}
     for lv, files in order:
         written += files if files is not None else done[lv]
+    _phase("level edits (%d of %d levels stale)" % (len(todo), len(order)))
     if morph:
         import level_morph
         written = level_morph.apply_all(morph, written, work_dir, out_dir, game, log)
+        _phase("morph / detach")
     if colled:
         import coll_edit
         written = coll_edit.apply_all(colled, written, work_dir, out_dir, game, log)
+        _phase("collision edits")
     # ghost shadow proxies (dark patches = shadows of removed things): cut orphan proxy triangles in every removal / morph box, fail if any is left
     for e in rayvis:                                # ray_vis levels no edit wrote: stock copies, so the sweep / caps / lightmap fix see them as before
         import vis_rays
         written = vis_rays.passthrough(written, e, work_dir, out_dir, game, log)
     import ghost_shadow_audit
     written = ghost_shadow_audit.sweep_to(written, all_edits, out_dir, log)      # (cut copies in <out_dir>/swept: the cached stage outputs are never edited in place)
+    _phase("ghost shadow sweep")
     # roof shadow caps (sun through the Supermarket ceiling with door sun on): casters under the roofs SP never shadow-capped
     import shadow_caps
     shadow_caps.apply_all(written, log)
+    _phase("roof shadow caps")
     # baked lightmap atlas (dark patches): rebake the texels that were buried under / inside now-gone geometry (lightmap_fix.py)
     import lightmap_fix
     import editor_bake
     editor_bake.unapply(written, log)                     # our injection of the last run off again: lightmap_fix sees its own output (its undo / up-to-date check)
     lightmap_fix.apply(written, all_edits, work_dir, game, log)
+    _phase("lightmap fix")
     # the level editor's Bake Light of these geometry edits (editor_bake.py, T2R_EDITOR_BAKE): its rebaked atlases + vertex light over lightmap_fix's
     written = editor_bake.apply(written, key or os.path.basename(os.path.normpath(out_dir)), work_dir, game, out_dir, log)
+    _phase("editor bake")
     # exact PVS opening by ray casting (maps with "ray_vis" in sp_maps.json; they get no auto vis): copies in <out_dir>/rayvis
     for e in rayvis:
         import vis_rays
         written = vis_rays.apply_to(written, e, work_dir, out_dir, game, log)
+    if rayvis:
+        _phase("ray vis")
     return written
 
 

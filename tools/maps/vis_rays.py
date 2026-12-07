@@ -570,34 +570,76 @@ def page_table(d):
     return pt, [list(struct.unpack_from("<III", d, pt + 12 * i)) for i in range(n)]
 
 
-def fit_encode(v, mask, slot):
+def fit_encode(v, mask, slot, max_extra=None):
     """a Huffman stream of a SUPERSET of mask that fits `slot` bytes (bytes upgraded to coded supersets, best code bits saved per added bit
-    first): -> (stream, final mask) or None"""
+    first): -> (stream, final mask) or None.  max_extra: give up (None) once more bits than that were added (write_level's widen_max: it
+    rejects such a result anyway).
+
+    Same greedy as the old per-step search (old: v.encode + a len(data) x codes scan per step, up to 4 x len(data) steps: 10+ min per
+    Supermarket level).  A byte's score only depends on its value (its code length is always L(value)), so the best upgrade of every byte
+    value is a 256-entry table; the first byte with the highest score wins like before (numpy argmax = first max).  The stream length is the
+    sum of the code lengths encode() uses (uncoded bytes -> their fewest-bits superset, trailing zero bytes dropped, + eof), checked against
+    encode() on the first and the final step."""
     c = v.codetable()
     data = bytearray(mask.to_bytes(max((mask.bit_length() + 7) // 8, 1), "little"))
     while len(data) < v.nbytes:
         data.append(0)
     coded = [y for y in c if isinstance(y, int)]
+    tabs = getattr(v, "_fit_tabs", None)
+    if tabs is None:
+        INF = 1 << 30
 
-    def L(x):
-        return len(c[x]) if x in c else min(len(c[y]) for y in coded if y & x == x)
-    ln = [L(x) for x in data]
-    for _ in range(4 * len(data)):
-        enc = v.encode(bytes(data))
-        if len(enc) <= slot:
-            return enc, int.from_bytes(bytes(data), "little")
-        best = None
-        for i, x in enumerate(data):
+        def L(x):
+            return len(c[x]) if x in c else min((len(c[y]) for y in coded if y & x == x), default=INF)
+
+        def E(x):                                   # the code length encode() writes for byte x
+            if x in c:
+                return len(c[x])
+            cand = [y for y in coded if y & x == x]
+            return len(c[min(cand, key=lambda y: (bin(y).count("1"), y))]) if cand else INF
+        Lt = [L(x) for x in range(256)]
+        Et = np.array([E(x) for x in range(256)], np.int64)
+        score = np.full(256, -1.0)
+        up = np.zeros(256, np.int64)
+        for x in range(256):
+            best = None
             for y in coded:
-                if y & x == x and y != x and len(c[y]) < ln[i]:
-                    sc = (ln[i] - len(c[y])) / bin(y & ~x).count("1")
+                if y & x == x and y != x and len(c[y]) < Lt[x]:
+                    sc = (Lt[x] - len(c[y])) / bin(y & ~x).count("1")
                     if best is None or sc > best[0]:
-                        best = (sc, i, y)
-        if best is None:
+                        best = (sc, y)
+            if best is not None:
+                score[x], up[x] = best
+        tabs = v._fit_tabs = (Et, score, up)
+    Et, score, up = tabs
+    eof = len(c["eof"])
+    arr = np.frombuffer(bytes(data), np.uint8).copy()
+
+    def nbytes_of(a):
+        nz = np.flatnonzero(a)
+        bits = (int(Et[a[:nz[-1] + 1]].sum()) if len(nz) else 0) + eof
+        return (bits + 7) // 8
+    first = True
+    extra = 0
+    for _ in range(4 * len(data)):
+        n = nbytes_of(arr)
+        if first:
+            enc = v.encode(bytes(arr))             # (raises like before on a byte with no coded superset)
+            assert len(enc) == n, "fit_encode: length model %d != encode %d" % (n, len(enc))
+            first = False
+        if n <= slot:
+            enc = v.encode(bytes(arr))
+            assert len(enc) == n, "fit_encode: length model %d != encode %d" % (n, len(enc))
+            return enc, int.from_bytes(arr.tobytes(), "little")
+        sc = score[arr]
+        i = int(np.argmax(sc))
+        if sc[i] < 0:
             return None
-        _, i, y = best
-        data[i] = y
-        ln[i] = len(c[y])
+        x, y = int(arr[i]), int(up[arr[i]])
+        extra += bin(y & ~x).count("1")
+        if max_extra is not None and extra > max_extra:
+            return None
+        arr[i] = y
     return None
 
 
@@ -661,7 +703,7 @@ def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=
             d[base + off:base + off + len(enc)] = enc
             st["in_place"] += 1
             continue
-        ft = fit_encode(vs, new, sl) if widen_max > 0 else None
+        ft = fit_encode(vs, new, sl, widen_max) if widen_max > 0 else None
         if ft is not None and bin(ft[1] & ~new).count("1") <= widen_max:
             d[base + off:base + off + len(ft[0])] = ft[0]
             st["extra_bits"] += bin(ft[1] & ~new).count("1")
@@ -782,7 +824,8 @@ def apply_to(written, e, work_dir, out_dir, game=None, log=print):
     cfg["levels"] = [lv for lv in cfg["levels"] if lv in srcs]
     rdir = os.path.join(out_dir, "rayvis")
     os.makedirs(rdir, exist_ok=True)
-    code = hashlib.sha1(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:12]
+    import codesig
+    code = codesig.code_sig(os.path.abspath(__file__), 12)          # code, not text (comments / docstrings do not re-run the rays)
     sig = hashlib.sha1(json.dumps({"cfg": cfg, "code": code, "v": VERSION, "pv": PLAN_VERSION, "rem": [x.get("box") for x in m["edits"] if x.get("action") == "remove"],
                                    "in": {lv: file_digest(p) for lv, p in sorted(finals.items())},
                                    "src": {lv: file_digest(p) for lv, p in sorted(srcs.items())}}, sort_keys=True).encode()).hexdigest()[:16]

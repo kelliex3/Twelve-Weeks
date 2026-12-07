@@ -333,8 +333,9 @@ def sweep_pak_to(f, boxes, dst):
         for b in iter(lambda: fh.read(1 << 22), b""):
             h.update(b)
     h.update(json.dumps(boxes, sort_keys=True, default=str).encode())
-    h.update(open(__file__.replace(".pyc", ".py"), "rb").read())
-    h.update(open(os.path.join(HERE, "level_edit.py"), "rb").read())
+    import codesig                      # code, not text: a comment edit in level_edit.py no longer re-sweeps every level pak
+    h.update(codesig.code_sig(__file__.replace(".pyc", ".py"), 40).encode())
+    h.update(codesig.code_sig(os.path.join(HERE, "level_edit.py"), 40).encode())
     key = h.hexdigest()
     sig = dst + ".sig"
     if not os.environ.get("T2R_NO_BUILD_CACHE") and os.path.exists(sig):

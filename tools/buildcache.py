@@ -309,6 +309,38 @@ def _note(name, secs, how):
         print(f"STEP {name} {secs:.1f} s ({how})")
 
 
+def _part_digests(name, parts):
+    """[(sha1[:10], label)] per key part (computed on a miss only: the step runs anyway, so the extra hashing is noise)"""
+    out = []
+    for p in parts:
+        hh = hashlib.sha1()
+        try:
+            _feed(hh, p)
+            out.append([hh.hexdigest()[:10], str(p)[:90]])
+        except Exception as e:
+            out.append(["?", "%s (%s)" % (str(p)[:60], e)])
+    return out
+
+
+def _why_miss(name, parts, pdig):
+    """print which key parts differ from the newest stored entry of this step (the build log then says WHY a slow step re-ran)"""
+    try:
+        import json
+        d = os.path.join(CACHE_DIR, name)
+        ents = [os.path.join(d, x) for x in os.listdir(d) if os.path.isfile(os.path.join(d, x, "parts.json"))]
+        if not ents:
+            print(f"build cache: {name} - miss (no earlier entry with a part list)")
+            return
+        last = json.load(open(os.path.join(max(ents, key=lambda q: os.path.getmtime(os.path.join(q, "ok"))), "parts.json")))
+        if len(last) != len(pdig):
+            print(f"build cache: {name} - miss: key has {len(pdig)} parts, last entry {len(last)}")
+            return
+        ch = [lab for (h0, _), (h1, lab) in zip(last, pdig) if h0 != h1]
+        print(f"build cache: {name} - miss, changed: " + ("; ".join(ch) if ch else "(only the step name / code key)"))
+    except Exception as e:
+        print(f"build cache: {name} - miss (reason unknown: {e})")
+
+
 def cached(name, parts, fn, files=(), dirs=()):
     """Run fn() unless an entry for (name, parts) holds its result: `files` (absolute paths fn writes) and `dirs` (absolute
     directories fn fills) are restored from the entry, fn's return value comes from a pickle. Nothing is cached if fn raises
@@ -335,6 +367,8 @@ def cached(name, parts, fn, files=(), dirs=()):
             return ret
         except Exception as e:                      # a damaged entry: build for real
             print(f"build cache: {name} - entry unusable ({e}), rebuilding")
+    pdig = _part_digests(name, parts)
+    _why_miss(name, parts, pdig)
     ret = fn()
     t1 = time.perf_counter()
     try:
@@ -347,6 +381,11 @@ def cached(name, parts, fn, files=(), dirs=()):
                 shutil.copytree(d, os.path.join(tmp, f"d{i}"))
             with open(os.path.join(tmp, "ret.pkl"), "wb") as fh:
                 fh.write(blob)
+            try:
+                import json
+                json.dump(pdig, open(os.path.join(tmp, "parts.json"), "w"))
+            except Exception:
+                pass
             open(os.path.join(tmp, "ok"), "w").write("ok")
         _atomic_dir(entry, fill)
     except Exception as e:

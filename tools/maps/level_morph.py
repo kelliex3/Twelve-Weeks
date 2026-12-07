@@ -1194,10 +1194,11 @@ def _digest(edits, paths):
         h.update(str(os.path.getsize(p)).encode())
         h.update(hashlib.sha1(open(p, "rb").read()).digest())      # the CONTENT of the input pak: a same-size edit upstream (in-place tagfile edits) left stale output (window pocket)
     here = os.path.dirname(os.path.abspath(__file__))
-    for fn in sorted(("level_morph.py", "geoedit.py", "snow_fill.py", "snow_stitch.py", "level_edit.py", "coll_edit.py")):       # the CODE too: a pipeline fix must rebuild the cached morphed paks
+    import codesig
+    for fn in sorted(("level_morph.py", "snow_fill.py", "snow_stitch.py", "level_edit.py", "coll_edit.py")):       # the CODE too: a pipeline fix must rebuild the cached morphed paks; code_sig = comments / docstrings do not count; geoedit.py only makes the (hashed) edit dicts
         fp = os.path.join(here, fn)
         if os.path.exists(fp):
-            h.update(open(fp, "rb").read())
+            h.update(codesig.code_sig(fp, 40).encode())
     return h.hexdigest()[:12]
 
 

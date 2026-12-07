@@ -94,8 +94,26 @@ def pak_geos(stage, kind, name):
     """kind 'actor97' / 'pak68'; the stage's file wins (the mod's own and replaced paks)"""
     f = os.path.join(stage, kind, name + ".pak")
     if os.path.exists(f):
-        return count(open(f, "rb").read())
+        return _stage_count(f)
     return _game("%s/%s.pak" % (kind, name))
+
+
+_stage_memo = {}
+
+
+def _stage_count(f):
+    """count() of a staged pak, once per (path, size, mtime) per run, through mmap: only the page item tables are read (the old whole-file
+    read of every 100-300 MB level pak, again for every map + menu set, was most of the 70 s 'manifest write' step)"""
+    import mmap
+    st = os.stat(f)
+    k = (os.path.normcase(os.path.abspath(f)), st.st_size, st.st_mtime_ns)
+    if k not in _stage_memo:
+        if st.st_size == 0:
+            _stage_memo[k] = count(b"")
+        else:
+            with open(f, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+                _stage_memo[k] = count(mm)
+    return _stage_memo[k]
 
 
 REG = None                # another pak68.txt than the stage's (a dry run of a level def that is not staged yet)
