@@ -73190,25 +73190,57 @@ static uint64_t hr_player_state(uint8_t *me) {
     uint8_t *d = *(uint8_t **)(*m + 0x10);
     return d && !IsBadReadPtr(d + 0x18, 8) ? *(uint64_t *)(d + 0x18) : 0;
 }
+// Before this, the lock never engaged: during the bolt / reload the scope byte fa+0x698 is already
+// set: the player is in GunMove and the input carries aim, so the scope update scopes. What the camera, reticle and pose show is the
+// player gun's cached copy +0x5e84 (exe 0x140846920, from 0x1408469c3): 0 while [player+0x2f78] vfunc +0x50 (0.1f) or [player+0x3010]
+// vfunc +0x70 (0) answers "blocked", else fa+0x698. +0x2f78 vfunc +0x50 = 0x140c6e3e0: a weapon action (state type 9, phase not 2 / 3)
+// runs on the weapon anim [player+0x2fc8] (vfunc +0x48, 0x140c6e360) or its 'reload-loop' value is over 0.1: the bolt and the reload.
+// +0x3010 vfunc +0x70 = 0x140b8fae0: that object's mode +0x130 is 4 / 5 / 6 (or 2). So the over-the-shoulder view is "scoped, but
+// the view is held back". The lock now asks those same two checks: aim reaches the game only while the scope VIEW can come up (state one of
+// the five above and neither check blocked). Otherwise +0x294 / +0x296 are cleared: no aim, no pose, no camera zoom, no reticle, during
+// the whole bolt / reload, whether aim was held through it or pressed again in the middle.
+typedef uint8_t (*fn_hr_bf)(void *, float);
+typedef uint8_t (*fn_hr_bi)(void *, int);
+static int hr_view_blocked(uint8_t *me) {   // 0 = the scope view can come up, 1 / 2 = which check blocks it, -1 = unreadable
+    if (IsBadReadPtr(me + 0x2f78, 8) || IsBadReadPtr(me + 0x3010, 8)) return -1;
+    uint8_t *a = *(uint8_t **)(me + 0x2f78), *b = *(uint8_t **)(me + 0x3010);
+    if (!a || !b || IsBadReadPtr(a, 8) || IsBadReadPtr(b, 8)) return -1;
+    void **va = *(void ***)a, **vb = *(void ***)b;
+    if (!va || !vb || IsBadReadPtr(va + 0x50 / 8, 8) || IsBadReadPtr(vb + 0x70 / 8, 8) || !is_code(va[0x50 / 8]) || !is_code(vb[0x70 / 8])) return -1;
+    if (((fn_hr_bf)va[0x50 / 8])(a, 0.1f)) return 1;
+    if (((fn_hr_bi)vb[0x70 / 8])(b, 0)) return 2;
+    return 0;
+}
 static void hr_aimin_hook(uint8_t *in) {
     if (g_hr_aimlock && in && in == g_hr_aimin) in[0x296] = g_hr_desired;   // the update (toggle aim) reads last frame's real value
     g_aimin_tramp(in);
     if (!g_rifle_in_hand || !in) { g_hr_aimlock = 0; return; }
     typedef uint8_t *(*fn_me)(void);
     uint8_t *me = ((fn_me)VMA(0x180050390))();
-    if (!me || in != me + 0x4cb0 || IsBadReadPtr(me + 0x2F68, 8)) return;
+    if (!me || IsBadReadPtr(me + 0x2F68, 8)) return;
     uint8_t *fa = *(uint8_t **)(me + 0x2F68);
-    if (!fa || IsBadReadPtr(fa + 0x698, 1)) return;
-    uint64_t st = hr_player_state(me);
+    if (!fa || IsBadReadPtr(fa, 0x6a0)) return;
+    uint8_t *owner = *(uint8_t **)(fa + 8);              // the scope update reads [fa+8]+0x4cb0 and IsInState([fa+8])
+    if (!owner) return;
+    static int seen;
+    if (in != owner + 0x4cb0) return;
+    if (!seen) { seen = 1; xlog("hunting rifle aim lock: our player's input update seen (input %p, player %p%s)", (void *)in, (void *)owner, owner == me ? "" : ", NOT the local player object"); }
+    uint64_t st = hr_player_state(owner);
     int scope_state = st == 0x379c18aec5654894ULL /* Move */ || st == 0xb928688adfbb60c5ULL /* Prone */ || st == 0x275edb7727b759d4ULL /* GunMove */
                       || st == 0xf191a5d0f8309d71ULL /* GunMoveHorse */ || st == 0x52fb362a49be3697ULL /* Bipod */;
-    int lock = in[0x296] && !fa[0x698] && !scope_state;
-    static uint64_t since, why;
+    int g294 = in[0x294], g296 = in[0x296];
+    int vb = (g294 || g296) ? hr_view_blocked(owner) : 0;
+    if (vb < 0) {
+        static int nb; if (LOGCAP(nb, 3)) xlog("hunting rifle aim lock: blocker checks unreadable, lock skipped this frame");
+        vb = 0;
+    }
+    int lock = (g294 || g296) && (!scope_state || vb);
+    static uint64_t since, why; static int why_vb, why_sc;
     static int nl;
-    if (lock && !g_hr_aimlock) { since = GetTickCount64(); why = st; }
+    if (lock && !g_hr_aimlock) { since = GetTickCount64(); why = st; why_vb = vb; why_sc = fa[0x698]; }
     if (!lock && g_hr_aimlock && LOGCAP(nl, 40))
-        xlog("hunting rifle aim lock: %llu ms in state %llx (aim held back until the scope could come up), now state %llx scoped %d",
-             (unsigned long long)(GetTickCount64() - since), (unsigned long long)why, (unsigned long long)st, fa[0x698]);
+        xlog("hunting rifle aim lock: %llu ms (aim held back until the scope view could come up; start: state %llx check %d scoped %d), now state %llx",
+             (unsigned long long)(GetTickCount64() - since), (unsigned long long)why, why_vb, why_sc, (unsigned long long)st);
     g_hr_aimlock = lock;
     if (lock) { g_hr_aimin = in; g_hr_desired = in[0x296]; in[0x294] = 0; in[0x296] = 0; }
 }
