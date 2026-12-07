@@ -6,7 +6,7 @@ Toolchain (nothing on PATH, no installer): T2R_TOOLS (default ~/t2r-tools) holds
   llvm/clang+llvm-19.1.7-x86_64-pc-windows-msvc/bin   clang-cl, lld-link, llvm-rc, llvm-ml, llvm-mt
   winsysroot/                                          MSVC CRT/STL 14.44.17.14 + Windows SDK 10.0.26100 (xwin 0.10.0
                                                        splat --use-winsysroot-style --preserve-ms-arch-notation)
-cmake + ninja come from the repo's msys64 (tools/win/ext/msys64/ucrt64/bin).
+cmake + ninja: the repo's msys64 (tools/win/ext/msys64/ucrt64/bin) when present, else cmake and ninja on PATH.
 
 Always TO1_EXTERNAL_PACK=ON, TO1_DEPLOY=OFF (never copies into a game install), T2R_PACK_FILE=ON (data in
 t2r-maps/main/t2r-data.bin; stamp the DLL with tools/winmm_abi/stamp_pack.py), T2R_LEVEL_HEAP=ON, TO1Release (the shipped v1.08 is a
@@ -20,6 +20,7 @@ The build runs at below-normal priority and refuses to start while another sessi
 import argparse
 import glob
 import os
+import shutil
 import subprocess
 import sys
 
@@ -31,6 +32,8 @@ SYSROOT = os.environ.get("T2R_WINSYSROOT") or os.path.join(TOOLS, "winsysroot") 
 MSYS = next((p for p in (os.path.join(ROOT, "tools", "win", "ext", "msys64", "ucrt64", "bin"),
                          os.path.join(os.environ.get("T2R_MAIN_ROOT", ROOT), "tools", "win", "ext", "msys64", "ucrt64", "bin"))
              if os.path.isfile(os.path.join(p, "cmake.exe"))), None)
+CMAKE = os.path.join(MSYS, "cmake.exe") if MSYS else shutil.which("cmake")
+NINJA = os.path.join(MSYS, "ninja.exe") if MSYS else shutil.which("ninja")
 PSARC_KEY, PSARC_NONCE = "0xECBDD9B9C0033EFF", "0xED9AE8F47523C0FB"      # tools/t2r_pack.py T2ME keystream
 BELOW_NORMAL = 0x00004000
 
@@ -58,8 +61,8 @@ def main():
     for need in (os.path.join(LLVM, "clang-cl.exe"), os.path.join(SYSROOT, "VC", "Tools", "MSVC")):
         if not os.path.exists(need):
             sys.exit(f"missing {need} (see the docstring)")
-    if not MSYS:
-        sys.exit("cmake/ninja not found (tools/win/ext/msys64/ucrt64/bin)")
+    if not (CMAKE and NINJA):
+        sys.exit("cmake/ninja not found: put both on PATH (or tools/win/ext/msys64/ucrt64/bin)")
     busy = quiet_slot_busy()
     if busy:
         sys.exit(f"quiet slot: {busy[0]} exists (another session is building); not compiling")
@@ -68,14 +71,14 @@ def main():
     cflags = f"/winsysroot {sysroot}" + (" /Z7" if a.debug_info else "")
     ldflags = f"/winsysroot:{sysroot}" + (" /DEBUG /OPT:REF /OPT:ICF" if a.debug_info else "")
     env = dict(os.environ, CFLAGS=cflags, CXXFLAGS=cflags, LDFLAGS=ldflags,
-               PATH=os.pathsep.join([LLVM, MSYS, os.environ.get("PATH", "")]))
+               PATH=os.pathsep.join([LLVM] + ([MSYS] if MSYS else []) + [os.environ.get("PATH", "")]))
     tool = lambda n: os.path.join(LLVM, n).replace("\\", "/")
-    cfg = [os.path.join(MSYS, "cmake.exe"), "-G", "Ninja", "-S", os.path.join(ROOT, "winmm"), "-B", out,
+    cfg = [CMAKE, "-G", "Ninja", "-S", os.path.join(ROOT, "winmm"), "-B", out,
            "-DCMAKE_BUILD_TYPE=TO1Release", "-DCMAKE_TRY_COMPILE_CONFIGURATION=Release",   # the splat has no debug CRT (msvcrtd.lib)
            f"-DCMAKE_C_COMPILER={tool('clang-cl.exe')}", f"-DCMAKE_CXX_COMPILER={tool('clang-cl.exe')}",
            f"-DCMAKE_LINKER={tool('lld-link.exe')}", f"-DCMAKE_RC_COMPILER={tool('llvm-rc.exe')}",
            f"-DCMAKE_MT={tool('llvm-mt.exe')}", f"-DCMAKE_ASM_MASM_COMPILER={tool('llvm-ml.exe')}",
-           f"-DCMAKE_AR={tool('llvm-lib.exe')}", f"-DCMAKE_MAKE_PROGRAM={os.path.join(MSYS, 'ninja.exe')}",
+           f"-DCMAKE_AR={tool('llvm-lib.exe')}", f"-DCMAKE_MAKE_PROGRAM={NINJA}",
            f"-DPython3_EXECUTABLE={sys.executable}",
            "-DTO1_EXTERNAL_PACK=ON", "-DTO1_DEPLOY=OFF", "-DTO1_STRIP_ASI=OFF", f"-DT2R_NET_SLOTS={a.slots}", f"-DT2R_NET_STATE2={'ON' if a.state2 or a.netpack else 'OFF'}", f"-DT2R_NET_PACK={'ON' if a.netpack else 'OFF'}",
            f"-DT2R_PACK_FILE={'OFF' if a.embedded_pack else 'ON'}", f"-DT2R_LEVEL_HEAP={'OFF' if a.no_level_heap else 'ON'}", f"-DT2R_MM_PORT={a.mm_port}",
@@ -86,7 +89,7 @@ def main():
         return r.returncode
     if quiet_slot_busy():
         sys.exit("quiet slot started during configure; not compiling")
-    r = subprocess.run([os.path.join(MSYS, "cmake.exe"), "--build", out, "-j", str(a.j)], env=env, creationflags=BELOW_NORMAL)
+    r = subprocess.run([CMAKE, "--build", out, "-j", str(a.j)], env=env, creationflags=BELOW_NORMAL)
     dll = os.path.join(out, "bin", "winmm.dll")
     if r.returncode == 0 and os.path.exists(dll):
         print(f"built {dll} ({os.path.getsize(dll)} bytes)")
