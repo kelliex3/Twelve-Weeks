@@ -252,6 +252,12 @@ struct St {
     ended: HashSet<u32>,
     /// sid -> (last intstate payload, time) sent to its matchd
     int_sent: HashMap<u32, (String, f64)>,
+    /// sid -> the daemon's match id (sent in "create": matchd names the match's voice files by it)
+    mids: HashMap<u32, String>,
+    /// match voice of reported players: (mid, slot) -> (report codes asked for, asked at), waiting for the matchd's parts
+    vwant: HashMap<(String, i64), (Vec<String>, f64)>,
+    /// (mid, slot) -> (parts received, the first part's fields)
+    vparts: HashMap<(String, i64), (Vec<Option<Vec<u8>>>, Value)>,
 }
 
 /// py: dedicated.py:154 Dedicated
@@ -781,7 +787,10 @@ impl Dedicated {
         for (k, (name, team)) in roster {
             ro.insert(k.to_string(), json!({ "name": name, "team": team }));
         }
-        let req = json!({ "op": "create", "sid": sid, "gen": gen, "roster": Value::Object(ro), "map": map_idx, "spawns": spawns, "mode": mode });
+        let mut req = json!({ "op": "create", "sid": sid, "gen": gen, "roster": Value::Object(ro), "map": map_idx, "spawns": spawns, "mode": mode });
+        if let Some(mid) = self.st.lock().mids.get(&sid) {
+            req["mid"] = json!(mid); // (the matchd names the match's voice files by it: a report finds them by the daemon match id)
+        }
         let key = req.to_string();
         let now = self.now();
         let mut req = req;
@@ -864,6 +873,113 @@ impl Dedicated {
         g.sent.remove(&sid);
         g.int_sent.remove(&sid);
         g.ended.remove(&sid);
+        g.mids.remove(&sid);
+    }
+
+    /// The daemon match id of a dedicated match (sent along with its next "create").
+    pub fn note_mid(&self, sid: u32, mid: &str) {
+        if !mid.is_empty() {
+            self.st.lock().mids.insert(sid, mid.to_string());
+        }
+    }
+
+    // ---------------------------------------------------------------- reported players' match voice
+    /// Where the kept voice goes: T2R_VOICE_DIR, else voice-reports next to the daemon's database (the admin site reads it there).
+    pub fn voice_dir() -> std::path::PathBuf {
+        if let Ok(d) = std::env::var("T2R_VOICE_DIR") {
+            if !d.is_empty() {
+                return d.into();
+            }
+        }
+        let db = std::env::var("T2R_DB").ok().filter(|p| !p.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default().join("t2r.db"));
+        db.parent().map(|p| p.to_path_buf()).unwrap_or_default().join("voice-reports")
+    }
+
+    /// A player report was filed (report code `tag`) against `slot` of match `mid`: keep that player's voice of that match. The match
+    /// server that hosted it (the region is not known any more once the match is over: every linked one is asked) sends the file;
+    /// one already stored here only gets the code added. T2R_VOICE_KEEP=0: nothing is asked.
+    pub fn voice_keep(&self, mid: &str, slot: i64, tag: &str) -> usize {
+        if std::env::var("T2R_VOICE_KEEP").map(|v| v == "0").unwrap_or(false) || mid.len() != 8 || !(0..64).contains(&slot) {
+            return 0;
+        }
+        let base = Self::voice_dir().join(format!("{}-s{}", mid, slot));
+        if voice_tag_add(&base.with_extension("json"), tag) {
+            dlog!("VOICE keep", mid, "slot", slot, tag, "- already stored, code added");
+            return 0;
+        }
+        {
+            let now = self.now();
+            let mut g = self.st.lock();
+            g.vwant.retain(|_, w| now - w.1 < 3.0 * 3600.0);
+            let w = g.vwant.entry((mid.to_string(), slot)).or_insert_with(|| (Vec::new(), now));
+            if !w.0.iter().any(|t| t == tag) {
+                w.0.push(tag.to_string());
+            }
+        }
+        let mut n = 0;
+        for r in &self.regions {
+            if r.linked() && r.send(&json!({ "op": "voice_keep", "mid": mid, "slot": slot, "tag": tag })) {
+                n += 1;
+            }
+        }
+        dlog!("VOICE keep", mid, "slot", slot, tag, "- asked", n, "match server(s)");
+        n
+    }
+
+    /// One "voice" event line: a part of a kept file. The file is written once every part is in.
+    fn voice_part(&self, region: &Region, ev: &Value) {
+        let mid = ev.get("mid").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
+        let slot = ev.get("slot").and_then(|v| v.as_i64()).unwrap_or(-1);
+        let (part, parts) = (ev.get("part").and_then(|v| v.as_i64()).unwrap_or(0), ev.get("parts").and_then(|v| v.as_i64()).unwrap_or(0));
+        if mid.len() != 8 || !mid.bytes().all(|c| c.is_ascii_hexdigit()) || !(0..64).contains(&slot) || !(0..=4096).contains(&parts) || part < 0 || (parts > 0 && part >= parts) {
+            dlog!("VOICE", region.name, "bad part", ev.to_string().chars().take(160).collect::<String>());
+            return;
+        }
+        let key = (mid.clone(), slot);
+        let done: Option<(Vec<u8>, Value)> = {
+            let mut g = self.st.lock();
+            if parts == 0 {
+                Some((Vec::new(), ev.clone()))
+            } else {
+                let e = g.vparts.entry(key.clone()).or_insert_with(|| (vec![None; parts as usize], ev.clone()));
+                if e.0.len() != parts as usize {
+                    *e = (vec![None; parts as usize], ev.clone());
+                }
+                e.0[part as usize] = Some(b64_decode(ev.get("data").and_then(|v| v.as_str()).unwrap_or("")));
+                if e.0.iter().all(|p| p.is_some()) {
+                    let (ps, first) = g.vparts.remove(&key).unwrap();
+                    Some((ps.into_iter().flatten().flatten().collect(), first))
+                } else {
+                    None
+                }
+            }
+        };
+        let Some((body, first)) = done else { return };
+        let mut tags = self.st.lock().vwant.remove(&key).map(|w| w.0).unwrap_or_default();
+        if let Some(t) = first.get("tag").and_then(|v| v.as_str()).filter(|t| !t.is_empty()) {
+            if !tags.iter().any(|x| x == t) {
+                tags.push(t.to_string());
+            }
+        }
+        let dir = Self::voice_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let base = dir.join(format!("{}-s{}", mid, slot));
+        let f = |k: &str| first.get(k).cloned().unwrap_or(Value::Null);
+        let side = json!({
+            "mid": mid, "slot": slot, "sid": f("sid"), "gen": f("gen"), "name": f("name"), "team": f("team"), "t0": f("t0"),
+            "bytes": body.len(), "region": region.name, "tags": tags, "stored": clock::now(),
+        });
+        if !body.is_empty() {
+            let mut b = b"T2RV\x01".to_vec();
+            b.extend_from_slice(&body);
+            if let Err(e) = std::fs::write(base.with_extension("t2rv"), &b) {
+                dlog!("VOICE", mid, "slot", slot, "write failed:", e.to_string());
+                return;
+            }
+        }
+        let _ = std::fs::write(base.with_extension("json"), serde_json::to_string_pretty(&side).unwrap_or_default());
+        dlog!("VOICE stored", mid, "slot", slot, "from", region.name, format!("{} KB", body.len() / 1024), "for", tags.join(","), if body.is_empty() { "(said nothing anyone heard)" } else { "" });
+        voice_trim(&dir);
     }
 
     /// py: dedicated.py:467 _event: an event line of a region's matchd
@@ -917,10 +1033,70 @@ impl Dedicated {
                 let Some(token) = usize::try_from(slot).ok().and_then(|i| players.get(i)) else { return };
                 crate::d::ext_k5::matchd_finding(token, &mid, &format!("{:08x}", sid), slot, txt("kind"), ev.get("n").and_then(|v| v.as_i64()).unwrap_or(1), num("v1"), num("v2"), txt("w"), txt("act"), txt("detail"));
             }
+            "voice" => self.voice_part(region, ev),
+            "voice_keep" => {
+                // every linked region is asked: only the one that hosted the match answers ok
+                if ev.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    dlog!("VOICE keep", region.name, "has", ev.get("mid").and_then(|v| v.as_str()).unwrap_or(""), "slot", ev.get("slot").map(|v| v.to_string()).unwrap_or_default(), ev.get("state").and_then(|v| v.as_str()).unwrap_or(""));
+                }
+            }
             "error" => {
                 dlog!("DEDICATED", region.name, "error:", ev.get("why").map(|v| v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string())).unwrap_or_else(|| "None".into()));
             }
             _ => {}
+        }
+    }
+}
+
+/// Standard base64 (the matchd's "voice" parts); padding and anything outside the alphabet is skipped.
+pub fn b64_decode(s: &str) -> Vec<u8> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let mut out = Vec::with_capacity(s.len() / 4 * 3);
+    let (mut acc, mut n) = (0u32, 0u32);
+    for c in s.bytes() {
+        let Some(v) = val(c) else { continue };
+        acc = (acc << 6 | v) & 0xFF_FFFF;
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            out.push((acc >> n) as u8);
+        }
+    }
+    out
+}
+
+/// Add a report code to a stored voice file's sidecar; false when there is no stored file.
+fn voice_tag_add(side: &std::path::Path, tag: &str) -> bool {
+    let Ok(txt) = std::fs::read_to_string(side) else { return false };
+    let Ok(mut v) = serde_json::from_str::<Value>(&txt) else { return false };
+    if let Some(Value::Array(t)) = v.get_mut("tags") {
+        if !t.iter().any(|x| x.as_str() == Some(tag)) {
+            t.push(json!(tag));
+        }
+    } else {
+        v["tags"] = json!([tag]);
+    }
+    let _ = std::fs::write(side, serde_json::to_string_pretty(&v).unwrap_or_default());
+    true
+}
+
+/// Kept voice older than T2R_VOICE_KEEP_DAYS (default 30) is deleted.
+fn voice_trim(dir: &std::path::Path) {
+    let days: f64 = std::env::var("T2R_VOICE_KEEP_DAYS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0);
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let old = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| std::time::SystemTime::now().duration_since(t).ok()).map(|d| d.as_secs_f64() > days * 86400.0).unwrap_or(false);
+        if old {
+            let _ = std::fs::remove_file(e.path());
         }
     }
 }
