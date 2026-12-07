@@ -503,10 +503,10 @@ static void du_hud_restore(void) {
 // "STORE" + the backpack glyph (gen:inventory) under the countdown (dStore). The backpack button (inventory-open command:
 // TAB, View, touchpad) pushes the game's player menu on the store tab (menu2-push-player-menu(tab), as SP's keypads push it on the
 // collectibles tab: ss-sea-arrival-keypad). Normally the menu comes with the bag-kneel of a living body; pushed while dead it is the
-// page alone. While it is up the death screen stays, the black slid off the panel's side and the tip faded (du_store_layout). It
+// page alone. It shows on top of the death screen or the spectate view, which stay as they are (du_store_layout). It
 // closes itself (menu2-pop-page-and-all-above(hudMenuStack, menu2-get-player-menu-path), as ss-vendor-manager) before the countdown's
 // fade to black and whenever the death screen ends. Buys while dead: t2r-ext.c "death-screen store". No offer in the last
-// DU_STORE_MIN_S seconds or without reinforcements. t2r-no-dead-store.txt: off. t2r-dead-store-tab.txt: tab index (A/B; default 1).
+// DU_STORE_MIN_S seconds. t2r-no-dead-store.txt: off. t2r-dead-store-tab.txt: tab index (A/B; default 1).
 #define DU_STORE_MIN_S 2.0f
 static int g_du_store_open;                // our push of the player menu is up (declared in t2r-ext.c too, for the backpack-open reactions)
 static uint64_t g_du_store_t0, g_du_store_gone;
@@ -570,6 +570,18 @@ static void du_store_lock(int tab) {
     uint64_t c = dc_call(fnv64("menu2-get-current-tab"), 1, &path);
     xlog("dead store: %d other tab(s) disabled on %llx (page %llx), %d tab bar item(s) hidden, current tab %lld (store tab %d)", n,
          (unsigned long long)path, (unsigned long long)page, hid, (long long)c, tab);
+}
+// The tab bar items go away from the frame the page is pushed (the bar showed for ~0.5 s: it waited for the lock), every frame
+// until each was found; the lock keeps them hidden and puts them back.
+static void du_store_bar_early(void) {
+    uint64_t page = du_menu_path();
+    if (!page || page == ~0ULL) return;
+    for (int k = 0; k < DU_TABBAR_N; k++) {
+        uint64_t w = du_page_w(page, DU_TABBAR_HIDE[k]);
+        if (!w) continue;
+        uint64_t a[2] = {w, 0};
+        dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a);   // (not w_visible: its once-per-value gate)
+    }
 }
 // a switch away from the store (a key / click the tab bar still took) goes back to it
 static void du_store_hold_tab(void) {
@@ -649,6 +661,7 @@ static void du_store_tick(uint64_t now, int avail) {
     if (g_du_store_open) {
         if (!avail) { du_store_close("respawn near / death screen leaving"); return; }
         int act = player_menu_active();
+        if (!g_du_lock_path) du_store_bar_early();
         if (act == 1) {
             g_du_store_gone = 0;
             // the page has no tab container that menu2-disable-tab takes here (0 tabs found), so the tab keys are off for the frame (frame-scoped, every frame)
@@ -685,6 +698,7 @@ static void du_store_tick(uint64_t now, int avail) {
     if (!tried) { tried = 1; push = (fn_push)du_native("menu2-push-player-menu"); }
     if (!push) { static int said; if (LOGCAP(said, 2)) xlog("dead store: the game's push-player-menu is not there"); return; }
     push(tab);
+    du_store_bar_early();
     g_du_store_open = 1; g_du_store_t0 = now; g_du_store_gone = 0;
     du_go(&g_du.tr[DT_STORE], 0.0f, 0, 100, now);
     xlog("dead store: opened - player menu pushed on tab %d (active %d, parts %d)", tab,
@@ -692,21 +706,137 @@ static void du_store_tick(uint64_t now, int avail) {
 }
 static float g_du_pf = 1.0f;
 static uint64_t g_du_pf_t;
-// The death-screen store (opening it used to take the death screen away and bring the HUD back) no longer counts as a pause: the
-// death screen stays and the HUD stays hidden; only what the store panel would cover steps aside. The HUD canvas draws over menu
-// pages, so the black is slid left to end where the store panel begins (DU_STORE_PANEL_X of the width, 16:9; the panel is the
-// player menu at the right) and the tip (illustration + text, centre) fades out; the KILLED BY card (bottom left) and the respawn
-// countdown (bottom right, under the panel) stay. g_du_sf: 1 = no store, 0 = store up.
-#define DU_STORE_PANEL_X 0.61f
+// The death-screen store (opening it used to take the death screen away and bring the HUD back) is not a pause. The
+// store shows ON TOP of whatever is there - the death screen as it is (KILLED BY, countdown; the tip dims to 35 %) or the spectate view -
+// with the panel on a black background, not the blurred world. The store page is the player menu in canvas.hudRoot.hudMenuStack, the
+// same canvas as t2rDeath; hud-root's children draw in list order (later = on top) and hudMenuStack comes before t2rDeath. While the
+// store is up hudMenuStack is moved to just after t2rDeath (gui2-change-widget-z(widget, delta): moves it delta places among its
+// siblings; called directly - through dc_call it left the order unchanged) and back on close; the HUD between them stays under the
+// death screen. The weapon cross (also in hudMenuStack) is held at alpha 0 meanwhile. The panel's backdrop (tabbed.backing.blur, an
+// image of general-textures/blur-background.png = the blurred scene) becomes general-textures/square-32px.png with dBlack's black tint
+// (the tint fields found by comparing the two image widgets: dBlack's are black where the blur's are white), restored on close.
 static float g_du_sf = 1.0f;
+static int du_hud_index(uint64_t id, uint64_t *next) {     // place of a canvas.hudRoot child in its parent's list (0 = drawn first), -1 = none
+    uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+    uint64_t c = 0;
+    if (next) *next = 0;
+    ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_CHILD))(&c, fnv64("canvas.hudRoot"));
+    for (int i = 0; c && i < 600; i++) {
+        uint64_t nx = 0;
+        ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_SIBLING))(&nx, c);
+        if (c == id) { if (next && nx != c) *next = nx; return i; }
+        if (!nx || nx == c) break;
+        c = nx;
+    }
+    return -1;
+}
+static int du_hud_move(uint64_t id, int want) {             // move a hud-root child to place `want`; its place afterwards
+    typedef void (*fn_chz)(uint64_t, int);
+    static fn_chz chz; static int tried;
+    if (!tried) { tried = 1; chz = (fn_chz)du_native("gui2-change-widget-z"); }
+    if (!chz) { xlog("death ui: gui2-change-widget-z not there - draw order kept"); return du_hud_index(id, NULL); }
+    int cur = du_hud_index(id, NULL);
+    for (int k = 0; cur >= 0 && cur != want && k < 4; k++) {  // (one call, then up to 3 one-place nudges if the engine's count differs)
+        chz(id, want - cur);
+        int now = du_hud_index(id, NULL);
+        if (now == cur) break;
+        cur = now;
+    }
+    return cur;
+}
+static uint64_t g_du_cross;
+static float g_du_cross_a = 1.0f;
+static void du_cross_alpha(float a) {
+    if (!g_du_cross || !g2_find(g_du_cross)) return;
+    union { float f; uint32_t u; } v = {a};
+    uint64_t args[2] = {g_du_cross, v.u};
+    dc_call(0x48d6c1859a4eba13ULL /* gui2-set-widget-alpha */, 2, args);   // (not w_alpha: its once-per-value gate would not re-assert)
+}
+static uint64_t du_find_cross(void) {
+    uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+    uint64_t c = 0;
+    ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_CHILD))(&c, hudw("hudMenuStack"));
+    for (int i = 0; c && i < 64; i++) {
+        uint8_t *o = g2_find(c);
+        const char *nm = o ? g2_name(o) : NULL;
+        if (nm && strstr(nm, "hud-weapon-cross")) return c;
+        uint64_t nx = 0;
+        ((void (*)(uint64_t *, uint64_t))(exe + RVA_GUI2_SIBLING))(&nx, c);
+        if (!nx || nx == c) break;
+        c = nx;
+    }
+    return 0;
+}
+// the panel backdrop: black while our store is up
+#define DU_BK_MAX 24
+static struct { uint64_t w; uint8_t *o; int n, tried; uint16_t off[DU_BK_MAX]; uint32_t old[DU_BK_MAX], val[DU_BK_MAX]; } g_du_bk;
+static void du_backdrop(int on) {
+    if (!on) {
+        if (g_du_bk.w && g_du_bk.o && g2_find(g_du_bk.w) == g_du_bk.o) {
+            ((fn_settext_t)VMA(0x180068260))(g_du_bk.w, "general-textures/blur-background.png");
+            for (int i = 0; i < g_du_bk.n; i++) *(uint32_t *)(g_du_bk.o + g_du_bk.off[i]) = g_du_bk.old[i];
+            xlog("dead store: panel backdrop restored (blur, %d tint words)", g_du_bk.n);
+        }
+        memset(&g_du_bk, 0, sizeof g_du_bk);
+        return;
+    }
+    if (g_du_bk.w) {                                         // held: the page may re-apply its own look
+        if (g2_find(g_du_bk.w) != g_du_bk.o) return;
+        for (int i = 0; i < g_du_bk.n; i++) *(uint32_t *)(g_du_bk.o + g_du_bk.off[i]) = g_du_bk.val[i];
+        return;
+    }
+    if (g_du_bk.tried > 40) return;
+    g_du_bk.tried++;
+    uint64_t page = du_menu_path();
+    if (!page || page == ~0ULL) return;
+    uint64_t w = du_page_w(page, "tabbed.backing.blur");
+    uint8_t *o = w ? g2_find(w) : NULL, *k = g2_find(du_w(DU_PATH[DT_BLACK]));
+    if (!o || !k || IsBadReadPtr(o, 0x3c0) || IsBadReadPtr(k, 0x3c0)) return;
+    g_du_bk.tried = 99;
+    // tint fields (dBlack vs this blur side by side): +0x3a0 tint.start and +0x3a8 tint.end, 8 bytes each = a raw colour
+    // (dBlack: 0xFF000000) or a palette sid (the blur's), and +0x238 flags with bytes +0x239 / +0x23a = 1 when start / end are raw
+    // colours. dBlack's are copied (only when they read as expected: raw black, both flags set).
+    static const uint16_t BK_OFF[] = {0x3a0, 0x3a4, 0x3a8, 0x3ac, 0x238};
+    int n = 0;
+    if (*(uint32_t *)(k + 0x3a0) == 0xFF000000u && *(uint32_t *)(k + 0x3a8) == 0xFF000000u && k[0x239] == 1 && k[0x23a] == 1)
+        for (int i = 0; i < (int)(sizeof BK_OFF / sizeof BK_OFF[0]); i++) {
+            g_du_bk.off[n] = BK_OFF[i]; g_du_bk.old[n] = *(uint32_t *)(o + BK_OFF[i]); g_du_bk.val[n] = *(uint32_t *)(k + BK_OFF[i]); n++;
+        }
+    else xlog("dead store: dBlack tint fields not as expected (%08x %08x flags %02x %02x)", *(uint32_t *)(k + 0x3a0), *(uint32_t *)(k + 0x3a8), k[0x239], k[0x23a]);
+    char lg[200] = ""; int lp = 0;
+    for (int i = 0; i < n && lp < 180; i++) lp += snprintf(lg + lp, sizeof lg - lp, " +%x", g_du_bk.off[i]);
+    if (!n) { xlog("dead store: panel backdrop - no tint fields found (dBlack vs blur), blur kept"); return; }
+    g_du_bk.w = w; g_du_bk.o = o; g_du_bk.n = n;
+    ((fn_settext_t)VMA(0x180068260))(w, "general-textures/square-32px.png");
+    for (int i = 0; i < n; i++) *(uint32_t *)(o + g_du_bk.off[i]) = g_du_bk.val[i];
+    xlog("dead store: panel backdrop black (square-32px, tint words%s)", lg);
+}
 static void du_store_layout(int on) {
-    static int was = -1; static uint64_t ww;
-    uint64_t w = du_w(DU_PATH[DT_BLACK]);
-    if (!w || (on == was && w == ww)) return;
-    was = on; ww = w;
-    // dBlack: stretch anchors, 3 x the canvas wide (1 canvas bleed each side), centred: a pivot shift of (f - 2) x 3840 puts its right edge at f
-    w_pivot(w, on ? (DU_STORE_PANEL_X - 2.0f) * 3840.0f : 0.0f, 0.0f);
-    xlog("death ui: store %s - black %s", on ? "up" : "closed", on ? "left of the store panel, tip hidden, HUD stays hidden" : "full screen again");
+    static int was = -1, home = -1;
+    if (on && was == 1) { if (home >= 0) du_cross_alpha(0.0f); du_backdrop(1); }
+    if (on == was) return;
+    was = on;
+    if (!on) { du_backdrop(0); if (g_du_cross) { du_cross_alpha(g_du_cross_a); g_du_cross = 0; } }
+    uint64_t d = hudw("t2rDeath"), m = hudw("hudMenuStack");
+    if (!d || !m || !g2_ok()) return;
+    if (on) {
+        int di = du_hud_index(d, NULL), mi = du_hud_index(m, NULL);
+        if (di < 0 || mi < 0) { xlog("death ui: store up - t2rDeath %d / hudMenuStack %d not in hud-root, draw order kept", di, mi); return; }
+        if (mi > di) { xlog("death ui: store up - hudMenuStack (%d) already over t2rDeath (%d)", mi, di); return; }
+        home = mi;
+        g_du_cross = du_find_cross();
+        { uint8_t *co = g_du_cross ? g2_find(g_du_cross) : NULL; g_du_cross_a = co ? *(float *)(co + 0x3bc) : 1.0f; }
+        du_cross_alpha(0.0f);
+        int got = du_hud_move(m, di);
+        xlog("death ui: store up - hudMenuStack moved %d -> %d over t2rDeath (now %d): the store on top, death screen unchanged",
+             mi, got, du_hud_index(d, NULL));
+        du_backdrop(1);
+    } else if (home >= 0) {
+        int di = du_hud_index(d, NULL), mi = du_hud_index(m, NULL), got = mi;
+        if (di >= 0 && mi > di) got = du_hud_move(m, home);    // (a new match's hud-root has its own order: left alone)
+        xlog("death ui: store closed - hudMenuStack back %d -> %d (home %d)", mi, got, home);
+        home = -1;
+    }
 }
 static void du_pause_factor(uint64_t now) {
     int paused = page_on_stack(0x27fd8e283ee18ea2ULL) != 0;   // fnv64("to1/pause-menu") (the death-screen store is not a pause: du_store_layout)
@@ -730,7 +860,8 @@ static void du_apply(uint64_t now, int force) {
     du_pause_factor(now);
     if (g_du_pf != pf0 || g_du_sf != sf0) force = 1;
     for (int i = 0; i < DT_N; i++) {
-        float v = du_val(&g_du.tr[i], now) * g_du_pf * (i == DT_TIP ? g_du_sf : 1.0f);
+        // the tip (illustration + text) dims to 35 % while the store is up (it stays, behind the panel)
+        float v = du_val(&g_du.tr[i], now) * g_du_pf * (i == DT_TIP ? 0.35f + 0.65f * g_du_sf : 1.0f);
         if (!force && __builtin_fabsf(v - g_du.wrote[i]) < 0.002f) continue;
         w_alpha(du_w(DU_PATH[i]), v);
         g_du.wrote[i] = v;
@@ -792,7 +923,52 @@ static uint8_t du_respawn_watch(uint8_t real) {
     if (++g_rw.n > 400) { xlog("respawn watchdog: winmm still has no countdown after %d forced ticks - given up", g_rw.n); g_rw.step = 3; return real; }
     return 1;
 }
+// The store's prompt says BUY, not the game's LEARN. The label is legendBackpack.slot<n>.label0 of the player menu page,
+// set by the game with colour markup ("<font color='t2-white-medium-alpha'>LEARN</font>" when the points are short): re-checked every
+// frame while the player menu is up (dead or alive) and rewritten with BUY in place of LEARN. English text only (another language's
+// word is left alone). t2r-store-learn.txt = the game's word.
+static void du_legend_buy(void) {
+    static int off = -1; static uint64_t chk;
+    if (ov_off("t2r-store-learn.txt", &off, &chk)) return;
+    if (!g2_ok() || player_menu_active() != 1) return;
+    static uint64_t page_c, w[8]; static int got, nlog;
+    uint64_t page = du_menu_path();
+    if (!page || page == ~0ULL) return;
+    if (page != page_c) { page_c = page; got = 0; }
+    if (got < 3) {                                           // (a few frames: the legend fills in after the push)
+        got++;
+        for (int k = 0; k < 8; k++) { char nm[48]; snprintf(nm, sizeof nm, "legendBackpack.slot%d.label0", k); w[k] = du_page_w(page, nm); }
+    }
+    for (int k = 0; k < 8; k++) {
+        if (!w[k] || !g2_find(w[k])) continue;
+        uint64_t a[1] = {w[k]};
+        uint64_t v = dc_call(fnv64("gui2-get-widget-text"), 1, a);
+        const char *s = (const char *)(uintptr_t)v;
+        if (v == ~0ULL || v < 0x10000 || v >= 0x7fffffffffffULL || IsBadReadPtr(s, 1)) continue;
+        char t[256]; int n = 0;
+        while (n < 255 && !IsBadReadPtr(s + n, 1) && s[n]) { t[n] = s[n]; n++; }
+        t[n] = 0;
+        char *at = strstr(t, "LEARN");
+        if (!at || (at > t && at[-1] != '>' && at[-1] != ' ') || (at[5] && at[5] != '<' && at[5] != ' ')) continue;
+        char o[260];
+        snprintf(o, sizeof o, "%.*sBUY%s", (int)(at - t), t, at + 5);
+        ((fn_settext_t)VMA(0x180064450))(w[k], o);
+        if (LOGCAP(nlog, 3)) xlog("dead store: legend slot %d LEARN -> BUY ('%s')", k, o);
+    }
+}
+// Photo Mode off everywhere (P on the main menu opened it from the friends page, froze and crashed in
+// PhotoModeManager::ClosePhotomodeFromPopup). Every frame: the toggle commands disabled (frame-scoped) and photo-mode-disable (the
+// cinematics' frame-scoped block). t2r-photo-mode.txt = allowed.
+static void feature_no_photo_mode(void) {
+    static int off = -1; static uint64_t chk;
+    if (ov_off("t2r-photo-mode.txt", &off, &chk)) return;
+    static uint64_t c[4];
+    if (!c[0]) { c[0] = fnv64("photo-mode-toggle"); c[1] = fnv64("photo-mode-toggle-si"); c[2] = fnv64("photo-mode-toggle-dev"); c[3] = fnv64("photo-mode"); }
+    dc_call(fnv64("joypad-disable-commands"), 4, c);
+    dc_call(fnv64("photo-mode-disable"), 0, NULL);
+}
 static void feature_death_ui(void) {
+    du_legend_buy();
     execmus_tick();
     dth_tick(g_du.phase, g_du.final);
     static int off = -1, probed, found, armed, tries, dead_was;
@@ -1124,7 +1300,8 @@ static void feature_death_ui(void) {
         }
     }
     // ---- death-screen store: the backpack's store tab while dead (2013)
-    du_store_tick(now, g_du.ui_in && !g_du.final && el >= (uint64_t)(DU_LAND + g_du_ui) && !nolives && (!run || rem > DU_STORE_MIN_S));
+    // (also while spectating, out of reinforcements included)
+    du_store_tick(now, g_du.ui_in && !g_du.final && el >= (uint64_t)(DU_LAND + g_du_ui) && (!run || rem > DU_STORE_MIN_S));
     // ---- spectating bar: who we watch + the switch prompt; LMB / RT = next living teammate
     {
         static int shown_slot = -2;

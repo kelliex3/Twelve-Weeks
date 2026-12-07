@@ -131,10 +131,11 @@ NEW_CUES = ("020_t2r_no-return_encounter_success_15", "020_t2r_no-return_encount
 NEW_TRACKS = (
     # end credits score: 5 s pause at 10:58 shortened to ~1 s, the 30 s of silence at the end dropped
     ("706_credits_restart_extended_add_silence", ((0.0, 658.3), (661.9, 923.4)), -2.5),
-    # Abby arrives at the theater: 71 s of silence before the music
-    ("324_the-theater-arrival_031_mx", ((70.6, 282.6),), 20.0),
-    # finding Owen (aquarium): 48 s of silence before, 108 s in the middle (the cutscene's talk), 2.5 s after
-    ("422_ski-aquarium-finding-owen_mx", ((47.8, 155.6), (262.6, 357.6)), 3.5),
+    # Abby arrives at the theater: 71 s of silence before the music, then ~2 s under -30 dB (cut too: a switch to it sounded like no music)
+    ("324_the-theater-arrival_031_mx", ((72.6, 282.6),), 20.0),
+    # finding Owen (aquarium): 48 s of silence before, 108 s in the middle (the cutscene's talk), 2.5 s after. Its first 19 s after the
+    # silence stay 30-45 dB under the rest (a switch to it sounded like no music for 10-15 s): the track starts 19 s later.
+    ("422_ski-aquarium-finding-owen_mx", ((66.8, 155.6), (262.6, 357.6)), 3.5),
 )
 
 

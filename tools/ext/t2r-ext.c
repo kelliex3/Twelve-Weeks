@@ -56325,9 +56325,17 @@ static void mm_fade_short(uint8_t *obj, uint8_t *donor, uint64_t now) {
     g_mm_fade_back = now + MM_FADE_MS;
 }
 static void menu_music_apply(uint64_t now) {
-    static uint64_t chk, scan_at, played; static int last = -1, scans;
+    static uint64_t chk, scan_at, played, pend; static int last = -1, scans;
     if (now - chk < 500) return;
     chk = now;
+    // a switch plays the other id one tick (0.5 s) after the short fade words went in (the first switch took 20-25 s - the
+    // engine read the stock 20 / 30 s fades of the frame the words were written)
+    if (pend) {
+        uint64_t a_[2] = {pend, 0};
+        played = pend; pend = 0;
+        dc_call(fnv64("play-music-stinger"), 2, a_);
+        xlog("music: play %s [MENU MUSIC changed]", a_[0] == music_sid("music-playlist-t2r-credits-in-menu") ? "music-playlist-t2r-credits-in-menu" : "the donor playlist (same set)");
+    }
     if (g_mm_fade_back && now >= g_mm_fade_back) {
         g_mm_fade_back = 0;
         mm_fade_set(g_mm_obj, g_mm_fade0[0]);
@@ -56360,11 +56368,13 @@ static void menu_music_apply(uint64_t now) {
         // the other id than the one playing; while a crossfade runs the current id can still read as the old one, so the id we
         // played last decides when the current one is neither
         uint64_t nx = !donor ? sid : cur == sid ? MM_DONOR_SID : cur == MM_DONOR_SID ? sid : played == MM_DONOR_SID ? sid : MM_DONOR_SID;
-        if (donor) mm_fade_short(obj, donor, now);
-        uint64_t a_[2] = {nx, 0};
-        played = nx;
-        dc_call(fnv64("play-music-stinger"), 2, a_);
-        xlog("music: play %s [MENU MUSIC changed]", a_[0] == sid ? "music-playlist-t2r-credits-in-menu" : "the donor playlist (same set)");
+        if (donor) { mm_fade_short(obj, donor, now); pend = nx; }
+        else {
+            uint64_t a_[2] = {nx, 0};
+            played = nx;
+            dc_call(fnv64("play-music-stinger"), 2, a_);
+            xlog("music: play music-playlist-t2r-credits-in-menu [MENU MUSIC changed]");
+        }
     }
     last = want;
 }
@@ -56379,9 +56389,10 @@ static void feature_menu_music_log(void) {
     chk = now;
     uint64_t cur = music_current();
     if (cur == prev) return;
-    if (cur == music_sid("music-playlist-t2r-credits-in-menu") || prev == music_sid("music-playlist-t2r-credits-in-menu"))
-        xlog("menu music: playlist %016llx -> %016llx (menu playlist %s, %.1f s since the last change)", (unsigned long long)prev, (unsigned long long)cur,
-             cur == music_sid("music-playlist-t2r-credits-in-menu") ? "STARTED" : "ended", since ? (double)(now - since) / 1000.0 : 0.0);
+    if (cur == music_sid("music-playlist-t2r-credits-in-menu") || prev == music_sid("music-playlist-t2r-credits-in-menu") || cur == MM_DONOR_SID || prev == MM_DONOR_SID)
+        xlog("menu music: playlist %016llx -> %016llx (%s %s, %.1f s since the last change)", (unsigned long long)prev, (unsigned long long)cur,
+             cur == MM_DONOR_SID || prev == MM_DONOR_SID ? "donor playlist" : "menu playlist",
+             cur == music_sid("music-playlist-t2r-credits-in-menu") || cur == MM_DONOR_SID ? "STARTED" : "ended", since ? (double)(now - since) / 1000.0 : 0.0);
     prev = cur; since = now;
 }
 static float music_slot_dist(uint32_t slot, const float *pl) {     // metres from us to that peer's puppet (1e9 unknown)
@@ -76547,6 +76558,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_denynote());                           // blocked notice (log denynote:)
     PF(feature_notify());                             // the styled notification (log notify:)
     PF(cc_frame());                                   // the clan card: status updates / perk pops (log clancard:)
+    PF(feature_no_photo_mode());                      // death_ui.c: Photo Mode off (P on the main menu crashed it)
     PF(feature_death_ui());                           // death screen (log 'death ui:'), after the banner / end hold / stingers ran this frame
     PF(feature_no_fling());
     PF(feature_chain_prompts());

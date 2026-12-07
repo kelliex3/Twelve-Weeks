@@ -866,7 +866,40 @@ static void czs_cloth_nowind(uint64_t target, const char *what) {
     }
     uint64_t a[5] = {fnv64("set-cloth-wind"), target, box[0], box[1], box[2]};
     uint64_t r = dc_call(fnv64("send-event"), 5, a);
-    static int nl; if (LOGCAP(nl, 24)) CZS_LOG("cloth wind: set-cloth-wind 0 0 0 -> %s %llx: %llx", what, (unsigned long long)target, (unsigned long long)r);
+    // (the events above all answered 0 and the flap still blew out: the engine's own cloth tuning native, as SP's scripts use it -
+    // cloth-setting(object, 'cloth-<setting>, value, blend-secs, 0 = every cloth prop, 1, 1): WindMult 0 (no scene wind on a stage model) and
+    // MaxWorldMovement 0 (ss-med-construction-building-elevator-player-controller's: the cloth no longer lags behind a move of the model).
+    // Only on the character: the props are reached through it.)
+    if (!strcmp(what, "character")) {
+        static const char *const SET[] = {"cloth-wind-mult", "cloth-max-world-movement"};
+        uint64_t cr[2] = {0, 0};
+        for (int k = 0; k < 2; k++) {
+            uint64_t c7[7] = {target, fnv64(SET[k]), 0 /* 0.0f */, 0 /* blend 0 s */, 0, 1, 1};
+            cr[k] = dc_call(fnv64("cloth-setting"), 7, c7);
+        }
+        static int nc; if (LOGCAP(nc, 24)) CZS_LOG("cloth wind: cloth-setting %llx cloth-wind-mult 0 -> %llx, cloth-max-world-movement 0 -> %llx",
+                                                   (unsigned long long)target, (unsigned long long)cr[0], (unsigned long long)cr[1]);
+    }
+    // (set-cloth-wind alone did not hold - the flap blew out again after each reset. The cloth process's own events
+    // cloth-set-wind-scale / cloth-set-render-setting-wind-scale (ProcessCharCloth) scale its wind: both to 0.)
+    // (raw 0 = 0.0f: these two read a plain number, not a boxed value)
+    uint64_t s1[3] = {fnv64("cloth-set-wind-scale"), target, 0}, s2[3] = {fnv64("cloth-set-render-setting-wind-scale"), target, 0};
+    {   static int probed;                                   // the menu scene's wind at the camera (once per run)
+        if (!probed) { probed = 1;
+            static const char *const K[] = {"wind:cloth-wind-intensity-multiplier", "wind:wind-intensity-multiplier", "wind:joint-wind-speed",
+                                            "wind:joint-wind-gust-intensity", "wind:joint-wind-direction-x", "wind:joint-wind-direction-z"};
+            char out[400]; size_t at = 0;
+            for (size_t i = 0; i < sizeof K / sizeof K[0]; i++) {
+                uint64_t one = fnv64(K[i]), r = dc_call(fnv64("get-render-setting-value-float"), 1, &one);
+                float f; uint32_t l = (uint32_t)r; memcpy(&f, &l, 4);
+                at += snprintf(out + at, sizeof out - at, " %s=%g", strchr(K[i], ':') + 1, (double)f);
+            }
+            CZS_LOG("cloth wind: scene render settings:%s", out);
+        }
+    }
+    uint64_t r1 = dc_call(fnv64("send-event"), 3, s1), r2 = dc_call(fnv64("send-event"), 3, s2);
+    static int nl; if (LOGCAP(nl, 24)) CZS_LOG("cloth wind: set-cloth-wind 0 0 0 / wind scale 0 / render-setting wind scale 0 -> %s %llx: %llx %llx %llx", what,
+                                         (unsigned long long)target, (unsigned long long)r, (unsigned long long)r1, (unsigned long long)r2);
 }
 // reboot-cloth to every prop of the character (stock coats, our -jkcloth props, armour copies, robes / ponchos / gowns)
 static int czs_cloth_reboot(const czs_model_t *m) {
@@ -946,7 +979,9 @@ static void czs_place(czs_model_t *m, const float *pos, float yaw) {
         const int lng = m->clip_len > 2.0f;
         uint64_t hold = lng ? (uint64_t)(m->clip_len * 1000.0f) - 50 : 2000;
         if (same && m->t_pose && now - m->t_pose < hold) return;
-        uint64_t r = czs_pose_play(m, pos, yaw, m->t_pose && !(lng && same) ? 0.0f : m->blend_next > 0.0f ? m->blend_next : 0.2f);
+        // (the same-place re-issue of a short pose blends 0.2 s: with blend 0 every 2 s re-issue jolted the cloth props - a robe flap
+        // flung out ~1 s, settled, flung again; a move onto a new place still cuts with no blend)
+        uint64_t r = czs_pose_play(m, pos, yaw, m->t_pose && !same ? 0.0f : m->t_pose && !lng ? 0.2f : m->blend_next > 0.0f ? m->blend_next : 0.2f);
         m->blend_next = 0.0f;
         if (!m->t_pose) CZS_LOG("%s pose %s started -> %llx", CZ_FAC_NAME[m->fac], m->clip, (unsigned long long)r);
         if (jump || !m->t_pose) czs_cloth_later(m, jump ? "moved onto its place" : "first pose");
