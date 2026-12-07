@@ -1,5 +1,5 @@
 // RULES box: after the UNFINISHED notice (launchnote.c), to1/rules-notice (tools/features/notice_widgets2.py; look = the message
-// box, mbox.c): voice / text chat (trash talk is fine, slurs / hate speech / threats are a ban), cheating (permanent ban), exploiting (bans,
+// box, mbox.c): voice / text chat (trash talk is fine - mute it with the ESC menu speaker icon, slurs / hate speech / threats are a ban), cheating (permanent ban), exploiting (bans,
 // permanent for heavy abuse), bans are final, how to report.
 //   - I ACCEPT THE RULES is locked for RU_READ_MS (countdown in its label); CONTINUE is greyed until it is ticked. Back does nothing.
 //   - CONTINUE writes t2r-rules.txt ("accepted <RU_VER>") next to the exe: the box comes back only when RU_VER goes up (the rules text changed).
@@ -13,7 +13,7 @@
 static struct { int st, pushes; uint64_t pushed_at; } g_ru;     // st: 0 unknown, 1 due, 2 pushed, 3 up, 4 done
 static uint64_t g_ru_page;
 static mb_t g_ru_mb;
-#define RU_H 1495.0f                   // = notice_widgets2.rules_layout()["h"]
+#define RU_H 1572.0f                   // = notice_widgets2.rules_layout()["h"]
 static void ru_init(void) {
     if (g_ru.st) return;
     if (!g_ru_page) g_ru_page = page_id("rules-notice");
@@ -28,7 +28,7 @@ static int ru_busy(void) { ru_init(); return g_ru.st >= 1 && g_ru.st <= 3; }
 static void ru_fill(int left_s) {
     char b[160];
     mb_text("anim-group.ruBox.ruP0", "These rules apply to every match, the voice chat and the text chat.");
-    mb_text("anim-group.ruBox.ruB0", LN_EM "Trash talk is fine</font>: ez, noob, you suck, your team sucks. Use common sense.");
+    mb_text("anim-group.ruBox.ruB0", LN_EM "Trash talk is fine</font>: ez, noob, you suck, your team sucks. Use common sense. If it bothers you, " LN_EM "mute them</font>: ESC, then the speaker icon next to their name.");
     mb_text("anim-group.ruBox.ruB1", LN_EM "Slurs, hate speech and threats</font> get you " RU_RED "banned</font>: that includes telling someone to kill themselves or that you hope they die. The voice chat of a reported player is kept for review.");
     mb_text("anim-group.ruBox.ruB2", LN_EM "Cheating is strictly forbidden</font>: trainers, aim or wall hacks, speed hacks, modified game files. " RU_RED "Permanent ban</font>.");
     mb_text("anim-group.ruBox.ruB3", LN_EM "Exploiting is strictly forbidden</font>: abusing bugs, going out of the map, into walls or under the floor. Exploit bans are " LN_EM "not permanent</font>, but heavy abuse leads to a " RU_RED "permanent ban</font>.");

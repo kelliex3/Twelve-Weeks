@@ -25,7 +25,7 @@ EM = '<font color="#E6E6E6">'
 # ---------------------------------------------------------------- RULES
 RULES_PAGE = "rules-notice"
 # (name, kind, lines): lines = the longer language (EN / PL, lines() on rulesnote.c's texts; ruP0: PL has the same length as EN, lines() overcounts its accents)
-RULES_SLOTS = [("ruP0", "p", 1), ("ruB0", "b", 2), ("ruB1", "b", 3), ("ruB2", "b", 2), ("ruB3", "b", 3), ("ruB4", "b", 2), ("ruP1", "p", 2)]
+RULES_SLOTS = [("ruP0", "p", 1), ("ruB0", "b", 3), ("ruB1", "b", 3), ("ruB2", "b", 2), ("ruB3", "b", 3), ("ruB4", "b", 2), ("ruP1", "p", 2)]
 
 
 def lines(text, pt, w):
@@ -161,8 +161,9 @@ def build_patch_page(main):
             b.text(nm + "Tx", g, b.tl(BULLET_X, 0, mb.FW - BULLET_X, bh), _em(t), BODY_PT, mb.BODY, multiline=1, valign=0)
         elif kind == "img":
             pw, ph = _pic_size(t)
-            b.image(nm + "Pic", g, b.tl(0, 0, pw, ph), pic_path(t))
-            b.frame(nm + "Fr", g, b.tl(0, 0, pw, ph), mb.WHITE, mb.LINE_A, 2.0)
+            px = round((mb.FW - pw) / 2.0)          # narrower than the column: centred
+            b.image(nm + "Pic", g, b.tl(px, 0, pw, ph), pic_path(t))
+            b.frame(nm + "Fr", g, b.tl(px, 0, pw, ph), mb.WHITE, mb.LINE_A, 2.0)
     # the clip: the stock mask group (an empty Group with isMaskOrClip, drawn after what it clips; e.g. animations/slot-newness-shimmer "mask")
     b.group("pnClip", view, b.tl(0, 0, mb.FW, VIEW_H), isMaskOrClip=1, isMaskInverted=0)
     # scroll bar: a dim track + the thumb (built THUMB_H0 high at the top; patchnote.c scales + moves it, hides both when it all fits)

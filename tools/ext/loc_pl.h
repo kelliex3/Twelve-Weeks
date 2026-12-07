@@ -1411,7 +1411,9 @@ static const loc_ent_t LOC_PL[] = {
     {"Fix stuck player", "Uwolnij postać"},
     {"These rules apply to every match, the voice chat and the text chat.", "Te zasady obowiązują w każdym meczu, na czacie głosowym i tekstowym."},
     {"Trash talk is fine", "Docinki są w porządku"},
-    {": ez, noob, you suck, your team sucks. Use common sense.", ": ez, noob, jesteś słaby, twoja drużyna jest słaba. Kieruj się zdrowym rozsądkiem."},
+    {": ez, noob, you suck, your team sucks. Use common sense. If it bothers you,", ": ez, noob, jesteś słaby, twoja drużyna jest słaba. Kieruj się zdrowym rozsądkiem. Jeśli ci to przeszkadza,"},
+    {"mute them", "wycisz gracza"},
+    {": ESC, then the speaker icon next to their name.", ": ESC, a potem ikona głośnika przy jego nazwie."},
     {"Slurs, hate speech and threats", "Obelgi, mowa nienawiści i groźby"},
     {"get you", "kończą się"},
     {"banned", "banem"},
@@ -2297,7 +2299,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2289
+#define LOC_PL_N 2291
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},
