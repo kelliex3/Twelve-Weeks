@@ -1,21 +1,20 @@
-"""Houses: the bow-house corner fence (res_bow_house_fence_a + its 3 posts + the hanging ivy, t2r-assault-level-layout-1) back in place, sunk
-into the ground so it stands ~1.0 m, with vault edges on its top.
+"""Houses: the bow-house corner fence (res_bow_house_fence_a + its 3 posts + the hanging ivy, t2r-assault-level-layout-1) back in place at
+its stock height, with vault edges on its top.
 
-The fence stands 1.83 m over the walkable ground (collision plank top y -0.253, ground -2.08 / -2.09 each side of the long run): climb height, not
-vault height (TLOU2 vaults ~1 m obstacles; the Supermarket window vault that works in game is a 0.92 m sill).  So:
+Height: the tallest vault the player has is the 2 m thin vault.  The player overlays (player-overlays.bin) pick the vault clips by
+jump-height-run-type 05 / 10 / 15 / 20-meter; anim-overlay-player-jump-height-run-type-20-meter maps vault-begin / mid / over / fall to
+ellie-run^vault-2m-thin-*.  The fence stands 1.83 m over the walkable ground (collision plank top y -0.253, ground -2.08 / -2.09 each side of the
+long run), inside that 2 m class, so it keeps its stock place: no geometry, ivy or collision moves (SINK = 0; a non-zero SINK sinks every fence
+submesh and its collision item as one rigid "detach" piece, see sink_entries).
 
-  geometry  every fence submesh (planks LOD_0 x2 + their LOD_1, posts LOD_0 x3 + LOD_1, the hanging ivy) moves down SINK m as a rigid piece
-            ("detach" entries, level_morph.py), the fence's collision (item 1 of the level's -phys, tags 705 / 961, 108 triangles) with them.
-            The ground collision in the same box (item 0) stays: the collision entry names its item.
-            LOD_1 entries leave out the triangles the LOD_0 entry already carries (level_morph moves identical triangles of other submeshes along).
   vault     data/fixes/openings-houses.json "featuredb": per fence face one chain cap (0,0,0,1) + mains (2,1,1,1) <= 1.2 m + cap (0,0,0,1) on the
             top edge of that face, NFace toward the side you vault from, low-cover posts (98) every ~0.77 m from the ground to the edge = the stock
             SP window vault the Supermarket uses (openings-jackson-market.json).  stock_edits.stage writes it into the Houses map pak's
             FEATURE_DB_2 (empty in the stock pak: Houses had no climb / vault edge at all).
 
   python fence_vault.py <geoedits.json in> <geoedits.json out> [--src <dir with the source level paks>]
-      drops the earlier removal entries of this fence (names "res-neighborhood-fight-houses-layout part 1..6"), appends the sink entries,
-      and writes data/fixes/openings-houses.json
+      drops the earlier removal entries of this fence (names "res-neighborhood-fight-houses-layout part 1..6") and earlier sink entries, adds
+      sink entries only when SINK > 0, and writes data/fixes/openings-houses.json
 """
 import json
 import math
@@ -32,7 +31,7 @@ LEVEL = "t2r-assault-level-layout-1"
 ASSET = "res-neighborhood-fight-houses-layout"
 BOX = [58.9, -3.0, 466.5, 61.2, 0.4, 470.0]          # the fence corner (world)
 KEEP_OUT = ("fence", "post", "ivy_weeds_a_hanging")    # submesh names that are this fence
-SINK = 0.83                                            # m down: plank top -0.253 -> -1.083 = 1.0 m over the -2.085 ground
+SINK = 0.0                                             # m down (0 = stock height, 1.83 m: the 2 m vault class)
 COLL_ITEM = 1                                          # the fence's collision item of the -phys (item 0 = the ground under it)
 OLD_NAMES = {"%s part %d" % (ASSET, k) for k in range(1, 7)}
 CAP = 0.055
@@ -46,6 +45,8 @@ GROUND = {"A-west": -2.08, "A-east": -2.09, "B-south": -2.0, "B-north": -1.43}
 
 
 def sink_entries(src):
+    if SINK <= 0:
+        return []
     import level_morph as M
     R = M.Render(os.path.join(src, LEVEL + ".pak"))
     subs = []

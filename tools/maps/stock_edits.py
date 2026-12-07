@@ -153,18 +153,39 @@ def stage_features(stage_dir, key, log=print):
     if not os.path.exists(pak):
         raise SystemExit("stock edits: %s has climb / vault records (openings-%s.json) but %s is not staged" % (key, key, stem))
     cur = read_features(pak)
-    first = fx["edges"][0]["p0"] if fx["edges"] else None
-    if first and any(max(abs(a - b) for a, b in zip(e["p0"], first)) < 1e-3 for e in cur["edges"]):
-        log("stock edits: %s: climb / vault records already in %s" % (key, stem))
-        return 0
-    n0 = len(cur["edges"])
-    edges = [dict(e) for e in cur["edges"]]
+    # records of an earlier run of this step (a stage reused in place, or older openings-<key>.json values) lie in the same place: drop every edge /
+    # post inside the XZ box of this map's records (padded 0.5 m) and put the current ones in, so a changed height replaces the old edges
+    pts = [e[k] for e in fx["edges"] for k in ("p0", "p1")] + [q["p0"] for q in fx["posts"]] + [q["p0"] for q in fx["outlines"] if "p0" in q]
+    lo = [min(q[0] for q in pts) - 0.5, min(q[2] for q in pts) - 0.5]
+    hi = [max(q[0] for q in pts) + 0.5, max(q[2] for q in pts) + 0.5]
+
+    def inside(q):
+        return lo[0] <= q[0] <= hi[0] and lo[1] <= q[2] <= hi[1]
+    keep = [i for i, e in enumerate(cur["edges"]) if not (inside(e["p0"]) and inside(e["p1"]))]
+    remap = {i: n for n, i in enumerate(keep)}
+    edges = []
+    for i in keep:
+        e = dict(cur["edges"][i])
+        for k in ("prev", "next"):
+            e[k] = remap.get(e[k], 65535) if e[k] != 65535 else 65535
+        edges.append(e)
+    posts = [q for q in cur["posts"] if not inside(q["p0"])]
+    n0, dropped = len(edges), (len(cur["edges"]) - len(edges), len(cur["posts"]) - len(posts))
     for e in fx["edges"]:
         e = {k: v for k, v in e.items() if k != "name"}
         for k in ("prev", "next"):
             e[k] = e[k] if e[k] == 65535 else e[k] + n0
         edges.append(e)
-    spec = {"featuredb": {"edges": edges, "posts": cur["posts"] + fx["posts"], "outlines": cur["outlines"] + fx["outlines"]}}
+    posts = posts + fx["posts"]
+
+    def same(a, b):
+        def flat(v):
+            return [round(float(x), 3) for x in (v if isinstance(v, (list, tuple)) else [v])]
+        return len(a) == len(b) and all(sorted(x) == sorted(y) and all(flat(x[k]) == flat(y[k]) for k in x if k != "name") for x, y in zip(a, b))
+    if same(edges, cur["edges"]) and same(posts, cur["posts"]):
+        log("stock edits: %s: climb / vault records already in %s" % (key, stem))
+        return 0
+    spec = {"featuredb": {"edges": edges, "posts": posts, "outlines": cur["outlines"] + fx["outlines"]}}
     js, tmp = pak + ".fdb.json", pak + ".new"
     json.dump(spec, open(js, "w", encoding="utf-8"))
     try:
@@ -182,7 +203,8 @@ def stage_features(stage_dir, key, log=print):
         os.remove(tmp)
         raise SystemExit("stock edits: %s: rewriting %s for its FEATURE_DB_2 changed the spawner count %d -> %d" % (key, stem, before, after))
     os.replace(tmp, pak)
-    log("stock edits: %s: %d climb / vault edges + %d posts added to %s (FEATURE_DB_2 %d -> %d edges)" % (key, len(fx["edges"]), len(fx["posts"]), stem, n0, len(edges)))
+    log("stock edits: %s: %d climb / vault edges + %d posts put in %s (%d edges / %d posts of an earlier run out; FEATURE_DB_2 %d -> %d edges)" % (
+        key, len(fx["edges"]), len(fx["posts"]), stem, dropped[0], dropped[1], len(cur["edges"]), len(edges)))
     return len(fx["edges"])
 
 
