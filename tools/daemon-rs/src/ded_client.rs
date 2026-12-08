@@ -258,6 +258,20 @@ struct St {
     vwant: HashMap<(String, i64), (Vec<String>, f64)>,
     /// (mid, slot) -> (parts received, the first part's fields)
     vparts: HashMap<(String, i64), (Vec<Option<Vec<u8>>>, Value)>,
+    /// match recordings of reported matches: mid -> (report codes asked for, asked at), waiting for the matchd's parts
+    rwant: HashMap<String, (Vec<String>, f64)>,
+    /// mid -> the recording being written (parts arrive in order on one link; compressed as they come)
+    rstream: HashMap<String, RecStream>,
+    /// mid -> (tokens of every player that was in the dedicated match, last seen): which matches a player was in lately
+    mid_players: HashMap<String, (HashSet<String>, f64)>,
+}
+
+/// A recording on its way in: gzip writer on <mid>.t2rr.gz.part, the next part number, the first part's fields.
+struct RecStream {
+    enc: flate2::write::GzEncoder<std::fs::File>,
+    next: i64,
+    raw: u64,
+    first: Value,
 }
 
 /// py: dedicated.py:154 Dedicated
@@ -883,6 +897,169 @@ impl Dedicated {
         }
     }
 
+    // ---------------------------------------------------------------- match recordings of reported matches (player reports and bug reports)
+    /// Where the kept recordings go: T2R_REC_DIR, else replay-reports next to the daemon's database (the admin site reads it there).
+    pub fn rec_dir() -> std::path::PathBuf {
+        if let Ok(d) = std::env::var("T2R_REC_DIR") {
+            if !d.is_empty() {
+                return d.into();
+            }
+        }
+        let db = std::env::var("T2R_DB").ok().filter(|p| !p.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default().join("t2r.db"));
+        db.parent().map(|p| p.to_path_buf()).unwrap_or_default().join("replay-reports")
+    }
+
+    pub fn rec_enabled() -> bool {
+        std::env::var("T2R_REC_KEEP").map(|v| v != "0").unwrap_or(true)
+    }
+
+    /// The tokens of a dedicated match (called with every sync: the union over the match's life, leavers included).
+    pub fn note_players(&self, mid: &str, tokens: &[String]) {
+        if mid.len() != 8 {
+            return;
+        }
+        let now = self.now();
+        let mut g = self.st.lock();
+        if g.mid_players.len() > 4000 {
+            g.mid_players.retain(|_, v| now - v.1 < 12.0 * 3600.0);
+        }
+        let e = g.mid_players.entry(mid.to_string()).or_insert_with(|| (HashSet::new(), now));
+        e.1 = now;
+        for t in tokens {
+            e.0.insert(t.clone());
+        }
+    }
+
+    /// The newest `n` dedicated matches (ids, newest first) seen within `within_s` that any of `tokens` played in (the match they are in now included).
+    pub fn recent_mids(&self, tokens: &HashSet<String>, n: usize, within_s: f64) -> Vec<String> {
+        let now = self.now();
+        let g = self.st.lock();
+        let mut v: Vec<(&String, f64)> = g.mid_players.iter().filter(|(_, p)| now - p.1 < within_s && p.0.iter().any(|t| tokens.contains(t))).map(|(m, p)| (m, p.1)).collect();
+        v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        v.into_iter().take(n).map(|x| x.0.clone()).collect()
+    }
+
+    /// A report (code `tag`: player report R<n>, bug report R-XXXX) names match `mid`: keep its recording. The match server that hosted it
+    /// (every linked one is asked; the region is not known after the match) sends the file; one stored already only gets the code added.
+    /// T2R_REC_KEEP=0: nothing is asked. Returns how many match servers were asked.
+    pub fn rec_keep(&self, mid: &str, tag: &str) -> usize {
+        if !Self::rec_enabled() || mid.len() != 8 || !mid.bytes().all(|c| c.is_ascii_hexdigit()) || tag.is_empty() {
+            return 0;
+        }
+        let mid = mid.to_ascii_lowercase();
+        let tag: String = tag.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(24).collect();
+        if voice_tag_add(&Self::rec_dir().join(format!("{}.json", mid)), &tag) {
+            dlog!("REC keep", mid, tag, "- already stored, code added");
+            return 0;
+        }
+        {
+            let now = self.now();
+            let mut g = self.st.lock();
+            g.rwant.retain(|_, w| now - w.1 < 3.0 * 3600.0);
+            let w = g.rwant.entry(mid.clone()).or_insert_with(|| (Vec::new(), now));
+            if !w.0.iter().any(|t| *t == tag) {
+                w.0.push(tag.clone());
+            }
+        }
+        let mut n = 0;
+        for r in &self.regions {
+            if r.linked() && r.send(&json!({ "op": "rec_keep", "mid": mid, "tag": tag })) {
+                n += 1;
+            }
+        }
+        dlog!("REC keep", mid, tag, "- asked", n, "match server(s)");
+        n
+    }
+
+    /// One "rec" event line: a part of a kept recording, appended to <mid>.t2rr.gz.part as it comes; the file is renamed and its sidecar
+    /// written when the last part is in.
+    fn rec_part(&self, region: &Region, ev: &Value) {
+        let mid = ev.get("mid").and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
+        let (part, parts) = (ev.get("part").and_then(|v| v.as_i64()).unwrap_or(-1), ev.get("parts").and_then(|v| v.as_i64()).unwrap_or(0));
+        if mid.len() != 8 || !mid.bytes().all(|c| c.is_ascii_hexdigit()) || !(1..=8192).contains(&parts) || part < 0 || part >= parts {
+            dlog!("REC", region.name, "bad part", ev.to_string().chars().take(160).collect::<String>());
+            return;
+        }
+        let dir = Self::rec_dir();
+        let tmp = dir.join(format!("{}.t2rr.gz.part", mid));
+        let data = b64_decode(ev.get("data").and_then(|v| v.as_str()).unwrap_or(""));
+        let mut s = {
+            let mut g = self.st.lock();
+            if part == 0 {
+                g.rstream.remove(&mid);
+                let _ = std::fs::create_dir_all(&dir);
+                match std::fs::File::create(&tmp) {
+                    Ok(f) => Some(RecStream { enc: flate2::write::GzEncoder::new(f, flate2::Compression::new(5)), next: 0, raw: 0, first: ev.clone() }),
+                    Err(e) => {
+                        dlog!("REC", mid, "cannot write", tmp.display(), e.to_string());
+                        None
+                    }
+                }
+            } else {
+                g.rstream.remove(&mid)
+            }
+        };
+        let Some(st) = s.as_mut() else {
+            if part != 0 {
+                dlog!("REC", mid, "part", part, "without its start - dropped");
+                let _ = std::fs::remove_file(&tmp);
+            }
+            return;
+        };
+        if st.next != part {
+            dlog!("REC", mid, "part", part, "out of order (expected", st.next, ") - dropped");
+            let _ = std::fs::remove_file(&tmp);
+            return;
+        }
+        {
+            use std::io::Write as _;
+            if let Err(e) = st.enc.write_all(&data) {
+                dlog!("REC", mid, "write failed:", e.to_string());
+                let _ = std::fs::remove_file(&tmp);
+                return;
+            }
+        }
+        st.next += 1;
+        st.raw += data.len() as u64;
+        if st.next < parts {
+            self.st.lock().rstream.insert(mid, s.unwrap());
+            return;
+        }
+        let st = s.unwrap();
+        let (raw, first) = (st.raw, st.first);
+        if let Err(e) = st.enc.finish() {
+            dlog!("REC", mid, "gzip finish failed:", e.to_string());
+            let _ = std::fs::remove_file(&tmp);
+            return;
+        }
+        let dest = dir.join(format!("{}.t2rr.gz", mid));
+        if let Err(e) = std::fs::rename(&tmp, &dest) {
+            dlog!("REC", mid, "rename failed:", e.to_string());
+            return;
+        }
+        let mut tags = self.st.lock().rwant.remove(&mid).map(|w| w.0).unwrap_or_default();
+        let mut add = |t: &str| {
+            if !t.is_empty() && !tags.iter().any(|x| x == t) {
+                tags.push(t.to_string());
+            }
+        };
+        if let Some(Value::Array(a)) = first.get("tags") {
+            for t in a {
+                add(t.as_str().unwrap_or(""));
+            }
+        }
+        add(first.get("tag").and_then(|v| v.as_str()).unwrap_or(""));
+        let gz = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+        let f = |k: &str| first.get(k).cloned().unwrap_or(Value::Null);
+        let side = json!({
+            "mid": mid, "sid": f("sid"), "gen": f("gen"), "map": f("map"), "mode": f("mode"), "duration": f("duration"), "roster": f("roster"),
+            "t0": f("t0"), "bytes": raw, "gz": gz, "region": region.name, "tags": tags, "stored": clock::now(),
+        });
+        let _ = std::fs::write(dir.join(format!("{}.json", mid)), serde_json::to_string_pretty(&side).unwrap_or_default());
+        dlog!("REC stored", mid, "from", region.name, format!("{} KB raw, {} KB gz", raw / 1024, gz / 1024), "for", tags.join(","));
+        rec_trim(&dir);
+    }
+
     // ---------------------------------------------------------------- reported players' match voice
     /// Where the kept voice goes: T2R_VOICE_DIR, else voice-reports next to the daemon's database (the admin site reads it there).
     pub fn voice_dir() -> std::path::PathBuf {
@@ -1034,6 +1211,12 @@ impl Dedicated {
                 crate::d::ext_k5::matchd_finding(token, &mid, &format!("{:08x}", sid), slot, txt("kind"), ev.get("n").and_then(|v| v.as_i64()).unwrap_or(1), num("v1"), num("v2"), txt("w"), txt("act"), txt("detail"));
             }
             "voice" => self.voice_part(region, ev),
+            "rec" => self.rec_part(region, ev),
+            "rec_keep" => {
+                if ev.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    dlog!("REC keep", region.name, "has", ev.get("mid").and_then(|v| v.as_str()).unwrap_or(""), ev.get("state").and_then(|v| v.as_str()).unwrap_or(""));
+                }
+            }
             "voice_keep" => {
                 // every linked region is asked: only the one that hosted the match answers ok
                 if ev.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
@@ -1101,6 +1284,17 @@ fn voice_trim(dir: &std::path::Path) {
     }
 }
 
+/// Kept recordings older than T2R_REC_KEEP_DAYS (default 30) are deleted (the .t2rr.gz and its .json).
+fn rec_trim(dir: &std::path::Path) {
+    let days: f64 = std::env::var("T2R_REC_KEEP_DAYS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0);
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let old = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| std::time::SystemTime::now().duration_since(t).ok()).map(|d| d.as_secs_f64() > days * 86400.0).unwrap_or(false);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
 
 #[cfg(test)]
 mod region_area_tests {
