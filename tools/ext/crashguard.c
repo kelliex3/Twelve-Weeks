@@ -191,6 +191,11 @@ static const uint8_t cg_sig_cbowner[] = {0x8b,0x4b,0x58, 0x8b,0xc1, 0x25,0x00,0x
 // were garbage, so memcpy faulted (exe+2872b0b rep movsb, exe+2872ca0 AVX path). The copy is skipped: the same result as a copy of 0 bytes; the
 // code after each call does not use rax. Matched: the bytes up to the first call (rel32 left out), then the bytes after it (post) up to the second
 // call, which hold the je over the second copy. The memcpy is the first call's target; its rep movsb block sits 0x20 bytes before it.
+// exe+18f78f0: a leaf record check (callback of the table walk exe+18f7760) reads [[rdx]+0x68]; one record's first word held -1 while
+// a map loaded (fault exe+18f78fa, read ffffffffffffffff, at the title loading bar). Resume = return 0, its own "does not match" answer
+// (exe+18f7909): the walk skips that record.
+static const uint8_t cg_sig_reccheck[] = {0x66,0x83,0x7a,0x0e,0x00, 0x74,0x12, 0x48,0x8b,0x02, 0x8b,0x48,0x68, 0x48,0xf7,0xc1,0x00,0x14,0x00,0x00,
+                                          0x75,0x03, 0xb0,0x01, 0xc3, 0x32,0xc0, 0xc3};
 static const uint8_t cg_sig_posecopy[] = {0x49,0x8b,0x00, 0x4d,0x63,0x47,0x1c, 0x49,0x89,0x07, 0x48,0x89,0x54,0x24,0x40, 0x48,0x8b,0x53,0x08, 0xe8};
 static const uint8_t cg_posecopy_post[] = {0xf6,0x86,0xb4,0x01,0x00,0x00,0x40, 0x74,0x11, 0x4d,0x63,0x47,0x20, 0x48,0x8b,0x53,0x10, 0x49,0x8b,0x4f,0x10, 0xe8};
 #define CG_POSE_RET1 0x18             // return address of the first copy (exe+15fd1bf) = start of post
@@ -290,7 +295,7 @@ static const uint8_t cg_sig_lyrvc[] = {0x49,0x8b,0x06,0x49,0x8b,0xce,0xff,0x50,0
                                        0x49,0x8b,0x06,0x49,0x8b,0xce,0xc5,0xf8,0x28,0xf0,0xff,0x50,0x30,0xc5};
 static const uint8_t cg_lyrvc_exit[] = {0xc5,0xf8,0x28,0xbc,0x24,0xe0,0x00,0x00,0x00,0x4c,0x8d,0x9c,0x24};
 
-#define CG_N 69
+#define CG_N 70
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -399,6 +404,8 @@ static const cg_site g_cg_sites[CG_N] = {
      "composite body record of a freed owner: no update, as for a record that needs none (was exe+1e62e3c)"},
     {"pose copy", 0x15fd1a7, cg_sig_posecopy, sizeof cg_sig_posecopy, {{0, 0}}, 0, CG_COPY, 0, 0, 0,
      "pose copy into a stale output descriptor skipped (was memcpy exe+2872b0b / 2872ca0 from exe+15fd1ba / 15fd1d4)"},
+    {"record check", 0x18f78f0, cg_sig_reccheck, sizeof cg_sig_reccheck, {{0xa, 0}}, 1, CG_RET, 0, 0, 0,
+     "record with a broken first pointer answers no match (was exe+18f78fa, while a map loads)"},
     {"look-at ik joint", 0x14f5e92, cg_sig_lookik, sizeof cg_sig_lookik, {{3, 0}}, 1, CG_SKIP, 0xcb, 0, 0,
      "look-at IK with a joint missing from the skeleton (-1): no IK this frame (was exe+14f5e95)"},
     {"owner lookup", 0xcee934, cg_sig_owner, sizeof cg_sig_owner, {{-0xc, 0}}, 1, CG_SKIP, 0x12, 0, 0,
@@ -463,6 +470,28 @@ static int g_cg_on;
 static int g_cg_pathrm = -1;           // index of "path remove" in g_cg_sites
 static int g_cg_pose = -1;             // index of "pose copy" in g_cg_sites
 static uint64_t g_cg_memcpy;           // the memcpy both pose copies call (its rep movsb block is 0x20 before), 0 = pose copy not armed
+// The layer update's own exit (exe+15fd726: stack cookie check, xmm6/7, pops, ret), 0 = not found. After a skipped pose copy the rest of the
+// update runs on the same bad descriptor: 15fb350 hands it to a script function, and the script VM read [descriptor+8]+0x1b0 and faulted
+// (exe+135667b, a Houses vault). So a skipped copy now ends the whole layer update for that job this frame: the function has no result (the
+// caller at exe+1605448 does not read rax) and the exit only needs the function's own rsp.
+static uint64_t g_cg_pose_exit;
+// exit: "mov rcx, [rsp + cookie]; xor rcx, rsp; call", the cookie offset taken from the prologue's "mov [rsp + cookie], rax" before the site.
+// Only one such load may sit within 0x700 bytes after the second copy (the function has one exit); else 0 and the old resume stays.
+static void cg_pose_find_exit(const uint8_t *at, const uint8_t *t0, size_t tn) {
+    uint32_t ck = 0;
+    for (const uint8_t *p = at - 4; p >= at - 0x80 && p >= t0; p--)
+        if (p[0] == 0x48 && p[1] == 0x89 && p[2] == 0x84 && p[3] == 0x24 && p[6] == 0 && p[7] == 0) { ck = *(const uint32_t *)(p + 4); break; }
+    if (!ck) return;
+    const uint8_t *hit = NULL, *p0 = at + CG_POSE_RET2, *p1 = p0 + 0x700;
+    if (p1 + 12 > t0 + tn) return;
+    for (const uint8_t *p = p0; p < p1; p++)
+        if (p[0] == 0x48 && p[1] == 0x8b && p[2] == 0x8c && p[3] == 0x24 && *(const uint32_t *)(p + 4) == ck &&
+            p[8] == 0x48 && p[9] == 0x33 && p[10] == 0xcc && p[11] == 0xe8) {
+            if (hit) return;                    // two exits: leave it
+            hit = p;
+        }
+    if (hit) g_cg_pose_exit = (uint64_t)hit;
+}
 static uint64_t g_cg_lock;              // the lock routine RemoveRequest calls (exe+1246fd0), 0 = second path remove case not armed
 
 // ---- null / garbage virtual calls (null-rip crashes: rip 0, 6, 33e ... with the return address on the stack) ----
@@ -575,7 +604,7 @@ static void cg_install(void) {
             if (at + CG_POSE_RET1 + sizeof cg_posecopy_post > t0 + tn || memcmp(at + CG_POSE_RET1, cg_posecopy_post, sizeof cg_posecopy_post) ||
                 at + CG_POSE_RET2 + *(const int32_t *)(at + CG_POSE_RET2 - 4) != fn ||          // the second call goes to the same memcpy
                 fn - 0x20 < t0 || fn + 0x500 > t0 + tn || memcmp(fn - 0x20, cg_memcpy_rep, sizeof cg_memcpy_rep)) at = NULL;
-            else { g_cg_memcpy = (uint64_t)fn; g_cg_pose = i; }
+            else { g_cg_memcpy = (uint64_t)fn; g_cg_pose = i; cg_pose_find_exit(at, t0, tn); }
         }
         if (!at) { ml += (size_t)snprintf(miss + ml, SNLEFT(miss, ml), "%s%s", ml ? ", " : "", s->name); continue; }
         g_cg_at[i] = (uint64_t)at;
@@ -607,6 +636,9 @@ static void cg_install(void) {
     g_cg_on = armed + varmed > 0;
     xlog("crash guard: %d of %d engine crash sites + %d of %d null-call sites armed (fail-soft on a freed object)%s%s",
          armed, CG_N, varmed, CGV_N, ml ? "; not found: " : "", miss);
+    if (g_cg_pose >= 0 && g_cg_at[g_cg_pose])
+        xlog("crash guard: pose copy exit %s (exe+%llx)", g_cg_pose_exit ? "found: a skipped copy ends the layer update" : "NOT found: a skipped copy returns into the update",
+             (unsigned long long)(g_cg_pose_exit ? g_cg_pose_exit - (uint64_t)GetModuleHandleW(NULL) : 0));
 }
 // offset in sig of the memory call (`call [reg+disp]`) that returns to ret; -1 = not such a call
 static int cgv_call_at(const cg_call *v, int ret) {
@@ -650,7 +682,7 @@ static LONG CALLBACK cg_veh(EXCEPTION_POINTERS *ep) {
         if (slot) {
             uint64_t dst = rep ? c->Rdi : c->Rcx, n0 = rep ? c->Rcx : c->R8, ra = *(uint64_t *)slot, r15 = c->R15;
             if (rep) { c->Rsi = *(uint64_t *)sp; c->Rdi = *(uint64_t *)(sp + 8); }
-            c->Rip = ra;
+            c->Rip = g_cg_pose_exit ? g_cg_pose_exit : ra;     // end the layer update (see g_cg_pose_exit), else return after the copy
             c->Rsp = slot + 8;
             LONG n = InterlockedIncrement(&g_cg_n[g_cg_pose]);
             if (n <= 6) {
