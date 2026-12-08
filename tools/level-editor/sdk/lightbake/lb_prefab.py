@@ -139,6 +139,16 @@ def bake_asset(S,W,rig,job,As,mat,out,spp,log):
         for i,nv in VI: struct.pack_into('<12I',raw,8+1164*i+12+48*19,base+k0,0,0,nv,*(0,)*8); k0+=nv
         open(dst+'/draws.bin','wb').write(raw); res['vtx']=v[:,:3]; res['vtx_draw']=np.array(VI); log('%s: %d corner points'%(job['id'],len(v)))
     np.savez(out+job['id']+'.npz',**res); open(dst+'/ok','a').close(); return dst
+def wsmooth(P,N,V,d,cell=.25):
+    """what a change does to the light, averaged over the same surface around it, the wider the farther from the change: light from a change
+    metres away changes slowly over a wall, so a spot there is sample noise (dark blotches on a garage wall)"""
+    ax=np.argmax(np.abs(N),1); side=ax*2+(N[np.arange(len(N)),ax]>0); key=np.c_[np.floor(P/cell).astype(np.int64),side]
+    u,inv,cnt=np.unique(key,axis=0,return_inverse=True,return_counts=True); inv=np.asarray(inv).ravel()
+    S_=np.zeros((len(u),V.shape[1])); np.add.at(S_,inv,V); C_=(u[:,:3]+.5)*cell; dc=np.full(len(u),1e9); np.minimum.at(dc,inv,d)
+    R=np.clip(.35*dc,cell*.6,1.2); nb=cKDTree(C_).query_ball_point(C_,R); out=np.zeros_like(S_)
+    for c,js in enumerate(nb):
+        js=np.asarray(js); js=js[u[js,3]==u[c,3]]; out[c]=S_[js].sum(0)/cnt[js].sum()
+    return out[inv]
 def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
     """what the change does to the map's own light: ours with it / ours without it, times ND's own texels"""
     lo=np.min([b[0] for b in boxes],0); hi=np.max([b[1] for b in boxes],0); res={}; os.makedirs(out+'host',exist_ok=True)
@@ -162,7 +172,10 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         b0=A.smooth(s,b0,ok); b1=A.smooth(s,b1,ok); nd=C.nd(S,h); x,y=s['x'],s['y']; f=.0005; g=np.clip((b1['E']+f)/(b0['E']+f),0,8); lm=next(m['lm'] for m in S.M if m['lm'].get('LightColor')==h)
         E0,_,_=C.irr(nd,x,y,s['n']); l1=A.layers(b1,s['n']); inb=np.zeros(len(x),bool); P_=s['pos']
         for a_,b_ in boxes: inb|=((P_>=a_-.3)&(P_<=b_+.3)).all(1)
-        was&=inb&(b1['inv']<.2); dark=was.copy()     # uncovered = buried before, free after AND under a changed piece: a texel touching other geometry flips at random     # was buried under the piece: ours alone.  NOT where ND is only darker than ours: indoors ours leaks sun
+        was&=inb&(b1['inv']<.2)
+        # really buried only where ND's own texel is black too: grass poking through a wall makes the inside face look buried to us, though ND lit it
+        le=np.log2(E0.mean(1)+1e-5); rf=np.zeros((T['H'],T['W']),np.float32); rn=np.zeros_like(rf); rf[y[~was],x[~was]]=le[~was]; rn[y[~was],x[~was]]=1
+        rf=ndimage.uniform_filter(rf,9); rn=ndimage.uniform_filter(rn,9); ref=np.where(rn[y,x]>1e-3,rf[y,x]/np.maximum(rn[y,x],1e-3),-99); was&=le<ref-2; dark=was.copy()     # uncovered = buried before, free after AND under a changed piece: a texel touching other geometry flips at random     # was buried under the piece: ours alone.  NOT where ND is only darker than ours: indoors ours leaks sun
         dark|=mvd     # a moved piece: our light alone at its new place 
         dark&=b1['inv']<.5
         g=np.clip(g,.25,4); w=np.clip((np.abs(np.log2(np.maximum(g.mean(1),1e-3)))-.12)/.25,0,1)     # changes under ~0.12 stop are sample noise, kept as ND
@@ -177,7 +190,11 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         go=np.clip(1+kl[:,None]*(b1['E']-b0['E'])/np.maximum(E0,1e-4),.25,4); cl=np.zeros(len(x),bool)
         for a_,b_ in boxes: cl|=(np.maximum(np.maximum(a_-P_,P_-b_),0)**2).sum(1)<4
         wo=np.clip((np.abs(np.log2(np.maximum(g.mean(1),1e-3)))-.25)/.25,0,1)*cl*(1-trust)*sig; go=1+(go-1)*wo[:,None]
-        w=(w*trust)[:,None]; g=(1+(g-1)*w)*go; w=np.maximum(w,wo[:,None]); log('around: %s, %d texels near a change take ours after - before (ours does not match ND there)'%(h,int((wo>.5).sum()))); log('around: %s, %d of %d texels trusted (ours matches ND within a stop)'%(h,int((trust>.5).sum()),len(trust)))
+        w=(w*trust)[:,None]; g=(1+(g-1)*w)*go; w=np.maximum(w,wo[:,None]); dd=np.full(len(P_),1e9)
+        for a_,b_ in boxes: dd=np.minimum(dd,np.linalg.norm(np.maximum(np.maximum(a_-P_,P_-b_),0),axis=1))
+        lg=np.log2(np.clip(g,1/16,16)); sm=ok&~dark; t_=np.clip(dd-.5,0,1)[:,None]     # far from the change its light changes slowly: the change averaged over the surface around (a spot there is sample noise)
+        if sm.sum()>16: lg[sm]=lg[sm]*(1-t_[sm])+wsmooth(P_[sm],s['n'][sm],lg[sm],dd[sm])*t_[sm]
+        g=2**lg; log('around: %s, %d texels near a change take ours after - before (ours does not match ND there)'%(h,int((wo>.5).sum()))); log('around: %s, %d of %d texels trusted (ours matches ND within a stop)'%(h,int((trust>.5).sum()),len(trust)))
         D0=nd['LightDir'][y,x].astype(float)/255; m0,m1=[np.einsum('ijk,j->ik',b['M'].astype(float),LUM) for b in (b0,b1)]; k=lambda v:v/np.maximum(np.linalg.norm(v,axis=1,keepdims=True),1e-9)
         Rm=np.repeat(np.eye(3)[None],len(i),0)     # a moved piece keeps ND's light, turned with it, times what the move does
         for q_,M_ in (mv or {}).items(): Rm[T['draw'][i]==q_]=M_[:,:3]
@@ -186,9 +203,12 @@ def host(S,mat,rig,W0,W1,boxes,out,spp,log,clear=True,mv=None):
         new={'LightDir':np.c_[D*.5+.5,sn],'LightColor':nd['LightColor'][y,x]*g,'BaseColor':nd['BaseColor'][y,x]*g}
         if nd.get('BentNormal') is not None: bn=nd['BentNormal'][y,x].astype(float)/255; v=k(k(np.einsum('nij,nj->ni',Rm,k(bn[:,:3]*2-1)))+(k(b1['bent'])-k(b0['bent']))*w)*np.linalg.norm(bn[:,:3]*2-1,axis=1,keepdims=True); new['BentNormal']=np.c_[v*.5+.5,bn[:,3]+(np.clip(1-(1-bn[:,3])*np.clip((b1['open']+.02)/(b0['open']+.02),0,4),0,1)-bn[:,3])*w[:,0]]
         for j,c in enumerate(('LightDir','LightColor','BaseColor','BentNormal')):
-            if c in new: new[c][dark]=l1[j][dark]
+            if c in new:
+                v_=l1[j][dark].astype(np.float64)
+                if c in ('LightColor','BaseColor'): v_=v_*np.where(mvd[dark],1,kl[dark])[:,None]     # uncovered: ours at ND's level around (ours indoors is darker than ND)
+                new[c][dark]=v_
         if os.environ.get('LB_DBG'): os.makedirs(os.path.dirname(out.rstrip('/'))+'/lbdbg',exist_ok=True); np.savez(os.path.dirname(out.rstrip('/'))+'/lbdbg/'+h+'.npz',pos=P_,n=s['n'],E0=E0,b0=b0['E'],b1=b1['E'],s0=b0['sun'],s1=b1['sun'],g=g,w=w[:,0],wo=wo,trust=trust,sig=sig,dark=dark,ok=ok,go=go,kl=kl)
-        same=(w[:,0]<.01)&~dark&~mvd; log('around: %s, ours alone %d (uncovered %d, moved %d), ratio %d, kept as ND %d'%(h,int(dark.sum()),int(was.sum()),int(mvd.sum()),int((~same&~dark).sum()),int(same.sum())))     # nothing to change here: ND's texel exactly, its block keeps its bytes
+        same=(w[:,0]<.01)&(np.abs(lg).max(1)<.02)&~dark&~mvd; log('around: %s, ours alone %d (uncovered %d, moved %d), ratio %d, kept as ND %d'%(h,int(dark.sum()),int(was.sum()),int(mvd.sum()),int((~same&~dark).sum()),int(same.sum())))     # nothing to change here: ND's texel exactly, its block keeps its bytes
         for c,v in new.items():
             if c not in lm: continue
             v=v.astype(np.float32); kp=~(ok|dark)|same; v[kp]=nd[c][y,x][kp]/(255. if c in ('LightDir','BentNormal') else 1); im=nd[c].astype(np.float32)/(255. if c in ('LightDir','BentNormal') else 1); im[y,x]=v; ch=np.zeros((T['H'],T['W']),bool); ch[y[~kp],x[~kp]]=True; q=out+'host/'+lm[c]+'.bin'; BC.patch(q if os.path.exists(q) else L.TEX+lm[c]+'.bin',q,im,ch)
