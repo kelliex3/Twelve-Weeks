@@ -170,16 +170,31 @@ static void vislog_tick(void) {
         pick = np2;
         if (!vg) for (int i = 0; i < 3; i++) if (dc_callable(fnv64(VIS_GETTERS[i]))) { vg = fnv64(VIS_GETTERS[i]); xlog("vislog: visibility getter %s registered", VIS_GETTERS[i]); break; }
     }
-    if (pick < 0) return;
-    uint8_t *rec = ((fn_l)VMA(0x18000A190))(fnv64(SETS[pick]));
-    uint8_t *ls = rec && !IsBadReadPtr(rec + 8, 8) ? *(uint8_t **)(rec + 8) : NULL;
-    uint8_t *arr = ls && !IsBadReadPtr(ls, 0x18) ? *(uint8_t **)(ls + 0x10) : NULL;
-    if (!arr || IsBadReadPtr(arr, 0x60)) return;
-    uint32_t n = *(uint32_t *)(arr + 8); uint8_t **lst = *(uint8_t ***)arr;
-    if (!lst || n > 64 || IsBadReadPtr(lst, 8ull * n)) return;
+    // Supermarket is an MP level (to1-pvp-jackson-market) with none of the task sets above: its render levels are asked by name (StringId64 = fnv64),
+    // so the new-spot holes can be told apart: a level not loaded / not visible at the camera vs a placement the PVS hides inside a visible level.
+    static const char *const SM_LEVELS[] = {"pat-jackson-supermarket", "pat-jackson-supermarket-int", "pat-jackson-alley", "pat-jackson-alley-detail", "pat-jackson-wide",
+        "pat-jackson-library-path-low", "pat-jackson-library-path", "pat-jackson-library-path-wide", "pat-jackson-supermarket-snow-a", "pat-jackson-supermarket-snow-b"};
+    uint32_t n = 0; uint8_t **lst = NULL;
+    if (pick >= 0) {
+        uint8_t *rec = ((fn_l)VMA(0x18000A190))(fnv64(SETS[pick]));
+        uint8_t *ls = rec && !IsBadReadPtr(rec + 8, 8) ? *(uint8_t **)(rec + 8) : NULL;
+        uint8_t *arr = ls && !IsBadReadPtr(ls, 0x18) ? *(uint8_t **)(ls + 0x10) : NULL;
+        if (!arr || IsBadReadPtr(arr, 0x60)) return;
+        n = *(uint32_t *)(arr + 8); lst = *(uint8_t ***)arr;
+        if (!lst || n > 64 || IsBadReadPtr(lst, 8ull * n)) return;
+    } else {
+        static uint64_t sm_sid[sizeof SM_LEVELS / sizeof *SM_LEVELS]; static int sm_any = -1;
+        if (!sm_sid[0]) for (int i = 0; i < (int)(sizeof SM_LEVELS / sizeof *SM_LEVELS); i++) sm_sid[i] = fnv64(SM_LEVELS[i]);
+        uint64_t l0 = dc_call(fnv64("is-level-loaded?"), 1, &sm_sid[0]), l2 = dc_call(fnv64("is-level-loaded?"), 1, &sm_sid[2]);
+        int any = (l0 && l0 != ~0ULL) || (l2 && l2 != ~0ULL);
+        if (any != sm_any) { xlog("vislog: Supermarket level list %s", any ? "loaded (levels asked by name)" : "not loaded"); sm_any = any; if (!any) np = 0; }
+        if (!any) return;
+        n = sizeof SM_LEVELS / sizeof *SM_LEVELS;
+    }
     for (uint32_t i = 0; i < n; i++) {
-        uint8_t *e = lst[i]; if (!e || IsBadReadPtr(e, 0x10)) continue;
-        const char *nm = *(const char **)e; uint64_t sid = *(uint64_t *)(e + 8);
+        const char *nm; uint64_t sid;
+        if (lst) { uint8_t *e = lst[i]; if (!e || IsBadReadPtr(e, 0x10)) continue; nm = *(const char **)e; sid = *(uint64_t *)(e + 8); }
+        else { nm = SM_LEVELS[i]; sid = fnv64(nm); }
         uint64_t l = dc_call(fnv64("is-level-loaded?"), 1, &sid), s = dc_call(fnv64("is-level-fully-spawned?"), 1, &sid), v = vg ? dc_call(vg, 1, &sid) : 0;
         uint8_t st = (uint8_t)((l && l != ~0ULL) | ((s && s != ~0ULL) << 1) | ((v && v != ~0ULL) << 2));
         int k = 0; while (k < np && prev_sid[k] != sid) k++;
