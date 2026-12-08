@@ -70,6 +70,7 @@ CONTENT = {
         ("p", "From the story's score: the end credits, the theater arrival, the Seattle safe house and Tommy at the farm. Sudden Death plays the Rat King fight. OPTIONS > MULTIPLAYER > AUDIO > MENU MUSIC > CLASSIC for the old tracks."),
         ("img", "menu-music.png"),
         ("sec", "FIXED"),
+        ("b", "Hugging a wall or a corner with your shoulder swapped no longer bends your arms out of shape."),
         ("b", "Your team could show under THE ENEMY on the scoreboard."),
         ("b", "ESC did not close CUSTOMIZE."),
         ("b", "Gunslinger, Second Chance and the clan spare magazine gave no ammo."),
