@@ -507,6 +507,7 @@ fn main() {
     if let Some(exe) = args.get(1) {
         real_matchd(exe);
         real_voice(exe);
+        real_rec(exe);
     } else {
         println!("(no matchd binary given: the real-matchd test is skipped)");
     }
@@ -526,6 +527,7 @@ fn spawn_matchd(exe: &str) -> std::process::Child {
         .env("T2R_MATCHD_UDP", "17001")
         .env("T2R_MATCHD_CTL", "17003")
         .env("T2R_MATCHD_BIND", "127.0.0.1")
+        .env("T2R_MATCHD_REC", "0")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -637,6 +639,7 @@ fn real_voice(exe: &str) {
         .env("T2R_MATCHD_CTL", "17103")
         .env("T2R_MATCHD_BIND", "127.0.0.1")
         .env("T2R_MATCHD_VOICE_DIR", &mdv)
+        .env("T2R_MATCHD_REC", "0")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -731,5 +734,144 @@ fn real_voice(exe: &str) {
     let _ = child.kill();
     let _ = child.wait();
     println!("(voice matchd pid {} stopped)", pid);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Match recordings of reported matches, end to end with a REAL matchd: a match is recorded from its first packet, a player report
+/// (rec_keep) while it runs, the match closes, the matchd streams the file back in parts, the daemon stores it gzip-compressed with
+/// the report code and the roster; a second report adds its code; a report after the match asks the closed match's file; a bug report
+/// finds the reporter's recent matches by identity.
+fn real_rec(exe: &str) {
+    use flate2::read::GzDecoder;
+    use std::io::Read;
+    use std::net::UdpSocket;
+    let base = std::env::temp_dir().join(format!("ded-rec-{}", std::process::id()));
+    let (mdv, dv) = (base.join("matchd"), base.join("daemon"));
+    let _ = std::fs::remove_dir_all(&base);
+    std::env::set_var("T2R_REC_DIR", &dv);
+    // (no T2R_MATCHD_REC set: recording is ON by default, in rec next to the voice dir)
+    let mut child = std::process::Command::new(exe)
+        .env("T2R_MATCHD_SECRET", "itest")
+        .env("T2R_MATCHD_UDP", "17201")
+        .env("T2R_MATCHD_CTL", "17203")
+        .env("T2R_MATCHD_BIND", "127.0.0.1")
+        .env("T2R_MATCHD_VOICE_DIR", mdv.join("voice"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("start matchd");
+    std::thread::sleep(Duration::from_millis(1500));
+    let d = Arc::new(Dedicated::new(2, vec![Region::new("loc", "127.0.0.1", 17201, 17203, None)], "itest".into(), sys_clock(), fake_sid));
+    d.start_links();
+    let r = d.regions[0].clone();
+    check(wait_for(10.0, || r.linked() && r.healthy()), "REC: link to the real matchd");
+    let md = "127.0.0.1:17201";
+    let sock = || {
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        s
+    };
+    let mut ro: BTreeMap<i64, (String, i64)> = BTreeMap::new();
+    ro.insert(0, ("Alice".into(), 0));
+    ro.insert(1, ("Bob".into(), 1));
+    // two matches: the first is reported while it runs, the second after it closed
+    let (sid1, mid1) = (0x4444_0001u32, "0a1b2c3d");
+    let (sid2, mid2) = (0x4444_0002u32, "1f2e3d4c");
+    let mut socks = Vec::new();
+    for (sid, mid) in [(sid1, mid1), (sid2, mid2)] {
+        d.assign(sid, &r);
+        d.note_mid(sid, mid);
+        d.note_players(mid, &["tokA".to_string(), "tokB".to_string()]);
+        check(d.sync(sid, &ro, 5, 8, "", None), "REC: create (with the daemon match id) sent");
+        std::thread::sleep(Duration::from_millis(400));
+        let (ag, bg) = (sock(), sock());
+        let sb = sid.to_le_bytes();
+        let frame = |t: u8, slot: u8, dst: Option<u8>, pl: &[u8]| {
+            let mut v = vec![t];
+            v.extend_from_slice(&sb);
+            v.push(slot);
+            if let Some(d) = dst {
+                v.push(d);
+            }
+            v.extend_from_slice(pl);
+            v
+        };
+        ag.send_to(&frame(0x00, 0, None, &[]), md).unwrap();
+        bg.send_to(&frame(0x00, 1, None, &[]), md).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        // 400 uplink packets, 200 bytes each (the recording keeps what arrived)
+        for i in 0..400u32 {
+            let s = (i % 2) as u8;
+            let pl: Vec<u8> = (0..200u32).map(|k| ((k * 7 + i) % 251) as u8).collect();
+            if s == 0 { &ag } else { &bg }.send_to(&frame(0x02, s, Some(0), &pl), md).unwrap();
+            if i % 40 == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        socks.push((ag, bg));
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    // the bug-report path: the reporter's recent matches by token
+    let toks: std::collections::HashSet<String> = ["tokA".to_string()].into_iter().collect();
+    let recent = d.recent_mids(&toks, 3, 3600.0);
+    check(recent.len() == 2 && recent.contains(&mid1.to_string()) && recent.contains(&mid2.to_string()), &format!("REC: the reporter's recent matches by identity: {:?}", recent));
+    check(d.recent_mids(&["nobody".to_string()].into_iter().collect(), 3, 3600.0).is_empty(), "REC: another identity has none");
+    // a player report while match 1 runs
+    check(d.rec_keep(mid1, "R77") == 1, "REC: report -> rec_keep asked the linked match server");
+    std::thread::sleep(Duration::from_millis(300));
+    check(!dv.join(format!("{}.t2rr.gz", mid1)).exists(), "REC: nothing stored while the match runs");
+    d.forget(sid1);
+    check(wait_for(15.0, || dv.join(format!("{}.json", mid1)).exists()), "REC: the recording is stored after the match closed");
+    let side: Value = serde_json::from_str(&std::fs::read_to_string(dv.join(format!("{}.json", mid1))).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side["tags"] == json!(["R77"]) && side["region"] == json!("loc") && side["roster"][0]["name"] == json!("Alice"), &format!("REC: sidecar code / region / roster: {}", side));
+    let mut raw = Vec::new();
+    let gz = std::fs::read(dv.join(format!("{}.t2rr.gz", mid1))).unwrap_or_default();
+    let ok = GzDecoder::new(&gz[..]).read_to_end(&mut raw).is_ok();
+    // count the UP (kind 2) records
+    let (mut up, mut meta, mut end) = (0, 0, 0);
+    let mut i = 6;
+    while i + 8 <= raw.len() {
+        let n = u16::from_le_bytes([raw[i + 2], raw[i + 3]]) as usize;
+        match raw[i] {
+            1 => meta += 1,
+            2 => up += 1,
+            5 => end += 1,
+            _ => {}
+        }
+        i += 8 + n;
+    }
+    check(ok && raw.starts_with(b"T2RR") && up == 400 && meta == 1 && end == 1 && i == raw.len(), &format!("REC: stored file = gzip of the match's own recording ({} B raw, {} UP, meta {}, end {})", raw.len(), up, meta, end));
+    check(gz.len() < raw.len(), &format!("REC: compressed ({} -> {} B)", raw.len(), gz.len()));
+    check(side["bytes"] == json!(raw.len()), "REC: sidecar raw size matches");
+    check(std::fs::read_dir(mdv.join("rec")).map(|rd| rd.flatten().all(|e| !e.file_name().to_string_lossy().starts_with(mid1))).unwrap_or(false), "REC: sent = deleted from the match server");
+    // a second report of the same match: only the code is added
+    check(d.rec_keep(mid1, "R-ABCD") == 0, "REC: second report: no new request");
+    let side: Value = serde_json::from_str(&std::fs::read_to_string(dv.join(format!("{}.json", mid1))).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side["tags"] == json!(["R77", "R-ABCD"]), &format!("REC: second report code added: {}", side["tags"]));
+    // match 2 was not reported: its file is only on the match server
+    d.forget(sid2);
+    check(wait_for(8.0, || std::fs::read_dir(mdv.join("rec")).map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("{}-", mid2)) && e.file_name().to_string_lossy().ends_with(".t2rr"))).unwrap_or(false)), "REC: unreported match 2: file kept on the match server");
+    check(!dv.join(format!("{}.json", mid2)).exists(), "REC: ... and not stored on the daemon");
+    // a bug report after the match: found by identity, asked, stored
+    std::env::set_var("T2R_REC_KEEP_DAYS", "30");
+    for m in d.recent_mids(&toks, 3, 3600.0) {
+        d.rec_keep(&m, "R-WXYZ");
+    }
+    check(wait_for(15.0, || dv.join(format!("{}.json", mid2)).exists()), "REC: a bug report after the match: the closed match's recording stored");
+    let side: Value = serde_json::from_str(&std::fs::read_to_string(dv.join(format!("{}.json", mid2))).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side["tags"] == json!(["R-WXYZ"]), &format!("REC: bug report code on match 2: {}", side["tags"]));
+    // match 1 got the bug code added without a second transfer
+    let side1: Value = serde_json::from_str(&std::fs::read_to_string(dv.join(format!("{}.json", mid1))).unwrap_or_default()).unwrap_or(Value::Null);
+    check(side1["tags"] == json!(["R77", "R-ABCD", "R-WXYZ"]), &format!("REC: bug code added to the stored match 1: {}", side1["tags"]));
+    // off switch
+    std::env::set_var("T2R_REC_KEEP", "0");
+    check(d.rec_keep("deadbeef", "R1") == 0, "REC: T2R_REC_KEEP=0 asks nothing");
+    std::env::remove_var("T2R_REC_KEEP");
+    let pid = child.id();
+    d.stop_links();
+    let _ = child.kill();
+    let _ = child.wait();
+    println!("(rec matchd pid {} stopped)", pid);
+    drop(socks);
     let _ = std::fs::remove_dir_all(&base);
 }

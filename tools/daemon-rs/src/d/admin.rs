@@ -1544,6 +1544,15 @@ fn admin_post_path(path: &str, body: &Value) -> Result<Option<Value>, String> {
             Ok(Some(json!({"ok": ok, "mid": mid, "why": HM.handover_ok(&mid).1})))
         }
         "/reset-session" => Ok(Some(admin_reset_session(&get("pid")?.cloned().unwrap_or(Value::Null)))),
+        "/rec-keep" => {
+            // the admin site: a new bug report (code `tag`) of a player (Steam id, else name): keep the recordings of their last matches
+            let steam = get("steamid")?.cloned().filter(truthy).map(|v| pystr(&v)).unwrap_or_default();
+            let steamid: i64 = steam.trim().parse().unwrap_or(0);
+            let name = get("name")?.cloned().filter(truthy).map(|v| pystr(&v)).unwrap_or_default();
+            let tag = get("tag")?.cloned().filter(truthy).map(|v| pystr(&v)).unwrap_or_default();
+            let mids = crate::d::dedicated::rec_keep_player(steamid, &name, &tag);
+            Ok(Some(json!({"ok": true, "mids": mids})))
+        }
         "/clan/reset" => {
             get("name")?;
             Ok(Some(admin_clan_reset(body)))

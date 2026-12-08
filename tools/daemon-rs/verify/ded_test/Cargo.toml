@@ -10,3 +10,4 @@ publish = false
 [dependencies]
 parking_lot = { path = "shim_parking_lot" }
 serde_json = { version = "1", features = ["preserve_order"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

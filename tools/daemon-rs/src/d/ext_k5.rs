@@ -274,7 +274,7 @@ pub fn ac_op(op: u8, pl: &[u8]) -> Option<Vec<u8>> {
     rep
 }
 
-/// A player report that was taken (reply "ok=1 code=R<n>") keeps the reported player's voice of that match on the match
+/// A player report that was taken (reply "ok=1 code=R<n>") keeps the reported player's voice and the match recording of that match on the match
 /// server that hosted it (only voice other players of the match heard; see matchd voicerec.rs). Payload of op 0xD4 after the 64-byte
 /// token: [u8 1][u8 reasons][u8 slot][8 B match id] (anticheat.rs ac_report_op).
 fn report_voice_keep(pl: &[u8], reply: &[u8]) {
@@ -286,6 +286,8 @@ fn report_voice_keep(pl: &[u8], reply: &[u8]) {
     let mid: String = pl[67..75].iter().filter(|b| **b < 128).map(|&b| (b as char).to_ascii_lowercase()).collect();
     if mid.len() == 8 && mid.bytes().all(|c| c.is_ascii_hexdigit()) && crate::d::dedicated::DED.enabled() {
         crate::d::dedicated::DED.voice_keep(&mid, pl[66] as i64, &code);
+        // the whole match recording as well (admins replay the report; see matchd rec.rs)
+        crate::d::dedicated::DED.rec_keep(&mid, &code);
     }
 }
 /// `AC.note_ip(token, ip)` of the login (daemon.py:8890): Some((kind, weight, evidence)) = a shared token

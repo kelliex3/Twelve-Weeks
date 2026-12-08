@@ -29,6 +29,8 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 t2r-clanstory = { path = "../clanstory-rs" }
 t2r-clanloc = { path = "../clanloc-rs" }
 parking_lot = "0.12"
+# (match recordings of reported matches are stored gzip-compressed: ded_client.rs rec_part)
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 mimalloc = { version = "0.1", default-features = false, optional = true }
 getrandom = "0.2"
 sha2 = { version = "0.10", features = ["oid"] }

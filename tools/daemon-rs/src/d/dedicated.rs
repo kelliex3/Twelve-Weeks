@@ -85,8 +85,46 @@ pub fn dedicated_sync(players: &[String], mode: Option<&str>) -> bool {
     });
     if let Some(mid) = &mid {
         DED.note_mid(sid, mid); // (the matchd names this match's voice files by the daemon match id; see voice_keep)
+        DED.note_players(mid, players); // (which matches a player was in lately: a bug report keeps their recording; see rec_keep_player)
     }
     DED.sync(sid, &roster, idx, spawns, &m, left)
+}
+
+/// A bug report (code `tag`) of the player with this Steam id / name: keep the recordings of their last three dedicated matches (the one
+/// they are in now included, seen within T2R_REC_WINDOW_S, default 6 h = the match servers' hold time). The identity is the players
+/// table: every install token with that Steam id (no id: the name). Returns the match ids asked for.
+pub fn rec_keep_player(steamid: i64, name: &str, tag: &str) -> Vec<String> {
+    if !crate::ded_client::Dedicated::rec_enabled() || tag.is_empty() {
+        return Vec::new();
+    }
+    let name = name.trim().to_lowercase();
+    let tokens: HashSet<String> = db::db_read(|c| {
+        let mut out = HashSet::new();
+        if steamid != 0 {
+            let mut st = c.prepare("SELECT token FROM players WHERE steamid=?")?;
+            for t in st.query_map([steamid], |r| r.get::<_, String>(0))? {
+                out.insert(t?);
+            }
+        }
+        if out.is_empty() && !name.is_empty() {
+            let mut st = c.prepare("SELECT token FROM players WHERE lower(name)=?")?;
+            for t in st.query_map([&name], |r| r.get::<_, String>(0))? {
+                out.insert(t?);
+            }
+        }
+        Ok(out)
+    })
+    .unwrap_or_default();
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let window: f64 = crate::env_parse("T2R_REC_WINDOW_S", 21600.0f64);
+    let mids = DED.recent_mids(&tokens, 3, window);
+    for m in &mids {
+        DED.rec_keep(m, tag);
+    }
+    dlog!("REC bug report", tag, "-", mids.len(), "recent match(es) of the reporter");
+    mids
 }
 
 // py: daemon.py:7935 dedicated_join: join in progress into a dedicated match: the matchd learns the joiner (slot, name, team) BEFORE its game's hello
