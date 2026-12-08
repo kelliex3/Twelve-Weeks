@@ -4,534 +4,826 @@ POOLS = {}
 POOLS["owe"] = [
     # ------------------------------------------------------------ "*" with a relation
     ("*", "sib", "{B} CAUGHT {A} ON THE LADDER",
-     "The ladder at the back of {site} pulled off the wall with {A} halfway down it. {B} was underneath before the "
-     "first bolt hit the floor and took all of {A}'s weight on {B_his} shoulders. Walking home {B} said a {B_rel} "
-     "was supposed to be a softer landing than that. {A} carried both packs the whole way and wouldn't give one "
-     "back, and I'm not going to argue with {A} about it."),
+     "{B} broke {A}'s fall at {site} today and paid for it with a knee. {A} was halfway down a rusted ladder with a "
+     "full pack when the top bolts tore out of the wall, and {B}, who was standing underneath, didn't step back. {A} "
+     "landed across {B_his} shoulders and they went down together, and {B_his} right knee bent sideways under all "
+     "that weight. Tonight the knee is swollen tight and purple, and {medic} thinks something inside it is torn. On "
+     "the walk to the trucks {B} said {B_his} {A_rel} had never been that heavy when they were kids. {A} carried "
+     "both packs all the way home and wouldn't give either one back, and tonight {A} did {B}'s washing as well. That "
+     "knee keeps {B} off the next two raids at least, and we were already short of people."),
     ("*", "sib", "WHO TOOK THE WINDOW BUNK",
-     "{A} always slept by the window and always said it was for the air. The night after {site}, {B} found the "
-     "window bunk made up with a clean blanket and {A} very busy with a boot across the room. It was never "
-     "mentioned. By morning {A} was on the bunk by the wall, snoring, and the window belonged to {B}."),
-    ("*", "sib", "THE PIPE AND THE TEMPER",
-     "A Runner had {A} by the collar in the stairwell at {site} and {B} didn't stop to aim. {B} swung a pipe "
-     "two-handed, from low, like a kid with a stick, and kept swinging after the thing was down. Out in the open air "
-     "{A} said, \"You got Mother's temper.\" {B} laughed until it turned into something else, and {A} held the back of "
-     "{B_his} neck, the way they used to as children. Both are asleep now. We left them alone. They'd had a fight "
-     "the week before over something to do with the bunks. That's finished. I can say that much from the kitchen, "
-     "where I heard the laughing."),
+     "{B} took a blade through the palm at {site} today stopping it from reaching {A}'s throat, and tonight {A} gave "
+     "up the window bunk. {A} has always slept by the window and always said it was for the air, and nobody has ever "
+     "been allowed to so much as sit on it. After supper {B} found it made up with a clean blanket and {A} very busy "
+     "with a boot across the room. By lights out {A} was snoring on the bunk by the wall, and the window was {B}'s. "
+     "I've wanted that window bunk for a year, and I didn't complain once."),
+    ("*", "sib", "THE TEMPER",
+     "{B} saved {A} at {site} today with a length of pipe and a temper none of us knew {B} had. One of the {enemy} "
+     "had {A} down on the ground with a knife at {A_his} throat, and {B} didn't stop to call for help. {B} swung the "
+     "pipe two-handed and kept swinging, and on the first swing the knife went through {B_his} own palm without {B} "
+     "even noticing. {Medic} spent an hour tonight stitching that hand front and back, and says two of the fingers "
+     "may never close properly again. {A} sat on the other side of the table holding {B}'s good hand the whole time, "
+     "and told {B} that {B_he} had their mother's temper. They had been fighting for a week over who gets the top "
+     "bunk, and tonight {A} moved {A_his} things to the bottom one without being asked. I could hear them laughing "
+     "from the kitchen, and I haven't heard that from either of them since the fight started."),
     ("*", "sib", "THE SYRUP IN THE SPOON",
-     "Half a tin of pears came to {A} at the evening meal, which was {B}'s half, spooned across with a steady hand "
-     "and no word. That's how {A} pays, because {A} can't say it and {B} won't hear it. They've done this since they "
-     "were small. After {site} it just went on, and {B} ate the syrup off the spoon and called the pears a "
-     "disappointment."),
+     "{B} ran into the open at {site} today to drag {A} behind a wall, and a bullet broke {B}'s shin on the way "
+     "back. {A} had been knocked out by a blast and was lying face down where everyone could see, and {B} is {A}'s "
+     "{B_rel}, so nobody could have stopped {B} anyway. {B} dragged {A} the last ten yards on one good leg. {Medic} "
+     "set the shin tonight and says six weeks in a splint. At supper {A} spooned {A_his} half tin of pears across "
+     "onto {B}'s plate, slow and careful, which is how {A} has paid {B} back for things since they were small. {B} "
+     "ate the pears, drank the syrup off the spoon and called them a disappointment, and {A} laughed for the first "
+     "time today. I'm going to find them another tin tomorrow, because one half tin is not enough for this."),
     ("*", "par", "WHAT A CHILD MAY DO",
-     "{A} did the saving for all of {B}'s life and got used to it. At {site}, with a Runner across {A}'s legs and "
-     "both hands pinned, it was {B} who got there. Afterward {A} sat in the dust and couldn't decide whether to be "
-     "proud or sick. In the end {A} was both, quietly, behind the water tank. I saw. I said nothing."),
+     "{B} saved {A}'s life at {site} today, after a lifetime of {A} doing the saving. One of the {enemy} had {A} "
+     "pinned on the ground with both hands trapped, and {B} got there first and dragged the attacker off, and took a "
+     "knife into the meat of the shoulder before it was over. {A} has been the one who carried {B}, fed {B} and "
+     "pulled {B} out of trouble since {B} could walk, and today {A} sat in the dust watching {B} bleed for {A_him} "
+     "and couldn't decide whether to be proud or sick. In the end {A} was both, behind the water tank where {A_he} "
+     "thought nobody could see. I saw, and I walked away to give {A} the time. Tonight {A} has insisted on changing "
+     "{B}'s dressing {A_himself} every two hours, and {medic} let {A}, because {A_his} hands are steadier at it than "
+     "{medic}'s."),
     ("*", "par", "THE KNIFE WITH THE BONE HANDLE",
-     "{A} gave {B} the good knife tonight, the one with the bone handle that {A} wouldn't lend for ten years. \"It "
-     "was going to be yours anyway,\" {A} said. {B} knew perfectly well it was a thank-you for {site}, and that {A} "
-     "never learned to do that with words. {B} slept with the knife under the pillow like a small child. I'm not "
-     "teasing {B} about it."),
-    ("*", "chi", "{B} CARRIED {A} DOWN THREE FLIGHTS",
-     "{A} came to on the floor at {site} with {B}'s shoulder under {A_his} arm and a burning in one leg. The stairs "
-     "were behind them and the shouting was in front. {B} didn't let go for three flights, and put {A} in the cart "
-     "like a sack of oats. Tonight {A} sent {B} to bed first and washed {B}'s boots by the fire. The leg will be "
-     "fine. I asked. {B} had a nasty gash across the palm from the stair rail and didn't mention it until I saw the "
-     "blood on the side of the cart. I made {B} sit down and wrapped it myself. {B} complained the whole time. It "
-     "was almost nice."),
+     "Tonight {A} gave {B} the knife with the bone handle, because {B} saved {A}'s life at {site} today, and it is "
+     "the one {A} has refused to lend anyone for ten years. {A} had gone down with a bullet through {A_his} shoulder "
+     "and was trying to crawl to cover, and {B} ran out and dragged {A} the last stretch by the collar, and a second "
+     "bullet went through the meat of {B_his} upper arm. {Medic} says neither wound touched bone, and both will be "
+     "stiff for weeks. At supper {A} put the knife in {B}'s good hand and said it was going to be {B_hers} one day "
+     "anyway, which is the closest {A} has ever come to saying thank you. {B} slept with it under the pillow like a "
+     "small child, and nobody in the bunkroom is going to tease {B} about it while I'm there."),
+    ("*", "chi", "{B} GOT {A} BACK FROM THEM",
+     "{B} fought two of the {enemy} at {site} today to get {A} back from them. {A} is {B}'s {A_rel}, and {A} had "
+     "been knocked out cold, and the two of them were dragging {A} away by the ankles when {B} saw them. {B} went at "
+     "them with a length of pipe and no plan at all. One of them smashed {B}'s cheekbone with the butt of a weapon, "
+     "but {B} kept swinging until they let go of {A}, and then carried {A} down three flights of stairs, half blind "
+     "with blood. {Medic} says the cheekbone is broken in two places and the eye may sit lower for good. {A} woke up "
+     "in the infirmary with only a headache, and when {A_he} saw {B}'s face {A_he} cried like a small child and "
+     "couldn't stop. Later {A} washed {B}'s boots by the stove and set them under the bed very carefully, so as not "
+     "to wake {B}. I don't know what they would have done with {A}, and I don't want to find out."),
     ("*", "chi", "{A} WOULDN'T SIT DOWN",
-     "{A} wouldn't sit and be looked at, until the lamp showed the back of {A_his} coat torn to ribbons from {site}. "
-     "\"You're a poor liar,\" said {B}. {A} sat. {B} stitched until the thread ran out."),
-    ("*", "love", "{A} WOULDN'T LET GO OF {B}",
-     "{A} went down at {site} with a Runner on {A_his} chest and {B} went in after {A}, shouting, bare-handed. "
-     "Tonight {A} hasn't let go of {B}'s sleeve, not even to eat. We all pretend not to see."),
+     "{B} took a blade across the forearm at {site} today to keep it off {A}, and only tonight did we learn that {A} "
+     "had been cut too. {A} wouldn't sit down to be looked at and kept saying {A_he} {A_was} fine, until the lamp "
+     "showed the back of {A_his} coat sliced open and the shirt under it black with blood. {B}, with eleven fresh "
+     "stitches in {B_his} own arm, sat {A} down and stitched {A_his} back until the thread ran out. I should have "
+     "checked them both at the trucks, and I didn't."),
+    ("*", "love", "{A} WON'T LET GO OF {B}",
+     "{B} grabbed a knife by the blade at {site} today to keep it out of {A}'s chest. {A} was on {A_his} back with "
+     "one of the {enemy} kneeling on {A_him}, and {B} had already lost {B_his} own weapon, so {B} took hold of the "
+     "blade with a bare hand and pulled. It cut {B}'s palm open across all four fingers, right down to the bone. "
+     "That gave {A} a hand free, and between them they got the fighter off. {Medic} stitched the hand tonight and "
+     "says two of the fingers may never straighten again. {A} and {B} have been together a long time, but I have "
+     "never seen {A} like this: {A_he} {A_has}n't let go of {B}'s sleeve since we got back, not to eat and not to "
+     "wash, and {A_he} fell asleep sitting up beside the cot with the cloth still in {A_his} fist. I'm putting them "
+     "both on rest for two days, because neither of them would go out without the other anyway."),
     ("*", "love", "THE LAST SWEET",
-     "{A} had one boiled sweet left and had been saving it since the harvest. After {site} it went into {B}'s hand. "
-     "\"For the stairs,\" {A} said. {B} ate it slowly, sitting very close."),
-    ("*", "love", "THE ROPE BURNS",
-     "{B}'s hands were raw to the wrist from the rope at {site}, where {A} went over the edge and {B} held on. {A} "
-     "spent the evening cleaning them with a rag and a bottle of the bad spirit, cursing the whole time and kissing "
-     "each palm in between. {A} has never done that in front of the camp. Nobody looked up from the fire. Good for "
-     "us."),
-    ("*", "love", "{B} KEPT {A} COMPANY AT NIGHT",
-     "{B} has woken at three every night since {site}. Tonight {A} was awake too. \"I keep seeing the door,\" {A} "
-     "said. {B} put a cold foot against {A}'s calf, their old signal for it's all right, and {A} slept."),
+     "{B} took a knife across the ribs at {site} today when {B} pulled {A} away from it. {A} had one boiled sweet "
+     "left and had been saving it for months, and tonight it went into {B}'s good hand. \"For the stitches,\" {A} "
+     "said. {B} ate it slowly, sitting very close to {A}, and I made sure nobody went into that room for an hour."),
+    ("*", "love", "NAILS IN {B}'S BACK",
+     "{B} threw {B_himself} on top of {A} at {site} today when a nail bomb went off, and took the nails in {B_his} "
+     "own back. {A} had been hit already and was down, and there was no time to drag {A_him} anywhere, so {B} lay "
+     "across {A} and covered {A}'s head with both arms. Tonight {Medic} took out the deep ones, fourteen nails from "
+     "{B}'s back and shoulders, one of them an inch from the spine. {A} asked to do the small ones, and spent two "
+     "hours bent over {B} with tweezers and a lamp, and kissed the skin beside every hole once the nail was out. {A} "
+     "has never done anything like that in front of the camp before. We all found something else to look at, and I'm "
+     "writing it down because I want to remember that it happened."),
+    ("*", "love", "A COLD FOOT",
+     "{B} took a knife in the shoulder at {site} today to keep it out of {A}'s back, and tonight both of them were "
+     "awake at three. \"I keep seeing the knife,\" {A} said. {B} put a cold foot against {A}'s calf, their old signal "
+     "for \"it's all right\", and {A} slept. I heard it all through the wall, and I'm glad that wall is thin."),
     ("*", "fri", "{A} OWES {B} AGAIN",
-     "Those two have owed each other small things for twenty years: a coat, a lie, a bed in a cold winter. Now {A} "
-     "owes {B} for {site}, and there's no small way to pay it. So {A} took out the last twist of real tobacco and "
-     "divided it by eye. \"That's a start,\" {A} said. {B} said it was a bad start and a good friend. I'd say that's "
-     "about right."),
+     "{B} came back for {A} at {site} today when {A} went down with a twisted knee in the open, and it cost {B} a "
+     "broken arm. A bullet hit {B} above the elbow just as {B} was lifting {A}, and broke the bone, and {B} still "
+     "got {A} to cover with the other arm. The two of them have owed each other small things for twenty years, a "
+     "coat here, a lie there, a bed for a night. Tonight {A} took out {A_his} last twist of real tobacco, cut it in "
+     "two by eye and pushed the bigger half across to {B}. \"That's a start,\" {A} said. {B} can't roll a cigarette "
+     "with one arm, so {A} is rolling them for {B}, and I'm counting how many {A} smokes along the way."),
     ("*", "fri", "THE ONE WHO CAME BACK",
-     "At {site} {B} went back for {A} when nobody in the party would have blamed {B} for going on. {A} has turned it "
-     "over ever since. Over tea {A} said, \"I thought you had run,\" and {B} said, \"So did I. Drink your tea.\" That's "
-     "the oddest thing, to find out after all this time that one of them can still surprise the other."),
+     "{B} turned back for {A} at {site} today, when the rest of us had already moved on to the next street and "
+     "nobody would have blamed {B} for going on. {A} was lying in a doorway with a broken ankle, and {B} crossed "
+     "thirty yards of open street to get {A} up. A bullet took off the last two fingers of {B}'s left hand while {B} "
+     "was lifting {A}, and {Medic} had to trim the stumps and close them tonight. The two of them have been friends "
+     "for twenty years. Over tea {A} said, \"I thought you'd run,\" and {B} said, \"So did I. Drink your tea.\" I left "
+     "them alone after that, because I was the one who moved us on without counting heads, and I couldn't look at "
+     "either of them."),
     ("*", "men", "{A} SAID \"GOOD\"",
-     "{A} taught {B} to watch the ceiling. At {site} {B} did, and shoved {A} clear of the beam just before it fell. "
-     "\"Good,\" {A} said. That's the highest word {A} has."),
+     "{A} taught {B} to keep one eye on the ceiling, and at {site} today {B} saw a beam start to drop after a blast "
+     "and shoved {A} out from under it. The beam caught {B} across the shoulder instead and broke {B_his} "
+     "collarbone, and {Medic} has the arm strapped tight to {B_his} chest. \"Good,\" {A} said, and then sat with {B} "
+     "until {B_he} fell asleep. I've never heard {A} say anything warmer to anyone."),
     ("*", "men", "THE STUDENT TAKES THE PACK",
-     "On the walk home from {map} {B} took {A}'s pack, then {A_his} water bottle, then {A_his} turn at the lead. The "
-     "old rule says the teacher walks in front. {A} allowed it once, for {site}, and decided once was a rule too."),
+     "{B} saved {A}'s life at {site} today and lost the top of {B_his} ear doing it, and on the walk back across "
+     "{map} {B} carried {A}'s pack, then {A_his} water, then took {A_his} place at the front. The teacher always "
+     "walks in front, and {A} has never let anyone change that. Today {A} walked behind {B} the whole way and didn't "
+     "say one word against it, so I knew how close it had been."),
     # ------------------------------------------------------------ "*" no relation
-    ("*", "", "A CRACKER ALMOST KILLED {A}",
-     "{A} choked on a dry cracker in the dark at {site} with a Clicker working along the wall six feet away and no "
-     "way to cough. {B} hit {A} on the back with the flat of a hand, so soft it was barely a sound, over and over "
-     "until the crumb came loose. The Clicker went on by. {A} says it's the only time a biscuit has nearly killed "
-     "{A_him}. {B} says it won't be the last. I've told both of them to stop laughing about it. It was a good noise, "
-     "honestly, in a bad week, and I hadn't heard it in days. We are down to one tin of crackers now, and I've said "
-     "nobody eats them in the dark again."),
+    ("*", "", "{B} WAS SHOT IN THE BACKSIDE",
+     "{B} pulled {A} out of a window frame at {site} today and took a bullet in the backside for it. {A} had tried "
+     "to climb through a window with {A_his} pack still on and got stuck halfway, both legs kicking outside, unable "
+     "to go forward or back while the shooting got closer. {B} came up behind, grabbed {A}'s belt and heaved, and as "
+     "{A} came loose a bullet went through the meat of {B}'s left buttock. {Medic} cleaned it out tonight with {B} "
+     "lying face down on the table, cursing the whole time. {A} brought a cushion over from the common room and has "
+     "spent the evening trying to get {B} to sit on it, and {B} keeps saying that sitting is over for good. I told "
+     "everyone not to laugh about it until {B} can walk properly, and then I was the first one who laughed."),
     ("*", "", "{B} CUT {A}'S SLEEVE OFF",
-     "A Runner got a hand on {A}'s sleeve at {site} and its teeth came after it. {B} cut the cloth off from the "
-     "shoulder in one pull of the knife and kicked the thing down the stairs. Then they stood in the yard on {map} "
-     "while {B} turned {A}'s arm to the light, finger by finger, hunting for a break in the skin. There wasn't one. "
-     "{A} cried a bit and so did {B}, and they both said it was dust."),
-    ("*", "", "SOMEONE TOOK THE WATCH",
-     "{A} fell asleep on watch at {site}. At first light {A} woke to find a dead Runner across the doorway and {B} "
-     "sitting next to it with a knife across {B_his} knees. {B} said it had got bored. {A} looked at the body, and "
-     "at the blood on {B}'s cuffs, and understood what the night had been. {A} has never slept on watch again. "
-     "Nobody was told. {B} is the one who told me."),
-    ("*", "", "{B} GAVE {A} A WORKING MASK",
-     "The filter in {A}'s mask clogged in the closed rooms at {site} and each breath got harder. {B} tore off "
-     "{B_his} own mask, shoved it over {A}'s face and took the dead one without saying anything. {B} coughed for two "
-     "days. Now {A} cleans the spare filter every night with a rag and a stick and leaves it next to {B}'s boots. "
-     "It's a pitiful thanks and a good one. {B} says it was no trouble. I could hear the cough from the other end of "
-     "camp, so I know it was trouble. I've put a note to the stores for two new filters, and told them {B} gets "
-     "first pick."),
+     "{B} cut {A}'s sleeve off at {site} today to get to a knife wound that was pumping blood, and tied it off "
+     "before {A} could bleed out. One of the {enemy} had caught {A} on the inside of the elbow with a long blade, "
+     "and {B} slashed the cloth away from the shoulder in one pull, tied a strap above the cut and held it there "
+     "while dragging {A} out with the other hand. In the struggle the same blade caught {B} along the jaw, and that "
+     "cut needed ten stitches. When we stopped at the edge of {map}, {B} turned {A}'s hand to the light and made {A} "
+     "move each finger, one at a time, checking that the cut hadn't taken the nerves. All five moved, and {A} cried "
+     "a little, and so did {B}, and both of them said it was the dust. I was ready to tell {A} that arm was lost, "
+     "and I'm ashamed of how quickly I believed it."),
+    ("*", "", "{A} WALKED THE WRONG WAY",
+     "{B} ran after {A} at {site} today when a blow to the head left {A} dazed and walking straight toward the "
+     "{enemy} with empty hands. {B} tackled {A} into a ditch from behind, and as they went down a bullet took the "
+     "little toe off {B}'s right foot, boot and all. {A} doesn't remember any of it. Tonight {Medic} told {A} the "
+     "whole story while stitching the cut on {A_his} scalp, and {A} went straight to {B}'s cot and stood there not "
+     "knowing what to say, so {A_he} unwrapped the bandage on {B}'s foot and wrapped it again, tighter and neater "
+     "than before. {Medic} won't let {A} go out for a week because of the head. I didn't see {A} walk off, and I was "
+     "twenty yards away."),
+    ("*", "", "{B} WENT INTO THE SMOKE",
+     "{B} went into a burning room at {site} today and came out carrying {A}, and {B} has been coughing up black "
+     "spit ever since. A firebomb set the place alight while {A} was inside, and the smoke dropped {A} to the floor "
+     "before {A_he} could find the door. {B} tied a wet rag over {B_his} face, crawled in low where the air was "
+     "clearer and dragged {A} out by the straps of {A_his} pack. {A} was blue around the mouth when they reached us, "
+     "and {Medic} pushed on {A_his} chest until {A_he} started coughing. Tonight they are lying in the infirmary "
+     "side by side, both of them wheezing. {A} keeps waking up to check on {B}, and twice I watched {A_him} lay a "
+     "hand flat on {B}'s chest and leave it there until {A_he} felt it rise. {Medic} says {B}'s lungs took the worst "
+     "of it, and nobody knows yet whether {B} will be able to run again."),
     ("*", "", "THE WIRE ON THE THIRD STEP",
-     "There was a wire across the third step at {site} and {A} was about to walk into it. {B} grabbed {A}'s collar. "
-     "We found the one who set the trap at the bottom of the stairs, dead a long time. {A} left a tin of peaches on "
-     "{B}'s bunk."),
-    ("*", "", "THE CURRENT IN THE STREET",
-     "The street at {site} had flooded knee-deep overnight, and there was a current under the surface that none of "
-     "us had seen. It took {A} off {A_his} feet and carried {A} thirty yards toward the open drain. {B} threw the "
-     "coil of wire and missed, and threw again. {A} came out holding it in both fists, and slept in {B}'s coat that "
-     "night. Next time somebody tests the water first, please."),
-    ("*", "", "THE SWOLLEN DOOR AND THE STALKER",
-     "The door at {site} had swollen shut with {A} on the wrong side of it and a Stalker working out what to do "
-     "about {A}. {B} tried a boot, then a shoulder, then a fire axe, and the frame finally went with a crack like a "
-     "gunshot. {A} came through without needing to be asked twice. Nobody talked much on the way back. {A} has taken "
-     "over {B}'s mending for a month and I intend to hold {A} to that."),
+     "{B} saw the wire across the third step at {site} today and yanked {A} back by the collar, but {B}'s own boot "
+     "caught the end of it as they fell. The bomb under the stairs went off behind them and drove pieces of metal "
+     "into the backs of {B}'s legs. {Medic} took out seven pieces tonight, the biggest the size of a thumbnail. {A} "
+     "left a tin of peaches on {B}'s bunk, the last one {A} had been saving, and went to bed early so nobody could "
+     "thank {A} for it. I'm checking every step myself on the next raid."),
+    ("*", "", "THE SHELF ON {A}'S BACK",
+     "{B} lifted a fallen steel shelf off {A} at {site} today, and {A} was turning grey underneath it by the time "
+     "{B} got there. A blast in the fighting knocked a whole rack over, and {A} ended up face down under it with the "
+     "edge across {A_his} back, unable to breathe in. {B} got both hands under the rail and lifted it alone, high "
+     "enough for {A} to wriggle out, and when {B} let go the rail came down on {B}'s left hand and broke three "
+     "fingers. {A} has a long purple bruise across the back and coughs every time {A_he} laugh{A_s}. {B}'s fingers "
+     "are splinted together tonight, and {Medic} says one of them may stay crooked. At supper {A} cut {B}'s meat "
+     "into small pieces, and then cut up half the table's meat too, because it was easier than saying thank you. I "
+     "need both of them back within a week, and right now neither of them can hold a knife."),
+    ("*", "", "THE FIRE ON {A}'S BACK",
+     "{B} put out the fire on {A} at {site} today, and {B} paid for it with the skin of both hands. One of the "
+     "{enemy} threw a firebomb that broke on the wall beside {A}, and the burning fuel ran down {A_his} back and "
+     "into {A_his} hair. {A} ran, which is the worst thing to do, because the moving air only made it burn higher. "
+     "{B} caught {A} by the collar, threw {A_him} down in the dirt and beat out the flames with bare hands until {A} "
+     "stopped screaming. Tonight {Medic} cut {A}'s coat off in strips; the burns on {A_his} back are red and "
+     "blistered but not deep. {B} is the bad one: the skin on both palms came away like wet paper, and {Medic} has "
+     "them wrapped in boiled cloth and says nothing can touch them until new skin grows. {A} has fed {B} every "
+     "spoonful of supper and held the cup to {B_his} mouth for every sip. I've taken {B} off every duty until those "
+     "hands close up, and {B} has already argued with me about it twice."),
     ("*", "", "THE SHELF AND THE JACK",
-     "A steel shelf came down across {A}'s legs at {site} and pinned {A} to the floor in a cloud of old flour. {B} "
-     "didn't try to lift it. {B} went through three rooms for a car jack, came back with one, and worked it in an "
-     "inch at a time while {A} talked and talked to stay awake. The jack went home on {B}'s belt. {A} oils it every "
-     "week."),
+     "A steel shelf came down on {A}'s legs at {site} today, and {B} jacked it off one inch at a time, while {A} "
+     "talked and talked to stay awake. {B} had gone through three rooms to find the jack, and halfway through the "
+     "job it slipped and came down on {B}'s fingers, breaking two of them. {B} straightened the jack with the other "
+     "hand and kept going until {A} could slide out. The jack came home on {B}'s belt, and tonight {A} has been "
+     "cleaning and oiling it on the bunk next to {B}, because {B} can't do it with that hand. We'll take that jack "
+     "on every raid this week."),
     ("*", "", "FIRE IN THE STOREROOM",
-     "The storeroom at {site} was already burning when {A} went in for the crate, and the door swung shut behind. "
-     "{B} came through the smoke with a wet blanket over {B_his} head and hauled {A} out by the ankles. The crate "
-     "stayed inside and burned with everything in it. \"Worth it,\" {A} said. That's a lie, and {B} laughed, which was "
-     "another. I want a list of what was in that crate."),
-    ("*", "", "THE WALK IN THE DARK",
-     "{A}'s lamp went out at {site}, deep in a corridor full of Clickers. {B} took {A}'s hand and walked {A} out "
-     "room by room, whispering the turns. Left. Step down. Stop. At the door {A} didn't let go, and {B} didn't ask."),
+     "{A} would have burned to death near {site} today if {B} hadn't gone into the smoke and hauled {A} out by the "
+     "ankles, and tonight {B} is coughing up black spit and can barely talk. {A} had gone in after a crate while the "
+     "fire was spreading, the door swung shut behind {A_him}, and by the time we forced it open the smoke was down "
+     "to the floor. {B} wrapped a wet blanket round {B_his} head, crawled in on hands and knees and found {A} by "
+     "touch. The crate burned with everything in it. {B}'s palms are blistered from the door handle, and {B_his} "
+     "eyes are so red and swollen that {medic} has bandaged them shut for the night. {A} keeps saying it was worth "
+     "it, which is a lie, and {B} laughed at that and then coughed for five minutes. I want a list of what was in "
+     "that crate before I decide how angry to be with {A}."),
+    ("*", "", "LEFT, STEP DOWN, STOP",
+     "{A} came out of {site} today holding {B}'s hand, because a blast had thrown dust and grit into {A}'s eyes and "
+     "{A} couldn't see anything at all. {B} walked {A} through the whole way out, whispering every turn, \"left\", "
+     "\"step down\", \"stop\", while the {enemy} were still close enough to hear. On the way a second blast threw a "
+     "piece of metal into the back of {B}'s leg, and {B} kept walking and kept whispering. {Medic} washed {A}'s eyes "
+     "out for an hour tonight, and {A} can see again, though everything is still blurred and red. The metal in {B}'s "
+     "leg was as long as a thumb, and it came out with a sound I don't want to hear again. When we reached the "
+     "trucks, {A} didn't let go of {B}'s hand, and {B} didn't ask {A} to. I was the one who said we'd leave by that "
+     "way, and tomorrow I'll pick the way out myself and walk it first."),
     ("*", "", "THE BEAM AND THE DUST",
-     "The ceiling over {A} at {site} gave a crack and then a long groan, and {B} shoved {A} clear with a flat palm. "
-     "The beam came down where {A} had been standing. When the dust settled, {B}'s hair was white with plaster, and "
-     "{A} was laughing and couldn't stop and had to sit down in the road. {B} said it wasn't funny. It was a little "
-     "funny."),
+     "{B} shoved {A} out from under a falling beam at {site} today, and the beam caught {B}'s forearm on the way "
+     "down and broke it. When the dust settled, {B}'s hair was white with plaster, and {A} started laughing and "
+     "couldn't stop and had to sit down on the ground. {Medic} set the arm tonight, and {B} says it wasn't funny. It "
+     "was a little funny, and I'm glad {A} was alive to laugh."),
     ("*", "", "ROPE AND GLOVES",
-     "The harness held for years and failed at {site}, with {A} forty feet up and swinging. {B} took the rope in "
-     "both gloves and let it run, and the leather smoked. Then {B} wrapped it round a post and lowered {A} like a "
-     "bucket. The gloves were ruined. A week later {A} found a pair in a drawer at camp, and said they'd been lying "
-     "about."),
+     "{A}'s harness failed forty feet up at {site} today, and {B} caught the fall by grabbing the rope with both "
+     "hands. The rope ran through {B}'s gloves so fast that the leather smoked and wore through, and then it ran "
+     "through the skin of both palms, until {B} got a turn round a post and lowered {A} down like a bucket. Tonight "
+     "{B}'s palms are open wounds, and {medic} has them wrapped in clean rags and soaked in salt water every hour. "
+     "{A} came back from the stores this evening with a new pair of gloves and said {A_he} found them lying around. "
+     "They were mine, and I let {A} have them."),
     ("*", "", "{A} WALKED INTO BAD AIR",
-     "Somebody left a generator running in a shut room at {site} and {A} walked in after a tin and sat down on the "
-     "floor, smiling. {B} knew that smell and dragged {A} out by the straps, then slapped {A_his} face in the yard "
-     "until the colour came back. Fair enough. {A} is going to be a pain about this though. All week {A} has said "
-     "what {A} can smell before going through any door, out loud, whether we ask or not."),
-    ("*", "", "THE LOOTER'S PRICE",
-     "A looter with a pipe stood in the doorway of {site} wanting a coat, a bag, perhaps {A}'s boots. {B} stepped in "
-     "front of {A} and gave up the coat and the bag in a steady voice, and a knife besides, and the looter went off "
-     "down the road with the lot. {A} said {B} was a fool. {B} said {A} was alive. That night the evening ration "
-     "went the other way, with no word said, and I have decided not to see it. {B} won't say whether {B_he} {B_was} "
-     "afraid. I think the looter was more afraid of {B}, standing there so calm. I'd rather have a calm one in front "
-     "of me than a brave one."),
+     "{A} passed out in a cellar full of bad air near {site} today, and {B} dragged {A} out and split {B_his} own "
+     "head open doing it. The air down there was thick with gas from something rotting, and {A} went down the steps "
+     "after a crate, sat down at the bottom and smiled up at us like a drunk. {B} knew what that meant, took one "
+     "deep breath at the top, went down without stopping and hauled {A} up the steps by the pack straps. At the top "
+     "{B} fainted too and hit {B_his} head on the door frame, and the cut along {B_his} hairline needed nine "
+     "stitches and bled all over the truck. {A} woke up with a headache and threw up twice, and tonight {A} has been "
+     "sniffing every doorway in camp out loud before going through it. I'm the one who sent {A} after that crate, "
+     "and I didn't check the cellar first."),
+    ("*", "", "A HATCHET IN THE BACK",
+     "A thrown hatchet meant for {A} went into {B}'s back below the shoulder at {site} today, because {B} stepped "
+     "into its path. {A} had turned to look for the rest of us and never saw it coming, and {B} saw it leave the "
+     "thrower's hand and threw {B_himself} across the gap. The blade went in two fingers deep and stuck there, and "
+     "{B} told us not to pull it out, so we carried {B} back to the trucks face down with the hatchet still in. "
+     "{Medic} took it out tonight, sewed the muscle and the skin in two layers, and says if {B} had been an inch to "
+     "the left the blade would have gone into the lung. {A} hasn't been out of the infirmary all evening. {A_He} sat "
+     "on the floor with {A_his} back against the wall and kept refilling {B}'s water cup before it was empty, and "
+     "when {B} fell asleep, {A} fell asleep sitting up. I sent the two of them to that corner together, and I'll put "
+     "them together again tomorrow, because I've seen what they do for each other."),
     ("*", "", "{A} LOST A BOOT",
-     "{A}'s boot caught in a white root at {site} that puffed gold dust at every pull, so {B} cut the laces and "
-     "dragged {A} out of the boot. The boot's still in there. {A} walked home in {B}'s spare socks."),
-    ("*", "", "FLAT ON THE ICE",
-     "The old lot at {site} has a skin of ice over deep water, and it opened under {A} like a trapdoor. {B} lay flat "
-     "on the ice and pushed a rake across to {A}'s hands. It took three tries. When {A} was out, blue and "
-     "speechless, {B} took off {B_his} own coat, gave it over, and didn't ask for it back until the thaw."),
-    ("*", "", "DOGS ON THE ROAD",
-     "There was a feral pack loose on the road at {site}, eight or nine, ribs showing. {A} had no idea how to run "
-     "from them. {B} did, and hauled {A} up onto the bed of a rusted truck and stood over the tailgate with a fence "
-     "post until the pack lost interest. \"I owe you a good dog,\" {A} said. {B} said the dogs were not the problem. "
-     "Fair. We counted nine dogs, for what it's worth. We used to eat the ones that ran, and I don't want to write "
-     "more about that, so I won't. I've told the post to keep a fence post by the tailgate of every truck from now "
-     "on."),
+     "{B} cut {A} out of {A_his} own boot near {site} today, because {A_his} foot was wedged in a crack in some "
+     "broken concrete and the {enemy} were close enough to hear. {B} sawed through the laces so fast that the knife "
+     "slipped and opened {B_his} palm, and then dragged {A} to cover in one sock. The boot is still in that crack, "
+     "and we have no spare boots in the stores, so tomorrow {A} goes out in my old pair."),
+    ("*", "", "{A} WENT INTO THE WIRE",
+     "{B} cut {A} out of a tangle of old barbed wire near {site} today with {B_his} bare hands, because {A} had run "
+     "straight into it in the open and every move was dragging {A} deeper. {B} had no cutters, so {B} pulled the "
+     "strands apart one at a time, and by the time {A} was free {B_his} palms and forearms were torn in more than "
+     "thirty places and {B_his} coat was hanging off {B_him} in strips. {Medic} spent the evening picking rust out "
+     "of the cuts with tweezers, and {B} has a fever starting already. {A} gave {B} {A_his} own coat on the truck "
+     "and hasn't asked for it back, even though {A} is the one shivering tonight. If that fever climbs, we have "
+     "nothing to give {B} for it, and I'm the one who sent the two of them across that ground."),
+    ("*", "", "TWENTY-THREE PIECES IN A TIN",
+     "When a bomb landed beside {A} at {site} today, {B} threw {B_himself} on top of {A} and took the whole blast in "
+     "the back. {Medic} spent three hours tonight picking metal out of {B} with tweezers, from the back of {B_his} "
+     "neck down to {B_his} thighs, and dropping every piece in a tin. There were twenty-three pieces, and one of "
+     "them was so close to the spine that {medic} stopped and washed {B_his} hands twice before going after it. {A} "
+     "came out of it with a cut chin and nothing else. {A} sat on a stool by the table and counted every piece out "
+     "loud as it hit the tin, and when {medic} said that was the last one, {A} asked to keep the tin. I would have "
+     "been the one standing next to {A} if I hadn't stopped to tie my boot, and I can't decide what to do with that."),
     ("*", "", "{B} USED A ROCK",
-     "{A} was down in a ditch at {site} with a Runner on top and a jammed pistol. {B} brought a rock down on its "
-     "skull. Three tries. \"I wanted to say something,\" {A} said, \"and I can't think what.\""),
+     "{B} hit one of the {enemy} with a rock at {site} today to get the fighter off {A}, who was pinned in a ditch "
+     "with a jammed weapon. The fighter kicked out as {B} came in and caught {B} full on the knee, and the kneecap "
+     "slid out to the side. {B} swung the rock anyway, three times, until {A} could crawl clear. {Medic} pushed the "
+     "kneecap back into place tonight. {A} sat beside {B} for an hour trying to find words and finally said, \"I "
+     "wanted to say something good, and I can't think what.\" I told {A} that sitting there was enough, and I meant "
+     "it."),
     ("*", "", "{B} COUNTED THE STEPS",
-     "{B} counted the steps out loud across the ledge at {site}, because {A} can't look down and can't stop looking. "
-     "A Runner screamed below and {B} kept counting. {A} says {B}'s voice is better than any weapon."),
-    ("*", "", "THE CUP AT DAWN",
-     "Every dawn since {site} there's been a cup of hot water by {B}'s bedroll with a pinch of the good tea in it. "
-     "{B} asked the cook who left it, and the cook shrugged. {B} asked the guard, and the guard grinned. {B} drinks "
-     "it and says nothing. I know whose tea it is, because I have seen the tin go down. I'm not telling either."),
+     "{B} talked {A} across a broken ledge near {site} today, counting every step out loud, because {A} freezes at "
+     "heights and the ledge was the only way out. Halfway across, the edge crumbled under {A}'s boot, and {B} "
+     "grabbed {A}'s belt and held on while {B_his} own shoulder came out of its socket. {Medic} put it back on the "
+     "mess table tonight with two of us holding {B} down. {A} keeps telling everyone that {B}'s voice is worth more "
+     "than any weapon we own, and I think {A} means it."),
+    ("*", "", "A CUP BY THE BEDROLL",
+     "{B} pulled one of our new recruits out of the open at {site} today and took a bullet through the hand doing "
+     "it. Tonight a cup of hot water with a pinch of the good tea in it appeared beside {B}'s bedroll, and {B} asked "
+     "{cook} who had left it, and {cook} only shrugged. I know whose tea it is, because I saw the recruit's tin "
+     "going down, and I'm not telling."),
     # ------------------------------------------------------------ W with a relation
     ("W", "sib", "THE SERGEANT'S STRIPE",
-     "{B} broke the line at {site}, against orders, and ran in under the rifles to haul {A} out of the crossfire. "
-     "The sergeant took {B}'s stripe that evening. Next morning {A} walked up to the sergeant's tent and offered "
-     "{A_his} own, which the army doesn't allow. They were both on latrine duty by noon and neither would swap. I'd "
-     "say the sergeant lost that one."),
+     "{B} lost a stripe tonight for breaking the line at {site} today against the sergeant's orders. {B_He} ran into "
+     "the open to haul {A} out of the crossfire, and a bullet tore through {B_his} side, below the ribs and out the "
+     "back. {A} had gone down with a shattered knee and would not have lasted another minute where {A_he} lay. "
+     "Tonight {medic} stitched both holes and says it missed the gut by the width of a thumb. The sergeant took "
+     "{B}'s stripe off {B_his} sleeve at the evening muster, while {B} stood in the rank grey-faced and leaning on a "
+     "rifle. An hour later {A} hopped up to the sergeant's tent on one leg and a crutch and offered {A_his} own "
+     "stripe in place of {B}'s, which is not allowed. The sergeant put them both on latrine duty for when they can "
+     "walk, and neither of them would swap. I'd have broken the same line for either of them, and tomorrow I'm going "
+     "to tell the sergeant so."),
     ("W", "par", "{A} GAVE {B} THE RIFLE",
-     "{A} has cleaned the same rifle every Sunday for fifteen years and never let {B} touch it. After {site} {A} "
-     "laid it on {B}'s bunk with the sling oiled and the bolt wrapped in a clean rag. \"You're faster on the draw,\" "
-     "{A} said. That isn't true and {B} had the sense not to say so. The gate sentry says {B} saw nothing, and so "
-     "did I. Between us, I think {A} has been waiting years for a reason. Now {B} has the rifle and the weight of "
-     "it, and I hope {B} wears it well. The quartermaster wants the rack tag changed. I told the quartermaster to "
-     "wait a week."),
-    ("W", "love", "{A} TOOK {B}'S WATCH",
-     "{A} took {B}'s watch at the gate last night and again tonight, so {B} could sleep off {site}. The sergeant "
-     "asked why. \"A matter of rank,\" said {A}. It went in the log as a swap."),
+     "{B} pulled a Scar off {A} at {site} today and took the Scar's knife in the upper arm doing it. {A} is {B}'s "
+     "{A_rel}, and the Scar had {A} pinned on the ground with a blade at {A_his} neck when {B} reached them. {B} "
+     "wrenched the Scar's arm back, and the knife came round and went into {B}'s arm instead, deep enough to scrape "
+     "the bone. {Medic} stitched it tonight and says {B} will be weak on that side until the muscle heals. "
+     "Afterwards {A} took down the rifle {A_he} {A_has} cleaned every Sunday for fifteen years and never let anyone "
+     "touch, oiled the sling and laid it across {B}'s bunk with the bolt wrapped in a clean rag. \"You've earned it,\" "
+     "{A} said, and went out to the yard before {B} could answer. The quartermaster wants the rack tag changed, and "
+     "I told the quartermaster to do it tomorrow, before {A} has time to think better of it."),
+    ("W", "love", "A MATTER OF RANK",
+     "{B} took a Scar arrow through the thigh at {site} today while covering {A}, so tonight {A} took {B}'s watch at "
+     "the gate. When the sergeant asked why, {A} said, \"A matter of rank,\" and the sergeant wrote it in the log as a "
+     "swap and asked nothing more. I'll cover {A}'s own watch tomorrow so {A} can sleep too."),
     # ------------------------------------------------------------ W no relation
-    ("W", "", "THE RADIO IN THE FOG",
-     "{A}'s radio died at {site}, and {A} was standing in the open yard with the Scars' whistles coming closer and "
-     "no word from the rest of the line. {B} kept to the frequency on {B_his} own set and talked {A} through the "
-     "alleys, street by street, call-sign after call-sign. {A} came in at the rally point and put the dead radio "
-     "into {B}'s hands like a gift. We're keeping it for parts. The radio was dead because of the battery, not the "
-     "set, so we've fixed that. I'd put {B} in for a mention, but I know what {B} will say."),
+    ("W", "", "THE WOUND NOBODY MAY JOKE ABOUT",
+     "{B} dragged {A} out of the open at {site} today and took a bullet in the backside on the way, a clean hole "
+     "through the fat of the left cheek. {A} had gone down with a gash across {A_his} scalp and was too dazed to "
+     "crawl, and {B} pulled {A} the last ten yards by the collar, bent double, which is why the bullet found what it "
+     "found. {Medic} dug it out tonight with {B} lying face down on the infirmary table and swearing at the ceiling. "
+     "Half the barracks has been trying not to laugh all evening, and {A} has threatened every one of them, loudly, "
+     "with a knife in {A_his} hand. {B} can't sit for two weeks, and I'm going to make damn sure nobody says a word "
+     "about it while {A} is in the room."),
     ("W", "", "THE DOG THAT SAT DOWN",
-     "The patrol dog stopped at the door of {site} and wouldn't go in. {A} swore at it and reached for the latch, "
-     "and {B} pulled {A} back by the belt. Behind the door was a nest of Stalkers, already stirring. That night {A} "
-     "gave the dog the whole ration."),
-    ("W", "", "TWICE IN THE MUSTER",
-     "At the evening muster {A}'s name was read out twice, as an error. It was no error. {B} pulled {A} off the "
-     "street at {site} after the clerk had already marked {A} lost. The clerk struck the line through and wrote it "
-     "again, and {A} stood in the rank with a red face. {B} wouldn't meet {A}'s eye, and not out of shame."),
+     "The patrol dog and {B} kept {A} from walking into a Scar tripwire at {site} today, because the dog sat down in "
+     "front of the door and refused to go through. {A} swore at the dog for being slow and reached for the door, and "
+     "{B} saw the wire across the bottom of the frame and grabbed {A} by the belt a moment before {A}'s boot touched "
+     "it. They went over backwards onto a pile of broken glass, and {B} got the worst of it, a long shard in the "
+     "back of {B_his} arm that {medic} dug out tonight and closed with fourteen stitches. After supper {A} took "
+     "{A_his} whole meat ration down to the kennels and gave it to the dog, and the handler let {A} sit in the pen "
+     "with it until lights out. If {A} had gone through that door, we'd have lost the two of them and the dog as "
+     "well."),
+    ("W", "", "READ OUT TWICE AT MUSTER",
+     "{B} dragged {A} back to the trucks from {site} today with a Scar machete cut across {A_his} back, and that is "
+     "the only reason {A} was standing at evening muster. {A} had gone down in the open and was bleeding hard, and "
+     "when {B} ran out to pull {A} behind cover, the same Scar caught {B} in the face on the back swing and broke "
+     "{B_his} nose and two front teeth. The clerk at the trucks had already written {A} down as lost, so at muster "
+     "the name was read out twice, once crossed out and once again, and {A} stood in the rank with a red face and "
+     "{B}'s blood still on {A_his} collar. Tonight {A} sat beside {B} in the infirmary cutting {B_his} bread into "
+     "small pieces, because {B} can't bite with those teeth. I'm keeping {B} off tomorrow's crew, whatever {B} says "
+     "about it."),
     ("W", "", "{A} GAVE UP THE BEST SCOPE",
-     "The scope on {A}'s rifle was the best in the FOB, taken off a dead FEDRA marksman and won at dice. After "
-     "{site} {A} unscrewed it, wrapped it in an oily rag, and left it on {B}'s rifle rack with a note: \"It sees "
-     "better than I do.\" {B} mounted it and has shot worse for a week from pure embarrassment. QM has the serial "
-     "number logged, in case anyone asks. I'm told {A} cannot shoot nearly as straight with the old scope and won't "
-     "hear a word about it, so nobody dares mention it. Quartermaster has the serial logged and the dice game still "
-     "in dispute. I don't expect that to end."),
+     "{B} dragged {A} out of a ditch at {site} today with a Scar arrow in {B_his} own calf, and tonight {A} gave {B} "
+     "the best scope in the FOB. {A} had gone down in the open with a broken ankle, and {B} ran to {A} through the "
+     "arrows, took one through the calf on the way and still carried {A} out of there on {B_his} back. {Medic} cut "
+     "the arrow out tonight and says {B} will be limping until the wound closes. That scope came off a dead FEDRA "
+     "marksman and {A} won it at dice three years ago, and {A} has never let anyone else look through it. After "
+     "supper {A} unscrewed it, wrapped it in an oily rag and left it on {B}'s rifle rack with a note that said, \"It "
+     "sees better than I do.\" The quartermaster has the serial number logged and will want to know why it moved, and "
+     "I'll be the one who explains it."),
     ("W", "", "OVER THE WALL",
-     "{A} was halfway over the wall at {site} when a Scar's arrow struck the stone beside {A_his} hand, and {A} "
-     "froze. {B} took the back of {A}'s belt and flipped {A} over like a sack onto the far side. The landing was "
-     "bad. The rest of the patrol laughed. {A} limped the whole way home with a grin that didn't leave until we were "
-     "inside the gates."),
+     "{B} threw {A} over a wall at {site} today when {A} froze halfway up with Scar arrows hitting the stone around "
+     "{A_his} hands. {B} took the back of {A}'s belt and heaved {A} over, then took an arrow in the lower back "
+     "climbing after. {Medic} cut it out tonight and says it stopped a finger short of the kidney. {A} has spent the "
+     "evening telling everyone at the post that {B} threw {A_him} like a sack of potatoes. I'm glad one of them can "
+     "still laugh about it."),
     ("W", "", "A CHAIR AT THE TOP OF THE STAIRS",
-     "{A} never liked to ask for things, and the stadium stairs are long. After {site} {B} found a chair waiting at "
-     "the top of them, set where the patrol comes in, with a mug on the seat. {A} stood nearby, pretending to polish "
-     "a lamp. \"Sit,\" {A} said. {B} sat. The lamp didn't need polishing, and by midnight it had been done three "
-     "times."),
-    ("W", "", "WHO DID THE STITCHING",
-     "The medic dug a splinter of brick the size of a thumb out of {B}'s shoulder, and looked up. \"Who did the "
-     "dressing in the field?\" the medic said. {A} looked at the floor. It was quick work in a doorway at {site}, "
-     "with shaking hands, and it held. The medic wrote nothing down and gave {A} a tin of bandages for next time."),
+     "{B} took a bullet in the thigh at {site} today while dragging {A} out of the open, and that is why there is a "
+     "chair at the top of the east stand stairs tonight. {A} had gone down with a hole in {A_his} arm, and {B} ran "
+     "out, grabbed {A_his} collar and pulled {A} behind a wall, and the bullet went through the outside of {B_his} "
+     "thigh, in one side and out the other. {Medic} says it missed the bone and the big vessel by about a finger's "
+     "width. Our bunks are four flights up and {B} has to climb them on one leg, so {A} carried a chair from the "
+     "mess and set it on the top landing with a mug of hot water on the seat. Then {A} stood nearby polishing a lamp "
+     "that didn't need it until {B} came up and sat down. I watched {A} polish that lamp three times tonight, and I "
+     "didn't tease {A} about it once."),
+    ("W", "", "WHO DID THE DRESSING",
+     "{B} came home from {site} today with a splinter of brick the size of a thumb in {B_his} shoulder, from a shot "
+     "that hit the wall beside {A}'s head while {B} was pulling {A} down behind it. Tonight {medic} dug the splinter "
+     "out and then asked who had done the field dressing. {A} looked at the floor. It had been quick work in a "
+     "doorway with shaking hands, and it held all the way home and kept {B} from losing more blood than {B} could "
+     "spare. {Medic} gave {A} a tin of bandages to carry on the next raid. I've seen worse dressings from people "
+     "who've done it for years, and tomorrow I'm asking {A} to teach two of the recruits."),
     ("W", "", "{B} USED THE BAYONET",
-     "A Scar had {A} down on the cobbles at {site} with a hammer up over {A_his} head. {B} came in with the bayonet. "
-     "It was ugly and it was quick. Later in the mess {A} sat with a heel of bread, tore it in half and put one half "
-     "in front of {B} without a word. They ate in silence with the hammer sitting on the table between them. "
-     "Quartermaster wants it logged as captured equipment, and I'm told that's the end of it."),
+     "{B} saved {A} with a bayonet at {site} today, and the Scar's hammer came down on {B}'s left hand instead of on "
+     "{A}'s head. {A} was flat on {A_his} back, and the Scar already had the hammer raised. {B} came in from the "
+     "side with the bayonet fixed, and it was ugly and quick, but the hammer still fell and crushed three of {B}'s "
+     "knuckles. {Medic} says the hand will heal crooked, and {B} won't hold a rifle with it the old way. At supper "
+     "{A} tore {A_his} bread in half and put the bigger half in front of {B}, then did the same with {A_his} meat. "
+     "Isaac came down to look at the hand and said the Scars would be telling that story for a while. I'd rather "
+     "they were telling it about somebody whose hand still worked."),
     ("W", "", "A STRIPE NOBODY ASKED FOR",
-     "When the ranks were read out, {A} found a new stripe on the roll and a note from the QM: \"At the request of "
-     "one who would not give a name.\" {A} knew the name. {B} spent a month of rations and a good deal of pride on "
-     "that stripe, after {site}, and said not a word. {A} wears it with the sleeve rolled down. I'd give {B} a "
-     "stripe myself if I could."),
-    ("W", "", "A SHOT FROM THE ROOFTOP",
-     "Went down the road on {map} today with {A} and {B}. The shot came from the roof across from {site}, from a "
-     "place {A} hadn't thought to look, and it took a Scar off the wall before the arrow ever left the string. {B} "
-     "lowered the rifle and went on down the road without turning round. {A} caught up and fell in step. They walked "
-     "the length of {map} with their shoulders touching, like a pair of old horses, and I'm told {A} has not stopped "
-     "saying thank you."),
-    ("W", "", "THE BRASS WOLF",
-     "{A} has a new belt buckle that wasn't there before {site}: a small brass wolf cut from a casing. {B} made it "
-     "in the armoury and won't say why. When the QM asked, {A} said it was regulation, and the QM, who knew better, "
-     "stamped it."),
+     "{B} ran out under fire at {site} today to drag {A} back behind the trucks, and took a bullet through the top "
+     "of the shoulder that chipped the bone on the way out. Tonight {A} went to the sergeant's tent with {A_his} arm "
+     "in a sling and asked for {B} to be put up for a stripe, and when the sergeant said those come from Isaac, {A} "
+     "asked for a pen and paper and wrote to Isaac then and there. {B} doesn't know yet. {A} made me promise not to "
+     "tell {B}, and I'll keep the promise, but I put my own name under {A}'s at the bottom of that letter."),
+    ("W", "", "SHOULDER TO SHOULDER",
+     "{B} took a Scar arrow in the hip at {site} today, because {B} pushed {A} out of its way at the last moment, "
+     "and on the walk home across {map} the two of them did not leave each other's side once. {Medic} had the "
+     "arrowhead out before we reached the trucks, and {B} limped the rest of the way with a bandage soaked through "
+     "and {A} under {B_his} arm like a crutch. {A} said thank you so many times that {B} finally told {A} to say it "
+     "once more and then stop for the night. {A} said it once more. I sent {A} to that corner of {site}, so I'm the "
+     "one who owes {B} the most tonight."),
+    ("W", "", "THE LEAD WOLF",
+     "{B} took a bullet in the shoulder at {site} today while pulling {A} into cover, and tonight {A} turned that "
+     "bullet into a wolf. {Medic} dug the bullet out of {B} in the infirmary with {A} holding the lamp, and {A} "
+     "asked to keep it. {A} spent the evening in the armoury filing the soft lead into a small wolf's head, and then "
+     "bored a hole through it and hung it on a bootlace. When {A} gave it to {B}, {B} put it round {B_his} neck "
+     "straight away, even though the shoulder is so stiff that {B} had to ask {A} to tie the knot. The quartermaster "
+     "saw it and pretended to check the rule book, and then said it was regulation. I'll make sure the quartermaster "
+     "keeps saying that."),
     ("W", "", "THE FLASK WAS STILL FULL",
-     "In the truck coming back from {map} {B} held out a flask without looking at {A}. {A} drank, passed it back, "
-     "and found it still full. {B} had been keeping it for one bad hour and hadn't touched a drop. {A} turned it "
-     "over in both hands and said the hour had been a good one. {B} said that was the last of it. It was the good "
-     "stuff, too."),
+     "{A} would be dead tonight if {B} hadn't dragged {A_him} behind cover on today's raid to {map}, and {B} got a "
+     "bullet across the ribs for it. On the truck home {A} held out the flask {A_he} had been saving for one bad "
+     "hour, and when {B} tried to hand it back after one swallow, {A} pushed it into {B}'s coat and told {B} to keep "
+     "it. I could have used a drink myself, and nobody offered me one."),
     ("W", "", "ABSOLUTELY NOT",
-     "\"Absolutely not,\" {A} said, when {B} would name no price for {site}. \"You don't get to leave me owing.\" {B} "
-     "has no price. That's the problem. {A} walked the kennels for a whole evening with the dogs tilting their "
-     "heads, trying to think of a debt that could be paid in kind. I've offered to help and was told to mind my own "
-     "work."),
-    ("W", "", "THE HOUND IN THE STAIRWELL",
-     "A hound broke loose from its handler at {site}, went for {A}'s throat in the dark, and {B} got a forearm in "
-     "between. The teeth went through the sleeve. The handler hauled the dog off, white in the face. {B} has a ring "
-     "of blue marks on that arm and will for a month, and {A} walks about with a ring of blue marks on {A_his} "
-     "conscience. It's a good conscience to have."),
+     "{B} is missing the top of a finger tonight, because {B} yanked {A} back by the collar at {site} today a moment "
+     "before a Scar machete came down, and the blade took the tip of {B_his} little finger instead of {A}'s head. "
+     "{Medic} trimmed the bone and sewed the skin over the stump tonight, and {B} joked the whole time that {B_he} "
+     "never used that finger anyway. Afterwards {A} asked what {A_he} owed, and {B} said it was free. \"Absolutely "
+     "not,\" {A} said. \"You don't get to leave me owing.\" {A} spent the evening walking up and down past the kennels "
+     "trying to think of a price, while the dogs watched. I offered to help think of one, and {A} told me to go and "
+     "do my own work."),
+    ("W", "", "{B} PUT AN ARM IN THE WAY",
+     "{B} blocked a Scar machete with {B_his} own forearm at {site} today, because the blade was coming down on "
+     "{A}'s neck and there was no time to do anything else. The edge bit through the muscle and stopped against the "
+     "bone, and {B} still knocked the Scar down with the other fist. {Medic} spent two hours on that arm tonight, "
+     "tied off the bleeding inside it with thread and closed it with twenty-eight stitches, and says that if it "
+     "swells and turns hot in the next three days it will have to come off. {A} hasn't left the infirmary. {A_He} "
+     "fetched boiled water, held the lamp and wiped the sweat off {B}'s face, and when {medic} told {A} to go and "
+     "sleep, {A} lay down on the floor beside the cot. If that arm goes bad, it's because we came home from the last "
+     "raids without antibiotics, and I led them."),
     # ------------------------------------------------------------ S with a relation
-    ("S", "love", "BEFORE THE ELDERS",
-     "{A} stood before the Elders and said {B} had saved {A} at {site}, and asked that a prayer be said. The Elders "
-     "heard it with grave faces. Then they gave {A} the right to say it before the whole village at the evening "
-     "meal. {A} got up and said it, shaking, and {B} sat with both hands over {B_his} face. It was a good prayer. "
-     "Short, for once."),
+    ("S", "love", "THANKS BEFORE THE WHOLE VILLAGE",
+     "{B} threw {A} clear of a falling wall near {site} today, and tonight {A} asked the Elders for leave to give "
+     "thanks before the whole village. The wall was already cracked, and when it started to lean {B} pushed {A} out "
+     "of the way, and a block caught {B} across the lower back as it came down. {B} cannot bend or sit up straight, "
+     "and {medic} says a bone in {B_his} spine may be chipped and only rest will tell. The Elders gave {A} leave to "
+     "speak at the evening meal. {A} stood up shaking and thanked Her Light and {B} in the same breath, while {B} "
+     "lay on a mat at the side of the hall with both hands over {B_his} face. It was the shortest prayer anyone has "
+     "said in that hall, and I am glad {A} said it."),
     ("S", "fri", "THE CARVED BIRD",
-     "{A} left a small carved bird on {B}'s bunk, whittled from a splinter of the old boat. \"The Prophet taught us "
-     "love is paid back in kind,\" {A} said shyly, \"and I have not much kind.\" {B} set the bird on the sill. It has "
-     "stood there since {site}."),
-    ("S", "men", "THE HAMMER PASSED ON",
-     "{A} taught {B} the long grip of the hammer in the hard winter on the island and was never sure it would be "
-     "used well. At {site} {B} used it, twice, over a Wolf who had {A} down. That night {A} gave {B} {A_item}."),
+     "{B} got {A} away from two Wolves at {site} today, and one of them cut the cord at the back of {B}'s heel as "
+     "they ran. {A} had been shot in the shoulder and could not climb, so {B} lifted {A} over a fence and then went "
+     "over after, and the knife caught {B} on the way. {Medic} says the cord is cut through and had to be stitched "
+     "back together, and {B} will not walk without a stick for months. Tonight {A} sat by {B}'s bed and carved a "
+     "small bird from a splinter of the old boat, and set it on the sill where {B} could see it. \"The Prophet "
+     "teaches that love is paid back in kind,\" {A} said, \"and I have not much else to give.\" I will ask the Elders "
+     "for a good walking stick for {B} tomorrow."),
+    ("S", "men", "THE HAMMER GRIP",
+     "{B} saved {A}'s life at {site} today with the hammer grip {A} taught {B_him}. {A} spent months teaching {B} to "
+     "hold the hammer low on the handle and swing from the hip, and {A} was never sure the lessons had taken. Today "
+     "a Wolf had {A} on the ground with a knife at {A_his} throat, and {B} hit the Wolf twice, the way {A} taught "
+     "it, and the Wolf rolled away. The knife caught {B} on the way past and cut {B_his} cheek open from the ear to "
+     "the corner of the mouth. {Medic} closed it with nineteen stitches, and {B} will carry that line on {B_his} "
+     "face for good. Tonight {A} gave {B} {A_item}, which {A} has carried for as long as I have known {A_him}, and "
+     "walked out of the hall before {B} could answer. I have watched {A} be hard on {B} for a long time, and this is "
+     "the first thing {A} has ever given away."),
     # ------------------------------------------------------------ S no relation
     ("S", "", "THE LAUGH BEFORE THE BULLET",
-     "{A} laughed at something in the street at {site}, and that laugh would have been {A}'s last if {B} hadn't "
-     "tackled {A} behind a cart. The Wolf's shot went through the place where {A} had been standing. {A} lay in the "
-     "mud and gave thanks in a high cracked voice that made {B} laugh too. I asked what was funny. Neither of them "
-     "could tell me."),
+     "{B} knocked {A} flat behind a cart at {site} today a moment before a Wolf's bullet went through the place "
+     "where {A} had been standing. {A} had stopped in the open to laugh at something {B} said, of all the moments to "
+     "laugh. They landed in a heap of broken glass, and {B} took most of it: a long sliver went into {B_his} knee "
+     "and snapped off under the skin. {A} lay in the mud underneath {B} and started thanking Her Light in a high "
+     "cracked voice, and that set {B} laughing too, glass and all. {Medic} spent an hour tonight digging the sliver "
+     "out with a needle and tweezers while {A} held the candle. {B} cannot kneel for a week, so {B} will not be at "
+     "the nets, and I am going to take {B_his} place there myself."),
     ("S", "", "THE WHISTLE ANSWERED",
-     "{A} whistled twice at {site}, the call for help, and heard nothing but the wind. Then, faint, one note from "
-     "the roof opposite: {B}. By the time the Wolves had finished searching the wrong rooftop, {B} had come down the "
-     "drainpipe. For a week after that {A} whistled the answer back to {B} every evening, until {B} said it was "
-     "enough."),
+     "{A} gave the whistle for help at {site} today, two short notes, and {B} was the one who came. {A} was down "
+     "behind a low wall with a bullet in the hip and could not crawl, and the street between them was open. {B} ran "
+     "it bent double, took a bullet through the left hand on the way, and still got {A} up and back to the rest of "
+     "us. {Medic} says {B} will lose some of the feeling in two fingers. Tonight {A} sat outside {B}'s window and "
+     "whistled the answer, one long note, again and again, until {B} called out that it was enough and the rest of "
+     "us could sleep. I'm glad it was {B} who heard, because I'm not sure I would have run across that street."),
     ("S", "", "THE NEW CUT ON THE CHEEK",
-     "{B} has a fresh cut on the cheek from a Wolf's blade at {site}, and the healer says it will scar. {A} touched "
-     "it with two fingers and said the faithful carry the Prophet's marks, and now {B} carries {A_hers}, in the same "
-     "place."),
+     "{B} took a Wolf's blade across the cheek near {site} today while pushing {A} out of its way. The cut runs from "
+     "under the eye to the jaw, deep enough that {medic} could see {B_his} back teeth through it before stitching, "
+     "and it will leave a scar. Tonight after evening prayer {A} touched the stitches with two fingers and said the "
+     "faithful carry the Prophet's marks on their faces, and now {B} carries {A_hers} as well. {B} laughed and then "
+     "winced. I thank Her Light that {A} is alive, and I am sorry that it was {B}'s face that paid for it."),
     ("S", "", "{B} HELD THE ROPE",
-     "{A} is no climber, and the broken wall at {site} has nothing to hold on to. {B} threw a rope and held it until "
-     "it burned through {B_his} gloves. {A} came up that wall like a fish on a line. When we got back to the landing "
-     "{A} knelt down and kissed the stone, and then kissed {B}'s hands, which I think meant more. The Elders will "
-     "hear of this, and it should be said in the village that {B} did not let go. I've put {B}'s name down for an "
-     "extra bread ration at the next count, and written to the Elders that the rope held and so did {B}. Nobody on "
-     "the wall argued with that, and for once nobody looked away."),
+     "{B} held the rope at {site} today while {A} hung from it, shot through the leg, with nothing below but a long "
+     "drop. {A} had been halfway up the broken wall when the bullet hit, and lost {A_his} grip, and the rope round "
+     "{A_his} waist was the only thing that stopped the fall. {B} was at the top with the other end. {B} wrapped it "
+     "once round {B_his} back and pulled {A} up hand over hand while the rope burned through both gloves and into "
+     "the palms. When we got back to the landing, {A} knelt and kissed the stone, and then kissed {B}'s hands, raw "
+     "as they were. {Medic} has wrapped those hands in oiled cloth, and {B} cannot hold a spoon, so {A} has been "
+     "feeding {B} at the long table in front of everyone. I have written to the Elders that {B} did not let go, and "
+     "asked that {B}'s name be spoken at evening prayer tomorrow."),
     ("S", "", "{A} SPOKE AT THE FIRE",
-     "After evening prayer {A} stood at the fire and said to the whole village, \"{B} stood for me.\" Then sat down "
-     "red in the face. {B} said it was only {site}. The Elder said that is exactly what the faithful say."),
-    ("S", "", "A WATCH TAKEN IN SECRET",
-     "The night after {site}, {A} took {B}'s watch on the wall without leave and stood in the cold with the bow on "
-     "{A_his} shoulder, so {B} could sleep. The Elder who found {A} there didn't scold. {B} slept eleven hours and "
-     "woke to find {A} still standing there, stiff as a post and proud of it. I'd like {B} to know it was no small "
-     "thing to do."),
+     "{B} pulled {A} into cover at {site} today and took a Wolf bullet through the forearm while doing it. After "
+     "evening prayer {A} stood at the fire and said to the whole village, \"{B} stood for me today,\" and then sat "
+     "down red in the face. {B} said it was nothing, only a raid. The Elder said that is exactly what the faithful "
+     "say, and I think the Elder is right about {B}."),
+    ("S", "", "{A} TOOK THE WALL WATCH",
+     "Tonight {A} stood {B}'s watch on the wall without asking anyone, because {B} took a Wolf bullet along the ribs "
+     "at {site} today while pulling {A} out of the open. The bullet ploughed a groove across {B_his} side that "
+     "{medic} closed with sixteen stitches, and every breath pulls at them. {B} was meant to stand watch from "
+     "midnight, and {A} went up in {B_his} place with the bow on {A_his} shoulder so that {B} could sleep. The Elder "
+     "who found {A} there did not send {A} down. I'm going to let {B} sleep until noon, and I'll make sure {B} knows "
+     "who stood the watch."),
     ("S", "", "A STONE FROM THE BEACH",
-     "{A} cut the sign for a thing given into a flat beach stone and walked it up the hill into {B}'s hand. Too "
-     "heavy for a pocket. {B} uses it as a doorstop and steps over it with care every day, as {A} knew {B} would."),
-    ("S", "", "{A} PRAYED FOR {B}",
-     "Before speaking to {B} again, {A} went to the shrine and said a prayer for {B} by name, which is not done "
-     "lightly. The Elder at the shrine raised an eyebrow. \"For {site},\" {A} said. The Elder nodded and added {B}'s "
-     "name to the list on the wall, with a hand that shook a little. I watched. It's right that {B} is on that wall."),
+     "{B} threw {A} flat on today's raid when the Wolves opened fire, and a bullet tore away the top of {B_his} ear "
+     "on the way down. {Medic} stitched what was left of the ear back together tonight. Before supper {A} walked "
+     "down to the beach, cut the sign for a thing given into a flat stone, and carried it up the hill to {B}'s door. "
+     "It is too heavy for a pocket, so {B} is using it to hold the door open, and {A} was pleased about that. I want "
+     "that stone where I can see it, so I'll pass that door every morning this week."),
+    ("S", "", "A NAME ON THE SHRINE WALL",
+     "{B} carried {A} away from {site} today with a Wolf bullet in {A_his} hip, and broke {B_his} own wrist when "
+     "they fell together on the slope down to the boats. {B} got up and carried {A} the rest of the way with the "
+     "broken wrist under {A}'s knees. Tonight, before {A} would let {medic} look at the hip, {A} made two of us "
+     "carry {A_him} to the shrine, where {A} said a prayer for {B} by name, which the faithful do not do lightly. "
+     "The Elder at the shrine wrote {B}'s name on the wall with the others, and the Elder's hand shook while writing "
+     "it. {B} sat at the back with the wrist bound to a board and pretended not to listen. I'm glad that name is on "
+     "the wall, and I'm going to make sure {B} looks at it in the morning."),
     ("S", "", "THE KNIFE HILT FIRST",
-     "A Wolf had a knife at {A}'s ribs at {site} when {B} threw a stone at the back of the skull. It wasn't a clean "
-     "throw, but it was enough. {A} took the Wolf's knife and kept it, and gave it to {B} the same night with the "
-     "hilt toward {B_his} hand, which is how the faithful give a thing that can't be taken back."),
+     "{B} pulled a Wolf off {A} near {site} today with nothing but {B_his} hands, and the Wolf's knife went through "
+     "{B_his} forearm. The Wolf had {A} down with the blade already against {A_his} ribs, and {B} jumped on the "
+     "Wolf's back and dragged the knife arm away, and in the struggle the blade went in between the two bones of "
+     "{B_his} arm and out the other side. Tonight {medic} stitched both holes while {B} gripped the edge of the "
+     "table, and says the hand will be weak for months. {A} brought the Wolf's knife home and cleaned it, and after "
+     "evening prayer {A} gave it to {B} with the hilt toward {B_his} good hand, which is how the faithful give a "
+     "thing that cannot be taken back. {B} took it and couldn't look up. It was my idea to split up near {site}, and "
+     "I will tell the Elders so in the morning."),
     ("S", "", "THE HONEY JAR MOVED",
-     "The jar of winter honey went missing after {site} and turned up by {B}'s bed with the lid on. {A} had been "
-     "guarding that jar with a spoon. The Elder over the stores wrote it down as a gift and not a theft."),
-    ("S", "", "TOO SHY TO SAY",
-     "{A} went to {B}'s door three nights running to say thank you for {site}, and each night stood outside until "
-     "the lamp went out. On the fourth night {B} opened the door first and said, \"Come in, then,\" and pulled out the "
-     "only chair."),
+     "{B} dragged {A} out of the open at {site} today with a bullet in {A_his} shoulder, and took one through "
+     "{B_his} own upper arm doing it. {A} had gone down in the middle of the street where every Wolf could see "
+     "{A_him}, and nobody else would go out there. {B} crawled out on {B_his} stomach, took {A} by the collar and "
+     "pulled backwards one arm's length at a time until they were behind the wall. {Medic} dug {A}'s bullet out "
+     "tonight, but {B}'s had gone clean through, which {Medic} calls the lucky kind. The jar of honey {A} has been "
+     "guarding for weeks moved from {A_his} shelf to {B}'s bed this evening with the seal unbroken. The Elder over "
+     "the stores wrote it down as a gift and not a theft. I would have wanted to go out for {A} like that, but I "
+     "know I would not have been fast enough."),
+    ("S", "", "FOUR TRIPS TO THE DOOR",
+     "{B} dragged {A} away from a Wolf near {site} today and took a rifle butt in the mouth for it, which cost {B} "
+     "two teeth and a split lip. Three times tonight {A} went to {B}'s door to say thank you, and three times {A} "
+     "stood outside until {A_he} lost {A_his} nerve. The fourth time {B} opened the door first, said \"Come in, "
+     "then,\" and pulled out the only stool. I saw all four trips from the prayer house steps, and I kept it to "
+     "myself."),
     ("S", "", "THE PRAYER BEADS",
-     "The beads are made of seeds from an island tree, and {A} has worn them since childhood. After {site}, {A} put "
-     "them round {B}'s wrist and drew the knot tight. \"They have kept me from harm. Let us see if they can do it "
-     "twice.\""),
+     "{B} pulled a Wolf off {A} at {site} today, just as {A} stopped fighting. The Wolf had a cord round {A}'s "
+     "throat from behind, and {A}'s face had already gone dark when {B} reached them. {B} struck the Wolf with the "
+     "hammer until the cord went loose, and the Wolf's elbow came back into {B}'s mouth and broke two of {B_his} "
+     "front teeth off at the gum. {A} has a purple ring round {A_his} neck tonight and can only whisper. After "
+     "evening prayer {A} took off the seed beads {A_he} {A_has} worn since childhood, tied them round {B}'s wrist "
+     "and would not let {B} give them back. I will ask the Elders tomorrow whether anyone in the village knows how "
+     "to make a tooth."),
     ("S", "", "{A} RESTRUNG {B}'S BOW",
-     "{B}'s bowstring was down to a thread after {site}, and {A} watched it and said nothing. In the morning there "
-     "was a new string, waxed, on {B}'s pillow, twisted from {A}'s own spare hair-cord and tested against a "
-     "doorpost. It shoots true. {B} didn't ask where the cord came from and {A} didn't say. That's how the village "
-     "does a thank you, and I think it's a good way."),
+     "{B} saved {A} from a Wolf near {site} today, first with arrows and then with {B_his} bare hands when the "
+     "bowstring snapped, and the Wolf's knife went into {B_his} thigh before it was over. {Medic} stitched the thigh "
+     "tonight and says the knife missed the big vessel by the width of a finger. After evening prayer {A} sat down "
+     "with {B}'s bow and twisted a new string from {A_his} own spare hair-cord, waxed it and tested it against the "
+     "doorpost twenty times before laying it on {B}'s mat. {B} did not ask where the cord came from. That is how the "
+     "faithful say thank you here, and I am going to say mine to {B} out loud in the morning."),
     ("S", "", "AN OATH AT LOW TIDE",
-     "At low tide {A} took {B} out on the wet stones below the village and swore by the Prophet to carry {B_his} "
-     "share of the next hard job. The Elders wouldn't approve. {B} said the water was cold. {A} said that was the "
-     "point."),
+     "{B} took a Wolf bullet through the calf on today's raid while dragging {A} out of the open, and tonight {A} "
+     "swore an oath to {B} on the wet stones at low tide. {A} swore by the Prophet to do {B}'s share of the work "
+     "until the leg can carry {B} again. {B} said the water was cold, and {A} said that was the point. I have "
+     "already given {A} {B}'s nets to mend tomorrow."),
 ]
 
 POOLS["raid.first"] = [
     # ------------------------------------------------------------ "*" (25)
     ("*", "", "THE SMELL AT THE DOOR",
-     "First thing to meet us at {map} was the smell: damp plaster, old smoke, and under both a sweetness we all knew "
-     "and none of us wanted to name. {A} tied a wet cloth over {A_his} face. {B} went in first with a hand on the "
-     "frame, feeling for give in the boards, and called back that {site} was dry. That was the only good news of the "
-     "day, so I'm writing it down."),
-    ("*", "", "UNTOUCHED DUST",
-     "The dust just inside the door of {map} lay smooth as flour. {B} stood over it a good while before breaking it. "
-     "Nobody had walked there in years. {A} said that was either very good or very bad. At {site} it turned out to "
-     "be a bit of both, so we're none the wiser."),
+     "The first thing that met us at {map} was the smell: damp plaster, old smoke, and under both of them the "
+     "sweetness of bodies left too long somewhere nobody would ever find them. {A} threw up before we were through "
+     "the door and went in anyway with a wet cloth tied over {A_his} face. {B} went first and called back that "
+     "{site} was clear. In the raid {A} took a blow to the mouth that knocked out a front tooth, and the cloth was "
+     "still tied on when we got back, soaked red. I can smell that place on my own hands while I write this, and "
+     "I've washed them twice."),
+    ("*", "", "{A}'S BAD KNEE",
+     "{A}'s bad knee gave out at {site} on our first raid at {map}, the old injury from before {A} came to us, and "
+     "{A_he} went down in a heap on the stairs. {B} got {A} up and half carried {A} the rest of the way, with the "
+     "kneecap sliding sideways at every step. Tonight {Medic} strapped it tight and says the knee needs a month of "
+     "rest, which {A} will not take. I knew about that knee, and I still put {A} on the list for a place none of us "
+     "had seen."),
     ("*", "", "THE PLAN ON THE CRATE LID",
-     "On the way home {B} scratched the floor plan of {map} into the lid of a crate with a nail, door by door. {A} "
-     "added what {B} got wrong: the stairs at {site2}, the blind corner, the window that looks like a door. The lid "
-     "hangs at the camp entrance now and we read it before every raid. Some of us read it like scripture."),
-    ("*", "", "LEFT OR RIGHT AT THE FIRST FORK",
-     "First time into {map}, and {A} and {B} argued at the very first fork. {A} wanted left, {B} wanted right. They "
-     "went left because {A} was holding the lamp, which isn't a reason, it's just who holds the lamp. Left was "
-     "wrong, but it ended at {site}, where we wanted to start anyway. Neither of them has brought it up again."),
+     "On the way home from our first raid at {map}, {B} scratched a plan of the place into a crate lid with a nail, "
+     "door by door, while it was still fresh. {A} corrected it from the other side: the stairs at {site2}, the blind "
+     "corner, the window that looks like a door. They argued the whole way home. Whoever goes back there next gets "
+     "that lid, arguments and all."),
+    ("*", "", "LEFT OR RIGHT AT THE FORK",
+     "{A} and {B} argued at the first fork on the road to {map}, and because {A} was carrying the lamp, we went "
+     "left. Left was wrong, and it added an hour to the way. {B} was still so angry when we got to {site} that {B} "
+     "walked straight into a low beam and split {B_his} forehead to the bone. {Medic} closed it with nine stitches "
+     "tonight. It was my place to settle it at the fork, and I left it to whoever had the lamp."),
     ("*", "", "A SUN IN CRAYON",
-     "At {site} there was a drawing on the wall in crayon: a house, a sun with a face, four small figures holding "
-     "hands. {A} stood in front of it a long time with the lamp lowered. {B} put a hand on {A}'s shoulder and said "
-     "we'd leave it as it was, and we did. Everything else in {map} has been moved or sold or burned. That wall "
-     "stays as it is."),
-    ("*", "", "ELEVEN KNOTS IN A STRING",
-     "{A} brought a length of cord on the first raid at {map} and tied a knot in it for each of the dead that came "
-     "for us. Eleven by dusk. {B} read the knots out at the fire tonight and put the string in a jar. It's useful. "
-     "You can see from the spacing where the place keeps its worst."),
-    ("*", "", "{B} WENT FIRST",
-     "Somebody has to go through a new door first and at {map} that was {B}. {A} stayed out in the street with a "
-     "rope round {A_his} waist and the other end round {B}, and let it out foot by foot. The boards held. At the end "
-     "of the rope was {site}, and {B} grinning back at us in the dark."),
-    ("*", "", "FOUR O'CLOCK",
-     "By four the light was gone from the windows of {map}. The place goes dark all at once, we learned, like a door "
-     "shutting. {A} lit the lamp and {B} blew it out again, because a lamp is a flag. We finished {site} by touch "
-     "and came home with a new rule: out before the light goes."),
-    ("*", "", "THEY WERE WAITING FOR US",
-     "The infected were already at {site2} when we got to {map}, like they'd been told we were coming. {A} says "
-     "luck. {B} says anything that stands that still has been taught to. We went out the way we came and spent a "
-     "week working out what called them. It was noise, it's always noise, and I'm annoyed we needed a week."),
+     "At {site}, on our first raid at {map}, {A} found a crayon drawing on the wall: a house, a sun with a face, and "
+     "four small figures holding hands. {A} stood in front of it so long that {B} had to pull {A} away by the "
+     "sleeve. Afterwards {A} told us there had been a drawing like that on {A_his} own kitchen wall before the "
+     "outbreak. I want to know who drew it and whether they got out, and I never will."),
+    ("*", "", "THE LUCKY STONE",
+     "{A} lost {A_his} lucky stone somewhere in {map} on our first raid there, and an hour later {A} went down with "
+     "a bullet through the side of the knee. That stone has been in {A}'s pocket since the outbreak, and {A} rubs it "
+     "with a thumb before every raid. Tonight, with the knee packed in wet cloth, {A} told everyone who came near "
+     "that losing the stone was the reason. {B} turned out {A}'s trouser pocket to show the hole it had fallen "
+     "through, and that only made it worse. I don't believe in lucky stones, but I'm going to find {A} another one "
+     "before the next raid, because I need {A} to believe in something when we go."),
+    ("*", "", "{B} HID THE FEVER",
+     "{B} went into {map} on our first raid there with a fever and told nobody. For two days {B_he} had been hot and "
+     "shivering and hid it, because {B_he} did not want to miss the first raid at a new place. At {site} {B} "
+     "collapsed against a wall, and {A} had to carry {B} out over one shoulder while {B_he} mumbled about nothing "
+     "that made sense. Tonight {Medic} found the cause, a tooth rotted down to the root with a pocket of pus under "
+     "it, and pulled it with pliers while {A} held {B}'s head still. I saw {B} sweating at breakfast and decided it "
+     "was nerves, because I needed {B} out there."),
+    ("*", "", "THE DRAIN WITH NO COVER",
+     "{A} broke {A_his} ankle on the walk home from our first raid at {map}, two miles from camp, in the dark. We "
+     "had stayed near {site} too long seeing to the wounded, so the light was gone before we were halfway home, and "
+     "{A} stepped into a drain with no cover on it. The bone came through the skin on the inside of the ankle. {B} "
+     "and I carried {A} the rest of the way between us, and {A} fainted twice. {Medic} set it tonight and says six "
+     "weeks at the least. Next time we start home while there is still light, and I see to the wounded on the road."),
+    ("*", "", "RUST IN THE CUT",
+     "{B} tore {B_his} hand open on a rusted sheet of metal at {site2} on our first raid at {map}, a ragged cut "
+     "across the whole palm with flakes of rust left in it. {A} poured our drinking water over it on the spot and "
+     "scrubbed the cut with a rag while {B} cursed through clenched teeth. Tonight {Medic} cut away the torn edges "
+     "and told us the danger with rust is the sickness that stiffens the body and locks the jaw, and that if it "
+     "starts we have nothing in the stores to stop it. So now we wait ten days to find out. The next time we come "
+     "home with supplies, medicine is the first thing we carry."),
     ("*", "", "PIGEONS IN THE RAFTERS",
-     "A flight of pigeons went up from the rafters of {site} at our first footstep, with a noise like a bedsheet "
-     "torn in half. {A} dropped to one knee and {B} stood over {A_him} with a hammer raised, and nothing came. We "
-     "laughed all the way to the next room. Then it hit us how far a sound carries in {map}, like a bell, and we "
-     "stopped laughing."),
-    ("*", "", "THE WRONG STAIRS",
-     "{A} took the wrong stairs in {map}. They ended in a wall at {site2}, and the way back was full of infected. "
-     "{B} found the second stair, a servant's one behind a cupboard, narrow and black and stinking of rats. That's "
-     "why they were home for supper. The cupboard goes on the plan tomorrow."),
+     "A flock of pigeons burst out of the rafters at {site} on our first raid at {map}, and {A} threw {A_himself} "
+     "flat so hard that {A_his} knee hit the concrete first. {B} stood over {A} with a hammer raised until we all "
+     "saw what it was, and then laughed until {B} had to sit down. The knee is purple from the thigh to the shin "
+     "tonight. I laughed too, and I'm sorry for it now that I've seen it."),
+    ("*", "", "THE WRONG WAY AT {A}'S SIDE",
+     "{A} got turned round at {site2} on our first raid at {map} and ended up alone on the wrong side of the place "
+     "with a hole in {A_his} thigh. {B} saw {A} go the wrong way and went after {A_him}, and found {A} sitting "
+     "against a wall with both hands pressed on the wound. On the way back {B} took {A} the long way round with "
+     "{A}'s arm over {B_his} shoulders. {Medic} says the bullet missed the bone by a finger's width. Neither of them "
+     "had ever seen the place before, and I sent them in without telling them where to meet."),
     ("*", "", "THE BED WAS STILL MADE",
-     "In one room in {map} the bed was made. Blanket square, pillow plumped, a pair of slippers set at the foot. {A} "
-     "said the people must have left in good order. {B} said that was worse, and I agree with {B_him}. We took the "
-     "blanket and left the slippers. {site} felt like somebody's house for the rest of the day and I didn't like it."),
-    ("*", "", "A DOOR THAT LOCKED",
-     "{B} found the door at {site2} that still had its lock, a good one, with the key left in it. We took turns "
-     "sleeping in that room, two hours each, key in the fist. It was the first time in {map} that anyone had slept "
-     "at all. {A} took the last turn and woke us at dawn with a mug of cold tea. I never thought I'd be grateful for "
-     "cold tea."),
+     "Near {site}, on our first raid at {map}, we found a bedroom where the bed was still made, the blanket square "
+     "and the pillow smooth, with a pair of slippers set at the foot. {A} said the people must have left in good "
+     "order. {B} said that was worse, because people who leave in good order expect to come back. We took the "
+     "blanket for {A}, who has been sleeping under a coat since {A_his} own was torn up for bandages. I'm glad {A} "
+     "has it, and I still felt like a thief carrying it out."),
+    ("*", "", "{A} FROZE AT THE START",
+     "Our first raid at {map} was also {A}'s first raid anywhere, and {A} froze at the start. {A} stood behind the "
+     "others with {A_his} weapon held in both hands and could not make {A_his} legs move, until {B} took {A} by the "
+     "back of the collar and walked {A_him} forward to the first cover. After that {A} did well, right up until "
+     "{site2}, where a bullet went through the fat of {A_his} upper arm. {A} came home pale and proud and showed the "
+     "hole to everyone at supper. {B} says freezing happens to everybody once. I froze on my first raid too, and "
+     "nobody walked me forward, so I'm glad {B} was there for {A}."),
     ("*", "", "SOMEONE WAS HERE BEFORE US",
-     "Someone had been in {map} before us. Marker arrows on the plaster, dates, and a name, \"Dell was here,\" with a "
-     "line under it. {A} added a small mark of ours below the last one. {B} said it's the nearest thing to a "
-     "signature a stranger can leave. I hope Dell made it out."),
+     "Someone had been through {map} long before our first raid there and left arrows in black marker on the "
+     "plaster, with a date beside each one and a name with a line under it. The last date was four years old. {A} "
+     "scratched a small mark of ours below it with a nail. Later in the raid {B} was cut across the shin to the "
+     "bone, and tonight, with the leg up on a crate, {B} kept asking whether the one who drew those arrows ever got "
+     "out. I hope they did."),
     ("*", "", "LOOKING DOWN FROM THE ROOF",
-     "{B} and {A} spent the afternoon on the roof above {site}. From up there {map} lay out like a spilled game: the "
-     "roads, the broken bridge at {site2}, the long dark middle. {A} climbed up with a stub of pencil and a torn map "
-     "and wrote down whatever {B} read out. It took until dusk. Worth three raids, and nobody got bitten."),
+     "{A} and {B} spent the morning before our first raid at {map} lying on a roof above {site}, drawing what they "
+     "could see so the rest of us would not go in blind. While {A} drew, {B} called out the turns, the gaps and the "
+     "way through toward {site2}. Climbing down, the drainpipe came away from the wall and {B} fell ten feet onto "
+     "{B_his} back. {B} went into the raid anyway and told nobody until the walk home, when {B} could no longer "
+     "straighten up. {Medic} says the bone at the base of {B}'s spine is cracked, and {B} can only sit on a folded "
+     "blanket. The drawing was my idea, and I never once asked how they planned to get down."),
     ("*", "", "SEEDS IN A KITCHEN DRAWER",
-     "In a kitchen at {site}, {A} found a drawer of seed packets: tomato, bean, carrot, the paper gone soft as skin. "
-     "{A} counted them out like money. {B} carried them home inside {B_his} shirt, against the chest, like something "
-     "alive. Best thing anyone brought out of {map} all year, and it's not even food yet. The cook has already "
-     "claimed the beans."),
-    ("*", "", "THE WRONG KIND OF QUIET",
-     "There wasn't a sound in {map}. No wind, no drip, no birds, and we all felt it in our teeth. {A} said it was "
-     "the quiet of someone holding a breath. {B} stood at {site} listening so hard {B_his} eyes watered. The first "
-     "click came an hour later and honestly it was a relief."),
-    ("*", "", "A GREY BLOOM ON THE CEILING",
-     "At {site2} something had grown in through the plaster and spread across the ceiling in a soft grey bloom, and "
-     "the air under it was thick as milk. We hadn't met that in {map} before. {A} and {B} pulled cloth over their "
-     "faces and backed out without saying a word. From now on everyone who goes out carries a mask, no arguments, "
-     "and I'll be checking at the gate myself."),
-    ("*", "", "FRESH BOOTPRINTS IN THE MUD",
-     "Fresh boot prints in the mud outside {site}. A size or two smaller than {B}'s, with the drag of a heavy bag on "
-     "the left side. {A} followed them a hundred yards to a wall and a rope and a place where they simply stopped. "
-     "We never found out who was in {map} before us. The rope's still there if anyone wants to try it."),
+     "{A} found a drawer of seed packets in a kitchen at {site} on our first raid at {map}: tomato, bean, carrot, "
+     "the paper gone soft as cloth. Tonight {A} counted them out on the table like money, forty-one packets. {B} had "
+     "carried them home inside {B_his} shirt so they would stay dry, even with a fresh cut down {B_his} ribs that "
+     "bled onto half of them. {Cook} has already asked for the beans. If even a few of them come up, the camp will "
+     "have something growing that no raid had to bring home, and I want to put them in the ground myself tomorrow."),
+    ("*", "", "THE HOUR OF WAITING",
+     "We waited an hour at the edge of {map} before our first raid there, and by the end of that hour the quiet of "
+     "the place had got into all of us. {A} chewed at {A_his} thumbnail until it bled. {B} kept getting up to look "
+     "toward {site} and sitting down again, eleven times by my count. Once the raid began, it took less than five "
+     "minutes for {B}'s ear to be half torn off, and {B} came back to where the rest of us waited holding it on with "
+     "one hand. {Medic} sewed it back tonight with fourteen stitches and says it may not take. That hour of waiting "
+     "was my idea, and all it did was give everyone more time to be afraid."),
+    ("*", "", "THE FLOOR GAVE WAY",
+     "The floor at {site2} gave way under {A} on our first raid at {map}, and {A} went through it up to the hip. The "
+     "broken boards tore the inside of {A_his} thigh open on the way down, and {B} had to pull {A} out by the "
+     "armpits while the splinters dragged through the wound a second time. {Medic} spent most of the evening picking "
+     "pieces of rotten wood out of the cut, some of them as long as a finger. If even one is left in there, the leg "
+     "will go bad within the week. Nobody had told us the floors in that place were rotten, and none of us had "
+     "thought to ask."),
+    ("*", "", "FRESH BOOT PRINTS",
+     "There were fresh boot prints in the mud outside {site} when we arrived for our first raid at {map}, a size "
+     "smaller than {B}'s, with a heavy drag on the left side. {A} followed them a hundred yards to a wall with a "
+     "rope hanging down it, and there they stopped. Somebody else uses that place besides us and the {enemy}, and I "
+     "don't like not knowing who."),
     ("*", "", "WATER AT LAST",
-     "The tap at {site} coughed and spat brown and then ran clear. {B} cupped a handful, tasted it and stood there "
-     "with eyes shut for a good while. \"Cold,\" {B} said, like reporting a miracle. {A} filled every bottle we had. "
-     "After today {map} stops being a place we rob and becomes a place we go back to. I'm already planning the carry "
-     "rota."),
-    ("*", "", "THE LIST AT THE FIRE",
-     "{A} stood at the fire tonight and read out what {map} gave us: salt, a pot, three books with the covers torn "
-     "off, and the way to {site2}. {B} corrected two items and the number of books. The cook called it a good start "
-     "and wants a longer list next time. We've never had a shorter one, so that's easy."),
-    ("*", "", "A DOOR THAT HELD",
-     "The door at {site} was oak, three inches thick, and it held against everything that came at it all afternoon. "
-     "{B} named it The Gentleman. {A} says the first raid on {map} was won by a piece of furniture, and I can't "
-     "argue. We shut it gently on the way out, out of respect."),
+     "The tap at {site} coughed and spat brown water on our first raid at {map}, and then it ran clear. {B} cupped a "
+     "handful, tasted it and stood there with {B_his} eyes shut. {A} filled every bottle we had and carried them "
+     "home with a broken finger strapped to the next one. Clean running water is worth more to this camp than half "
+     "of what we fight over, and I want to know who else knows about that tap."),
+    ("*", "", "WHAT THE FIRST RAID COST",
+     "{A} stood up at the fire tonight and read out what our first raid at {map} cost us, because {A} thinks we "
+     "should know the price of a place before anyone decides to go back. Six of us hurt, ninety-one stitches between "
+     "us, one thumb pulled out of joint, and one ear torn at {site2} that {Medic} had to sew back on at the top. {B} "
+     "called out that it was ninety-four, because three of those stitches were {B}'s own and {B_he} had counted "
+     "every one going in. Nobody laughed. Tomorrow I'm letting {A} lead the talk about how we come home from there "
+     "with fewer, because {A} has thought about it more than I have."),
+    ("*", "", "THE DOOR ON A SPRING",
+     "{A} lost the tip of {A_his} middle finger in a door at {site} on our first raid at {map}. It was a heavy door "
+     "on a spring, and it slammed on {A}'s hand as {A} pushed through after me. {B} heard the scream, forced the "
+     "door open with a shoulder, and the fingertip stayed on the frame. Tonight {Medic} trimmed the bone and folded "
+     "the skin over it, and {A} kept asking whether {A_he} would still be able to sew. {A} will, more slowly. I went "
+     "through that door first and let it swing shut behind me without looking back."),
     ("*", "", "COUNTING THE FLIGHTS",
-     "{B} counted the flights of stairs at {map} out loud, because {A} had bet a ration on the number. {A} lost by "
-     "two. They went up to {site2} and down again and found two more on the way. It's a poor way to learn a "
-     "building, but every raid since has used the count. I'm keeping the ration {A} owes. I'll put it in the stew."),
+     "{A} and {B} spent supper tonight arguing about how many flights of stairs there are between the street and "
+     "{site2}, after our first raid at {map}, and in the end {A} bet a ration of bread on it. We asked the five of "
+     "us who had been up those stairs, and {A} lost by two. {B} took the bread and gave it straight to {Cook} for "
+     "the soup for the wounded. I'm glad that tonight they argued about stairs and not about who got hurt."),
     ("*", "", "LATE BACK THROUGH THE GATE",
-     "Late. The lamp on the wall had been lit for hours before {A} and {B} came through the gate, grey with dust "
-     "from {map}. The guard wouldn't take a word out of either of them until they'd eaten, so they ate. {A} fell "
-     "asleep with the spoon still in {A_his} hand. {B} talked about {site} until the fire burned down and nobody had "
-     "the heart to stop {B_him}."),
+     "{A} and {B} came through the gate two hours after the rest of us tonight, grey with dust from {map}, because "
+     "they had walked the whole way home. At the end of our first raid there I counted heads, got the number wrong, "
+     "and we left without them. {B}'s knee had swollen so badly at {site} that it would not bend, and {A} half "
+     "carried {B} the last few miles. The guard would not let either of them talk until they had eaten, and {A} fell "
+     "asleep at the table with the spoon still in {A_his} hand. I counted wrong because I was in a hurry to get "
+     "home, and they paid for it with their feet."),
     ("*", "", "THE ROAD RAN INTO WATER",
-     "Past {site} the road through {map} just stops at water. Wide, brown, moving, with a roof sticking out of the "
-     "middle of it. {A} threw a stone to measure the depth and it never made a sound. {B} said we'd come back with a "
-     "boat. Next time we did, so write that up as well."),
+     "The road we planned to take to {map} ran straight into floodwater, so our first raid there began with a wade "
+     "up to the chest that cost us an hour. {A} cannot swim and held on to {B}'s pack strap the whole way across, "
+     "white in the face, while {B} talked about nothing at all to keep {A} moving. We went in soaked, and {A}'s "
+     "hands were shaking so badly that {A} dropped {A_his} weapon at {site} and cut {A_his} palm open on broken "
+     "glass picking it up. {Medic} took out two slivers of glass tonight and put in six stitches. Next time we go "
+     "round by the long road, even if it adds two hours, because I'm not putting {A} through that water again."),
     # ------------------------------------------------------------ W (10)
     ("W", "", "ISAAC WANTED A REPORT",
-     "On the first raid of {map} the radio carried every word back to the FOB and Isaac asked for {A} by name. \"What "
-     "have we got?\" {A} said a roof, a road and a handful of doors. {B} took the radio and added, \"And {site}.\" "
-     "Isaac said that would do for a start. From him that's a medal."),
+     "Isaac came on the radio as we were leaving {map} after our first raid there and asked for {A} by name. \"What "
+     "does it look like?\" he said. {A} told him a road, a roof and a lot of doors, and {B} took the radio and added "
+     "that {site} was worth knowing. Isaac said that would do for a start. {A} has been walking round the yard all "
+     "evening looking pleased, even with seven stitches in {A_his} split lip. I wish he had asked for {B}, who saw "
+     "more of that place than any of us."),
     ("W", "", "A PLAN IN PENCIL ON THE QM'S TABLE",
-     "By morning there was a new sheet pinned to the quartermaster's table at the FOB: a plan of {map} in pencil, "
-     "drawn from memory by {A} and corrected with a ruler by {B}. It's the first plan of the place the Wolves ever "
-     "had. By the end of the week there'll be three more pinned over it, and every one will say the first was wrong."),
+     "By morning there was a new sheet pinned to the quartermaster's table: a plan of {map} in pencil, drawn from "
+     "memory by {A} after our first raid there and corrected with a ruler by {B}. {A} drew it with a bandaged hand, "
+     "a blade cut across all four knuckles, and would not stop until it was finished. I'm making sure the "
+     "quartermaster knows whose work it is."),
     ("W", "", "THE DOGS WOULD NOT GO IN",
-     "The dogs wouldn't settle in {map}. The lead hound sniffed along the kerb at {site} with its hackles up, then "
-     "sat down and refused to move. {A} read the dog. {B} read the building. We went in by the back door in the end "
-     "and got out with all our fingers. Next time I'm trusting the hound before the sergeant."),
+     "The patrol dogs would not go into {map} on our first raid there. The lead hound walked along the kerb at "
+     "{site} with its hackles up, then sat down and refused to move, and nothing the handler did could shift it. {A} "
+     "wanted to go round by the back. {B} laughed and went in at the front, and came out at the end with a bullet "
+     "through the shoulder and two fingers broken. {Medic} had to cut {B}'s jacket off to get at the shoulder, and "
+     "the bullet is still in there, too close to the joint to dig for tonight. Next time that damn dog sits down, "
+     "I'm listening to it."),
     ("W", "", "NEW HAND SIGNALS",
-     "{A} taught the patrol the new hand signals at the gate of {map}: closed fist for halt, two fingers for stairs, "
-     "flat palm for do not. {B} used the wrong one at {site} and led half the line into a dead end. By evening "
-     "everyone had them down. The sergeant says that's how a patrol gets made, by getting it wrong in front of "
-     "everybody first."),
-    ("W", "", "THE WOLF'S HEAD ON THE FRONT DOOR",
-     "{B} chalked the wolf's head on the front door of {map}, big enough for the Scars to read it from the street. "
-     "{A} said it was too early to claim the place. {B} said it's never too early to be seen. The door was clean by "
-     "the next raid and the wolf's head was back on it by dinner. Fine. {B} wins this one. Next time I'm bringing "
-     "the chalk."),
+     "{A} taught the patrol new hand signals at the edge of {map} before our first raid there: a closed fist for "
+     "halt, two fingers for stairs, a flat palm for stay back. At {site} {B} mixed up the flat palm and the fist and "
+     "walked three of ours straight into the open, and one of them came back with a bullet through the forearm. {B} "
+     "apologised to that one four times before supper and then sat on the steps outside the infirmary until {Medic} "
+     "had finished. The sergeant says every patrol learns its signals by getting them wrong once in front of "
+     "everybody. I'd rather we learn them in the yard, so tomorrow we practise there until nobody gets them wrong."),
+    ("W", "", "THE WOLF'S HEAD IN CHALK",
+     "{B} chalked the WLF wolf's head on a wall at the edge of {map} before our first raid there, big enough to read "
+     "from across the street. {A} said it was the same as asking the Scars to come and find us. Half an hour later "
+     "an arrow went through {A}'s forearm between the two bones, and {B} snapped the shaft and pulled it out the "
+     "back while {A} cursed {B}, the wolf and the chalk. {Medic} says the arrow missed everything that matters, and "
+     "{A} will have a full grip back in a few weeks. I don't believe a drawing on a wall had anything to do with it, "
+     "but I made {B} wipe it off before we left."),
     ("W", "", "NO SHOOTING UNLESS WE HAD TO",
-     "Orders for {map} were no shooting unless there was no choice, and we kept to them, with knives, hatchets and a "
-     "lot of bad language. {A} dropped three in the hall of {site}. {B} dropped two. The rifles stayed on our "
-     "shoulders all day. The sergeant said that's exactly why we all came home."),
+     "The sergeant ordered us to save ammunition on our first raid at {map}, because the armoury is down to its last "
+     "few boxes, so most of us went in with knives and hatchets. At {site} {A} got close to a Scar and came away "
+     "with a machete cut across the scalp and a flap of skin hanging over one eye. {B} pressed the flap back into "
+     "place and held it there with a cap jammed down tight. Tonight {Medic} closed it with twenty-six stitches. The "
+     "armoury is that low because our raids keep coming home light, and I'm the one who should be paying for that, "
+     "not {A}."),
     ("W", "", "FIRST NIGHT WATCH",
-     "Our first night near {map} {A} took the corner of {site} with a rifle and a flask of cold tea. {B} had the "
-     "other corner and a flask of the same. Nothing came all night. At dawn I went round and found the two of them "
-     "asleep back to back with the guard dog lying between them, all three snoring. I've put them both on the next "
-     "rota, awake."),
+     "We slept out near {map} the night before our first raid there, because it was too far to reach and fight in "
+     "one day, and I put {A} and {B} on watch at {site}. When I went round before dawn, the two of them were asleep "
+     "back to back with the patrol dog lying across their feet, and all three were snoring. Anything could have "
+     "walked up on us. I let them sleep five more minutes, because they would be fighting in a few hours, and then "
+     "woke them by kicking their boots. They're both on the next watch, and this time I'm sitting it with them."),
     ("W", "", "THE LIEUTENANT WANTED DETAILS",
-     "Back at the stadium the lieutenant asked what {map} was like. {A} said, \"Big.\" The lieutenant asked for more. "
-     "{B} said it smelled like a church that had a bad year and that {site} had a door worth fighting for. The "
-     "lieutenant wrote down \"big\" and \"church\" and nothing else. That's our whole report on the place, so God help "
-     "the next patrol."),
+     "We raided {map} for the first time today, and the lieutenant who took our report afterwards got almost nothing "
+     "useful out of us. {A} answered every question with \"Big,\" because {A} had spent most of the raid with blood "
+     "running into one eye from a cut across the forehead and had seen very little of the place. {B} said the only "
+     "part worth remembering was {site}, and then could not explain why. The lieutenant wrote two lines and sent us "
+     "to eat. {Medic} closed {A}'s forehead with seven stitches and says the eye underneath is fine. I'm going back "
+     "to the lieutenant in the morning with a proper report, because the next crew sent to {map} should get more "
+     "than two lines from us."),
     ("W", "", "THE SCARS WERE HERE",
-     "Cut into the plaster at {site} was the Scars' sign, a crude sunburst, with a date and a bit of cloth left "
-     "under it like an offering. {A} stared at it with the hair up on {A_his} neck. {B} scratched it out with a "
-     "bayonet and wrote our number over it. Good. They can try harder."),
-    ("W", "", "SUPPLIES FOR THE STADIUM",
-     "The FOB trucks came to the edge of {map} at dusk and {A} and {B} loaded them from {site}: tin, rope, a case of "
-     "dry matches and a surgeon's saw that nobody wanted. The driver said it was the first honest haul in a month. "
-     "We're calling {map} lucky. We mean it, and we'd still like it to be quieter."),
+     "On our first raid at this place we found the Scars' sign carved into the plaster at {site}, a rough sunburst "
+     "with a date under it and a strip of cloth nailed beneath like an offering. {A} stared at it with the hair "
+     "standing up on {A_his} arms, because the last time {A} saw that sign, it was painted on the gate of a farm the "
+     "Scars had burned with the family still inside. {B} scratched the sunburst out with a bayonet and cut the WLF "
+     "wolf over it. I didn't stop {B}, and I should have, because that is exactly the kind of thing the Scars will "
+     "want to answer."),
+    ("W", "", "TWO HOURS ON THE TRUCK FLOOR",
+     "The drive home from our first raid at {map} took two hours, and {A} spent all of it on the floor of the truck "
+     "with a bullet in the thigh, screaming at every pothole. {A} had been hit at {site} early in the raid. {B} lay "
+     "beside {A} and wedged {A}'s leg between {B_his} own knees to stop it bouncing, and by the gate {B}'s trousers "
+     "were soaked through with blood. {Medic} got the bullet out of the muscle and says the bone is whole. Two hours "
+     "is too long for anyone hurt like that, so the next time we go there, I want {Medic} riding in the truck with "
+     "us."),
     # ------------------------------------------------------------ S (10)
-    ("S", "", "THE ELDER BLESSED US AT THE DOOR",
-     "Before we went into {map} the Elder laid two fingers on each of our foreheads and said the Prophet's old "
-     "words: a new road is a new trial. {A} bowed. {B} didn't. The Elder said nothing, which is worse than saying "
-     "something. At {site} we found the road, and it was a trial, as promised, and we got through it."),
+    ("S", "", "THE ELDER BLESSED US AT THE LANDING",
+     "Before our first raid at {map}, an Elder blessed each of us at the landing with two fingers on the forehead, "
+     "and {B} stepped back from the blessing. {B} said a new place needed eyes open, not heads bowed, and the Elder "
+     "let it pass. {A} bowed low and stayed down long enough for both of them. At {site} a blade opened {B}'s "
+     "forearm from the wrist to the elbow, so deep that {Medic} could see the tendons move when {B} closed {B_his} "
+     "fist. Tonight, after the stitches, {B} went to the Elder alone and asked for the blessing. I don't know "
+     "whether a blessing would have turned that blade, and I'm not going to be the one who asks."),
     ("S", "", "KNOTTED CORDS ON THE FIRST DOOR",
-     "We went into {map} for the first time today. {A} tied a knotted cord to the lintel of the first door so anyone "
-     "coming after would know the faithful had been there, and {B} tied a longer one beside it for the way back. A "
-     "third went up at {site2}. The Elder grumbled that the Prophet never asked for this much string and told us to "
-     "take the cords home. Next time we'll bring them again, and the Elder knows it."),
+     "We raided {map} for the first time today, and the cords we tied on the way in are the reason {A} is home. {A} "
+     "tied a knotted cord to the first doorframe so anyone coming after would know the faithful had been there, and "
+     "{B} tied a longer one beside it to show the way back. A third went up at {site2}, where {A} later went down "
+     "with a bullet through the foot, and {B} followed the cords back out with {A} on {B_his} back. An Elder "
+     "grumbled tonight that the Prophet never asked for this much string. I'm grateful for every knot, because "
+     "without them {B} would have been carrying {A} through a place none of us knew."),
     ("S", "", "ASHES AND A STICK",
-     "After supper {B} spread the ashes of the fire on the floor of the long house and drew {map} in them with a "
-     "stick: the doors, the stairs, the dark part around {site}. {A} kicked out a line where it was wrong and drew "
-     "it again, and then {B} kicked out a line of {A}'s. They went on like that till the fire was cold. By morning "
-     "the ash had blown away, but everyone knew the map, which was the point."),
+     "After supper {B} spread the ashes of the fire on the longhouse floor and drew {map} in them with a stick: the "
+     "doors, the stairs, the dark part around {site}. It was our first raid there, and {B} wanted it drawn while "
+     "everyone still remembered. {A} rubbed out a line with a foot where it was wrong and drew it again, then {B} "
+     "rubbed out one of {A}'s, and they went on like that until the fire was cold. The ashes will be swept away by "
+     "morning. I made every one of us stand and look at it until we knew it, because I don't want to lose anyone in "
+     "there the next time we go."),
     ("S", "", "NEW WHISTLES FOR A NEW PLACE",
-     "{map} was too big and too crooked for the old calls, so we made new ones today. {A} gave the call for down, "
-     "{B} gave the call for danger behind, and the two of them argued the notes the whole length of {site} until the "
-     "party could do them without thinking. By evening it sounded like a flock of very confused birds, and then like "
-     "a party. The Elder said a people is the sound it agrees on. I'd add that it's also the sound that stops your "
-     "neighbour getting killed."),
+     "We made new whistle calls for {map} after our first raid there, because the old ones bounced between the walls "
+     "and half of us could not tell which way a call came from. Today two of ours went down and lay there calling, "
+     "and nobody reached them until the end. On the boat home {A} worked out a new call for a carry and {B} one for "
+     "danger behind, and the two of them argued about the notes all the way across until the whole party could "
+     "whistle them without thinking. By evening the landing sounded like a flock of lost birds. An Elder told us "
+     "that a people is the sound it agrees on. I'd rather we agree on these before the next raid there, not after "
+     "two more of ours lie calling and nobody comes."),
     ("S", "", "A PRAYER CUT IN THE PLASTER",
-     "{A} cut a short prayer into the plaster at {site2} today, in the crooked island letters, to bless the place. "
-     "{B} cut a second one under it for the dead. The infected came for the noise and we met them with hammers. When "
-     "it was over the two prayers were still there, one above the other, with a fresh dent between them where a "
-     "Runner hit the wall. The Elder says leave the dent."),
+     "When our first raid at this place was over, {A} stayed behind to cut a short prayer into the plaster at "
+     "{site2} with a knife, to bless it, and {B} stayed to guard {A} while it was done. The rest of us waited at the "
+     "boats for half an hour with three wounded lying in the bottom of them, one with a bullet still in the hip. In "
+     "the end I went back up for them myself and found {A} still cutting the last word. I understand why {A} wanted "
+     "the place blessed, but that was half an hour our wounded spent bleeding in the boats, and I told {A} so in "
+     "front of everyone."),
     ("S", "", "A SUNBURST OVER THE WOLF'S DOG",
-     "On the road to {site} we found a Wolf's sign painted on a wall, a dog with its tongue out and a number in red. "
-     "{A} spat on it. {B} drew a sunburst over it with charcoal and we went on. The Elder, hearing of it, said that "
-     "by marking it we had named the road, and now the road was ours."),
-    ("S", "", "BOWS ARE USELESS ON STAIRS",
-     "Lesson from {map}: a bow is no good in a stairwell. The stairs were too narrow to draw in and {A} knocked a "
-     "bolt off the wall with an elbow. {B} laughed so hard the whole stair answered back. In the end we left the "
-     "bows outside and went in with hammers, and that's how we found {site}. Next party should know before they go."),
+     "On the path to {site}, on our first raid at this place, we found a Wolf sign painted on a wall, a dog's head "
+     "with a number under it in red. {A} spat on it. {B} drew Her Light over it in charcoal, a sunburst as wide as "
+     "both arms, and we went on. An hour later a bullet went into {B}'s thigh, and tonight {B} asked me whether "
+     "drawing over the sign had brought it on. I told {B} no, and I hope I'm right, because I would have drawn it "
+     "too."),
+    ("S", "", "THE STRING SNAPPED",
+     "{A}'s bowstring snapped at {site} on our first raid at {map}, and the loose end whipped across {A_his} face "
+     "and laid the cheek open to the teeth. {B} held the cheek together with two fingers all the way back to the "
+     "boats while {A} tried not to move {A_his} mouth. Tonight {Medic} sewed it with eleven stitches inside the "
+     "mouth and nine outside. The string had worn thin, and none of us had checked it before we left. {A} will carry "
+     "a mark from the ear to the lip, and the Elders say we should give thanks that it missed the eye. Tomorrow I'm "
+     "checking every bowstring in the village myself before anyone carries a bow out."),
     ("S", "", "THE ELDER MADE US SPEAK",
-     "The Elder wanted to know what we had seen at {map} and made each of us speak in turn, oldest first. {A} said "
-     "the doors. {B} said the dust. The youngest said the quiet at {site}, and the Elder bowed and told us the child "
-     "was right. Nobody else had thought of it, and I felt a bit small."),
+     "After our first raid at {map}, the Elder made each of us say what we had seen, oldest first. {A}, with {A_his} "
+     "arm bound across {A_his} chest for a broken collarbone, said the doors. {B} said the dust. The youngest in our "
+     "party said the quiet at {site}, and the Elder bowed and said that was the truest thing anyone had said. When "
+     "my turn came I had nothing, because I had spent the whole raid watching our own people go down and none of it "
+     "looking at the place."),
     ("S", "", "THE LONG HOUSE",
-     "There was no word for {map} in the old teachings, so {A} made one: the Long House. {B} said it was a poor "
-     "name. The Elder said the Prophet had named worse. By the end of the week everyone was using it, and {site} is "
-     "what they call its heart."),
-    ("S", "", "OUR FIRST FIRE OUT THERE",
-     "We lit our first fire in {map} in the lee of {site2}. Small, with a hammer leaned against the wall and a rag "
-     "hung over the glow. {A} stirred the pot and {B} watched the dark. Nobody said a prayer, but when the soup was "
-     "ready both of them bowed their heads over it before eating, and so did the rest of us."),
+     "There is no name for {map} in the teachings, so after our first raid there {A} gave it one: the Long House, "
+     "for the way {site} runs on and on. {B} said it was a poor name. An Elder said the Prophet had named worse, and "
+     "by supper half the village was using it. {A} named it from a mat in the healing house, with a bandage round "
+     "the shin where a blade went in to the bone. I'm glad the place has a name of ours now, because I want us to go "
+     "back there and come home whole."),
+    ("S", "", "SICK ALL THE WAY ACROSS",
+     "The crossing to {map} for our first raid there took twice as long as the Elders had said, and {A} was sick "
+     "over the side the whole way. When we landed {A} could hardly stand, so {B} gave {A} {B_his} own water and held "
+     "{A_him} up by the belt until {A_his} legs steadied. {A} went in anyway, because we were short of people, and "
+     "at {site2} a blade cut {A} across the ribs. {Medic} closed it with twelve stitches tonight while {A} kept "
+     "apologising for being sick in the boat. Next time we leave earlier, so that nobody has to fight straight off "
+     "the water."),
 ]

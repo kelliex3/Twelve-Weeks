@@ -59,7 +59,8 @@ def play(c, tid, faction, days, seed, ratio=1.0, starve_from=0):
             continue
         win = prng.random() < 0.55
         r["match"] = {"map": prng.choice(MAPS), "win": win, "kills": prng.randint(3, 20) if win else prng.randint(0, 9),
-                      "deaths": prng.randint(0, 6), "downs": prng.choice([0, 0, 1, 1, 2, 3, 4, 5]), "execs": prng.randint(0, 3), "revives": prng.randint(0, 3)}
+                      "deaths": prng.randint(0, 6), "downs": prng.choice([0, 0, 1, 1, 2, 3, 4, 5]), "execs": prng.randint(0, 3), "revives": prng.randint(0, 3),
+                      "mode": "interrogation" if prng.random() < 0.3 else "supply-raid"}
         CS.on_day(c, tid, new, r)
         rows = [dict(zip(("id", "day", "kind", "text", "lid"), x)) for x in
                 c.execute("SELECT id,day,kind,text,lid FROM clan_feed WHERE token_id=? AND id>? ORDER BY id", (tid, last))]

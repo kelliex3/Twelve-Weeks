@@ -673,8 +673,33 @@ impl<'a> Day<'a> {
         self.pick(pool, Some(a), Some(b), None, None, ra, extra, salt)
     }
 
+    // py: clan_lore.py _Day.job
+    /// The name of a living adult with this job who is not one of the row's people; the fallback words when the camp has none.
+    fn job(&self, role: &str, ppl: &Ppl) -> String {
+        let names: HashSet<&str> = ppl.iter().filter_map(|(_, p)| p.map(|p| p.n.as_str())).collect();
+        let mut people = self.people();
+        people.sort_by_key(|q| q.get("i").map(pystr).unwrap_or_else(|| "None".into()));
+        for p in &people {
+            if p.get("r").and_then(|r| r.as_str()) == Some(role) && stage_v(p) != "kid" && !names.contains(vs(p, "n").as_str()) {
+                return vs(p, "n");
+            }
+        }
+        strv(&tb("JOB_FALLBACK")[role], if self.f == "S" { 1 } else { 0 }).to_string()
+    }
+
     fn emit(&mut self, i: &str, ppl: &Ppl, sym: &Map<String, Value>, mood: &str, thread: Option<(&str, i64)>, rel: Option<&Rel>) -> bool {
         let t = &REG.tpl[i];
+        let mut symj: Option<Map<String, Value>> = None;
+        for role in ["medic", "cook"] {
+            let cap = cap_first(role);
+            if t.head.contains(&format!("{{{}}}", role)) || t.body.contains(&format!("{{{}}}", role)) || t.head.contains(&format!("{{{}}}", cap)) || t.body.contains(&format!("{{{}}}", cap)) {
+                let w = self.job(role, ppl);
+                let m = symj.get_or_insert_with(|| sym.clone());
+                m.insert(role.to_string(), json!(w));
+                m.insert(cap, json!(cap_first(&w)));
+            }
+        }
+        let sym = symj.as_ref().unwrap_or(sym);
         let hd = render(t.head, ppl, sym, rel).to_uppercase();
         let bd = render(t.body, ppl, sym, rel);
         let text = format!("DAY {}: {}. {}", self.day, hd, bd);
@@ -875,7 +900,13 @@ impl<'a> Day<'a> {
             Some((b, r)) => (Some(b), Some(r)),
             None => (None, None),
         };
-        let cause_s = self.story_cause(x, b.as_ref());
+        let mut cause_s = self.story_cause(x, b.as_ref());
+        let xc = x.get("c").and_then(|c| c.as_str()).unwrap_or("").to_string();
+        if cause_s == xc && matches!(xc.as_str(), "illness" | "starved") && self.m.as_ref().map_or(false, |m| !m.get("win").map_or(false, truthy)) && self.lo.get("hs").map(int_of).unwrap_or(0) >= 1 && stage_v(x) == "adult"
+            && (pct(hh!(self.seed, "wound", xn, self.day)) as i64) < cn("WOUND_P")
+        {
+            cause_s = "wound".into(); // today's raid came home short: hurt out there, and nothing here to treat it
+        }
         let cause = cause_s.as_str();
         let mut s = self.sym_base();
         let lone_pool = match cause {
@@ -885,6 +916,7 @@ impl<'a> Day<'a> {
             "bite" | "bite_kin" | "turned" => Some("lone.bite"),
             "mercy" | "illness" => Some("lone.ill"),
             "starved" => Some("lone.starve"),
+            "wound" => Some("lone.wound"),
             _ => None,
         };
         let kid = stage_r(&a.r) == "kid";
@@ -909,8 +941,16 @@ impl<'a> Day<'a> {
             let Some(lone_pool) = lone_pool else { return false };
             let cpp = self.pp(&cw, false);
             let extra: &[&str] = if self.m.is_some() { &["map"] } else { &[] };
-            let Some(i) = self.pick(lone_pool, Some(&a), None, Some(&cpp), None, None, extra, &xn) else { return false };
-            self.remember(x, cause, None);
+            let mut cause = cause;
+            let mut i = self.pick(lone_pool, Some(&a), None, Some(&cpp), None, None, extra, &xn);
+            if i.is_none() && cause == "wound" {
+                // (no wound row left: told as the sickness / hunger it was)
+                cause = xc.as_str();
+                i = self.pick(if cause == "illness" { "lone.ill" } else { "lone.starve" }, Some(&a), None, Some(&cpp), None, None, extra, &xn);
+            }
+            let Some(i) = i else { return false };
+            let mw = if cause == "wound" { self.map.clone() } else { None };
+            self.remember(x, cause, mw.as_deref());
             self.emit(&i, &[("A", Some(&a)), ("C", Some(&cpp))], &s, "grieving", None, None);
             return true;
         };
@@ -997,6 +1037,7 @@ impl<'a> Day<'a> {
             "turned" => Some("turned.end"),
             "mercy" => Some("mercy.end"),
             "attack" => Some("atk.fall"),
+            "wound" => Some("fade.wound"),
             "illness" => Some(if kid { "fade.ill.kid" } else if stg == "elder" { "fade.elder" } else if self.lo.get("hs").map(int_of).unwrap_or(0) >= 2 { "fade.hungry" } else { "fade.ill" }),
             "starved" => Some(if kid { "fade.starve.kid" } else if stg == "elder" { "fade.elder" } else { "fade.starve" }),
             _ => None,
@@ -1009,8 +1050,9 @@ impl<'a> Day<'a> {
             // (bound to the child but not kin: told from the camp's side)
             i = self.pick("lone.kid", Some(&a), None, Some(&bp), None, None, &[], &xn);
             as_camp = true;
-        } else if i.is_none() && matches!(pool, "fade.ill.kid" | "fade.starve.kid" | "fade.elder" | "fade.hungry") {
-            i = self.pick2(if cause == "illness" { "fade.ill" } else { "fade.starve" }, &a, &bp, Some(rel.0.as_str()), &[], &xn);
+        } else if i.is_none() && matches!(pool, "fade.ill.kid" | "fade.starve.kid" | "fade.elder" | "fade.hungry" | "fade.wound") {
+            let xc = x.get("c").and_then(|c| c.as_str()).unwrap_or("");
+            i = self.pick2(if xc == "illness" { "fade.ill" } else { "fade.starve" }, &a, &bp, Some(rel.0.as_str()), &[], &xn);
         }
         let Some(i) = i else { return false };
         let idx = self.new_thread(cause, &aval, Some(&b), Some(&rel), None);
@@ -1020,8 +1062,9 @@ impl<'a> Day<'a> {
         } else {
             self.emit(&i, &ppl, &s, "grieving", Some((&id, 0)), Some(&relmap));
         }
-        self.remember(x, cause, None);
-        self.start_grief(x, Some(&b), Some(&rel), None);
+        let mw = if cause == "wound" { self.map.clone() } else { None };
+        self.remember(x, cause, mw.as_deref());
+        self.start_grief(x, Some(&b), Some(&rel), mw.as_deref());
         true
     }
 
@@ -1062,7 +1105,7 @@ impl<'a> Day<'a> {
                 if self.grief_step(idx, &a0, &b, n) {
                     n += 1;
                 }
-            } else if matches!(k.as_str(), "bite" | "turned" | "mercy" | "attack" | "illness" | "starved") {
+            } else if matches!(k.as_str(), "bite" | "turned" | "mercy" | "attack" | "illness" | "starved" | "wound") {
                 self.thm(idx)["done"] = json!(1);
             }
         }
@@ -1512,12 +1555,24 @@ impl<'a> Day<'a> {
         if k >= 14 && pct(hh!(self.seed, "big", self.day)) < 50 {
             order.push("raid.big".into());
         }
-        if order.is_empty() && pct(hh!(self.seed, "raidp", self.day)) as i64 >= cn("RAID_P") {
-            return;
-        }
-        order.push(format!("map.{}.raid", map));
         let win = m.get("win").map_or(false, truthy);
-        order.push(if win { "raid.win".into() } else { "raid.loss".into() });
+        let wl = if win { "win" } else { "loss" };
+        if m.get("mode").map(pystr).as_deref() == Some("interrogation") {
+            // an Interrogation raid is always told: the first one explains the safes, later ones do not
+            let mut o: Vec<String> = Vec::new();
+            if !self.lo.get("int1").map_or(false, truthy) {
+                o.push(format!("raid.int.first.{}", wl));
+            }
+            o.push(format!("raid.int.{}", wl));
+            o.extend(order.into_iter().filter(|p| p != "raid.first"));
+            order = o;
+        } else {
+            if order.is_empty() && pct(hh!(self.seed, "raidp", self.day)) as i64 >= cn("RAID_P") {
+                return;
+            }
+            order.push(format!("map.{}.raid", map));
+            order.push(format!("raid.{}", wl));
+        }
         for pool in order {
             let mut ex: Vec<&str> = vec!["map"];
             if k >= 3 {
@@ -1530,6 +1585,9 @@ impl<'a> Day<'a> {
             if let Some(i) = self.pick(&pool, Some(&ap), Some(&bp), cp.as_ref(), None, ra, &ex, "raid") {
                 if pool == "owe" && rel.is_none() {
                     self.lo["b"][bkey(vi(&a, "i"), vi(&b, "i"))] = json!(["fri", 0]);
+                }
+                if pool.starts_with("raid.int.") {
+                    self.lo["int1"] = json!(1);
                 }
                 self.emit(&i, &[("A", Some(&ap)), ("B", Some(&bp)), ("C", cp.as_ref())], &s, if win { "cheerful" } else { "worried" }, None, relmap.as_ref());
                 return;

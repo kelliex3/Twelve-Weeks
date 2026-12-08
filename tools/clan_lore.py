@@ -60,6 +60,8 @@ BITE_COVER = ("", "fever", "flu", "infected_wound")   # named illnesses a hidden
 SHORT_MAX = 14                   # hunger rows per run (days the clan brought home less than it needs)
 SHORT_P = (100, 70, 50)          # % chance of a hunger row on the 1st short day / the 2nd-3rd in a row / the 4th and later
 SHORT_KID_P = 30                 # % of hunger rows told through an adult and a child, when the camp has such a pair
+WOUND_P = 50                     # % of adult sickness / hunger deaths on a day whose raid was lost and came home short that are told as a raid wound left untreated (fade.wound)
+JOB_FALLBACK = {"medic": ("the medic", "the healer"), "cook": ("the cook", "the cook")}   # {medic} / {cook} when the camp has nobody in that job
 REL_ORDER = ("par", "chi", "spo", "lov", "sib", "gpa", "gch", "fri", "men", "stu")
 
 
@@ -117,7 +119,7 @@ W2 = ("clan_lore_text_w2atk", "clan_lore_text_w2raid", "clan_lore_text_w2owe", "
       "clan_lore_text_w2past", "clan_lore_text_w2grief", "clan_lore_text_w2seek",
       "clan_lore_text_w3atk", "clan_lore_text_w3raid", "clan_lore_text_w3grief", "clan_lore_text_w3seek",
       "clan_lore_text_w3gone", "clan_lore_text_w4short", "clan_lore_text_w4hunger", "clan_lore_text_w4starve",
-      "clan_lore_text_w4kid")
+      "clan_lore_text_w4kid", "clan_lore_text_w5new")
 _W2M = []
 for _n in W2:
     try:
@@ -354,8 +356,21 @@ class _Day:
         self.lo["u"].append(i)
         return i
 
+    def job(self, role, ppl):
+        """The name of a living adult with this job who is not one of the row's people; the fallback words when the camp has none."""
+        names = {v.get("n") for v in ppl.values() if v}
+        for p in sorted(self.st["people"], key=lambda q: str(q.get("i"))):
+            if p.get("r") == role and stage(p) != "kid" and p.get("n") not in names:
+                return p["n"]
+        return JOB_FALLBACK[role][1 if self.f == "S" else 0]
+
     def emit(self, i, ppl, sym, kind="lore", mood="calm", thread=None, step=None, rel=None):
         _p, _sc, _req, head, body = REG[i]
+        for role in ("medic", "cook"):
+            if "{%s}" % role in head + body or "{%s}" % role.capitalize() in head + body:
+                w = self.job(role, ppl)
+                sym = dict(sym)
+                sym[role], sym[role.capitalize()] = w, w[:1].upper() + w[1:]
         hd, bd = render(head, ppl, sym, rel).upper(), render(body, ppl, sym, rel)     # (a headline may use placeholders: "{B_rel}" -> "SISTER")
         text = "DAY %d: %s. %s" % (self.day, hd, bd)
         self.today.append({"lid": "lo/" + i, "head": hd, "body": bd, "pool": REG[i][0]})
@@ -375,7 +390,8 @@ PRON = {"m": {"he": "he", "him": "him", "his": "his", "hers": "his", "himself": 
         "f": {"he": "she", "him": "her", "his": "her", "hers": "hers", "himself": "herself", "is": "is", "was": "was", "has": "has", "does": "does", "s": "s", "es": "es"},
         "n": {"he": "they", "him": "them", "his": "their", "hers": "theirs", "himself": "themself", "is": "are", "was": "were", "has": "have", "does": "do", "s": "", "es": ""}}
 PERSON_KEYS = ("he", "him", "his", "hers", "himself", "is", "was", "has", "does", "s", "es", "He", "His", "Him", "rel", "item", "itema", "from", "role")
-SYM_KEYS = ("map", "Map", "site", "site2", "map0", "Map0", "site0", "enemy", "enemy1", "camp", "leader", "k", "dn", "n", "day", "week", "nd")
+SYM_KEYS = ("map", "Map", "site", "site2", "map0", "Map0", "site0", "enemy", "enemy1", "camp", "leader", "k", "dn", "n", "day", "week", "nd",
+            "medic", "Medic", "cook", "Cook")
 
 
 def _fits(body, A, B, C, D_, extra):
@@ -638,9 +654,12 @@ def _tell_death(d, x):
     A = _dead_pp(d, x)
     B, rel = _bound(d, x.get("i"))
     cause = _story_cause(d, x, B)
+    if (cause == x.get("c") and cause in ("illness", "starved") and d.match and not d.match.get("win") and int(d.lo.get("hs", 0)) >= 1 and stage(x) == "adult"
+            and _pct(_seed(d.st), "wound", x["n"], d.day) < WOUND_P):
+        cause = "wound"                                     # today's raid came home short: hurt out there, and nothing here to treat it
     s = _sym_base(d)
     lone_pool = {"lost": "lone.lost", "walkout": "lone.walkout", "attack": "lone.attack", "bite": "lone.bite", "bite_kin": "lone.bite",
-                 "turned": "lone.bite", "mercy": "lone.ill", "illness": "lone.ill", "starved": "lone.starve"}.get(cause)
+                 "turned": "lone.bite", "mercy": "lone.ill", "illness": "lone.ill", "starved": "lone.starve", "wound": "lone.wound"}.get(cause)
     kid = stage(A) == "kid"
     if kid and cause in ("illness", "starved", "mercy"):
         lone_pool = "lone.kid"                              # an orphan: the camp tells it
@@ -655,9 +674,12 @@ def _tell_death(d, x):
             return False
         extra = ("map",) if d.match else ()
         i = d.pick(lone_pool, A, None, _pp(d, d.st, d.lo, C), extra=extra, salt=x["n"])
+        if not i and cause == "wound":                      # (no wound row left: told as the sickness / hunger it was)
+            cause = x.get("c")
+            i = d.pick("lone.ill" if cause == "illness" else "lone.starve", A, None, _pp(d, d.st, d.lo, C), extra=extra, salt=x["n"])
         if not i:
             return False
-        _remember(d, x, cause)
+        _remember(d, x, cause, d.map if cause == "wound" else None)
         return d.emit(i, {"A": A, "C": _pp(d, d.st, d.lo, C)}, s, mood="grieving")
     Bp = _pp(d, d.st, d.lo, B)
     relmap = {"A": rel[0], "B": rel[1]}
@@ -700,7 +722,7 @@ def _tell_death(d, x):
 
 
 def _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, cause, kid):
-    pool = {"turned": "turned.end", "mercy": "mercy.end", "attack": "atk.fall",
+    pool = {"turned": "turned.end", "mercy": "mercy.end", "attack": "atk.fall", "wound": "fade.wound",
             "illness": "fade.ill.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.hungry" if d.lo.get("hs", 0) >= 2 else "fade.ill",
             "starved": "fade.starve.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.starve"}.get(cause)
     if not pool:
@@ -709,14 +731,15 @@ def _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, cause, kid):
     if not i and kid:                                       # (bound to the child but not kin: told from the camp's side)
         i = d.pick("lone.kid", A, None, Bp, salt=x["n"])
         ppl, relmap = {"A": A, "C": Bp}, None
-    elif not i and pool in ("fade.ill.kid", "fade.starve.kid", "fade.elder", "fade.hungry"):
-        i = d.pick("fade.ill" if cause == "illness" else "fade.starve", A, Bp, ra=rel[0], salt=x["n"])
+    elif not i and pool in ("fade.ill.kid", "fade.starve.kid", "fade.elder", "fade.hungry", "fade.wound"):
+        i = d.pick("fade.ill" if x.get("c") == "illness" else "fade.starve", A, Bp, ra=rel[0], salt=x["n"])
     if not i:
         return False
     th = _new_thread(d, cause, {"i": x.get("i"), "n": x["n"], "g": x.get("g", "n"), "r": x.get("r", "")}, B, rel)
     d.emit(i, ppl, s, mood="grieving", thread=th["id"], step=0, rel=relmap)
-    _remember(d, x, cause, None)
-    _start_grief(d, x, B, rel, None)
+    mname = d.map if cause == "wound" else None
+    _remember(d, x, cause, mname)
+    _start_grief(d, x, B, rel, mname)
     return True
 
 
@@ -760,7 +783,7 @@ def _advance_threads(d):
         elif k == "grief":
             if _grief_step(d, th, A, B, n):
                 n += 1
-        elif k in ("bite", "turned", "mercy", "attack", "illness", "starved"):
+        elif k in ("bite", "turned", "mercy", "attack", "illness", "starved", "wound"):
             th["done"] = 1
     lo["t"] = [t for t in lo["t"] if not t.get("done")][-24:]
     return n
@@ -1051,15 +1074,21 @@ def _raid_row(d):
             order.append("raid.downs")
     if k >= 14 and _pct(_seed(d.st), "big", d.day) < 50:
         order.append("raid.big")
-    if not order and _pct(_seed(d.st), "raidp", d.day) >= RAID_P:
-        return
-    order += ["map.%s.raid" % d.map, "raid.win" if m.get("win") else "raid.loss"]
+    wl = "win" if m.get("win") else "loss"
+    if str(m.get("mode") or "") == "interrogation":       # an Interrogation raid is always told: the first one explains the safes, later ones do not
+        order = ([] if d.lo.get("int1") else ["raid.int.first." + wl]) + ["raid.int." + wl] + [p for p in order if p != "raid.first"]
+    else:
+        if not order and _pct(_seed(d.st), "raidp", d.day) >= RAID_P:
+            return
+        order += ["map.%s.raid" % d.map, "raid." + wl]
     for pool in order:
         ex = ("map",) + (("k",) if k >= 3 else ()) + (("dn",) if dn >= 2 else ())
         i = d.pick(pool, ppl["A"], ppl["B"], ppl["C"], ra=rel[0] if rel else None, extra=ex, salt="raid")
         if i:
             if pool == "owe" and not rel:
                 d.lo["b"][_bkey(A["i"], B["i"])] = ["fri", 0]
+            if pool.startswith("raid.int."):
+                d.lo["int1"] = 1
             d.emit(i, ppl, s, mood="cheerful" if m.get("win") else "worried", rel=relmap)
             return
 

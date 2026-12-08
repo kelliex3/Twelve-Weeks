@@ -1265,12 +1265,16 @@ def clan_match_facts(token, mid, r, parts, counts):
         w = int(cnt.get(24, 0))
         if 0 < w < len(CLAN_WEAPONS):
             m["weapon"] = CLAN_WEAPONS[w]
+    md = CLAN_MODE.get(mid)
+    if md:
+        m["mode"] = md
     res = CLAN_WIN.pop((token, mid), "none")
     if res in (True, False):
         m["win"] = res
     return m
 
 
+CLAN_MODE = {}       # mid -> the mode the match really ran ("supply-raid" / "interrogation", INT.start): the clan journal tells Interrogation raids apart
 CLAN_MOVED = {}      # (token, mid) -> time: the admin moved it to the other team (admin_move_team); its leave report is held for the rest of the match
 CLAN_REBOOK = set()    # (token, mid): booked once, then the player joined the SAME running match again (join in progress): its next report books a second day
 CLAN_DONE = {}       # token -> mid of the last match whose report was resolved (the ext re-sends op 0xE2 until it gets a reply: no double booking)
@@ -6865,6 +6869,9 @@ def maybe_game_start(token):
             if MM.mid_of(p) is None:
                 HM.depart(p, "left before the start")
         mode = INT.start(mid, players, map_index(players), team_of, mode=MODEQ.match_mode(mid))
+        CLAN_MODE[mid] = mode
+        while len(CLAN_MODE) > 256:
+            CLAN_MODE.pop(next(iter(CLAN_MODE)))
         log("MODE", mode, [tag(p) for p in players])
         live_save()
     return True

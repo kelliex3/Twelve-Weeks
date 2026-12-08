@@ -3,253 +3,340 @@ POOLS = {}
 POOLS["gone.missing.atk"] = [
     # ---- "*" : infected horde (5) ----
     ("*", "", "{A} IS NOT IN THE COUNT",
-     "{B} counted the dead at the fence twice, once by the boots and once by the faces, the way the medic showed "
-     "{B_him}. Both counts came out the same, and {A} wasn't in them. {B} found {A_item} out past the wire, half "
-     "sunk in the mud, and next to it a lane of trampled ground running away toward {map}. So {A} isn't dead, not "
-     "here at least. I'm putting that first and everything else after."),
-    ("*", "", "A POT LID AND A POST",
-     "The last Runners didn't die at the wall. They turned and went screaming off toward {map}, after a clatter that "
-     "rang out there in the dark, and the watch let them go because the gate wouldn't have held another rush. Later "
-     "the boy from the lean-to said {A} grabbed a pot lid and ran the other way, banging it on every post {A_he} "
-     "passed. {B} stood at the wire until the screaming thinned out in the trees, and nobody could say what came "
-     "after the noise. If that's true, {A} saved the gate with a pot lid. I'm putting that on the wall in chalk."),
+     "{A} has been missing since the {enemy} hit {camp} last night, and {A} is not among the dead. {B} counted the "
+     "dead at the fence twice, once by the boots and once by the faces, the way {medic} showed {B_him}, and both "
+     "counts came out the same. Then {B} found {A_item} past the wire, half sunk in the mud, and next to it a wide "
+     "trampled track running off into the dark toward {map}, the way the {enemy} went. So {A} isn't dead, not here "
+     "at least, and may have been dragged off with them. I'm writing that first because it's the only good thing in "
+     "this entry. They came in through the hole in the back fence. I was told about that hole three days ago and put "
+     "it off for the raids."),
+    ("*", "", "A POT LID AND THE RUNNERS",
+     "{A} is missing after a pack of Runners got into {camp} last night. They came through the gap in the east fence "
+     "that we have been meaning to fix for a week, and the gate crew was fighting them at the wall with knives and "
+     "boards when {A} grabbed a pot lid from the cookfire and ran out of the side gate, banging it on every post. "
+     "The Runners turned toward the noise and went after {A} into the dark toward {map}. A kid in the lean-to "
+     "watched it all from the roof and told us in the morning, or we would not know. {B} stood at the side gate "
+     "until dawn holding the pot that lid came from, and wouldn't hand it to anyone. We found the lid past the "
+     "second bend in the road, bent nearly in half. If {A} could stay ahead of them long enough, {A_he} would have "
+     "climbed something high and waited, and that is what I keep telling {B}. That fence gap was on my list for a "
+     "week, so I'm fixing it tonight myself, and at first light we go looking."),
     ("*", "", "THE WRONG COLOUR OF BLOOD",
-     "Dawn showed a smear of blood leading from the gate to the road, and for a bad minute {B} knelt in it with two "
-     "fingers out. Black, sticky, sour. Infected blood, not {A}'s. The boot prints beside it point toward {map}, the "
-     "only boots that way."),
+     "{A} has been missing since the infected broke into {camp} last night, and this morning {B} found a trail of "
+     "blood from the gate to the road. For a bad minute {B} knelt in it with two fingers out. It was black, sticky "
+     "and sour, infected blood and not {A}'s. Beside it, one set of boot prints ran fast toward the road, and they "
+     "are {A}'s size. {A} ran, and I'm holding on to that."),
     ("*", "", "{A}'S COAT ON THE WIRE",
-     "{A}'s coat was hanging off the top strand on the east side, one sleeve torn. {B} turned it over three times in "
-     "the grey light and couldn't find any blood on it. The horde came through that spot and went back out the same "
-     "hole toward {map}. The cook said a coat on a fence can mean a hundred things. {B} folded it over {B_his} arm "
-     "and kept saying that to {B_himself} all morning, and I heard it every time I walked past. A hundred things, "
-     "and one of them is the bad one. It was the good coat too, the lined one, and {A} wouldn't take it off in this "
-     "cold for anything short of a very bad reason. That's what I keep coming back to."),
-    ("*", "", "A VOICE PAST THE BURNED CART",
-     "{B} heard a hoarse voice before dawn from past the burned cart, calling something like {B}'s name. Maybe {A}. "
-     "The infected were still thick out there, so two of us sat {B_him} down on the wall steps. It called twice more "
-     "and quit."),
+     "{A} disappeared when the infected came through the east fence after midnight, and all we have found is {A_his} "
+     "coat. It was hanging from the top of the wire with one sleeve torn away, right where the fence was pushed "
+     "flat. We killed eleven of them in the yard, and when it was quiet we turned over all eleven, and none of them "
+     "was {A}. {B} went over the coat in the lamplight inch by inch and found no blood on it, not a drop. {A} would "
+     "never leave that coat behind unless {A_he} had to pull free of something that was holding it, so {B} believes "
+     "{A} tore loose and ran out through the gap toward {map}. {Cook} brought {B} a bowl, and {B} ate it standing at "
+     "the fence with the coat over one arm. Nobody lasts long alone out there in the dark, so we leave at first "
+     "light, and I'm not waiting for anyone to agree."),
+    ("*", "", "THE VOICE PAST THE BURNED CART",
+     "{B} heard a hoarse voice before dawn, out past the burned cart, calling something like {B_his} name, and it "
+     "may have been {A}. {A} went missing in last night's attack, when the infected came through the broken fence "
+     "and everyone ran for the inner yard. The infected were still thick out there, so two of us held {B} down on "
+     "the wall steps. The voice called twice more and stopped. I was one of the two holding {B} down."),
     # ---- "*" : raiders (5) ----
-    ("*", "", "TWO LANES OF BOOT PRINTS",
-     "The {enemy} came out of {map} in the dark and went back into it before first light, and left their road in the "
-     "mud: two lanes of boot prints, thick and sure. In the middle of the left lane one pair dragged its heels, like "
-     "the owner, who might have been {A}, didn't want to go. {B} knelt in the heel marks with a stub of candle and "
-     "didn't get up until the cook put a blanket round {B_his} shoulders. I'm keeping the fire up. We'll send a team "
-     "out when it's light. I won't pretend that's much."),
-    ("*", "", "{A}'S KNIFE IN THE GATEPOST",
-     "Somebody drove a knife into the gatepost at shoulder height, hard enough that it took two of us to work it "
-     "out. It's {A}'s, the one with the wire-wrapped grip. The blade was angled toward {map}, on purpose or not. {B} "
-     "put it in {B_his} own belt and asked the watch, very politely, how many of the {enemy} they saw leaving by "
-     "that side. {B} gets polite when {B_he} {B_is} furious. Nobody had a number."),
+    ("*", "", "HEEL MARKS IN THE LEFT LANE",
+     "{A} was taken in the {enemy}'s attack on {camp} last night, and the only trace is in the mud outside the north "
+     "fence. The {enemy} came in the dark and went back out before first light, and they left two lanes of boot "
+     "prints, deep and sure, running toward {map}. In the middle of the left lane, one pair of heels dragged the "
+     "whole way, like someone being pulled along who did not want to go. {B} knelt in those heel marks with a candle "
+     "stub and would not get up until {cook} put a blanket round {B_his} shoulders. We send a team along those "
+     "tracks at first light. I won't pretend to {B} that it's much."),
+    ("*", "", "THE BROKEN KNIFE AT THE GATE",
+     "The {enemy} took {A} from the gate before dawn. {A} had the last watch, and they came along the ditch where "
+     "the wall is lowest, so there was no warning shout and no fight that anybody heard. The relief found the gate "
+     "open, the lamp kicked over, and {A}'s knife in the mud, snapped off near the grip. A guard on the far side had "
+     "seen three figures dragging a fourth along the road toward {map} and took them for our own patrol coming in "
+     "late. {B} went to that guard and asked, very calmly, whether the fourth one was walking or being carried. The "
+     "guard couldn't say. {B} has worn the broken knife in {B_his} belt all day and has asked me three times when we "
+     "go after them. I put {A} on that watch alone because we came back from {map} two people short and everyone "
+     "else was asleep on their feet."),
     ("*", "", "ROLL CALL AT DAWN",
-     "The roll was called at dawn by the fire and every name got an answer except one. The cook called it a second "
-     "time, and a third, slower. By then the {enemy} were well gone, back into {map}, and the dead were laid in a "
-     "row by the wall. {A} wasn't in the row. {B} walked it end to end anyway, and at the far end found {A_item} "
-     "lying face down in a puddle. Nothing else there. We're widening the search."),
-    ("*", "", "THE COOK SAT ON THE BOOTS",
-     "{B} had the pack loaded and the strap on one shoulder before the wall was even swept, and the cook calmly took "
-     "{B_his} boots off the bench and sat on them. The {enemy} were still pulling back toward {map}, and {A} is out "
-     "there somewhere, not among the dead, not in camp. \"In the morning,\" the cook said. \"I'll walk you out myself.\" "
-     "{B} sat in {B_his} socks till the stars went. Good call. Nobody finds anybody in the dark."),
+     "{A} didn't answer the roll this morning, the morning after the {enemy} attacked {camp}. {Cook} called the roll "
+     "by the fire at dawn, and every name got an answer except {A}'s, so {cook} called it a second time and then a "
+     "third, slower. By then the {enemy} were long gone, and our dead were laid in a row by the wall. {A} wasn't in "
+     "the row. {B} walked it end to end anyway, looking at every face, and at the far end found {A_item} lying in a "
+     "puddle. Nothing else of {A}'s was anywhere inside the fence. We're widening the search to the road tomorrow, "
+     "and {B} is coming, because {B} won't stay behind anyway."),
+    ("*", "", "SAT DOWN ON {B}'S BOOTS",
+     "{A} has been missing since the {enemy} came over the wall last night, and {B} had a pack loaded and on one "
+     "shoulder before the wall was even cleared. Because {A} is not among the dead and not anywhere in camp, {B} "
+     "meant to go out into the dark alone to find {A_him}. {Cook} took {B}'s boots off the bench, sat down on them "
+     "and said, \"In the morning. I'll walk you out myself.\" {B} sat in {B_his} socks until the stars went out. That "
+     "was the right call, because nobody finds anybody in the dark, and I'm ashamed it wasn't me who made it."),
     ("*", "", "TRACKS THROUGH THE GAP",
-     "{B} took the one good lantern down the whole length of the wall tonight, past the splintered boards and the "
-     "dark stains, looking for a body and hoping not to find one. What {B} found was tracks going out through the "
-     "gap the {enemy} broke, one set smaller and closer together than the rest, stumbling. They head toward {map}. "
-     "Somebody behind {B} said {A}'s name and then nobody said anything. We follow them at first light, if the wall "
-     "holds that long."),
+     "{A} was taken in the attack on {camp} tonight, and {B} found the tracks that prove it. {B} took the one good "
+     "lantern down the whole length of the wall, past the splintered boards and the dark stains, looking for a body "
+     "and hoping not to find one. What {B} found instead were tracks going out through the gap the {enemy} broke and "
+     "on toward {map}, and among the heavy prints, one set that was smaller and closer together, stumbling every few "
+     "steps. {A} has a bad left foot, and every stumble was on the left. We follow those tracks at first light if "
+     "the wall holds that long, and if it doesn't hold, I'll go anyway."),
     # ---- W (15): 7 relation rows, 8 blank ----
     ("W", "sib", "TWO LONG AND ONE SHORT",
-     "Right as the firing eased at the stadium wall a Scar whistle went up from the tree line toward {map}, two long "
-     "and one short, and a second answered it from farther off. {B} knew that call. It means they have what they "
-     "came for. {B} counted the squad twice at the sally port and the count came up one short. It was {B_his} "
-     "{A_rel} {A}. The dogs started to whine. Isaac is calling it a raid. I'm calling it a snatch, and I want that "
-     "in the log. We'll know more by noon. Until then it's a good sign, and I'm calling it one."),
-    ("W", "par", "THE ROLL HAD A BLANK",
-     "Sergeant read the casualty log out at the gate tonight. Nine names, each with a line beside it: dead, wounded, "
-     "or in camp. {A} wasn't in any of the three, just a blank. {B} had already walked the stretcher rows and the "
-     "dog run before the reading, so {B_he} knew what was coming. The Scars broke off toward {map} at the end of the "
-     "fight, and one of the handlers said, carefully, that they sometimes take people with them. Nobody wanted to be "
-     "the one to say it twice. {A} goes down as unaccounted for, which is true and which I can stand behind. If the "
-     "Scars really do take people, then {A} may be alive, and that's harder on {B} than the other thing. I'd want to "
-     "know either way."),
+     "{A} was taken in the Scar attack on the stadium wall tonight, and {B} heard the signal that meant it. Right as "
+     "the firing eased, a Scar whistle went up from the tree line, two long and one short, and a second whistle "
+     "answered from further off. {B} knows that call from a year on patrol: it means they have what they came for. "
+     "At the sally port {B} counted the squad twice, and the count came up one short, and the one was {B_his} "
+     "{A_rel}. Isaac is calling it a raid. I'm calling it a snatch, and I want that word in the log, because a "
+     "snatch means {A} was alive when they took {A_him}."),
+    ("W", "par", "A BLANK IN THE CASUALTY LOG",
+     "{A} is unaccounted for after tonight's Scar attack, and the sergeant read the casualty log out at the gate at "
+     "nine. There were nine names, each with a word beside it: dead, wounded, or in camp. {A} had none of the three, "
+     "only a blank. {B} had walked the stretcher rows and the dog run before the reading, so {B_he} knew what was "
+     "coming. One of the handlers said, carefully, that the Scars sometimes take people back with them, and nobody "
+     "wanted to be the one to say it twice. {A} goes in the log as unaccounted for, which is true, and which I can "
+     "stand behind. If the Scars took {A}, {A} may be alive, and that is harder on {B} than the other thing would "
+     "be. I'd want to know either way, and so would {B}."),
     ("W", "chi", "THE RIFLE IN THE CULVERT",
-     "A patrol dog found {A}'s rifle in the culvert below the east gate, the bolt still dry, so it hadn't lain there "
-     "long, and the handler carried it up to the lights in both hands. {B} took it and checked the chamber without "
-     "thinking, the way {A} always did. Spent. Behind it the mud was scored with a long drag toward {map} that the "
-     "floodlights didn't quite reach. {A} fired everything, and that's not nothing. I'd call that fighting."),
+     "{A} was taken in the attack on the east gate last night, and this morning a patrol dog found {A}'s rifle in "
+     "the culvert below the gate. {B} taught {A} to shoot with that rifle when {A} was twelve. The bolt was still "
+     "dry, so it hadn't lain there long, and the handler carried it up to the floodlights in both hands. {B} took it "
+     "and checked the chamber without thinking, the way {B_he} taught {A} to, and every round was spent. Behind it "
+     "the mud was scored with a long drag mark toward the road to {map}. {A} fired everything {A_he} had before they "
+     "took {A_him}. I'm telling that to anyone who asks, and to {B} every morning until we know more."),
     ("W", "love", "RADIO CHECK, NO ANSWER",
-     "{B} sat in the radio shack through the grey hours with the headset on one ear, giving the call sign over and "
-     "over. All night the squelch gave back nothing, and once, thin and very far off toward {map}, somebody "
-     "whistling. The Scars hit the stadium wall at dusk and went back the way they came, and {A} isn't on the list "
-     "of the dead or on the cots. The duty officer finally pulled the cable out. I understand why. I'm still angry "
-     "about it."),
+     "{A} was taken when the Scars hit the stadium wall at dusk, and {B} spent the night in the radio shack with the "
+     "headset on one ear, calling {A}'s call sign over and over. On patrol {A} always carried a handset, and {B} "
+     "hoped the Scars hadn't found it. All night the speaker gave back nothing but hiss, except once, near three, "
+     "when somebody very far off pressed the button twice and let go. {A} is not on the list of the dead or on any "
+     "of the cots. At five the duty officer pulled the cable out of the wall to save the battery. I understand why, "
+     "and I'm still angry about it."),
     ("W", "fri", "TWO SETS OF TAGS",
-     "{B} wore two sets of dog tags this morning, {B_his} own and {A}'s, taken from the locker where {A} kept a "
-     "spare set for exactly this. The Scars came over the wall at dusk and went back to {map} at midnight, and {A}'s "
-     "name isn't on any list the medics keep. Isaac's second sat {B} down by the generator and said what everybody "
-     "knows: the Scars drag prisoners off to hang them. Then came the order, nobody goes out tonight. I agree with "
-     "the order. I wish to hell I didn't."),
-    ("W", "sib", "THE ROPE BURN IN THE SOD",
-     "{B} saw it by the generator light, a long smooth scar in the sod behind the east barracks, like something "
-     "heavy had been hauled along on a rope. It ended at the fence and started again outside the wire, heading for "
-     "{map}. A Scar arrow lay snapped across the first stretch. {B} found {A_item} there, {A}'s, and sat down on the "
-     "ground with it, and the dog sat down next to {B_him}. The Scars came in over the east fence tonight and took "
-     "{A} out through it. Isaac has been told. That fence needs a second line of wire, and I've been asking since "
-     "the summer."),
-    ("W", "par", "HAMMER MARKS ON THE GATE",
-     "The Scars hit the gate with hammers and the iron still rings a little when the wind gets in it. {B} ran a hand "
-     "over the dents and found a clump of {A}'s hair caught on a bent hinge. The squad says {A} held the gap until "
-     "it was gone, and after that nobody saw. The raiders fell back into {map} with something between them. {B} took "
-     "first watch before anyone could order it. I wasn't going to."),
-    ("W", "chi", "WREN CAME BACK",
-     "Wren, the old tracker dog, ran out through the broken gate after the Scars and was gone two hours. Wren came "
-     "back at dawn alone, lame in one foot, with {A}'s glove between the teeth. The handler let {B} hold it. The "
-     "scent trail, the handler says, leads toward {map} and stops at the edge of a stream. {B} slept an hour in the "
-     "kennel with Wren's head on {B_his} knee. Good dog. I'm putting extra rations in the kennel book, and the QM "
-     "can take it up with me."),
-    ("W", "", "NO LETTER BESIDE {A}",
-     "Every name on the roster had a letter by dawn: K for killed, W for wounded, S for sound. {A}'s square is still "
-     "empty. The captain won't write M for missing until the log is sure, and that's fair, but {B} stood over that "
-     "blank all through the burial detail. The Scars ran for {map} at first light and any of them could have {A} on "
-     "a rope. My vote is write the M. It's a worse letter than S, but at least it's a letter. We'll know more by "
-     "Thursday. Until then {B} sits by the roster, and I'm not going to move {B}."),
-    ("W", "", "A SPENT SHELL ON THE PARAPET",
-     "{B} climbed the parapet before sunrise and found a single brass shell under the sandbags, still bright, with a "
-     "thumbnail scratch on it, {A}'s mark on every round {A_he} loaded. Past the sandbags the grass was flattened "
-     "down the slope toward {map}. Nothing else on the hill, living or dead. {B} put the shell in {B_his} pocket and "
-     "kept {B_his} hand on it."),
-    ("W", "", "THE SPEAKER WENT QUIET",
-     "The speaker on the north pole called for stragglers all night and went quiet around four. {B} went on "
-     "whispering {A}'s name toward {map}. A handler told {B} the Scars pulled back too neatly, like it was ordered, "
-     "and that prisoners mean ropes."),
+     "{A} is gone, taken when the Scars came over the wall at dusk, and this morning {B} is wearing two sets of "
+     "tags, {B_his} own and the spare set from {A}'s locker. {A}'s name isn't on the list of the dead or on any list "
+     "the medics keep, and one of the kitchen crew saw three Scars drag {A} through the breach with {A_his} hands "
+     "tied. Isaac's second sat {B} down by the generator and said what everybody here knows: the Scars take "
+     "prisoners to hang them where we'll find them. Then came the order that nobody goes out tonight. I agree with "
+     "the order, and I wish to hell I didn't."),
+    ("W", "sib", "THE GROOVE IN THE TURF",
+     "{A} was dragged out through the east fence by the Scars tonight, and {B} found the trail by the generator "
+     "light: a long, smooth groove in the turf behind the east barracks, as if something heavy had been pulled along "
+     "on a rope. It ran to the fence, stopped, and started again on the far side of the wire, heading toward {map}. "
+     "A Scar arrow lay snapped across the first stretch, and beside it {B} found {A_item}. {B} sat down on the "
+     "ground with it, and the barracks dog came and sat down next to {B_him}. Isaac has been told. That fence needs "
+     "a second line of wire, and my request for it has been sitting with the quartermaster for two weeks."),
+    ("W", "par", "HAIR ON THE BENT HINGE",
+     "{A} is missing after the Scars broke through the gate last night, and the last anyone saw, {A} was holding the "
+     "gap on {A_his} own. The Scars hit the gate with sledgehammers until the hinge gave, and {A} put {A_himself} in "
+     "the gap with a rifle so the others could fall back to the second line. This morning {B} ran a hand over the "
+     "dents and found a clump of {A}'s hair caught on the bent hinge, with blood at the roots. The squad says the "
+     "Scars pulled back toward the trees carrying somebody between two of them. {B} took first watch on that gate "
+     "before anyone could order it, and I wasn't going to stop {B_him}. {A} held that gap long enough for eleven "
+     "people to get behind the second line, and I want that written down before anything else about last night."),
+    ("W", "chi", "THE OLD TRACKER DOG CAME BACK",
+     "{A} was taken in the Scar attack last night, and the only one who followed was the old tracker dog. It ran out "
+     "through the broken gate after the Scars and was gone two hours, and it came back at dawn alone, lame in one "
+     "foot, with {A}'s glove in its teeth. The handler let {B} hold the glove. According to the handler, the scent "
+     "trail runs north and stops at the edge of a stream, where the Scars must have waded to lose the dogs. {B} "
+     "slept an hour in the kennel with the dog's head on {B_his} knee. I've written extra rations into the kennel "
+     "book for that dog, and the quartermaster can take it up with me."),
+    ("W", "", "THE BLANK SQUARE ON THE ROSTER",
+     "{A} is missing after last night's Scar attack on the FOB, and {A_his} square on the roster is still blank. "
+     "Every other name had a letter beside it by dawn: K for killed, W for wounded, S for sound. The captain won't "
+     "write M for missing until all the dead have been counted and named, and that's fair, but {B} stood over that "
+     "blank square through the whole burial detail. Two of the dead Scars in the yard had coils of rope on their "
+     "belts, which means they came to take people as well as to kill them. My vote is to write the M. It's a worse "
+     "letter than S, but at least it's a letter. {B} has been sitting under the roster board since noon, and I'm not "
+     "going to be the one who moves {B_him}."),
+    ("W", "", "A SPENT SHELL UNDER THE SANDBAGS",
+     "{A} went missing in the Scar attack on the parapet last night, and all {B} has found is one spent shell. It "
+     "was lying under the sandbags, still bright, with a thumbnail scratch on the base, the mark {A} puts on every "
+     "round {A_he} load{A_s}. Past the sandbags the grass was flattened in a wide path down the slope to the road, "
+     "the way grass flattens when people drag something heavy. There was nothing else on the hill, living or dead. "
+     "{B} put the shell in {B_his} pocket and has kept {B_his} hand on it all day. That parapet had three people on "
+     "it until I pulled one of them off to help at the gate."),
+    ("W", "", "THE SPEAKER ON THE NORTH POLE",
+     "{A} has been missing since the Scars hit the east side of the FOB at dusk. They came in under smoke while the "
+     "dogs were being fed, killed one of the handlers, and pulled back toward {map} inside ten minutes. All night "
+     "the sergeant had the loudspeaker on the north pole call for stragglers every quarter hour, and everybody came "
+     "in except {A}. {B} stood under that speaker until it was switched off at four, then walked the east fence with "
+     "a flashlight looking for drag marks. Where the wire was cut, {B} found a boot print in the mud too narrow to "
+     "be a Scar's. The dog handler says a dead body would have been left by the fence, because nobody hauls dead "
+     "weight through cut wire with bullets coming after them. So the Scars carried {A} off alive. That's the only "
+     "good news I have, and it's fucking awful news. Isaac has given us one patrol for tomorrow, and {B} and I are "
+     "both on it."),
     ("W", "", "THE ARROW IN THE BUNK POST",
-     "An arrow stood in the post of {A}'s bunk, driven so deep the shaft had split. No blood on the blanket, only a "
-     "smear on the sill where somebody went out the window. Green fletching, the Scar kind. {B} worked it free, and "
-     "on the tip was a scrap of {A}'s sleeve. The Scars went back across the field to {map}, and none of the "
-     "sentries saw the window. Not one. Somebody was asleep or somebody's lying, and I'm going to find out which."),
-    ("W", "", "THE FLOODLIGHTS DID NOT REACH",
-     "The floodlights swept the dead ground in long slow arcs, and every arc stopped at the same ragged line of "
-     "trees toward {map}. {B} stood at the sally port with a rifle, waiting for {A}, and was told, kindly, that one "
-     "rifleman alone in the dark is how the Scars make more prisoners. I'm the one who said it. I'd say it again. It "
-     "doesn't feel any better. {B} watched the beam go over the trees again, and again."),
+     "{A} was taken out of {A_his} own bunk during the Scar attack last night, and none of the sentries saw it. An "
+     "arrow stood in the post of {A}'s bunk, driven so deep that the shaft had split. There was no blood on the "
+     "blanket, only a smear on the windowsill where somebody went out through the window, and on the arrowhead {B} "
+     "found a scrap of {A}'s sleeve. The fletching was green, the Scar kind. They must have come in through the east "
+     "block while the fighting was at the gate, and that window looks straight onto a sentry post. Somebody on that "
+     "post was asleep or somebody is lying, and I'm going to find out which before the day is over."),
+    ("W", "", "FOUR OF THEM AND ONE WITH A SACK",
+     "{A} was taken in the Scar attack on the FOB tonight, and {B} wanted to go out after {A_him} alone in the dark. "
+     "The floodlights swept the dead ground in slow arcs, and every arc stopped at the same line of trees toward "
+     "{map}, where the Scars went with {A}. Two sentries saw it: four Scars, and one person walking in the middle of "
+     "them with a sack over the head. {B} stood at the sally port with a rifle and a full pack, and I was the one "
+     "who told {B_him} that one rifleman alone in the dark is how the Scars get two prisoners instead of one. I'd "
+     "say it again. It doesn't feel any better, and {B} has turned {B_his} back on me every time I've come near "
+     "tonight."),
     ("W", "", "THE FIELD PHONE RANG",
-     "The field phone in the kennel block rang just after midnight and every head came up. A patrol at the rail yard "
-     "had seen a column on the road to {map}, bound people walking between hooded ones. They couldn't make out faces "
-     "or say whether {A} was one of them. {B} held the receiver a long time after the line went dead, then rang back "
-     "and asked for the patrol's route twice. Isaac's been told, and I'd bet my boots he does nothing until light. "
-     "I'd love to be wrong. Somebody should be on that road already."),
+     "{A} was taken in the Scar attack yesterday evening, and just after midnight the field phone in the kennel "
+     "block rang. We lost both north wall sentries in that attack, and {A} was the third person on that wall. A "
+     "patrol at the rail yard had seen a column on the road to {map}: people walking with their hands bound, between "
+     "hooded Scars. The patrol couldn't make out faces, or say whether {A} was one of them. {B} held the receiver a "
+     "long time after the line went quiet, then rang back, asked for the patrol's route twice and wrote it on "
+     "{B_his} forearm in pen. Isaac has been told, and I'd bet my boots that nothing moves until first light. "
+     "Somebody should be on that road right now, and it should be me."),
     ("W", "", "THE CORPORAL'S ORDER",
-     "The corporal stood in the sally port and said nobody goes out tonight. {B} said {A}'s name to the corporal's "
-     "face and got it said back. The Scars melted into {map} with prisoners, and they hang what they take. {B} went "
-     "and sat with the dogs."),
+     "{A} was dragged off by the Scars at the end of the attack tonight, and the corporal at the sally port said "
+     "nobody goes out after {A_him} in the dark. {B} said {A}'s name to the corporal's face and got the order said "
+     "back, word for word. Everybody here knows the Scars hang what they take. {B} went and sat with the dogs. I'd "
+     "have given the same order, and I'm fucking sick of being right about things like this."),
     # ---- S (15): 8 relation rows, 7 blank ----
     ("S", "sib", "THREE SHORT WHISTLES",
-     "{B} stood on the platform above the gate and whistled the three short notes the faithful use to ask where are "
-     "you, and then again, and then once more. Out in the trees toward {map} a dog barked, and then didn't. The "
-     "Wolves had come with their dogs and gone back the same way, and the Elders counted every body at the wall "
-     "twice. {A} was not among them. So {A} is out there, and {B} is up here, and we whistle again at first light. "
-     "I'll stand beside {B} for it."),
-    ("S", "sib", "THE WOLF DOG'S TRACKS",
-     "{B} read the ground the way the Elders teach: the heavy tread of a Wolf boot, the clawed marks of dogs, and "
-     "between them, small and light and unsteady, the bare heel of {A}. They all led off together toward {map} "
-     "through the reeds. The bow-priest held {B} by the shoulders and said the Prophet had not taught us to follow "
-     "into a Wolf's mouth. {B} nodded. I don't believe {B} agrees. I don't agree either."),
-    ("S", "par", "A HAMMER LEFT IN THE YARD",
-     "The hammer lay in the yard with its handle bound in {A}'s red cord, the head clean. The Wolves burst in "
-     "through the north palisade and ran again toward {map} before the bells were done ringing. {B} lifted the "
-     "hammer and found it too heavy for steady hands. Nobody saw {A} fall. Nobody saw {A} go. I keep wanting there "
-     "to be a difference between those two, and maybe there is."),
-    ("S", "chi", "A SCARF IN THE THORNS",
-     "{B} saw the cloth first, caught in a bramble below the cliff path: blue wool with a darn in one corner, {A}'s "
-     "scarf. No blood on it. The Wolves fell back through the brambles toward {map} with their dogs, and one of the "
-     "older faithful told {B}, gently, that the Wolves keep their prisoners for a reason. {B} didn't know what that "
-     "meant, only that it wasn't a dead word. I don't know what it means either, but I won't tell {B} to stop "
-     "hoping. If the Wolves are keeping prisoners there's a chance, and I'm holding on to that until somebody takes "
-     "it off me."),
-    ("S", "love", "THE LANTERN AT THE SEA GATE",
-     "{B} hung a lantern on the sea gate and sat under it with a bow across {B_his} knees, watching the road to "
-     "{map}. The sentries say the Wolves came in trucks, shouting through a horn, and left the same way with their "
-     "dogs trailing. {A} was seen at the wall and then not. At dawn the Elder asked for the bow and {B} gave it up "
-     "one finger at a time. We keep the lantern lit tonight. I pray {A} sees it."),
-    ("S", "love", "A TALKING-BOX IN THE REEDS",
-     "In the hush after the burying someone heard a hiss out in the reeds and a voice reading numbers. It was a Wolf "
-     "radio, dropped or left behind, still going, and the faithful stood round it as round a snake. {B} picked it up "
-     "before anyone could stop {B_him} and heard the voice say, once, {A}'s name, then \"{map}\", then nothing. {B} "
-     "sat with the thing in {B_his} lap until it went quiet for good. The Elders want it smashed. I've asked them to "
-     "wait. It spoke {A}'s name, and that's all we have."),
-    ("S", "fri", "AN EMPTY PLACE AT THE LITANY",
-     "At the evening litany each of the faithful calls out the name of the one beside them, and when it came to {B} "
-     "there was nobody beside. {A} stood there all those years. The Wolves cut through the south palisade at dusk "
-     "and went back toward {map} with their dogs, and {B} said {A}'s name into the silence, and the Elder didn't "
-     "tell {B} to stop. I was two places down and I said it with {B}. Then others did."),
-    ("S", "fri", "THE SCRAP AND THE BOW",
-     "Under a splintered rail {B} found a scrap of grey patch cloth, the kind Wolves sew on their shoulders, and "
-     "next to it {A}'s bow, still strung, one arrow gone. The Wolves ran into {map} at the end, and not one of the "
-     "faithful was counted among the dead by the rail. {B} walked the whole wall twice with the bow, and at the "
-     "second turning heard a whistle from the trees, one long note, answered by no one. Whoever whistled, I hope it "
-     "was {A}. If it was a Wolf, I hope it was careless."),
+     "{A} was taken when the Wolves came over the wall last night, and {B} spent the night on the platform above the "
+     "gate whistling for {A}. The faithful use three short notes to ask \"where are you\", and {B} whistled them over "
+     "and over until {B_his} lips cracked. The Elders counted every body at the wall twice, and {A} was not among "
+     "them, and two of the women at the well saw the Wolves drag someone toward the trees with a rope round the "
+     "waist. Out in the trees a dog barked once after one of the whistles, and then was quiet. So {A} is out there, "
+     "and {B} is up here, and at first light we whistle again. I will stand beside {B} when we do."),
+    ("S", "sib", "THE BARE HEEL IN THE REEDS",
+     "{A} was taken by the Wolves in last night's attack, and this morning {B} read it in the ground, the way the "
+     "Elders teach us to read tracks. There were the heavy treads of Wolf boots, the claw marks of their dogs, and "
+     "between them, small and light and unsteady, the bare heel of {A}, who had been dragged from {A_his} bed "
+     "without shoes. All of it led off together through the reeds toward the water. An Elder held {B} by the "
+     "shoulders and said the Prophet does not teach us to follow into the mouth of the Wolf. {B} nodded. I do not "
+     "believe {B} agrees, and I do not agree either."),
+    ("S", "par", "{A}'S HAMMER IN THE YARD",
+     "{A} was lost when the Wolves broke through the north palisade this afternoon, and all we have of {A_him} is "
+     "{A_his} hammer. The Wolves came while most of the men and women were out at the nets, and {A} stood in the gap "
+     "with that hammer so the children could run for the boats. Every child reached the boats. When the bells "
+     "stopped, the hammer was lying in the yard with blood on the head and {A}'s red cord still wound round the "
+     "handle. Nobody saw {A} fall, and nobody saw {A} carried away. {A} is {B}'s {A_rel}, and {B} washed the hammer "
+     "at the well and has been holding it on {B_his} knees ever since, sitting by {A}'s empty mat. Tomorrow I am "
+     "taking six people up the north path toward {map}, because if {A} is alive, {A_he} {A_is} somewhere on it."),
+    ("S", "chi", "A SCARF IN THE BRAMBLES",
+     "{A} was taken by the Wolves when they came up the cliff path last night, and this morning {B} found {A}'s "
+     "scarf caught in a bramble below the path: blue wool with a darn in one corner. There was no blood on it. The "
+     "Wolves went back down through the brambles with their dogs, and one of the older faithful told {B} gently that "
+     "the Wolves keep their prisoners for a reason. {B} did not know what that meant, only that it was not the word "
+     "dead, and {B_he} {B_has} held on to it all day. I do not know what it means either. If the Wolves keep "
+     "prisoners, there is a chance, and I will not be the one to take that from {B}."),
+    ("S", "love", "THE LANTERN ON THE SEA GATE",
+     "{A} was taken in the Wolf attack yesterday, and last night {B} hung a lantern on the sea gate and sat under it "
+     "with a bow across {B_his} knees, watching the water. The sentries say the Wolves came in boats with their dogs "
+     "and left the same way, and {A} was seen fighting at the wall and then was not seen at all. At dawn an Elder "
+     "came down and asked for the bow, and {B} gave it up one finger at a time. We keep the lantern lit again "
+     "tonight, though the oil is low. I pray {A} can see it from wherever the Wolves are keeping {A_him}, and I will "
+     "bring home oil from the next raid so it can burn until {A} is home."),
+    ("S", "love", "THE WOLF AT THE WALL",
+     "{A} was taken by the Wolves last night, and we only know {A} is alive because of the Wolf we caught at the "
+     "wall. That Wolf had an arrow through the thigh and could not run with the others when they pulled back to "
+     "their boats. Before the Elders came down, {B} knelt by the Wolf and asked about {A}, and the Wolf described "
+     "the cuts on {A}'s cheeks exactly and said {A} was walking on {A_his} own feet when they put {A_him} in the "
+     "boat. {B} washed the Wolf's wound with {B_his} own hands afterwards, because {B} wants that Wolf alive to "
+     "answer more questions. The Elders will decide about the Wolf in the morning. I have asked them to wait until "
+     "we know whether the Wolf told the truth, because nobody else has seen {A} since."),
+    ("S", "fri", "UNDER THE OVERTURNED SKIFF",
+     "{A} is missing after the Wolves came through the south palisade at dusk. They had followed our boats back from "
+     "{map}, and they struck while the bell was ringing for evening prayer and nearly everyone was in the hall. {A} "
+     "and {B} were still on the landing pulling the boats up. {B} says {A} shoved {B_him} under an overturned skiff "
+     "and ran up the beach shouting, so the Wolves would chase the noise and leave the boats. They did. When it was "
+     "over, three huts were burning and {A} was gone. We found {A_his} bow snapped in two on the path to the tree "
+     "line, and no blood anywhere near it. {A} has been {B}'s {A_rel} since they were children, and {B} has walked "
+     "that path four times tonight with a torch, calling. The Elders have let {B} do it. I am the one who chose the "
+     "route home from {map}, and I chose the one the Wolves could watch."),
+    ("S", "fri", "THE BOW UNDER THE RAIL",
+     "{A} was taken in the Wolf attack on the village last night, and all {B} found was a scrap of grey cloth and "
+     "{A}'s bow. The scrap was caught under a splintered rail, the kind of patch the Wolves sew on their shoulders, "
+     "and the bow lay next to it, still strung, with one arrow gone from the quiver. None of the faithful counted at "
+     "the rail was {A}. {B} walked the whole wall twice with the bow, and on the second turn heard one long whistle "
+     "from the trees that nobody answered. If that whistle was {A}, {A} is alive and close. I have asked the Elders "
+     "for leave to search the trees at first light, and I will ask again if they say no."),
     ("S", "", "SALT ON THE STEPS",
-     "In the morning the faithful sprinkled salt along the gate as they do when a body is carried out, and {B} stood "
-     "watching, because there was no body to carry. {A} wasn't in the row, or the huts, or the boats. The Wolves "
-     "left in a column toward {map} while the bells were still tolling. An Elder laid a hand on {B}'s head and {B} "
-     "said {A}'s name, not the prayer. I think Her Light heard it anyway."),
-    ("S", "", "A HORN IN THE REEDS",
-     "Before light a horn sounded in the reeds toward {map}, flat and harsh, not one of ours. The Wolves calling "
-     "their own back. {B} listened for {A}'s whistle answering, and none came. The Elder said sleep. {B} sat on the "
-     "step with the lamp unlit."),
+     "{A} has been missing since the Wolves attacked the village yesterday, and this morning the faithful sprinkled "
+     "salt on the gate steps, as they do when a body is carried out, while {B} stood and watched. There was no body "
+     "to carry, because {A} was not among the dead in the row, or in the huts, or in the boats. The Wolves left in "
+     "their boats while the bells were still ringing, and a fisherman saw a bound figure lying in the last one. An "
+     "Elder laid a hand on {B}'s head to bless {B_him}, and {B} said {A}'s name instead of the prayer. I believe Her "
+     "Light heard it anyway, and I said {A}'s name out loud too, so that {B} was not the only one."),
+    ("S", "", "THE WOLF HORN IN THE REEDS",
+     "{A} was taken by the Wolves when they raided the drying sheds at dusk. The fishermen saw two of them drag {A} "
+     "into a boat and row hard toward {map}. Before first light a Wolf horn sounded in the reeds, calling their "
+     "stragglers home, and {B} answered it from the landing with {A}'s whistle call, again and again, so that {A} "
+     "would hear it and know we were coming. No whistle came back. I will ask the Elders for two boats in the "
+     "morning, and if they refuse, I will take one myself."),
     ("S", "", "THREE LOOPS IN THE NET",
-     "The fish net still hung in the yard where it was mended yesterday, and in the middle somebody had tied a knot "
-     "that isn't a fisher's knot: three loops, the sign the faithful use for I am taken. The Wolves came over the "
-     "water at dusk and went back toward {map} with their dogs. {B} untied nothing. Whoever tied it, {A} I think, "
-     "did it in a hurry and under a hand. I've told the children to leave the net alone. The Elders need to see it."),
+     "{A} was taken in the Wolf attack at dusk, and {A} may have left us a sign. The fishing net still hung in the "
+     "yard where it was mended yesterday, and in the middle of it somebody had tied a knot that is not a fishing "
+     "knot: three loops, the sign the faithful use for \"I am taken\". The Wolves came over the water at dusk and went "
+     "back the same way with their dogs. {B} would not let anyone untie it. Whoever tied it did it fast and with one "
+     "hand, because the loops are crooked, and {A} is the only one missing. I've told the children to leave the net "
+     "alone, and I'm bringing the Elders to see it at first light."),
     ("S", "", "THE ELDERS SAID NO",
-     "{B} asked leave to follow the Wolves who took {A} toward {map}, and the Elders said no, as {B} knew they "
-     "would. The faithful don't go out into a Wolf's dark. {B} nodded and sat by the gate with the bow, and when the "
-     "watch changed nobody asked what {B} was doing there. The night was long and the whistles stayed silent. The "
-     "Elders are right. I've told {B} so, and I'll sit with {B} tomorrow night."),
-    ("S", "", "A WHISTLE ON A WET CORD",
-     "{A}'s whistle lay by the trampled gate on its wet cord, the bone mouthpiece split. {B} picked it up and blew "
-     "it once, and the note came out cracked and thin across the cleared ground toward {map}. A very long way off a "
-     "whistle answered, or something shaped like one. Then only wind. The Elder took the cord from {B}'s hand and "
-     "tied it round {B_his} wrist, and {B} hasn't taken it off. I hope it was {A} out there. I hope it with my whole "
-     "heart, and I'm afraid it was a Wolf's trick."),
-    ("S", "", "WOLF DOGS AT THE TREE LINE",
-     "The dogs barked at the tree line toward {map} until after midnight, and then they went quiet, and the quiet "
-     "was worse. {B} listened from the roof of the great hut with a hammer in one fist. The Wolves hit the south "
-     "side at dusk and withdrew with a catch of their own. {A} isn't in the row of the dead, and the Elders haven't "
-     "yet decided what that means. Neither have I. I'd like to say I have faith. I have a headache."),
-    ("S", "", "THE TIDE TAKES THE TRACKS",
-     "At low water {B} found the prints leading down the beach from the broken gate: the flat soles of Wolf boots, "
-     "and among them the narrow bare track of {A}'s feet, close together, as though the owner was being walked. The "
-     "sea had already started taking them. {B} knelt and drew a line in the wet sand toward {map} so the sea "
-     "couldn't have them all. I watched {B} do it and didn't stop {B_him}."),
+     "{A} was carried off by the Wolves in last night's attack, and when {B} asked the Elders for leave to follow "
+     "them into the dark, the Elders said no. The faithful do not go out into the dark where the Wolves are waiting, "
+     "and {B} knew that before asking. Three of our people saw it happen: {A} was knocked down by the boat sheds, "
+     "and two Wolves dragged {A_him} by the arms down to their boats. {B} bowed to the Elders and went to sit by the "
+     "gate with {A}'s bow across {B_his} knees, and stayed there through both changes of the watch. The Elders are "
+     "right, and I told {B} so. Tomorrow night I will sit by that gate with {B}."),
+    ("S", "", "A WHISTLE ANSWERED",
+     "{A} has been missing since the Wolves broke through the gate at dusk, and the only thing of {A}'s we found was "
+     "{A_his} whistle, lying in the trampled mud with the bone mouthpiece split. {B} cleaned it and blew it once "
+     "from the wall toward {map}, the two notes {A} always used to call the boats in. A long way off, a whistle "
+     "answered with the same two notes. The Wolves have listened to our whistles across the water for years, so it "
+     "may have been one of them mocking us. It may have been {A}. {B} wanted to go out that night alone, and an "
+     "Elder had to hold {B}'s arm until {B} sat down on the step. I believe it was {A}, because I need to, and we go "
+     "toward that sound at first light."),
+    ("S", "", "NOT AMONG THE DEAD",
+     "The Wolves attacked the village at dusk, and {A} is not among the dead and not among the living. They hit the "
+     "south huts and went back up the road toward {map} with two of our goats and anything else they could carry. We "
+     "laid our dead out in the prayer house, four of them, and {A} was not one of them. {B} lifted the cloth from "
+     "every face to be sure, then climbed onto the roof of the great hut with a hammer and stayed there until "
+     "midnight, listening to the Wolf dogs barking in the trees. When the barking stopped, {B} came down and asked "
+     "the Elders to send a boat along the shore at first light. They said they would pray on it. I would like to say "
+     "I have faith that {A} is alive. What I have is a promise to {B} that I will be in that boat whether the Elders "
+     "send it or not."),
+    ("S", "", "BARE FEET BETWEEN THE BOOTS",
+     "The Wolves took {A} alive when they broke the beach gate last night, and we know it because of the tracks. At "
+     "low water {B} found them leading down to the shore: Wolf boots, and between them {A}'s bare feet, close "
+     "together and stumbling, the way a person walks with tied hands. They ended where a boat had been dragged into "
+     "the water, pointing toward {map}. {B} knelt and pressed {B_his} palm into one of {A}'s footprints, then ran to "
+     "the Elders with the sand still on it. The tide covered the rest before midday. {A} was alive and walking when "
+     "they reached that boat, and I will not let the Elders forget it at council tonight."),
     # ---- "*" : five more with a bond ----
-    ("*", "par", "{A}'S BEDROLL ON THE WALL",
-     "{B} took {A}'s bedroll up on the wall walk to use as a pillow and sat there with the road to {map} in front of "
-     "{B_him}. The {enemy} came over the yard at dusk and went back out at dark, and when it was over {A} was simply "
-     "not anywhere. All {B} found was {A_item} in the trampled garden. Two of the watch came at midnight to take the "
-     "walk and {B} wouldn't shift, so they left. Fine by me. {B} can have the wall tonight."),
-    ("*", "chi", "{A} WALKED OUT ON FOOT",
-     "Rain left the ground soft enough to read. {B} read it on {B_his} knees at sunrise: a dozen boots heading for "
-     "{map}, and one narrow track, {A}'s, that stumbled and was picked up again. {A_item} lay in the mud where it "
-     "began. {B} put it in {B_his} coat."),
-    ("*", "love", "A LAMP LEFT BURNING",
-     "The lamp was still burning in the storeroom window, and {A} has a habit of leaving one on to say {A_he} {A_is} "
-     "coming back. {B} went in and found the lamp, a heel of bread, and {A_item} on the shelf. Everything else was "
-     "gone and the rear door hung open to the field. The {enemy} came this way and went back toward {map}. The shelf "
-     "doesn't say whether {A} went with them or just ahead of them. I'm telling {B} it's the second until we know "
-     "different. I'm not rubbing that line out. It stays up."),
+    ("*", "par", "{B} HAS THE WALL TONIGHT",
+     "{A} went missing in the attack on {camp} last night, and {B} has taken {A}'s bedroll up onto the wall walk to "
+     "sleep on. The {enemy} came over the yard at dusk and were gone again before midnight, and when it was over {A} "
+     "was simply not anywhere: not with the dead, not with the wounded, not in any of the huts. All {B} found was "
+     "{A_item}, trodden into the garden by the back fence. Two of the watch came at midnight to take the wall and "
+     "{B} wouldn't move, so they let {B_him} stay. {B} can have the wall tonight, and I'm bringing breakfast up "
+     "there in the morning."),
+    ("*", "chi", "{A} WAS DRAGGED ON FOOT",
+     "{A} was taken in the attack on {camp} last night, and {B} found the proof this morning on {B_his} knees in the "
+     "soft ground behind the huts. A dozen boot prints led away toward the road to {map}, and among them ran one "
+     "narrow track, {A}'s, that stumbled and caught itself again and again, like somebody being pulled along by one "
+     "arm. {A_item} lay in the mud where the narrow track began, and {B} put it inside {B_his} coat. Two scouts are "
+     "on that road now, and I go when they report."),
+    ("*", "love", "THE LAMP IN THE STOREROOM",
+     "{A} is missing after the {enemy} broke into {camp} tonight, and the only sign of {A} is the lamp still burning "
+     "in the storeroom window. That is the lamp {A} always leaves on when {A_he} {A_is} working late, so that {B} "
+     "knows where to find {A_him}. {B} went in and found the lamp, a heel of bread, and {A_item} on the shelf. "
+     "Everything else in the storeroom was gone, and the back door hung open to the field. The {enemy} came in that "
+     "way and went back out the same way, and nothing in that room tells us whether {A} went with them or ran ahead "
+     "of them. I've told {B} it was the second until we know different. I filled that lamp myself tonight, and it "
+     "stays lit."),
     ("*", "fri", "SEVEN ANSWERS, ONE DIRECTION",
-     "{B} went from fire to fire asking who saw {A} last and got seven different answers: at the well, at the gate, "
-     "in the yard hauling kids to the cellar. The only thing they agreed on was the direction. {A} was seen running "
-     "for the broken fence and the dark beyond it, toward {map}, with {A_item} swinging off one arm. {B} wrote all "
-     "seven answers on the inside of a ration box. Seven people saw {A} and not one saw what happened next. That "
-     "bothers me more than a clean \"nobody saw\". I'm sending two scouts along the fence at first light to find where "
-     "{A} went through, and I've told {B} to sleep until they're back. {B} won't."),
-    ("*", "", "THE CUP NOBODY WAS GIVEN",
-     "After a bad night the cook pours a cup of the sour brew for every empty place, so the line at the pot was long "
-     "today. {B} stood in it. When {B} got to the front the cook asked whose cup it was and {B} couldn't say, so "
-     "{B_he} got nothing. I understand that. If {B} says {A}'s name for a cup, then {A} is one of the empty places, "
-     "and nobody knows that yet. The raiders from {map} were still a smudge of smoke on the road at noon. {A} is out "
-     "there somewhere or {A_he} {A_is} not, and I won't guess which. Everyone else on the list got a cup or a "
-     "funeral. {A} got neither, and it's making the camp edgy."),
+     "{A} went missing in last night's attack on {camp}, and {B} has asked every person in camp what they saw. {B} "
+     "went from fire to fire and got seven different answers: {A} at the well, {A} at the gate, {A} in the yard "
+     "pushing the kids down into the cellar. The only thing all seven agreed on was the direction. {A} was last seen "
+     "running for the broken fence and the dark beyond it, with {A_item} swinging from one arm. {B} wrote all seven "
+     "answers on the inside of a ration box. Seven people saw {A}, and not one of them saw what happened next, and "
+     "that bothers me more than if nobody had seen anything. I'm sending two scouts along the fence at first light "
+     "to find where {A} went through, and I've told {B} to sleep until they're back. {B} won't."),
+    ("*", "", "THE STOREROOM DOOR WAS OPEN",
+     "{A} has been missing since the {enemy} broke into {camp} last night. They came over the back wall while most "
+     "of us were still unloading the trucks from {map}, so the storeroom door was standing open and nobody was "
+     "guarding it. {A} and {B} were inside stacking sacks. {B} says {A} grabbed a crowbar and ran out toward the "
+     "shouting, and that was the last {B} saw. When the {enemy} pulled back they had four sacks of our flour and had "
+     "left two of ours dead by the wall. {A} was not with the dead, and {A_he} {A_was} not anywhere else in the "
+     "camp. {B} went through every hut and under every bunk, then climbed down into the ditch outside the wall with "
+     "a lamp and walked it end to end until the oil ran out. I left that door open because I wanted the trucks empty "
+     "before dark. We go out after them as soon as it's light."),
 ]

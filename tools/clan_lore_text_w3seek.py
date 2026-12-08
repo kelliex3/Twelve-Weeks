@@ -2,819 +2,1181 @@
 POOLS = {}
 
 POOLS["seek.arrive"] = [
-    ("*", "", "THE KEY THAT FITS NOTHING HERE",
-     "{A} wears a house key on a bootlace, for a door in {A_from} that fell in years ago. On the first evening {A} "
-     "tried it in every lock the camp has, politely, one after another: the pantry, the tool shed, the cook's tin "
-     "box. None turned. \"There were two keys,\" {A} said. \"{Q} has the other.\" If anyone finds a key that looks like "
-     "it, we're to tell {A}."),
+    ("*", "", "THE KEY ON A BOOTLACE",
+     "{A} wears a house key on a bootlace, for a door that fell in years ago. On {A_his} first evening here {A} "
+     "tried it in every lock the camp has, politely, one after another: the pantry, the tool shed, the tin box where "
+     "{cook} keeps the spices. None of them turned. \"There were two keys,\" {A} said. \"{Q} has the other.\" I've "
+     "started looking at the key rings on the dead we find on the road, which I never used to do."),
     ("*", "", "HALF A COIN",
-     "{A} put half a coin on the table, sawn clean through, the cut edge still bright. {Q} has the other half. They "
-     "cut it the night before they were parted. The quartermaster turned it over with one finger and said anyone "
-     "coming through the gate with the matching half gets walked straight to {A}'s bunk. That's an order, and I've "
-     "put it here so nobody forgets it by next week."),
-    ("*", "", "SEVEN KNOTS IN A STRING",
-     "{A} has a length of tarred string with a knot for every winter since {Q} was last seen. Tonight {A} tied the "
-     "seventh, with {A_his} teeth. A kid asked what for. \"Counting,\" said {A}. \"I haven't run out.\" Seven winters. "
-     "I'd have guessed three."),
-    ("*", "", "A NAME INKED IN THE COLLAR",
-     "{A} came in wearing a coat too big in the shoulders. The quartermaster offered to unpick the lining for "
-     "patches and {A} said anything but the collar. Inside it, in laundry ink gone brown, is {Q}'s name. Three "
-     "winters now."),
+     "{A} joined us today and put half a coin on the supper table, sawn clean through, the cut edge still bright. "
+     "{A_His} {Q_rel}, {Q}, has the other half, because they cut it on the night before they were separated. {Cook} "
+     "turned it over with one finger and said that anybody who comes through our gate with the matching half gets "
+     "walked straight to {A}'s bunk, day or night. I've told the gate the same."),
+    ("*", "", "SEVEN KNOTS",
+     "{A} has a length of tarred string with a knot in it for every year since {Q} was last seen, and tonight {A} "
+     "tied the seventh, pulling it tight with {A_his} teeth. A kid asked what it was for. \"Counting,\" {A} said. \"I "
+     "haven't run out of string.\" Seven years. From the way {A} talks about {Q}, I'd have guessed it was last month."),
+    ("*", "", "THE NAME INSIDE THE COLLAR",
+     "{A} came in wearing a coat too big in the shoulders, and when the mender offered to unpick the lining for "
+     "patches, {A} said anything but the collar. Inside it, in laundry ink gone brown, is {Q}'s name. It is {Q}'s "
+     "coat, and {A} has worn it every day for three years. I told the mender to take the patches out of my own coat "
+     "instead."),
     ("*", "", "THE SECOND BOWL",
-     "{A} has been setting a second bowl and spoon at supper, at the empty space between {A_him} and the wall. Says "
-     "nothing about who it's for and acts like it's a camp custom. Nobody asked. Tonight is the third night and "
-     "somebody has shoved the bench up so the gap is gone, and somebody else put a heel of bread in the bowl. I'm "
-     "annoyed, because I'm fairly sure that was my heel of bread."),
+     "For three nights {A} has set a second bowl and spoon at supper, at the empty space between {A_him} and the "
+     "wall, for the one {A_he} {A_is} looking for. {A} doesn't explain it, and nobody has asked, because everybody "
+     "here has someone they would set a bowl for. Tonight somebody put a heel of bread in the empty bowl. {A} looked "
+     "at it, then ate it slowly after everyone else had gone, and that is the first whole supper I've seen {A} eat "
+     "since {A_he} arrived. That was my heel of bread, and I'd give it again tomorrow."),
     ("*", "", "A SUN WITH A FACE",
-     "{A} pinned a drawing above the bunk today. It's on the back of a calendar page: two people holding hands in "
-     "front of a house, and a sun with a face on it. {Q} drew it, {A} says, a long time before all this. Two "
-     "splinters of wood hold it up. The kids lined up underneath and traced the rays in the air without touching, "
-     "which is more manners than they show at meals. If the roof leaks on it we're all in trouble."),
+     "{A} pinned a drawing above {A_his} bunk today: two people holding hands in front of a house, and a sun with a "
+     "face, on the back of an old calendar page. {Q} drew it a long time ago, and {Q_he} drew that same sun on "
+     "everything, on walls and doors and the insides of books. {A} wants everyone who comes into the bunkroom to see "
+     "it, in case somebody has seen that sun scratched on a wall somewhere on the road. The kids lined up under it "
+     "and traced the rays in the air without touching the page. Tonight two of the scouts said they had seen a sun "
+     "like that on the wall of a gas station on the old highway. I'm sending a patrol past it on Thursday, and I "
+     "haven't told {A} yet, because I don't want {A_him} going alone."),
     ("*", "", "A GAP LEFT IN THE FENCE",
-     "{A} walked the fence on the first morning and found a place where two posts have rotted through, and asked the "
-     "guard not to mend it. \"{Q} won't use the gate,\" {A} said. \"{Q_He} never could stand being looked at coming "
-     "in.\" So the guard tied a rag to the gap-post instead and goes to check it every dawn. A hole in the fence is a "
-     "hole in the fence, and I said so. I was outvoted by a rag."),
+     "{A} joined us this morning, walked the whole fence before lunch and asked the guard not to mend a gap where "
+     "two posts have rotted through. The reason is that {A_his} {Q_rel}, {Q}, has always hated being looked at, so "
+     "{Q_he} would never come in through a gate with people watching. The guard said the gap had to be closed, "
+     "because anything could come through it at night. In the end they nailed boards over it loosely enough to pull "
+     "off from outside and tied a strip of red rag to the post beside it. {A} went to check the rag twice before "
+     "dark. I've told the night watch to look at that post on every round."),
     ("*", "", "PENCIL IN THE MARGINS",
-     "{A} reads aloud from a paperback with the cover gone, since every margin is crowded with {Q}'s pencil: "
-     "arguments with the author, sums, a recipe, the word \"no\" underlined twice. A bus ticket marks the page. The "
-     "cook asked to borrow it and {A} said yes, but only to read in the room, where {A} can see it. The cook read it "
-     "standing up and didn't skip the margins. I've been meaning to ask for a turn myself."),
+     "{A} reads aloud in the evenings from a paperback with the cover gone, because every margin is crowded with "
+     "{Q}'s pencil: arguments with the author, sums, a recipe, the word \"no\" underlined twice. {A} wants people here "
+     "to know {Q}'s handwriting, in case they ever see it on a wall or a note on the road. {Cook} asked to borrow "
+     "the book, and {A} said yes, but only to read it in the room where {A} could see it, so {cook} read it standing "
+     "up by the stove and didn't skip a single margin. I've asked for a turn with it next."),
     ("*", "", "THE GAME LEFT STANDING",
-     "{A} chalked squares on the end of the common room table, set out bottle caps, and plays both sides, because "
-     "{Q} was the better player and the board looks wrong with one hand. On the third morning one of the other "
-     "side's caps had moved in the night. {A} never found out whose hand it was. {A} answered the move, and the next "
-     "morning there was another. I'm not going to look into it. Some games shouldn't be inspected."),
-    ("*", "", "A SPARE PAIR OF SPECTACLES",
-     "{A} carries a second pair of {Q}'s spectacles in a dented case, one lens cracked, the arms bent to fit a head "
-     "{A} hasn't seen in years. The mender offered to pin the crack. \"Leave it,\" said {A}. \"It's how they'll be "
-     "known.\""),
-    ("*", "", "LIFTING THE THIRD BOARD",
-     "Wherever they lived, {Q} hid things under the third floorboard from the window, and {A} asked our leave to "
-     "lift that board in every hut, in case {Q} had sheltered here once and left something. It was a foolish "
-     "request. We said yes. By the end of the week half the common room floor was up, and under it were a tin of "
-     "buttons, two letters nobody could read, and a dead mouse in a sock. The carpenter put the boards back in "
-     "careful rows and numbered them in chalk."),
+     "{A} joined us today and set up a game of checkers at the end of the common room table, with chalk squares and "
+     "bottle caps for pieces. {A_He} play{A_s} both sides, because {A_his} {Q_rel}, {Q}, was always the better "
+     "player, and the board looks wrong to {A} with only one person at it. Tonight {A} stopped with {Q}'s caps "
+     "winning, and asked that nobody clear that end of the table. Nobody will. I've told {cook} to put the bread "
+     "down at the other end."),
+    ("*", "", "THE CRACKED LENS",
+     "{A} carries a spare pair of {Q}'s glasses in a dented case, one lens cracked, the arms bent to the shape of "
+     "{Q}'s head. {Q} can barely see without glasses, so for two years {A} has been thinking of {Q} out there half "
+     "blind. The mender offered to fix the crack today. \"Leave it,\" {A} said. \"That's how {Q} will know them.\" Every "
+     "pair of glasses my crew finds on tomorrow's raid is coming home with us, and I don't care how stupid that "
+     "looks."),
+    ("*", "", "THE THIRD BOARD FROM THE WINDOW",
+     "{A} asked our leave to lift one floorboard in every hut in camp, the third from the window, because that is "
+     "where {Q} always hid things wherever they lived, and {A} thinks {Q} might have sheltered here once on the road "
+     "and left something behind. We have no wood to spare and no real reason to say yes, but {A} asked with {A_his} "
+     "hands shaking, so we said yes. By evening half the common room floor was up. Under the boards were a tin of "
+     "buttons, two letters too faded to read and a dead mouse in a sock, and none of it was from {Q}. The carpenter "
+     "numbered every board in chalk so they would go back in the right places and nailed them down after dark. I "
+     "know {Q} was never here. I lifted the board in my own hut anyway, before anybody could ask me to."),
     ("*", "", "ONE RED MITTEN",
-     "{A} carries one red mitten, the other lost at a checkpoint the day {A} and {Q} were parted. The quartermaster "
-     "pointed to the nail by the gate where lost things hang and held out a hand for it. {A} shook {A_his} head. "
-     "\"It's not lost,\" {A} said. \"It's waiting.\" So the quartermaster hammered in a bare nail beside the others, and "
-     "left it empty."),
-    ("*", "", "THE LAST ARGUMENT WAS ABOUT A BUCKET",
-     "{A} asked for the heaviest job in camp, hauling water from the cistern, and now does it at dawn with a yoke "
-     "across both shoulders. The last thing {A} and {Q} said to each other was a quarrel over whose turn it was with "
-     "the bucket. \"I'm paying it off,\" {A} told the cistern keeper. People have offered to take one end of the yoke "
-     "and {A} says no every time and fills the bucket to the brim. Somebody should tell {A} the bucket isn't keeping "
-     "score. It won't be me."),
-    ("*", "", "NOT ONE THING CHANGED",
-     "The barber cuts every newcomer's hair against lice. {A} said no: comb it through with vinegar, but don't cut. "
-     "\"{Q} will be looking for this face,\" {A} said. \"I'd like it to be the face.\" The barber was about to argue, "
-     "then put the scissors in a jar and spent an hour in the yard with the fine comb while the kids watched like it "
-     "was a show. I would have cut it. I'm glad I'm not the barber."),
+     "{A} joined us today with one red mitten in {A_his} pocket. The other one went with {A_his} {Q_rel}, {Q}, on "
+     "the day they were separated at a checkpoint. {Cook} offered to hang it on the nail by the gate where we put "
+     "lost things, and {A} said it wasn't lost, it was waiting. So we hammered a second nail in beside the gate, and "
+     "the mitten hangs there tonight. Anybody who comes in with the other one gets brought straight to me."),
+    ("*", "", "THE LAST QUARREL WAS ABOUT A BUCKET",
+     "{A} asked for the heaviest job in camp, hauling water from the cistern at dawn with a yoke across both "
+     "shoulders, because the last thing {A} and {Q} ever said to each other was a quarrel about whose turn it was to "
+     "fetch the water. \"I'm paying it off,\" {A} told the cistern keeper. People have offered to take one end of the "
+     "yoke, and {A} says no every time and fills both buckets to the brim. Four days in, the yoke has rubbed the "
+     "skin off {A}'s shoulders, and {medic} has had to dress them twice. Somebody needs to tell {A} that nobody is "
+     "keeping score, and I keep putting it off because I don't know how to say it."),
+    ("*", "", "COMBED, NOT CUT",
+     "{A} refused to let the barber cut {A_his} hair today, even though every newcomer gets cut short against lice. "
+     "\"{Q} will be looking for this face,\" {A} said. \"I'd like it to still be this face.\" The barber argued for a "
+     "minute, then put the scissors in a jar and spent an hour in the yard going through {A}'s hair with a fine comb "
+     "and the last of our vinegar while the kids watched. {A} sat dead still the whole hour with both hands flat on "
+     "{A_his} knees. If {A} brings lice into the bunkroom, I'm the one sleeping next to {A_him}, and I still told "
+     "the barber yes."),
     ("*", "", "A SPIRAL ON EVERY HINGE",
-     "{A} offered to mend whatever's broken in camp and signs every job with a small spiral scratched near the edge, "
-     "the mark {Q} put on all {Q_his} work. A hinge. A pot handle. A bucket bail. A month on there's a spiral on "
-     "half the metal in camp, and the traders carry our pots down roads {A} will never walk. \"Somebody will wonder,\" "
-     "said {A}. I wonder already. What kind of person marks every hinge?"),
-    ("*", "", "AN OLD DOG AT THE GATE",
-     "{A} arrived leading a grey-muzzled mongrel on a length of rope. It's {Q}'s dog. Every pair of boots that "
-     "crossed the gate, the dog lifted its head and then put it down again. The cook said dogs forget. \"Not that "
-     "one,\" said {A}. At the sixth pair of boots the old dog stood up completely and the whole yard held its breath, "
-     "and the boots belonged to the water carrier. I had to leave the yard for a minute."),
-    ("*", "", "THE FULL ADDRESS",
-     "{A} gives the house where {A} and {Q} last lived the way a postal clerk would: street, number, the colour of "
-     "the door, the name of the neighbour with the bad hip. {A} says it to every trader that comes through, in the "
-     "same order, until the traders can say it back. One of them said the street's burned since. \"Then tell them "
-     "that,\" said {A}. \"Tell them where to look instead.\""),
+     "{A} offered to mend whatever is broken in camp and signs every job with a small spiral scratched near the "
+     "edge, because that is the mark {Q} put on all {Q_his} own work and {Q} would know it anywhere. A hinge, a pot "
+     "handle, a bucket bail. Three weeks on there is a spiral on half the metal in camp, and the traders carry our "
+     "pots down roads {A} will never walk. \"Somebody will wonder,\" {A} said, \"and if it's {Q}, {Q_he} will come.\" "
+     "I've asked {A} to mark the gate hinge too, the one every trader looks at on the way in."),
+    ("*", "", "THE OLD DOG AT THE GATE",
+     "{A} arrived today leading {Q}'s dog, an old grey-muzzled mongrel on a length of rope, because a dog would know "
+     "{Q} before any of us could. The dog lies by the gate and lifts its head at every pair of boots that comes in, "
+     "and then puts it down again. {Cook} said dogs forget people after a while. \"Not that one,\" {A} said. At the "
+     "sixth pair of boots the old dog got all the way up, and the whole yard stopped, and the boots belonged to the "
+     "water carrier. We are short this week, and a dog that size eats like a child, so {A} has been splitting "
+     "{A_his} own bowl with it. I had to leave the yard for a minute after that. Tomorrow's raid has to bring home "
+     "enough for all of us, the dog included."),
+    ("*", "", "THE ADDRESS",
+     "{A} joined us today, and before unpacking, {A} told the whole camp the address where {A_he} last lived with "
+     "{A_his} {Q_rel}, {Q}. {A_He} say{A_s} it the way a postman would: the street, the number, the green door, the "
+     "name of the neighbour with the bad hip. Then {A} said it to every trader at the gate, in the same order each "
+     "time. One trader said that whole street burned two years ago. {A} wrote that down under the address and asked "
+     "the trader which end of the street the fire started. I would have stopped asking after that answer, and {A} "
+     "asked a better question instead."),
     ("*", "", "TO SAY FIRST",
-     "The cook found a ration slip under a bowl and brought it to me because it looked like a list. It's {A}'s, "
-     "headed \"to say first\", the handwriting getting smaller with every line. The name of the camp. Who is dead. "
-     "That the dog is well. That {A} is not angry. The last line is a question, crossed out and written again: \"Did "
-     "you eat?\" I put the slip back exactly as it was."),
+     "{Cook} found a ration slip under {A}'s bowl after supper and brought it to me because it looked like a list. "
+     "It is headed \"to say first\", and it is what {A} means to tell the person {A_he} {A_is} looking for, if they "
+     "ever meet: the name of this camp, who is dead, that {A} is not angry. The handwriting gets smaller with every "
+     "line. The last line is a question, crossed out and written again: \"Did you eat?\" I put the slip back under the "
+     "bowl exactly as it was, and I haven't told {A} that I read it."),
     ("*", "", "TWO SHORT AND ONE SLOW",
-     "{A} knocks on the gatepost every morning: two short, one slow. It's a knock from {A_from}, and {Q} would "
-     "answer with the same three from the other side of any wall. The sentry started knocking back from inside, as a "
-     "courtesy. A week later the whole watch answers, post to post along the fence, and the knock goes round the "
-     "camp every dawn. I can't sleep through it now. Not complaining, just reporting."),
+     "{A} knocks on the gatepost every morning, two short and one slow, because {Q} would answer that knock from the "
+     "other side of any wall. The sentry started knocking it back from inside, as a courtesy, and within the week "
+     "the whole watch was passing it along the fence, post to post. It wakes me every dawn now, and I haven't asked "
+     "anyone to stop."),
     ("*", "", "THE RED STAR IN THE SOUTH",
-     "{A} has picked a star to wait under. It's the low red one in the south, the one {A} and {Q} agreed on years "
-     "ago as the place to meet if they were ever split up. Every night {A} climbs onto the common room roof to find "
-     "it. The sentry asked which one, so {A} pointed, and by the next watch the sentry was looking at it too. By the "
-     "end of the week the whole watch had a name for it and nobody can say who chose it. I think it's silly. I "
-     "looked at it twice myself."),
+     "{A} climbs onto the common room roof every night to find a low red star in the south, because years ago {A} "
+     "and {Q} agreed that if they were ever split up, they would look at that star at night and know the other was "
+     "looking too. The sentry asked which star it was, so {A} pointed, and by the next watch the sentry was looking "
+     "for it as well. By the end of the week the whole watch had a name for it, and two of them were going up the "
+     "ladder with {A} after their shift. The trouble is that {A} hardly sleeps, and on the trucks before today's "
+     "raid {A} could barely keep {A_his} eyes open and nearly dropped a full pack off the tailgate. I'm letting {A} "
+     "keep the roof, but not on the nights before a raid."),
     ("W", "", "SECTION 312, ROW F, SEAT 14",
-     "New arrival, {A}, still had the ticket stub, soft as cloth: section 312, row F, seat 14, of the stadium that's "
-     "now our FOB. On the first evening {A} climbed up through the rain-dark plastic to that exact seat and sat in "
-     "it. Season tickets, once, {A} and {Q}, every home game, the same two seats. {A} watched the empty field until "
-     "the floodlights came on. If {Q} is alive and anywhere close, that is where {Q} would think to look, and I've "
-     "told the gate to let {A} sit there as long as {A_he} like{A_s}. I have a feeling I'll find {A} up there in the "
-     "cold tomorrow too."),
+     "{A} arrived at the FOB today with an old ticket stub for this stadium, section 312, row F, seat 14, worn as "
+     "soft as cloth. Before the outbreak {A} and {Q} sat in the two seats side by side at every home game, and {A} "
+     "believes that if {Q} is alive and anywhere near Seattle, those seats are where {Q_he} would come to look. "
+     "After intake {A} climbed the broken stands to seat 14 and sat there until the floodlights came on, with the "
+     "stub held flat on one knee. The sergeant wanted {A} off the upper stands because the plastic up there is "
+     "rotten and somebody went through it last month. I told the sergeant to leave {A} where {A_he} {A_was} tonight. "
+     "If {Q} ever walks into this stadium, I want somebody up there to see it, and I'd rather it was {A}."),
     ("W", "", "A CHANNEL LEFT ON",
-     "{A} came to the radio room today and asked us to keep one set tuned to an old channel, one {A_he} used as a "
-     "kid with somebody {A_he} grew up with. It's twelve years out of date. {A} paid for it with the last of {A_his} "
-     "batteries. The signaller grumbled about the drain, then turned the dial a notch to be sure, and left it. Now "
-     "the room hums static to nobody all night, and every time the pitch changes the signaller makes a pencil mark "
-     "on a card. Fine by me, as long as the batteries aren't ours."),
-    ("W", "", "THE EXTRA NAME IN THE OATH",
-     "Swearing-in on the ramp this morning. The recruits said the oath together: for Seattle, for the Front, to the "
-     "last. {A} said it with them, and at the end, under the noise, said one more name. Isaac was up front with the "
-     "dog handlers, much too far off to hear. He looked straight at {A} anyway. The sergeant keeping the roll put a "
-     "tick beside {A}'s name. I'd like to know what the tick means and nobody will tell me, so I'm going to assume "
-     "it's a good one."),
+     "{A} came to the radio room today and asked us to keep one set tuned to an old channel, the one {A_he} used to "
+     "talk on with the person {A_he} {A_is} looking for, twelve years out of date. {A_He} paid for it with the last "
+     "four batteries {A_he} owned. The signaller grumbled, because that set eats batteries and batteries are one of "
+     "the things we bring home from raids, but turned the dial a notch to be sure and left it running. {A} sat "
+     "beside the static until two in the morning with {A_his} chin on {A_his} fists. Every hour that set is on comes "
+     "out of what my crew carries home, and I'm letting it stay on anyway."),
+    ("W", "", "ONE MORE NAME IN THE OATH",
+     "{A} took the oath on the ramp this morning with the other recruits, and at the end, under the noise, {A} said "
+     "one more name: the person {A_he} came to the FOB to find. Isaac was up front with the dog handlers, much too "
+     "far away to hear, and he looked straight at {A} anyway. The sergeant keeping the roll put a tick beside {A}'s "
+     "name. I asked the sergeant afterwards what the tick means and was told to mind my own crew, so I've put {A} on "
+     "my crew, and now it is my business."),
     ("W", "", "TAPE ON THE LOCKERS",
-     "In the old home-team locker room, where the Front sleeps in shifts, every locker has a strip of tape on the "
-     "door with a name in marker: the players first, then the dispossessed who followed them, a name written over a "
-     "name. {A} read every one, door by door. Not one was {Q}'s. {A} wrote it on a fresh strip anyway and stuck it "
-     "on a locker nobody had claimed."),
-    ("W", "", "THE LISTENER",
-     "{A} asked to go on the salvage crews, the ones that work the flooded blocks for copper and tins. Sergeant said "
-     "the first week is all digging. {A} dug. By the fifth day the crew was calling {A} the Listener, because in "
-     "every kitchen {A} stands still for a full minute before touching anything. I think {A} is working out which "
-     "doors are worth opening, and that every door in this district gets opened sooner or later. The crew says it's "
-     "creepy. They also say the kitchens go faster."),
-    ("W", "", "THE BIGGEST SIGN IN THE CITY",
-     "{A} climbed the iron ladder behind the dead scoreboard with a pot of paint and a brush and wrote {Q}'s name "
-     "across it in letters as tall as a person. Isaac allowed it, with one remark: the weather will take it. On a "
-     "clear day it can be read from the water through glasses. The dog handlers have taken to pointing it out to the "
-     "boat crews, as the one thing in the stadium that isn't for the war."),
-    ("W", "", "THE FIRST ROLL OF THE FRONT",
-     "The earliest muster of the Front, from the winter of the uprising, is kept in a tin trunk under the stands: a "
-     "hotel register with ballpoint names in four hands. A clerk stood over {A} while {A_he} read it. Page after "
-     "page, and a quarter of the names crossed out. {Q} wasn't among them. {A} read the crossed-out ones twice to be "
-     "sure, and the clerk, who knew many of them, said who each one had been. Decent of the clerk, for a stranger's "
-     "sake. I've decided I don't mind clerks."),
-    ("W", "", "A PASSWORD WITH A NAME IN IT",
-     "{A} asked the gate sergeant if today's password could be {Q}'s name. Sergeant said no, and fair enough: a "
-     "password a stranger could guess is no password, and the Scars listen to everything. This morning the word of "
-     "the day was something {A} let slip about {Q} at the fire last night, a private joke, and not even a good one. "
-     "The sergeant didn't explain and {A} didn't ask. I was standing right there and I still can't tell if that was "
-     "a kindness or a mistake."),
+     "{A} signed on at the FOB today, and the first thing {A_he} did was read every name in the old locker room "
+     "under the stands, because {A_his} {Q_rel}, {Q}, might have slept there once. Every locker door has a strip of "
+     "tape with a name on it in marker, names over older names, three or four layers deep on some of them. {A} went "
+     "door by door with a lamp and read every layer, lifting the old tape with a fingernail. {Q}'s name wasn't "
+     "there. Then {A} wrote {Q}'s name on a fresh strip of tape and stuck it on the empty locker beside {A_his} own "
+     "bunk. The sergeant saw it and let it stay. If {Q} ever walks through that gate, that's the first locker anyone "
+     "gets shown, and I'll see to it myself."),
+    ("W", "", "THE ONE WHO LISTENS",
+     "{A} asked to join the salvage crews that strip the flooded blocks for copper and tins, because they go into "
+     "more buildings in a week than anyone else at the FOB, and {A} wants to search all of them. The first week is "
+     "all digging, and {A} dug. Before long the crew was calling {A} the Listener, because in every kitchen {A} "
+     "stands still for a full minute before touching anything, listening for someone hiding. The crew complained "
+     "that it slowed them down, until Thursday, when {A} heard a Clicker behind a pantry door before anybody opened "
+     "it. Nobody complains now. I'd like {A} on the trucks for our raids, but that would take {A_him} off the only "
+     "work here that lets {A_him} look."),
+    ("W", "", "A NAME ON THE SCOREBOARD",
+     "{A} joined us today, and by evening {A_he} had painted {A_his} {Q_rel}'s name across the dead scoreboard in "
+     "letters as tall as a person. First {A} traded two ration cards to the quartermaster for a pot of white paint "
+     "and climbed the iron ladder behind the board with a brush in {A_his} teeth. Isaac allowed it, and only said "
+     "that paint flakes. The lookouts say {Q}'s name can be read from the water through binoculars, and the dog "
+     "handlers stood in the yard all afternoon shouting up which letters were crooked. I held the bottom of the "
+     "ladder for the last hour. If {Q} is anywhere out on that water, {Q_he} can read that name now, and that's more "
+     "than we can say for most of the people we're looking for."),
+    ("W", "", "THE OLDEST MUSTER ROLL",
+     "{A} joined us today and asked to read the WLF's oldest muster roll, because {A_his} {Q_rel}, {Q}, may have "
+     "signed on in the early days. It's kept in a tin trunk under the stands: an old hotel register with names "
+     "written in ballpoint in four different hands, and about a quarter of them crossed out. A clerk stood over {A} "
+     "the whole time, because nobody is supposed to touch it. {A} read every page twice and ran a finger down every "
+     "column, the crossed-out names included. {Q} wasn't in it. {A} thanked the clerk and asked when the next roll "
+     "would be written up. That was the first question {A} asked after hearing no, and it's the reason I think {A} "
+     "will be all right here."),
+    ("W", "", "THE NIGHT PASSWORD",
+     "{A} joined us this morning and asked the gate sergeant if the night password could be {A_his} {Q_rel}'s name, "
+     "{Q}. The sergeant said no, because a password a stranger could guess is no use, and the Scars listen to "
+     "everything. At lunch {A} told the table a story about {Q} stealing a whole pie off a windowsill as a kid and "
+     "eating it in a tree, and the whole room laughed. Tonight the password at the gate was the name of that pie. "
+     "{A} heard it on the way in from the yard and had to stand against the wall for a minute. The sergeant didn't "
+     "look at {A} once while giving it out, and that's the kindest thing I've seen anyone at this FOB do in weeks."),
     ("W", "", "TWO LONG, A SHORT, TWO LONG",
-     "{A} borrowed a shuttered lantern and went up the east wall at dusk, flashing it across the flooded blocks in a "
-     "pattern from when {A_he} {A_was} young that means home: two long, a short, two long. We told the sentries it "
-     "was a drill. No answer. But the sentry on the next post flashes it back every night now, to the empty water, "
-     "and has the rhythm right. Damn fool thing. I wouldn't stop it for anything."),
+     "{A} went up the east wall at dusk with a shuttered lantern and flashed a signal across the flooded blocks: two "
+     "long, a short, two long. Where {A} grew up that meant home, and whoever it is {A_he} {A_is} searching for "
+     "would know it. The sergeant shut it down after ten minutes, because a light on the wall shows the Scars "
+     "exactly where our sentries stand, and two of our sentries were shot from those blocks last month. {A} didn't "
+     "argue. {A_He} sat on the wall with the shutter closed until the watch changed. Tomorrow I'll take {A} up to "
+     "the roof of the stands behind the old scoreboard, where the light only faces our own side, and let {A_him} try "
+     "from there."),
     ("W", "", "A LINE ON EVERY RATION SLIP",
-     "The QM has a little hand press for stamping ration slips, and after some persuading let {A} set one line of "
-     "type: \"Anyone knowing {Q}, ask for {A} at the FOB.\" It goes out with every supply sack to the outposts on the "
-     "south road. It comes back stained with grease and thumbprints, and nobody has written back. The QM keeps the "
-     "line locked in the press and wipes the type every month. That's more patience than I'd have."),
+     "The QM has a little hand press for stamping ration slips, and after so many days of {A} asking, the QM let {A} "
+     "set one line of type at the bottom: \"Anyone knowing {Q}, ask for {A} at the FOB.\" The slips go out with every "
+     "supply sack to the outposts on the south road and come back stained with grease and thumbprints, and so far "
+     "nobody has written back. {A} reads every returned slip anyway, front and back, before the QM bundles them for "
+     "burning. A slip like that tells any Scar who takes one off a dead courier exactly whose name to ask for at our "
+     "gate. I let the QM print it anyway."),
     ("S", "", "THE BOAT WITH TWO NAMES",
      "{A} asked the boatwright for the old skiff nobody wanted, patched it with pitch, and burned {Q}'s name into "
-     "the bow beside its own with a hot iron. It's the first boat on the island to carry a human name. The Elders "
-     "hold that boats are named for the Prophet's virtues, and they thought about it for a night and then let it "
-     "stand. It sits at the end of the landing and takes the rain. {A} sits in it most evenings, and nobody asks "
-     "why. The boatwright says the pitch will hold through the winter if nobody sits in it, so I expect a quarrel."),
+     "the bow beside its own with a hot iron, so that anyone who sees the boat on the water will see the name. It is "
+     "the first boat on the island to carry a person's name. The Elders hold that boats are named for the Prophet's "
+     "virtues, and they thought about it for a night before they let it stand, because {A} told them {Q} had once "
+     "pulled {A_him} out of the water at the mainland docks. {A} sits in the skiff most evenings with both hands on "
+     "the gunwale, watching the mainland. The boatwright says the fresh pitch won't set if {A} keeps sitting in it, "
+     "so I expect a quarrel, and I'm going to take {A}'s side."),
     ("S", "", "SLACK WATER AT THE SOUTH SPIT",
-     "The oldest fisher told {A} that the island can only be landed on by night, at slack water, on the south spit. "
-     "So at every slack, dusk or dawn, {A} stands on the spit with a shuttered lamp in case a boat comes. In all the "
-     "fisher's years nobody has come that way but seals. Tonight the tide was over {A_his} boots. I took down a "
-     "blanket. {A} thanked me and stayed where {A_he} {A_was}."),
-    ("S", "", "THE BUNK BY THE MAINLAND WINDOW",
-     "{A} traded a week of bread and the bunk by the stove to the old weaver for the bunk under the only window in "
-     "the sleeping hut that looks back at the mainland. The weaver agreed at once, delighted, the cheat. From the "
-     "new bunk {A} can see the grey far shore and the line of the ferry route. Every morning {A} is awake before "
-     "light with a hand flat on the cold glass."),
-    ("S", "", "THE HYMN IN THE WRONG TUNE",
-     "{A} sings the evening hymn to a tune from {A_from}, slow and rolling, with an extra rise at the end of each "
-     "line. The hymn-leader corrected {A}, gently. \"No,\" said {A}. \"That's how {Q} sang it.\" And went on. A week "
-     "later the faithful on {A}'s bench are singing the rise too, shyly, and the hymn-leader has let it go. I still "
-     "prefer the old tune. But I would sooner hear a wrong hymn sung with love than a right one sung asleep."),
+     "{A} stands on the south spit with a shuttered lamp at every slack water, dusk and dawn, because the oldest "
+     "fisherman told {A} that a boat can only land on that side of the island at slack water, and {A} wants to be "
+     "there if the one {A_he} {A_is} looking for ever comes that way. Tonight the tide came up over {A_his} boots "
+     "and {A} did not move. I took a blanket down. {A} thanked me and stayed where {A_he} {A_was}. The fisherman "
+     "also says nobody has landed on the south spit in thirty years except seals, and I haven't had the heart to "
+     "tell {A} that part."),
+    ("S", "", "THE WINDOW THAT FACES THE MAINLAND",
+     "{A} traded a week of bread and the bunk by the stove to the old weaver for the only bunk in the sleeping hut "
+     "with a window that looks back at the mainland. From there {A} can see the far shore and the line the ferry "
+     "used to take, and the person {A_he} lost was last seen on that shore. The weaver agreed at once, delighted "
+     "with the bargain. {A} is awake every morning before light, sitting up with a hand flat on the glass. A week of "
+     "bread is a lot to give away when our raids have kept everyone on short portions, so I've asked {cook} to put a "
+     "little extra in {A}'s bowl until the week is out."),
+    ("S", "", "THE HYMN WITH THE RISE",
+     "The hymn-leader corrected {A} at prayer tonight, because {A} sings the evening hymn to the tune {Q} used, "
+     "slower, with a rise at the end of every line. \"That's how {Q} sang it,\" {A} said, and sang the next verse the "
+     "same way. {A} has been on the island three days, and as far as I can tell that tune is all {A_he} {A_has} left "
+     "of {Q}. Two of the old women on {A}'s bench sang the rise with {A_him} on the last verse, very quietly, to "
+     "keep {A_him} company. Afterwards I asked the hymn-leader to let it go for now, and the hymn-leader agreed. I "
+     "still prefer the old tune. I'll sing the rise myself tomorrow if it keeps {A} in the prayer house instead of "
+     "alone on the shore."),
     ("S", "", "THE POLISHED TIN",
-     "We keep a square of polished tin by the longhouse door, the only mirror on the island, for the newly cut to "
-     "check their cheeks. On the second morning {A} looked into it for a long time, then asked the hymn-leader "
-     "whether a face can change so much that {Q} would walk past it on the shore. The hymn-leader said the face is "
-     "the least of what is known. {A} nodded and looked again anyway. I'd have looked too."),
-    ("S", "", "THE SMOKEHOUSE DOOR",
-     "Every boat that comes to the island stops at the smokehouse to trade, so {A}, new among us, asked for the work "
-     "of turning the fish there, in the smoke and the heat with a rag over the mouth. {A} comes out each evening "
-     "grey with ash and smelling of oak. Every boatman gets the same question across the racks, and a hot fish off "
-     "the rack for the answer, whatever it is. It costs us a lot of fish. The Elders haven't complained. The boatmen "
-     "are starting to look forward to it, and I'm told a few of them now give a real answer."),
-    ("S", "", "THE WORST OAR",
-     "{A} asked for a place on the supply boat and was given the worst oar, the one that bites. That's a month now "
-     "of rowing to the mainland camps and back, and the blisters are all the same raw red. At every landing {A} is "
-     "first out of the boat, oar still in hand, asking the faithful on the shingle. By the third trip the helmsman "
-     "had moved the best oar to {A}'s bench without a word. Nobody told the helmsman to. I think better of the boat "
-     "crew for it. The bad oar went to the next newcomer, as is only fair."),
+     "{A} asked the hymn-leader this morning whether a face can change so much in two years that {Q} would walk past "
+     "it on the shore. We keep a square of polished tin by the longhouse door, the only mirror on the island, so the "
+     "newly cut can look at their cheeks, and {A} had been standing in front of it since before prayer, turning "
+     "{A_his} head from side to side. The hymn-leader said that a face is the least of what is known of a person. "
+     "{A} nodded and went back to the tin anyway. After {A} had gone, I looked into it myself, and I could not say "
+     "whether my own family would know me now."),
+    ("S", "", "ELEVEN FISH FOR ELEVEN ANSWERS",
+     "{A} asked for the work in the smokehouse, turning fish over the oak fires, because every trading boat that "
+     "comes to the island stops there first and {A} wants to put one question to every boatman: has anyone seen the "
+     "one {A_he} came here to find. It is the worst work we have, hot and blind with smoke, and {A} comes out each "
+     "evening grey with ash and coughing. Every boatman gets the question across the racks and a hot fish for the "
+     "answer, whatever the answer is. In four days that has cost us eleven fish, and our raids have not brought home "
+     "enough this week to spare eleven fish. The Elders have let it go. I will make those fish up on the next raid "
+     "myself, because I would rather go hungry than be the one who tells {A} to stop asking."),
+    ("S", "", "THE OAR THAT BITES",
+     "{A} asked for a place on the supply boat that goes to the mainland camps, because that boat puts in at every "
+     "landing and {A} can ask at each one about the person {A_he} lost. The crew gave {A} the worst oar, the one "
+     "with the split grip that bites into the palm. By the third trip both of {A}'s hands were blistered raw, and "
+     "{A} was still the first one out of the boat at every landing, oar in hand, asking the faithful on the shingle. "
+     "On the fourth trip the helmsman moved the good oar to {A}'s bench without being asked. In all my time on this "
+     "island I have never seen the helmsman move an oar for anybody. I've asked the Elders to keep {A} on that boat "
+     "next week."),
     ("S", "", "WHOSE KNIFE",
-     "{A} asked tonight who cuts the cheeks of the new faithful at the mainland camps. Whoever holds the knife that "
-     "season, we said, and every hand cuts a little different, a curl here, a hook there. One of the old women sat "
-     "down with {A} and drew the patterns in the ash, one after another. It took me until the third pattern to see "
-     "why {A} wanted them: if {Q} ever comes back wearing one, {A} wants to know whose knife it was. That is a hard "
-     "thing to learn for one face."),
+     "{A} asked tonight who cuts the cheeks of the new faithful at the mainland camps, and we told {A_him} that "
+     "whoever holds the knife at that camp does it, and every hand cuts a little differently, a curl here, a hook "
+     "there. One of the old women sat down with {A} and drew the patterns in the ash of the hearth, one after "
+     "another, and {A} copied every one onto a scrap of sailcloth. It took me until the third pattern to see why. "
+     "{Q} may have gone to the faithful on the mainland, and if {Q} comes back with a cut face, {A} wants to know "
+     "whose knife it was, so {A} can go to that camp and ask. I didn't know what to say to that. I sat with {A} "
+     "until the fire went down."),
     ("S", "", "BEADS FOR THE BOATS",
-     "{A} keeps a cord and strings a bead on it for every boat that lands, black for supply boats, white for "
-     "fishers. A month in, it's too heavy to wear. Not one boat carried {Q}. {A} won't take a bead off: a no has to "
-     "be kept too, or the next boat thinks it is the first."),
-    ("S", "", "THE WASHING SPRING",
-     "The washing spring below the longhouse is where the best news on the island comes from. {A} knelt among the "
-     "women the first morning with a bar of salt soap and a question, and was scolded for scrubbing too hard and "
-     "shown how. A week on, {A} knows the whole shore's gossip, and a better way with a collar, and nothing at all "
-     "of {Q}. We keep telling {A} that is a decent week's work. I'm not sure {A} hears us."),
+     "{A} arrived on the supply boat this morning, looking for {A_his} {Q_rel}, {Q}, and carrying a cord of beads. "
+     "There is one bead on it for every boat {A} has met on the way here, black for supply boats and white for "
+     "fishing boats, and the cord is now so heavy that {A} keeps it in a pouch instead of round {A_his} neck. Not "
+     "one of those boats had {Q} on it. Tonight {A} sat on the jetty while our boats came in and strung four new "
+     "white beads. I offered to help take some of the old ones off to make the cord lighter, and {A} closed {A_his} "
+     "hand over the pouch. Every bead is a boat {Q} wasn't on, and {A} says that has to be counted too."),
+    ("S", "", "QUESTIONS AT THE WASHING POOL",
+     "{A} has asked about {Q} at the washing pool every morning since landing on the island a week ago, because "
+     "every family on the shore sends someone down there with the laundry and that is where news travels. On the "
+     "first day the women scolded {A} for scrubbing a shirt so hard that it tore, and then showed {A_him} how to do "
+     "it with salt soap and a flat stone. Now {A} knows who is courting whom on the north shore and which of the "
+     "Elders snores in prayer, and still nothing at all about {Q}. Yesterday {A} came back up with {A_his} knuckles "
+     "rubbed raw and bleeding and wrapped them without asking anyone for help. I told {A} that a week of asking is "
+     "not a week wasted. I'm not sure I believe that, and I don't think {A} does either."),
 ]
 
 POOLS["seek.ask"] = [
-    ("*", "", "A MARK ON THE DOORPOST",
-     "{A} stood against the doorpost and had a scout scratch a line level with the top of {A_his} head, and another "
-     "a hand above it: {Q}'s height. \"When you find someone you can't name,\" {A} said, \"lay them against the line.\" "
-     "It's a way to say no to a body, kindly, before hope can argue."),
+    ("*", "", "A LINE ON THE DOORPOST",
+     "{A} had a scout cut a line into the bunkhouse doorpost today, a hand above the top of {A}'s own head, because "
+     "that is {Q}'s height. Then {A} cut a cord to the same length for every raider, so that any unknown body we "
+     "find on the road can be measured before anyone starts hoping or grieving. \"If they're shorter, you don't have "
+     "to tell me,\" {A} said. I put my cord in my boot, and I hope I never have to take it out."),
     ("*", "", "READ THE WALLS",
-     "{A} copied three lines of {Q}'s handwriting onto a scrap of card, the way {Q} looped every g, and asked the "
-     "raiders to read the writing on walls, because people leave messages where they shelter: names, arrows, \"gone "
-     "north\". \"Compare it,\" said {A}. For a month the squad has stood in empty rooms reading other people's scrawl "
-     "by lamplight, and brought back rubbings of four. None matched. I've seen the rubbings. Somebody's spelling is "
-     "awful. The best of them says 'gone to the river, back soon', which is not what I'd write if I were hiding."),
-    ("*", "", "THE SAME SCAR",
-     "{A} rolled up a sleeve at the table and showed the squad a long ridge of old burn on the forearm. \"{Q} has the "
-     "same, in the same place,\" {A} said. \"We reached for the same pot.\" Now whenever a raider meets a stranger with "
-     "an arm to show, out it comes: \"That's a burn. Is it from a stove?\" The squad is a little embarrassed by now. "
-     "Nobody has stopped."),
+     "Ever since we started raiding, the crew has been reading the writing on walls on the way home from raids, "
+     "because {A} asked us to. People leave messages where they shelter, names and arrows and \"gone to the river\", "
+     "so {A} copied three lines of {Q}'s handwriting onto a card for us to compare: the looped g, the crossed "
+     "sevens, the way {Q} wrote everything in small capitals. We have brought back charcoal rubbings of fourteen "
+     "messages. Tonight {A} laid them all out on the bunkroom floor and went through them on hands and knees with "
+     "the card held next to each one. None of them is {Q}'s. Some of those rubbings cost us half an hour in rooms we "
+     "had no other reason to be in, and I'll keep giving {A} that half hour as long as nobody gets hurt for it."),
+    ("*", "", "THE SAME BURN",
+     "{A} rolled up a sleeve at the table and showed the squad a long ridge of old burn on {A_his} forearm. \"{Q} has "
+     "the same one, in the same place,\" {A} said. \"We reached for the same pot.\" Since then, whenever a raider meets "
+     "a stranger with an arm to show, out it comes: is that a burn, and is it from a stove. The squad is a little "
+     "embarrassed by now, and nobody has stopped, me included."),
     ("*", "", "A DOUBLE STITCH",
-     "{A} picked the sole of an old boot apart on the table to show the squad the stitch inside, a close slanting "
-     "double stitch that {Q} used on every pair {Q_he} ever mended. \"If you find a cobbler,\" said {A}, \"or a boot "
-     "that's been resoled.\" The raiders spent a fortnight turning over boots in cleared houses. One came back with a "
-     "sole that was nearly right and put it in {A}'s hands without a word. It wasn't. {A} kept it anyway, on the "
-     "shelf over the bunk."),
-    ("*", "", "THE DRAWER BY THE STOVE",
-     "{A} told the squad where {Q} would leave a message, if {Q} ever had: the drawer nearest the stove, under the "
-     "string and the spare candles. Since then, in every kitchen the squad clears, somebody opens that drawer first, "
-     "before the shelves, before the cellar. So far they've found string, a tin of buttons, a child's tooth in an "
-     "envelope, and once a note signed with a name that wasn't {Q}'s. They brought that back anyway and pinned it on "
-     "the board. I'd have thrown it away. That's why I don't clear kitchens."),
-    ("*", "", "THE SAME WINTER",
-     "A raider who spent the same winter in the same district as {A} sat up with {A} one evening, and they went "
-     "through that winter street by street, trading what each remembered: which bridge was closed, where the soup "
-     "line ran, the day the water failed. Somewhere in the second hour they worked out they had stood in the same "
-     "queue. Neither could remember faces. {A} wrote down the street anyway, and the raider drew the queue on the "
-     "map from memory, the people as small ticks. Nothing came of it. Still the best night this month."),
+     "{A} asked the squad to look at the soles of boots. {A} picked an old boot apart on the table to show them the "
+     "stitch inside, a close, slanting double stitch that {Q} used on every pair {Q_he} ever mended. \"If you find a "
+     "cobbler,\" {A} said, \"or a boot that's been resoled like this.\" For two weeks the raiders turned over boots in "
+     "every house they cleared. One came back with a sole that was nearly right and put it in {A}'s hands. It wasn't "
+     "{Q}'s work. {A} ran a thumb along the stitches over and over and then put it on the shelf over {A_his} bunk. "
+     "Two weeks of my crew turning over boots meant two weeks of rooms searched slower, and I'd allow it again."),
+    ("*", "", "THE DRAWER NEAREST THE STOVE",
+     "{A} asked the squad to open one drawer first in every kitchen they clear, the one nearest the stove, because "
+     "that is where {Q} would leave a message if {Q_he} ever stopped somewhere and wanted to be found. Since then, "
+     "in every kitchen, somebody opens that drawer before the shelves and before the cellar. So far they've found "
+     "string, a tin of buttons, a child's tooth in an envelope, and once a note signed with a name that wasn't "
+     "{Q}'s. The raiders brought that note home anyway and pinned it on the board in the common room. {A} read it "
+     "four times, then copied the name into {A_his} own book, in case whoever wrote it has seen {Q}. I'd have thrown "
+     "it away, and I think that is why {A} asked the raiders and not me."),
+    ("*", "", "THE SAME YEAR IN THE SAME STREETS",
+     "A raider who lived in the same district as {A} in the same year sat up with {A} until late tonight, going "
+     "through that year street by street. They compared which bridge was closed, where the soup line ran, the day "
+     "the water stopped, and somewhere in the second hour they worked out that they had stood in the same queue on "
+     "the same morning. Neither of them could remember a single face from it. {A} wrote down the name of the street "
+     "anyway and asked the raider to draw the queue with a small mark for each person in it, and the raider did, "
+     "about forty marks on the back of a ration sheet. None of it brings {A} any closer to finding anyone, and I "
+     "still think it was the best night {A} has had since joining us."),
     ("*", "", "BREAD FOR THE FAR SIDE OF THE BRIDGE",
-     "Before each raid {A} presses a twist of bread into every raider's hand and names a place: \"Eat it on the far "
-     "side of the second bridge. That's where {Q} would go.\" The raiders eat the bread on the far side of whatever "
-     "bridge they reach, second or not, and look about while they chew. It's not much of a search and everybody "
-     "knows it. The habit has lasted all winter, and I like it."),
-    ("*", "", "ONE STREET OF MY OWN",
-     "The lead agreed to one condition and no more: on every raid, one street of {A}'s choosing, picked from the map "
-     "the night before, gets walked at the end if the squad has light and breath. {A} chooses carefully, a different "
-     "street each time, with a reason written beside it. By autumn the squad had walked fourteen of {A}'s streets, "
-     "and the lead has started, without a word, to leave the end of each raid a little room. Fourteen streets nobody "
-     "would otherwise have walked."),
+     "{A} gave every raider a twist of bread this morning and asked us to eat it on the far side of the second "
+     "bridge we crossed, because {Q} always crossed water before stopping to rest. We only crossed one bridge today, "
+     "so we ate the bread on the far side of that one and looked around while we chewed. Nobody was there. The bread "
+     "was all most of us ate before supper, and {A} had gone without breakfast to make it."),
+    ("*", "", "ONE STREET ON THE WAY HOME",
+     "{leader} agreed today to let {A} choose one street for us to walk through on the way home from each raid, as "
+     "long as we still have light and nobody is badly hurt. {A} had asked three times before and been refused, "
+     "because a slow crew on the way home is an easy target for {enemy}. This time {A} came with a written list of "
+     "streets in order, each with a reason beside it: a shelter that was open two years ago, an old market, a house "
+     "with a red door that the person {A} is looking for once described. We walked the first street this evening. It "
+     "took twenty minutes and cost us nothing but sore feet, and {A} crossed it off the list with a pencil stub. "
+     "There are eleven streets left on that list, and I'll walk every one of them."),
     ("*", "", "THE COAT FOR THE FIRST STRANGER",
-     "{A} gave a raider a spare coat, rolled tight, to hand to the first shivering stranger on the road, with two "
-     "questions only: where have you been, and whom did you meet. \"Someone may have done as much for {Q},\" {A} said. "
-     "The coat went to a traveller at a ford who had met nobody. The traveller kept it anyway and asked the raider "
-     "what {Q} looks like, for next time. Not a bad return on one coat."),
+     "{A} gave a raider a spare coat this morning, rolled tight, to hand to the first stranger on the road who "
+     "needed one. In return the stranger only had to answer two questions: where have you been, and who did you meet "
+     "there. Somebody might have done that much for {Q}, {A} said. The coat went to an old traveller at the ford who "
+     "had been sleeping in a culvert and had not met anybody for weeks. The traveller asked what {Q} looks like, for "
+     "next time, and our raider described {Q} twice over. It was {A}'s only spare coat, and I'm going to find {A} "
+     "another one before we go out again."),
     ("*", "", "THE QUESTION IN ANOTHER TONGUE",
-     "{A} taught the squad one sentence in the language {A} and {Q} spoke at home, one that only a handful of people "
-     "in this country still use, and drilled them in the yard until the vowels were right. \"If you hear it "
-     "answered,\" {A} said, \"you'll know.\" The raiders have said it to strangers at fords and in markets. Mostly they "
-     "get stares. Twice they got a smile that was the wrong one, and the raider reported it faithfully, as asked. "
-     "That's more discipline than I thought they had."),
+     "{A} spent the evening in the yard teaching the crew one sentence in the language {A} and {Q} spoke at home, "
+     "because almost nobody around here speaks it. The sentence asks a stranger whether they know {Q}, and then says "
+     "where {A} sleeps. {A} made each of us say it until the vowels came out right and corrected me eleven times, "
+     "pressing two fingers under my jaw to show me where the tongue should go. On the way home from the next raid we "
+     "are supposed to say it to every stranger we meet. If anybody answers in the same language, we bring that "
+     "person back with us, whatever it costs us in time. My accent is so bad that anyone who really speaks it will "
+     "laugh at me first, and I hope somebody does."),
     ("*", "", "A LIST OF THEIR OWN",
-     "The raiders have started handing {A} names of their own: a daughter on the Tacoma road, a brother last seen at "
-     "Bremerton, a friend from a bar in Ballard. {A} took a clean sheet and wrote them all, the missing of the whole "
-     "squad, a page long by dusk, and pinned it by the door next to {Q}'s. \"It's easier to ask for twelve,\" {A} "
-     "said, \"than for one.\" True. I'm adding my own tomorrow."),
+     "Six raiders gave {A} the names of their own missing people today, and {A} wrote them all on a clean sheet "
+     "under {Q}'s name. It started at breakfast, when {A} asked a raider about {Q} and the raider wanted to know "
+     "whether {A} would also ask after a daughter last seen on the coast road. {A} promised to, and by evening the "
+     "sheet had nineteen names on it, each with where and when the person was last seen. The sheet went up by the "
+     "gate, where every crew going out reads it. Strangers listen longer when it isn't only your own grief, {A} told "
+     "me, and nineteen names get more answers than one. Tomorrow I'm carrying a copy of that sheet on the raid, "
+     "folded inside my jacket."),
     ("*", "", "THE CHIMNEY COUNT",
-     "{A} asked the raiders to note every chimney with fresh smoke they see from a rooftop and mark it on the map "
-     "with a small dot, because people who are hiding still have to cook. By the first frost the map by the door was "
-     "freckled with dots, a whole scattered population nobody knew was out there. None of them {Q}. The lead copied "
-     "the map and said it's the best thing anyone has brought the squad all year."),
+     "{A} has had us marking every chimney with fresh smoke that we see from rooftops on raids, because people in "
+     "hiding still have to cook, and today the count passed forty. Each one goes on a sheet of paper by the door as "
+     "a small dot with the day beside it. None of the smoke has led us to {Q}, but it has shown us how many people "
+     "are still out there: families in the hills, in the old flats by the water, in a church with half the roof "
+     "gone. Tonight {leader} came to look at the sheet and asked for a copy. Forty fires, and we have knocked on two "
+     "doors, because I won't send the crew to a stranger's door after a raid with half of them bleeding."),
     ("*", "", "THE ODD BUTTON",
-     "{Q}'s coat had four black buttons and one brass one off a uniform, sewn on by {A} in a hurry the winter they "
-     "parted. {A} drew it on the table with a finger: five circles, one with a ring round it. \"Look at the buttons,\" "
-     "said {A}. For a month now, raiders passing a stranger's coat look at the buttons first, and the strangers, "
-     "noticing, button up. I find that funny."),
+     "{Q}'s coat had four black buttons and one brass one off a uniform, sewn on by {A} in a hurry the night they "
+     "were parted, and {A} has asked us all to look at the buttons on every stranger's coat. {A} drew it on the "
+     "table with a wet finger: five circles, one with a ring round it. Now the raiders look at buttons before they "
+     "look at faces, and the strangers notice and button up. I find that funny, and I'm looking at buttons too."),
     ("*", "", "FOLLOW THE WATER",
-     "{A} gave the squad one rule about {Q}: when lost, go downhill, go with the water, until you meet a river or a "
-     "sea. It has got the two of them lost as often as it has saved them. The raiders have started reading maps "
-     "differently, along culverts and creeks, checking where the drains come out. They've found a good many things "
-     "at the mouths of drains, none of them {Q}'s, and learned a bit about what a city sheds. Mostly I wish they "
-     "hadn't told us. The lead wants the mouth of every drain in the district marked by spring."),
+     "{A} told us tonight about the rule {Q} always followed when lost: go downhill, follow the water, and keep "
+     "going until you reach a river or the sea. So on the way home from raids we have started checking where the "
+     "drains and creeks come out, because if {Q} kept to that rule, that is where {Q} would have stopped. Today we "
+     "found an old camp at the mouth of a storm drain under the rail bridge: a burnt-out fire, a torn tarp and a "
+     "heap of fish bones. {A} went through the fish bones one by one, looking for anything that wasn't fish, and "
+     "found a child's shoe at the bottom of the heap, far too small to be {Q}'s. We left the shoe where it was. I "
+     "don't like how many people have been sleeping in drains while we eat three meals a day."),
     ("*", "", "EYES, NOT PROMISES",
-     "A raider shifted a pack and said, \"I can't promise anything.\" \"I didn't ask for a promise,\" said {A}. \"I asked "
-     "for your eyes. Promises are for people who can keep them.\" The raider chewed on that for the length of a road, "
-     "and at the next ford, unprompted, crouched and read every print in the mud before standing up. When the squad "
-     "got in, the raider's first words to {A} were a list of everything the eyes had seen, down to the heron."),
+     "{A} asked one of my raiders to watch the roads for the person {A_he} {A_is} looking for, and the raider "
+     "shifted a pack and said, \"I can't promise anything.\" \"I didn't ask for a promise,\" said {A}. \"I asked for your "
+     "eyes.\" At the next ford, without being told, the raider crouched and read every print in the mud before "
+     "standing up, and when the squad got in, the first thing the raider did was go to {A} with a list of everything "
+     "those eyes had seen, down to a heron. I've led that raider on a lot of raids and never seen that much care, "
+     "and I'll be asking for the same eyes tomorrow."),
     ("*", "", "TEN MORE MINUTES",
-     "{Q} said one thing, always, when it was time to go: \"Ten more minutes, then we run.\" {A} taught it to the "
-     "squad as a joke, and then, once the joke was over, as an instrument. In markets and at fords the raiders say "
-     "it aloud in passing, to nobody, and watch the crowd. Mostly it gets a laugh. Once it made a stranger go very "
-     "still, and by the time the raider turned, the stranger was gone. That one I'd like to follow up."),
+     "A stranger at the river crossing stopped dead today when one of our raiders said {Q}'s old line out loud. The "
+     "line is \"Ten more minutes, then we go,\" which {Q} said every time it was time to leave anywhere, and {A} "
+     "taught it to the crew so we could say it near strangers on the way home from raids and watch who reacts. "
+     "Usually people laugh or ignore it. This stranger turned round, stared at the raider, and then walked off fast "
+     "into the crowd before anyone could follow. {A} made the raider describe the stranger four times over supper "
+     "and wrote every word on the inside of a ration box. We are going back to that crossing after the next raid, "
+     "and I'm going with them."),
     ("*", "", "THE YARD PATROL",
-     "The camp's kids have formed a patrol and sworn, on a rope knotted between two posts, to report every new face "
-     "in the yard to {A}. They run the yard in twos with sticks, pointing at tinkers and cats. Not one new face has "
-     "been missed. Reports reach {A} from dawn to dark, and every child gets thanked with a straight face. I "
-     "couldn't keep mine straight."),
+     "{A} asked the camp kids to tell {A_him} whenever a new face comes into the yard, and they have formed a patrol "
+     "and sworn on a rope knotted between two posts to do it. They run the yard in twos with sticks, pointing at "
+     "traders and tinkers and once at a cat. Reports reach {A} from dawn to dark, and every child gets thanked with "
+     "a straight face. I couldn't keep mine straight."),
     ("*", "", "THE SKETCHBOOK OF STRANGERS",
-     "One raider draws, badly, for comfort, and keeps a sketchbook of the faces seen on raids, dead and living, in "
-     "soft pencil. {A} asked to look and was handed the book without a word. {A} turned every page, studying each "
-     "face the way you check a coin, and stopped at one a long time. \"No,\" said {A}. \"But the ear is right.\" The "
-     "raider drew the ear again, bigger, and gave {A} the page."),
-    ("*", "", "A KNOCK AT THE BUNK FRAME",
-     "{A} pays the night sentry in dried plums to knock twice on the bunk frame whenever a squad comes in with a "
-     "stranger in tow, at any hour. The sentry says that happens once a season. In the first month it never did. "
-     "Still {A} wakes a little before the hour the squads usually come in and lies there, eyes open, listening. I "
-     "told {A} the plums are wasted. {A} said the plums are cheap."),
-    ("*", "", "THE CIRCLE THAT WIDENS",
-     "{A} pinned a loop of string to the map where {Q} was last seen and swung the other end round in a circle, a "
-     "day's walk for someone tired and hungry. The raiders check everything inside it. Every week {A} lets the "
-     "string out a finger's width, and the circle is creeping across the map toward our own walls. \"One day,\" said "
-     "{A}, \"the circle will be big enough to include us.\" I measured it. Another month at this rate."),
+     "One of the raiders draws, badly, to calm down, and keeps a sketchbook of the faces seen on the road, the dead "
+     "and the living, in soft pencil. {A} asked to see it, because a drawing of a stranger is more than {A} gets "
+     "from most people's memories. {A} turned every page slowly and stopped at one for a long time. \"No,\" {A} said. "
+     "\"But the ear is right.\" The raider drew the ear again, bigger, tore out the page and gave it to {A}. I don't "
+     "understand what an ear is worth to {A}, but I'm not going to ask."),
+    ("*", "", "A KNOCK ON THE BUNK FRAME",
+     "{A} pays the night sentry in dried plums to knock twice on {A_his} bunk frame whenever a squad comes in with a "
+     "stranger, at any hour, because a stranger brought in at night could be gone again by morning. The sentry says "
+     "that happens about once a month. In the first month it didn't happen at all, and still {A} wakes a little "
+     "before the squads usually come in and lies there with {A_his} eyes open, listening. I told {A} the plums were "
+     "wasted. {A} said plums are cheap. They aren't, so tonight I gave the sentry two of mine."),
+    ("*", "", "THE CIRCLE OF STRING",
+     "{A} asked me today to send patrols inside a circle. {A} pinned one end of a string to the chart in the common "
+     "room, at the place where {Q} was last seen, and swung the other end round: a day's walk for someone tired and "
+     "hungry. Every week {A} lets the string out by a finger's width, and the circle is creeping across the chart "
+     "toward our own walls. \"One day it will reach us,\" {A} said. I measured it, and at this rate it reaches our "
+     "gate in about a month. I said yes to two patrols this week, and that is two people who won't be on the trucks "
+     "for the raids."),
     ("W", "", "THE FIREFLY ON THE WALL",
-     "The oldest of the old Fireflies here says that in the fight years people who wanted to be found painted a "
-     "small firefly on a wall at the edge of town: a blob with a wing. {A} drew it on a slate for the squads. \"Check "
-     "the corners of cleared towns,\" said {A}. \"Under the eaves.\" The squads found three, faded to ghosts, and one "
-     "that looks newer. {A} went to see them all and was careful not to hope. I'd have gone along, but I'm no good "
-     "at not hoping either."),
+     "{A} went out with the afternoon patrol today to look at a small firefly painted under the eaves of a house at "
+     "the edge of the cleared zone. An old Firefly who works in the motor pool told {A} that in the years when the "
+     "Fireflies were still fighting, people who wanted to be found painted that sign at the edge of a town: a round "
+     "body and one wing. The patrols have seen three of them and never knew what they meant. Two were faded almost "
+     "to nothing, but the one {A} went to see today was recent, and the paint still came off on {A}'s thumb. The "
+     "person {A} is looking for ran with the Fireflies for a year. I'm asking the sergeant tomorrow for a night "
+     "watch on that house, and I'll stand it myself if nobody else will."),
     ("W", "", "NOT AN ORDER",
-     "The lieutenant said it plainly: no, a squad can't be ordered on a detour for one person's search, not in the "
-     "middle of a war. {A} said that was fair. The lieutenant looked at the roster, and the map, and the clock, and "
-     "added that a squad is free to take its own road home within an hour of the plan. That evening the squad chose "
-     "the long road by the old ferry. The vote took four seconds. I counted."),
+     "The lieutenant refused {A}'s request for a search detour today and then told us how to do it anyway. Squads "
+     "cannot be ordered off a raid route to look for one person, and the lieutenant said so in front of the whole "
+     "yard. Then, looking at the roster and not at {A}, the lieutenant added that a squad may choose its own road "
+     "home as long as it is back within an hour of the plan. On the way back from the raid we voted on whether to "
+     "take the long road past the old ferry, where {A} thinks the person {A_he} came here to find might have "
+     "crossed. The vote took four seconds. We came in forty minutes late with nothing found, and {A} thanked each of "
+     "us by name at the gate. If anyone asks about the forty minutes, they were my decision."),
     ("W", "", "SIZE NINE AND A HALF",
-     "{A} asked the supply sergeant to check the boot book, where every pair issued to a recruit goes down by size, "
-     "for anyone with {Q}'s size, nine and a half. The sergeant had a good many names. Then the sergeant asked how "
-     "{Q} walks, wrote the answer down, and put it to the whole issue queue next morning. First time anyone here has "
-     "treated a boot size as a lead. It's thin, but it is a lead."),
-    ("W", "", "A VERSE IN THE MARCHING SONG",
-     "The squads sing a long cadence on the drill field, a verse for every person who joined or fell, and {A} asked "
-     "leave to add a line. The sergeant made {A} sing it twice, flat and loud, then put it in at the end of the "
-     "third verse. A month later the whole field sings {Q}'s name at dawn drill without knowing whose it is. Not "
-     "allowed on a raid, for the noise, so on the road the squad hums it."),
+     "{A} asked the supply sergeant to check the boot book, where every pair issued at the FOB goes down by size and "
+     "name, for anyone who wears {Q}'s size, nine and a half. There were a lot of names, and none of them was {Q}'s. "
+     "Then the sergeant asked how {Q} walks, wrote down what {A} said about the left foot turning in, and the next "
+     "morning stood at the issue counter asking it of everyone in the queue. Nobody here has ever treated a boot "
+     "size as a lead. It's thin, but it is a lead, so tomorrow I'm taking the same question to the depot sergeant "
+     "myself."),
+    ("W", "", "A NAME IN THE CADENCE",
+     "{A} asked the drill sergeant to add {Q}'s name to the long cadence the squads sing on the field at dawn, where "
+     "every person who joined or fell gets a line. The sergeant made {A} sing the line twice, flat and loud, in "
+     "front of the whole squad, and then put it in at the end of the third verse, after the names of two of our own "
+     "who died at the gate. A week later half the field sings {Q}'s name every morning without knowing whose it is, "
+     "and {A} sings it loudest, with {A_his} jaw set. If {Q} is still alive out there, {Q_he} could be anywhere, "
+     "even among the Scars, and they hear our drill from the woods. I don't think {A} has thought about that, and "
+     "I'm not going to be the one who says it."),
     ("W", "", "THE SMUGGLER AT THE LOW DOCK",
-     "The smuggler at the low dock knows every boat and every name that moves on the water, and for a tin of tobacco "
-     "will say what's in it. {A} went along on a supply run and waited at the end of the pier with the tin in both "
-     "hands. The smuggler listened, took the tin, and said slowly that there are places the Front never goes, and "
-     "that someone answering to {Q}'s description might have passed through one. First time anyone has said might. I "
-     "don't trust the smuggler, but I'll take might."),
+     "{A} asked to come along on today's supply run to the low dock, because the smuggler there knows every boat and "
+     "every name that moves on the water, and will say what is known for a tin of tobacco. {A} waited at the end of "
+     "the pier with the tin for an hour before the smuggler came out. The smuggler listened, took the tin, turned it "
+     "over twice, and said slowly that there are places the WLF never goes, and that someone answering to {Q}'s "
+     "description might have passed through one of them. It is the first time anybody has said might. I don't trust "
+     "that smuggler, but I'll take might."),
     ("W", "", "THE COURIER'S SATCHEL",
-     "The couriers run notes between the stadium and the outposts on the south road, legs like wire, and {A} presses "
-     "a page into every satchel: a few lines, a name, a description, and \"please read at supper\". The outposts do "
-     "read it at supper. Answers come back, none useful, written on ration stubs, all starting the same way: \"Sorry. "
-     "Not here.\" {A} keeps every one in a biscuit tin. I have counted thirty-one."),
+     "The thirty-second answer from the outposts came back today, and like all the others it says no. For weeks {A} "
+     "has been giving the couriers on the south road a page for every satchel, with a description of the person {A} "
+     "is looking for and a request to read it out at supper. The outposts do read it, and they write back on "
+     "whatever they have, mostly the backs of ration stubs. Every answer starts with \"Sorry\". {A} keeps them in a "
+     "biscuit tin under the bunk, tied in bundles of ten with string. Tonight {A} untied the bundles and read all "
+     "thirty-two again at the mess table until {cook} took the tin away so the rest of us could eat. I don't know "
+     "how many more pages {A} can write, and I don't know what I'll say when the couriers stop taking them."),
     ("W", "", "THE LATRINE QUEUE",
-     "Longest wait in the whole FOB is the line for the east latrines at dawn, a hundred people with nowhere else to "
-     "be, and {A} has stood in it every morning for a week with a mug and a question. It's the one place in the "
-     "stadium where everyone is equal and almost everyone talks. {A} has collected a recipe, a love story and a "
-     "rumour about a priest. On the sixth day somebody said, \"Did you say a limp?\" Best news yet. I'm going to find "
-     "out who said it. Tomorrow I'm standing in that queue myself, with a mug."),
+     "Somebody in the latrine queue asked {A} this morning, \"Did you say a limp?\", and it is the first real answer "
+     "in a week. {A} has stood in the line for the east latrines every dawn for six days with a mug of coffee and "
+     "one question, because it is the longest wait in the FOB and the one place where everybody talks. So far {A} "
+     "has collected a stew recipe, a love story and a rumour about a priest in the south hills. The one who asked "
+     "about the limp was gone before {A} could turn round, and nobody else in the line would admit to knowing who it "
+     "was. Tomorrow I'm standing in that queue with {A}, mug and all, and I'll be watching for whoever leaves early."),
     ("W", "", "A PUP WITH A NAME",
-     "The kennel master let {A} name the runt of the litter, and {A} gave it {Q}'s name. A joke the first week. By "
-     "the third it was the name shouted a hundred times a day across the yard, over the wire, down the tunnel, with "
-     "a whistle after it, and the handlers who yell it have gone gentler without noticing. {A} stopped flinching at "
-     "it around week four. Sometimes {A} says it back to the pup. Ask me, that is the best-loved animal on the FOB."),
-    ("W", "", "A POSTSCRIPT ON EVERY LETTER",
-     "Half the squad can't write, so {A} writes their letters home, to Tacoma, to Bremerton, to farms up the Skagit, "
-     "at a crate in the mess tunnel with a stub of pencil. On every letter {A} adds a last line in the margin: a "
-     "name and a question. They went out on the next convoy. Replies are coming back, thick with news of the "
-     "writers' families, and in the margin of one a single line: \"Ask at the ferry.\" That's the first real lead this "
-     "season, so I've told the lieutenant."),
+     "The kennel master let {A} name the runt of the new litter today, and {A} gave it {Q}'s name. The handlers "
+     "laughed at first, but they have to call that pup a hundred times a day across the yard, and by supper they "
+     "were saying it gently. {A} flinched the first few times the name was shouted, and after lights out {A} went "
+     "down to the kennels with half of {A_his} supper and sat with the pup until the guard changed. It's the first "
+     "time I've heard {A} say {Q}'s name without it sounding like a question."),
+    ("W", "", "A LINE IN EVERY MARGIN",
+     "{A} has been writing the squad's letters home for them, since half the squad can't write, and on every letter "
+     "{A} asked if {A_he} could add one line in the margin: a name and a question. The letters go to Tacoma, to "
+     "Bremerton, to farms up the Skagit, and {A} writes them at a crate in the mess tunnel with a stub of pencil. "
+     "Some of the squad complained that it made their letters look strange, and {A} offered to write those again "
+     "without the line, and nobody took the offer. They went out on the last convoy. Replies are coming back now, "
+     "thick with news of the writers' families, and in the margin of one there is a single line in a stranger's "
+     "hand: \"Ask at the ferry.\" That's the first real lead {A} has had. I've told the lieutenant, and I've asked to "
+     "take my crew past the ferry landing next week."),
     ("W", "", "NIGHT WATCHES FOR QUESTIONS",
-     "{A} offered to take the night watch off any raider who'd ask {Q}'s name at every post on the next patrol. They "
-     "agreed, one after another, and by the end of the first week {A} was standing four watches in a row on the wall "
-     "in a blanket, red-eyed and half-frozen. The raiders asked. They came back and said so, and {A} said thank you "
-     "and took the next watch. Some of them lied, I'd bet. I'm not going to say who."),
+     "{A} offered to take the night watch off any raider who would ask {Q}'s name at every post on the next patrol. "
+     "They agreed one after another, and by the end of the first week {A} was standing four watches in a row on the "
+     "wall in a blanket, red-eyed and swaying. The raiders came back and told {A} they had asked, and {A} thanked "
+     "each of them and took the next watch. Some of them lied, I'd bet. I'm not going to say who, and I'm taking {A} "
+     "off the wall tomorrow whether {A} likes it or not."),
     ("S", "", "THE FIRST BOWL FOR THE RETURNING",
-     "{A} was given the ladle at the shore, where the broth pot hangs for patrols coming off the water. The rule is "
-     "that the returning eat first and speak after, and {A} keeps it: the question waits behind each bowl. When the "
-     "spoons are down, {A} asks it gently of every tired face and is answered gently. \"No,\" they say, one after "
-     "another. \"Not yet.\" The word is new, and {A} filled the next bowl a little fuller for it."),
-    ("S", "", "THE ROLL OF THE LEFT",
-     "We keep a spoken roll of those who have gone from the faithful, the apostates, name and year, held in the "
-     "oldest memory on the island. {A} asked the roll-keeper to say it through, all of it, and sat on the stones "
-     "from dusk until the stars. The roll-keeper said it once without a break, and once again slower. {Q}'s name was "
-     "not in it. {A} told me later it had been worse to hope than to hear it. I had not thought of that."),
+     "{A} was given the ladle at the shore today, where the broth pot hangs for the patrols coming off the water. "
+     "The rule there is that the returning eat first and are asked questions after, and {A} keeps to it, even though "
+     "every boat that lands might bring news. When the bowls were empty, {A} went from face to face and asked about "
+     "the one {A} came here to find. Every answer was no, and two of the fishermen added \"not yet\" without being "
+     "asked. After that {A} served the next boat's bowls fuller than the rule allows, and the Elder at the pot let "
+     "it pass. The pot was empty an hour early because of it, and I will answer to the Elders for that tomorrow."),
+    ("S", "", "THE ROLL OF THOSE WHO LEFT",
+     "{A} sat with the roll-keeper from evening prayer until past midnight, listening for {Q}'s name among those who "
+     "have left the faith. We do not write names down, so the roll-keeper carries them aloud, one name and one year "
+     "for every apostate since the Prophet's time, and {A} asked to hear all of them because {Q} was last seen "
+     "walking toward the mainland. The keeper said the roll through once without stopping, then a second time "
+     "slowly, while {A} sat on the stones with both hands pressed flat against them. {Q}'s name was not in it. On "
+     "the walk back {A} told me that hearing the name would have been easier than hoping, because now {Q} could be "
+     "anywhere at all. I had taken {A} there thinking it would be a comfort, and I was wrong."),
     ("S", "", "THE FLETCHER'S EYE",
-     "{A} laid a single arrow found on the shore on the fletcher's bench and asked which camp made it. The fletcher "
-     "turned it under the lamp and said the feathers were grey goose, bound with gut, notched the mainland way. "
-     "Then, to {A}'s surprise, the fletcher said goose fletching is traded at only three camps, and scratched their "
-     "names into the bench with the point of an awl. Three camps. It's a shorter list than we had."),
+     "The fletcher told {A} today that the arrow {A} found on the shore was made at one of only three camps. {A} has "
+     "carried that arrow since the day it washed up, because the shaft has the same burn mark that the person {A} is "
+     "looking for always put on arrows. The fletcher turned it under the lamp for a long time: grey goose feathers, "
+     "bound with gut, notched the mainland way, and goose feathers are only traded at three camps on that coast. The "
+     "fletcher scratched the three names into the bench with an awl so {A} could learn them, and {A} sat at that "
+     "bench until dark saying them under {A_his} breath. Three camps is the shortest list we have had, and the "
+     "nearest one is two days away by boat."),
     ("S", "", "THE WAY-HOUSE FIRES",
-     "We keep way-houses along the mainland shore, low sheds where a traveller can lie by a fire, and every patrol "
-     "knows them by heart. {A} asked which of them keep a fire burning all night and which have a cold hearth, and "
-     "the patrol captain, surprised, told {A}. Then {A} asked that every patrol carry a word to the keepers: {Q}'s "
-     "name, a description, and an invitation to a bowl on the island. The captain agreed. It costs us a sentence."),
-    ("S", "", "A MAP CUT IN BIRCH BARK",
-     "The patrol's tracker cut a map of the coast in birch bark with a bone awl, every inlet and spit, to show where "
-     "a person could walk dry-foot. {A} knelt over it by the fire and marked the places {Q} might have gone with a "
-     "sooty finger. The tracker said nothing and burned a small notch beside each one so the marks would not rub "
-     "out. By morning the bark was full of notches and the tracker had a plan. I'd back that tracker over anyone's "
-     "guess. Notch for notch, the most careful plan we've had all year."),
+     "{A} asked the patrol captain which of our way-houses on the mainland shore keep a fire burning all night, the "
+     "low sheds where a traveller can sleep, because a person walking alone goes toward a fire. The captain was "
+     "surprised but told {A}, and {A} wrote them down: three with a fire, two with a cold hearth. Then {A} asked "
+     "that every patrol carry a message to the keepers of the three: {Q}'s name, what {Q} looks like, and an "
+     "invitation to a bowl and a bed on the island. The captain agreed. It costs us a sentence at each fire and a "
+     "bowl if anyone comes, and I'd pay more than that."),
+    ("S", "", "THE BIRCH BARK CHART",
+     "{A} asked the patrol's tracker where a person on foot could have gone from the mainland camp where {Q} was "
+     "last seen, and the tracker answered by cutting the whole coast into a sheet of birch bark with a bone awl, "
+     "every inlet and spit, and every place a person could walk with dry feet. {A} knelt over it by the fire and "
+     "marked the places {Q} might have gone with a sooty finger, and the tracker burned a small notch beside each "
+     "one so the marks would not rub off. By morning the bark was full of notches and the tracker had worked out a "
+     "route that passes every one. I'd trust that tracker over anyone's guess, so the route goes out with the next "
+     "patrol."),
     ("S", "", "THE SCOUT WHO WATCHES THE STADIUM",
-     "A scout who had been lying in the reeds across from the Wolves' stadium, watching the lines of the dog yard, "
-     "came back half-frozen, and {A} fed the scout in the longhouse. {A} asked whether anyone in the Wolves' lines "
-     "walks like {Q}: a slight drag, a hand to the hip. The scout, who had looked at nothing else for a month, said "
-     "yes. Then, seeing {A}'s face: \"A hundred of them do. It's a stadium.\" {A} laughed and covered {A_his} mouth. "
-     "First time I've heard {A} laugh."),
-    ("S", "", "WHAT DID THE ROAD SHOW YOU",
-     "The Elders put the same question to every patrol that comes home: \"What did the road show you?\" The answers "
-     "are all weather, tracks, sick trees. {A} asked, in the quiet after, whether they might add two words. The "
-     "oldest Elder thought about it, and the next patrol was asked: \"What did the road show you, and whom?\" For a "
-     "long time the answers were still about the weather. But the patrols have begun to look."),
-    ("S", "", "MUSHROOMS FOR A QUESTION",
-     "The foragers' baskets came back from the forest full of mushrooms, and {A} swapped a question for every basket "
-     "at the gate, before any reached the cook. The foragers had been so far in that the road was only a rumour. "
-     "They said people go to the forest to be alone. \"If {Q} had come, we'd have seen smoke,\" one said. \"We saw "
-     "none.\" {A} took the basket in both hands and carried it to the cook as carefully as an egg."),
+     "{A} laughed tonight for the first time since coming to the village, and it was at a scout's answer about {Q}. "
+     "The scout had just come back from a month lying in the reeds across from the Wolves' stadium, watching their "
+     "lines. {A} sat beside the scout at the fire and asked whether anyone over there walks like {Q}, with a slight "
+     "drag on one foot and a hand pressed to the hip. The scout said yes, a hundred of them, because half the Wolves "
+     "are wounded and limping. {A} laughed and then covered {A_his} mouth as if it had been wrong to do it. The "
+     "scout was half starved from the watch, so {A} handed over {A_his} own bowl. I had never heard {A}'s laugh "
+     "until tonight."),
+    ("S", "", "AND WHOM",
+     "{A} asked the Elders if they would add two words to the question they put to every patrol that comes home. The "
+     "Elders ask, \"What did the road show you?\", and the answers are tracks, sick trees, broken boats. The oldest "
+     "Elder thought about it through a whole prayer, and when the next patrol came in, the question was, \"What did "
+     "the road show you, and whom?\" {A} was standing at the back of the hall when the Elder said it, and pressed "
+     "both fists against {A_his} mouth. For the first few days the answers were still about tracks and trees. But "
+     "the patrols have started to look at people, and yesterday one of them came back with a description of a "
+     "stranger at the old ferry slip. I've asked the Elders to let me take a boat there tomorrow."),
+    ("S", "", "A QUESTION FOR EVERY BASKET",
+     "{A} met the foragers at the gate today and asked a question for every basket before any of them reached "
+     "{cook}, because the foragers go deeper into the forest than anyone and people who want to be alone go there. "
+     "The foragers had been so far in that they hadn't seen a road for three days. \"If {Q} had been there, we'd have "
+     "seen smoke,\" one of them said. \"We saw none.\" {A} took the last basket and carried it to {cook} as carefully "
+     "as if it were full of eggs. I asked the foragers to look for smoke again next time, and they said they would."),
     ("S", "", "A STONE IN THE SHOE",
-     "The oldest Elder told {A} that hope is a stone in the shoe: every step teaches it again. {A} thought about "
-     "that, standing very straight, and said then {A_he} would walk lame. The Elder smiled, which is rare, and laid "
-     "a hand on {A}'s shoulder. \"The faithful have always done so,\" the Elder said. \"Nobody walks to the sea without "
-     "a pebble.\" Then {A} went down to the shore, where the patrol was beaching, and asked."),
+     "{A} asked the oldest Elder today whether it is wrong to keep hoping after so long, because {A} has been "
+     "looking for the same person for two years and is ashamed of how tired {A_he} {A_is}. The Elder said that hope "
+     "is like a stone in the shoe: it hurts with every step, and the faithful walk on it anyway. {A} stood very "
+     "straight and said then {A_he} would walk lame. The Elder smiled, which the Elder rarely does, and put a hand "
+     "on {A}'s shoulder, and {A} had to look at the floor for a while before {A_he} could speak. Then {A} went "
+     "straight down to the shore, where the patrol was pulling the boats up, and asked them. I have never heard an "
+     "Elder say that hope hurts, and I've been thinking about it all evening."),
     ("S", "", "WHICH PRAYER",
-     "At evening prayer an Elder asked whether we should pray for the living or the dead. {A} said neither. \"Pray "
-     "for the road, and whoever is on it.\" The longhouse murmured it back, and the patrols took it out with them in "
-     "the morning as a charge."),
+     "{A} answered an Elder's question at evening prayer tonight, and the whole hall repeated the answer. The Elder "
+     "had asked whether we should pray for our missing as the living or as the dead. {A} said to pray for the road "
+     "and for whoever is walking on it, because {A} still does not know which one is true. I said those words with "
+     "everyone else, and I meant them more than I usually mean my prayers."),
 ]
 
 POOLS["week.2"] = [
-    ("W", "", "GEESE OVER THE FIELD",
-     "A wedge of geese came over the stadium so low that drill stopped mid-step and sixty heads tipped back "
-     "together. The sergeant let it run to the end of the line before barking, and the bark had no heart in it. By "
-     "evening the recruits were arguing over which way was south. I told them it doesn't matter, the geese know. "
-     "They did not accept this."),
+    ("W", "", "THE KIDS WANT TO COME",
+     "Two of the kids asked me this morning to take them on the next raid, because they've seen how little we bring "
+     "home and they think more hands would help. The older one is twelve and runs faster than most of us. I said no, "
+     "and when they asked why, I told them the truth: I won't put a child anywhere a Scar can reach. They went off "
+     "angry and spent the afternoon carrying water for {cook}, so that the grown-ups would have more time to rest. "
+     "Next time they ask, I want to be able to point at a full truck."),
     ("W", "", "GREEN TOMATOES UNDER THE STANDS",
-     "We picked the last tomatoes green, ahead of the first frost, and laid them out on newspaper in the dark under "
-     "the south stands. The cooks check them every morning like patients. Not one is red yet. Everything the {n} of "
-     "us are hoping for this month rides on a tomato, which says a lot about October."),
-    ("W", "", "WASPS ON THE BREAD",
-     "Drunk wasps on the bread again. They're slow with the cold nights and furious about it, and one stung a "
-     "recruit on the lip at breakfast. We all eat with a hand over the plate now. The cook says the first hard night "
-     "will finish them off. I hope so, I'm tired of picking them out of my cup. It's the worst of the wasps' season, "
-     "so eat early, cover your cup, and don't swat one when your hand's full of bread. The cook has already put in a "
-     "request for a net over the serving table, and the quartermaster has written it down, which means the answer is "
-     "no."),
-    ("W", "", "THE SCOREBOARD SHADOW",
-     "By noon the shadow of the dead scoreboard reaches the fifty-yard line, and it's longer every day. The drill "
-     "sergeants have moved morning exercises an hour into the sun to keep the recruits warm. Nobody has said it's "
-     "autumn. The shadow said it, and that's good enough for me. Warm clothes next. I'll put in the request."),
-    ("S", "", "THE SWALLOWS HAVE GONE",
-     "The swallows left the eaves this morning, all at once. Just a row of empty mud cups under the roof. The "
-     "children counted them, got it wrong, counted again. Fourteen. I counted too."),
+     "{Cook} has laid out every tomato from the rooftop beds on newspaper under the south stands, all of them picked "
+     "green, because the birds had started taking them off the vines. They get checked every morning like patients "
+     "in the infirmary, and not one has turned red yet. These tomatoes are the first food our crew of {n} has grown "
+     "itself, and they will make one meal at most. The raids still have to feed us for the other twenty, and "
+     "tomorrow's has to do better than today's."),
+    ("W", "", "FIVE SHOTS EACH",
+     "The sergeant tested every one of us on the range today, because a new crew's raid order depends on who can hit "
+     "what. We had five shots each at a tin on a post from thirty paces. The best of us hit four, two of us hit "
+     "nothing, and one of those two sat behind the sandbags afterwards crying quietly, after telling everyone for a "
+     "week about hunting deer before the outbreak. Bullets are counted out on the range like food, so the test cost "
+     "us more than a day of ammunition, and the quartermaster wrote the number down in front of me. The two who "
+     "missed will wait at the trucks and run in last. Once our raids bring home enough bullets to spare, I'll take "
+     "them back to the range myself."),
+    ("W", "", "THREE-QUARTER CARDS",
+     "We start our second week at the stadium with {n} of us, and the quartermaster has already moved our crew from "
+     "full ration cards to three-quarter cards, because our first week of raids brought home less than we ate. The "
+     "quartermaster showed me the numbers on a clipboard so that I couldn't argue: we ate thirty-one crates and "
+     "carried in twenty-two. The other crews watched us take the new cards at the hatch. One of ours, who was still "
+     "learning everybody's names on Monday, asked me how long it takes a new crew to catch up. I said two weeks, "
+     "which was a guess. We'll be back on full cards by the end of this week, and I'm writing that down so I can be "
+     "held to it."),
+    ("S", "", "THE CHILDREN LEARN THE NETS",
+     "The net-menders started teaching the children of our households this week, because two weeks of raids have "
+     "taken so many grown hands away from the nets that the mending has fallen behind. The children sit in a row on "
+     "the landing with a net across their knees, and the oldest mender walks behind them and pulls out every bad "
+     "knot. The smallest one had more knots pulled out than all the others and never cried once, only started again "
+     "each time with the tongue pushed out in concentration. The raids will keep taking the grown hands until the "
+     "twelve weeks are over. Tomorrow I'll sit with the children for an hour before the raid and learn too, because "
+     "I still can't tie one properly."),
     ("S", "", "SPIDER CRABS",
-     "The crab pots came up heavy with spider crabs, clacking and furious, and the children carried them up the "
-     "shingle in pails with their fingers well back. First catch in weeks that wasn't thin. A boiling pot stood on "
-     "the landing until dusk and the whole island ate with its hands. I had four legs and the claw. Her Light is "
-     "generous when it wants to be."),
+     "The crab pots came up heavy with spider crabs this morning, so many that the children had to carry them up the "
+     "shingle in pails with their fingers held well back. It was the first catch in two weeks that wasn't thin. A "
+     "boiling pot stood on the landing until dusk, and the whole village ate with its hands, shells and all. I had "
+     "four legs and a claw. Her Light was generous today, but the crabs come when they come, and the raids have to "
+     "feed us on the days they don't. So far the pots have fed us better than my raids have, and that has to change "
+     "this week."),
     ("S", "", "THE COVE IS CLOSED",
-     "The Elders closed the bathing cove at the south end today, with a rope across the path and a small bare stone "
-     "hung on it. The water has stopped being kind. Nobody grumbled. I'll miss that cove until spring."),
+     "The Elders closed the bathing cove at the south end today, with a rope across the path and a bare stone hung "
+     "on it, because the watch saw a Wolf boat drifting past the point two evenings in a row. The cove was the one "
+     "place where the raiders could wash off the blood before supper. Now we wash in buckets behind the drying "
+     "sheds, and the water goes pink and has to be thrown out where the children can't see it. Tomorrow I'll ask the "
+     "Elders to let me take two raiders around the point to see whether that boat is still there."),
     ("S", "", "SEEDS ON THE BEAMS",
-     "Seeds are drying on the longhouse beams in paper twists: beans, squash, the small red kale, each twist notched "
-     "with its keeper's mark. An Elder said a seed hung in autumn is a prayer with a date on it. {n} of us walk "
-     "under them every morning. I have started touching the beam as I pass. It's a silly habit. I'm keeping it."),
+     "The seeds from the island gardens are drying on the hall beams in paper twists now: beans, squash and the "
+     "small red kale, each twist marked with its keeper's sign. An Elder said a seed hung up to dry is a prayer with "
+     "a date on it. All of us walk under those beams on the way to the raids, and I have started touching the wood "
+     "as I pass. The twists are for planting, not eating, and the only way to keep it like that is to bring home "
+     "enough food that nobody is ever tempted. Touching the beam is a silly habit, but I'm keeping it."),
 ]
 
 POOLS["week.3"] = [
     ("W", "", "BUCKETS HAVE NAMES",
-     "Every leak in the east tunnel has a bucket under it now, and every bucket has a name: the Drummer, the "
-     "Preacher, Old Faithful. There's a rota chalked on the wall for emptying them. At night the drips keep three "
-     "different times and nobody sleeps through all of them. I got the Preacher at 0300 and nearly tripped over it, "
-     "which I think was deserved."),
+     "Every leaking pipe in the east tunnel has a bucket under it now, and every bucket has a name: the Drummer, the "
+     "Preacher, Old Faithful. Last night I had the Preacher at three in the morning and walked straight into it in "
+     "the dark. The quartermaster won't give a new crew pipe tape, so the leaks stay until our raids bring some "
+     "home. Tomorrow I'd trade a tin of beans for a roll of pipe tape, and I'm not joking."),
     ("W", "", "BLUE BREAD",
-     "Bread went blue in two days in this wet. The bakers scrape every loaf and nobody asks what they're scraping. "
-     "Mine had a green edge today. I ate it."),
-    ("W", "", "THE SCRAPER BAR",
-     "Iron bar bolted across the gate arch floor. Every boot gets dragged over it. The rasp is awful, but mud is a "
-     "way into the tunnels for everything. By day three I'd started to like it."),
-    ("W", "", "MOTHS IN THE FLOODLIGHT",
-     "The floodlights pulled a blizzard of moths out of the wet dark tonight. Pale wings in the beams, drifting like "
-     "snow that has somewhere to be. I stood my post under the white cones with my collar up and let them land on "
-     "me. I'd say it's the last soft thing of the year, and I'd rather it didn't end."),
+     "The bread in the stores went blue in two days, because the flour our crew carried home last week was damp at "
+     "the bottom of the sack. The bakers scrape every loaf now, and nobody asks what they scraped off. Mine had a "
+     "green edge today and I ate it anyway. Tomorrow I'm opening every sack of flour before it goes on the truck."),
+    ("W", "", "MOVED TO THE MIDDLE",
+     "I wrote out our crew's raid order this morning, who runs in first and who waits at the trucks longest, and "
+     "pinned it to the door of the bunk room. Within the hour one of ours came and asked me to be moved from first "
+     "to last. The reason was plain and I believed it: two weeks ago that person went down in the first minutes and "
+     "spent three days with a split scalp, and hasn't slept properly since. I moved them to the middle instead of "
+     "the end, because I can't fill the front of the line with only the ones who aren't afraid. They thanked me for "
+     "it, and I felt worse."),
+    ("W", "", "TWO SACKS FOR ONE",
+     "The crew from the west stand lent us a sack of rice this morning, because our stores ran out a day before the "
+     "quartermaster's next issue, and they want two sacks back by the end of next week. Their crew leader shook my "
+     "hand on it at the hatch, so the whole yard knows about it. {Cook} made the sack stretch to three days for {n} "
+     "people by cooking it thin. Two sacks of rice is more than our crew brought home in all of last week. I have "
+     "nine days to find them, and I'm not going to be the crew leader who doesn't pay."),
     ("S", "", "THE TIDE ON THE STEPS",
-     "The tide came up over the lowest landing step and stayed there. We hauled the boats higher on their rollers "
-     "and doubled the ropes. All night the water sucked and slapped at the stones, and {n} of us slept lightly, each "
-     "of us knowing where the nearest dry plank was. The Elders say it will drop back. I'd like to see that."),
+     "The tide came up over the lowest landing step this week and stayed there for two days, so everyone who wasn't "
+     "on the raid hauled the boats higher on their rollers and doubled the ropes. One roller slipped and ran over an "
+     "old fisher's foot, and {medic} had to set three broken toes on the hall table while four of us held the fisher "
+     "down. That foot means one less pair of hands on the boats for a month. Whatever the boats can't bring in now, "
+     "the raids have to, and we were already short of hands before this. I was the one who told everyone to hurry so "
+     "that we could leave for the raid on time."),
     ("S", "", "BRACKEN FOR THE BEDS",
-     "We carried bracken down from the headland for the hut floors. The old women say it sleeps longer than "
-     "feathers. I tried it. I slept to the second bell and the children had to wake me."),
+     "We carried bracken down from the headland this week for the hut floors, because the raiders were coming home "
+     "too stiff to stand after nights on the bare boards. The old fishers say it sleeps better than feathers. I "
+     "tried it last night, slept until the second bell, and the children had to wake me for the raid."),
     ("S", "", "ACORN FLOUR",
-     "Acorns soak three days in a net sack in the stream to lose the bitterness. The flour is grey and sour but it "
-     "fills a stomach. The Elders call it the gift of the oak. We say thanks."),
-    ("S", "", "DYE VATS AT THE WEAVERS' SHED",
-     "The dye vats at the weavers' shed are boiling again: onion skin, oak gall and ash. The cloth comes out the "
-     "colour of wet earth and that's what we'll all be wearing. No other dye lasts a winter, and no other colour "
-     "hides so much. The weavers say nobody has complained, which is a lie, but a polite one."),
+     "We started eating acorn flour this week, because the raids have not brought home enough grain to bake with. "
+     "The acorns soak for three days in a net sack in the stream to lose their bitterness, and the flour comes out "
+     "grey and sour. The Elders call it the gift of the oak, and we give thanks for it. I would rather bring home "
+     "real flour than watch the children chew acorn bread for another week."),
+    ("S", "", "THE COLOUR OF WET EARTH",
+     "The weavers have the dye vats boiling again this week, onion skin, oak gall and ash, and they are dyeing the "
+     "raiders' cloaks the colour of wet earth. They say that colour is harder to see among the old houses, and our "
+     "raiders came home with more wounds last week than any other household. The cloth came from our last good raid, "
+     "three bolts of it, and it isn't enough for everyone. The weavers asked me who should get the cloaks, because I "
+     "lead the raids. I gave them to the ones who run in first. Tonight I have to sit at supper with the ones who "
+     "didn't get one."),
 ]
 
 POOLS["week.4"] = [
-    ("W", "", "BREATH ON THE LENS",
-     "Sentries keep their scopes inside their coats now. One breath clouds a lens, one minute out and it ices. The "
-     "clink of eyepieces on buttons is the sound of the night watch this month."),
+    ("W", "", "FOUR BULLETS EACH",
+     "The quartermaster counted our crew's ammunition this morning, and it came to four bullets for each of us, "
+     "because the last raids brought home food and no ammunition at all. Our sentries keep their rifles empty on the "
+     "wall until something moves, so that nobody wastes a shot by accident. Four bullets won't get anybody through a "
+     "raid, so tomorrow everyone fills a pocket with ammunition before they touch a single tin."),
     ("W", "", "CARROTS IN SAND",
-     "The cooks packed carrots in damp sand in barrels along the old equipment tunnel. A sergeant is posted to see "
-     "nobody pulls one early. It's the only thing in the stadium anyone guards with a straight face, and I've seen "
-     "them guard a tin of beans with a grin. Orange crowns in the gloom. I walked past twice today just to look. I "
-     "do get the joke of guarding vegetables while the east wall has a gap. Isaac stopped at the barrels twice this "
-     "week and said nothing. If he says nothing a third time, I think the sergeant should be worried."),
-    ("W", "", "SALT ON THE RAMP",
-     "Black ice formed on the stadium ramp overnight and the stretcher teams went down it like a sledge. Then a "
-     "pallet of road salt turned up in the vehicle bay, God knows from where, and it went over the slope by the "
-     "shovelful. The salt hissed. By evening the ramp ran with brown water and nobody had fallen. Good enough for a "
-     "Tuesday."),
-    ("W", "", "THE FLAG COMES DOWN",
-     "The halyard of the stadium flag snapped in the cold and the cloth came down in a stiff heap on the roof. "
-     "Nobody went up to put it back. For two days we had a bare pole against the sky, and everyone walked under it "
-     "like they hadn't noticed. Then somebody climbed up with a rope and pliers and fixed it and wouldn't say a word "
-     "about it. Fine by me."),
-    ("S", "", "THE BOATS ARE PUT TO BED",
-     "We turned the boats keel-up on trestles today. The shore looks bare, a row of black bellies. The fishers "
-     "touched each one as they passed. End of fishing till spring. I don't like how quiet it is."),
-    ("S", "", "HENS IN THE LONGHOUSE",
-     "The hens were brought into the longhouse to roost in the rafters, away from the foxes on the headland, and now "
-     "they drop their opinions onto the Elders' bench. {n} of us have learned to shake the straw before we sit. The "
-     "Elders are being very patient about it. I think they like the company."),
+     "{Cook} packed the carrots from the rooftop beds in damp sand in barrels along the old equipment tunnel this "
+     "week, and the sergeant has posted a guard on them. It's the only thing in the stadium anyone guards with a "
+     "straight face. I walked past twice today just to look at the orange tops in the dark. Those carrots are four "
+     "meals at most for {n} people. Isaac has stopped at the barrels twice this week, and before he stops a third "
+     "time, the shelves beside them should be full of what our raids brought home."),
+    ("W", "", "THE STRETCHER LESSON",
+     "{Medic} spent the morning teaching our crew how to carry a stretcher properly, because last week two of ours "
+     "were carried home from a raid with their wounds opening wider at every step. It takes four people, one at each "
+     "handle, and the front two call out the steps for the back two. We practised up and down the ramp with the "
+     "heaviest recruit lying on the stretcher, laughing at first and then not, until everyone's arms were shaking. I "
+     "don't want to carry anybody this week, but if we have to, we'll do it the way we were taught."),
+    ("W", "", "A CAKE THE SIZE OF A HAND",
+     "One of the kids in our crew turned ten today, and {cook} made a cake out of hardtack, crushed and soaked and "
+     "sweetened with the last spoon of jam. It was the size of a hand. The kid cut it into {n} pieces so that "
+     "everybody could have one, and the pieces were so small that people ate them in one bite and pretended to chew "
+     "for a long time. I was proud of that kid, and ashamed, because a ten-year-old shouldn't have to split a cake "
+     "that small. At the next birthday the cake has to be big enough to cut into slices."),
+    ("S", "", "TWO FISHERS ASK TO FIGHT",
+     "Two of the fishers asked the Elders this week to let them come on the raids, because the Wolf patrol boats "
+     "have kept our boats on the shingle for six days and they would rather do something than nothing. The Elders "
+     "agreed and asked me to teach them. Neither of them has ever drawn a bow at a person. They practised on the "
+     "straw targets behind the hall until their fingers bled, and at supper they ate with their left hands. One of "
+     "them asked me quietly afterwards what it feels like the first time, and I told the truth, which is that I "
+     "still don't know how to answer that. Two more people on the raids are welcome. I'm afraid of what I'll have to "
+     "tell their families if they come home cut open."),
+    ("S", "", "HENS IN THE HALL",
+     "The hens were brought into the hall this week to roost in the rafters, away from the foxes on the headland, "
+     "and now the Elders' bench has to be wiped down every morning. The hens lay four eggs a day between them, and "
+     "the eggs go to the raiders who came home hurt. Four eggs is not much, but it is the first food on the island "
+     "we didn't have to fight for or pull out of the sea. The Elders are being very patient about the bench. "
+     "Tomorrow's raid has to bring back grain for those hens, even if it's the sweepings off a floor."),
     ("S", "", "SHEEP DOWN FROM THE HIGH FIELD",
-     "The flock came down from the high field at dusk, a long dirty river with a single bell in it, and we drove "
-     "them into the walled yard behind the huts. The children counted by heads, then by bell, then by breath. Same "
-     "number both times. Thanks be, because I would not have wanted to go back up there in the dark. One ewe with a "
-     "torn ear came in last, limping, and is in the corner of the yard now with an old blanket. The shepherd says "
-     "the ear will mend. I'd say that goes for all of us."),
+     "The flock came down from the high field at dusk, and we drove it into the walled yard behind the huts, where "
+     "the Wolves can't reach it. The children counted by heads and then by the bell, and got the same number both "
+     "times. One ewe with a torn ear came in last, limping, and is in the corner of the yard now with an old blanket "
+     "over it. The Elders say the flock is not to be eaten while there is any other food, because it is the island's "
+     "last reserve, and the shepherd slept in the yard tonight to make sure of it. If our raids keep coming home "
+     "short, the Elders will have to start on the flock, and everyone in our household knows it. I don't want to be "
+     "the reason they do."),
     ("S", "", "FISH ON THE DRYING RACKS",
-     "Split fish are hanging in rows on the drying racks. The smoke from the damp driftwood fires lies across them "
-     "in a low band, and the whole shore smells of the winter to come. The children stood under the racks and "
-     "breathed it in with their mouths open. I told them to stop. I did it too, when they weren't looking."),
+     "Split fish are hanging in rows on the drying racks this week, and the smoke from the driftwood fires lies "
+     "across them in a low band, so the whole shore smells of it. The children stood under the racks with their "
+     "mouths open, breathing it in. The racks are a third full, and the boats filled that third. I've promised the "
+     "Elders two more full racks from this week's raids."),
 ]
 
 POOLS["week.5"] = [
-    ("W", "", "BOOT GREASE FROM THE POT",
-     "The cooks' skimmings went into a tin this week instead of the dogs' bowls, and the tin went to the boot line, "
-     "where the squads work the grease into the leather with their thumbs. The dogs are sulking. The boots kept the "
-     "wet out for a week. Dogs can be bribed with scraps tomorrow. Boots can't."),
+    ("W", "", "THE QUARTERMASTER TURNED OVER THE BOOTS",
+     "More than half the boots in the east block will not last another month. The quartermaster lined up every pair "
+     "on the long table this morning and turned them over one by one, and most of the soles were worn through to the "
+     "sock. One recruit had packed cardboard and tape inside a pair to keep going on patrol, and the blisters under "
+     "the cardboard had opened and started to weep. We go into the fifth week with {n} of us, and the sergeant asked "
+     "me straight out how I expect my people to run at a raid site in boots like that. I didn't have an answer, "
+     "because I have been filling every bag with tins. The next raid site we take, boots and leather come home "
+     "first, before the food, because a crew that can't walk can't carry anything back."),
     ("W", "", "A FOX AT THE FENCE",
-     "Fox tracks circled the dog line in the first snow, three times round, ending at the wire. Nobody shot the fox. "
-     "The handlers say anything wild that dares the stadium has earned a night. Agreed."),
-    ("W", "", "TRAYS DOWN THE AISLE",
-     "Someone found a stack of plastic mess trays, and by noon recruits were riding them down the snowy aisle of the "
-     "upper deck, one after another, shrieking. The sergeant stood at the bottom with a clipboard to take names. "
-     "Then the sergeant went down it. Third in line. I took no names. I'd like that on the record."),
+     "A fox has been circling the dog line every night this week, three times around and then out under the wire, "
+     "and half of our crew wanted it shot and in the pot. The handlers said no, because a shot at night brings the "
+     "whole wall running. I agreed with the handlers and then lay awake thinking about fox stew. When people start "
+     "looking at a fox like that, our raids aren't bringing home enough."),
+    ("W", "", "TRAYS DOWN THE RAMP",
+     "Someone in our crew found a stack of plastic mess trays this afternoon, and by evening the recruits were "
+     "riding them down the vehicle ramp one after another, shrieking all the way to the bottom. The sergeant stood "
+     "at the bottom with a clipboard to take names. Then the sergeant went down too, third in line, and took the "
+     "skin off one elbow on the concrete. It was the first time our crew had laughed together in a week, because the "
+     "last raids came home so light that people have stopped talking at supper. I took no names, and I want that on "
+     "the record."),
     ("W", "", "CHIMNEY FIRE IN THE TUNNEL",
-     "A stovepipe fire lit up the east tunnel this afternoon, soot and sparks and a roar in the iron, and the "
-     "buckets went hand to hand down a long line. Nobody was burned. The tunnel will stink of soot for a week and "
-     "everything we own is wearing a grey film. Whoever packed that stove too tight, we know who you are, and so "
-     "does the sergeant."),
+     "A stovepipe caught fire in the east tunnel this afternoon, soot and sparks and a roar inside the iron, and the "
+     "buckets went hand to hand down a long line until it was out. Nobody was burned, but a sack of flour stacked "
+     "next to the stove was soaked through and black, and that sack was three days of bread for our crew. {Cook} "
+     "spread the wet flour on trays to see what could be saved, and it came to about a third. The rest was tipped "
+     "into the kennel trough, and the dogs ate it, soot and all. Now the raids have to bring back two days of bread "
+     "we already had, for {n} people who were counting on it. Whoever packed that stove too tight, we know who you "
+     "are, and so does the sergeant."),
     ("S", "", "BOWSTRINGS UNDER THE COAT",
-     "Cold makes a bowstring brittle, so the watch keeps their spare strings coiled against their chests, under the "
-     "coat. Every morning somebody tests a string between thumb and finger, the way a baker tests bread. Two went on "
-     "the wall this week. We lost a night's sleep and found the cause: they'd been kept in the hut, not on the body."),
+     "Two bowstrings snapped on the wall this week, both during the night watch, and we lost a night's sleep finding "
+     "out why: they had been kept in the damp hut instead of dry against the body. Every watcher keeps a spare "
+     "string coiled under the coat now, and every morning somebody tests one between thumb and finger. The second "
+     "string to snap whipped back across a watcher's face and opened the cheek to the teeth, and {medic} needed "
+     "eleven stitches to close it. Good string is harder to find than food, and the last three raids brought home no "
+     "gut or wire for new strings. I'll bring back anything that can be twisted into one, even if I have to cut it "
+     "out of a chair."),
     ("S", "", "FISH HARD AS SLATE",
-     "The first of the dried fish came down off the racks, hard as roof slate. We shaved it with a knife into curls "
-     "and passed it round on a plank. The children sucked one curl for an hour. Salt and smoke and sea. The Elders "
-     "say it's a winter's worth of promise, and I'd like to ask which month it promises."),
-    ("S", "", "GULLS ON THE CHIMNEY",
-     "Gulls crowd the longhouse chimney at dusk, a dozen on the warm stones, puffed up and grumbling. The Elders "
-     "left them. A warm place is a warm place. I said I'd eat one. I was looked at."),
-    ("S", "", "SHUTTERS IN THE NORTH WIND",
-     "The north wind found every loose shutter on the island and the huts clapped and rattled all night like a bad "
-     "audience. This morning we went round with wedges of driftwood. {n} of us slept the second night deeper than "
-     "the first, so the wedges worked. Somebody check the shutter on the Elders' hut, it's still banging."),
+     "The first of the dried fish came down off the racks today, hard as roof slate, so we shaved it into curls with "
+     "a knife and passed them along on a plank. The children sucked one curl each for an hour. The Elders call the "
+     "racks the village's promise for the hard weeks, and by my count they hold eleven days of food for {n} people. "
+     "There are far more days than that between us and the twelfth week, and the raids have to fill every one of "
+     "them."),
+    ("S", "", "A PROMISE WITHOUT BREAD",
+     "An Elder stopped me after prayer to ask how many of our crew I mean to bring through the twelve weeks. I said "
+     "all {n}, and the Elder asked what I plan to bring home from the raids to keep that promise, because the "
+     "Prophet's people cannot live on a promise. I had no good answer, so tomorrow I go out and look for one."),
+    ("S", "", "NEEDLES FOR THE NETS",
+     "The net-menders came to me today because they are down to their last four bone needles, and two of those "
+     "snapped this morning in the middle of a knot. We start the fifth week with {n} of us on the crew, and most of "
+     "what the village eats still comes up out of the sea in those nets. The oldest mender spread the big seine on "
+     "the shingle to show me a tear wide enough to put both arms through, and said that while it stays open the "
+     "boats bring home half a catch. The children have been sent along the tideline to look for gull bones that "
+     "could be ground down into new needles, but gull bone splits as soon as it is pulled tight. I want everybody "
+     "who sat at the long table tonight still sitting at it in week twelve. I've walked past sewing boxes in every "
+     "house we've searched, because there was never any food in them, and that is why the menders are using gull "
+     "bones."),
 ]
 
 POOLS["week.6"] = [
-    ("W", "", "THE CAT ON THE RADIO",
-     "A grey tom has taken to sleeping on the back of the radio set in signals, where the valves run warm, and "
-     "nobody will own up to the cat. The signaller moves the cat to read the dials. The cat moves back. By the sixth "
-     "week the roster lists a signal officer, and it has fur."),
-    ("W", "", "SHIRTS THAT STAND",
-     "Washing hung in the yard froze solid inside the hour, shirts and trousers standing upright on the line in the "
-     "shapes of whoever wore them. Recruits walked among them on the way to the latrines and saluted, as a joke. The "
-     "sergeant came by at dusk and saluted too, and nobody laughed, because it wasn't a joke any more. I don't like "
-     "it. Take the washing in."),
-    ("W", "", "THE SCRAPE OF SHOVELS",
-     "Dawn starts with the scrape of shovels, the drill field being cleared in a line, recruits shoulder to shoulder "
-     "like a long slow combing. There was a bet on who'd finish first, settled with a bottle cap. Under the snow the "
-     "ground is black and steaming. {n} of us stood on it with our boots smoking, and I thought, we should do this "
-     "every morning. Don't tell the sergeant I enjoyed it, but I did. A whole field, clear in a single morning, and "
-     "we did that, and nobody died. If the days could all end like that I'd be out there with the shovel."),
-    ("W", "", "A ROTATING WATCH",
-     "Backs scorched, fronts frozen. Every squad in the tunnel turns in a slow circle in front of the stove, a few "
-     "degrees at a time, like meat on a spit. The sergeant calls it a rotating watch. Whoever stops turning is the "
-     "one, the sergeant says, who gets cold, and there's no arguing with that. Fine, I'm turning."),
-    ("S", "", "SALT-STIFF ROPES",
-     "The ropes on the landing stiffened with salt and ice, and the knots had to be cut, not untied. There's a pile "
-     "of cut rope on the stones now, every end frayed in the same frozen splay. The Elders say new rope is a small "
-     "price for an honest knot. Small, maybe. We have exactly one coil left."),
-    ("S", "", "THE ICE LIFTS THE HULLS",
-     "Ice rose under the hauled boats and the hulls creaked on their trestles all night. At dawn the children put "
-     "their ears to the planks. They say the boats dream of water. I told them boats don't dream. I was told I was "
-     "wrong."),
-    ("S", "", "THE TURF ROOF FROZE",
-     "The turf on the longhouse roof froze solid. The old women say that's the best roof there is, a lid of earth "
-     "with the cold for rafters. They're right, it's warmer under it."),
-    ("S", "", "SEALSKIN BOOTS",
-     "The cobbler cut sealskin boots, fur turned inward, from the hides we saved in autumn, and the shore is going "
-     "about in a soft mincing waddle. They smell of the sea. {n} of us wore them to bed last night, and nobody who "
-     "owns a pair will trade. I asked the cobbler for mine by name. The list is long."),
+    ("W", "", "THE CAT IN SIGNALS",
+     "One of the kids has been feeding a grey cat out of a share of every bowl, and the signaller caught the kid at "
+     "it this week. The cat sleeps on the back of the radio set in signals, where the valves stay warm, and it has "
+     "been getting fatter while the rest of us get thinner. The signaller wanted to report it to the quartermaster. "
+     "I asked why the kid was doing it, and the answer was that the cat looks like the one the kid's family had "
+     "before the outbreak, so every night two spoons of stew go into a tin lid behind the radio. I didn't report "
+     "anything, and I told the signaller not to either. I want a camp where a kid can feed a cat without going "
+     "hungry for it, and right now I'm the reason we don't have one."),
+    ("W", "", "ONE SHIRT EACH",
+     "The quartermaster counted our clothing this week and found that most of our crew own exactly one shirt. That "
+     "means washing day is spent wrapped in a blanket in the tunnel while the shirt dries, and one of ours who had "
+     "patrol at noon went out in a wet shirt rather than miss the shift, and came back four hours later with raw red "
+     "patches under both arms where the wet cloth had rubbed. The sergeant asked whether anyone had thought to bring "
+     "clothes back from the raids, and nobody had, because we always grab food and ammunition first. There are {n} "
+     "of us in the block and not one spare shirt between us. I'm filling one bag with clothes on the next raid, and "
+     "anyone who laughs at me for it can go on patrol wet."),
+    ("W", "", "THREE COULDN'T FINISH THE STAIRS",
+     "The sergeant ran every crew in the east block up and down the stand stairs this morning to see who is still "
+     "fit for raids, and three people couldn't finish. One of them was ours. Halfway up, our runner sat down on the "
+     "steps, grey in the face, and was sick over the rail. It wasn't laziness: {medic} found out afterwards that our "
+     "runner has been giving part of every bowl to the kids for a week and is now running on almost nothing. We are "
+     "{n}, and the sergeant asked me in front of the whole block how many I can send out tomorrow if my people can't "
+     "climb a flight of stairs. Our runner is on a full bowl for the next two days, and the kids get the difference "
+     "out of mine. I should have noticed a week ago, damn it."),
+    ("W", "", "ASLEEP AT THE EAST POST",
+     "We are so short of people that the sergeant has put everyone in our block on double watches this week, and "
+     "this morning one of our recruits was found asleep at the east post. The sergeant didn't report it to Isaac, "
+     "because that recruit had stood eight hours the night before and then gone straight out on a raid. Instead the "
+     "sergeant sent the recruit to bed and stood the rest of the watch in person, and came down to breakfast grey "
+     "with tiredness. Isaac would have put that recruit on latrine duty for a month. There are {n} of us, and a crew "
+     "that size can't stand a wall at night and run raids in the day for much longer. If anyone falls asleep at that "
+     "post tomorrow, it's my fucking fault, not theirs."),
+    ("S", "", "THE SECOND BOAT HAS NO NAILS",
+     "The second boat has been sitting on its trestles for three weeks because the boatbuilder has no nails to fix "
+     "the loose planks. With only one boat going out, the catch is half what it was, and the fishermen take turns at "
+     "the oars so that everyone gets a share of the work and of the fish. The boatbuilder showed me a jar with "
+     "eleven bent nails in it, each one already straightened twice, and asked me to bring nails from the raid sites, "
+     "even rusted ones, because rust can be scraped off. On every raid so far I've walked past nails sticking out of "
+     "old walls and fences. Tomorrow there's a claw hammer in my pack."),
+    ("S", "", "LETTERS ON DRIFTWOOD",
+     "An Elder has been teaching the children their letters this week with charcoal on planks of driftwood, because "
+     "the last of the paper went to the lists of the village's dead. The children write a word, the Elder checks it, "
+     "and then they scrub the plank with wet sand and start again, so nothing they write is ever kept. Today the "
+     "Elder asked me whether the raid sites still have books in them. I said they do, whole shelves of them, and "
+     "that we walk past them because books do not feed anyone. The Elder answered that the children will still be "
+     "here when the twelve weeks are over and should be able to read the Prophet's words for themselves. I have "
+     "walked past those shelves on every raid without once thinking about the children, and I'm ashamed of that."),
+    ("S", "", "THE KNIFE GRIP",
+     "The youngest of the fishermen asked me today to teach the knife grip I use on the raids, in case our crew runs "
+     "short and the fishermen are called to the raids. I showed it on the landing with a stick of driftwood until "
+     "both our wrists ached. We are {n} on the crew, and I don't want anyone from the boats on a raid before week "
+     "twelve. I prayed about it afterwards, and then I went to check our packs for tomorrow."),
+    ("S", "", "TWENTY-THIRD ON THE COBBLER'S LIST",
+     "The cobbler has run out of leather and now keeps a list of everyone waiting for new soles, and my name is "
+     "twenty-third on it. One of the fishermen has gone out to the boats barefoot all week so that the children's "
+     "shoes could be patched first, and the soles of those feet are cut open from the shells on the landing. The "
+     "cobbler asked me to look for belts, bags and old saddles at the raid sites, because one good leather bag makes "
+     "four pairs of soles. There are {n} of us on the crew, and on the next raid we'll strip every leather thing we "
+     "can carry."),
 ]
 
 POOLS["week.7"] = [
     ("W", "", "WHITTLED THINGS",
-     "Little whittled things are turning up under pillows: a wooden dog, a pine ring, a spoon with a face, each "
-     "wrapped in magazine paper. Nobody says who made them. Everybody knows whose hands are cut."),
-    ("W", "", "A LAMP ACROSS THE WATER",
-     "Every night at the same hour a lamp shines from a high window on the far shore of the flooded blocks, a yellow "
-     "square that lasts a quarter hour and goes out. The sentries watch for it now. Nobody knows whose it is, and "
-     "nobody wants to know. I want to, and I'll say that here, even if I'll never say it at the post."),
-    ("W", "", "TEA THAT FROZE",
-     "Tea set down at the gate froze before anyone could lift it, a brown disc stuck to the tin. The quartermaster "
-     "no longer tells recruits to drink it hot. They drink it fast."),
-    ("W", "", "THE ECHO IN THE BOWL",
-     "On the stillest night of the seventh week a shout from the east tunnel came back off the upper deck, three "
-     "times, clear as a bell, and the whole camp lay listening. A recruit tried a name. It came back whole. After "
-     "that, quietly, others tried theirs. I tried mine. We'll need to remember this when the weather turns, because "
-     "that echo carries too far."),
-    ("S", "", "SPRUCE IN THE RAFTERS",
-     "Spruce boughs from the mainland shore were hung in the longhouse rafters, and the dark smells of resin for a "
-     "week now. The old women say something green indoors in the longest cold is half a prayer. I'd say it's a whole "
-     "one, and I don't think the Elders will mind."),
-    ("S", "", "THE SEA SMOKES",
-     "On the coldest night the sea steamed, white vapour lifting off black water in slow columns, as if the whole "
-     "strait was on fire. We stood on the shingle in blankets and watched. Nobody spoke till it was gone. I can't "
-     "tell you what I thought, only that I felt very small, and glad to be among the faithful."),
-    ("S", "", "DRIED BERRIES LIKE COINS",
-     "The last jar of dried berries was handed out one at a time, each placed in a palm like a coin. The Elders took "
-     "theirs last. Mine lasted ten minutes."),
-    ("S", "", "ASH ON THE SHORE PATH",
-     "Ash from the hearths was spread along the shore path where the ice had turned it to glass. By evening the "
-     "whole line from huts to landing was grey and gritted. {n} of us walked it twice a day and the ash held. We "
-     "call ash the oldest grip. I didn't slip once, and I'd like to be thanked for that."),
+     "Small carved things have been turning up under the kids' pillows this week: a wooden dog, a ring, a spoon with "
+     "a face cut into the handle. Nobody owns up to making them, but the sergeant's hands are covered in small cuts, "
+     "and the sergeant has worn gloves to roll call all week. I'm keeping that secret, and I've put a new carving "
+     "knife on the list for the next raid, because the old one is worn to a sliver."),
+    ("W", "", "THE LAMP ON THE FAR SHORE",
+     "A lamp has shone from a high window across the flooded blocks every night this week at the same hour, for "
+     "about a quarter of an hour, before it goes out. Somebody over there is alive and either wants to be seen or "
+     "doesn't care. One of the recruits asked me to let a small group take a boat across to find out whether there "
+     "are people who could join us. Isaac has forbidden it, because a lamp in a window is also how you bait a trap. "
+     "There are {n} of us, and more hands would mean more brought home from every raid. I'm going to ask Isaac again "
+     "tomorrow, because if those are survivors and we never cross, we left them there."),
+    ("W", "", "THE QUARTERMASTER WEIGHS THE TEA",
+     "The quartermaster has started weighing the tea leaves before every pot, because the tin is half what it was a "
+     "week ago and nobody will admit to taking extra. A cup is now pale brown water and a smell. One recruit "
+     "complained and was handed the scales. We are {n} in the block, and I want strong tea at that table by week "
+     "twelve, which means more than tins in the trucks."),
+    ("W", "", "THE KIDS' LIST",
+     "The kids pinned a list to the mess hall door this week of everything they want us to bring home from the "
+     "raids. It says chocolate, a football, shoes that fit, a dog of their own, and at the bottom, in the smallest "
+     "kid's writing, more soup. The quartermaster wanted it taken down because it gives people ideas, but the "
+     "sergeant told the quartermaster to leave it, and half our crew stopped to read it on the way to breakfast. "
+     "There are {n} of us, and halfway through the twelve weeks I can't promise those kids chocolate. The soup I can "
+     "promise, and I mean to keep that one."),
+    ("S", "", "SEED FOR THE GARDENS",
+     "The gardens behind the drying sheds came up thin this week, because half the seed we planted was old and never "
+     "woke. The gardeners spent the morning on their knees counting what had come up, row by row, and the oldest of "
+     "them wept quietly over a row of beans with only four plants in it, and then got up and pushed the last handful "
+     "of seed into the gaps with one finger. They asked me whether the raid sites still have seed. They do: old "
+     "garden shops, kitchen jars of dried beans, sacks in sheds that nobody has opened since the outbreak. Our crew "
+     "is {n}, and if the gardens fail, fish is all the village has left. I have been sending us into the houses "
+     "first because that is where the tins are, and the gardens are paying for it."),
+    ("S", "", "THE BEST CATCH IN WEEKS",
+     "The boats came home this afternoon with the best catch in weeks, and the whole village was on the shingle "
+     "gutting fish until dark. The children carried the guts to the hens in buckets they could barely lift, and one "
+     "of them slipped and went face first into a bucket and came up laughing. The drying racks are full for the "
+     "first time since we arrived. The oldest fisherman said the Prophet had sent the fish, and nobody argued, "
+     "though the fishermen had rowed out two hours before first light to reach the far banks. Those racks will feed "
+     "all {n} of us on the crew for nine days if nobody is greedy, so for once the raids can bring home medicine "
+     "instead of food."),
+    ("S", "", "THE LAST JAR OF BERRIES",
+     "The last jar of dried berries was handed out today, one berry to each person, placed in the palm by an Elder. "
+     "The Elders took theirs last, and the oldest gave that berry to the smallest child in the line. Mine lasted as "
+     "long as it took to walk back to the hut, and I have been thinking about berries ever since, which is a "
+     "shameful thing for a grown person to admit. Every raid site we've seen has jam jars in its kitchens, and I "
+     "want one on that shelf before the twelve weeks are done."),
+    ("S", "", "A BROKEN WRIST ON THE LANDING",
+     "One of the fishermen slipped on the stones of the landing yesterday and broke a wrist, and the bone came "
+     "through the skin on the inside of the arm. {Medic} pushed it back and set it with a split oar and strips of "
+     "sailcloth while four of us held the fisherman down, and the scream brought half the village running. Now there "
+     "is one pair of hands less for the nets, and the fisherman sits on the landing every morning and watches the "
+     "boats go out. The boats will be a rower short for the rest of the twelve weeks, which means our crew of {n} "
+     "has to bring home what the nets won't. Every pack gets an extra bag tomorrow."),
 ]
 
 POOLS["week.8"] = [
-    ("W", "", "A SENTRY MADE OF SNOW",
-     "A recruit built a sentry out of snow on the east parapet in the grey hour before dawn, coat and cap and a "
-     "stick for a rifle. For most of a day patrols swung round to challenge it. When the sergeant finally spotted "
-     "the joke, the sergeant said \"Stand easy\" to the snow. Whoever built it, come forward. You're on the roster for "
-     "kitchen duty and I want to shake your hand."),
-    ("W", "", "A SOUND LIKE A SHOT",
-     "A sheet of glass in the old press box split in the cold with a crack like a rifle shot, and half the camp hit "
-     "the floor. Nobody laughed till the dust settled. Then it was the best laugh of the week, and it went round "
-     "twice. Somebody check the other windows. I'd rather a warning than another floor."),
-    ("W", "", "THE LAST HONEY",
-     "A tin of honey turned up behind the cook's flour. A spoon each, youngest first. The cook is in disgrace for "
-     "hiding it and is also a hero. Both are true."),
-    ("W", "", "FROZEN HAIR",
-     "Wet hair freezes to the scalp in a minute at the gate. Recruits came in with crowns of white spikes, tapping "
-     "them like bells. Somebody asked the medic for a remedy and was told: hats. The quartermaster said there are no "
-     "hats. The medic said, then don't wash. I'm told that's now the official advice. Smell is a small price."),
-    ("S", "", "THE SNOW OWL",
-     "A white owl sat on the longhouse ridge three nights running, turning its head to follow the lamps. We left it "
-     "a mouse on a plate. Gone by morning. I haven't asked who ate it."),
-    ("S", "", "PANCAKE ICE",
-     "The sea has thickened into round plates of ice that roll and clack together on the swell, pale as dinner "
-     "plates, a long soft clatter along the tideline. It sounds like a hundred small hands clapping. The children "
-     "collected the edges for drinking water. They had to be told twice not to go out on the plates. Three times, in "
-     "one case."),
-    ("S", "", "THE STORM'S WOOD",
-     "A storm threw a forest's worth of driftwood up on the far beach, and we dragged it home on sledges in a long "
-     "line, hauling by hand. {n} of us hauled until dark. My shoulders will complain tomorrow. But that's fire for a "
-     "month in a single tide, and I'd haul it twice."),
+    ("W", "", "A SENTRY MADE OF A BROOM",
+     "A recruit propped a helmet and a coat on a broom at the east post this week so that the wall would look "
+     "guarded from the street, because our block can't fill every post any more. For most of a day the patrols "
+     "coming round the stands swung their lights onto it and called out the challenge. The sergeant found it at dusk "
+     "and was about to shout, then stood looking at it for a while and left it where it was. We are {n}, and a broom "
+     "is standing one of our watches. I didn't take it down either, because I have nobody to put there instead."),
+    ("W", "", "THE WHOLE TUNNEL HIT THE FLOOR",
+     "A pane of glass fell out of the old press box this afternoon and smashed on the concrete with a crack like a "
+     "shot, and half the people in the tunnel threw themselves on the floor. One of our recruits was under a bunk "
+     "with a knife out before anyone else had looked up. When it was clear what it was, a laugh went round the "
+     "tunnel twice, but the recruit under the bunk wouldn't come out for a long time. We are {n} in the block, and "
+     "that recruit has been out on every raid for seven weeks. I'm keeping the recruit at {camp} for the next raid "
+     "and giving the place to someone who slept last night."),
+    ("W", "", "THE HIDDEN HONEY",
+     "{Cook} had a tin of honey hidden behind the flour sacks, and the quartermaster found it this morning during "
+     "the stores count. Half the block wanted {cook} reported to Isaac for hoarding. Then it came out that the honey "
+     "had been kept back since the second week for the kids' coughs, a spoon at a time for any kid who couldn't stop "
+     "coughing at night, and the shouting stopped. The quartermaster split what was left, a spoon each, youngest "
+     "first, and there was almost enough for the adults too. We are {n} in the block, and I want enough in the "
+     "stores by week twelve that nobody has to hide food to look after the kids."),
+    ("W", "", "LICE IN THE EAST BLOCK",
+     "{Medic} found lice in the east block this week and shaved every head in it, mine included. There is no soap "
+     "left for the bedding, so the sheets were boiled in drums all afternoon, and the tunnel smelled of hot wet wool "
+     "until midnight. The sergeant sat in the chair last and complained the whole time. All {n} of us are bald and "
+     "scratching, and soap is going on the list for the next raid."),
+    ("S", "", "THIRTY-FIVE FISH BONES",
+     "The children laid out thirty-five fish bones on the windowsill of the prayer house, one for every day left in "
+     "the twelve weeks, and they take one away each night after supper. An Elder told them to clear the sill, then "
+     "saw what the bones were for and let them stay. I want all {n} of our crew standing there on the night the last "
+     "bone comes off."),
+    ("S", "", "SHELLFISH AT LOW TIDE",
+     "The children are being sent out at low tide to collect shellfish from the rocks, because the nets alone don't "
+     "feed the village any more. They come back with buckets of mussels and limpets and cut fingers. Today two of "
+     "them went out past the safe rocks to where the big mussels are, the tide came in behind them, and one of the "
+     "fishermen had to wade out chest deep to carry them back. They had been told twice not to go out that far, and "
+     "one of them three times. Our crew is {n}, and children are feeding the village because we are not. We go out "
+     "tomorrow, and I want enough in our packs that those two stay on the safe rocks."),
+    ("S", "", "TIMBER FROM THE BOATHOUSE",
+     "The woodpile is almost gone, so today our crew of {n} hauled timber home from the old boathouse on the far "
+     "beach, on sledges, by hand. We pulled down two walls with ropes and dragged the planks along the shingle until "
+     "dark. One of the sledge runners split halfway home, and we carried that load on our shoulders the rest of the "
+     "way. The Elders say this wood will keep the hearths going for two weeks. My shoulders are rubbed raw, and the "
+     "fishermen who hauled with us still have to row tomorrow. Fuel should be coming home on our carts from the "
+     "raids, and on the next one I'll make sure it does."),
     ("S", "", "BUNKS PUSHED TOGETHER",
-     "This week the huts pushed their bunks together, four to a platform, to share the warmth. The nights are full "
-     "of a low murmur of sleepers turning over. In the morning the blankets were in the wrong places, and we sorted "
-     "them out with a laugh. I woke with somebody's elbow in my ear and a stranger's blanket on me. No complaints. "
-     "Mine has a snorer on either side. I'd like to state that clearly, since nobody else will. The Elders have "
-     "promised to split the platform when the cold eases, and I'll hold them to it."),
+     "We pushed the bunks of two huts together into one this week, four to a platform, so that the east hut could be "
+     "cleared for the sick. Three people in the village have the cough that brings up blood, and {medic} wants them "
+     "kept apart from everyone else before it spreads. Now I sleep with someone's elbow in my ear and a snorer on "
+     "either side, and every morning the blankets are in the wrong places. Nobody complains much, because everybody "
+     "has been into the east hut and seen how bad it is in there. Our crew is {n}, and I want that hut empty and the "
+     "bunks back where they were before week twelve, which takes medicine, not fish."),
 ]
 
 POOLS["week.9"] = [
-    ("W", "", "SPEARS FROM THE STANDS",
-     "As the thaw began the icicles came down off the east stand one after another, spears the length of an arm, "
-     "shattering on the concrete. We've put up a rope and a line of chalk to keep the squads out from under them. "
-     "Every loud crack from above is somebody's near miss. Stay behind the chalk. That's an order from me, and I "
-     "don't even outrank you."),
-    ("W", "", "RATS OUT OF THE BASEMENTS",
-     "The thaw brought the rats up out of the flooded basements, sleek and shameless, and the dogs were let off the "
-     "lines to hunt them across the field. Best day the kennels have had in months. The handlers kept a tally on the "
-     "wall and lost count. Don't let the cook hear the number. They'll want to put it in the stew."),
-    ("W", "", "BLACK WATER IN THE LOW TUNNEL",
-     "Meltwater found the low tunnel under the south stands and stood a foot deep in the dark, so a hand pump was "
-     "rigged to a bucket chain. All night the pump creaked and {n} of us took our turn on the handle. By morning the "
-     "water had gone down a hand's width. A hand's width! Another night of that and we'd have floor."),
-    ("W", "", "WHAT THE SNOW HAD HIDDEN",
-     "The thaw gave back what winter hid on the field: a boot, a tin cup, a rifle sling, a dog's old bone. Each was "
-     "picked up and read like a letter. The cup turned out to be the sergeant's, lost in the second week, and it was "
-     "returned with a certain ceremony. I expect it'll be on a shelf for good. Who knew a cup could outlast the "
-     "winter? Another thing: the thaw also gave back a glove, a small one, and nobody knows whose it is. It hangs on "
-     "the wall now by the gate, and I expect that anyone who needs it will claim it."),
-    ("S", "", "THE FIRST LARK",
-     "A lark went up over the headland at dawn and sang a full minute, thin and mad. First sound in weeks with no "
-     "use at all. The watchers couldn't stop smiling. Nor could I."),
-    ("S", "", "SEEDS IN A SAUCER",
-     "We set a few seeds from each twist in a saucer of damp wool by the hearth, guarded like babies. On the fourth "
-     "day a bean split its coat. Half the island came to look. It's one bean."),
-    ("S", "", "THE ROOF WEEPS",
-     "The turf on the longhouse roof has thawed and is weeping, a slow brown drip onto the beds, and we move our "
-     "blankets from place to place like a game of chairs. The old women say the roof is only letting go of the "
-     "winter. For once the roof agreed with them. I've slept in four different spots this week and woken wet in two."),
+    ("W", "", "CONCRETE OFF THE EAST STAND",
+     "Pieces of concrete have started falling off the underside of the east stand, and one the size of a loaf missed "
+     "a recruit by an arm's length this morning. The sergeant put up a rope and a chalk line, and the recruit now "
+     "walks the long way round. There are {n} of us and four weeks to go, and I'm not losing anyone to a falling "
+     "stand, so tomorrow the mechanic brings that section down on purpose."),
+    ("W", "", "RATS IN THE RICE",
+     "Rats came up out of the flooded basements and into the stores this week, and before anyone noticed they had "
+     "chewed into two sacks of rice and fouled half of both. The quartermaster had to throw the fouled rice into the "
+     "burn barrel while the whole block watched. Then the dog handler let the dogs off their lines in the low "
+     "tunnel, and they killed forty-one rats in an afternoon, with the handlers keeping the tally in chalk on the "
+     "wall. {Cook} asked, quite seriously, whether rat can go into the stew, and nobody laughed, because a few "
+     "people were waiting to hear the answer. We have four weeks left and {n} of us to feed. The next raid has to "
+     "come home full enough that the answer stays no."),
+    ("W", "", "WATER IN THE LOW TUNNEL",
+     "A pipe burst under the south stands last night and flooded the low tunnel a foot deep, right where our block "
+     "sleeps. We rigged a hand pump to a bucket chain, and all night {n} of us took turns on the handle while the "
+     "others carried bedding up the stairs. By morning the water had gone down a hand's width, and the sergeant sent "
+     "everyone up to the deck to sleep until the floor dries. Half the bedding is soaked through, and {medic} says "
+     "it will be black with mould by the end of the week. I'm taking blankets home from the next raid, as many as "
+     "the truck can hold, and until then we sleep on the deck."),
+    ("W", "", "ISAAC WANTS A LIST",
+     "Isaac asked every crew leader today for a list in three columns: who can still fight, who can only work, and "
+     "who can do neither. I sat on my bunk with the paper for an hour before I wrote anything, because putting a "
+     "person in the last column feels like giving up on them. In the end there were {n} names, two in the middle "
+     "column and none in the last, and that is a lie. One of the two I moved up can't lift a pack since a shoulder "
+     "wound three weeks ago, and the other one's hands shake too badly to hold a knife steady. I'll keep them both "
+     "at the trucks and away from the fighting on the next raid, and Isaac can shout at me if he finds out."),
+    ("S", "", "NINE EGGS FOR THE SICK HUT",
+     "The hens laid nine eggs this week, the most since we came, and the Elders sent every one to the sick hut. A "
+     "child asked me why the crew gets none, since we are the ones who go out and fight. I said the sick need them "
+     "more, and the child thought about it and then offered me half a boiled potato. We are {n} on the crew and all "
+     "hungry. I ate the potato, and I'm ashamed of how fast."),
+    ("S", "", "ONE BEAN SPLIT ITS COAT",
+     "The gardeners set a few seeds from every packet in a saucer of damp wool by the hearth to see which are still "
+     "alive, and on the fourth day one bean split its coat. Half the island came to look at it. It is one bean out "
+     "of forty. I'm bringing seed home from the next raid, wherever I have to dig for it."),
+    ("S", "", "THE OLDEST ELDER'S COUGH",
+     "The oldest Elder has had a cough for nine days that won't go away, and today asked me to bring medicine home "
+     "for the children before any for the Elders. I said I'd bring enough for both. The Elder laughed, then coughed "
+     "for a long minute into a cloth that came away spotted red, and told me not to make promises the raids can't "
+     "keep. Since our first week, that same Elder has blessed us at the landing before every raid. Our crew of {n} "
+     "has four weeks to go, and I want that blessing on the last day too. On the next raid it is medicine first and "
+     "food second, and I won't be argued out of it."),
     ("S", "", "WEEVILS IN THE FLOUR",
-     "Weevils turned up in the flour this week, and the whole island sat and sieved it, handful by handful, onto "
-     "cloths. What came through was grey and fine. What stayed behind was fed to the hens, who were delighted. I "
-     "sieved for four hours. I'll be eating weevil in my dreams, and the hens will be eating better than I do."),
+     "Weevils got into the last sack of flour this week, and the whole village sat in the longhouse and sieved it, "
+     "handful by handful, onto cloths. What came through was grey and fine. What stayed behind went to the hens, who "
+     "ate better that night than we did. I sieved for four hours, and my hands are still white in the creases. Our "
+     "crew is {n}, and that was the last flour on the island, so the next raid brings home grain or the ovens stay "
+     "cold."),
 ]
 
 POOLS["week.10"] = [
     ("W", "", "THE MENDING HEAP",
-     "A heap of mending the size of a dog has grown by the stove: sleeves, knees, a glove with no thumb. By the "
-     "tenth week even the roughest hands can darn a heel. My first darn is on my own left foot, and it holds."),
+     "Half of what our crew owns is in the mending heap by the stove now, because ten weeks of raids have worn "
+     "through every knee, elbow and boot heel we have. Three of us are walking on soles tied on with wire. {Cook} "
+     "spent the evening sewing a patch onto a jacket that is already more patch than jacket, swearing at the needle "
+     "every time it bent. Boots and cloth are heavy, so I keep leaving them at the raid sites and filling the bags "
+     "with food instead. Boots are coming home with us tomorrow, even if it means one tin less."),
     ("W", "", "NAMING THE SOUPS",
-     "The cooks have started naming the soups, since the ingredients no longer tell them apart. Monday's Brown. "
-     "Tuesday's Grey. Thursday's Brown Again. The names go up in chalk on a slate at the serving hatch and the line "
-     "reads them out loud every day, very solemn. I like it. It's the only menu we have, and it's honest."),
+     "{Cook} has started naming the soups, because after ten weeks the ingredients no longer tell them apart. The "
+     "names go up in chalk on the slate at the serving hatch: Monday was Brown, Tuesday was Grey, and today is Brown "
+     "Again. The line reads the name out loud every day, very seriously, and some of the kids salute the slate. It's "
+     "the best joke in the camp, and it's also a list of everything we didn't bring home. Before week twelve I want "
+     "something on that slate that needs a real name, like Stew With Meat In It."),
     ("W", "", "THE BENT SPOON",
-     "Two recruits went at each other in the mess over a bent spoon, shoving, shouting, gasping, until both were on "
-     "the floor. The sergeant picked up the spoon, announced that it was now the sergeant's, and ate soup with it. "
-     "The recruits watched. Then they started laughing. It's the best ruling we've had all winter. Damn good "
-     "sergeant."),
-    ("W", "", "A PATCH OF SUN",
-     "At noon the sun came over the east stand for a quarter of an hour and lay on one patch of the tunnel floor, "
-     "and every chair in the camp was dragged over to it. {n} of us sat there with faces turned up and eyes shut "
-     "until the patch moved on. Nobody talked. Afterward we all felt about a degree warmer, which is not nothing in "
-     "the tenth week."),
+     "Two of ours got into a fight in the mess hall last night over a bent spoon, because the straight ones scoop a "
+     "little more and the portions are that small now. They shoved and shouted and ended up on the floor between the "
+     "tables. The sergeant picked up the spoon, announced that it now belonged to the sergeant, and ate a whole bowl "
+     "with it in front of them. They were both laughing before the bowl was empty. I laughed too, but I know the "
+     "fight was never about a spoon. Fuck, we have to bring home more than this."),
+    ("W", "", "THE FREIGHT SCALE",
+     "The quartermaster weighed every one of us on the freight scale this morning, because Isaac wants to know which "
+     "crews are starving before they start falling down on the wall. Our {n} people have lost a little over sixty "
+     "kilos between them since the first week. The kids have lost the least, because the adults keep slipping them "
+     "food, and {cook} has lost the most, which surprised nobody. When my turn came, the quartermaster read my "
+     "number out and then wrote it down twice, as if it might be a mistake. The two people who have lost the most "
+     "are both on tomorrow's raid list, and I'm keeping them there because I don't have anybody else to send. If we "
+     "come home short again, next week's numbers will be worse, and that will be my fault."),
     ("S", "", "SPRUCE TIP TEA",
-     "Gums started bleeding this week and the healer boiled spruce tips in the big kettle into a bitter green tea, "
-     "one cup each, to be drunk in a single swallow. The children made faces. The Elders drank theirs first and made "
-     "the same face. It stings. It's meant to, the healer says. I'll take bitter over bleeding."),
+     "Gums started bleeding this week in half the village, and {medic} says it is the same sickness sailors used to "
+     "get when they ate nothing but dried food for months. So the spruce tips went into the big kettle and came out "
+     "as a bitter green tea, one cup each, to be drunk in one swallow. The children made faces. The Elders drank "
+     "theirs first and made the same faces, so the children stopped complaining. {Medic} says the tea will slow it "
+     "down, but what we really need is fruit, even in tins, and we haven't brought home a single tin of fruit in "
+     "three weeks. Before the twelve weeks are over, I mean to put a tin of fruit in front of each of our {n} "
+     "people."),
     ("S", "", "EMPTY HOOKS",
-     "The lines have come up with bare hooks day after day now. The fish have gone deep, under the ice. The fishers "
-     "baited the hooks with bits of their own bread and pulled them up clean. They baited them again this morning. I "
-     "don't know what else you do. Do you think the fish can be talked up? The fishers don't."),
+     "The fishing lines have come up with empty hooks for six days, and this morning the fishers asked the Elders "
+     "whether the boats should go out at all. Every boat takes four people who could be cutting kelp or mending, and "
+     "the fishers have been baiting the hooks with pieces of their own bread, so they have been going hungry to "
+     "catch nothing. One of them showed me hands cracked open from the wet lines and asked me if it was worth it. "
+     "The Elders told them to rest the boats for two days. That means the raids are the only thing feeding {n} "
+     "mouths this week. I told the fishers to eat their bread instead of putting it on the hooks, and that I would "
+     "bring fish home in tins, which is a promise I now have to keep."),
     ("S", "", "ONE SPOON FOR ALL",
-     "Tonight one carved spoon went from hut to hut at supper, hand to hand, so that every bowl was eaten with the "
-     "same spoon in turn. It was the Elders' idea. Nobody grumbled and nobody asked why. I took it after the old "
-     "fisher. It was still warm."),
-    ("S", "", "EARLY TO BED",
-     "For a week now the whole island has gone to bed with the last light and risen with the first, and the huts are "
-     "quiet by dusk. The Elders allow it. The longhouse lamp burns alone in the dark, and the watchers on the wall "
-     "have the shore to themselves. I find I sleep better than I have since the harvest. Is it the cold or the "
-     "quiet? It might simply be the lack of food. Early sleep means a longer night, and a longer night means longer "
-     "prayers. The watchers keep both ends."),
+     "Tonight the Elders had one carved spoon passed from household to household at supper, so that every bowl in "
+     "the village was eaten with the same spoon in turn. They said it was to remind us that the food is shared and "
+     "so is the hunger. Each bowl held about six spoonfuls of broth, so the spoon never stayed in anyone's hand for "
+     "long, and it had gone through {n} pairs of hands before the fire burned down. I took it after the old fisher, "
+     "who ate slowly to make it last and then left the last spoonful in the bowl for the child sitting alongside. "
+     "That broth was the whole of yesterday's raid. By the twelfth week the bowls should be full enough that passing "
+     "that spoon takes the whole evening."),
+    ("S", "", "ASLEEP AT DARK",
+     "The whole village has been going to bed at dark for a week now, because an empty stomach sleeps better than it "
+     "works. The Elders allowed it. The children, who used to beg to stay up, fall asleep before the evening prayer "
+     "is over, and the net-menders have stopped working by lamplight, so the torn nets are piling up by the hall "
+     "door. I wake up hungry around midnight most nights and lie listening to the sea until it gets light, and I can "
+     "tell from the breathing around me that I'm not the only one. Sleep saves strength, but it puts nothing in the "
+     "drying sheds. Tomorrow I'm taking the raiders out at first light, so that we have the whole day at the raid "
+     "site and still come home before the lamps are needed."),
 ]
 
 POOLS["week.11"] = [
-    ("W", "", "STARLINGS",
-     "A cloud of starlings came down on the stadium field at dusk, a black rippling sheet over the white. Everyone "
-     "on the wall stopped to watch. First birds in weeks that weren't gulls. I don't believe in signs. I wrote it "
-     "down anyway."),
-    ("W", "", "THE FIRST DRY NIGHT",
-     "No drip fell in the east tunnel all night, and a few of us woke at the quiet and lay listening for what was "
-     "missing. In the morning the buckets stood empty and some were turned upside down, which is as near to a "
-     "celebration as the week allows. Someone should check the roof before we trust it, and I'm the someone."),
-    ("W", "", "PACKED BAGS",
-     "A packed bag has turned up under every bunk this week, tied with the same lengths of cord, boots on top. "
-     "Nobody gave the order. {n} of us now sleep with a foot against our own. I put mine under the bunk too, and I'm "
-     "not sure I'd have thought of it myself. Someone else did the thinking, and it was right."),
+    ("W", "", "SECOND FROM THE BOTTOM",
+     "The quartermaster has put up a board in the mess hall that shows how many days of food each crew has in the "
+     "stores, and ours is second from the bottom with five. The crew at the very bottom lost two people to fever "
+     "last week, and everybody knows that too. At breakfast people from the other crews looked at our bowls as they "
+     "walked past our table. One of the kids asked me why we're so low when we go out every single day. I told the "
+     "truth: we go out every day, but we don't always come home with enough. Five days of food for {n} people is the "
+     "number I have to change this week."),
+    ("W", "", "THE INFIRMARY SHELF",
+     "{Medic} counted the infirmary shelf in front of me this morning, because I asked what we have left for the "
+     "last two weeks. There are two rolls of gauze, half a bottle of alcohol, eleven antibiotic pills and one needle "
+     "that has been sharpened so often it bends. That is for {n} people and whatever the raids do to them. "
+     "Antibiotics come first on the list, then gauze, then something strong for pain, because the worst nights in "
+     "the infirmary have been the ones where somebody had to be stitched wide awake. I wrote the list on the inside "
+     "of my wrist in pen so I can't forget it at the raid site. If the next two raids come back without those three "
+     "things, somebody in this crew is going to die of a cut."),
+    ("W", "", "WHERE WILL WE GO",
+     "One of the kids asked me tonight where our crew will go if Isaac sends us away after the twelfth week. Nobody "
+     "has said anything about sending us away. But the kids have heard the quartermaster's words from our first day, "
+     "that we would see what we're worth, repeated so often that they believe them more than we do. I said we're "
+     "staying, and that the way we stay is by bringing home more than the other crews. Then I lay on my bunk and did "
+     "the numbers: {n} of us, five days of food, two weeks left. Tomorrow I'm the first one in at the raid."),
     ("W", "", "A CASK OF SALT",
-     "The salvage crew rolled a cask of salt the last mile on its rim, and the whole tunnel stood round it. The cook "
-     "knocked off the hoop and put a hand in. It ran through the fingers white and dry. Now we can keep meat, if we "
-     "ever have meat."),
-    ("S", "", "THE WIND HAS CHANGED",
-     "The wind turned this week and came off the open water smelling of weed and cold iron, and every nose on the "
-     "shore lifted. The old fishers say it's the first honest wind since the autumn. They also say it will bring "
-     "ice. I'm told both can be true."),
-    ("S", "", "A CATKIN",
-     "A gray catkin showed on the willow by the spring, soft as a mouse's ear. Nobody has touched it. The children "
-     "come every morning to look and go away without a word. Early for it, I think. I hope it knows what it's doing."),
+     "A cask of salt came home on the trucks today, and it was the heaviest thing our crew has carried all week. "
+     "{Cook} knocked the hoop off in the mess hall with half the crew watching and pushed an arm in up to the elbow, "
+     "and it was dry and white all the way down. With that much salt we could keep meat for a month, and four "
+     "barrels were scrubbed out before supper. The trouble is that we have no meat to put in them, and we haven't "
+     "carried any home since the eighth week. So the cask is standing in the corner, full, next to four clean and "
+     "empty barrels. Next time we find meat at a raid site, it goes on the truck before anything else, and I'll "
+     "fight anyone who wants to leave it for something lighter."),
+    ("S", "", "FIVE DAYS SHORT",
+     "At the hall this morning an Elder asked me to stand up and tell the village how much food we have for the last "
+     "two weeks, because the Elders want everyone to hear it from the one who leads the raids. I said it plainly: "
+     "dried fish and kelp for nine days, if every bowl stays as small as it is now. We are {n}, and there are "
+     "fourteen days left. An old fisher near the door started counting on fingers and then stopped, and the children "
+     "looked from face to face to see how frightened they should be. The Elders led the prayer after that, and I "
+     "said every word of it with my eyes open. Five days short is what I carry into tomorrow's raid."),
+    ("S", "", "WHY THE PRAYERS ARE LONGER",
+     "One of the children asked me at supper why the grown-ups pray longer when the bowls are smaller. I said we "
+     "were praying for what we did not bring home. The child thought about it and said it would be quicker to bring "
+     "it home. I laughed, and then I had to go outside, because the child is right. Tomorrow I will keep my prayer "
+     "short and bring home a full share."),
     ("S", "", "SWEPT TO THE BOARDS",
-     "Every hut was swept down to the bare boards this week and every blanket beaten on the shingle, the way you do "
-     "before a visit. Nobody could say who was expected. The Elders walked the rows and nodded at each swept floor, "
-     "and said a clean floor is a kind of welcome. I swept mine twice. It couldn't hurt."),
+     "Every hut in the village was swept down to the bare boards today, because the Elders will walk through every "
+     "household tomorrow to see how each one has kept what the raids brought home. Blankets were beaten on the "
+     "shingle, and the jars were lined up along the walls with their lids off. In our hut the jar of dried fish is "
+     "less than a quarter full, and somebody had folded the kelp sack over twice to hide how little is in it. I "
+     "unfolded it again, because the Elders will lift it anyway, and lying to them about a sack is worse than the "
+     "sack. Those jars have to feed {n} of us for two more weeks. Whatever the Elders say tomorrow, I'm the one who "
+     "has to answer for that sack."),
     ("S", "", "ARROWS BY THE HUNDRED",
-     "The fletchers have worked day and night and the stacks of arrows along the north wall keep growing, white "
-     "shafts in bundles of ten tied with hemp. {n} of us count them as we pass. The count is always bigger than the "
-     "last. I don't count them for comfort. I count them to know what the Elders are expecting."),
+     "The fletchers have worked from dawn to dark every day this week, and the stacks of arrows along the north wall "
+     "of the hall keep growing, white shafts in bundles of ten tied with hemp. Every one of them is for the last two "
+     "weeks of raids. The feathers come from gulls the children catch with fish guts on a hook, and the heads are "
+     "filed from nails pulled out of the old boat shed. Of the {n} of us, fewer than half can still draw a bow all "
+     "afternoon on what we eat. I count the bundles every time I pass, because the number tells me how many raids "
+     "the Elders expect from us. Today it was forty-one bundles, and that is more raids than I think we have the "
+     "strength for."),
 ]
 
 POOLS["week.12"] = [
     ("W", "", "THE ROSTER IN INK",
-     "The final duty roster went up in ink, the first ink of the winter, since pencil won't be needed again. Every "
-     "name is in its place. A few are spelled wrong. Nobody has fixed them, and nobody should."),
-    ("W", "", "EVERY STOVE AT FULL",
-     "Whatever was left in the woodpile went into the stoves at once, and the east tunnel was warm for the first "
-     "time since autumn, walls sweating, the smell of old paint rising. People took their jackets off. They sat with "
-     "bare arms and looked at them. Burning the last wood for one warm night is probably a mistake. I've had worse."),
-    ("W", "", "THE SUN OVER THE EAST STAND",
-     "This morning the sun came up clean over the east stand with nothing in front of it, a fat red coin, and "
-     "everyone on the wall stopped what they were doing. As sunrises go it wasn't much. It was ours. I took a long "
-     "look, and I'm putting it in the book because I don't expect to see another one like it."),
+     "The final duty roster went up in ink this morning, the first ink of the twelve weeks, because the sergeant "
+     "says there will be nothing left to change. Every name in our crew is on it, and two of them are spelled wrong, "
+     "which the two owners have laughed about all day. I put myself first in the raid order for every day this week. "
+     "If anybody in the crew has to come home hurt, I'd rather it was me."),
+    ("W", "", "ELEVEN CRATES",
+     "The quartermaster did the last count of our stores this morning and told me plainly what our crew needs to "
+     "bring home before the twelve weeks are over: eleven more crates of food, two boxes of medicine and anything "
+     "with fuel in it. We have seven days to do it. With {n} of us, our best week so far brought home nine crates. "
+     "The quartermaster didn't say what happens to a crew that falls short, and I didn't ask, because I could see "
+     "the answer in the empty bunks of the crew next door. Tonight I sat down with everyone who can still run and "
+     "gave them the number, and nobody argued with it. We go out at first light, and we keep going out until we "
+     "reach it."),
+    ("W", "", "TWO OFF THE LIST",
+     "{Medic} asked me this morning to keep the two worst-hurt people in our crew off the raids for the whole last "
+     "week. One has a forearm stitched from wrist to elbow that tore open again on the last raid, and the other "
+     "still can't see out of one eye since a Scar's rifle butt split the cheekbone under it. Another blow could "
+     "cripple either of them. I said yes to the arm and no to the eye, because I need everyone at the trucks who can "
+     "carry, and one eye is enough to carry with. {Medic} looked at me for a long time and then went back to rolling "
+     "bandages. I chose between those two people in less than a minute, and that frightens me more than the raids "
+     "do."),
     ("W", "", "SAME AS YESTERDAY",
-     "The sergeants gave the morning briefing in one line: \"Same as yesterday.\" Best speech of the winter. The whole "
-     "field heard it in silence, then went to work."),
+     "The sergeant gave the morning briefing for the last week in one line: \"Same as yesterday.\" It was the best "
+     "speech of the twelve weeks, and the whole yard went straight to work. For our crew, same as yesterday means a "
+     "raid, the walk home and whatever {medic} has to stitch, and our crew of {n} has become very good at all three. "
+     "This week we do all three and still come home with full bags."),
     ("S", "", "THE SEED TWISTS COME DOWN",
-     "The paper twists of seed were taken down from the longhouse beams and handed out to the huts, each to its "
-     "keeper, in rows of cupped hands. The Elders said the seed is not ours but the spring's. {n} of us went out "
-     "into the cold with it held against our chests. Mine is the small red kale. I'm carrying it against my skin so "
-     "it stays warm. Spring will come, and I'll be there. It is a fair weight to carry."),
+     "The Elders took the paper twists of seed down from the hall beams this morning and gave them to the "
+     "households, each twist to the person who hung it. They said the seed belongs to whoever comes after us and "
+     "must not be eaten, whatever happens in the last week. The drying sheds hold eight days of food for {n} people, "
+     "and the last week has seven, which sounds like enough until you count the raiders who come home needing a full "
+     "bowl and the hurt who need two. Mine is the small red kale, and I keep it inside my shirt so nobody has to "
+     "watch me guard it. If the last raids come home short, someone will ask to open the twists, and I need to be "
+     "able to say no."),
     ("S", "", "THE LOWEST TIDE",
-     "Today the tide went out farther than anyone can remember and bared the old drowned road for a mile, black and "
-     "weeded, the lines of the lost streets running into the grey. We walked out onto it in a long line and came "
-     "back with wet boots and nothing in our hands. Why we did it, I couldn't tell you. The Elders went first, so we "
-     "followed."),
+     "The tide went out farther today than anyone in the village can remember and uncovered the old drowned road for "
+     "almost a mile, so the Elders sent everyone who could walk out onto it with baskets. Nobody had ever picked the "
+     "mussels on that road. We filled eleven baskets before the water turned, and the children ran the full ones "
+     "back to the shore while the grown-ups kept picking. That is two days of food for {n} people, and we got it "
+     "without a raid. It is still not enough for the week, so tomorrow we raid as if the mussels had never happened."),
     ("S", "", "THE THIRTEENTH WEEK",
-     "A child asked an Elder what comes after the twelfth week. \"The thirteenth,\" said the Elder, \"with its own "
-     "work.\" The child said it sounded tiring. The Elder agreed and went on mending the net."),
+     "A child asked an Elder this morning what comes after the twelfth week. \"The thirteenth,\" the Elder said, \"with "
+     "its own work,\" and went back to mending the net. The child said that sounded tiring, and the Elder agreed. I "
+     "want all {n} of us here for the thirteenth week's work, so this week every raid has to come home with enough."),
     ("S", "", "THE ELDERS KNOCK",
-     "On the morning of the last day the Elders went from hut to hut and knocked once on every door and said "
-     "nothing. Every time the door opened. Every time somebody stood behind it, awake, already dressed."),
+     "On the first morning of the last week the Elders went from hut to hut and knocked once on every door, to see "
+     "who was fit for the raids. Every door opened. Behind every one somebody was already awake and dressed, even "
+     "the ones {medic} had told to stay in bed. The Elders would have taken every one of our {n}, so I had to send "
+     "the hurt ones back inside myself."),
 ]

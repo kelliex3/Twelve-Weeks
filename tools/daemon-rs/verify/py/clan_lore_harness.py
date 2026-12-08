@@ -75,7 +75,8 @@ def gen(seed, days, fac_s, ratio=0.95):
             continue
         win = prng.random() < 0.55
         r["match"] = {"map": prng.choice(MAPS), "win": win, "kills": prng.randint(3, 20) if win else prng.randint(0, 9),
-                      "deaths": prng.randint(0, 6), "downs": prng.choice([0, 0, 1, 1, 2, 3, 4, 5]), "execs": prng.randint(0, 3), "revives": prng.randint(0, 3)}
+                      "deaths": prng.randint(0, 6), "downs": prng.choice([0, 0, 1, 1, 2, 3, 4, 5]), "execs": prng.randint(0, 3), "revives": prng.randint(0, 3),
+                      "mode": "interrogation" if prng.random() < 0.3 else "supply-raid"}
         t[0] += 86400
         emit("clan", tid=tid, clan=new)
         emit("day", tid=tid, newc=new, r=r)

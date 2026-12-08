@@ -453,6 +453,13 @@ pub fn maybe_game_start(token: &str) -> db::DbResult<bool> {
         }
         let mode_in = MODEQ.match_mode(&mid);
         let mode = INT.start(&mid, &players, map_index(&players), &|s: usize| team_of(s as i64), mode_in.as_deref());
+        {
+            let mut cm = CLAN_MODE.lock();
+            cm.insert(mid.clone(), mode.clone());
+            while cm.len() > 256 {
+                cm.shift_remove_index(0);
+            }
+        }
         dlog!("MODE", mode, tags(&players));
         if ded {
             dedicated_sync(&players, Some(&mode));

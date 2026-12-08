@@ -25,6 +25,8 @@ pub static CLAN_MATCH: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(
 pub static CLAN_TEAM: LazyLock<Mutex<IndexMap<String, HashMap<String, i64>>>> = LazyLock::new(|| Mutex::new(IndexMap::new()));
 /// daemon.py:1571 CLAN_MAP: mid -> display name of the map the match was started on
 pub static CLAN_MAP: LazyLock<Mutex<IndexMap<String, String>>> = LazyLock::new(|| Mutex::new(IndexMap::new()));
+/// mid -> the mode the match really ran ("supply-raid" / "interrogation", INT.start): the clan journal tells Interrogation raids apart.
+pub static CLAN_MODE: LazyLock<Mutex<IndexMap<String, String>>> = LazyLock::new(|| Mutex::new(IndexMap::new()));
 /// daemon.py:1572 CLAN_ENDED: mid -> time the host reported the end
 pub static CLAN_ENDED: LazyLock<Mutex<IndexMap<String, f64>>> = LazyLock::new(|| Mutex::new(IndexMap::new()));
 /// `(mid, parts, flags, counts)` of a pending 0xE2 report
@@ -374,6 +376,9 @@ pub fn clan_match_facts(token: &str, mid: &str, r: &Value, parts: i64, counts: &
         if 0 < w && (w as usize) < CLAN_WEAPONS.len() {
             m.insert("weapon".into(), Value::String(CLAN_WEAPONS[w as usize].to_string()));
         }
+    }
+    if let Some(md) = CLAN_MODE.lock().get(mid).cloned() {
+        m.insert("mode".into(), Value::String(md));
     }
     if let Some(Some(b)) = CLAN_WIN.lock().shift_remove(&clan_tk(token, mid)) {
         m.insert("win".into(), Value::Bool(b));
