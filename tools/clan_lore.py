@@ -49,7 +49,13 @@ GRIEF_STEPS = (("grief.numb", 2), ("grief.item", 6), ("grief.ritual", 10), ("gri
 CAUSE_FOUND = {   # cause -> [(found condition, weight)]: what the searcher finds
     "lost": [("inf", 34), ("turned", 24), ("enemy", 20), ("fall", 11), ("none", 11)],
     "walkout": [("old", 30), ("turned", 24), ("inf", 20), ("none", 15), ("fall", 11)],
+    "atk": [("enemy", 45), ("inf", 25), ("turned", 20), ("none", 10)],
 }
+# The 2013 rules kill in batches (an attack, an outbreak), so most deaths are attack / illness ones.  Some of them are told as another story
+# of the same death (never a different number): taken in the attack and found days later, walked out into the night in the fever or hunger,
+# a bite hidden until the fever.  Only for a bound adult, at most one such story started a day, while fewer than STORY_GONE_MAX are open.
+STORY_P = {"attack": [("atk", 30)], "illness": [("walkout", 25), ("bite", 20)], "starved": [("walkout", 35)]}
+STORY_GONE_MAX = 2
 REL_ORDER = ("par", "chi", "spo", "lov", "sib", "gpa", "gch", "fri", "men", "stu")
 
 
@@ -105,7 +111,8 @@ def _add(pool, rows):
 # Wave-2 text: more rows for the pools a full run spends most (POOLS like the others; MAPRAID {map name: [raid rows]}, PAST {origin id: [rows]})
 W2 = ("clan_lore_text_w2atk", "clan_lore_text_w2raid", "clan_lore_text_w2owe", "clan_lore_text_w2maps", "clan_lore_text_w2life",
       "clan_lore_text_w2past", "clan_lore_text_w2grief", "clan_lore_text_w2seek",
-      "clan_lore_text_w3atk", "clan_lore_text_w3raid", "clan_lore_text_w3grief", "clan_lore_text_w3seek")
+      "clan_lore_text_w3atk", "clan_lore_text_w3raid", "clan_lore_text_w3grief", "clan_lore_text_w3seek",
+      "clan_lore_text_w3gone")
 _W2M = []
 for _n in W2:
     try:
@@ -597,12 +604,29 @@ def _dead_pp(d, x):
     return _pp(d, d.st, d.lo, p, dead=True)
 
 
+def _story_cause(d, x, B):
+    """The story this death is told as (see STORY_P); the death's own cause when none."""
+    cause = x.get("c")
+    if B is None or stage(B) == "kid" or stage(x) != "adult" or d.lo.get("sd") == d.day:
+        return cause
+    if sum(1 for t in d.lo["t"] if t["k"] == "gone" and not t.get("done")) >= STORY_GONE_MAX:
+        return cause
+    roll, acc = _pct(_seed(d.st), "story", x["n"], d.day), 0
+    for sc, p in STORY_P.get(cause, ()):
+        acc += p
+        if roll < acc:
+            d.lo["sd"] = d.day
+            return sc
+    return cause
+
+
 def _tell_death(d, x):
     cause = x.get("c")
     if cause in ("suicide",):
         return False                                        # left to the diary's own restrained lines
     A = _dead_pp(d, x)
     B, rel = _bound(d, x.get("i"))
+    cause = _story_cause(d, x, B)
     s = _sym_base(d)
     lone_pool = {"lost": "lone.lost", "walkout": "lone.walkout", "attack": "lone.attack", "bite": "lone.bite", "bite_kin": "lone.bite",
                  "turned": "lone.bite", "mercy": "lone.ill", "illness": "lone.ill", "starved": "lone.starve"}.get(cause)
@@ -625,12 +649,14 @@ def _tell_death(d, x):
     Bp = _pp(d, d.st, d.lo, B)
     relmap = {"A": rel[0], "B": rel[1]}
     ppl = {"A": A, "B": Bp}
-    if cause in ("lost", "walkout") and not kid:
+    if cause in ("lost", "walkout", "atk") and not kid:
         if not d.match and d.lo["mlog"]:
             _sym_map(d, s, d.lo["mlog"][-1][1])
         mname = d.map or (d.lo["mlog"][-1][1] if d.lo["mlog"] else "Hillside")
-        pool = "gone.walkout" if cause == "walkout" else "gone.missing"
+        pool = {"walkout": "gone.walkout", "atk": "gone.missing.atk"}.get(cause, "gone.missing")
         i = d.pick(pool, A, Bp, ra=rel[0], extra=("map",), salt=x["n"])
+        if not i and cause == "atk":                        # (no row left for this pair: told as a death at the wall)
+            return _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, "attack", kid)
         if not i:
             return False
         th = _new_thread(d, "gone", {"i": x.get("i"), "n": x["n"], "g": x.get("g", "n"), "r": x.get("r", "")}, B, rel,
@@ -657,6 +683,10 @@ def _tell_death(d, x):
         _remember(d, x, cause, (prev and pm[1]) or None)
         _start_grief(d, x, B, rel, (prev and pm[1]) or None)
         return True
+    return _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, cause, kid)
+
+
+def _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, cause, kid):
     pool = {"turned": "turned.end", "mercy": "mercy.end", "attack": "atk.fall",
             "illness": "fade.ill.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.ill",
             "starved": "fade.starve.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.starve"}.get(cause)
