@@ -116,7 +116,7 @@ function toWire(G, st, rev) {
 }
 
 // wire -> launcher state, validated like the game (13 LP, ids of the tables, a skill once, level in range).
-// Returns { state, problems: [text], over: [custom indexes over budget] }. Unknown pieces are dropped (null, the small slot -> the free 9mm).
+// Returns { state, problems: [text], over: [custom indexes over budget] }. Unknown pieces are dropped (null; an unknown small firearm -> the free 9mm, a null one stays empty).
 /**
  * Decode the game's loadout wire format.
  * @param {object} G
@@ -140,7 +140,11 @@ function fromWire(G, obj) {
     }
     for (const slot of ['small', 'large', 'purch']) {
       let v = src[slot];
-      if (v == null) continue;
+      if (v === null) {
+        lo[slot] = null; // no small firearm is a choice (NOTHING, free)
+        continue;
+      }
+      if (v === undefined) continue;
       if (typeof v === 'string') v = { id: v, supp: 0 };
       const w = v && typeof v === 'object' && typeof v.id === 'string' ? wpn(G, slot, v.id) : null;
       if (!w) {

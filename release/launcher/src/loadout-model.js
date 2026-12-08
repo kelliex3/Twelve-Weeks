@@ -19,7 +19,7 @@ const LoadoutModel = (() => {
     LP_MAX = G.lpMax,
     ROMAN = ['', 'I', 'II', 'III'];
   const ROWS = [
-    { k: 'small', t: 'SMALL FIREARM', none: null },
+    { k: 'small', t: 'SMALL FIREARM', none: 'Nothing' },
     { k: 'large', t: 'LARGE FIREARM', none: 'No Large Firearm' },
     ...[0, 1, 2, 3].map((i) => ({
       k: 'skill' + i,
@@ -78,7 +78,7 @@ const LoadoutModel = (() => {
             active: { kind: 'custom', i: 0 },
           };
     for (const lo of st.custom) {
-      if (!lo.small || !wpn('small', lo.small.id)) lo.small = DEFAULT_SMALL();
+      if (lo.small && !wpn('small', lo.small.id)) lo.small = DEFAULT_SMALL();
       // a gun the game no longer sells (the Flamethrower and the Dragon's Buckshot left the 202 list) empties its slot
       for (const slot of ['large', 'purch'])
         if (lo[slot] && !wpn(slot, lo[slot].id)) lo[slot] = null;

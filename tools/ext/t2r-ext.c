@@ -50606,22 +50606,9 @@ static void lo_migrate_budget(loadout_t *l, int idx) {
     }
     if (bow || machete) sk4_fit_budget(l, idx);
 }
-// A secondary is mandatory. GEAR UP has no NO SMALL FIREARM row now
-// (gearup13.c gu_build_opts) and the launcher never wrote one (loadjson.c lj_pick_w small: allow_none 0); a saved custom loadout
-// without a small firearm gets the free 9mm (row 0, 0 LP, so the budget holds): the one default everywhere - a new / RESET custom
-// (lo_load, gearup13.c gu_reset) and the launcher's blank / null small firearm. Logged once per loadout; lo_load saves the file after it.
-static int lo_fix_small(loadout_t *l, int idx) {
-    static uint32_t logged;
-    if (l->w[1] != 0xffffffffu) return 0;
-    l->w[1] = 0;                                            // the 9mm
-    if (idx >= 0 && idx < 32 && !(logged >> idx & 1)) {
-        logged |= 1u << idx;
-        xlog("loadout: custom %d had no small firearm - given the 9mm (row 0)", idx + 1);
-    }
-    return 1;
-}
+// No small firearm is a choice: GEAR UP has the NOTHING row for it (gearup13.c gu_build_opts) and the launcher may send a null small
+// firearm (loadjson.c lj_pick_w allow_none 1). A new / RESET custom still starts with the free 9mm.
 static void lo_load(void) {
-    int fixed_small = 0;
     for (int i = 0; i < N_CUSTOM_MAX; i++) {    // empty slot = 9mm only
         g_lo[i] = (loadout_t){{0xffffffffu, 0, 0xffffffffu}, {0, 0, 0}};
     }
@@ -50696,14 +50683,12 @@ static void lo_load(void) {
         }
         if (i < N_CUSTOM_MAX) lo_migrate_budget(&l, i); // bow / machete 2 -> 3 LP: a saved custom now over 13 keeps its guns and loses its cheapest skill
                                                         // (every custom slot: slots 7..12 exist since CREATE LOADOUT; g_sk4 is N_CUSTOM_MAX long)
-        if (lo_fix_small(&l, i)) fixed_small++;         // no small firearm (an older GEAR UP had a NO SMALL FIREARM row): the free 9mm
         if (lo_valid(&l)) g_lo[i] = l;
         if (i == N_CUSTOM - 1 && v7) nlo = N_CUSTOM + 1;                 // try one more: a MORE line may follow
     }
     fclose(f);
     if (v2 && (lo_custom(act) || lo_cls(act) >= 0)) g_lo_active = act;
     if (g_lo_n > N_CUSTOM) xlog("loadout: %d custom loadouts (%d created)", g_lo_n, g_lo_n - N_CUSTOM);
-    if (fixed_small) lo_save();                 // the revolver fix is kept (t2r-loadout.json follows via lj_tick)
 }
 // ---- custom loadout NAMES
 // g_lo_nm[i] = the player's name for custom loadout i, UTF-8, "" = the default "CUSTOM LOADOUT n". Kept in t2r-loadout-names.txt next to the exe

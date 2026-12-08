@@ -43,7 +43,7 @@ const LoadoutView = (() => {
       )
       .join('');
     const c = h.kind === 'class' ? M.G.classes[h.i] : null;
-    return `<h3${nameAttr(h, st)}>${esc(M.label(h, st))}</h3>${c ? `<p class="cdesc">${esc(c.desc)}</p>` : ''}${w('small', lo.small, 'No Small Firearm')}${w('large', lo.large, 'No Large Firearm')}<hr>${w('purch', lo.purch, 'No Purchasable')}<hr>${sk || `<div class="pv dim"><span class="pvi">${icon()}</span><b>Nothing</b></div>`}
+    return `<h3${nameAttr(h, st)}>${esc(M.label(h, st))}</h3>${c ? `<p class="cdesc">${esc(c.desc)}</p>` : ''}${w('small', lo.small, 'Nothing')}${w('large', lo.large, 'No Large Firearm')}<hr>${w('purch', lo.purch, 'No Purchasable')}<hr>${sk || `<div class="pv dim"><span class="pvi">${icon()}</span><b>Nothing</b></div>`}
       <div class="lp">${M.total(lo)}/${M.LP_MAX} LP</div>`;
   }
   function listHtml({ st, hi, syncState }) {

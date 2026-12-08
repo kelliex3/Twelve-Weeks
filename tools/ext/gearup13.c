@@ -97,7 +97,7 @@ static const char *gu_head(int s) {
     return H[s];
 }
 static const char *gu_none_name(int s) {
-    static const char *const N[GU_SLOTS] = {"NO SMALL FIREARM", "NO LARGE FIREARM", "NOTHING", "NOTHING", "NOTHING", "NOTHING", "NO PURCHASABLE"};
+    static const char *const N[GU_SLOTS] = {"NOTHING", "NO LARGE FIREARM", "NOTHING", "NOTHING", "NOTHING", "NOTHING", "NO PURCHASABLE"};
     return N[s];
 }
 static const char *gu_str(const char *s) { return s && !IsBadReadPtr(s, 1) ? s : ""; }
@@ -142,7 +142,7 @@ static void gu_add(int kind, uint32_t row, uint32_t base, int supp, int sj) {
 }
 static void gu_build_opts(int s) {
     g_gu_nopt = 0;
-    if (s != GS_SMALL) gu_add(GO_NONE, 0xffffffffu, 0, 0, -1);    // a secondary must be picked - no NO SMALL FIREARM row (lo_fix_small)
+    gu_add(GO_NONE, 0xffffffffu, 0, 0, -1);    // every slot has its NOTHING row (the small firearm too: no secondary is a free choice)
     if (s == GS_SMALL || s == GS_LARGE) {
         int ws = gu_ws(s);
         if (ws == 0 && (!g_large_tab || !g_picker_base[0])) return;

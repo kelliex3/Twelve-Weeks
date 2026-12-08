@@ -327,7 +327,7 @@ static int lj_import(void) {
             const lj_n *nm = lj_get(n, "name");
             if (nm && nm->t == 's') lo_nm_set(i, nm->s, "launcher");
         }
-        fx += lj_pick_w(1, lj_get(n, "small"), 0, &nl.w[1], i, "small firearm");
+        fx += lj_pick_w(1, lj_get(n, "small"), 1, &nl.w[1], i, "small firearm");
         fx += lj_pick_w(0, lj_get(n, "large"), 1, &nl.w[0], i, "large firearm");
         fx += lj_pick_w(2, lj_get(n, "purch"), 1, &nl.w[2], i, "purchasable");
         const lj_n *sa = lj_get(n, "skills");
