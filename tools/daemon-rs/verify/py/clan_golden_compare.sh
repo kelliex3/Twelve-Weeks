@@ -3,6 +3,7 @@
 # needs ./t2r-daemon (musl build) next to ./verify/py/ ; PYDIR = a private COPY of the deployed .py files (default ./py). Both sides run in PYDIR.
 # A seed that differs is re-run with T2R_GOLD_FULL=1 (the rows of every table after every day, the full text of every in-game page) and the first difference is shown.
 set -u
+export T2R_CLAN_LORE=${T2R_CLAN_LORE:-0}   # the clan lore (clan_lore.py) is tested by clan_lore_compare.sh; these tests are of the old rows
 a=$1; b=$2; days=$3
 clans=${4:-8}
 here=$(cd "$(dirname "$0")/../.." && pwd)

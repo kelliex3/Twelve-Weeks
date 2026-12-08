@@ -2,6 +2,7 @@
 # Differential run of clan_perks + clan_status + clan_ingame + achievements on the test box:  clan_cl6_compare.sh FIRST_SEED LAST_SEED CALLS [PYDIR]
 # needs ./t2r-daemon (musl build) next to ./verify/py/ ; PYDIR = a private COPY of the deployed .py files (default ./py). Both sides run in PYDIR.
 set -u
+export T2R_CLAN_LORE=${T2R_CLAN_LORE:-0}   # the clan lore (clan_lore.py) is tested by clan_lore_compare.sh; these tests are of the old rows
 a=$1; b=$2; n=$3
 here=$(cd "$(dirname "$0")/../.." && pwd)
 pydir=${4:-$here/py}

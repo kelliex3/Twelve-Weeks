@@ -513,6 +513,15 @@ fn name_pool(fk: &str) -> (Vec<(&'static str, &'static str)>, Vec<f64>) {
     (pool, w)
 }
 
+/// The name pool of a faction key ("W" / "S") as (name, gender) in Python order (clan_lore's seekers).
+pub fn pool_names(fk: &str) -> &'static [(&'static str, &'static str)] {
+    if fk == "W" {
+        &POOL_W.0
+    } else {
+        &POOL_S.0
+    }
+}
+
 static POOL_W: LazyLock<(Vec<(&'static str, &'static str)>, Vec<f64>)> = LazyLock::new(|| name_pool("W"));
 static POOL_S: LazyLock<(Vec<(&'static str, &'static str)>, Vec<f64>)> = LazyLock::new(|| name_pool("S"));
 
@@ -1129,6 +1138,10 @@ pub fn _params(people: &Value, sym: &Value) -> Value {
 // py: clan_story.py:410 render_msg
 /// A stored message (lid + params) in a language ("en" | "pl"); None when the template is unknown (an older / newer line set).
 pub fn render_msg(lid: &str, params: &Value, lang: &str) -> Option<String> {
+    if lid.starts_with("lo/") {
+        // a lore row (clan_lore): English only for now, the stored text stands
+        return None;
+    }
     if lid.starts_with("al/") {
         return ext::alife::render_msg(lid, params, lang);
     }
@@ -2063,7 +2076,7 @@ pub fn _store(c: &Connection, tid: &str, st: &mut Value, msgs: &mut [Value], fac
         let n = vi(st, "n") + 1;
         st["n"] = Value::from(n);
         let kind = vs(m, "kind").to_string();
-        if kind != "alife" && kind != "chron" {
+        if kind != "alife" && kind != "chron" && kind != "lore" {
             let sn = vi(st, "sn") + 1;
             st["sn"] = Value::from(sn);
         }
@@ -2084,19 +2097,25 @@ pub fn _store(c: &Connection, tid: &str, st: &mut Value, msgs: &mut [Value], fac
     Ok(())
 }
 
+// py: clan_story.py:916 _lore
+/// clan_lore (the clan journal v2) when its switch is on (default on); when on, the A-Life and the chronicle rows are not written.
+fn lore_on() -> bool {
+    crate::clan::clan_lore::enabled()
+}
+
 // py: clan_story.py:914 _alife
 fn alife_on() -> bool {
-    ext::alife::enabled()
+    !lore_on() && ext::alife::enabled()
 }
 
 // py: clan_story.py:923 _chronicle
 fn chronicle_on() -> bool {
-    ext::chronicle::enabled()
+    !lore_on() && ext::chronicle::enabled()
 }
 
 // py: clan_story.py:931 feed_max
 pub fn feed_max() -> i64 {
-    if alife_on() || chronicle_on() {
+    if lore_on() || alife_on() || chronicle_on() {
         100
     } else {
         FEED_MAX
@@ -2132,6 +2151,13 @@ pub fn on_new_run(c: &Connection, tid: &str, faction: i64) -> rusqlite::Result<V
     }
     w.add(&mut rng, &mut st, "founding", &Value::Object(ppl), &Opts::default());
     let mut out = w.out;
+    if lore_on() {
+        // the lore's first page (the camp's origin, the bonds) replaces the founding line
+        let rows = crate::clan::clan_lore::on_new_run(c, tid, &mut st);
+        if !rows.is_empty() {
+            out = rows;
+        }
+    }
     _store(c, tid, &mut st, &mut out, faction, 0, 1)?;
     if let Err(ex) = ext::journal::on_new_run(c, tid, &mut st) {
         eprintln!("clan_journal (new run) failed: {}", ex);
@@ -2197,6 +2223,12 @@ pub fn on_day(c: &Connection, tid: &str, newc: &Value, r: &Value) -> rusqlite::R
             let kind = vs(m, "kind");
             !names.iter().any(|n| away.contains(*n)) || kind.starts_with("death_") || kind.starts_with("loss")
         });
+    }
+    if lore_on() {
+        // the lore: deaths told through the bound, grief, seekers, raid scenes (replaces A-Life + chronicle)
+        let (keep, rows) = crate::clan::clan_lore::on_day(c, tid, &mut st, newc, r, &msgs);
+        msgs = keep;
+        msgs.extend(rows);
     }
     if alife_on() {
         // the A-Life rows of the day come after the diary rows (it never changes a number or a state)
@@ -2337,14 +2369,25 @@ pub fn read_feed(c: &Connection, tid: &str, limit: i64, since: i64, lang: &str, 
         m.insert("names".into(), nm);
         m.insert("ts".into(), ts);
         m.insert("lang".into(), jstr(used));
-        let noise = ["ch/", "sg/", "arc/", "pk/", "al/", "cn/"].iter().any(|p| lid_s.starts_with(p));
+        let noise = ["ch/", "sg/", "arc/", "pk/", "al/", "cn/", "lo/"].iter().any(|p| lid_s.starts_with(p));
         if who && !params_s.is_empty() && !noise {
             // diary rows: who is who (letters A / D), for the call-backs
             if let Some(w) = who_of(&params_s) {
                 m.insert("who".into(), w);
             }
         }
-        if lid_s.starts_with("ch/") {
+        if lid_s.starts_with("lo/") {
+            // a lore row: style lore_<pool head>; a thread's rows share "arc" (thread id) + "step"
+            let head = lid_s[3..].split('~').next().unwrap_or("").split('.').next().unwrap_or("");
+            m.insert("style".into(), jstr(&format!("lore_{}", head)));
+            let src = if params_s.is_empty() { "{}" } else { params_s.as_str() };
+            if let Ok(pj) = serde_json::from_str::<Value>(src) {
+                if let Some(a) = pj.get("a").filter(|a| truthy(a)) {
+                    m.insert("arc".into(), a.clone());
+                    m.insert("step".into(), pj.get("n").cloned().unwrap_or(Value::Null));
+                }
+            }
+        } else if lid_s.starts_with("ch/") {
             // chronicle rows: the first piece's pool = the entry's style (band colour / icon) in the clan screens
             let body = &lid_s[3..];
             let style = body.split('+').next().unwrap_or("").split('~').next().unwrap_or("");
@@ -2544,6 +2587,10 @@ pub fn _story_rank(m: &Value) -> Option<i64> {
     let dlj = k.starts_with("death_") || k.starts_with("loss") || k.starts_with("join");
     if n < 2 || (clen(&txt) < STORY_MIN_CHARS && !dlj) {
         return None;
+    }
+    if st.starts_with("lore_") {
+        // the lore: a death / a finding / a first page is always a card, the rest are stories
+        return Some(if matches!(st.as_str(), "lore_gone" | "lore_bite" | "lore_turned" | "lore_mercy" | "lore_fade" | "lore_atk" | "lore_lone" | "lore_pro") { 0 } else { 1 });
     }
     if dlj || matches!(st.as_str(), "saga_death" | "saga_loss" | "saga_recap" | "arc_new" | "arc_birth" | "arc_spore") {
         return Some(0);

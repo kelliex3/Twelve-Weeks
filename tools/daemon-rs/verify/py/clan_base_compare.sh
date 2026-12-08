@@ -3,6 +3,7 @@
 # needs ./t2r-daemon (musl build) next to ./verify/py/ ; PYDIR = a private COPY of the deployed .py files (the switch files are written there;
 # default ./py). Both sides run with PYDIR as working directory.
 set -u
+export T2R_CLAN_LORE=${T2R_CLAN_LORE:-0}   # the clan lore (clan_lore.py) is tested by clan_lore_compare.sh; these tests are of the old rows
 a=$1; b=$2; n=$3
 here=$(cd "$(dirname "$0")/../.." && pwd)
 pydir=${4:-$here/py}

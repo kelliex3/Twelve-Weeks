@@ -24,7 +24,7 @@ fn opt_str(o: Option<String>) -> Value {
     o.map(Value::String).unwrap_or(Value::Null)
 }
 
-fn call(c: &Connection, op: &Value) -> Value {
+pub(crate) fn call(c: &Connection, op: &Value) -> Value {
     let tid = js(op, "tid");
     let lang = js(op, "lang");
     let now = op.get("now").and_then(|x| x.as_f64());
@@ -176,7 +176,7 @@ fn call(c: &Connection, op: &Value) -> Value {
     }
 }
 
-fn dump_table(c: &Connection, name: &str, order: &str) -> Value {
+pub(crate) fn dump_table(c: &Connection, name: &str, order: &str) -> Value {
     let sql = format!("SELECT * FROM {} ORDER BY {}", name, order);
     let mut rows = Vec::new();
     if let Ok(mut st) = c.prepare(&sql) {

@@ -3,6 +3,7 @@
 # needs ./t2r-daemon (musl build) and ./clan_alife_harness.py next to this script; PYDIR = the deployed .py files (default ~/rsverify/daemon/py).
 # Both sides run with the python dir as working directory and write a fresh sqlite file.
 set -u
+export T2R_CLAN_LORE=${T2R_CLAN_LORE:-0}   # the clan lore (clan_lore.py) is tested by clan_lore_compare.sh; these tests are of the old rows
 a=$1; b=$2; n=$3
 pydir=${5:-${4:-$HOME/rsverify/daemon/py}}
 here=$(cd "$(dirname "$0")" && pwd)

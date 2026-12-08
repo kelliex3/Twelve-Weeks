@@ -20,6 +20,7 @@ PYDIR = os.environ.get("T2R_PY_DIR") or os.path.expanduser("~/rsverify/daemon/py
 sys.path.insert(0, PYDIR)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(PYDIR)
+os.environ.setdefault("T2R_CLAN_LORE", "0")   # the old rows (the lore has its own harness)
 os.environ["T2R_CLAN_ALIFE"] = "1"
 os.environ["T2R_CLAN_CHRONICLE"] = "0"
 

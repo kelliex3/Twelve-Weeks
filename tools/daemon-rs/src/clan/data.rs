@@ -19,6 +19,11 @@ pub fn t(module: &str, name: &str) -> &'static Value {
     DATA.get(module).and_then(|m| m.get(name)).unwrap_or(&NULL)
 }
 
+/// A whole exported module (None when it was not exported, e.g. a text file that does not exist yet).
+pub fn module(name: &str) -> Option<&'static Value> {
+    DATA.get(name)
+}
+
 /// The data loaded (call at start: a broken table aborts the start instead of the first clan day).
 pub fn ok() -> bool {
     DATA.is_object()

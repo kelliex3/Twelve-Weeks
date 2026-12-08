@@ -23,6 +23,7 @@ sys.path.insert(0, src)
 os.chdir(src)
 
 MODS = sorted(f[:-3] for f in os.listdir(src) if f.endswith(".py") and (f.startswith("clan") or f == "achievements.py"))
+LORE_DERIVED = {"REG", "POOLS", "MAPS", "ORIGINS", "ITEMS"}
 SKIP_MODS = {"clan_ingame_dump", "clan_demo_seed", "clan_reset_cli"}
 
 
@@ -66,6 +67,8 @@ for m in MODS:
             continue
         if isinstance(v, (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type, types.MethodType)) or callable(v):
             continue
+        if m == "clan_lore" and (k in LORE_DERIVED or k.startswith("_")):
+            continue                       # clan_lore's registry is built from the clan_lore_text_* / clan_lore_maps tables (text exists once in the JSON)
         try:
             d[k] = enc(v, "%s.%s" % (m, k))
         except TypeError as e:

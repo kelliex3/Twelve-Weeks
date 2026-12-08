@@ -1,0 +1,11 @@
+[package]
+name = "t2r-libc-shim"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "libc"
+path = "src/lib.rs"
+
+[dependencies]
+real = { package = "libc", version = "0.2" }

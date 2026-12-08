@@ -254,6 +254,10 @@ pub fn render(sent: &Value, lang: &str) -> String {
 fn render_opt(sent: &Value, lang: &str) -> Option<String> {
     let a = sent.as_array()?;
     let (lid, params) = (a.get(0)?.as_str()?, a.get(1)?);
+    if lid.starts_with("lo/") {
+        // a lore paragraph (clan_lore): its English text is stored with it
+        return Some(params.get("t").filter(|t| truthy(t)).map(pystr).unwrap_or_default());
+    }
     let (pool, i) = lid.get(3..)?.rsplit_once('.')?;
     let i: usize = i.trim().parse().ok()?;
     let mut people = Map::new();
@@ -352,6 +356,23 @@ static HAUL_WIN: LazyLock<HashSet<i64>> = LazyLock::new(|| set_of("_HAUL_WIN"));
 static EMPTY_LOSS: LazyLock<HashSet<i64>> = LazyLock::new(|| set_of("_EMPTY_LOSS"));
 
 // ------------------------------------------------------------------ the day
+// py: clan_journal.py:179 lore_today
+/// What clan_lore told on this clan day: (names whose death it told, [{"lid", "head", "body", "pool"}]). Empty without the lore.
+fn lore_today(st: &Value, day: i64) -> (HashSet<String>, Vec<Value>) {
+    let t = st.get("lo").and_then(|l| l.get("today")).filter(|t| truthy(t));
+    let Some(t) = t else { return (HashSet::new(), Vec::new()) };
+    if t.get("d").map(int_of).unwrap_or(-1) != day {
+        return (HashSet::new(), Vec::new());
+    }
+    let told = t.get("told").and_then(|x| x.as_array()).map(|a| a.iter().map(pystr).collect()).unwrap_or_default();
+    let rows = t.get("rows").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    (told, rows)
+}
+
+fn lore_para(lr: &Value) -> Value {
+    json!(["lore", lr.get("head").map(pystr).unwrap_or_default(), [[lr.get("lid").cloned().unwrap_or(Value::Null), {"t": lr.get("body").map(pystr).unwrap_or_default()}]]])
+}
+
 // py: clan_journal.py:178 snapshot
 /// The roster before the day (clan_story.on_day takes it before story_day): {"p": {id: [name, gender, role, state, illness]}, "n": size}.
 pub fn snapshot(st: &Value) -> R<Value> {
@@ -560,7 +581,11 @@ pub fn compose(st: &mut Value, before: &Value, newc: &Value, r: &Value, rng: &mu
                 camp.push(q);
             }
         } else {
+            let (told, _lr) = lore_today(w.st, day);
             for (i, d) in deaths.iter().enumerate() {
+                if d.get("n").map_or(false, |n| told.contains(&pystr(n))) {
+                    continue; // the lore tells this death in its own paragraph
+                }
                 let c = c_or_illness(d);
                 let mut pool = death_pool(&c);
                 if pool == "death_attack" && horde {
@@ -652,6 +677,12 @@ pub fn compose(st: &mut Value, before: &Value, newc: &Value, r: &Value, rng: &mu
     }
     if !camp.is_empty() {
         paras.push(json!(["camp", "", camp]));
+    }
+    for lr in lore_today(w.st, day).1 {
+        // the lore's stories of the day: one paragraph each, its headline as caption
+        if !lr.get("pool").map(pystr).unwrap_or_default().starts_with("week.") {
+            paras.push(lore_para(&lr));
+        }
     }
 
     // ---- the EVENT: settled today, or starting with the next match
@@ -872,6 +903,12 @@ pub fn on_new_run(c: &Connection, tid: &str, st: &mut Value) -> Result<Value, St
     let ti = w.s("t_founding", &[])?;
     let rec = json!({"v": REC_V, "d": 0, "tone": "info", "h": n, "u": 0, "s": 0, "dn": 0, "sup": 0, "need": 0, "map": "", "win": -1, "k": 0, "x": 0, "r": 0, "hs": 0, "dw": 0, "left": 0,
                      "ti": ti.unwrap_or(Value::Null), "pa": match q { Some(q) => json!([["start", "", [q]]]), None => json!([]) }});
+    let mut rec = rec;
+    let lore = lore_today(w.st, 0).1;
+    if !lore.is_empty() {
+        // the lore's first page (the camp's origin and its bonds) replaces the founding line
+        rec["pa"] = Value::Array(lore.iter().map(lore_para).collect());
+    }
     put(c, tid, 0, int_of(&n_st), &rec).map_err(|e| e.to_string())?;
     Ok(rec)
 }
@@ -1175,7 +1212,9 @@ pub fn entries(c: &Connection, tid: &str, lang: &str, days_done: Option<i64>) ->
                     fk = pystr(f);
                 }
             }
-            let caption = if cap == "hatk" {
+            let caption = if kind == "lore" {
+                cap.clone()
+            } else if cap == "hatk" {
                 pystr(t("HORDE_NAME"))
             } else if cap == "atk" {
                 let en = if lang == "pl" {

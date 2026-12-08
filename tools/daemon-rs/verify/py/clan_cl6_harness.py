@@ -23,6 +23,7 @@ import zlib
 PYDIR = os.environ.get("T2R_PY_DIR") or os.path.expanduser("~/rsverify/daemon/py")
 sys.path.insert(0, PYDIR)
 os.chdir(PYDIR)
+os.environ.setdefault("T2R_CLAN_LORE", "0")   # the old rows (the lore has its own harness)
 
 LANGS = ["en", "pl", "pl-PL", "xx", "PL", "en", "pl"]
 MAPS = ["Bookstore (Part I)", "Capitol Hill Shops", "Convention Center", "Hospital", "Suburb", "Zzz Unknown Map", "", "Mall", "Gas Station"]
