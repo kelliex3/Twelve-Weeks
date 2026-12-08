@@ -678,6 +678,7 @@ function viewPreport(r) {
       `<audio id="pr-voice" controls preload="metadata" style="width:100%" src="/api/preport-voice?id=${encodeURIComponent(r.id)}"></audio>` +
       '<div class="tbl" style="--cols:120px 120px 1fr"><div class="tr th"><span>MATCH TIME</span><span>LENGTH</span><span></span></div>' +
       vo.stretches.map(s => `<div class="tr"><span>${mmss(s.t)}</span><span class="dim">${s.len.toFixed(1)} s</span><span><button class="btn sm" data-voice-at="${s.at}">PLAY</button></span></div>`).join("") + "</div>") + "</div>";
+  h += replaySec(r.replay, `/api/preport-replay?id=${encodeURIComponent(r.id)}`);
   const dm = r.demos || [];
   h += `<div class="sec"><h3>RECORDINGS (${dm.length}) <span class="faint">(movement / shot recordings the server asked the players of that match for)</span></h3>` +
     (dm.length ? '<div class="tbl" style="--cols:1fr 160px 90px 110px">' + dm.map(x => `<div class="tr"><span>${esc(x.name)}</span><span class="dim">${esc(when(x.ts))}</span><span class="dim">${(x.size / 1024).toFixed(1)} KB</span><span><a class="btn sm" href="/api/preport-demo?id=${encodeURIComponent(r.id)}&demo=${encodeURIComponent(x.id)}">DOWNLOAD</a></span></div>`).join("") + "</div>" : '<div class="empty">NO RECORDINGS</div>') + "</div>";
@@ -685,6 +686,18 @@ function viewPreport(r) {
   if (cs.length) h += `<div class="sec"><h3>ANTI-CHEAT CASES OF THIS PLAYER (${cs.length})</h3><div class="tbl" style="--cols:60px 130px 90px 70px 1fr 140px">` +
     cs.map(c => `<div class="tr"><span>#${esc(c.id)}</span><span class="dim">${esc(when(c.ts))}</span><span class="dim">${c.mid ? `<a href="#match/${esc(c.mid)}">${esc(c.mid)}</a>` : ""}</span><span class="dim">${c.score != null ? Math.round(c.score * 10) / 10 : ""}</span><span class="dim">${esc(c.reason || "")}</span><span>${esc(c.status || "")}${c.decision ? " · " + esc(c.decision) : ""}</span></div>`).join("") + "</div></div>";
   return h;
+}
+
+// MATCH RECORDING of a report (player or bug report): the match server's recording of the reported match, kept for admins (gzip download)
+function replaySec(rp, url) {
+  const rows = Array.isArray(rp) ? rp : [];
+  const mb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : (n / 1024).toFixed(0) + " KB";
+  return `<div class="sec"><h3>MATCH RECORDING (${rows.length}) <span class="faint">(everything the match server was sent, for replaying the match; kept because of a report)</span></h3>` +
+    (rows.length ? '<div class="tbl" style="--cols:90px 1fr 130px 100px 120px"><div class="tr th"><span>MATCH</span><span>PLAYERS</span><span>SERVER</span><span>SIZE</span><span></span></div>' +
+      rows.map(x => `<div class="tr"><span>${esc(x.mid)}</span><span class="dim">${esc((x.roster || []).map(p => p.name).join(", "))}</span><span class="dim">${esc(x.region || "-")}</span><span class="dim">${mb(x.size)}</span>` +
+        `<span><a class="btn sm" href="${url}${url.includes("report-replay") ? "&mid=" + encodeURIComponent(x.mid) : ""}">DOWNLOAD</a></span></div>`).join("") + "</div>" +
+      '<div class="faint" style="margin-top:6px">.t2rr.gz: unzip it, then open it with the replay hub.</div>' :
+      '<div class="empty">NO RECORDING KEPT (not a dedicated match, or the report came after the match server let it go)</div>') + "</div>";
 }
 
 function viewReports(d) {
@@ -705,6 +718,7 @@ function viewReport(r, code) {
   h += '<div class="kvs" style="margin:0">' + kv("RECEIVED", esc((m.received || "").replace("T", " ").replace("Z", " UTC"))) + kv("FROM", esc(m.name || "-") + ` <span class="faint">${esc(m.nameSource || "")}</span>`) +
     kv("STEAM ID", esc(m.steamId || "-")) + kv("BUILD / LAUNCHER", `${esc(m.version || "-")} / ${esc(m.launcherVersion || "-")}`) + kv("WHEN IT HAPPENED", esc([m.when, m.whenText].filter(Boolean).join(" · ") || "-")) +
     kv("MAP / MODE", esc(m.mapMode || "-")) + kv("SYSTEM", esc(m.os || "-")) + kv("GPU", esc(m.gpu || "-")) + kv("DUMPS INCLUDED", m.includeDumps ? "yes" : "no") + "</div></div>";
+  h += replaySec(r.replay, `/api/report-replay?code=${encodeURIComponent(m.code)}`);
   h += `<div class="sec"><h3>DESCRIPTION</h3><pre class="txt">${esc(m.text || "")}</pre></div><div class="sec"><h3>FILES (${r.files.length})</h3>`;
   const vids = r.files.filter(f => f.video);
   if (vids.length) h = h.replace(/<div class="sec"><h3>FILES \(/, '<div class="sec"><h3>CLIPS (' + vids.length + ')</h3><div class="clips">' + vids.map(f => { const u = `/api/report-video?code=${encodeURIComponent(m.code)}&name=${encodeURIComponent(f.name)}`; return `<div class="clip"><video controls preload="metadata" src="${u}"></video><span>${esc(f.name)} · ${(f.size / 1048576).toFixed(1)} MB</span></div>`; }).join("") + '</div></div><div class="sec"><h3>FILES (');

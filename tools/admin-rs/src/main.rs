@@ -17,6 +17,7 @@ mod py;
 mod store;
 mod svc;
 mod timeutil;
+mod replayrep;
 mod voice;
 
 use std::convert::Infallible;
@@ -308,6 +309,15 @@ fn main() {
                     }
                 })
                 .await;
+            }
+        });
+        // bug reports: every new one asks the daemon to keep the recordings of the reporter's last matches (the match servers drop them after hours)
+        let recs = app.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                let s = recs.clone();
+                let _ = tokio::task::spawn_blocking(move || s.live.bug_rec_pass()).await;
             }
         });
         let warm = app.clone();

@@ -652,6 +652,13 @@ impl App {
         Resp { code, headers: h, body: Body::File { path, start, len: n }, delay: false }
     }
 
+    /// A kept match recording (gzip) as a download.
+    fn replay_dl(&self, r: &Req, path: PathBuf, size: u64, name: &str) -> Resp {
+        let mut resp = self.range(r, path, "application/gzip", size);
+        resp.headers.push(("Content-Disposition".into(), format!("attachment; filename=\"{}\"", name)));
+        resp
+    }
+
     fn get(&self, r: &Req) -> Resp {
         if !self.host_ok(r) {
             return self.text(403, "bad host");
@@ -721,6 +728,14 @@ impl App {
             "/api/preport-voice" => match a.preport_voice(&qs("id", "")) {
                 Some((path, size)) => self.range(r, path, "audio/wav", size),
                 None => self.text(404, "no voice kept for this report"),
+            },
+            "/api/preport-replay" => match a.preport_replay(&qs("id", "")) {
+                Some((path, size, name)) => self.replay_dl(r, path, size, &name),
+                None => self.text(404, "no recording kept for this report"),
+            },
+            "/api/report-replay" => match a.report_replay(&qs("code", ""), &qs("mid", "")) {
+                Some((path, size, name)) => self.replay_dl(r, path, size, &name),
+                None => self.text(404, "no recording kept for this report"),
             },
             "/api/preport-demo" => match a.preport_demo(&qs("id", ""), &qs("demo", "")) {
                 Some((path, size)) => self.range(r, path, "application/gzip", size),
