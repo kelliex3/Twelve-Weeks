@@ -73525,28 +73525,67 @@ static uint64_t barrel_dry_sid(uint64_t w) {        // 0 = not a gun this applie
     for (size_t i = 0; i < sizeof BARREL_DRY / sizeof *BARREL_DRY; i++) if (fnv64_rt(BARREL_DRY[i].id) == b) return BARREL_DRY[i].sid;
     return base_weapon_is_gun(w) ? 0xfb1416fe25d1a1e2ULL : 0;      // another gun: the 9mm's click
 }
+// A held trigger on the pistol fired full auto and clicked with ammo in the mag. At a corner the X flickers
+// (log: X up / X gone 1-2 frames apart); each clear frame turned the engine's fire commands back on with the button still down, and the
+// engine took that as a new press (a shot), and each new X frame clicked again (was_want was reset while clear). Now the trigger is
+// tracked every frame (a click only on a real press), and a trigger held at any time while the X showed keeps fire off until it is
+// let go (the latch) - except full-auto guns, where holding through a flicker should go on firing.
+static int barrel_full_auto(uint64_t w) {
+    static const char *const FA[] = {"rifle-mpx5", "rifle-mpx5-supp", ASSAULT_ID, "rifle-galil"};
+    uint64_t b = base_weapon(w);
+    for (size_t i = 0; i < sizeof FA / sizeof *FA; i++) { uint64_t h = fnv64_rt(FA[i]); if (w == h || b == h) return 1; }
+    return 0;
+}
+static int barrel_trigger_down(void) {     // read before this frame's disable: the press as the player gives it
+    static const char *const CMD[3] = {"fire-press", "fire", "fire-hold"};
+    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]), r = dc_call(fnv64("joypad-command-active?"), 1, &c); if (r != ~0ULL && (r & 0xff)) return 1; }
+    return 0;
+}
+static void barrel_fire_off(void) {
+    static const char *const CMD[3] = {"fire-press", "fire", "fire-hold"};
+    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]); dc_call(fnv64("joypad-disable-commands"), 1, &c); }
+}
 static void barrel_fire_tick(void) {
-    static int old = -1; static uint64_t chk, nheld, nclick; static int was_want, was_blk, nl;
+    static int old = -1; static uint64_t chk, nheld, nclick, nlatch; static int was_want, was_blk, nl, latch;
     if (old < 0 || g_frame >= chk) {
         int o = GetFileAttributesA("t2r-barrel-fire-old.txt") != INVALID_FILE_ATTRIBUTES;
         if (o != old) xlog("barrel fire: %s", o ? "OLD (t2r-barrel-fire-old.txt) - the gun fires while the X shows, the hit is still denied" : "a shot is held back while the X shows (empty click)");
         old = o; chk = g_frame + 180;
     }
-    int blk = 0; uint64_t sid = 0;
+    int blk = 0, live = 0, fauto = 0; uint64_t sid = 0;
+    static uint64_t blk_since, last_aim; static int stale;
     if (!old && match_substate() == 6 && !g_downed && !psync_role()) {
         uint64_t w = current_weapon();
-        if (w && w != ~0ULL && (sid = barrel_dry_sid(w)) != 0) blk = (int)(((uint64_t (*)(uint64_t, uint64_t))VMA(0x180015930))(0, 0) & 1);
+        if (w && w != ~0ULL && (sid = barrel_dry_sid(w)) != 0) {
+            live = 1; fauto = barrel_full_auto(w);
+            blk = (int)(((uint64_t (*)(uint64_t, uint64_t))VMA(0x180015930))(0, 0) & 1);
+        }
+    }
+    int want = live ? barrel_trigger_down() : 0;
+    if (!live || !want || fauto) latch = 0;     // let go (or no gun / out of play / full auto) = the latch is off
+    // winmm's ShotBlocked state may stay at 1 when nothing recomputes it (gun lowered, a winmm without the check tick): a block that has
+    // lasted 1.5 s with the player not aiming is taken as stale - fire is left alone until the state reads 0 once or the player aims again.
+    if (!blk) { blk_since = 0; stale = 0; }
+    else {
+        if (!blk_since) blk_since = g_frame ? g_frame : 1;
+        uint64_t none = 0, ar = dc_call(fnv64("player-is-aiming?"), 0, &none);
+        if (ar != ~0ULL && (ar & 0xff)) { last_aim = g_frame; if (stale) stale = 0; }
+        else if (!stale && g_frame - (last_aim > blk_since ? last_aim : blk_since) >= 90) {
+            stale = 1;
+            static int ns_; if (LOGCAP(ns_, 12)) xlog("barrel fire: the block state has read 1 for 1.5 s without aiming - taken as stale, fire left alone");
+        }
+        if (stale) blk = 0;
     }
     if (!blk) {
-        if (was_blk && nl < 40) { nl++; xlog("barrel fire: X gone - fire back on (%llu frame(s) held back, %llu click(s) so far)", (unsigned long long)nheld, (unsigned long long)nclick); }
-        was_blk = 0; was_want = 0; return;
+        if (was_blk && nl < 40) { nl++; xlog("barrel fire: X gone - fire back on%s (%llu frame(s) held back, %llu click(s), %llu latched hold(s) so far)", latch ? " after the trigger is let go" : "", (unsigned long long)nheld, (unsigned long long)nclick, (unsigned long long)nlatch); }
+        was_blk = 0;
+        if (latch) barrel_fire_off();           // trigger still down since the X: no new shot until it is let go
+        was_want = want; return;
     }
-    int want = 0;      // read before this frame's disable: the press as the player gives it
-    static const char *const CMD[3] = {"fire-press", "fire", "fire-hold"};
-    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]), r = dc_call(fnv64("joypad-command-active?"), 1, &c); if (r != ~0ULL && (r & 0xff)) want = 1; }
-    for (int i = 0; i < 3; i++) { uint64_t c = fnv64_rt(CMD[i]); dc_call(fnv64("joypad-disable-commands"), 1, &c); }
+    barrel_fire_off();
     if (!was_blk && nl < 40) { nl++; xlog("barrel fire: X up - fire held back (weapon %llx, dry fire %llx)", (unsigned long long)current_weapon(), (unsigned long long)sid); }
     was_blk = 1;
+    if (want && !fauto && !latch) { latch = 1; nlatch++; }
     if (want) nheld++;
     if (want && !was_want) {          // one click per press (a held trigger clicks once, as an empty gun)
         uint64_t a[5] = {sid, SID_PLAYER, fnv64("headb"), 0, 0};
