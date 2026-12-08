@@ -48074,6 +48074,35 @@ static void mark_vis_tick(const float *pl) {
         jd[slot] = __builtin_sqrtf(dx * dx + dy * dy + dz * dz) + 3.0f;
     }
 }
+// Aim assist targets: other players' puppets are not the engine's default aim assist targets the right way round (teammates got it, enemies not).
+// The engine keeps a per-object switch for this, the one SP scripts use to take single NPCs out of the assist
+// (ss-afm-horse-chase-npc-lock-on-manager: player-allow-lock-on-to-object(npc, 0/1) + player-disable- / player-enable-aim-assist-on-object(npc)).
+// Every 0.5 s each live puppet gets: enemy = lock-on allowed + aim assist on, teammate = lock-on off + aim assist off; again whenever the puppet
+// handle or the team changes. The strength is aim-assist-scale in the accessibility table (AA_SCALE). Log lines "aim assist:". NOT seen in game yet.
+// t2r-no-aa-targets.txt = the engine's own choice (nothing called).
+static void feature_aa_targets(void) {
+    static uint64_t h_set[T2R_MAX_PEERS]; static int8_t team_set[T2R_MAX_PEERS];
+    static uint64_t at, nxt; static int off;
+    if (feel_flag("t2r-no-aa-targets.txt", &at, &off, 120)) return;
+    if (match_substate() != 6) { memset(h_set, 0, sizeof h_set); return; }
+    if (g_frame < nxt) return;
+    nxt = g_frame + 30;
+    uint32_t me = *(uint32_t *)VMA(0x180138090);
+    for (uint32_t s = 0; s < T2R_MAX_PEERS; s++) {
+        if (s == me) continue;
+        uint8_t *peer = t2r_peer(s);
+        uint64_t h = peer ? *(uint64_t *)(peer + 0x60) : 0;
+        if (!h || !live_proc(h)) { h_set[s] = 0; continue; }
+        int8_t mate = (int8_t)(is_teammate(s) ? 1 : 0);
+        if (h_set[s] == h && team_set[s] == mate) continue;
+        uint64_t a[2] = {h, mate ? 0 : 1};
+        uint64_t r1 = dc_call(fnv64("player-allow-lock-on-to-object"), 2, a);
+        uint64_t r2 = dc_call(mate ? fnv64("player-disable-aim-assist-on-object") : fnv64("player-enable-aim-assist-on-object"), 1, &h);
+        h_set[s] = h; team_set[s] = mate;
+        static int nl; if (LOGCAP(nl, 60)) xlog("aim assist: slot %u (%s) puppet %llx -> lock-on %s, aim assist %s (natives %llx / %llx)", s, mate ? "teammate" : "enemy",
+                                               (unsigned long long)h, mate ? "off" : "on", mate ? "off" : "on", (unsigned long long)r1, (unsigned long long)r2);
+    }
+}
 static void feature_mark_candidate(void) {
     typedef uint8_t *(*fn_peer)(uint32_t);
     typedef void *(*fn_proc)(uint64_t);
@@ -62107,6 +62136,7 @@ typedef struct { const char *name; uint32_t off; uint8_t prof, size, lock; uint3
 #define AP(n, o, d, l) {n, o, 1, 4, l, d}
 #define AB(n, o, d, l) {n, o, 1, 1, l, d}
 #define AG(n, o, d, l) {n, o, 0, 4, l, d}
+#define AA_SCALE 0x3f19999a              // aim-assist-scale 0.6 (the game's 1.0 = 0x3f800000) [TUNING]
 #define AGB(n, o, d, l) {n, o, 0, 1, l, d}
 static const ACC_OPT ACC_OPTS[] = {
     // ---- locked: they reveal enemies / sounds, change the camera's reach, assist aim or movement
@@ -62119,7 +62149,7 @@ static const ACC_OPT ACC_OPTS[] = {
     AG("camera-distance", 0x382d7b4, 0x3f800000, 1), AG("camera-midx", 0x382d7b8, 0x3f800000, 1),
     AG("camera-assist", 0x8f1d370, 0, 1), AP("camera-unlock-toggle", 0x4940, 0, 1),
     AG("auto-aim", 0x35c0c68, 0, 1), AG("auto-aim-throwables", 0x35c0c6c, 0, 1), AP("lock-on", 0x3fd8, 0, 1), AG("auto-aim-strength", 0x35c0c70, 0x3f800000, 1),
-    AG("throwables-auto-aim-strength", 0x35c0c74, 0x3f800000, 1), AG("aim-assist-scale", 0x40da9c8, 0x3f800000, 1), AP("bow-rangefinder-setting", 0x459c, 0, 1),
+    AG("throwables-auto-aim-strength", 0x35c0c74, 0x3f800000, 1), AG("aim-assist-scale", 0x40da9c8, AA_SCALE, 1), AP("bow-rangefinder-setting", 0x459c, 0, 1),
     AG("weapon-sway", 0x4104a48, 0, 1), AG("quick-draw-bow", 0x4104a5c, 0, 1),
     AP("slow-motion", 0x48fc, 0, 1), AP("slow-motion-on", 0x4900, 0, 1), AG("accessibility-combat-tuning-enabled", 0x4104a00, 0, 1),
     AGB("infinite-breath", 0x4104429, 0, 1), AG("invisible-while-prone", 0x4104a04, 0, 1), AP("pause-time-weapon-cross", 0x4914, 0, 1),
@@ -62130,6 +62160,7 @@ static const ACC_OPT ACC_OPTS[] = {
     // aim-assist-scale: a float the aim code
     // multiplies by (exe 0x141212f17 vmulss); the game sets 1.0 (every player's log: "aim-assist-scale was 1"), its .data initial value is 0.
     // Until 192 this table held 0 = aim assist OFF for every controller player. Now held at the game's 1.0.
+    // Held at AA_SCALE 0.6 [TUNING] instead of the game's 1.0 (players found it too strong).
     // camera-fov is not in this table:
     // -> never reset, only held inside -5 .. +5 by acc_fov_clamp (camera distance / midx stay locked)
     // ---- fair: the player's own choice
@@ -77313,6 +77344,7 @@ __declspec(dllexport) void t2r_tick(void) {
         if (!mark_installed) { mark_installed = 1; install_mark_assist(); }
         feature_mark_candidate();
     }
+    PF(feature_aa_targets());                      // aim assist on enemies, off on teammates
     PF(feature_remote_deaths());
     PF(feature_respawn_puppet());
     PF(hitrel_tick());
