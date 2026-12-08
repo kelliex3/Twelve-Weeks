@@ -300,6 +300,8 @@ pub struct Match {
     /// the event guard (src/guard_stub.rs: passes everything) and its notes for the daemon, drained by the server
     pub guard: crate::guard::Guard,
     pub notes: Vec<crate::guard::Note>,
+    /// the match recording (rec.rs; on unless T2R_MATCHD_REC=0), None when off or the file could not be made
+    pub rec: Option<crate::rec::Recorder>,
 }
 
 pub struct MatchCfg {
@@ -368,6 +370,7 @@ impl Match {
             results: Vec::new(),
             guard: crate::guard::Guard::new(),
             notes: Vec::new(),
+            rec: None,
         }
     }
 
@@ -464,6 +467,13 @@ impl Match {
     /// An event the SERVER authors (the host's SendEvent): sender byte 0, queued on each matching peer's channel and carried by the next
     /// State that goes to that peer. Target 0xFF = every player, else one player (slot 0 included).
     pub fn send_event(&mut self, etype: u8, data: &[u8], target: u8, now: f64) {
+        if let Some(r) = self.rec.as_mut() {
+            let mut d = Vec::with_capacity(2 + data.len());
+            d.push(etype);
+            d.push(target);
+            d.extend_from_slice(data);
+            r.put(crate::rec::K_SRV, 0, now, &d);
+        }
         for (s, p) in self.peers.iter_mut() {
             if target == W::BROADCAST || target == *s {
                 p.chan.queue(etype, W::SERVER_SLOT, target, data, now);
@@ -1420,6 +1430,20 @@ impl Match {
         self.loot.tick(now, &mut txs);
         self.send_loot(txs, now);
         self.flush(now, false);
+        self.rec_log(Some(now));
+    }
+
+    /// This match's log lines since the last call into its recording (K_LOG, text), at `now` (None = the recording's last time: close).
+    /// Without a recording the lines are dropped (the tap stays bounded either way).
+    pub fn rec_log(&mut self, now: Option<f64>) {
+        let lines = self.log.drain_tap();
+        if let Some(r) = self.rec.as_mut() {
+            let t = now.unwrap_or_else(|| r.last_now());
+            for l in lines {
+                let b = l.as_bytes();
+                r.put(crate::rec::K_LOG, 0, t, &b[..b.len().min(4000)]);
+            }
+        }
     }
 
     pub fn last_recv_any(&mut self) -> f64 {

@@ -12,6 +12,8 @@
 //!                          {"op": "intstate", "sid", "stages": [s0, s1], "progress": [p0, p1], "need": 5}   interrogation progress
 //!                          {"op": "ping", "t"} | {"op": "status"}
 //!                          {"op": "voice_keep", "mid", "slot", "tag"}   keep one player's match voice (a player report; see voicerec.rs)
+//!                          {"op": "rec_keep", "mid"|"sid", "tag"}   keep the match recording (a player or bug report; see rec.rs) |
+//!                          {"op": "rec_list"} the recordings on this box
 //!                          "create" may carry "mid" (the daemon's match id): the voice files are named by it
 //!        matchd -> daemon: {"ev": "result", "sid", "gen", "winner", "info"} | {"ev": "closed", "sid", "gen", "why"} | {"ev": "pong", "t", "matches"}
 //!                          {"ev": "status", "matches": [...]}
@@ -22,6 +24,7 @@ use crate::loot::SpotDef;
 use crate::json::Json;
 use crate::log::Log;
 use crate::rng::Rng;
+use crate::rec::RecStore;
 use crate::voicerec::VoiceRec;
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, SocketAddr};
@@ -63,6 +66,9 @@ pub struct Server {
     pub voice_fwd: u64,
     /// the match voice recorder (off until main sets it from the environment)
     pub voice: VoiceRec,
+    /// the match recordings (rec.rs; off until main sets it from the environment)
+    pub rec: RecStore,
+    rec_flush_at: f64,
     /// sid -> caught panics of its match tick
     match_panics: HashMap<u32, u32>,
     pub counters: Counters,
@@ -94,6 +100,8 @@ impl Server {
             vbudget: HashMap::new(),
             voice_fwd: 0,
             voice: VoiceRec::off(),
+            rec: RecStore::off(),
+            rec_flush_at: 0.0,
             match_panics: HashMap::new(),
             counters: Counters::default(),
             udp_out: Vec::new(),
@@ -165,6 +173,9 @@ impl Server {
                 }
                 self.addr_ts.insert((sid, src), now);
                 let m = self.matches.get_mut(&sid).unwrap();
+                if let Some(r) = m.rec.as_mut() {
+                    r.put(crate::rec::K_UP, src, now, &data[7..]);
+                }
                 m.on_packet(src, &data[7..], now);
                 self.drain_match(sid);
             }
@@ -261,6 +272,11 @@ impl Server {
     pub fn control(&mut self, req: &Json, now: f64) -> Option<Json> {
         let op = req.get("op").map(|o| o.as_string()).unwrap_or_default();
         let sid_of = |r: &Json| r.get("sid").and_then(|v| v.as_i64()).map(|v| v as u32);
+        if matches!(op.as_str(), "create" | "roster" | "end" | "join" | "intstate") {
+            if let Some(r) = sid_of(req).and_then(|s| self.matches.get_mut(&s)).and_then(|m| m.rec.as_mut()) {
+                r.put(crate::rec::K_CTL, 0, now, req.dump().as_bytes());
+            }
+        }
         match op.as_str() {
             "create" => {
                 let Some(sid) = sid_of(req) else { return Some(err("create without sid")) };
@@ -295,6 +311,7 @@ impl Server {
                     }
                     let names = roster_names(&m.roster);
                     self.voice.on_create(sid, gen, &req.get("mid").map(|v| v.as_string()).unwrap_or_default(), now, names);
+                    self.rec.note_mid(sid, &req.get("mid").map(|v| v.as_string()).unwrap_or_default());
                     let m = self.matches.get_mut(&sid).unwrap();
                     let line = format!("[{:08x}] updated: map {}, mode '{}', roster {}", sid, m.map_idx, m.mode, roster_line(&m.roster));
                     self.created.insert(sid, now); // (the empty-match timer counts from the daemon's latest word)
@@ -312,9 +329,37 @@ impl Server {
                     state_hz: self.state_hz,
                 };
                 let spots = self.itemspots.get(&map_idx).cloned().unwrap_or_default();
-                let mrng = Rng::new(self.rng.next_u64());
-                let m = Match::new(sid, roster, cfg, spots, mrng, self.log.prefixed(format!("[{:08x}]", sid)));
-                self.log.line(&format!("[{:08x}] created: map {}, mode '{}', roster {}", sid, m.map_idx, m.mode, roster_line(&m.roster)));
+                let seed = self.rng.next_u64();
+                let mrng = Rng::new(seed);
+                let plog = self.log.prefixed(format!("[{:08x}]", sid));
+                // recording on: the match's own log lines go into it too (K_LOG; the tap must be on before Match::new clones the log)
+                let plog = if self.rec.on() { plog.tapped() } else { plog };
+                let mut m = Match::new(sid, roster, cfg, spots, mrng, plog);
+                let mid = req.get("mid").map(|v| v.as_string()).unwrap_or_default();
+                if self.rec.on() {
+                    let meta = Json::obj(vec![
+                        ("sid", Json::Int(sid as i64)),
+                        ("gen", Json::Int(gen)),
+                        ("mid", Json::Str(mid.to_ascii_lowercase())),
+                        ("map", Json::Int(m.map_idx)),
+                        ("mode", Json::str(&m.mode)),
+                        ("duration", Json::Num(m.duration)),
+                        ("lives", Json::Int(m.start_lives)),
+                        ("spawns", Json::Int(m.spawn_count as i64)),
+                        ("roster", req.get("roster").cloned().unwrap_or(Json::Null)),
+                        ("seed", Json::Str(format!("{:016x}", seed))),
+                        ("state_hz", Json::Num(self.state_hz)),
+                        ("unix", Json::Int(crate::rec::unix_now() as i64)),
+                        ("slots", Json::Int(crate::wire::MAX_SLOTS as i64)),
+                        ("matchd", Json::str(env!("CARGO_PKG_VERSION"))),
+                    ]);
+                    m.rec = self.rec.begin(sid, gen, &mid, now, meta);
+                }
+                let line = format!("created: map {}, mode '{}', roster {}", m.map_idx, m.mode, roster_line(&m.roster));
+                if let Some(r) = m.rec.as_mut() {
+                    r.put(crate::rec::K_LOG, 0, now, line.as_bytes());
+                }
+                self.log.line(&format!("[{:08x}] {}", sid, line));
                 self.voice.on_create(sid, gen, &req.get("mid").map(|v| v.as_string()).unwrap_or_default(), now, roster_names(&m.roster));
                 self.matches.insert(sid, m);
                 self.gen.insert(sid, gen);
@@ -377,6 +422,8 @@ impl Server {
                 None
             }
             "voice_keep" => Some(self.voice.keep(req)),
+            "rec_keep" => Some(self.rec.keep(req)),
+            "rec_list" => Some(self.rec.list()),
             "ping" => Some(Json::obj(vec![("ev", Json::str("pong")), ("t", req.get("t").cloned().unwrap_or(Json::Null)), ("matches", Json::Int(self.matches.len() as i64))])),
             "status" => {
                 let c = &self.counters;
@@ -413,7 +460,25 @@ impl Server {
             m.flush_out();
         }
         self.drain_match(sid);
-        let m = self.matches.remove(&sid);
+        let mut m = self.matches.remove(&sid);
+        if let Some(mm) = m.as_mut() {
+            mm.rec_log(None);
+        }
+        let rec = m.as_mut().and_then(|m| m.rec.take());
+        if let Some(mm) = m.as_ref() {
+            let side = Json::obj(vec![
+                ("mid", Json::Str(self.rec_mid(sid))),
+                ("sid", Json::Str(format!("{:08x}", sid))),
+                ("gen", Json::Int(self.gen.get(&sid).copied().unwrap_or(0))),
+                ("unix", Json::Int(crate::rec::unix_now() as i64)),
+                ("map", Json::Int(mm.map_idx)),
+                ("mode", Json::str(&mm.mode)),
+                ("duration", Json::Num(mm.duration)),
+                ("why", Json::str(why)),
+                ("roster", Json::Arr(roster_names(&mm.roster).into_iter().map(|(s, n, t)| Json::obj(vec![("slot", Json::Int(s as i64)), ("name", Json::Str(n)), ("team", Json::Int(t))])).collect())),
+            ]);
+            self.rec.on_close(sid, rec, why, side);
+        }
         self.created.remove(&sid);
         let gen = self.gen.remove(&sid).unwrap_or(0);
         self.addr.retain(|k, _| k.0 != sid);
@@ -447,9 +512,25 @@ impl Server {
         }
     }
 
+    /// The daemon match id of a running match's recording ("" when unknown).
+    fn rec_mid(&self, sid: u32) -> String {
+        self.rec.mid_of(sid)
+    }
+
     pub fn tick(&mut self, now: f64) {
         if let Some(line) = self.voice.tick(now, self.linked) {
             self.emit_q.push(line);
+        }
+        if let Some(line) = self.rec.tick(now, self.linked) {
+            self.emit_q.push(line);
+        }
+        if now >= self.rec_flush_at {
+            self.rec_flush_at = now + 5.0;
+            for m in self.matches.values_mut() {
+                if let Some(r) = m.rec.as_mut() {
+                    r.flush();
+                }
+            }
         }
         let sids: Vec<u32> = self.matches.keys().copied().collect();
         for sid in sids {
