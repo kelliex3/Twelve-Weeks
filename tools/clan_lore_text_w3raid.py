@@ -22,7 +22,10 @@ POOLS["owe"] = [
     ("*", "", "THE LIGHTER IN THE KITCHEN",
      "The kitchen at {site} stank of gas, a sweet heavy smell that {A} had walked straight into. {A} thumbed the lighter to see the stove. {B} slapped it out of {A}'s hand so hard the knuckle split, and it skittered under a cupboard still burning. {B} stamped it out. Neither spoke for a while, and then {A} began very quietly to laugh."),
     ("*", "", "BY THE BOOTS, THROUGH THE DUCT",
-     "{A} had wriggled into the air duct at {site} to get at a stuck hatch, and a Runner came into the pipe behind. {B} caught {A} by the ankles and hauled backwards, sixty feet of scraping tin with the Runner's hands slapping at {A}'s heels. At the grille {B} kicked it in the face. {A}'s jacket was ruined, and {A}'s elbows, and nothing else."),
+     "{A} had wriggled into the air duct at {site} to get at a stuck hatch, and a Runner came into the pipe behind. "
+     "{B} caught {A} by the ankles and hauled backwards, sixty feet of scraping tin with the Runner's hands slapping "
+     "at {A_his} heels. At the grille {B} kicked it in the face. {A}'s jacket was ruined, and {A_his} elbows, and "
+     "nothing else."),
     ("*", "", "THE SLATE ROOF",
      "The roof of {site} was slate, steep and wet, and {A} began to slide at the eaves with nothing to grab. {B} had been lying along the ridge. A coat came down by one sleeve, {A} got a fist in the other, and they hung there like washing until the others brought a ladder. The sleeve tore off at the seam in the end, a clean rip, and {B} wears it that way."),
     ("*", "", "A SOFT PLACE TO LAND",
@@ -66,13 +69,17 @@ POOLS["owe"] = [
      "{A} was too grown to be picked up, and it showed on {B}'s face. At {site} {B} lifted {A} clear off the ground all the same and ran with {A} slung across both arms like a sack of meal, with the dead and the dying going by on both sides. \"Put me down,\" said {A}, twice. {B} did not, until the gate."),
     # ---- W (15)
     ("W", "", "THE PIPE BOMB THAT WAS ALREADY LIT",
-     "{A} had lit the fuse and gone to throw it when a Scar's arrow took the bottle out of {A}'s fingers at {site}. It fell at {A}'s feet with the fuse still fizzing. {B} kicked it down a drain like a football and pulled {A} flat. The blast came up out of the grating, and the dirt rained for a minute on both of them."),
+     "{A} had lit the fuse and gone to throw it when a Scar's arrow took the bottle out of {A_his} fingers at "
+     "{site}. It fell at {A}'s feet with the fuse still fizzing. {B} kicked it down a drain like a football and "
+     "pulled {A} flat. The blast came up out of the grating, and the dirt rained for a minute on both of them."),
     ("W", "", "THE WORD AT THE BARRICADE",
      "{A} forgot the countersign, coming back to the line at {site} in the dark, and a boy of a sentry brought a rifle up and began to squeeze. \"Ember,\" said {B}, from behind, quite loudly. The rifle came down. The sentry was sick behind the barricade, and {A} stood where {A} was for a long time, with the word in {A_his} ears."),
     ("W", "", "THE ROPE IN THE RAFTERS",
      "The Scars had hung a noose in the rafters at {site}, a coarse one, for a Wolf who had not yet come, and {A} blundered into it in the dark and had it round the throat before knowing. {B} had a bayonet out and the rope cut inside a breath. {A} still turns {A_his} head from side to side before a doorway, and no one says anything to that."),
     ("W", "", "THE PLATE VEST SWAP",
-     "At the gate that morning {B} had swapped plate vests with {A}, on a hunch, without saying why, and the hunch had been wrong in every way but one. At {site} a round took {A} square in the chest. The plate was {B}'s plate, with {B}'s initials scratched into it, and it stopped the round. {A} wears it still."),
+     "At the gate that morning {B} had swapped plate vests with {A}, on a hunch, without saying why, and the hunch "
+     "had been wrong in every way but one. At {site} a round took {A} square in the chest. The plate was {B}'s "
+     "plate, with {B_his} initials scratched into it, and it stopped the round. {A} wears it still."),
     ("W", "", "THE SCARF ABOVE THE JAW",
      "The stranger in the Wolf coat at {site} had a scarf wound high over the jaw, and {B} did not like it. \"Take that off,\" {B} said. The stranger did not, and a long knife came out of the coat, and the cheek under the scarf had been cut. {B} was already moving. The knife went into the plaster where {A} had been standing a moment before."),
     ("W", "", "THE TRUCK THROUGH THE GATE",
@@ -92,7 +99,10 @@ POOLS["owe"] = [
     ("W", "", "THE LEASH IN TIME",
      "The patrol dog at {site} caught the smell of infection in the dark, and then the smell of {A}, who was bleeding, and lunged. {B} had the leash round a fist and held, and talked the animal down in a low voice. It lay with its chin on {A}'s boot, trembling. {A} had never liked the dogs, and had gone to the kennels by the next week."),
     ("W", "", "THE SPOTTER'S SHOUT",
-     "{B} had been given the binoculars and the roof of {site}, and nobody had expected much. At the last moment {B} shouted, \"Left!\" into the street, and {A} went left, and the arrow went into the wall where {A}'s head had been. The quartermaster has been trying to give {B} a better position ever since, and {B} keeps asking for the roof."),
+     "{B} had been given the binoculars and the roof of {site}, and nobody had expected much. At the last moment {B} "
+     "shouted, \"Left!\" into the street, and {A} went left, and the arrow went into the wall where {A_his} head had "
+     "been. The quartermaster has been trying to give {B} a better position ever since, and {B} keeps asking for the "
+     "roof."),
     ("W", "", "THE BANK GATE",
      "The old iron gate of the bank at {site} had stood open for twenty-five years and nobody had thought to try it. {B} swung it shut with a groan of rust, a half-second after {A} was through, with a Scar's hammer coming down on the bars. The hammer rang. {A} stood on the safe side with both hands round the lock, and could not stop shaking, and could not stop laughing."),
     # ---- S (15)
@@ -139,7 +149,9 @@ POOLS["raid.downs"] = [
     ("*", "", "THE IRONING BOARD",
      "An ironing board makes a poor stretcher, but it was what there was in the house at {site}. {B} stripped the cover off and tied {A} to it with the flex of a lamp. The legs would not stay folded, and clanked the whole mile. {A} gave directions from the board like a general, and was ignored."),
     ("*", "", "A SHEET FOR A SLING",
-     "{B} tore a bedsheet in half at {site2} and wound it twice round {A}'s ribs and over {B}'s own shoulders, so that {A} hung on {B}'s back like a baby in a sling. It held. It held over the fence and the ditch and the long road after. When the sheet was cut free at the gate, it had a stain on it in the shape of a map."),
+     "{B} tore a bedsheet in half at {site2} and wound it twice round {A}'s ribs and over {B_his} own shoulders, so "
+     "that {A} hung on {B_his} back like a baby in a sling. It held. It held over the fence and the ditch and the "
+     "long road after. When the sheet was cut free at the gate, it had a stain on it in the shape of a map."),
     ("*", "", "THE LAMP IN THE TEETH",
      "{B} had a lamp and a wounded friend and only two hands. So {B} held the lamp in {B_his} teeth by the wire handle and carried {A} out of the cellar of {site} with both arms. The light swung with every step. {A} said later it was like being carried by a lighthouse."),
     ("*", "", "A HAT OVER THE EYES",
@@ -171,7 +183,9 @@ POOLS["raid.downs"] = [
     ("*", "", "A STRANGER'S LAP",
      "The squad's youngest sat on the camp steps with {A}'s head in {B_his} lap, waiting for the medic, a stranger of three weeks. {B} kept a hand on {A}'s hair. {B} was not sure {B_he} {B_was} allowed. No one told {B} to stop, and {dn} of us were carried through that gate that night."),
     ("*", "", "THE RACE TO THE DOOR",
-     "The door of {site} was thirty yards away, and {B} said, \"Race you,\" in a flat voice. {A} was not able to race. {B} carried {A} the thirty yards in a series of heaving jogs, counting {A}'s weight in groans. At the door {B} said, \"I win.\" {A} said that was cheating, and was heard by the whole squad."),
+     "The door of {site} was thirty yards away, and {B} said, \"Race you,\" in a flat voice. {A} was not able to race. "
+     "{B} carried {A} the thirty yards in a series of heaving jogs, counting {A_his} weight in groans. At the door "
+     "{B} said, \"I win.\" {A} said that was cheating, and was heard by the whole squad."),
     ("*", "", "CHEWING THE LEATHER",
      "The medic had run out of anything to bite on, and {B} took the strap from {B_his} own watch and put it between {A}'s teeth at {site2}. {A} bit it nearly through. The strap hangs now on a nail by {B}'s bunk, with the marks of {A}'s teeth in it, and the watch has no strap at all."),
     ("*", "", "THE FLOOR OF THE PHARMACY",
@@ -196,7 +210,9 @@ POOLS["raid.downs"] = [
     ("W", "", "THE DOG ON THE LEGS",
      "The big patrol dog lay across {A}'s legs on the way back, an unasked-for hot-water bottle with a wet nose, and would not be moved. {B} walked beside it with the lead slack. The handler said it had never done such a thing. The dog was given a bone at the gate and ignored it, and sat by {A}'s cot."),
     ("W", "", "A CHINSTRAP IN THE TEETH",
-     "{B} was missing a hand to carry {A}, so {B} bit the chinstrap of {A}'s helmet and dragged with {B_his} teeth and the one good arm out of {site}. It is not a thing the manual describes. The strap came out of {B}'s mouth with the taste of old sweat and brass, and {B} could not stop spitting."),
+     "{B} was missing a hand to carry {A}, so {B} bit the chinstrap of {A_his} helmet and dragged with {B_his} teeth "
+     "and the one good arm out of {site}. It is not a thing the manual describes. The strap came out of {B}'s mouth "
+     "with the taste of old sweat and brass, and {B} could not stop spitting."),
     ("W", "", "A SIGNAL FOR COVER",
      "{B} raised one fist over the car at {site}, the signal for cover, and the entire line opened fire on the roofs at once, with no further word. In the noise {B} crawled out into the open and took {A} by the straps. A Wolf line laying down a wall of fire for two people: nobody would have believed it a year ago."),
     ("W", "", "THE NAMES IN PENCIL",

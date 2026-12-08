@@ -32,7 +32,9 @@ POOLS["raid.downs"] = [
     ("*", "", "A WET CLOTH FOR THE SPORES",
      """The room at {site} was grey with spores, and {A} went down in it halfway through a breath. {B} wet a rag from a canteen, tied it over {A}'s nose and mouth and dragged {A} out backwards through the cloud, holding {B_his} own breath. {B} was blue at the lips in the corridor. {A} was breathing."""),
     ("*", "", "WRIST TO WRIST",
-     """After the second time {B} lost {A} in the smoke at {site}, {B} tied {B_his} wrist to {A}'s with a bootlace. They went through the rest of {map} like that, a hand's length apart. We were down {dn} times in all, and the lace stayed on until we were inside the gate."""),
+     "After the second time {B} lost {A} in the smoke at {site}, {B} tied {B_his} wrist to {A_hers} with a bootlace. "
+     "They went through the rest of {map} like that, a hand's length apart. We were down {dn} times in all, and the "
+     "lace stayed on until we were inside the gate."),
     ("*", "", "THE HOUR ON THE WRIST",
      """{B} scratched the time on {A}'s wrist with a stub of charcoal after the tourniquet went on, so the medic would know how long it had been. The numbers were crooked. At the camp the medic read them, swore, and cut the knot loose with two minutes to spare."""),
     ("*", "", "A STRANGER'S COAT",
@@ -48,7 +50,9 @@ POOLS["raid.downs"] = [
     ("*", "", "A FIST IN THE JACKET",
      """In the cart on the road home {A} had a fist wrapped in the front of {B}'s jacket and would not open it. {B} did not try to make {A}. When the medic came to cut {A} out of the sleeve, {B} had to be cut out of the jacket too, and neither seemed to mind."""),
     ("*", "", "BREATH FOR BREATH",
-     """The basement at {site} was flooded to the waist and {A} had gone under and not come up. {B} got {A} onto the stairs, leaned on {A}'s chest with the heel of {B_his} hand and counted until the water came out of {A}'s mouth. It took a long time. {A} says the counting was the worst of it."""),
+     "The basement at {site} was flooded to the waist and {A} had gone under and not come up. {B} got {A} onto the "
+     "stairs, leaned on {A_his} chest with the heel of {B_his} hand and counted until the water came out of {A_his} "
+     "mouth. It took a long time. {A} says the counting was the worst of it."),
     ("*", "", "HANGING FROM A JOIST",
      """The floor at {site} gave way and {A} went through it. {B} hung from a joist by one arm with {A}'s wrist in the other hand until the rest of us came with a rope. Neither would say how long it was. Both of {B}'s palms were open for a week."""),
     ("*", "", "A BAD SONG, WELL SUNG",
@@ -128,7 +132,9 @@ POOLS["raid.downs"] = [
     ("W", "", "THE BANDOLIER FOR A SPLINT",
      """The bandolier was empty, and it made a good splint, two straps and a flat pouch. {B} fitted it to {A}'s wrist at {site} and tightened the buckle with a stubby fingertip. The wrist set straight. {A} carries it still, with {B}'s initials in biro on the leather."""),
     ("W", "", "THE BOARD AT THE FOB",
-     """When the raid was done the sergeant chalked the names of the downed on the board by the armoury, {dn} of us, one under the other. {B} went to the board and chalked an arrow from {A}'s name to {B}'s own, and no one rubbed it out."""),
+     "When the raid was done the sergeant chalked the names of the downed on the board by the armoury, {dn} of us, "
+     "one under the other. {B} went to the board and chalked an arrow from {A}'s name to {B_his} own, and no one "
+     "rubbed it out."),
     ("W", "", "THE CHECK AT THE GATE",
      """The guard at the FOB gate checked {A}'s arms and neck for bites, as the guard checks everyone, and {B} stood beside {A} the whole time with a hand on the dressing. The guard found only the old scars. {B} had pulled {A} out of {site}, and was not leaving now."""),
     ("W", "", "ONE WORD INTO THE RADIO",
@@ -148,7 +154,9 @@ POOLS["raid.downs"] = [
     ("S", "", "THE THREE WHISTLES",
      """{B} whistled the call for a carry, three notes, rising, from the broken wall at {site}, and the whistles came back from three sides. {A} lay in the grass and heard them closing. By the time the bearers came {B} had no breath left to whistle with, and sat with {B_his} head between {B_his} knees."""),
     ("S", "", "UNDER THE ARROWS",
-     """The archers on the roof shot over {B}'s head as {B} knelt at {site}, a hissing roof of arrows. {B} did not look up. {B} cut the cord that tied {A}'s wrist and breathed into {A}'s mouth twice. The roof of arrows lasted four minutes, which was the whole of the rescue."""),
+     "The archers on the roof shot over {B}'s head as {B} knelt at {site}, a hissing roof of arrows. {B} did not "
+     "look up. {B} cut the cord that tied {A}'s wrist and breathed into {A_his} mouth twice. The roof of arrows "
+     "lasted four minutes, which was the whole of the rescue."),
     ("S", "", "THE PROPHET'S WORDS",
      """{B} said the Prophet's words over {A} on the floor of {site}, under breath, the way one says them to a child: that we do not leave the one who is hurt. It was not a prayer for the dead. {A} opened {A_his} eyes at the third line and said the fourth, and they went on together."""),
     ("S", "", "A DOOR OF THE FAITHFUL",
@@ -176,7 +184,9 @@ POOLS["raid.downs"] = [
     ("S", "", "THE BOAT HOME",
      """We crossed by boat in the dark and the water was cold on the oars. {B} sat on the thwart with {A}'s head in {B_his} lap and a hand over the wound, and talked to {A} about nothing: a field, a goat, a bad cook. {dn} of us were down in that boat. The cook was on the shore with the lantern."""),
     ("S", "", "THE ELDER'S COUNT",
-     """The Elder counted us at the water's edge, from the first boat to the last, with a finger tapping the air. {dn} of us were wounded, and every one of us was alive. The Elder counted twice. At the second count {B} was seen to be holding {A} up by the belt, and a hand was laid on {B}'s head."""),
+     "The Elder counted us at the water's edge, from the first boat to the last, with a finger tapping the air. {dn} "
+     "of us were wounded, and every one of us was alive. The Elder counted twice. At the second count {B} was seen "
+     "to be holding {A} up by the belt, and a hand was laid on {B_his} head."),
     ("S", "", "SALT ON THE LIP",
      """{B} wet a finger in the sea at the landing and put salt on {A}'s lip, as the old women of the island do for a child who has fainted. {A} spat. {B} did it a second time. This was the first time {A} laughed since {site}, and a thing worth the second finger."""),
     ("S", "", "A LOW PRAYER OVER THE STITCHES",
@@ -230,7 +240,9 @@ POOLS["raid.big"] = [
     ("*", "", "NOBODY LEFT TO ASK",
      """At {site} there was no one to ask whether we should go on, because every one of the dead had already been dealt with. {A} stood in the doorway and said it was like a field after the scythe. {B} said that was a hell of a way to put it, and {A} said {A_he} knew."""),
     ("*", "", "THE FLOOR AT SUPPER",
-     """We ate on the floor of the hall because the benches were being used for the wounded. The soup was thin. {A} fed {B} a spoonful at a time, since {B}'s hands would not hold. {k} of the dead were lying behind us on the road, and the soup was hot."""),
+     "We ate on the floor of the hall because the benches were being used for the wounded. The soup was thin. {A} "
+     "fed {B} a spoonful at a time, since {B_his} hands would not hold. {k} of the dead were lying behind us on the "
+     "road, and the soup was hot."),
     ("*", "loss", "A COSTLY RETREAT",
      """We left {map} at a run, trading bodies for yards. {B} covered the retreat from the top of the stair and {A} carried the wounded down it. The dead we left on the stairs were {k} and the living we left in {map} were none, and still the day was a defeat."""),
     ("*", "", "SOMEONE'S SHOPPING LIST",
@@ -242,7 +254,9 @@ POOLS["raid.big"] = [
     ("*", "", "THE WALK TO THE WELL",
      """In the morning {A} walked to the well alone and stayed there. {B} saw from the window and did not go out. At the end of an hour {A} came back, a full bucket in each hand, and set one down at {B}'s door."""),
     ("*", "win", "A QUIET MEDAL",
-     """Nobody gave out medals, and nobody was fool enough to ask for one. {B} did leave a bowl of the good dried apple on {A}'s step, and a note in {B}'s square hand. It said: for {map}. {A} ate the apple very slowly and kept the note in a jacket pocket."""),
+     "Nobody gave out medals, and nobody was fool enough to ask for one. {B} did leave a bowl of the good dried "
+     "apple on {A}'s step, and a note in {B_his} square hand. It said: for {map}. {A} ate the apple very slowly and "
+     "kept the note in a jacket pocket."),
 
     # ---- W (9) ----
     ("W", "", "THE ARMOURY AT NIGHT",

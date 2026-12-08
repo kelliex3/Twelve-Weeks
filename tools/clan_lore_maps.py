@@ -69,7 +69,10 @@ MAPS["Forest"] = {
         ],
         "enemy": [
             ("W", "Anokid", "HUNG FROM THE FIR",
-             """{B} saw the body from the logging road: a Wolf hanging from the lowest branch of a fir, boots a hand above the ferns. The Scars had cut {A} open from breastbone to belt and left {A_him} to turn in the wind. {B} climbed up and cut {A} down with the knife {B} kept for fish, and found a whistle carved from bone pushed into {A}'s mouth."""),
+             "{B} saw the body from the logging road: a Wolf hanging from the lowest branch of a fir, boots a hand above the "
+             "ferns. The Scars had cut {A} open from breastbone to belt and left {A_him} to turn in the wind. {B} climbed up "
+             "and cut {A} down with the knife {B} kept for fish, and found a whistle carved from bone pushed into {A_his} "
+             "mouth."),
             ("W", "Anokid", "ARROWS IN THE CREEK",
              """Three arrows stood in {A}'s back, fletched with grey feathers. {A} had been dragged to the creek and left half in the water, hands tied with the scarred bark of a cedar strip. {B} pulled the arrows one by one and carried them home in {B_his} fist, so that the camp would see how close the Scars had come."""),
             ("S", "Anokid", "THE WOLF SIGN AT THE GATE",
@@ -191,13 +194,16 @@ MAPS["School"] = {
     "found": {
         "inf": [
             ("*", "Anokid", "THE CAFETERIA",
-             """In the cafeteria, under the faded lunch menu, the long tables had been shoved aside. {A} lay on the tile where the line used to start. {B} counted the bites, then stopped counting, and wrapped {B_his} {A_rel} in the tablecloth from the nearest table. {A_item} was still tied to {A}'s belt loop, as if {A} had meant to come home."""),
+             "In the cafeteria, under the faded lunch menu, the long tables had been shoved aside. {A} lay on the tile where "
+             "the line used to start. {B} counted the bites, then stopped counting, and wrapped {B_his} {A_rel} in the "
+             "tablecloth from the nearest table. {A_item} was still tied to {A_his} belt loop, as if {A} had meant to come "
+             "home."),
             ("*", "Anokid", "THE GYM FLOOR",
              """The painted lines on the gym floor were still crisp under the dust, and {B} walked them to the foul line, where {A} lay. The Clickers had done it in the dark, and the dark had been kind enough to hide most of what they had done. {B} sat on the floor with {B_his} {A_rel} until the light in the high windows went orange."""),
         ],
         "turned": [
             ("*", "Anokid", "BEHIND THE CURTAIN",
-             """Behind the auditorium curtain, {B} heard a sound like chalk dragged slowly down a board. {A} was crouched in the wings with {A_his} hands over {A_his} face, and the face under the fingers was no longer {A_his}. {A} had hidden the bite for two days. {B} knelt, said what had to be said, and ended it with {A_item} still in {B_his} other hand."""),
+             """Behind the auditorium curtain, {B} heard a sound like chalk dragged slowly down a board. {A} was crouched in the wings with {A_his} hands over {A_his} face, and the face under the fingers was no longer {A_hers}. {A} had hidden the bite for two days. {B} knelt, said what had to be said, and ended it with {A_item} still in {B_his} other hand."""),
             ("*", "Anokid", "THE LAB",
              """In the science lab a Runner stood with its forehead pressed against the cracked skeleton, as if asking it something. {B} knew the back, the set of the shoulders, the way the left foot turned out. It took {B} a long time to say {A}'s name, and a longer time to lift the hatchet."""),
         ],
@@ -279,7 +285,9 @@ MAPS["Shipyard"] = {
         ],
         "enemy": [
             ("W", "Anokid", "HUNG FROM THE CRANE",
-             """The Scars had strung {A} from the crane's hook with the harbour's old anchor chain. They had stripped {A} to the waist, and cut the wolf's head from {A}'s patch and pinned it to the chain. {B} climbed up and let the hook down, hand over hand, and the chain screamed the whole way."""),
+             "The Scars had strung {A} from the crane's hook with the harbour's old anchor chain. They had stripped {A} to "
+             "the waist, and cut the wolf's head from {A_his} patch and pinned it to the chain. {B} climbed up and let the "
+             "hook down, hand over hand, and the chain screamed the whole way."),
             ("W", "Anokid", "THE PIER AT DAWN",
              """{A} was laid out on the east pier with the hands tied, the way the Scars lay out their trophies. They had put an arrow through each shoulder and none through the heart. {B} found {B_his} {A_rel} still warm, and spent the length of the pier wishing {B_he} had been there an hour earlier."""),
             ("S", "Anokid", "WOLF HOOKS",
@@ -829,7 +837,9 @@ MAPS["Suburbs"] = {
             ("*", "Anokid", "THE PLAYROOM",
              """In the playroom a Runner sat at the plastic kitchen, clattering toy pots with both hands. {B} saw the scarf {A} used to wear and the way the shoulders sagged, and knew. {B} watched the pots for as long as {B} could stand it, and then went in with the hatchet low."""),
             ("*", "Anokid", "BACK PORCH",
-             """On the back porch beside the broken barbecue something turned its face to the sound of {B}'s boots. It had {A}'s hair and {A}'s height and nothing else. {B} said the first word of an old promise, and ended it with the second."""),
+             "On the back porch beside the broken barbecue something turned its face to the sound of {B}'s boots. It had "
+             "{A}'s hair and {A_his} height and nothing else. {B} said the first word of an old promise, and ended it with "
+             "the second."),
         ],
         "old": [
             ("*", "Anokid", "THE SEALED CLOSET OPENS",
@@ -973,7 +983,7 @@ MAPS["Hillside"] = {
         ],
         "old": [
             ("*", "Anokid", "THE CULVERT",
-             """In the culvert under the road the spores came out to meet {B}. {A} was there, rooted into the wet concrete with a white crust over {A_his} face, a half-circle of fungus spreading round {A_his} on the pipe. {B} did not go in, but sat on the lip of the culvert in the sun, and talked to what was left, for a good long while."""),
+             """In the culvert under the road the spores came out to meet {B}. {A} was there, rooted into the wet concrete with a white crust over {A_his} face, a half-circle of fungus spreading round {A_hers} on the pipe. {B} did not go in, but sat on the lip of the culvert in the sun, and talked to what was left, for a good long while."""),
             ("*", "Anokid", "THE YELLOW HOUSE",
              """The porch of the yellow house had caved in on a thick grey bloom, and {A} lay under it, grown through the boards. The cordyceps had climbed the rafters and flowered. {B} stood in the garden, a cloth tight round {B_his} nose, and read the boots, the belt, and the {A_item}, and knew."""),
         ],

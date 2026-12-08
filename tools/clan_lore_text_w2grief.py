@@ -99,9 +99,9 @@ POOLS["grief.numb"] = [
      "smelled of {A} before the draught moved it on. {B} walked out. Behind {B} the scout stood holding the soap and "
      "not knowing what to do with it, until the cook took it away and put it in the cupboard."),
     ("W", "love", "ONE EARPIECE",
-     "{A} and {B} had always shared a radio on watch, one earpiece each with a cord between, and the cord lay coiled in "
-     "{B}'s kit with its second earpiece. On the roof that night {B} wore only the one and let the other swing, and kept "
-     "the volume low, in case somebody on the net spoke in {A}'s cadence."),
+     "{A} and {B} had always shared a radio on watch, one earpiece each with a cord between, and the cord lay coiled "
+     "in {B_his} kit with its second earpiece. On the roof that night {B} wore only the one and let the other swing, "
+     "and kept the volume low, in case somebody on the net spoke in {A}'s cadence."),
     ("W", "love", "THE LEAVE PASS ON THE BOARD",
      "On the FOB notice board hung the leave pass the two of them had put in for, three days at the river cabin, signed by "
      "the captain back in spring. It still carried both names and one date. {B} took it down, folded it small, and put it "
@@ -132,9 +132,9 @@ POOLS["grief.numb"] = [
      "the water tower counting all ninety, because somebody had to say the numbers. At the top the sentry looked down, and "
      "counted the last two under {B_his} breath so that it came out even."),
     ("W", "sib", "A SCOPE SET FOR ANOTHER EYE",
-     "{A}'s scope was zeroed for {A}'s eye, with a notch of tape on the dial, and {B} lay behind the rifle on the roof and "
-     "could not make it right. Every correction drifted a hair off. At last {B} left the tape where it was and learned to "
-     "see the way {A} had seen, a little to the left."),
+     "{A}'s scope was zeroed for {A_his} eye, with a notch of tape on the dial, and {B} lay behind the rifle on the "
+     "roof and could not make it right. Every correction drifted a hair off. At last {B} left the tape where it was "
+     "and learned to see the way {A} had seen, a little to the left."),
     ("W", "sib", "THE DOG AND THE EMPTY FLANK",
      "The patrol dog kept stopping at one spot on the right of the line, where {A} always used to walk, and sitting down to "
      "wait. {B} pulled at the lead twice before giving up and letting the animal sit. After a minute the whole squad had "
@@ -148,9 +148,9 @@ POOLS["grief.numb"] = [
      "had never answered it with anything but patience. Out on the cliff path {B} gave it once to the wind. Far below a "
      "gull answered, wrongly, and {B} sat down on the stones."),
     ("S", "sib", "A LOCK OF HAIR",
-     "The Elders let {B} cut one lock from {A}'s head before the prayers, and {B} wound it twice round a finger and knotted "
-     "it. Born a year apart, the two of them, and {B} had always assumed the order would run the other way. {B} said so to "
-     "the Elder, and the Elder, to {B}'s surprise, agreed."),
+     "The Elders let {B} cut one lock from {A}'s head before the prayers, and {B} wound it twice round a finger and "
+     "knotted it. Born a year apart, the two of them, and {B} had always assumed the order would run the other way. "
+     "{B} said so to the Elder, and the Elder, to {B_his} surprise, agreed."),
     # ---- fri: A is B's old friend
     ("*", "fri", "THE NONSENSE WORD",
      "In the old days {A} and {B} had a nonsense word they muttered at checkpoint gates to make each other laugh while the "
@@ -306,9 +306,9 @@ POOLS["grief.item"] = [
      "went quiet, one for the voice that came and one for the voice that did not. The relief arrived and found {B} asleep "
      "sitting up, both hands still closed."),
     ("W", "", "THE KENNEL MASTER'S TEST",
-     "The kennel master said a dog never forgets a smell, and let {B} lay {A_item} before the nose of {A}'s old dog. The "
-     "dog sniffed it for a long time, looked up at {B}, sighed, and lay down with its chin on {B}'s boot. It was a very "
-     "small mercy, and {B} took it."),
+     "The kennel master said a dog never forgets a smell, and let {B} lay {A_item} before the nose of {A_his} old "
+     "dog. The dog sniffed it for a long time, looked up at {B}, sighed, and lay down with its chin on {B_his} boot. "
+     "It was a very small mercy, and {B} took it."),
     ("W", "", "SIGNED FOR IN BLOCK CAPITALS",
      "{B} signed the effects ledger for {A_item} in block capitals at the foot of a page full of the dead, under a column "
      "headed RECEIVED. It was the only column {B} could bear to write in. The clerk stamped it, WLF and a date, and for "
@@ -569,9 +569,9 @@ POOLS["grief.vow"] = [
      "a time, for an hour a day. Most of them broke something. 'The floors out there are worse,' said {B}, and went back "
      "to laying out more bottles."),
     ("*", "", "THE ROPE ON THE STAIRS",
-     "{B} began tying the squad together on stairwells, waist to waist, ten feet apart, and the habit came to be called "
-     "{B}'s rope. It was a nuisance on corners. Within the month it saved one person on a rotten stair, and after that "
-     "nobody cursed it."),
+     "{B} began tying the squad together on stairwells, waist to waist, ten feet apart, and the habit came to be "
+     "called {B_his} rope. It was a nuisance on corners. Within the month it saved one person on a rotten stair, and "
+     "after that nobody cursed it."),
     ("*", "", "EVERY WAY OUT",
      "{B} walked every building the camp used and wrote the exits on a slate: every door, window, hatch and fire stair, "
      "with a rule beside each for where to go. The squads learned the slate by heart, and {B} tested them in the dead of "
@@ -599,8 +599,8 @@ POOLS["grief.vow"] = [
      "coming from fall back, in the dark. The dogs, hearing it, grew restless."),
     ("W", "", "WHAT THE NORTH WALL HEARD",
      "{B} went to the north wall at night and said what {B} thought of the Scars across the dark ground, loudly and "
-     "fluently, for an hour. The wall guard let {B} finish. When {B}'s voice cracked the guard put a canteen in {B}'s "
-     "hand and observed that the Scars had not understood a word, but the dogs had, and approved."),
+     "fluently, for an hour. The wall guard let {B} finish. When {B}'s voice cracked the guard put a canteen in "
+     "{B_his} hand and observed that the Scars had not understood a word, but the dogs had, and approved."),
     ("W", "", "A SILENT BIRD, A NEAT ROOF",
      "{B} took the recruits out onto the stadium ramps and taught them the signs of a Scar ambush: the silent birds, the "
      "scrape of a bone whistle, a rooftop that was too neat. Two recruits quit by the second week. {B} did not mind. "
@@ -667,9 +667,9 @@ POOLS["grief.end.ok"] = [
      "bucket of tar and a stack of shingles, and sat astride the ridge hammering, humming, and swearing. By noon the "
      "dripping had stopped. {B} came down tarred to the elbows and very hungry."),
     ("*", "", "A PATCH OF TYRE ON THE SOLE",
-     "{B} resoled the boots of the new arrival by the stove, with a patch of tyre rubber and a great deal of patience, "
-     "saying nothing of the fact that it was how {A} had resoled {B}'s, years back. The new arrival said thank you. {B} "
-     "said it was nothing, and knew exactly what it was."),
+     "{B} resoled the boots of the new arrival by the stove, with a patch of tyre rubber and a great deal of "
+     "patience, saying nothing of the fact that it was how {A} had resoled {B_hers}, years back. The new arrival "
+     "said thank you. {B} said it was nothing, and knew exactly what it was."),
     # ---- W
     ("W", "", "THE ORDER OF THE PARTS",
      "{B} showed the replacement, a recruit with unsteady hands, how to strip and clean a rifle: brush, oil, the cloth "

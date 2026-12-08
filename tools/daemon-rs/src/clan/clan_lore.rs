@@ -848,8 +848,16 @@ impl<'a> Day<'a> {
             for r in rows {
                 acc += r.get(1).map(int_of).unwrap_or(0) as u64;
                 if roll < acc {
+                    let sc = strv(r, 0).to_string();
+                    if sc == "bite" {
+                        let il = x.get("il").filter(|v| truthy(v)).map(pystr).unwrap_or_default();
+                        let cover = tb("BITE_COVER").as_array().map_or(false, |a| a.iter().any(|v| pystr(v) == il));
+                        if self.lo.get("hs").map(int_of).unwrap_or(0) >= 2 || !cover {
+                            return cause; // (starving camp, or the diary named a sickness a bite cannot pass for)
+                        }
+                    }
                     self.lo["sd"] = json!(self.day);
-                    return strv(r, 0).to_string();
+                    return sc;
                 }
             }
         }
@@ -880,8 +888,9 @@ impl<'a> Day<'a> {
             _ => None,
         };
         let kid = stage_r(&a.r) == "kid";
+        let lone_pool = if kid && matches!(cause, "illness" | "starved" | "mercy") { Some("lone.kid") } else { lone_pool }; // an orphan: the camp tells it
         if let Some(bb) = &b {
-            if matches!(cause, "bite" | "bite_kin" | "turned" | "mercy") && stage_v(bb) == "kid" {
+            if matches!(cause, "bite" | "bite_kin" | "turned" | "mercy" | "lost" | "walkout") && stage_v(bb) == "kid" {
                 let alt: Vec<Value> = bonds_of(&self.lo, xi).into_iter().filter_map(|j| self.by_id(j)).filter(|q| stage_v(q) != "kid").collect();
                 if let Some(q0) = alt.first() {
                     rel = bond(&self.lo, xi, vi(q0, "i"));
@@ -988,20 +997,29 @@ impl<'a> Day<'a> {
             "turned" => Some("turned.end"),
             "mercy" => Some("mercy.end"),
             "attack" => Some("atk.fall"),
-            "illness" => Some(if kid { "fade.ill.kid" } else if stg == "elder" { "fade.elder" } else { "fade.ill" }),
+            "illness" => Some(if kid { "fade.ill.kid" } else if stg == "elder" { "fade.elder" } else if self.lo.get("hs").map(int_of).unwrap_or(0) >= 2 { "fade.hungry" } else { "fade.ill" }),
             "starved" => Some(if kid { "fade.starve.kid" } else if stg == "elder" { "fade.elder" } else { "fade.starve" }),
             _ => None,
         };
         let Some(pool) = pool else { return false };
         let extra: &[&str] = if self.m.is_some() { &["map"] } else { &[] };
         let mut i = self.pick2(pool, &a, &bp, Some(rel.0.as_str()), extra, &xn);
-        if i.is_none() && matches!(pool, "fade.ill.kid" | "fade.starve.kid" | "fade.elder") {
+        let mut as_camp = false;
+        if i.is_none() && kid {
+            // (bound to the child but not kin: told from the camp's side)
+            i = self.pick("lone.kid", Some(&a), None, Some(&bp), None, None, &[], &xn);
+            as_camp = true;
+        } else if i.is_none() && matches!(pool, "fade.ill.kid" | "fade.starve.kid" | "fade.elder" | "fade.hungry") {
             i = self.pick2(if cause == "illness" { "fade.ill" } else { "fade.starve" }, &a, &bp, Some(rel.0.as_str()), &[], &xn);
         }
         let Some(i) = i else { return false };
         let idx = self.new_thread(cause, &aval, Some(&b), Some(&rel), None);
         let id = vs(self.th(idx), "id");
-        self.emit(&i, &ppl, &s, "grieving", Some((&id, 0)), Some(&relmap));
+        if as_camp {
+            self.emit(&i, &[("A", Some(a)), ("C", Some(bp))], &s, "grieving", Some((&id, 0)), None);
+        } else {
+            self.emit(&i, &ppl, &s, "grieving", Some((&id, 0)), Some(&relmap));
+        }
         self.remember(x, cause, None);
         self.start_grief(x, Some(&b), Some(&rel), None);
         true
@@ -1358,6 +1376,79 @@ impl<'a> Day<'a> {
         }
     }
 
+    // py: clan_lore.py _short_row
+    /// Days the clan brought home less than it needs, and the first full meal after two or more of them.
+    fn short_row(&mut self, hs_prev: i64) -> bool {
+        let hs = self.lo.get("hs").map(int_of).unwrap_or(0);
+        let day = self.day;
+        let pool: &str = if hs == 0 {
+            if hs_prev < 2 {
+                return false;
+            }
+            "short.end"
+        } else {
+            if self.lo.get("nh").map(int_of).unwrap_or(0) >= cn("SHORT_MAX") {
+                return false;
+            }
+            let k = if hs == 1 { 0 } else if hs <= 3 { 1 } else { 2 };
+            if pct(hh!(self.seed, "short", day)) as i64 >= tb("SHORT_P")[k].as_i64().unwrap_or(0) {
+                return false;
+            }
+            if hs == 1 { "short.first" } else if hs <= 3 { "short.mid" } else { "short.long" }
+        };
+        let mut pairs: Vec<(Value, Value)> = Vec::new();
+        let keys: Vec<String> = self.lo["b"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        for k in keys {
+            let mut it = k.splitn(2, '-');
+            let ai: i64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            let bi: i64 = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            let (Some(mut a), Some(mut b)) = (self.by_id(ai), self.by_id(bi)) else { continue };
+            if stage_v(&a) == "kid" && stage_v(&b) == "kid" {
+                continue;
+            }
+            if stage_v(&a) == "kid" {
+                std::mem::swap(&mut a, &mut b);
+            }
+            pairs.push((a, b));
+        }
+        pairs.sort_by_key(|z| hh!(self.seed, "shpair", day, vi(&z.0, "i"), vi(&z.1, "i")));
+        let kids: Vec<(Value, Value)> = pairs.iter().filter(|z| stage_v(&z.1) == "kid").cloned().collect();
+        let adults: Vec<(Value, Value)> = pairs.iter().filter(|z| stage_v(&z.1) != "kid").cloned().collect();
+        let mut tries: Vec<((Value, Value), &str)> = Vec::new();
+        if hs > 0 && !kids.is_empty() && (pct(hh!(self.seed, "shkid", day)) as i64) < cn("SHORT_KID_P") {
+            tries.extend(kids.iter().take(2).map(|z| (z.clone(), "short.kid")));
+            tries.extend(adults.iter().take(2).map(|z| (z.clone(), pool)));
+        } else {
+            tries.extend(adults.iter().take(4).map(|z| (z.clone(), pool)));
+        }
+        if tries.is_empty() {
+            let mut grown: Vec<Value> = self.people().into_iter().filter(|p| stage_v(p) != "kid").collect();
+            grown.sort_by_key(|p| hh!(self.seed, "shlone", day, vi(p, "i")));
+            if grown.len() >= 2 {
+                tries.push(((grown[0].clone(), grown[1].clone()), pool));
+            }
+        }
+        let mut s = self.sym_base();
+        if self.m.is_some() {
+            let map = self.map.clone().unwrap_or_default();
+            self.sym_map(&mut s, &map, false, "");
+        }
+        let ex: &[&str] = if self.m.is_some() { &["map"] } else { &[] };
+        for ((a, b), pl) in tries {
+            let rel = bond(&self.lo, vi(&a, "i"), vi(&b, "i"));
+            let ap = self.pp(&a, false);
+            let bp = self.pp(&b, false);
+            if let Some(i) = self.pick(pl, Some(&ap), Some(&bp), None, None, rel.as_ref().map(|r| r.0.as_str()), ex, "short") {
+                if hs > 0 {
+                    self.lo["nh"] = json!(self.lo.get("nh").map(int_of).unwrap_or(0) + 1);
+                }
+                let relmap: Option<Rel> = rel.as_ref().map(|r| vec![("A", Some(r.0.clone())), ("B", Some(r.1.clone()))]);
+                return self.emit(&i, &[("A", Some(&ap)), ("B", Some(&bp))], &s, if hs == 0 { "cheerful" } else { "worried" }, None, relmap.as_ref());
+            }
+        }
+        false
+    }
+
     fn raid_party(&self, salt: &str) -> Vec<Value> {
         let mut ppl: Vec<Value> = self.people().into_iter().filter(|p| stage_v(p) != "kid").collect();
         ppl.sort_by_key(|p| hh!(self.seed, "party", self.day, salt, vi(p, "i")));
@@ -1397,8 +1488,8 @@ impl<'a> Day<'a> {
         for key in keys {
             let x = self.lo["dm"][&key].clone();
             let xn = vs(&x, "n");
-            let grieving = self.lo["t"].as_array().map_or(false, |t| t.iter().any(|t| t.get("k").and_then(|k| k.as_str()) == Some("grief") && vs(t, "An") == xn));
-            if x.get("m").and_then(|m| m.as_str()) == Some(map.as_str()) && !x.get("mm").map_or(false, truthy) && !grieving {
+            let grieving = self.lo["t"].as_array().map_or(false, |t| t.iter().any(|t| matches!(t.get("k").and_then(|k| k.as_str()), Some("grief") | Some("gone")) && vs(t, "An") == xn));
+            if x.get("m").and_then(|m| m.as_str()) == Some(map.as_str()) && !x.get("mm").map_or(false, truthy) && x.get("d").map(int_of) != Some(self.day) && !grieving {
                 self.lo["dm"][&key]["mm"] = json!(1);
                 let dp = self.pp(&json!({"i": x.get("i").cloned().unwrap_or(Value::Null), "n": x["n"].clone(), "g": x.get("g").cloned().unwrap_or_else(|| json!("n")), "r": x.get("r").cloned().unwrap_or_else(|| json!(""))}), true);
                 let mut s0 = s.clone();
@@ -1623,6 +1714,12 @@ pub fn on_day(_c: &Connection, _tid: &str, st: &mut Value, newc: &Value, r: &Val
         let from = ml.len().saturating_sub(12);
         d.lo["mlog"] = Value::Array(ml[from..].to_vec());
     }
+    let hs_prev = d.lo.get("hs").map(int_of).unwrap_or(0);
+    let short = match (r.get("supplies").and_then(|v| v.as_i64()), r.get("needed").and_then(|v| v.as_i64())) {
+        (Some(sup), Some(need)) => sup < need,
+        _ => false,
+    };
+    d.lo["hs"] = json!(if short { hs_prev + 1 } else { 0 });
     let mut told: Vec<String> = Vec::new();
     let mut died: Vec<Value> = d.st["dead"].as_array().map(|a| a.iter().filter(|x| x.get("d").map(int_of) == Some(day) && x.get("d").is_some()).cloned().collect()).unwrap_or_default();
     died.sort_by_key(|x| (if d.bound(vi(x, "i")).is_some() { 0 } else { 1 }, hh!(d.seed, "dorder", vs(x, "n"))));
@@ -1633,6 +1730,7 @@ pub fn on_day(_c: &Connection, _tid: &str, st: &mut Value, newc: &Value, r: &Val
     }
     let nth = d.advance_threads();
     d.week_beat();
+    d.short_row(hs_prev);
     d.joins();
     d.raid_row();
     if nth < cn("MAX_THREAD_ROWS") && told.is_empty() {

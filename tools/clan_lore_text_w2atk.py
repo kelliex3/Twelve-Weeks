@@ -251,9 +251,9 @@ POOLS["atk.fall"] = [
      "with a long pole while the village woke. {B} heard the horn answer from the far shore. "
      "The beacon burned the whole night, taller than any house, and {A} was not there to see it go out."),
     ("S", "sib", "THE HAMMER AT THE PALISADE GATE",
-     "The Wolves' dogs came first through the gap in the palisade, and {A} stood in it with a "
-     "smith's hammer, shouting the Prophet's name at them like a curse. {B} swung beside {B_his} {A_rel} until "
-     "the hammer handle broke in {A}'s hand. {B} wore the head on a cord after."),
+     "The Wolves' dogs came first through the gap in the palisade, and {A} stood in it with a smith's hammer, "
+     "shouting the Prophet's name at them like a curse. {B} swung beside {B_his} {A_rel} until the hammer handle "
+     "broke in {A_his} hand. {B} wore the head on a cord after."),
     ("S", "sib", "WHISTLE, WHISTLE, SILENCE",
      "{A} was on the north watch and whistled the warning, three short, and {B} answered from the "
      "village. Then {A} whistled once more, shakily, and stopped halfway through the note. "
@@ -303,9 +303,9 @@ POOLS["atk.fall"] = [
      "the evening prayer in a small clear voice. The Wolves never got in. But the cold of the night did "
      "its quiet work, and {B} carried {A} out in the grey, wrapped in a cloak, asleep, and not waking."),
     ("S", "love", "BLESSED BY THE ELDERS",
-     "The Elders had blessed {A} and {B} that very week, hands bound with blue cord, and the cord was still "
-     "on {B}'s wrist when the Wolves came. {A} sent {B} to the boats and stayed at the wall. "
-     "{B} cut the cord off {A}'s wrist later, and kept it, with its knot."),
+     "The Elders had blessed {A} and {B} that very week, hands bound with blue cord, and the cord was still on "
+     "{B_his} wrist when the Wolves came. {A} sent {B} to the boats and stayed at the wall. {B} cut the cord off "
+     "{A}'s wrist later, and kept it, with its knot."),
     ("S", "love", "THE BOAT THAT WAITED",
      "{A} held the Wolves at the landing while {B} pushed the last boat off the shingle, and called for {A} to "
      "jump. {A} called back that {A_he} would follow. The boat slid out into the dark water, and {B} sat "
@@ -421,10 +421,9 @@ POOLS["turned.end"] = [
      "reed. Near dawn the rattle clicked, and {B} stood up from the stool in the doorway with {B_his} "
      "hands shaking, and went to work."),
     ("*", "Anokid Bnokid", "THE MASK BELOW THE MASK",
-     "{A} had worn a cloth over the face for a month, and in the end it was not enough. {B} found the "
-     "mask on the floor of the shed in the morning, folded, with a note pinned to it that said nothing "
-     "but {B}'s name. The shed floor was scraped and the door was split. {B} put the mask in {B_his} "
-     "pocket and went to dig."),
+     "{A} had worn a cloth over the face for a month, and in the end it was not enough. {B} found the mask on the "
+     "floor of the shed in the morning, folded, with a note pinned to it that said nothing but {B_his} name. The "
+     "shed floor was scraped and the door was split. {B} put the mask in {B_his} pocket and went to dig."),
     ("*", "sib Anokid Bnokid", "WHAT THE DOG DID",
      "The dog would not go near {A}, and slept all week with its nose at the crack under the door instead. "
      "{B} understood the dog before anyone else did. On the last night the dog stood at the door and "

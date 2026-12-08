@@ -13,10 +13,10 @@ POOLS["owe"] = [
      "window bunk made up with a clean blanket, and {A} very busy with a boot across the room. Neither said a word "
      "about it. By morning {A} was on the bunk by the wall, snoring, and the window belonged to {B}."),
     ("*", "sib", "THE PIPE AND THE TEMPER",
-     "A Runner had {A} by the collar in the stairwell at {site}, and {B} did not stop to aim. {B} swung the pipe with "
-     "both hands, from low, like a child with a stick, and kept swinging after the thing was down. Out in the air "
-     "again {A} said, \"You got Mother's temper.\" {B} laughed until it turned into something else, and {A} held the "
-     "back of {B}'s neck the way they used to as children."),
+     "A Runner had {A} by the collar in the stairwell at {site}, and {B} did not stop to aim. {B} swung the pipe "
+     "with both hands, from low, like a child with a stick, and kept swinging after the thing was down. Out in the "
+     "air again {A} said, \"You got Mother's temper.\" {B} laughed until it turned into something else, and {A} held "
+     "the back of {B_his} neck the way they used to as children."),
     ("*", "sib", "THE SYRUP IN THE SPOON",
      "Half a tin of pears came to {A} at the evening meal, which was {B}'s half, spooned across with a steady hand and "
      "no word. It was how {A} paid, because {A} could not say it and {B} would not hear it. They had been doing this "
@@ -31,7 +31,7 @@ POOLS["owe"] = [
      "\"It was going to be yours anyway,\" {A} said. {B} knew perfectly well that the knife was a thank-you for "
      "{site}, and that {A} had never learned to do it with words. {B} slept with it under the pillow like a small child."),
     ("*", "chi", "THE LEG THAT HELD",
-     "At {site} {A} came to on the floor with {B}'s shoulder under {A}'s arm and a burning in one leg. The stairs "
+     "At {site} {A} came to on the floor with {B}'s shoulder under {A_his} arm and a burning in one leg. The stairs "
      "were behind them and the shouting was in front. {B} did not let go the whole way down, three flights, and put "
      "{A} in the cart like a sack of oats. Later {A} sent {B} to bed first, and washed the boots by the fire."),
     ("*", "chi", "TOO PROUD TO SAY",
@@ -39,9 +39,9 @@ POOLS["owe"] = [
      "minded. It was only when the lamp showed the back of {A}'s coat torn to ribbons from {site} that {B} said, "
      "\"You are a poor liar.\" {A} sat. {B} stitched until the thread ran out, and neither said a word that mattered."),
     ("*", "love", "A SECOND PILLOW",
-     "{A} had gone down at {site} with a Runner on {A}'s chest, and {B} had gone in after, bare-handed and shouting. "
-     "That night {A} would not let go of {B}'s sleeve, not even to eat. By morning the sleeve had a wet patch on it, "
-     "and the whole camp pretended not to see it."),
+     "{A} had gone down at {site} with a Runner on {A_his} chest, and {B} had gone in after, bare-handed and "
+     "shouting. That night {A} would not let go of {B}'s sleeve, not even to eat. By morning the sleeve had a wet "
+     "patch on it, and the whole camp pretended not to see it."),
     ("*", "love", "THE LAST BOILED SWEET",
      "There was one boiled sweet left in the tin, and {A} had been hoarding it since the harvest. After {site} {A} "
      "pressed it into {B}'s hand and closed the fingers over it. \"For the stairs,\" {A} said. {B} ate it slowly, "
@@ -68,9 +68,9 @@ POOLS["owe"] = [
      "the last of those, looked up, and shoved {A} out from under the beam before the whole thing came down. Standing "
      "in the dust, {A} said only, \"Good.\" It was the highest word {A} had, and {B} stood a little straighter all week."),
     ("*", "men", "THE STUDENT TAKES THE PACK",
-     "On the walk home from {map}, {B} took {A}'s pack without asking, then {A}'s water bottle, then {A}'s turn at the "
-     "lead. That is not what the old rule says; the teacher walks in front. {A} allowed it once, for {site}, and "
-     "decided that once was a rule too."),
+     "On the walk home from {map}, {B} took {A}'s pack without asking, then {A_his} water bottle, then {A_his} turn "
+     "at the lead. That is not what the old rule says; the teacher walks in front. {A} allowed it once, for {site}, "
+     "and decided that once was a rule too."),
     # ------------------------------------------------------------ "*" no relation
     ("*", "", "THE CRACKER AND THE CLICKER",
      "{A} choked on a dry cracker in the dark of {site}, with a Clicker working along the wall six feet away and no "
@@ -131,8 +131,9 @@ POOLS["owe"] = [
      "been lying about."),
     ("*", "", "THE GAS IN THE GENERATOR ROOM",
      "A generator had been left running in a closed room at {site}, and {A} went in after a tin and sat down on the "
-     "floor with a lazy smile. {B} knew that smell. {B} dragged {A} out by the straps and slapped {A}'s face in the "
-     "yard until the colour came back. For a week {A} would not go indoors without saying aloud what {A} could smell."),
+     "floor with a lazy smile. {B} knew that smell. {B} dragged {A} out by the straps and slapped {A_his} face in "
+     "the yard until the colour came back. For a week {A} would not go indoors without saying aloud what {A} could "
+     "smell."),
     ("*", "", "THE LOOTER'S PRICE",
      "A looter with a pipe stood in the doorway of {site}, wanting a coat, a bag, perhaps {A}'s boots. {B} stepped in "
      "front of {A} and gave up the coat and the bag in a steady voice, and a knife besides, and the looter went down "
@@ -169,8 +170,8 @@ POOLS["owe"] = [
     ("W", "sib", "THE SERGEANT'S STRIPE",
      "{B} broke the line at {site}, against orders, and ran in under the rifles to haul {A} out of the crossfire. "
      "The sergeant took {B}'s stripe that evening. {A} walked up to the sergeant's tent the next morning and offered "
-     "{A}'s own, which was not a thing the army allowed. They were both on latrine duty by noon, and neither "
-     "would swap."),
+     "{A_his} own, which was not a thing the army allowed. They were both on latrine duty by noon, and neither would "
+     "swap."),
     ("W", "par", "THE RIFLE ON THE RACK",
      "{A} had cleaned the same rifle every Sunday for fifteen years, and never once let {B} touch it. After {site} "
      "{A} laid it across {B}'s bunk with the sling oiled and the bolt wrapped in a clean rag. \"You are faster on "
@@ -199,10 +200,10 @@ POOLS["owe"] = [
      "{site} {A} unscrewed it, wrapped it in an oily rag and left it on {B}'s rifle rack with a note: \"It sees "
      "better than I do.\" {B} mounted it, and shot worse for a week out of pure embarrassment."),
     ("W", "", "OVER THE WALL",
-     "{A} was halfway over the wall at {site} when a Scar's arrow struck the stone beside {A}'s hand, and {A} froze. "
-     "{B} took the back of {A}'s belt and flipped {A} over like a sack onto the far side. The landing was bad. "
-     "The rest of the patrol laughed. {A} limped the whole way home with a grin that did not leave until they were "
-     "inside the gates."),
+     "{A} was halfway over the wall at {site} when a Scar's arrow struck the stone beside {A_his} hand, and {A} "
+     "froze. {B} took the back of {A}'s belt and flipped {A} over like a sack onto the far side. The landing was "
+     "bad. The rest of the patrol laughed. {A} limped the whole way home with a grin that did not leave until they "
+     "were inside the gates."),
     ("W", "", "A CHAIR AT THE TOP OF THE STAIRS",
      "{A} never liked to ask for things, and the stadium stairs were long. After {site} {B} found a chair waiting at "
      "the top of them, set where the patrol came in, with a mug on the seat. {A} stood nearby, pretending to polish "
@@ -266,12 +267,12 @@ POOLS["owe"] = [
      "the roof opposite: {B}. By the time the Wolves had finished searching the wrong rooftop, {B} had come down "
      "the drainpipe. {A} whistled the answer back to {B} every evening for a week, until {B} said it was enough."),
     ("S", "", "THE NEW CUT ON THE CHEEK",
-     "{B} had a fresh cut on the cheek from a Wolf's blade at {site}, and the village healer said it would heal as "
-     "a scar. {A} asked to see it. Touching two fingers to {B}'s face, {A} said the faithful carry the Prophet's "
-     "marks, and {B} carried {A}'s now, in the same place."),
+     "{B} had a fresh cut on the cheek from a Wolf's blade at {site}, and the village healer said it would heal as a "
+     "scar. {A} asked to see it. Touching two fingers to {B}'s face, {A} said the faithful carry the Prophet's "
+     "marks, and {B} carried {A_hers} now, in the same place."),
     ("S", "", "ROPE ON THE BROKEN WALL",
-     "{A} was no climber, and the broken wall of {site} had no handholds. {B} threw a rope and held it, and held "
-     "it, until the rope burned through {B}'s gloves. {A} was hauled up like a fish. On the shore of the island "
+     "{A} was no climber, and the broken wall of {site} had no handholds. {B} threw a rope and held it, and held it, "
+     "until the rope burned through {B_his} gloves. {A} was hauled up like a fish. On the shore of the island "
      "afterward {A} knelt and kissed the stone of the landing, and then, with more feeling, {B}'s hands."),
     ("S", "", "FOUR WORDS AT THE FIRE",
      "At the fire after evening prayer {A} stood and said four words before the whole village: \"{B} stood for "
@@ -290,9 +291,9 @@ POOLS["owe"] = [
      "done. The Elder at the shrine raised an eyebrow. \"For {site},\" said {A}. The Elder nodded and added {B}'s "
      "name to the list on the wall, in a hand that shook slightly."),
     ("S", "", "THE KNIFE HILT FIRST",
-     "A Wolf had a knife at {A}'s ribs at {site} when {B} threw a stone at the back of the skull. It was not a "
-     "clean throw. It was enough. {A} took the Wolf's knife and kept it, and gave it to {B} the same night with "
-     "the hilt toward {B}'s hand, which is how the faithful give a thing they cannot take back."),
+     "A Wolf had a knife at {A}'s ribs at {site} when {B} threw a stone at the back of the skull. It was not a clean "
+     "throw. It was enough. {A} took the Wolf's knife and kept it, and gave it to {B} the same night with the hilt "
+     "toward {B_his} hand, which is how the faithful give a thing they cannot take back."),
     ("S", "", "THE LAST OF THE HONEY",
      "The honey jar had been kept for the winter, and {A} had been guarding it with a spoon and a bad temper. After "
      "{site} the jar vanished from its shelf and turned up at {B}'s bedside with the lid on. The Elder in charge "
@@ -310,9 +311,9 @@ POOLS["owe"] = [
      "morning a new string lay waxed on {B}'s pillow, twisted from {A}'s own spare hair-cord and tested "
      "against a door post. It shot true. {B} did not ask where the cord had come from, and {A} did not offer."),
     ("S", "", "LOW TIDE OATH",
-     "At low tide {A} walked {B} out along the wet stones below the village, where no one could hear, and swore "
-     "by the Prophet to carry {B}'s share of the next hard job. It was not a pledge the Elders would have "
-     "approved. {B} said the water was cold. {A} said that was the point, and the oath stayed made."),
+     "At low tide {A} walked {B} out along the wet stones below the village, where no one could hear, and swore by "
+     "the Prophet to carry {B_his} share of the next hard job. It was not a pledge the Elders would have approved. "
+     "{B} said the water was cold. {A} said that was the point, and the oath stayed made."),
 ]
 
 POOLS["raid.first"] = [
@@ -343,9 +344,9 @@ POOLS["raid.first"] = [
      "that rose to meet us. Eleven by dusk. {B} read the knots back to the camp that night, standing by "
      "the fire, and put the string in a jar. We learned from it where the place kept its worst."),
     ("*", "", "B WENT FIRST",
-     "Someone has to go through a new door first, and at {map} it was {B}. {A} stayed in the street with the "
-     "rope tied round {A}'s waist and the other end round {B}'s, and let it out foot by foot. The boards held. "
-     "At the end of the rope was {site}, and {B}'s face, grinning in the dark like a lantern."),
+     "Someone has to go through a new door first, and at {map} it was {B}. {A} stayed in the street with the rope "
+     "tied round {A_his} waist and the other end round {B}'s, and let it out foot by foot. The boards held. At the "
+     "end of the rope was {site}, and {B}'s face, grinning in the dark like a lantern."),
     ("*", "", "FOUR O'CLOCK",
      "By four the light had gone out of the windows of {map}, and we learned that the place goes dark all at "
      "once, like a held breath. {A} lit the lamp, and {B} blew it out again, because a lamp is a flag. We "
@@ -380,13 +381,13 @@ POOLS["raid.first"] = [
      "of {site2}, the long dark of the middle. {A} climbed up with a stub of pencil and a torn map and "
      "wrote down what {B} read out. It took the afternoon. It was worth three raids."),
     ("*", "", "A JAR OF SEEDS",
-     "In a kitchen at {site} {A} found a drawer of seed packets, tomato, bean and carrot, the paper "
-     "gone soft as skin. {A} counted them like coins. {B} carried them home inside {B}'s shirt, against the "
-     "skin, as if they were alive. It was the best thing anybody brought out of {map} that year."),
+     "In a kitchen at {site} {A} found a drawer of seed packets, tomato, bean and carrot, the paper gone soft as "
+     "skin. {A} counted them like coins. {B} carried them home inside {B_his} shirt, against the skin, as if they "
+     "were alive. It was the best thing anybody brought out of {map} that year."),
     ("*", "", "THE WRONG KIND OF QUIET",
-     "There was no sound at all in {map}, no wind, no drip, no birds, and we all felt it in the teeth. "
-     "{A} said it was the quiet of a held breath. {B} stood at {site} listening so hard that {B}'s eyes "
-     "watered. The first click came an hour later, and it was almost a relief."),
+     "There was no sound at all in {map}, no wind, no drip, no birds, and we all felt it in the teeth. {A} said it "
+     "was the quiet of a held breath. {B} stood at {site} listening so hard that {B_his} eyes watered. The first "
+     "click came an hour later, and it was almost a relief."),
     ("*", "", "A GREY BLOOM OVERHEAD",
      "At {site2} a growth had come in through the plaster and spread across the ceiling in a soft grey "
      "bloom, and the air under it was thick as milk. We had not met that in {map} before. {A} and {B} "

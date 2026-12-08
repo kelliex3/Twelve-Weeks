@@ -3,6 +3,7 @@ the real 2013 rules in a temp database, with a synthetic match per day (map, win
 
   python tools/clan_lore_report.py sample --runs 3 --days 84 --faction W --out <file>
   python tools/clan_lore_report.py metrics --runs 6 --days 84
+  python tools/clan_lore_report.py sample --runs 1 --days 14 --starve-from 8 --out <file>      (a fed week, then a short one)
 
 Never touches a live database.
 """
@@ -28,7 +29,7 @@ MAPS = ["Forest", "Gas Station", "School", "Shipyard", "Resort", "Seraphite Camp
         "Plaza (Part I)"]
 
 
-def play(c, tid, faction, days, seed, ratio=1.0):
+def play(c, tid, faction, days, seed, ratio=1.0, starve_from=0):
     clan.rng = random.Random(seed)
     clan.ensure(c)
     cl = clan.new_clan(faction)
@@ -44,7 +45,10 @@ def play(c, tid, faction, days, seed, ratio=1.0):
         if c0["status"] != clan.ALIVE:
             break
         need = clan.needed(c0["healthy"] + c0["hungry"] + c0["sick"])
-        parts = int(max(0, need * ratio * prng.uniform(0.45, 1.6)) * clan.PARTS_PER_SUPPLY)
+        f = prng.uniform(0.45, 1.6)
+        if starve_from:
+            f = prng.uniform(0.25, 0.6) if i >= starve_from else prng.uniform(1.0, 1.5)     # full days, then short every day
+        parts = int(max(0, need * ratio * f) * clan.PARTS_PER_SUPPLY)
         meta = clan.meta_of(c0)
         if not meta.get("m"):
             clan.mission_choose(c, tid, 1 + i % 5)
@@ -61,19 +65,20 @@ def play(c, tid, faction, days, seed, ratio=1.0):
                 c.execute("SELECT id,day,kind,text,lid FROM clan_feed WHERE token_id=? AND id>? ORDER BY id", (tid, last))]
         if rows:
             last = rows[-1]["id"]
-        out.append({"day": int(new["day"]), "rows": rows, "match": r["match"], "r": {k: r.get(k) for k in ("died", "gained", "supplies", "needed")}})
+        out.append({"day": int(new["day"]), "rows": rows, "match": r["match"], "r": {k: r.get(k) for k in ("died", "gained", "supplies", "needed")},
+                    "c": {k: new[k] for k in ("healthy", "hungry", "sick")}})
         if new["status"] != clan.ALIVE:
             break
     return out
 
 
-def runs(n, days, faction, seed=1, ratio=1.0):
+def runs(n, days, faction, seed=1, ratio=1.0, starve_from=0):
     d = tempfile.mkdtemp(prefix="t2r-tmp-lore-")
     c = sqlite3.connect(os.path.join(d, "t.db"))
     tid = "bb" * 12
     allr = []
     for k in range(n):
-        allr.append(play(c, tid, faction, days, seed + k * 101, ratio))
+        allr.append(play(c, tid, faction, days, seed + k * 101, ratio, starve_from))
     return allr
 
 
@@ -102,7 +107,9 @@ def write_sample(allr, path):
                 m = day.get("match")
                 head = "== DAY %d" % day["day"] + (" | %s %s k%d dn%d" % (m["map"], "WON" if m["win"] else "LOST", m["kills"], m["downs"]) if m else "")
                 if day.get("r"):
-                    head += " | died %s joined %s" % (day["r"]["died"], day["r"]["gained"])
+                    r, cc = day["r"], day.get("c") or {}
+                    head += " | supplies %s of %s | healthy %s hungry %s sick %s | died %s joined %s" % (
+                        r["supplies"], r["needed"], cc.get("healthy"), cc.get("hungry"), cc.get("sick"), r["died"], r["gained"])
                 f.write(head + "\n")
                 for r in day["rows"]:
                     f.write("  [%s] %s\n" % ((r.get("lid") or r["kind"])[:28], r["text"]))
@@ -116,10 +123,11 @@ def main():
     ap.add_argument("--faction", default="W")
     ap.add_argument("--ratio", type=float, default=0.95)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--starve-from", type=int, default=0, help="full supplies before this day, short every day from it")
     ap.add_argument("--out")
     a = ap.parse_args()
     fac = clan.WLF if a.faction.upper().startswith("W") else clan.SERAPHITES
-    allr = runs(a.runs, a.days, fac, a.seed, a.ratio)
+    allr = runs(a.runs, a.days, fac, a.seed, a.ratio, a.starve_from)
     if a.cmd == "sample" and a.out:
         write_sample(allr, a.out)
     print(json.dumps(metrics(allr), indent=1))

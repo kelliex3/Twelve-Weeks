@@ -3,7 +3,10 @@ POOLS = {}
 
 POOLS["seek.arrive"] = [
     ("*", "", "A STRIP OF DOORFRAME",
-     '''{A} carried a plank sawn from the frame of a door in {A_from}, pencil lines climbing it in pairs, {A}'s and {Q}'s, side by side, year after year, until the pairs stopped. It was the first thing {A} set on the table at the fire, before the food. "Anyone shorter than this, or taller, ask them if they know the other half," {A} said, and left the plank where it lay all night.'''),
+     "{A} carried a plank sawn from the frame of a door in {A_from}, pencil lines climbing it in pairs, {A_hers} and "
+     "{Q}'s, side by side, year after year, until the pairs stopped. It was the first thing {A} set on the table at "
+     "the fire, before the food. \"Anyone shorter than this, or taller, ask them if they know the other half,\" {A} "
+     "said, and left the plank where it lay all night."),
     ("*", "", "A BELL AT DUSK",
      '''{A} had a brass bell the size of a fist and rang it once at dusk beyond the gate, three evenings running, until the sentry came out to ask what for. "So anyone who knows the sound can find me," {A} said. It had hung over the door of a shop where {A} and {Q} once shared the counter. The sentry stopped asking, and began to count the strokes.'''),
     ("*", "", "THE SCARF THAT NEVER ENDED",
@@ -51,7 +54,10 @@ POOLS["seek.arrive"] = [
     ("W", "", "A REASON ON THE FORM",
      '''The sergeant at the FOB intake desk read down the form and stopped at the box marked reason for enlisting. {A} had written {Q}'s name there. The sergeant said nothing about it. The sergeant stamped the form, and under the name added the unit and the gate number, in pencil, in case the name ever came through the other way.'''),
     ("W", "", "PAPERS FROM THREE ZONES",
-     '''{A} laid a fan of stamped, softened papers on the intake desk: FEDRA ration cards, one from each zone between {A_from} and the stadium, and on every one a line in {A}'s own hand, "looking for {Q}". The clerk had seen forgeries. These were too tired to be forged. The clerk stamped them all, and returned them in the order they had come.'''),
+     "{A} laid a fan of stamped, softened papers on the intake desk: FEDRA ration cards, one from each zone between "
+     "{A_from} and the stadium, and on every one a line in {A_his} own hand, \"looking for {Q}\". The clerk had seen "
+     "forgeries. These were too tired to be forged. The clerk stamped them all, and returned them in the order they "
+     "had come."),
     ("W", "", "THE WALL OF THE MISSING",
      '''Under the stands, where the old ticket booths still stood, a wall of paper had grown up, scraps and photographs pinned for the missing. {A} found a clear space at the height of a hand and pinned up a white card with {Q}'s name in square letters. By dusk someone had pressed a greasy thumbprint under it, the way the old soldiers sign a thing they have read.'''),
     ("W", "", "SIX HOURS ON THE STATIC",
@@ -112,7 +118,10 @@ POOLS["seek.ask"] = [
     ("*", "", "THE LIE THAT WAS KIND",
      '''A raider, asked by {A} whether anyone had been seen, said yes: a person on a road two valleys over. The squad went quiet. {A} looked at the raider's face and said, "You're lying." The raider admitted it. "I wanted you to sleep." "Don't," said {A}. "Tell me no." The raider said it, and {A} slept anyway.'''),
     ("*", "", "A SWAP OF MAPS",
-     '''The camp's scout kept maps of every road in a flat wooden case, and {A} sat with the scout for an evening and marked on them every place {Q} had ever been mentioned, in a colour of {A}'s own. In return {A} offered the one thing {A} had, a clear memory of a short cut over the river at {A_from}. The scout copied it twice, and said the trade was fair.'''),
+     "The camp's scout kept maps of every road in a flat wooden case, and {A} sat with the scout for an evening and "
+     "marked on them every place {Q} had ever been mentioned, in a colour of {A_his} own. In return {A} offered the "
+     "one thing {A} had, a clear memory of a short cut over the river at {A_from}. The scout copied it twice, and "
+     "said the trade was fair."),
     ("*", "", "THE FERRYMAN ASKED FOR A WALK",
      '''When {A} asked the camp ferryman about {Q}, the ferryman did not shake the head. "Show me {Q_him} walking away," said the ferryman. {A} thought about it, then did the walk across the dock, a little stoop, one shoulder low. The ferryman watched with narrowed eyes and said, "No. But if I ever see that walk, I'll know it."'''),
     ("*", "", "THE THIRD NO",
@@ -191,7 +200,10 @@ POOLS["seek.find.dead"] = [
     ("*", "", "A HOUSE ON THE WALL",
      '''On the wall of {site}, in charcoal, floor to ceiling, {Q} had drawn a house: a door, windows, a garden, a fence, a figure at the gate with a hand raised, and beneath it in careful capitals the name of {A_from}. {Q} lay below it, head toward the drawing. {A} traced the figure at the gate with one finger. "I never knew you could draw," {A} said.'''),
     ("*", "", "THE WORMS WERE STILL ALIVE",
-     '''{Q} lay at the edge of a flooded floor in {site}, shoulders against a pillar, a fishing line wound round a nail beside, and a tin of bait worms that were still moving. {Q} had not been dead a day or two. {A} said nothing about that, then or after, but the squad saw {A}'s hands. {A} drew the line in, hand over hand, and wound it up.'''),
+     "{Q} lay at the edge of a flooded floor in {site}, shoulders against a pillar, a fishing line wound round a "
+     "nail beside, and a tin of bait worms that were still moving. {Q} had not been dead a day or two. {A} said "
+     "nothing about that, then or after, but the squad saw {A_his} hands. {A} drew the line in, hand over hand, and "
+     "wound it up."),
     ("W", "", "THE LAST LINE OF THE PATROL SHEET",
      '''{A} had checked {Q}'s name on the FOB patrol sheet every dawn for weeks. In {site} the sheet itself lay folded in a boot, the last line filled in by hand: "Returned: no." {Q} lay alongside. {A} signed the sheet under the line, "Returned," with the date, and gave the paper to the squad leader to carry back to the desk.'''),
     ("W", "", "THE RADIO ON THE FOB CHANNEL",
@@ -201,7 +213,10 @@ POOLS["seek.find.dead"] = [
     ("S", "", "THE PRAYER CORD STILL TIED",
      '''{Q} lay in {site} with a cord of prayer knots wound twice round one wrist, one knot for every name of the faithful that {Q} had loved, and the last knot was {A}'s. {A} had not known. {A} knelt and said the Prophet's words for the dead in the old quiet way, both hands on the cord, and the squad bowed its heads.'''),
     ("S", "", "THE BOW ACROSS THE KNEES",
-     '''{Q} had died with a bow across the knees and an arrow nocked, the string slack, in {site}, facing the only door. {A} knew the bow: it was cut from ash by {A}'s own hand years ago on the island. Nothing had come through that door that {Q} could not kill, until the last. {A} unstrung the bow, as is done for the dead, and carried it home across both arms.'''),
+     "{Q} had died with a bow across the knees and an arrow nocked, the string slack, in {site}, facing the only "
+     "door. {A} knew the bow: it was cut from ash by {A_his} own hand years ago on the island. Nothing had come "
+     "through that door that {Q} could not kill, until the last. {A} unstrung the bow, as is done for the dead, and "
+     "carried it home across both arms."),
     ("S", "", "A HYMN SCRATCHED INTO THE FLOOR",
      '''On the boards of {site}, in {Q}'s hand, a line of the Prophet's hymn was scratched in with a nail: the first verse, then the second, and a third begun and left. {Q} lay at the last line. {A} found the nail, knelt, and scratched the rest, a hymn's worth of letters in a floor, while the squad sang it low, to the end.'''),
 ]

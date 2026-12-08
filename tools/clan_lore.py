@@ -56,6 +56,10 @@ CAUSE_FOUND = {   # cause -> [(found condition, weight)]: what the searcher find
 # a bite hidden until the fever.  Only for a bound adult, at most one such story started a day, while fewer than STORY_GONE_MAX are open.
 STORY_P = {"attack": [("atk", 30)], "illness": [("walkout", 25), ("bite", 20)], "starved": [("walkout", 35)]}
 STORY_GONE_MAX = 2
+BITE_COVER = ("", "fever", "flu", "infected_wound")   # named illnesses a hidden bite can pass for (dysentery, a broken leg... cannot)
+SHORT_MAX = 14                   # hunger rows per run (days the clan brought home less than it needs)
+SHORT_P = (100, 70, 50)          # % chance of a hunger row on the 1st short day / the 2nd-3rd in a row / the 4th and later
+SHORT_KID_P = 30                 # % of hunger rows told through an adult and a child, when the camp has such a pair
 REL_ORDER = ("par", "chi", "spo", "lov", "sib", "gpa", "gch", "fri", "men", "stu")
 
 
@@ -112,7 +116,8 @@ def _add(pool, rows):
 W2 = ("clan_lore_text_w2atk", "clan_lore_text_w2raid", "clan_lore_text_w2owe", "clan_lore_text_w2maps", "clan_lore_text_w2life",
       "clan_lore_text_w2past", "clan_lore_text_w2grief", "clan_lore_text_w2seek",
       "clan_lore_text_w3atk", "clan_lore_text_w3raid", "clan_lore_text_w3grief", "clan_lore_text_w3seek",
-      "clan_lore_text_w3gone")
+      "clan_lore_text_w3gone", "clan_lore_text_w4short", "clan_lore_text_w4hunger", "clan_lore_text_w4starve",
+      "clan_lore_text_w4kid")
 _W2M = []
 for _n in W2:
     try:
@@ -522,6 +527,9 @@ def on_day(c, tid, st, newc, r, msgs):
     _ensure_bonds(st, lo, d.day)
     if d.match:
         lo["mlog"] = (lo["mlog"] + [[d.day, d.map]])[-12:]
+    d.hs_prev = int(lo.get("hs", 0))
+    sup, need = d.r.get("supplies"), d.r.get("needed")
+    lo["hs"] = d.hs_prev + 1 if isinstance(sup, int) and isinstance(need, int) and sup < need else 0
     told = set()
     died = [x for x in st["dead"] if x.get("d") == d.day]
     died.sort(key=lambda x: (0 if _bound(d, x.get("i"))[0] is not None else 1, _h(_seed(st), "dorder", x["n"])))
@@ -530,6 +538,7 @@ def on_day(c, tid, st, newc, r, msgs):
             told.add(x["n"])
     nth = _advance_threads(d)
     _week_beat(d)
+    _short_row(d)
     _joins(d, msgs)
     _raid_row(d)
     if nth < MAX_THREAD_ROWS and not told:
@@ -615,6 +624,8 @@ def _story_cause(d, x, B):
     for sc, p in STORY_P.get(cause, ()):
         acc += p
         if roll < acc:
+            if sc == "bite" and (d.lo.get("hs", 0) >= 2 or (x.get("il") or "") not in BITE_COVER):
+                return cause                                # (starving camp, or the diary named a sickness a bite cannot pass for)
             d.lo["sd"] = d.day
             return sc
     return cause
@@ -631,7 +642,9 @@ def _tell_death(d, x):
     lone_pool = {"lost": "lone.lost", "walkout": "lone.walkout", "attack": "lone.attack", "bite": "lone.bite", "bite_kin": "lone.bite",
                  "turned": "lone.bite", "mercy": "lone.ill", "illness": "lone.ill", "starved": "lone.starve"}.get(cause)
     kid = stage(A) == "kid"
-    if B is not None and cause in ("bite", "bite_kin", "turned", "mercy") and stage(B) == "kid":
+    if kid and cause in ("illness", "starved", "mercy"):
+        lone_pool = "lone.kid"                              # an orphan: the camp tells it
+    if B is not None and cause in ("bite", "bite_kin", "turned", "mercy", "lost", "walkout") and stage(B) == "kid":     # (a child never ends a life nor searches the roads)
         alt = [q for q in (_by_id(d.st, j) for j in bonds_of(d.lo, x.get("i"))) if q is not None and stage(q) != "kid"]
         B, rel = (alt[0], bond(d.lo, x.get("i"), alt[0]["i"])) if alt else (None, None)
     if d.match:
@@ -688,12 +701,15 @@ def _tell_death(d, x):
 
 def _tell_plain(d, x, A, B, Bp, rel, relmap, ppl, s, cause, kid):
     pool = {"turned": "turned.end", "mercy": "mercy.end", "attack": "atk.fall",
-            "illness": "fade.ill.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.ill",
+            "illness": "fade.ill.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.hungry" if d.lo.get("hs", 0) >= 2 else "fade.ill",
             "starved": "fade.starve.kid" if kid else "fade.elder" if stage(A) == "elder" else "fade.starve"}.get(cause)
     if not pool:
         return False
     i = d.pick(pool, A, Bp, ra=rel[0], extra=(("map",) if d.match else ()), salt=x["n"])
-    if not i and pool in ("fade.ill.kid", "fade.starve.kid", "fade.elder"):
+    if not i and kid:                                       # (bound to the child but not kin: told from the camp's side)
+        i = d.pick("lone.kid", A, None, Bp, salt=x["n"])
+        ppl, relmap = {"A": A, "C": Bp}, None
+    elif not i and pool in ("fade.ill.kid", "fade.starve.kid", "fade.elder", "fade.hungry"):
         i = d.pick("fade.ill" if cause == "illness" else "fade.starve", A, Bp, ra=rel[0], salt=x["n"])
     if not i:
         return False
@@ -943,6 +959,56 @@ def _week_beat(d):
         d.emit(i, {}, _sym_base(d), mood="calm")
 
 
+def _short_row(d):
+    """Days the clan brought home less than it needs: rationing (1st day), cuts (2nd-3rd), real hunger (4th+), an adult going without for a child,
+    and the first full meal after two or more short days."""
+    lo = d.lo
+    hs, prev = lo.get("hs", 0), d.hs_prev
+    if hs == 0:
+        if prev < 2:
+            return False
+        pool = "short.end"
+    else:
+        if lo.get("nh", 0) >= SHORT_MAX:
+            return False
+        if _pct(_seed(d.st), "short", d.day) >= SHORT_P[0 if hs == 1 else 1 if hs <= 3 else 2]:
+            return False
+        pool = "short.first" if hs == 1 else "short.mid" if hs <= 3 else "short.long"
+    pairs = []
+    for k in lo["b"]:
+        a, b = (int(v) for v in k.split("-"))
+        A, B = _by_id(d.st, a), _by_id(d.st, b)
+        if A is None or B is None or (stage(A) == "kid" and stage(B) == "kid"):
+            continue
+        if stage(A) == "kid":
+            A, B = B, A
+        pairs.append((A, B))
+    pairs.sort(key=lambda z: _h(_seed(d.st), "shpair", d.day, z[0]["i"], z[1]["i"]))
+    kids = [z for z in pairs if stage(z[1]) == "kid"]
+    adults = [z for z in pairs if stage(z[1]) != "kid"]
+    if hs > 0 and kids and _pct(_seed(d.st), "shkid", d.day) < SHORT_KID_P:
+        tries = [(z, "short.kid") for z in kids[:2]] + [(z, pool) for z in adults[:2]]
+    else:
+        tries = [(z, pool) for z in adults[:4]]
+    if not tries:
+        grown = sorted([p for p in d.st["people"] if stage(p) != "kid"], key=lambda p: _h(_seed(d.st), "shlone", d.day, p["i"]))
+        if len(grown) >= 2:
+            tries = [((grown[0], grown[1]), pool)]
+    s = _sym_base(d)
+    if d.match:
+        _sym_map(d, s, d.map)
+    ex = ("map",) if d.match else ()
+    for (A, B), pl in tries:
+        rel = bond(lo, A["i"], B["i"])
+        ppl = {"A": _pp(d, d.st, lo, A), "B": _pp(d, d.st, lo, B)}
+        i = d.pick(pl, ppl["A"], ppl["B"], ra=rel[0] if rel else None, extra=ex, salt="short")
+        if i:
+            if hs > 0:
+                lo["nh"] = lo.get("nh", 0) + 1
+            return d.emit(i, ppl, s, mood="cheerful" if hs == 0 else "worried", rel={"A": rel[0], "B": rel[1]} if rel else None)
+    return False
+
+
 def _raid_party(d, salt):
     ppl = sorted([p for p in d.st["people"] if stage(p) != "kid"], key=lambda p: _h(_seed(d.st), "party", d.day, salt, p["i"]))
     return ppl[:3]
@@ -969,7 +1035,7 @@ def _raid_row(d):
     if d.map not in seen_maps and nfirst < FIRST_MAX and (len(set(seen_maps)) < 3 or _pct(_seed(d.st), "first", d.day) < 15):
         order.append("raid.first")
     for x in d.lo["dm"].values():                           # back where somebody died, and nobody bound to them is left to carry it
-        if x.get("m") == d.map and not x.get("mm") and not any(t["k"] == "grief" and t["An"] == x["n"] for t in d.lo["t"]):
+        if x.get("m") == d.map and not x.get("mm") and x.get("d") != d.day and                 not any(t["k"] in ("grief", "gone") and t["An"] == x["n"] for t in d.lo["t"]):
             x["mm"] = 1
             D_ = _pp(d, d.st, d.lo, {"i": x.get("i"), "n": x["n"], "g": x.get("g", "n"), "r": x.get("r", "")}, dead=True)
             s0 = dict(s)

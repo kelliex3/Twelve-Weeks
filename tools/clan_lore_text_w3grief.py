@@ -132,7 +132,9 @@ POOLS["grief.ritual"] = [
     ("*", "", "ONE TOOL EACH",
      "{A}'s workbench was left untouched for a week, and then the carpenter said it was time. Each person who had known {A} took one tool and one job: the plane, the bent saw, the awl. They used them that month for the camp's small repairs. {B} took the mallet, which had a groove worn in the handle by a different grip."),
     ("*", "", "A MIDDLE NAME FOR THE NEWBORN",
-     "A child was born in camp in the week after {A} died, and the parents asked if the baby might carry {A}'s name as a middle name. They asked at the evening meal, aloud, with {B} sitting there. {B} said yes, and then, \"Say it again,\" and they said it again, and {B} held the baby afterwards."),
+     "A child was born in camp in the week after {A} died, and the parents asked if the baby might carry {A_his} "
+     "name as a middle name. They asked at the evening meal, aloud, with {B} sitting there. {B} said yes, and then, "
+     "\"Say it again,\" and they said it again, and {B} held the baby afterwards."),
     ("W", "", "ONE LONG HORN AT DUSK",
      "At dusk on the third day the motor pool sounded the horn of the old patrol truck, one long note that rolled round the stadium and came back off the stands. It was {A}'s truck, and had been since the first winter. The mechanic who leaned on the horn kept the heel of a hand there until the note failed."),
     ("W", "", "THE MUG ON THE MESS PEG",
@@ -152,7 +154,9 @@ POOLS["grief.ritual"] = [
     ("S", "", "A PANE OF SEA GLASS",
      "The chapel window was a mosaic of sea glass, one piece for each of the dead, and the glassmaker set {A}'s into the lower left. It was green, with a milky edge, and caught the first light of day on the stone floor. {B} knelt in the green patch of it and did not move until the lamps were lit."),
     ("S", "", "A NAME PAINTED ON A BOW",
-     "The old skiff that {A} had patched was painted anew, and {A}'s name went on the bow in white, with the little mark the island puts for the faithful. It was launched at the flood tide, empty, and rowed once round the bay. {B} was asked to stand in the bow, and stood, and did not look at the name."),
+     "The old skiff that {A} had patched was painted anew, and {A_his} name went on the bow in white, with the "
+     "little mark the island puts for the faithful. It was launched at the flood tide, empty, and rowed once round "
+     "the bay. {B} was asked to stand in the bow, and stood, and did not look at the name."),
     ("S", "", "THE FIRST FISH BACK TO THE WATER",
      "On the morning after the prayers the first fish out of the first net was given back to the sea, whole and living, in {A}'s name. It lay stunned in the bottom of the boat for a moment. Then it flicked, and was gone, and one of the oldest fishers said that was the right way for it."),
     ("S", "", "A SPOON OF HONEY",

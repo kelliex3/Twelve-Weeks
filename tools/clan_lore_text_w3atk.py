@@ -42,7 +42,7 @@ POOLS["atk.fall"] = [
     ("*", "", "THE ROOT CELLAR LID",
      "The root cellar held the winter's potatoes and eleven of the camp's smallest. {A} stood on the lid with a hammer and swung at anything that came near. The {enemy} stopped trying after the fifth one. {B} lifted the lid at dawn and the children came up blinking, one by one, hands over their ears. {A} was still standing there, braced against the doorframe, and the hammer was down."),
     ("*", "", "THE CHILDREN'S ROOM",
-     "{A} had fallen asleep in the chair at the door of the children's room when the {enemy} broke in. The children lay under the bunks and not one of them made a sound, as they had been taught. {B} came in with the dawn and found {A} still in the chair, upright, a small hand in each of {A_his}. The littlest said, \"{A} wouldn't let us look.\""),
+     "{A} had fallen asleep in the chair at the door of the children's room when the {enemy} broke in. The children lay under the bunks and not one of them made a sound, as they had been taught. {B} came in with the dawn and found {A} still in the chair, upright, a small hand in each of {A_hers}. The littlest said, \"{A} wouldn't let us look.\""),
     ("*", "", "WATER FOR THE WALL",
      "The wall was on fire again and the barrels were dry, so {A} took two buckets and ran for the creek. The {enemy} had the path in range. {B} stood at the gate watching {A} bring water, once, twice, the buckets slopping, and then a third time, and the fire went out under the splash. {A} did not come in for the fourth. The buckets stood side by side on the path, full to the brim."),
     ("*", "", "THE COUNTER-CHARGE",
@@ -127,7 +127,10 @@ POOLS["atk.fall"] = [
     ("W", "chi", "TAPE IN THE WLF COLOURS",
      "The rifle was a hand-me-down with a cracked stock, and {A} had wrapped it in tape in the WLF's colours and carried it to the wall like a trophy. {B} had meant to find something better for {A_him} by winter. The rifle was found on the wall with the tape still on the stock, and it had fired every round it was given."),
     ("W", "love", "OUT OF THE GATE SIDE BY SIDE",
-     "When Isaac gave the order to counter-charge, {A} and {B} went out of the gate side by side, as they had in training. The first Scar went down to {B}'s rifle. A second Scar rose from the ditch between them. {B} turned, too late, and there was a hammer in the air, and then {A} was not at {B}'s side. {B} fought the rest of that charge shouting, at no one, in no words."),
+     "When Isaac gave the order to counter-charge, {A} and {B} went out of the gate side by side, as they had in "
+     "training. The first Scar went down to {B}'s rifle. A second Scar rose from the ditch between them. {B} turned, "
+     "too late, and there was a hammer in the air, and then {A} was not at {B_his} side. {B} fought the rest of that "
+     "charge shouting, at no one, in no words."),
     ("W", "love", "A RING FILED FROM A BOLT",
      "{A} had talked about a ring, a small steel one, filed from a bolt, and {B} had laughed and said wait until winter. The searchlight came on over the field and {A} ran across the beam to throw the main switch. {B} found the bolt with its file marks in {A}'s breast pocket, and put it on, and could not take it off."),
     ("W", "love", "ONE BLANKET FOR THE POST",
@@ -198,7 +201,10 @@ POOLS["atk.fall"] = [
     ("S", "love", "THE BLUE CORD AND THE BOAT",
      "{A} and {B} had been promised to each other by the Elders, with a blue cord not yet tied. In the Wolves' landing {A} pushed {B} into a boat and the boat into the water. {A} stayed. {B} rowed out into the dark with the cord in a fist, the half {B} had been given, and an hour later from the shore the other half came floating out on the tide."),
     ("S", "love", "WHERE THE APPLE TREES STOOD",
-     "{A} had planted two apple trees at the edge of the orchard, one for {A_himself} and one for {B}, and said they would grow old together. The Wolves burned the orchard. {B} walked among the black stumps the morning after and found one tree still standing, the one that was {A}'s, and then understood the other had been {B}'s, and was gone."),
+     "{A} had planted two apple trees at the edge of the orchard, one for {A_himself} and one for {B}, and said they "
+     "would grow old together. The Wolves burned the orchard. {B} walked among the black stumps the morning after "
+     "and found one tree still standing, the one that was {A}'s, and then understood the other had been {B_hers}, "
+     "and was gone."),
     ("S", "fri", "TWO PARTS AT THE SEA GATE",
      "{A} and {B} had always sung the old hymn in two parts, {A} the low and {B} the high, on the sea gate at dusk. The Wolves came through the gate while they sang. {A} sang the low part right up to the arrow, and {B} sang the high part alone, to the end of the verse, cracked and flat, and the low part never came back."),
     ("S", "fri", "THE CRAB TRAPS AT LOW TIDE",

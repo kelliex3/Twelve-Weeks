@@ -686,10 +686,10 @@ MAPRAID["Supermarket"] = [
      "loudest thing the shop had heard in a generation. The Wolves came up the stairs, and {B} held the "
      "top with a machete until a bleeding shoulder forced the retreat."),
     ("*", "loss", "THE CAR PARK TOOK A BOOT",
-     "We crossed the car park under the drifts in single file, in each other's footsteps, so that a "
-     "stranger would have counted one. {A} stepped wrong, and the snow gave. A hundred bodies lay under it, "
-     "frozen, and one of them was not. {B} cut {A} free of the grip with a knife and a word, and we left the "
-     "car park with {A}'s boot still down there."),
+     "We crossed the car park under the drifts in single file, in each other's footsteps, so that a stranger would "
+     "have counted one. {A} stepped wrong, and the snow gave. A hundred bodies lay under it, frozen, and one of them "
+     "was not. {B} cut {A} free of the grip with a knife and a word, and we left the car park with {A_his} boot "
+     "still down there."),
     ("W", "", "THE AERIAL IN THE CART",
      "The cart corral at the entrance held a nest of carts rusted into one block. {B} jammed the radio "
      "aerial into a cart's handle and tuned. {A} kept the door. A voice from Jackson's own band came "

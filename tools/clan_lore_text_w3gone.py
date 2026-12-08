@@ -23,10 +23,10 @@ POOLS["gone.missing.atk"] = [
      "back out the same hole toward {map}. A coat on a fence can mean a hundred things, the cook said, and {B} "
      "folded it over {B_his} arm and kept saying that to {B_himself}."),
     ("*", "", "THE SHOUT IN THE LONG GRASS",
-     "{B} heard it just before dawn, from somewhere past the burned-out cart: one voice, hoarse, calling a name "
-     "that could have been {B}'s. The infected were still thick out there, drifting back toward {map} with nothing "
-     "left to hunt. Two people took {B} by the belt and sat {B_him} down on the wall steps. The voice called "
-     "twice more and quit, and the sun came up over the empty place where it had been."),
+     "{B} heard it just before dawn, from somewhere past the burned-out cart: one voice, hoarse, calling a name that "
+     "could have been {B_hers}. The infected were still thick out there, drifting back toward {map} with nothing "
+     "left to hunt. Two people took {B} by the belt and sat {B_him} down on the wall steps. The voice called twice "
+     "more and quit, and the sun came up over the empty place where it had been."),
     # ---- "*" : raiders (5) ----
     ("*", "", "TWO LANES OF BOOT PRINTS",
      "The {enemy} came out of {map} in the dark and fell back into it before first light, and they left their "
@@ -44,10 +44,10 @@ POOLS["gone.missing.atk"] = [
      "been laid in a row by the wall. {A} was not in the row. {B} walked it end to end anyway, and at the far end "
      "found {A_item} lying face down in a puddle."),
     ("*", "", "THE COOK TOOK THE BOOTS",
-     "{B} had the pack loaded and the strap over one shoulder before the wall was even swept, and the cook "
-     "quietly took {B}'s boots off the bench and sat on them. Out past the wire the {enemy} were still pulling "
-     "back toward {map}, and somewhere out there was {A}, not lying among the dead, not lying in camp. \"In the "
-     "morning,\" the cook said. \"I'll walk you out myself.\" {B} sat in {B_his} socks until the stars went."),
+     "{B} had the pack loaded and the strap over one shoulder before the wall was even swept, and the cook quietly "
+     "took {B_his} boots off the bench and sat on them. Out past the wire the {enemy} were still pulling back toward "
+     "{map}, and somewhere out there was {A}, not lying among the dead, not lying in camp. \"In the morning,\" the "
+     "cook said. \"I'll walk you out myself.\" {B} sat in {B_his} socks until the stars went."),
     ("*", "", "WHAT THE LANTERN SHOWED",
      "{B} took the one good lantern down the whole length of the wall, past the splintered boards and the dark "
      "stains, looking for a body and praying not to find it. What the light found instead was a line of tracks "
@@ -193,10 +193,10 @@ POOLS["gone.missing.atk"] = [
      "bow, and when the watch changed nobody asked what {B} was doing there. The night was long. The "
      "whistles stayed silent."),
     ("S", "", "A WHISTLE ON A WET CORD",
-     "{A}'s whistle lay beside the trampled gate on its wet cord, the bone mouthpiece split. {B} picked it "
-     "up and blew it, once, and the note came out cracked and thin over the cleared ground toward {map}. "
-     "A very long way off a whistle answered, or something shaped like one, and then the trees gave back "
-     "only the wind. The Elder took the cord from {B}'s hand and tied it round {B}'s wrist."),
+     "{A}'s whistle lay beside the trampled gate on its wet cord, the bone mouthpiece split. {B} picked it up and "
+     "blew it, once, and the note came out cracked and thin over the cleared ground toward {map}. A very long way "
+     "off a whistle answered, or something shaped like one, and then the trees gave back only the wind. The Elder "
+     "took the cord from {B}'s hand and tied it round {B_his} wrist."),
     ("S", "", "WOLF DOGS AT THE TREE LINE",
      "The dogs barked at the tree line toward {map} until after midnight, and then they were quiet, and "
      "the quiet was worse. {B} listened to it from the roof of the great hut with a hammer in one fist. "

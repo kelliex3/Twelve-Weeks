@@ -89,13 +89,21 @@ POOLS["fri.old"] = [
     ("S", "fri", "TOUCHING THE BUOY ROCK",
      """On summer days as children they had swum out to the buoy rock, and the first one to touch it said the day's blessing. Now they were old enough to be Seraphites in earnest and the rock stood at low tide for the whole village to see. {A} still swam out once each summer. {B} stood on the shore with a towel and shouted the blessing for {A}, a fraction early, so that {A} would hear."""),
     ("S", "fri", "CUT ON THE SAME MORNING",
-     """They had been marked on the same morning, side by side on the bench with a cloth between their teeth. {B} held {A}'s hand through the whole of it, and {A} held {B}'s, and each swore afterward that it was the other who had cried. The two scars on their cheeks now ran at the same slant. People who did not know them mistook one for the other at a distance."""),
+     "They had been marked on the same morning, side by side on the bench with a cloth between their teeth. {B} held "
+     "{A}'s hand through the whole of it, and {A} held {B_hers}, and each swore afterward that it was the other who "
+     "had cried. The two scars on their cheeks now ran at the same slant. People who did not know them mistook one "
+     "for the other at a distance."),
     ("S", "fri", "WAXING THE BOW",
-     """Every morning {A} strung {B}'s bow, because {B}'s thumbs had never been strong enough to bend it. {A} waxed the string with the end of a candle, tested it against a knuckle, and handed it back. {B} had never thanked {A} for it. On the day the bowstring finally snapped, {B} stood a long while looking at the two halves, then took them to {A} and said only, "Yours.\""""),
+     "Every morning {A} strung {B}'s bow, because {B_his} thumbs had never been strong enough to bend it. {A} waxed "
+     "the string with the end of a candle, tested it against a knuckle, and handed it back. {B} had never thanked "
+     "{A} for it. On the day the bowstring finally snapped, {B} stood a long while looking at the two halves, then "
+     "took them to {A} and said only, \"Yours.\""),
     ("S", "fri", "THE ELDER'S WINDFALLS",
      """As children they had stolen windfall apples from the Elder's tree, and the Elder had, kindly, blamed the gulls. Years later the tree was an old stump and the Elder dead, and {A} and {B} sat on the stump to eat the dried apple rings from the cookhouse. "Gulls," said {A}. "Terrible birds," said {B}, with a straight face, and spat a pip."""),
     ("S", "fri", "TWO HOOKS OF BONE",
-     """They shared one fishing line, a long grey cord twisted from nettle, and each had carved a hook of bone for it. At dusk they let it out from the rocks and quarrelled gently over whose hook the cod had taken. The cod never said. {A} always claimed it was {A}'s, and {B} always let {A} have the credit and the head of the fish."""),
+     "They shared one fishing line, a long grey cord twisted from nettle, and each had carved a hook of bone for it. "
+     "At dusk they let it out from the rocks and quarrelled gently over whose hook the cod had taken. The cod never "
+     "said. {A} always claimed it was {A_hers}, and {B} always let {A} have the credit and the head of the fish."),
     ("S", "fri", "THE BOAT WITH A SILLY NAME",
      """As children they had named a leaky rowboat after a thing neither could now recall. The Elders had been tolerant of the name, and the village had come to like it, and now the boat was twenty years older and no less leaky. {A} bailed and {B} rowed, and neither ever said the name aloud when anyone from outside was listening."""),
     ("S", "fri", "THE HAMMER IN TWO PIECES",
@@ -130,7 +138,10 @@ POOLS["love.grow"] = [
     ("*", "love", "A HAT TOO SMALL",
      """The hat had been knitted for a child, out of green wool unravelled from a sweater, and was far too small for {A}'s head. {A} put it on every morning for the dawn water run. {B} never mentioned it. {B} had made it, wrong, in the long evenings of the winter, and watched it vanish into {A}'s hair like a seed into snow."""),
     ("*", "love", "KNOTS IN THE HAIR",
-     """{A} sat on the floor in front of the stove, and {B} worked the knots out of {A}'s hair with the fingers, a lock at a time, because the comb had lost its teeth. It took the best part of an hour. Nobody else in the room looked up. {A} kept {A_his} eyes closed and said, very quietly, that it was the longest anybody had touched {A_him} for years."""),
+     "{A} sat on the floor in front of the stove, and {B} worked the knots out of {A_his} hair with the fingers, a "
+     "lock at a time, because the comb had lost its teeth. It took the best part of an hour. Nobody else in the room "
+     "looked up. {A} kept {A_his} eyes closed and said, very quietly, that it was the longest anybody had touched "
+     "{A_him} for years."),
     ("*", "love", "GOOD THINGS TODAY",
      """On the plaster beside their bunk they kept a list in charcoal, one line a night, headed GOOD THINGS TODAY. It began with small items: a warm egg, a dry sock, a dog that sat on {A}'s feet. By the second winter it had run to the ceiling. {B} added one in the dark that no one else could read, and {A} found it with a fingertip and smiled."""),
     ("*", "love", "THE GLOVE MENDED TWICE",
@@ -163,7 +174,10 @@ POOLS["love.grow"] = [
     ("W", "love", "A SIGN FOR I AM FINE",
      """Patrol hand signals did not include one that meant I am all right, because the Wolves had decided that was a waste of a hand. {A} and {B} invented their own anyway: two fingers tapped on the left collarbone. They used it on every raid, across rooms, across streets, through dust and across the length of a ruined hall, and neither ever got it wrong."""),
     ("W", "love", "THE ARMOURER LOOKS AWAY",
-     """In the armoury, off shift, {A} stripped and oiled {B}'s rifle without being asked, and {B} did the same for {A}'s. It was the closest thing to intimacy the stadium permitted on the clock. The armourer watched from behind the cage. Then, because the rules allowed it, the armourer looked the other way and polished a barrel that was already clean."""),
+     "In the armoury, off shift, {A} stripped and oiled {B}'s rifle without being asked, and {B} did the same for "
+     "{A_hers}. It was the closest thing to intimacy the stadium permitted on the clock. The armourer watched from "
+     "behind the cage. Then, because the rules allowed it, the armourer looked the other way and polished a barrel "
+     "that was already clean."),
     ("W", "love", "STRIPES SWAPPED",
      """On the night before a promotion board {A} unpicked the rank tab from {A_his} sleeve and stitched it onto {B}'s, a joke that stuck. Both were reported. Both were reprimanded. In the morning they were seen eating breakfast with each other's tabs on, perfectly serious, and Isaac passed them and did not break stride."""),
     ("W", "love", "SOMEONE LEFT THE FLOODLIGHT ON",
@@ -211,7 +225,9 @@ POOLS["kin.sib"] = [
     ("*", "sib", "WALKING IN THE MOONLIGHT",
      """{A} walked in {A_his} sleep, but only when the moon was full, and always toward the same door. {B} had learned to wake at the first creak of the boards and follow, a pace behind, and turn {A} round with a hand on the shoulder. "Wrong way." {A} always went back to bed. In the morning {A} remembered none of it."""),
     ("*", "sib", "THE HANDSHAKE",
-     """The handshake had nine parts and had been made up in a hallway when they were small. It ended in a double snap and a knock of knuckles on wood. On the morning {B} went out with the long patrol, {A} caught {B}'s hand at the gate and did all nine, in the right order, without a flaw, and walked away before the end."""),
+     "The handshake had nine parts and had been made up in a hallway when they were small. It ended in a double snap "
+     "and a knock of knuckles on wood. On the morning {B} went out with the long patrol, {A} caught {B_his} hand at "
+     "the gate and did all nine, in the right order, without a flaw, and walked away before the end."),
     ("*", "sib", "A GRAVE FOR A HAMSTER",
      """In a strip of dirt behind the cookhouse there was a small, flat stone, scratched with a hamster's name. Every spring, on the day the real one had died, {A} and {B} knelt beside it with a pinch of seed. Neither of them could have said why, anymore. They stayed down on their knees longer than they needed to."""),
     ("*", "sib", "THEIR NAME INSIDE THE BOOT",
@@ -228,7 +244,10 @@ POOLS["kin.sib"] = [
      """They both dreamed of the same house, the one with the green door and the stairs that ended in the wrong place. They compared notes over breakfast, hushed, comparing rooms. {A} had found a new attic. {B} swore there was no attic. It was the only argument between them they never wanted to win, because the winner would have to wake up alone."""),
 
     ("W", "sib", "TAGS SWAPPED AS A GAME",
-     """When they were nine they had traded dog tags as a game. Years later the FOB had issued real ones, and {A} and {B} had quietly swapped those, too, so each wore the other's name against the chest. The quartermaster never caught it. On the day {B} came back from the south line with a blistered neck, {A} lifted the chain, saw {A}'s own name, and let it fall."""),
+     "When they were nine they had traded dog tags as a game. Years later the FOB had issued real ones, and {A} and "
+     "{B} had quietly swapped those, too, so each wore the other's name against the chest. The quartermaster never "
+     "caught it. On the day {B} came back from the south line with a blistered neck, {A} lifted the chain, saw "
+     "{A_his} own name, and let it fall."),
     ("W", "sib", "SOCKS INSIDE OUT",
      """On the laundry line behind the stadium {B} hung {A}'s socks inside out, every washday, a petty war that had begun in the first year. {A} turned them back round at dawn. By evening {B} turned them again. The sergeant of the guard, passing, was heard to say it was the longest-running operation the Wolves had ever run."""),
     ("W", "sib", "TWO PAIRS OF IDENTICAL BOOTS",
@@ -253,7 +272,10 @@ POOLS["kin.sib"] = [
     ("S", "sib", "THE SHELL SHRINE",
      """Behind the longhouse, in a gap in the stones, they had built a small shrine for their parents out of shells and a lamp-wick. It was not in any rite. {A} lit the wick on the day the old house was lost, and {B} kept a handful of dried flowers in a jar beside it. Neither made a prayer there. They only sat with the little flame."""),
     ("S", "sib", "THE CLOAKS THEY SWAPPED",
-     """When the winter cloaks were handed out, {A}'s came to {B} and {B}'s to {A}, a mistake of the cutting-room, and each wore the other's one whole season rather than say so. The sleeves were too long on one and too short on the other. They looked like scarecrows. Come spring, the seamstress asked, and the siblings said that they preferred it."""),
+     "When the winter cloaks were handed out, {A}'s came to {B} and {B_hers} to {A}, a mistake of the cutting-room, "
+     "and each wore the other's one whole season rather than say so. The sleeves were too long on one and too short "
+     "on the other. They looked like scarecrows. Come spring, the seamstress asked, and the siblings said that they "
+     "preferred it."),
     ("S", "sib", "THE ONE WHO ROUSED THE HOUSE",
      """{A} was always first awake, and rang the little bell at the door of the sleeping hall before dawn, and {B} was always the last one out of the blankets. The whole house had learned that {A} would stand over the bunk and say, patiently, the same four words. On the morning {B} was already up, {A} stood in the doorway holding the bell, not sure what to do."""),
     ("S", "sib", "EGGS ON THE LOW CLIFF",

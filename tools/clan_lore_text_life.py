@@ -187,7 +187,7 @@ POOLS["pro.open"] = [
      "The kennel master asked every newcomer the same thing at the gate. {A} said {A_he} could shoot. "
      "{B} said {B_he} could cook. {C} said {C_he} could carry, and the kennel master laughed and wrote"
      " that one down first, because the dogs only mind people who can carry. We are not an army. We "
-     "are three people the stadium did not turn away, and a handler counting off the days on a split "
+     "are three people the stadium did not turn away, and a handler counting off the weeks on a split "
      "of cardboard. Twelve of them, then the matter is settled."),
     ("S", "C", "THE BOAT IN THE FOG",
      "The Outbreak took the world twenty-five years ago, and the Prophet taught that what it left us "
@@ -490,9 +490,9 @@ POOLS["love.spark"] = [
      "anyway, still hot, with the good half of the bread on top. {A} was suddenly very busy with a "
      "bootlace three bunks along, and {B} ate every scrap and kept the spoon."),
     ("*", "love", "THE WRONG BUNK",
-     "{A} woke in the night with a nightmare and found {B} sitting on the edge of the next bunk with a"
-     " rag, holding it against {A}'s forehead, not saying anything. The shaking stopped after a time. "
-     "{B} left before the light, and the rag was still damp at breakfast, folded under the pillow."),
+     "{A} woke in the night with a nightmare and found {B} sitting on the edge of the next bunk with a rag, holding "
+     "it against {A_his} forehead, not saying anything. The shaking stopped after a time. {B} left before the light, "
+     "and the rag was still damp at breakfast, folded under the pillow."),
     ("*", "love", "A KNOT WITHOUT A LESSON",
      "{B} showed {A} how to tie the bowline once, slowly, and {A} got it wrong on purpose three times "
      "to make {B} do it again. By the fourth time the rope was hardly the point. They were sitting "
@@ -525,10 +525,10 @@ POOLS["love.grow"] = [
      "no water stains. It was the voice more than the words. In the morning they went through the day "
      "like strangers, and in the next night's dark did it again."),
     ("*", "love", "A NAME STITCHED IN THE LINING",
-     "{A} found {B}'s name in the lining of the coat, in white thread, crooked, the letters sewn by "
-     "someone who had never learned to sew. It had been there for weeks. {A} wore the coat through two"
-     " raids with {B}'s name against {A_his} ribs and said nothing, and on the third morning put on "
-     "the coat and picked up {B}'s name from the table to return it."),
+     "{A} found {B}'s name in the lining of the coat, in white thread, crooked, the letters sewn by someone who had "
+     "never learned to sew. It had been there for weeks. {A} wore the coat through two raids with {B}'s name against "
+     "{A_his} ribs and said nothing, and on the third morning put on the coat and picked up {B_his} name from the "
+     "table to return it."),
     ("*", "love", "WASHING IN MELTED SNOW",
      "They washed together in the cold room behind the kitchen, with a pot of snow melted on the "
      "stove, taking turns pouring. It was the least romantic hour of the week, and the longest. {B} "
@@ -579,9 +579,9 @@ POOLS["love.grow"] = [
      "to hold on to the cup in the cold, and {B} the whole hour in between, and every morning the "
      "dregs were shared."),
     ("*", "love", "BACK TO BACK",
-     "They slept back to back now, the old trick of the road, so that neither could be surprised from "
-     "behind. In the first weeks it had been tactical. Now {A} wakes if {B} turns over, and {B} "
-     "reaches out a hand in sleep to check that {A} is there, and finds {A}'s hand already waiting."),
+     "They slept back to back now, the old trick of the road, so that neither could be surprised from behind. In the "
+     "first weeks it had been tactical. Now {A} wakes if {B} turns over, and {B} reaches out a hand in sleep to "
+     "check that {A} is there, and finds {A_his} hand already waiting."),
     ("*", "love", "THE SCAR AND ITS STORY",
      "{B} had a long white scar across the ribs that nobody had ever seen, and in the washroom {A} saw"
      " it by accident and looked away. {B} told {A} anyway, in a flat low voice: the night, the road, "
@@ -647,10 +647,10 @@ POOLS["love.wed"] = [
 
 POOLS["love.rift"] = [
     ("*", "love", "THE RAID WITH THE CRACKED RIB",
-     "They fought in the cold room behind the kitchen in low furious voices, because the walls were "
-     "thin and everybody listened. {B} wanted {A} to skip the raid with the cracked rib. {A} said "
-     "somebody had to go. Neither said what they meant, which was: I cannot do this without you. {A} "
-     "went out at dawn, and {B} carried {A}'s pack to the gate without looking at {A}."),
+     "They fought in the cold room behind the kitchen in low furious voices, because the walls were thin and "
+     "everybody listened. {B} wanted {A} to skip the raid with the cracked rib. {A} said somebody had to go. Neither "
+     "said what they meant, which was: I cannot do this without you. {A} went out at dawn, and {B} carried {A_his} "
+     "pack to the gate without looking at {A}."),
     ("*", "love", "THE HALF-FINISHED SENTENCE",
      "{A} started a sentence at supper and did not finish it, and {B} finished it wrongly, loudly, in "
      "front of everyone. The camp ate in studied silence. After the meal each went to a separate end "
@@ -704,9 +704,9 @@ POOLS["kin.par"] = [
      "room, find the honey. By evening there was a honey jar on the shelf with {A}'s name scratched on"
      " the lid."),
     ("*", "par Bkid", "STANDING ON A CRATE",
-     "{B} stood on a crate at the wall check so that {B}'s head came up to {A}'s shoulder, and {A} "
-     "said nothing about it. Everyone who passed looked at the two of them, side by side, one tall and"
-     " one pretending, and each remembered someone who had once stood on a crate for them."),
+     "{B} stood on a crate at the wall check so that {B_his} head came up to {A}'s shoulder, and {A} said nothing "
+     "about it. Everyone who passed looked at the two of them, side by side, one tall and one pretending, and each "
+     "remembered someone who had once stood on a crate for them."),
     ("*", "par Bkid", "PRETENDING NOT TO WAIT",
      "{B} was at the gate when the raid party came in, and was not waiting, only checking the latch, "
      "only passing through to the water barrel for the fourth time. {A} saw {B} from fifty yards off "
@@ -718,9 +718,9 @@ POOLS["kin.par"] = [
      "afternoon, and did not put it down once, and when {A} came through the gate {B} was still "
      "sitting there."),
     ("*", "par Bkid", "THE DOG WITH ONE PAW",
-     "{B} woke with a nightmare, and {A} told the story of the dog that found the way home, only in "
-     "{A}'s version the road was shorter and no one died on it. {B} noticed. {B} said the dog would "
-     "have lost a paw. {A} said all right, one paw, and went on, and {B} slept before the dog arrived."),
+     "{B} woke with a nightmare, and {A} told the story of the dog that found the way home, only in {A_his} version "
+     "the road was shorter and no one died on it. {B} noticed. {B} said the dog would have lost a paw. {A} said all "
+     "right, one paw, and went on, and {B} slept before the dog arrived."),
     ("*", "par Bkid", "THE BOOTLACES",
      "{B} had tied {A}'s bootlaces to the chair leg while {A} dozed, and then was too frightened to "
      "move, because {A} was not a person you played tricks on. {A} woke, looked at the laces, looked "
@@ -740,10 +740,9 @@ POOLS["kin.par"] = [
      " a hand {B} had known as a child. {A}'s hands had shaken lately. {B} did not comment. {B} put "
      "the needle through the cuff in a slow green line and said the old stitching was still good."),
     ("*", "par Badult", "THE BRIDGE RAID BAG",
-     "{A} said {B} was not going on the bridge raid, and {B} said {B_he} {B_was}, and the argument "
-     "ended with {A} packing {B}'s bag anyway, a bandage in the top, a scrap of bread, the lucky stone"
-     " from {A}'s own pocket. At the gate {A} said be careful in the voice of someone talking to a "
-     "soldier. {B} said it back."),
+     "{A} said {B} was not going on the bridge raid, and {B} said {B_he} {B_was}, and the argument ended with {A} "
+     "packing {B_his} bag anyway, a bandage in the top, a scrap of bread, the lucky stone from {A_his} own pocket. "
+     "At the gate {A} said be careful in the voice of someone talking to a soldier. {B} said it back."),
     ("*", "par Badult", "THE OTHER PARENT",
      "{A} had never spoken of {B}'s other parent, and on a night with a fever and no sleep, finally "
      "did: the name, the laugh, a small cruelty and a large kindness, the way they had walked out of "
@@ -914,10 +913,9 @@ POOLS["kin.elder"] = [
      "gravely. By the last page they were reading in unison. {A} would not say it was the best "
      "afternoon in years."),
     ("*", "Aelder Bkid", "THE COLD HANDS",
-     "{B} held {A}'s hands against {B}'s own stomach in the cold, under the blanket, until they "
-     "warmed. It was a trick {A} had once used for {B}, long ago, with a different warmth and a "
-     "different child. Neither said so. They sat, and the stove ticked, and the old hands slowly lost "
-     "their blue."),
+     "{B} held {A}'s hands against {B_his} own stomach in the cold, under the blanket, until they warmed. It was a "
+     "trick {A} had once used for {B}, long ago, with a different warmth and a different child. Neither said so. "
+     "They sat, and the stove ticked, and the old hands slowly lost their blue."),
     ("*", "Aelder Bkid", "THE CHILD ON THE BICYCLE",
      "{A} kept a photograph of a child on a bicycle, and {B} found it in the coat one evening. {A} "
      "said it was nobody, and then said it was someone. {B} did not ask. {B} sat down on the floor "
@@ -975,10 +973,9 @@ POOLS["fri.old"] = [
      "the rain under a ruined awning, {A} said eleven. {B} said eleven. They both smiled and neither "
      "said why."),
     ("*", "fri", "WHAT THEY TOLD THE QUARTERMASTER",
-     "{B} had lost a pack, and {A} told the quartermaster it had been lost in the same raid as {A}'s "
-     "own. It was not true. The quartermaster did not believe it. He wrote it down anyway and gave "
-     "both of them a long look, and a replacement, and the two of them left the room trying not to "
-     "laugh until they reached the stairs."),
+     "{B} had lost a pack, and {A} told the quartermaster it had been lost in the same raid as {A_his} own. It was "
+     "not true. The quartermaster did not believe it. He wrote it down anyway and gave both of them a long look, and "
+     "a replacement, and the two of them left the room trying not to laugh until they reached the stairs."),
     ("*", "fri", "THE FUNERAL THEY LAUGHED AT",
      "At the burial of someone they had both loved, {A} and {B} were seized at the same moment by the "
      "same terrible joke, an old one about the dead man's snoring. They stood at the back, shaking, "
@@ -1070,19 +1067,17 @@ POOLS["rival"] = [
      "spoke. When it was over, each got up and walked back separately, and each reported the other's "
      "work in exact detail, with a grudging accuracy."),
     ("*", "", "THE CATCH",
-     "{B} slipped on the ice and {A} caught {B}'s collar before thinking, and for one second they were"
-     " stuck there, face to face, breathing steam. Then {A} let go and said, \"Watch your feet.\" {B} "
-     "said, \"I was.\" Neither of them mentioned it afterward. Both of them went to supper limping "
-     "slightly in the same direction."),
+     "{B} slipped on the ice and {A} caught {B_his} collar before thinking, and for one second they were stuck "
+     "there, face to face, breathing steam. Then {A} let go and said, \"Watch your feet.\" {B} said, \"I was.\" Neither "
+     "of them mentioned it afterward. Both of them went to supper limping slightly in the same direction."),
     ("*", "", "THE NICKNAME",
      "{A} had a name for {B} that was not a compliment, and the whole camp used it, even the children."
      " {B} pretended not to mind. But on the night the roof came in, {B} heard {A} shout it into the "
      "dark, hoarse and desperate, and {B} came running, and knew then what the name had really meant."),
     ("W", "", "THE COOK AND THE SERGEANT",
-     "{A} could not abide {B}'s rules, and {B} could not abide {A}'s excuses, and the stadium's "
-     "kitchen became the front line between them. Pots moved overnight. Orders were reissued in "
-     "contradiction. The kennel master took bets, and the cook, who was neither, quietly stopped "
-     "speaking to anyone."),
+     "{A} could not abide {B}'s rules, and {B} could not abide {A_his} excuses, and the stadium's kitchen became the "
+     "front line between them. Pots moved overnight. Orders were reissued in contradiction. The kennel master took "
+     "bets, and the cook, who was neither, quietly stopped speaking to anyone."),
     ("S", "", "THE SAME PEW",
      "At the evening prayer {A} and {B} always ended up on the same bench, each convinced it was "
      "theirs by right, and the faithful learned to move over. They sat shoulder to shoulder through "
@@ -1097,10 +1092,10 @@ POOLS["owe"] = [
      "{A}'s boots. {A} stood without moving, looking at the pipe, and then said only, \"That was "
      "close.\" {B} said it was nothing. {A} knew better, and marked it."),
     ("*", "", "THE FLOOR WENT",
-     "The floor at {site} gave way under {A} with a long dry crack, and {B} caught {A}'s wrist before "
-     "{A} had finished falling. For a while they hung there like that, in the dust, {B} on {B_his} "
-     "belly with both hands locked, and {A} kicking at the dark below. Hauled up, {A} could not stop "
-     "laughing. It was not funny, and it was all there was."),
+     "The floor at {site} gave way under {A} with a long dry crack, and {B} caught {A_his} wrist before {A} had "
+     "finished falling. For a while they hung there like that, in the dust, {B} on {B_his} belly with both hands "
+     "locked, and {A} kicking at the dark below. Hauled up, {A} could not stop laughing. It was not funny, and it "
+     "was all there was."),
     ("*", "", "A BRICK AND A SECOND",
      "{A} had not heard the Stalker. {B} had, from across the room at {site}, and threw the first "
      "thing that came to hand, a half brick, which struck the creature in the ear and made it turn the"
@@ -1117,10 +1112,9 @@ POOLS["owe"] = [
      "them, shouting, and {B} did not look up once. Afterward {A} found {B}'s belt in a pocket, still "
      "wet, and kept it."),
     ("*", "", "THE ARROW IN THE SLEEVE",
-     "The arrow was meant for {A}, and would have gone through, if {B} had not stepped into the "
-     "doorway at {site} in the same breath. It tore a long gash in {B}'s sleeve and a longer one in "
-     "{B}'s arm. {B} said the sleeve was ruined. {A} said nothing at all, and folded the torn cloth "
-     "into {A_his} shirt."),
+     "The arrow was meant for {A}, and would have gone through, if {B} had not stepped into the doorway at {site} in "
+     "the same breath. It tore a long gash in {B}'s sleeve and a longer one in {B_his} arm. {B} said the sleeve was "
+     "ruined. {A} said nothing at all, and folded the torn cloth into {A_his} shirt."),
     ("*", "", "SLAP AT THE STAIRS",
      "{A} froze on the stairs at {site}, caught in the wide empty stare of someone who has seen too "
      "much, with a Runner coming up behind. {B} slapped {A} across the face, hard, and the rest "
@@ -1358,10 +1352,9 @@ POOLS["past.island"] = [
 
 POOLS["past.hillvillage"] = [
     ("S", "", "THE WELL ON THE HILL",
-     "The hill village in {A}'s memory had one well and forty houses and a shared song for lowering "
-     "the bucket. The Wolves came on a Tuesday and burned all forty. {A} stood on the ridge with the "
-     "other children and counted the smoke columns, forty-one with the well house, until someone put a"
-     " hand over {A}'s eyes."),
+     "The hill village in {A}'s memory had one well and forty houses and a shared song for lowering the bucket. The "
+     "Wolves came on a Tuesday and burned all forty. {A} stood on the ridge with the other children and counted the "
+     "smoke columns, forty-one with the well house, until someone put a hand over {A_his} eyes."),
     ("S", "", "THE SALT FISH MARKET",
      "Every autumn the village held a market of salt fish and smoked eel, and {A} stood behind the "
      "stall and shouted the prices. It was the only time the children were allowed to shout. {A} told "
