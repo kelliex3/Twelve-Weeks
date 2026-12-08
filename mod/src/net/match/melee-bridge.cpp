@@ -11,20 +11,38 @@
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/anim/psync.hpp"
+#include "gameplay/melee-camcont.hpp"
+#include "gameplay/melee-drop.hpp"
+#include "gameplay/melee-beat.hpp"
+#include "gameplay/melee-autodraw.hpp"
+#include "gameplay/armor.hpp"
+#include "gameplay/melee-hitfx.hpp"
+#include "gameplay/melee-pace.hpp"
+#include "gameplay/melee-stagger.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-replication.hpp"
 #include "net/match/hit-rel.hpp"
+#include "net/match/bloodbuild-core.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/melee-pullout-bridge.hpp"
 #include "net/match/net-player.hpp"
 #include "gameplay/melee-dodge.hpp"
 #include "gameplay/melee-duel.hpp"
+#include "gameplay/melee-duel-contact.hpp"
+#include "gameplay/melee-duel-parry.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/melee-duel-stance.hpp"
+#include "gameplay/melee-duel-tl.hpp"
 #include "gameplay/melee-hit-react.hpp"
 #include "gameplay/melee-exchange.hpp"
+#include "gameplay/mv3-glue.hpp"
 #include "gameplay/melee-tell.hpp"
+#include "gameplay/wpnbreak.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -146,7 +164,11 @@ namespace net::match::melee_bridge {
             {
                 ApplyHitPayload(from, hit);
             }
-            void ApplyArmor(uint8_t, const uint8_t[11]) override {} // ext armour decoder not ported
+            void ApplyArmor(uint8_t from, const uint8_t armor[11]) override
+            {
+                // the ext armour owner: pools, HUD / FX, the broadcast
+                gameplay::armor::HitRecv(from, armor, 11);
+            }
             void ApplyBurst(uint8_t, const uint8_t*, uint8_t) override {} // ext burst decoder not ported
             void Log(const char* text) override { melee_bridge::Log(text); }
         };
@@ -236,9 +258,31 @@ namespace net::match::melee_bridge {
                 const int s = std::clamp(strength, 0, 2);
                 AUDIO::PLAY_VOICE_LINE(body, SID(sharp ? SH[s] : BL[s]));
             }
-            void Punch(uint8_t, int) override {}    // punch-at-joint needs the actor joint cache
+            void Punch(uint8_t slot, int strength) override
+            {
+                // ext mhr_punch_at: the SP punch event on the victim's head joint. A head that
+                // took a punch in the last 1.5 s alternates to the breaker variant (one event
+                // instance per emitter swallows the next blow inside its tail).
+                const uint64_t body = BodyOf(slot);
+                if (!body) return;
+                static uint64_t lastEnt = 0, lastMs = 0;
+                static int alt = 0;
+                const uint64_t now = ClockMs();
+                const char* pn = strength >= 2 ? "sfx-unarmed-finisher-face-skin" : "sfx-unarmed-hit-face-skin";
+                if (strength < 2 && body == lastEnt && now - lastMs < 1500) { alt ^= 1; if (alt) pn = "sfx-unarmed-breaker-face-skin"; }
+                else alt = 0;
+                lastEnt = body; lastMs = now;
+                DC::Call<"play-sound-at-joint">(SID(pn), body, SID("headb"), 0, 0);
+            }
             void HitFxConfirm(uint8_t) override {}  // blade / blunt FX confirm needs the contact FX
-            bool PredBlocked(uint8_t) override { return true; }  // no dodge / down / busy feed
+            bool PredBlocked(uint8_t slot) override
+            {
+                // the peer's down / paired-move state forbids a predicted reaction
+                if (slot >= kMaxNetPlayers) return true;
+                if (NetPlayers::BySlot(slot).dead) return true;
+                if (net::anim::psync::BusySlot(slot)) return true;
+                return false;
+            }
             float RttMs(uint8_t slot) override
             {
                 if (slot >= kMaxNetPlayers)
@@ -287,8 +331,8 @@ namespace net::match::melee_bridge {
         };
 
         // melee-dodge's window narrowing: the exchange / duel cores are pure and already feed
-        // their window ends from their own wire / lifecycle state. The geometry callback is
-        // deliberately absent until a native peer-pose producer exists (no engine reads here).
+        // their window ends from their own wire / lifecycle state. The geometry callback reads
+        // the peer puppet's net pose and our own body (no raw engine memory).
         int ExchangeWindowEnd(int slot, uint64_t* end)
         {
             return gameplay::melee_exchange::WindowEnd(static_cast<uint8_t>(slot), end);
@@ -297,6 +341,25 @@ namespace net::match::melee_bridge {
         int DuelWindowEnd(int slot, uint64_t nowMs, uint64_t swingMs, uint64_t* end)
         {
             return gameplay::melee_duel::WindowEnd(slot, nowMs, swingMs, end);
+        }
+
+        // MdgGeomOk's producer: the peer puppet's net pose vs our own body.
+        bool DodgeGeometry(int slot, uint64_t nowMs, bool loose, float* dist)
+        {
+            if (slot < 0 || slot >= kMaxNetPlayers) return false;
+            const NetPlayer& p = NetPlayers::BySlot(slot);
+            if (!p.IsActiveRemote() || !p.npcSid || p.dead) return false;
+            const Transform pt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(p.npcSid));
+            const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
+            if (!std::isfinite(pt.Position.x) || !std::isfinite(mt.Position.x)) return false;
+            gameplay::melee_dodge::Pose self;
+            self.pos[0] = mt.Position.x; self.pos[1] = mt.Position.y; self.pos[2] = mt.Position.z;
+            self.rot[0] = mt.Rotation.x; self.rot[1] = mt.Rotation.y; self.rot[2] = mt.Rotation.z; self.rot[3] = mt.Rotation.w;
+            gameplay::melee_dodge::Pose peer;
+            peer.pos[0] = pt.Position.x; peer.pos[1] = pt.Position.y; peer.pos[2] = pt.Position.z;
+            peer.rot[0] = pt.Rotation.x; peer.rot[1] = pt.Rotation.y; peer.rot[2] = pt.Rotation.z; peer.rot[3] = pt.Rotation.w;
+            return gameplay::melee_dodge::GeometryOk(self, peer,
+                gameplay::melee_dodge::SwingMs(slot), nowMs, loose, dist);
         }
 
         bool g_installed = false;
@@ -320,6 +383,7 @@ namespace net::match::melee_bridge {
         gameplay::melee_dodge::WindowOverrides windows;
         windows.exchange = &ExchangeWindowEnd;
         windows.duel = &DuelWindowEnd;
+        windows.geometry = &DodgeGeometry;
         net::match::hitrel::SetSink(&s_hitrel);
         gameplay::melee_dodge::SetSink(&s_dodge);
         gameplay::melee_dodge::SetWindowOverrides(windows);
@@ -354,6 +418,31 @@ namespace net::match::melee_bridge {
         uint8_t hit[0x16];
         std::memcpy(hit, damage, sizeof hit);
         net::match::hitrel::SendHit(hit, sizeof hit, victimSlot);
+
+        // DUEL PIN: our duel blow landing on the partner may start a PIN when a wall is
+        // behind the victim (the wall probe is async; melee_duel_pin::Tick reads it).
+        if (gameplay::melee_duel::Active() && gameplay::melee_duel::State().slot == static_cast<int>(victimSlot)) {
+            const uint64_t vh = NetPlayers::BySlot(victimSlot).npcSid;
+            if (vh) {
+                const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(vh));
+                const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
+                if (std::isfinite(vt.Position.x) && std::isfinite(mt.Position.x)) {
+                    const float vl[3] = { vt.Position.x, vt.Position.y, vt.Position.z };
+                    const float me[3] = { mt.Position.x, mt.Position.y, mt.Position.z };
+                    const uint64_t wpn = net::engine::GetPlayerWeaponId(NetPlayers::LocalPtr());
+                    namespace bb = net::match::bloodbuild::core;
+                    int set = 0;
+                    switch (bb::MeleeClassOf(bb::BaseWeapon(wpn))) {
+                    case bb::k1HBlunt: set = 1; break;
+                    case bb::k1HBlade: set = 2; break;
+                    case bb::k2HBlunt: set = 3; break;
+                    case bb::kMachete: set = 2; break;
+                    default: set = bb::IsKnife(wpn) ? 4 : 0; break;
+                    }
+                    gameplay::melee_duel_pin::Contact(ClockMs(), set, victimSlot, vh, vl, me);
+                }
+            }
+        }
     }
 
     void Tick()
@@ -374,6 +463,7 @@ namespace net::match::melee_bridge {
         s_dodgeHeld = held;
 
         net::match::hitrel::Tick();
+        gameplay::armor::Tick();
         gameplay::melee_dodge::Tick(now);
         gameplay::melee_dodge::HeldTick(now, net::match::liveness::Live());
         gameplay::melee_hit_react::Tick();
@@ -390,7 +480,13 @@ namespace net::match::melee_bridge {
             net::match::hitrel::Receive(sender, data, size);
             break;
         case NEVT_DODGE_SWING:
+            // a tell (buf[0] bit 7) is the NPC windup, not a swing announce
+            if (gameplay::melee_npcwind::RecvTell(sender, data, size))
+                break;
             gameplay::melee_dodge::RecvSwing(sender, now, data, size);
+            // v5-mdraw TRIGGER 1: a peer's swing reached us - the victim's own client
+            // draws the melee weapon it carries (ext melee_duel.c mdu_recv -> mad_note).
+            gameplay::melee_autodraw::Note(static_cast<int>(sender), "a duel swing arrived");
             break;
         case NEVT_DODGE_PRESS:
             gameplay::melee_dodge::RecvPress(sender, now, data, size);
@@ -401,21 +497,51 @@ namespace net::match::melee_bridge {
         case NEVT_HITREACT2:
             gameplay::melee_hit_react::Receive(sender, data, size);
             break;
-        case NEVT_MEX:
-            // The ext multiplexes the pull-out QTE into MSG_MEX family 5. Fan
-            // those bodies to the native pull-out owner; every other family
-            // (the exchange window) still goes to the exchange core.
-            if (size >= 2 && data[0] == 5 && data[1] >= 11 && data[1] <= 14)
-                net::match::melee_pullout_bridge::OnEvent(sender, data, size);
-            else
+        case NEVT_MEX: {
+            // melee_beat family-5 ops BQO_* (15..17) on MSG_MEX (beat::Recv is
+            // always fed, matching the pre-bridge behaviour).
+            gameplay::melee_beat::Recv(sender, data, size);
+            // The ext multiplexes into MSG_MEX family 5: duel-parry CLAIM (6),
+            // duel-pin ops (7..10), pull-out QTE (11..14). Everything else is the
+            // exchange window.
+            if (size >= 2 && data[0] == 5) {
+                const uint8_t op = data[1];
+                if (op <= 5) {
+                    // duel ops: LATE 0, ENGAGE 1, SWING 2, END 3, BREAK 4, PLAIN 5
+                    if (!gameplay::melee_duel::Recv(sender, data, size))
+                        gameplay::melee_exchange::Receive(sender, data, size);
+                }
+                else if (op == 6)
+                    gameplay::melee_duel_parry::Recv(sender, static_cast<int>(op), data, size);
+                else if (op >= 7 && op <= 10)
+                    gameplay::melee_duel_pin::Recv(sender, data, size);
+                else if (op >= 11 && op <= 14)
+                    net::match::melee_pullout_bridge::OnEvent(sender, data, size);
+                else
+                    gameplay::melee_exchange::Receive(sender, data, size);
+            } else {
                 gameplay::melee_exchange::Receive(sender, data, size);
+            }
             break;
+        }
         case NEVT_ARMOR_HIT:
-            // A plain armour hit. Applying it lives behind HitRelSink::ApplyArmor (a no-op);
-            // send-side capability / interception stays in the ext until that bridge lands.
+            // MSG_ARMOR_HIT 0x4A: [u8 victim][u8 piece][u8 broke][f32 absorbed][f32 left]
+            gameplay::armor::HitRecv(sender, data, size);
+            break;
+        case NEVT_ARMOR:
+            // MSG_ARMOR 0x42: [f32 total][f32 helmet][f32 vest]
+            gameplay::armor::ArmorRecv(sender, data, size);
             break;
         case NEVT_MV3:
-            // The rollback netcore is engine-free via Mv3nIo; no bridge supplies it yet.
+            // MSG_MV3: the rollback netcore's own packets (inputs / snapshots / control).
+            // mv3-glue owns the netcore instance and its Mv3nIo callbacks.
+            gameplay::mv3_glue::Recv(sender, data, size);
+            break;
+        case NEVT_MOWN:
+            gameplay::melee_drop::Recv(sender, data, size);
+            break;
+        case NEVT_WPNBREAK:
+            gameplay::wpnbreak::Recv(sender, data, size);
             break;
         case NEVT_PSYNC:
             // ext MSG_PSYNC 0x4B: full paired-move wire lifecycle.
@@ -438,6 +564,18 @@ namespace net::match::melee_bridge {
         gameplay::melee_exchange::OnLeftMatch();
         net::match::melee_pullout_bridge::Reset();
         net::anim::psync::Reset();
+        gameplay::melee_stagger::Reset();
+        gameplay::melee_pace::Reset();
+        gameplay::melee_hitfx::Reset();
+        gameplay::melee_autodraw::Reset();
+        gameplay::melee_beat::Reset();
+        gameplay::melee_camcont::Reset();
+        gameplay::melee_drop::Reset();
+        gameplay::melee_duel_contact::Reset();
+        gameplay::melee_duel_parry::Reset();
+        gameplay::melee_duel_pin::Reset();
+        gameplay::melee_duel_stance::Reset();
+        gameplay::melee_duel_tl::Reset();
     }
 
     bool Installed() noexcept { return g_installed; }

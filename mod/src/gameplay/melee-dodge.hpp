@@ -100,11 +100,48 @@ namespace gameplay::melee_dodge {
     // ---- swing tracking (the attacker's side feeds these) -------------------------------
     // A remote swing began at `nowMs` with its sequence number (ext g_mdg.sw[s]).
     void NoteSwing(int slot, uint64_t nowMs, uint16_t seq);
+    // The announce time of that slot's swing (0 = none) - the geometry's young-swing rule.
+    uint64_t SwingMs(int slot) noexcept;
     // The blow of that swing landed / was dodged (ext landed_ms): nothing left to react to.
     void NoteSwingLanded(int slot, uint64_t nowMs);
     // A late blow is held for the grace window (ext g_mdh): keeps the window open.
     void HoldSwing(int slot, uint64_t untilMs);
 
+
+    // ---- raw->native seams (tools/ext/melee_dodge.c; no raw VA, no fabricated bytes) ----
+    inline constexpr int kPsAbDodged = 3;   // psync PS_AB_DODGED (ABORT reason a dodged pair uses)
+    // `g_mdg` cadence / ext / slow / lock fields (native state).
+    struct Cadence {
+        uint64_t mySwingMs = 0, missUntil = 0, atkLockUntil = 0, extUntil = 0;
+        uint64_t extClip = 0, extMove = 0, slowClip = 0, slowUntil = 0, winMs = 0;
+        bool cmbOn = false;          // g_mdg.cmb_on (combo own clip)
+        int  lastDir = 3;            // g_mdg.combat_dir (the last dodge's direction)
+    };
+    Cadence& CadenceState() noexcept;
+    bool MdgOwnClipOn() noexcept;            // mdg_own_clip_on: cmb_on || md_fb.on
+    void SetMdgOwnClip(bool on) noexcept;
+    uint64_t AtkLockUntil() noexcept; void SetAtkLockUntil(uint64_t) noexcept;
+    uint64_t PressMs() noexcept;              // g_mdg.press_ms (the last dodge press)
+    uint64_t CooldownUntil() noexcept;        // the dodge cooldown's end (ext g_mdg.cooldown_until)
+    void SetExt(uint64_t until, uint64_t clip, uint64_t move) noexcept; // ext_*
+    void SetSlow(uint64_t clip, uint64_t until) noexcept;              // slow_*
+    void SetMissUntil(uint64_t) noexcept; void SetMySwingMs(uint64_t) noexcept;
+
+    // `mstag_speed(clip, speed)`: set-animation-speed on the player's layers.
+    void MstagSpeed(uint64_t clip, float speed) noexcept;
+    // `mhr_stop(ent, sid, blend)`: stop-animating.
+    void MhrStop(uint64_t ent, uint64_t sid, float blend) noexcept;
+    // `mdg_whiff_whoosh(ent, w, slot)`: a dodged swing plays the swung weapon's
+    // SP swing whoosh on the swinger + dodger. 400ms limiter. `t2r-no-whiff-whoosh.txt`.
+    void MdgWhiffWhoosh(uint64_t ent, uint64_t weapon, int slot);
+    // `joypad-disable-commands` / `player-disable-melee` / `padinj_block`.
+    void JoypadDisable(uint64_t command, bool disable) noexcept;     // joypad-disable-commands
+    void PlayerDisableMelee(bool disable) noexcept;                  // player-disable-melee
+    void PadInjBlock(const char* command, uint64_t ms) noexcept;     // padinject::PressHeld
+
+    // `mdg_pair_dodged`: a paired one-shot / contextual-down START inside i-frames
+    // is refused with psync ABORT kPsAbDodged.
+    void PairDodgedAbort();   // psync::Abort(..., kAbDodged)
     // ---- late-press hold (ext MdgHitHold / MdgHeldTick) -------------------------------------
     // onewayMs is the ext PsyncOneway(as); playoutMs is the receive buffer's current delay
     // (ext g_ns[as].dcur). The grace is round(oneway + playout), clamped to 40..90 ms -- the
@@ -138,6 +175,18 @@ namespace gameplay::melee_dodge {
     // A remote dodge's immune bit, for contact suppression (ext MdgSlotImmune). `now` is the
     // receiver's clock; the press is phase-advanced by the one-way latency by the caller.
     bool SlotImmune(int slot, uint64_t nowMs);
+
+    // ---- ps56: a dodge counter cannot be dodged ------------------------------------------
+    inline constexpr uint64_t kMd56CtrMs     = 1800;  // MD56_CTR_MS
+    inline constexpr uint64_t kMd56DodgedMs  = 1600;  // MD56_DODGED_MS
+    inline constexpr uint64_t kMd56CtrSwMs   = 1200;  // MD56_CTRSW_MS
+    bool Md56CtrName(const char* move) noexcept;       // dc- / pe- / dodge-...attack
+    void NoteMd56Dodged(int slot, uint64_t nowMs);     // g_md56_dodged_ms (a blow of ours was dodged)
+    void NoteMd56Swing(int slot, const char* move, uint64_t nowMs); // g_md56_ctrsw_ms (its duel SWING)
+    void NoteMd56Counter(int slot, uint64_t nowMs);    // g_md56_ctr_ms (our counter press)
+    bool Md56WindowFrom(int slot, uint64_t nowMs) noexcept;
+    bool Md56CounterFrom(int slot, uint64_t nowMs) noexcept;
+    uint64_t Md56DodgedMs(int slot) noexcept;
 
     void Tick(uint64_t nowMs);
     void Reset();

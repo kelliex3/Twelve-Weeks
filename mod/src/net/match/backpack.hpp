@@ -55,4 +55,8 @@ namespace net::match::backpack {
     // Session teardown / leave the match: drop every per-slot puppet state and the track.
     void Reset();
 
+    // ext bp_own_phase_now(): our own backpack phase is not idle (the stow phase the melee
+    // autodraw / pickup-stow seams wait on). Read-only.
+    bool OwnPhaseNow();
+
 }

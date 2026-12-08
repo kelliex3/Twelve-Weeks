@@ -46,6 +46,34 @@
 #include "gameplay/melee-dodge.hpp"
 #include "gameplay/bodyshield.hpp"
 #include "gameplay/dcounter.hpp"
+#include "gameplay/melee-camcont.hpp"
+#include "gameplay/melee-drop.hpp"
+#include "gameplay/melee-beat.hpp"
+#include "gameplay/melee-autodraw.hpp"
+#include "gameplay/melee-hitfx.hpp"
+#include "gameplay/melee-pace.hpp"
+#include "gameplay/melee-stagger.hpp"
+#include "gameplay/melee-duel-contact.hpp"
+#include "gameplay/melee-duel-parry.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/melee-duel-stance.hpp"
+#include "gameplay/melee-duel-tl.hpp"
+#include "gameplay/melee-feel.hpp"
+#include "gameplay/melee-npcwind.hpp"
+#include "gameplay/melee-qte.hpp"
+#include "gameplay/melee-seq.hpp"
+#include "gameplay/melee-spcam.hpp"
+#include "gameplay/meleeenv.hpp"
+#include "gameplay/meleefov.hpp"
+#include "gameplay/world-prompt.hpp"
+#include "gameplay/motion.hpp"
+#include "gameplay/melee-aimkeep.hpp"
+#include "gameplay/mv3-anim.hpp"
+#include "gameplay/mv3-glue.hpp"
+#include "gameplay/bot.hpp"
+#include "gameplay/wpnbreak.hpp"
+#include "gameplay/armor.hpp"
+#include "gameplay/melee-duel-sptl.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed-bridge.hpp"
@@ -130,6 +158,7 @@
 #include "music-tier.hpp"
 #include "music-sight.hpp"
 #include "engine/render-camera.hpp"
+#include "engine/free-camera.hpp"
 #include "near-miss.hpp"
 #include "immersion.hpp"
 #include "net/match/joelmm.hpp"
@@ -2564,6 +2593,35 @@ namespace net::replication {
             net::match::melee_pullout_bridge::Reset();
             gameplay::bodyshield::Reset();
             gameplay::dcounter::Reset();
+            gameplay::melee_stagger::Reset();
+            gameplay::melee_pace::Reset();
+            gameplay::melee_hitfx::Reset();
+            gameplay::melee_autodraw::Reset();
+            gameplay::melee_beat::Reset();
+            gameplay::melee_camcont::Reset();
+            engine::free_camera::Reset();
+            gameplay::melee_drop::Reset();
+            gameplay::melee_duel_contact::Reset();
+            gameplay::melee_duel_parry::Reset();
+            gameplay::melee_duel_pin::Reset();
+            gameplay::melee_duel_stance::Reset();
+            gameplay::melee_duel_tl::Reset();
+            gameplay::melee_duel_sptl::Reset();
+            gameplay::melee_feel::Reset();
+            gameplay::melee_npcwind::Reset();
+            gameplay::melee_qte::Reset();
+            gameplay::melee_seq::Reset();
+            gameplay::melee_spcam::Reset();
+            gameplay::meleeenv::Reset();
+            gameplay::meleefov::Reset();
+            gameplay::world_prompt::Reset();
+            gameplay::motion::Reset();
+            gameplay::melee_aimkeep::Reset();
+            gameplay::mv3_anim::Reset();
+            gameplay::mv3_glue::Reset();
+            gameplay::bot::Reset();
+            gameplay::wpnbreak::Reset();
+            gameplay::armor::Reset();
             net::anim::pairshift::Reset();
             net::anim::psync::Reset();
             net::match::downed_bridge::Reset();

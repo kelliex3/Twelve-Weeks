@@ -22,6 +22,7 @@
 #include "engine/patterns.hpp"
 #include "engine/memory.hpp"
 #include "engine/pad.hpp"
+#include "engine/free-camera.hpp"
 #include "engine/gameinfo.hpp"
 #include "engine/archive.hpp"
 #include "log.hpp"            // TO1_LOG must precede engine/script.hpp
@@ -42,6 +43,39 @@
 #include "menu/sendoff.hpp"
 #include "menu/titlebg.hpp"
 #include "gameplay/barrel-check.hpp"
+#include "engine/render-camera.hpp"
+#include "engine/local-player.hpp"
+#include "net/match/downed-state.hpp"
+#include "net/anim/paired.hpp"
+#include "gameplay/melee-v2.hpp"
+#include "gameplay/melee-camcont.hpp"
+#include "gameplay/melee-drop.hpp"
+#include "gameplay/melee-beat.hpp"
+#include "gameplay/melee-autodraw.hpp"
+#include "gameplay/melee-hitfx.hpp"
+#include "gameplay/melee-pace.hpp"
+#include "gameplay/melee-stagger.hpp"
+#include "gameplay/melee-duel-contact.hpp"
+#include "gameplay/melee-duel-parry.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/melee-duel-stance.hpp"
+#include "gameplay/melee-duel-tl.hpp"
+#include "gameplay/melee-feel.hpp"
+#include "gameplay/melee-npcwind.hpp"
+#include "gameplay/melee-qte.hpp"
+#include "gameplay/melee-seq.hpp"
+#include "gameplay/melee-spcam.hpp"
+#include "gameplay/melee-duel.hpp"
+#include "gameplay/meleeenv.hpp"
+#include "gameplay/meleefov.hpp"
+#include "gameplay/world-prompt.hpp"
+#include "gameplay/motion.hpp"
+#include "gameplay/melee-aimkeep.hpp"
+#include "gameplay/mv3-anim.hpp"
+#include "gameplay/mv3-glue.hpp"
+#include "gameplay/bot.hpp"
+#include "gameplay/wpnbreak.hpp"
+#include "gameplay/melee-duel-sptl.hpp"
 #include "gameplay/bodyshield.hpp"
 #include "gameplay/dcounter.hpp"
 #include "net/anim/pairshift.hpp"
@@ -328,6 +362,52 @@ namespace boot {
 		{
 			net::match::melee_bridge::Install();  // installs the wire / hit / dodge sinks (kEnabled == true)
 			net::match::melee_bridge::Tick();     // hitrel / dodge / hitreact / exchange cores + local dodge press
+			// ---- melee_* feature layer (native, ext wins when loaded) ----
+			gameplay::melee_autodraw::Tick();
+			gameplay::melee_stagger::Tick(net::match::liveness::Live(), net::match::downed::IsDown(), false, engine::local_player::Health(), false, false, net::anim::paired::Active()||net::anim::psync::Active(), false, false);
+			// a paired move / psync / down / match end is a HARD reset of the cadence lock;
+			// brief busy states (stun, kick, early finisher) only pause it.
+			gameplay::melee_pace::Tick(now, false, false,
+				net::anim::paired::Active() || net::anim::psync::Active()
+				|| net::match::downed::IsDown() || !net::match::liveness::Live());
+			gameplay::melee_hitfx::Tick(net::match::liveness::Live(), false);
+			gameplay::melee_beat::Tick(now);
+			gameplay::melee_drop::Tick();
+			gameplay::melee_duel_contact::Tick();
+			gameplay::melee_duel_parry::Tick(now);
+			gameplay::melee_duel_pin::Tick();
+			gameplay::melee_duel_stance::Tick();
+			gameplay::melee_duel_tl::Tick();
+			gameplay::melee_duel_sptl::Tick(now);
+			gameplay::melee_feel::Tick(1.0f / 60.0f);
+			gameplay::melee_npcwind::Tick();
+			gameplay::melee_qte::Tick(now);
+			gameplay::melee_seq::Tick(now);
+			engine::free_camera::Tick(1.0f / 60.0f);   // debug free camera (t2r-freecam.txt)
+			{
+				// melee camera framing: the duel partner's puppet (or the running pair's two bodies)
+				uint64_t att = 0, vic = 0;
+				if (gameplay::melee_duel::Active() && gameplay::melee_duel::State().slot >= 0) {
+					att = SID("player");
+					vic = NetPlayers::BySlot(gameplay::melee_duel::State().slot).npcSid;
+				} else if (net::anim::paired::Active()) {
+					att = net::anim::paired::Get().entAtt;
+					vic = net::anim::paired::Get().entVic;
+				}
+				if (att && vic) gameplay::melee_spcam::Apply(att, vic, 1.0f / 60.0f);
+			}
+			gameplay::meleeenv::Tick();
+			{
+				bool meleeActive = net::anim::paired::Active() || net::anim::psync::Active();
+				gameplay::meleefov::Apply(meleeActive, false, 1.0f / 60.0f);
+			}
+			gameplay::world_prompt::Tick();
+			gameplay::motion::Tick(1.0f / 60.0f);
+			gameplay::melee_aimkeep::Tick();
+			gameplay::mv3_anim::Tick();
+			gameplay::mv3_glue::Tick(now);
+			gameplay::bot::Tick(now);
+			gameplay::wpnbreak::Tick(now);
 			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state
 			net::audio::xcam_bridge::Init();      // gated dispatch sink for xcam -> exec / shiv audio
 			net::audio::music_sight::Install();   // gated native MusicSlotSeen / Cos samplers
@@ -375,6 +455,44 @@ namespace boot {
 			net::anim::paired::hold::Install(); // death-anim / clear-all / held-hp / peer-dead gates (ext paired.c)
 			net::match::skill_sync::Tick(); // MSG_SK_SYNC 0x50 keep-alive (after replication settles slots)
 			net::match::melee_pullout_bridge::PostNetTick(); // SP camera / pair placement after replication
+			// melee camera continuity filter on the final render camera
+			{
+				float pos[3], fwd[3];
+				if (engine::render_camera::Get(pos, fwd)) {
+					const uintptr_t camLoc = CAMERA::GET_CAMERA_LOCATOR();
+					if (camLoc) {
+						const Transform ct = LOCATOR::GET_TRANSFORM(camLoc);
+						const float quat[4] = { ct.Rotation.x, ct.Rotation.y, ct.Rotation.z, ct.Rotation.w };
+						float resPos[3], resRot[3];
+						gameplay::melee_camcont::Filter(quat, pos, 1.0f / 60.0f, net::anim::paired::Active() || net::anim::psync::Active(), resPos, resRot);
+						// the continuity residual (rotation vector rad, position m) eases back to 0:
+						// the displayed camera = engine camera o residual^-1
+						const float a = std::sqrt(resRot[0]*resRot[0] + resRot[1]*resRot[1] + resRot[2]*resRot[2]);
+						Quaternion qres;
+						if (a < 1e-6f) qres = Quaternion{ resRot[0]*0.5f, resRot[1]*0.5f, resRot[2]*0.5f, 1.0f };
+						else {
+							const float s = std::sin(a * 0.5f) / a;
+							qres = Quaternion{ resRot[0]*s, resRot[1]*s, resRot[2]*s, std::cos(a * 0.5f) };
+						}
+						const Quaternion qout{ quat[0], quat[1], quat[2], quat[3] };
+						// qdisp = qout * conj(qres), conj(r) = (-rx,-ry,-rz,rw)
+						const float x0 = qout.x, y0 = qout.y, z0 = qout.z, w0 = qout.w;
+						const float rx = qres.x, ry = qres.y, rz = qres.z, rw = qres.w;
+						Quaternion qdisp;
+						qdisp.w = w0 * rw + x0 * rx + y0 * ry + z0 * rz;
+						qdisp.x = -w0 * rx + x0 * rw - y0 * rz + z0 * ry;
+						qdisp.y = -w0 * ry + x0 * rz + y0 * rw - z0 * rx;
+						qdisp.z = -w0 * rz - x0 * ry + y0 * rx + z0 * rw;
+						const float n = std::sqrt(qdisp.w*qdisp.w + qdisp.x*qdisp.x + qdisp.y*qdisp.y + qdisp.z*qdisp.z);
+						if (n > 0.0f && (resPos[0] != 0.0f || resPos[1] != 0.0f || resPos[2] != 0.0f || a > 1e-5f)) {
+							qdisp.w /= n; qdisp.x /= n; qdisp.y /= n; qdisp.z /= n;
+							CAMERA::SET_CAMERA_POSITION(
+								Vector3{ ct.Position.x - resPos[0], ct.Position.y - resPos[1], ct.Position.z - resPos[2] },
+								qdisp);
+						}
+					}
+				}
+			}
 			gameplay::bodyshield::PostNetTick();             // deterministic pair placement after replication
 			net::audio::xcam_bridge::Tick(); // paired-move victim edge -> exec music / shiv sting (ext xcam_start routing)
 		}

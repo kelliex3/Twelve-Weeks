@@ -20,6 +20,9 @@ namespace net::anim::pairshift {
     void Tick(uint64_t frame);   // drain ray results / advance pending profiles
     void Reset();
 
+    // ext pg_end_ph: the pair's end phase for the next gate (0 = the full move).
+    void SetEndPh(float ph);
+
     // `pg_gate`: `ap` = apReference pos xyz + quat xyzw (7 floats), `pv` = victim
     // pos, `ml` = our pos, `att`/`vic` clip names, `tag` a log tag. `gun` uses the
     // gun-execution tracks. `keyx` is the caller's gate key salt.

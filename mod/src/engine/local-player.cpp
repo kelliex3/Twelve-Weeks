@@ -16,6 +16,7 @@ namespace engine::local_player {
         // Player -> PlayerAimController. The same offset net-hooks.cpp's shoulder namespace
         // uses (OFF_AIM_CTRL), duplicated here so this engine module does not depend on net code.
         constexpr uintptr_t kOffAimCtrl    = 0x2F68;
+        constexpr uintptr_t kOffCtrl       = 0x2F60;   // Player -> item / weapon controller
         constexpr uintptr_t kOffScopeZoom  = 0x0698;   // PlayerAimController::m_scopeZoomedIn
 
     }
@@ -56,6 +57,14 @@ namespace engine::local_player {
         if (lo > 0x10000 && f > 0.0001f && f < 100000.0f)
             return f;                       // a float
         return static_cast<float>(static_cast<int32_t>(lo));   // an int
+    }
+
+    uintptr_t Controller()
+    {
+        const uintptr_t me = Ptr();
+        if (!me || !engine::ptr::Readable(me + kOffCtrl, 8))
+            return 0;
+        return *reinterpret_cast<const uintptr_t*>(me + kOffCtrl);
     }
 
 }

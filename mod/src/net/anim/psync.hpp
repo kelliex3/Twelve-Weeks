@@ -138,6 +138,8 @@ namespace net::anim::psync {
     int  ExecHoldSlot() noexcept;         // `psync_exec_hold_slot`
     uint32_t Uid() noexcept;
     int  Kind() noexcept;
+    // the pair apReference (pos xyz + quat xyzw), the placement both halves are solved around.
+    const float* Ap() noexcept;
 
     // a third-party hit (or the world) breaks any pair at once (ext dcounter abort).
     void NoteThirdPartyHit(int slot);
@@ -146,6 +148,19 @@ namespace net::anim::psync {
     void SendAttOut();
     // `psync_att_out` on receive `kPsEndAttOut`.
     void OnAttOut(uint32_t uid, uint32_t from);
+
+    // Hooks at the pair lifecycle for the melee owners (ext paired.c call sites).
+    struct Callbacks {
+        // psync_play, victim screen: the START of a blow took the attacker puppet (mct_note_pair).
+        void (*notePair)(uint32_t attSlot) = nullptr;
+        // psync_begin_remote: a pin blow START on us starts at frame 0 (mct_pin_from0).
+        // Returns 1 to zero the start skip. `skipMs` is the receiver's advance.
+        int  (*pinFrom0)(uint64_t move, float skipMs) = nullptr;
+        // the attacker's hit-confirm wait armed (mct_hitstop_arm): `vlagMs` the victim's
+        // start lag the pair will play over.
+        void (*hitstopArm)(float vlagMs) = nullptr;
+    };
+    void SetCallbacks(const Callbacks& cb);
 
     void Reset();
 

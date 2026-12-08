@@ -7,10 +7,12 @@
 #include "engine/anim-prims.hpp"
 #include "engine/frame.hpp"
 #include "engine/local-player.hpp"
+#include "engine/joints.hpp"
 #include "engine/object.hpp"
 #include "engine/pad.hpp"
 #include "engine/ptr.hpp"
 #include "engine/raycast.hpp"
+#include "engine/render-camera.hpp"
 #include "engine/script.hpp"
 #include "engine/window.hpp"
 #include "gameplay/melee-duel.hpp"
@@ -119,6 +121,7 @@ namespace net::match::melee_pullout_bridge {
             uint64_t   start = 0;
             uint64_t   end = 0;
             uint64_t   outEnd = 0;
+            float      w = 0.0f;       // the blend weight of the last written frame
             Vector3    basePos{};
             Quaternion baseRot{};
         } gSp;
@@ -272,16 +275,32 @@ namespace net::match::melee_pullout_bridge {
             const Transform themT = LOCATOR::GET_TRANSFORM(p.npcSid);
             const float me[3] = { meT.Position.x, meT.Position.y, meT.Position.z };
             const float them[3] = { themT.Position.x, themT.Position.y, themT.Position.z };
-            const core::SpPose pose = core::SpCamera(
-                gSp.role,
-                now > gSp.start ? static_cast<float>(now - gSp.start) * 0.001f : 0.0f,
-                me, them);
+            core::SpCamIn ci;
+            ci.role = gSp.role;
+            ci.seconds = now > gSp.start ? static_cast<float>(now - gSp.start) * 0.001f : 0.0f;
+            for (int i = 0; i < 3; ++i) { ci.me[i] = me[i]; ci.other[i] = them[i]; }
+            {
+                // uc4_yaw(me): the body heading
+                const float fx = 2.0f * (meT.Rotation.x * meT.Rotation.z + meT.Rotation.w * meT.Rotation.y);
+                const float fz = 1.0f - 2.0f * (meT.Rotation.x * meT.Rotation.x + meT.Rotation.y * meT.Rotation.y);
+                ci.yawMeDeg = std::atan2(fx, fz) * 57.29578f;
+                float cp[3], cd[3];
+                if (engine::render_camera::Get(cp, cd)) { ci.camDirX = cd[0]; ci.camDirZ = cd[2]; }
+            }
+            // the joint path: the real shoulder joints when the body exposes them
+            // (the no-joints root-right fallback is the side audit's fix).
+            ci.haveJoints = engine::joints::Position(me, "r_shoulder", ci.rShoulder)
+                         && engine::joints::Position(me, "l_shoulder", ci.lShoulder);
+            ci.sideOld = engine::flag::Present("t2r-pullout-cam-side-old.txt");
+            ci.victimShotOld = engine::flag::Present("t2r-pullout-vcam-old.txt");
+            const core::SpPose pose = core::SpCamera(ci);
 
             const float inW = core::Smooth01(
                 static_cast<float>(now - gSp.start) / core::kSpSwingSecs);
             const float outW = core::Smooth01(
                 static_cast<float>(gSp.outEnd - now) / core::kSpHandBackMs);
             const float w = std::min(inW, outW);
+            gSp.w = w;
 
             // The pull-out sting is a native g_xcam_fov_mul producer now. On the
             // victim camera its 0.9498 -> 1 ramp owns the lens (70 -> 73.74 deg
@@ -1200,6 +1219,18 @@ namespace net::match::melee_pullout_bridge {
     bool Installed() noexcept
     {
         return g_installed && !boot::ExtLoaded();
+    }
+
+    bool CameraActive() noexcept
+    {
+        // the SP pull-out camera lease is running (a real execution-camera source)
+        return gSp.on;
+    }
+
+    float CameraWeight() noexcept
+    {
+        // its last written blend weight (0..1)
+        return gSp.on ? gSp.w : 0.0f;
     }
 
 } // namespace net::match::melee_pullout_bridge

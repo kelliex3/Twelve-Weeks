@@ -223,7 +223,11 @@ enum NetEventType : uint8_t {
     // ext's exact byte for cutover interop. Feeds the native stun-tone owner.
     NEVT_STUN_BURST  = 0x4F,   // StunBurstEvent
     NEVT_ARMOR_HIT   = 0x4A,   // ext MSG_ARMOR_HIT: [u8 victim][u8 piece][u8 broke][f32 absorbed][f32 left]
-    NEVT_PSYNC       = 0x4B,   // ext MSG_PSYNC: paired-move lifecycle / ping / pong / ack
+    NEVT_ARMOR       = 0x42,   // ext MSG_ARMOR: [f32 total][f32 helmet][f32 vest] (old receivers read the total)
+    NEVT_PSYNC       = 0x4B,
+    NEVT_MOWN        = 0xA6,   // ext MSG_MOWN: carried melee + durability (melee_drop)
+    NEVT_WPNBREAK    = 0xA8,   // ext MSG_WPNBREAK: melee weapon break (wpnbreak)
+   // ext MSG_PSYNC: paired-move lifecycle / ping / pong / ack
     NEVT_HIT_REL     = 0x6C,   // ext MSG_HIT_REL: reliable one-shot hits (net/match/hit-rel.hpp)
     // ext MSG_XBOLT 0x6E (t2r-ext.c): the victim's crossbow-bolt keep-alive / clear, pinned to
     // the ext's exact byte for cutover interop. See CrossbowBoltEvent for the payload.

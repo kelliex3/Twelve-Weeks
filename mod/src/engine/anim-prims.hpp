@@ -28,6 +28,9 @@ namespace engine::anim {
     // array / bad entries / no native). ext AnimateFrom.
     uint64_t AnimateFrom(StringId64 entity, const char* anim, float blend, float phase);
 
+    // AnimateFrom with an already-hashed clip SID (no name round-trip).
+    uint64_t AnimateFromSid(StringId64 entity, StringId64 animSid, float blend, float phase);
+
     // animate_ with an ap-reference BoundFrame and a hold flag (ext czs_pose_play).
     // `ap7` is pos xyz + quat xyzw in world space; ~0ULL on failure.
     uint64_t AnimateAt(StringId64 entity, const char* anim, float blend, const float ap7[7]);

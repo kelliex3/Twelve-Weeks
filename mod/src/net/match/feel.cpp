@@ -32,6 +32,14 @@
 #include "net/base/net-common.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/bloodbuild.hpp"
+#include "gameplay/melee-autodraw.hpp"
+#include "gameplay/melee-feel.hpp"
+#include "gameplay/melee-hitfx.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/dcounter.hpp"
+#include "gameplay/melee-seq.hpp"
+#include "gameplay/melee-stagger.hpp"
+#include "gameplay/wpnbreak.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "sid/sid.hpp"
@@ -594,10 +602,27 @@ namespace net::match::feel {
         if (slot >= kMaxNetPlayers) return;
         if (!core::OwnHitAllowed(weapon, damage, hpBefore, hpAfter)) return;
 
+        // dodge counter: every damaging hit on us (ext dc_note_hit; a third-party hit breaks it)
+        gameplay::dcounter::NoteHit(static_cast<int>(slot), weapon, damage);
+
         // The ext's recv_hit path notes a melee blow on the victim's screen
         // before the visual flinch (bloodbuild's wound placement).
-        if (MeleeWeapon(weapon))
+        if (MeleeWeapon(weapon)) {
             bloodbuild::NoteMeleeBlow(kUs, BladeWeapon(weapon));
+            // melee_stagger + melee_hitfx feed (ext feel.c hrx_victim_hit)
+            gameplay::melee_stagger::Note(slot, weapon, damage, hpBefore, hpAfter);
+            gameplay::melee_hitfx::Note(slot, weapon, damage);
+            // melee autodraw: a melee blow reached us draws the carried melee weapon
+            gameplay::melee_autodraw::NoteHit(slot, weapon, damage);
+            // melee_feel: SP melee camera kick for a landed blow on our screen
+            gameplay::melee_feel::Note(slot, weapon, damage, false);
+            // MELEE SEQUENCE: a landed blow plays the synced hit pair (victim side).
+            gameplay::melee_seq::NoteLand(slot, weapon, 0);
+            // WPNBREAK: a melee weapon break on the victim's screen.
+            gameplay::wpnbreak::NoteBreak(slot, weapon, 0);
+            // DUEL PIN: a melee blow reaching us while pinned is taken by the pin.
+            gameplay::melee_duel_pin::NoteHit(slot, weapon, damage);
+        }
 
         if (OptOut("t2r-no-hit-react.txt")) return;
         const uint64_t frame = Frame();

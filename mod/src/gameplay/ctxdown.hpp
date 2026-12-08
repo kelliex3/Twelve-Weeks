@@ -69,8 +69,7 @@ namespace gameplay::ctxdown {
 
     // ---- pure pick / classify / anchor -------------------------------------------------
     // ext `cd_kind`: 1 wall, 2 low cover / ledge, 3+ dodge counters, 7 duel, 8 prone pull-out.
-    // `kind==0` = open ground (no contextual down).
-    enum class CtxKind : int {
+    // `kind==0` = open ground (no contextual down).    enum class CtxKind : int {
         kOpen = 0, kWall = 1, kLowCover = 2, kDodgeCounter = 3,
         kWallCounter = 4, kLowCounter = 5, kDuel = 7, kPronePullOut = 8,
     };
@@ -101,6 +100,17 @@ namespace gameplay::ctxdown {
         case CtxKind::kPronePullOut: return "prone pull-out";
         default: return "open";
         }
+    }
+
+    // ---- style matching (ext cd_style_ok / CD_WSET_BASE) ------------------------------
+    // A current style below kWsetBase is an exact row style (-1 fists, 3 knife); at or
+    // above it, it is a weapon-set bit mask over the row styles 0..7.
+    inline constexpr int kWsetBase = 100;
+    inline bool StyleOk(int cur, int pairStyle) noexcept
+    {
+        if (cur >= kWsetBase)
+            return pairStyle >= 0 && pairStyle < 8 && (((cur - kWsetBase) >> pairStyle) & 1) != 0;
+        return cur == pairStyle;
     }
 
     // `cd_pick` per move: among same-move variants keep the one whose authored

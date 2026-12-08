@@ -12,6 +12,10 @@
 // camera below is the ext's table-free procedural pull-out composition (its
 // inline PCP_* tables); the private authored pullout_cam_tracks.h replay is not
 // in this checkout, so no native path can claim that exact shot.
+// The victim shot takes SP's side by PulSide: the side nearer our right
+// shoulder joint, else the root's right (-cos yaw, sin yaw)
+// (t2r-pullout-cam-side-old.txt = the old left vector); otherwise the side the
+// live gameplay camera is on.
 namespace gameplay::melee_pullout::core {
 
     inline constexpr uint8_t  kFamily   = 5;
@@ -211,34 +215,116 @@ namespace gameplay::melee_pullout::core {
         float yaw = 0.0f;      // +Z-forward, radians
         float pitch = 0.0f;
         float fov = 70.0f;
+        int   side = 1;       // the shoulder side the lens took (-1 left, +1 right)
     };
+
+    // SP victim lens tables (ext PVC_H / PVC_D, every 0.45 s): height over the
+    // victim root and the horizontal arm from it.
+    inline constexpr float kPvcH[10] = { 0.37f, 0.33f, 0.26f, 0.20f, 0.16f, 0.13f, 0.12f, 0.15f, 0.30f, 0.45f };
+    inline constexpr float kPvcD[10] = { 0.95f, 1.15f, 1.30f, 1.35f, 1.30f, 1.22f, 1.22f, 1.20f, 1.18f, 1.18f };
+
+    inline float Wrap180(float a) noexcept
+    {
+        while (a > 180.0f) a -= 360.0f;
+        while (a < -180.0f) a += 360.0f;
+        return a;
+    }
+
+    // The camera-side inputs of the ext's pul_proc_frame (g_pulp.side audit).
+    struct SpCamIn {
+        int   role = 1;             // 1 attacker, 2 victim
+        float seconds = 0.0f;
+        float me[3] = { 0, 0, 0 };
+        float other[3] = { 0, 0, 0 };
+        float yawMeDeg = 0.0f;       // uc4_yaw(me)
+        float camDirX = 0.0f, camDirZ = 1.0f; // live gameplay camera forward (xz)
+        bool  haveJoints = false;
+        float rShoulder[3] = { 0, 0, 0 };
+        float lShoulder[3] = { 0, 0, 0 };
+        bool  sideOld = false;       // t2r-pullout-cam-side-old.txt
+        bool  victimShotOld = false; // t2r-pullout-vcam-old.txt
+        float lift = 0.0f;
+    };
+
+    // The ext's shoulder side: victim shot = the side nearer our RIGHT shoulder
+    // (joints when readable; else the root's right = (-cos y, sin y), and the old
+    // left vector under t2r-pullout-cam-side-old.txt); otherwise the side the live
+    // gameplay camera is on.
+    inline int PulSide(const SpCamIn& in) noexcept
+    {
+        float ux = in.other[0] - in.me[0], uz = in.other[2] - in.me[2];
+        const float ul = std::sqrt(ux * ux + uz * uz);
+        if (ul > 0.2f) { ux /= ul; uz /= ul; }
+        else {
+            const float cl = std::sqrt(in.camDirX * in.camDirX + in.camDirZ * in.camDirZ);
+            if (cl > 1e-3f) { ux = -in.camDirX / cl; uz = -in.camDirZ / cl; }
+            else { ux = 0.0f; uz = 1.0f; }
+        }
+        const float yb = std::atan2(-ux, -uz) * 57.29578f;   // straight behind the subject
+        const bool vsp = in.role == 2 && !in.victimShotOld;
+        int side = 0;
+        if (vsp) {
+            const float ya = (yb + 25.0f) * 0.0174532925f;
+            const float yc2 = (yb - 25.0f) * 0.0174532925f;
+            float rx = 0.0f, rz = 0.0f;
+            if (in.haveJoints
+                && std::fabs(in.rShoulder[0] - in.lShoulder[0]) + std::fabs(in.rShoulder[2] - in.lShoulder[2]) > 0.05f) {
+                rx = in.rShoulder[0] - in.lShoulder[0];
+                rz = in.rShoulder[2] - in.lShoulder[2];
+            } else {
+                // heading (sin y, cos y); (cos y, -sin y) is the LEFT, so the right is (-cos y, sin y)
+                const float yy = in.yawMeDeg * 0.0174532925f;
+                rx = -std::cos(yy); rz = std::sin(yy);
+                if (in.sideOld) { rx = -rx; rz = -rz; }
+            }
+            side = (std::sin(ya) * rx + std::cos(ya) * rz) >= (std::sin(yc2) * rx + std::cos(yc2) * rz) ? 1 : -1;
+        }
+        if (!side) {
+            const float th = std::atan2(-in.camDirX, -in.camDirZ) * 57.29578f;
+            side = Wrap180(th - yb) >= 0.0f ? 1 : -1;
+        }
+        return side;
+    }
 
     // `role` 1 = attacker, 2 = victim. `me` is that screen's own body root,
     // `other` the partner's root. The attacker's framing uses ext v2's 1.55 +
-    // 0.35 * gap distance; the victim's uses the authored PCP_D dolly.
-    inline SpPose SpCamera(int role, float seconds, const float me[3],
-                           const float other[3], float lift = 0.0f) noexcept
+    // 0.35 * gap distance; the victim's uses SP's recorded lens (PVC_D / PVC_H)
+    // when the victim shot is on, else the authored PCP_D dolly.
+    inline SpPose SpCamera(const SpCamIn& in) noexcept
     {
         SpPose out;
+        const float* me = in.me;
+        const float* other = in.other;
         if (!me || !other ||
             !std::isfinite(me[0] + me[1] + me[2] + other[0] + other[1] + other[2]))
             return out;
-        out.pos[0] = me[0];
-        out.pos[1] = me[1] + 1.5f;
-        out.pos[2] = me[2];
-
-        const bool attacker = role == 1;
-        const float t = seconds > 0.0f ? seconds : 0.0f;
+        const bool attacker = in.role == 1;
+        const float t = in.seconds > 0.0f ? in.seconds : 0.0f;
         const float dx = other[0] - me[0], dz = other[2] - me[2];
         const float gap = std::min(2.5f, std::sqrt(dx * dx + dz * dz));
-        const float dolly = PcpAt(kPcpD, t);
-        const float push = dolly / kPcpD[0];
-        const float D = attacker ? (1.55f + 0.35f * gap) * push : dolly;
-        const float offDeg = PcpAt(kPcpOff, t) + (attacker ? 32.0f : 18.0f);
-        const float H = me[1] + (attacker ? 1.7f : PcpAt(kPcpH, t)) + lift;
+
+        const int side = PulSide(in);
+        out.side = side;
+
+        const float push = PcpAt(kPcpD, t) / kPcpD[0];
+        float D = attacker ? (1.55f + 0.35f * gap) * push : PcpAt(kPcpD, t);
+        float off = PcpAt(kPcpOff, t) + (attacker ? 32.0f : 18.0f);
+        float H = me[1] + (attacker ? 1.7f : PcpAt(kPcpH, t)) + in.lift;
+
+        // SP's victim shot: low, close, 30 -> 22 deg to our right, no gap growth
+        const bool vsp = !attacker && !in.victimShotOld;
+        if (vsp) {
+            const float x = t / 0.45f;
+            const int i0 = x >= 9.0f ? 9 : static_cast<int>(x);
+            const float f = x >= 9.0f ? 0.0f : x - static_cast<float>(i0);
+            const int i1 = i0 < 9 ? i0 + 1 : 9;
+            D = kPvcD[i0] + (kPvcD[i1] - kPvcD[i0]) * f;
+            H = me[1] + kPvcH[i0] + (kPvcH[i1] - kPvcH[i0]) * f;
+            off = 22.0f + 8.0f * (t < 2.0f ? 1.0f - t / 2.0f : 0.0f);
+        }
 
         const float behind = std::atan2(-dx, -dz);
-        const float a = behind + offDeg * 3.14159265f / 180.0f;
+        const float a = behind + static_cast<float>(side) * off * 3.14159265f / 180.0f;
         out.pos[0] = me[0] + std::sin(a) * D;
         out.pos[1] = H;
         out.pos[2] = me[2] + std::cos(a) * D;
@@ -255,6 +341,24 @@ namespace gameplay::melee_pullout::core {
         out.pitch = std::atan2(aim[1] - out.pos[1], flat > 1e-4f ? flat : 1e-4f);
         out.fov = 70.0f + 3.7f * Smooth01(t / kSpSwingSecs);
         return out;
+    }
+
+    // Compatibility wrapper: no joint / camera data, the line itself as the heading.
+    inline SpPose SpCamera(int role, float seconds, const float me[3],
+                           const float other[3], float lift = 0.0f) noexcept
+    {
+        SpCamIn in;
+        in.role = role;
+        in.seconds = seconds;
+        in.lift = lift;
+        if (me && other) {
+            for (int i = 0; i < 3; ++i) { in.me[i] = me[i]; in.other[i] = other[i]; }
+            const float dx = other[0] - me[0], dz = other[2] - me[2];
+            const float dl = std::sqrt(dx * dx + dz * dz);
+            if (dl > 0.2f) { in.camDirX = dx / dl; in.camDirZ = dz / dl; }
+            in.yawMeDeg = std::atan2(dx, dz) * 57.29578f;
+        }
+        return SpCamera(in);
     }
 
     // ---- paired placement ------------------------------------------------------------

@@ -61,6 +61,13 @@ namespace engine::anim {
     {
         if (!anim)
             return ~0ULL;
+        return AnimateFromSid(entity, SID(anim), blend, phase);
+    }
+
+    uint64_t AnimateFromSid(StringId64 entity, StringId64 animSid, float blend, float phase)
+    {
+        if (!animSid)
+            return ~0ULL;
         // #%alloc-array(single-frame, 16, 2, 1): two 16-byte entries.
         const uint64_t arr = MEMORY::ALLOC_ARRAY(16, 2, 1);
         if (!arr || arr == ~0ULL || !engine::ptr::Readable(static_cast<uintptr_t>(arr), 8))
@@ -79,7 +86,7 @@ namespace engine::anim {
         const int32_t k1 = 58;      // start phase 0..1
         std::memcpy(e1, &k1, 4);
         std::memcpy(e1 + 8, &phase, 4);
-        return DC::Call<"animate_">(entity, SID(anim), arr);
+        return DC::Call<"animate_">(entity, animSid, arr);
     }
 
     uint64_t AnimateAt(StringId64 entity, const char* anim, float blend, const float ap7[7])

@@ -20,6 +20,8 @@ namespace net::anim::psync {
 
     namespace {
 
+        Callbacks g_cb;   // the melee owners' lifecycle hooks
+
         bool NativeOwner() { return !boot::ExtLoaded(); }
 
         uint32_t ClockMs()
@@ -107,6 +109,9 @@ namespace net::anim::psync {
             else if (g.role == 2)
                 net::anim::paired::BeginVictim(g.att, g.vic, attSid, g.move, g.killS);
             net::anim::paired::SetKind(g.kind);
+            // mct_note_pair: on the victim screen the START of the blow the replica was swinging
+            if (g.role == 2 && g_cb.notePair)
+                g_cb.notePair(static_cast<uint32_t>(g.att));
         }
 
     } // namespace
@@ -186,6 +191,12 @@ namespace net::anim::psync {
         std::memcpy(g.ap, ap7, sizeof g.ap);
         g.killS = killS; g.weapon = weapon; g.move = move;
         g.t0Ms = ClockMs(); g.startFrame = engine::frame::Count();
+
+        // the attacker's hit-confirm wait: the victim's START arrives one-way late
+        if (g_cb.hitstopArm) {
+            const int ping = vicSlot < kMaxNetPlayers ? NetPlayers::BySlot(static_cast<int>(vicSlot)).PingMs() : 0;
+            g_cb.hitstopArm(ping > 0 ? static_cast<float>(ping) * 0.5f : 0.0f);
+        }
 
         // durations: longer half
         float da = engine::anim::Duration(SID("player"), attClip);
@@ -315,7 +326,11 @@ namespace net::anim::psync {
             const uint32_t advance = delta + static_cast<uint32_t>(oneway);
             g.t0Ms = arrive >= advance ? arrive - advance : 0;
             g.startFrame = engine::frame::Count() >= advance / 17 ? engine::frame::Count() - advance / 17 : 0;
-            g.skipFrames = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
+            int skip = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
+            // mct_pin_from0: a duel pin blow on us starts at frame 0 (its replica is at contact)
+            if (g_cb.pinFrom0 && g_cb.pinFrom0(g.move, static_cast<float>(advance)))
+                skip = 0;
+            g.skipFrames = skip;
             // ACK back to attacker
             if (NativeOwner()) {
                 Wire ack = w; ack.op = kOpAck; ack.att = w.att; ack.vic = w.vic;
@@ -380,6 +395,7 @@ namespace net::anim::psync {
     int  ExecHoldSlot() noexcept { return g.role == 1 ? g.vic : -1; }
     uint32_t Uid() noexcept { return g.uid; }
     int  Kind() noexcept { return g.kind; }
+    const float* Ap() noexcept { return g.ap; }
 
     void NoteThirdPartyHit(int slot)
     {
@@ -418,5 +434,7 @@ namespace net::anim::psync {
         g = State{};
         g_startN = 0; g_startSent = 0; g_endSent = 0; g_endPending = false;
     }
+
+    void SetCallbacks(const Callbacks& cb) { g_cb = cb; }
 
 } // namespace net::anim::psync

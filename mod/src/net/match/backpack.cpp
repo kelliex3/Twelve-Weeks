@@ -2104,4 +2104,10 @@ namespace net::match::backpack {
         ::engine::armor_rig::Reset();   // the rig's per-body state dies with the level (ext armor visual)
     }
 
+    // ext bp_own_phase_now(): our own phase is not idle (open / closing / abort).
+    bool OwnPhaseNow()
+    {
+        return g_bpo.phase != kPhaseIdle;
+    }
+
 }

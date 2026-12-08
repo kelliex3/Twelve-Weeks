@@ -449,6 +449,7 @@ namespace gameplay::melee_exchange {
     void Reset(const char* why, bool notify, bool cool)
     {
         const uint8_t slot = g.slot;
+        const uint16_t uid = g.uid;
         const unsigned ctr = g.ctr;     // the UID counter survives a reset (ext g_mex.ctr)
         uint64_t pairCool[kMaxPeers];
         std::memcpy(pairCool, g.pairCool, sizeof pairCool);
@@ -460,9 +461,13 @@ namespace gameplay::melee_exchange {
         g = State{};
         g.ctr = ctr;
         std::memcpy(g.pairCool, pairCool, sizeof pairCool);
+        if (notify && slot < kMaxPeers && g_sink) {
+            // ext: END (op 4) to the partner
+            uint8_t b[4] = { 4, static_cast<uint8_t>(uid), static_cast<uint8_t>(uid >> 8), 0 };
+            g_sink->Send(slot, b, 4);
+        }
         if (cool && slot < kMaxPeers && g_sink)
             g.pairCool[slot] = g_sink->NowMs() + kCoolMs;
-        (void)notify;                   // END notification is sent by the caller if needed
     }
 
     void OnLeftMatch() { Reset("mex: left the match", false, false); }

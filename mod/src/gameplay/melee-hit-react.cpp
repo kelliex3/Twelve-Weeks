@@ -2,6 +2,8 @@
 
 #include "melee-hit-react.hpp"
 
+#include "engine/script.hpp"
+
 #include <algorithm>
 #include <cstring>
 
@@ -378,6 +380,14 @@ namespace gameplay::melee_hit_react {
             p = Pred{};
         for (auto& p : g_puppet)
             p = Puppet{};
+    }
+
+    // ext mhr_stop(ent, sid, blend): stop one clip on a body's animation layer.
+    void MhrStop(uint64_t ent, uint64_t sid, float blend) noexcept
+    {
+        if (!ent || !sid) return;
+        if (blend < 0.10f) blend = 0.10f;   // blend 0 drops layer state; floor 0.10 s
+        DC::Call<"stop-animating">(ent, 2u /* ANIM_LAYER */, blend, sid, 0u);
     }
 
 } // namespace gameplay::melee_hit_react

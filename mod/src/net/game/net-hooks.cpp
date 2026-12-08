@@ -15,12 +15,20 @@
 #include "gameplay/barrel-check.hpp"
 #include "gameplay/bodyshield.hpp"
 #include "gameplay/melee.hpp"
+#include "gameplay/melee-duel.hpp"
 #include "gameplay/melee-hit-react.hpp"
+#include "gameplay/melee-duel-parry.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "gameplay/melee-duel-sptl.hpp"
+#include "gameplay/melee-npcwind.hpp"
+#include "gameplay/melee-seq.hpp"
+#include "gameplay/wpnbreak.hpp"
 #include "net/match/bloodbuild.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/exec-gore.hpp"
 #include "net/match/melee-bridge.hpp"
 #include "engine/ptr.hpp"
+#include "engine/frame.hpp"
 #include "music-tier.hpp"
 #include "downed-vox.hpp"
 
@@ -234,6 +242,17 @@ namespace net::hooks {
         // PlayerDamageEvent. The bridge falls back to that plain send if it is not installed.
         net::match::melee_bridge::OnLocalHit(static_cast<uint8_t>(puppet.netSlot),
                                              reinterpret_cast<const uint8_t*>(&dmg));
+        // ---- local producers for the duel / melee features on a landed blow ----
+        {
+            const uint32_t vicSlot = static_cast<uint32_t>(puppet.netSlot);
+            const uint64_t now = static_cast<uint64_t>(engine::frame::NowMs());
+            // DUEL SP TIMELINE: impact cue on the visible impact.
+            gameplay::melee_duel_sptl::NoteImpact(vicSlot, now);
+            // DUEL PIN: a QTE press on the defender side.
+            gameplay::melee_duel_pin::QtePress(now);
+            // MELEE SEQUENCE: a landed blow plays the synced hit pair.
+            gameplay::melee_seq::NoteLand(vicSlot, weapon, now);
+        }
 
         // Attacker side of the hit-reaction lock. The private clip table is not ported, so
         // PickClip cannot pick a reaction here; this still arms the swing lock / pain bits.
@@ -507,6 +526,27 @@ namespace net::hooks {
                 // Also announce the swing on the ext's 0x97 byte so peers open their dodge
                 // window. Separate wire, does not renumber the mod's own animation event.
                 net::match::melee_bridge::OnLocalMeleeSwing();
+                // ---- local producers for the duel features ----
+                {
+                    const uint32_t mySlot = static_cast<uint32_t>(net::session::MySlot());
+                    const uint64_t now = static_cast<uint64_t>(engine::frame::NowMs());
+                    const int row = gameplay::melee_duel::RowOf(action);
+                    // DUEL: our swing engages the nearest enemy and announces ENGAGE + SWING.
+                    if (row >= 0)
+                        gameplay::melee_duel::NoteLocalSwing(mySlot, row, now);
+                    // DUEL SP TIMELINE: our swing starts the attacker half.
+                    gameplay::melee_duel_sptl::NoteSwingStart(row, 1.0f);
+                    gameplay::melee_duel_sptl::NoteExchangeHalf(mySlot, now, true);
+                    // DUEL PARRY: our swing start is a claim candidate.
+                    if (row >= 0)
+                        gameplay::melee_duel_parry::NoteSwing(mySlot, row, 0, now);
+                    // DUEL PIN: an early press before the QTE window burns it.
+                    gameplay::melee_duel_pin::EarlyPress(now);
+                    // NPC windup tell on our blunt opener.
+                    gameplay::melee_npcwind::NoteSwingStart(mySlot, action);
+                    // WPNBREAK: our swing start is the break detector's contact stamp.
+                    gameplay::wpnbreak::NoteSwing(now);
+                }
                 TO1_LOG("[NET] melee action %llx broadcast\n",
                     static_cast<unsigned long long>(action));
             }

@@ -7,6 +7,7 @@
 #include "loader/boot.hpp"
 #include "engine/exe_side.hpp"
 #include "engine/object.hpp"
+#include "engine/pad.hpp"
 #include "engine/pcm.hpp"
 #include "engine/text-input.hpp"
 #include "engine/window.hpp"
@@ -65,12 +66,32 @@ namespace {
         uint32_t tx = 0, rx = 0, bad = 0;
     };
 
+    // out-of-match voice through the Steam helper's lobby room (ext g_lob), see voice.hpp.
+    // UDP to 127.0.0.1:<helper port>: [06] hello every 5 s; [09][count][(idx,name)...] member
+    // list; [08][voice packet] both ways.
+    constexpr int kLob = 12;    // ext VC_LOB
+    struct Lob {
+        SOCKET   s = INVALID_SOCKET;
+        bool     ok = false, dead = false, on = false;
+        int      n = 0;
+        uint8_t  idx[kLob] = {};
+        char     name[kLob][25] = {};
+        core::Talker t[kLob]{};
+        bool     play[kLob] = {};
+        uint64_t nextOpen = 0, nextHello = 0, helloMs = 0;
+        int      tries = 0;
+        uint32_t tx = 0, rx = 0, bad = 0, flood = 0, lists = 0;
+        uint64_t rxMs[kLob] = {};
+    };
+    void LobSend(const uint8_t* pkt, int n);   // defined below SendPkt
+
     struct State {
         bool inited = false;
         bool on = true;                 // not off
         bool modeOpen = false;          // open mic vs push to talk
         bool prox = true;               // proximity chat with enemies
         int  vk = 0x56;                 // 'V'
+        std::string padCmd;             // pad button command held = push to talk (ext pad mask)
         float vad = 700.0f;
         float gain = 1.0f;
         bool testTone = false;
@@ -184,6 +205,7 @@ namespace {
                     if (!k && v[0]) k = (unsigned char)v[0];
                     if (k > 0 && k < 256) g.vk = k;
                 }
+                else if (!std::strcmp(ln, "pad") && v) g.padCmd = v;   // ext pad=<mask>: here a pad command name
                 else if (!std::strcmp(ln, "vad") && v) g.vad = (float)std::atof(v);
                 else if (!std::strcmp(ln, "gain") && v) g.gain = (float)std::atof(v);
                 else if (!std::strcmp(ln, "prox") && v) g.prox = std::atoi(v) != 0;
@@ -525,6 +547,11 @@ namespace {
             end ? core::kFlagEnd : 0, frames, p16, sizeof p16);
         if (plen <= 0) return;
 
+        if (g_lob.on) {   // lobby: to the room through the helper
+            LobSend(p16, plen);
+            return;
+        }
+
         const uint64_t now = ::GetTickCount64();
         const bool vs = VsOk(now);
         const int me = net::session::MySlot();
@@ -597,6 +624,17 @@ namespace {
                 gain = g.level[s];
             }
             (void)buffered; (void)gain;
+            engine::pcm::PlayRaw(chunk, core::kOutSamples, 1.0f, 48000);
+        }
+        // the lobby room's talkers (out of a match)
+        for (int s = 0; s < kLob; ++s) {
+            int16_t chunk[core::kOutSamples];
+            {
+                std::lock_guard<std::mutex> lk(g.cs);
+                core::Talker& t = g_lob.t[s];
+                if (core::Buffered(t) < static_cast<uint32_t>(core::kOutSamples)) continue;
+                core::Pop(t, chunk, core::kOutSamples);
+            }
             engine::pcm::PlayRaw(chunk, core::kOutSamples, 1.0f, 48000);
         }
     }
@@ -745,6 +783,131 @@ namespace {
         (void)path;
     }
 
+    // ---------------------------------------------------------------- lobby voice (ext g_lob)
+    void LobClose()
+    {
+        if (g_lob.s != INVALID_SOCKET) { ::closesocket(g_lob.s); g_lob.s = INVALID_SOCKET; }
+        g_lob.on = false;
+        g_lob.ok = false;
+        g_lob.n = 0;
+    }
+    void LobOpen()
+    {
+        if (g_lob.s != INVALID_SOCKET) return;
+        const SOCKET s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (s == INVALID_SOCKET) return;
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = htons(static_cast<u_short>(g.lobPort));
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        if (::connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0) { ::closesocket(s); return; }
+        u_long nb = 1;
+        ::ioctlsocket(s, FIONBIO, &nb);
+        g_lob.s = s;
+        g_lob.ok = false;
+        g_lob.nextHello = 0;
+    }
+    void LobSend(const uint8_t* pkt, int n)
+    {
+        if (g_lob.s == INVALID_SOCKET || !pkt || n <= 0 || n > 599) return;
+        uint8_t m[600];
+        m[0] = 0x08;
+        std::memcpy(m + 1, pkt, static_cast<size_t>(n));
+        ::send(g_lob.s, reinterpret_cast<const char*>(m), n + 1, 0);
+        ++g_lob.tx;
+    }
+    const char* LobName(int idx)
+    {
+        for (int i = 0; i < g_lob.n; ++i) if (g_lob.idx[i] == idx) return g_lob.name[i];
+        return nullptr;
+    }
+    void LobRx(int idx, const uint8_t* b, int n)
+    {
+        if (!g.on || !g_lob.on || idx < 0 || idx >= kLob) { ++g_lob.bad; return; }
+        const char* nm = LobName(idx);
+        if (!nm) { ++g_lob.bad; return; }
+        core::PacketView v;
+        if (!core::ParsePacket(b, n, v)) { ++g_lob.bad; return; }
+        const uint64_t now = ::GetTickCount64();
+        int k = -1;
+        for (int i = 0; i < kLob; ++i) if (g_lob.idx[i] == idx) { k = i; break; }
+        if (k < 0) return;
+        const bool muted = MutedName(nm);
+        std::lock_guard<std::mutex> lk(g.cs);
+        PushInto(g_lob.t[k], v, muted, now, g_lob.rxMs[k]);
+        g_lob.rxMs[k] = now;
+        ++g_lob.rx;
+    }
+    void LobReset()
+    {
+        std::lock_guard<std::mutex> lk(g.cs);
+        for (auto& t : g_lob.t) t = core::Talker{};
+        for (bool& p : g_lob.play) p = false;
+    }
+    void LobTick(uint64_t now)
+    {
+        if (!g.lobOpen || g_lob.dead) return;
+        if (InMatchNow()) { if (g_lob.s != INVALID_SOCKET) LobClose(); return; }
+        if (g_lob.s == INVALID_SOCKET) {
+            if (now < g_lob.nextOpen) return;
+            g_lob.nextOpen = now + 5000;
+            LobOpen();
+            if (g_lob.s == INVALID_SOCKET) return;
+        }
+        if (now >= g_lob.nextHello) {
+            const uint8_t h = 0x06;
+            ::send(g_lob.s, reinterpret_cast<const char*>(&h), 1, 0);
+            g_lob.nextHello = now + 5000;
+            if (!g_lob.ok) { g_lob.helloMs = now; ++g_lob.tries; }
+        }
+        if (!g_lob.ok && g_lob.tries >= 3 && now - g_lob.helloMs > 2000) {
+            g_lob.dead = true;
+            LobClose();
+            TO1_LOG("voice: lobby voice off - the Steam helper on 127.0.0.1:%d did not answer with a member list (none running, or an older helper)", g.lobPort);
+            return;
+        }
+        for (int k = 0; k < 64; ++k) {
+            uint8_t b[700];
+            const int n = ::recv(g_lob.s, reinterpret_cast<char*>(b), sizeof b, 0);
+            if (n <= 0) break;
+            if (b[0] == 0x09 && n >= 2) {
+                const int cnt = b[1];
+                int o = 2, m = 0;
+                uint8_t idx[kLob] = {};
+                char name[kLob][25] = {};
+                for (int i = 0; i < cnt && m < kLob && o + 2 <= n; ++i) {
+                    const int ix = b[o], nl = b[o + 1];
+                    if (o + 2 + nl > n || ix >= kLob) break;
+                    idx[m] = static_cast<uint8_t>(ix);
+                    std::snprintf(name[m], 25, "%.*s", nl > 24 ? 24 : nl, reinterpret_cast<const char*>(b + o + 2));
+                    o += 2 + nl;
+                    ++m;
+                }
+                const bool changed = !g_lob.ok || m != g_lob.n ||
+                    std::memcmp(idx, g_lob.idx, static_cast<size_t>(m)) != 0 ||
+                    std::memcmp(name, g_lob.name, sizeof(name[0]) * static_cast<size_t>(m)) != 0;
+                if (!g_lob.ok) TO1_LOG("voice: lobby voice ready (the Steam helper speaks it)");
+                g_lob.ok = true;
+                ++g_lob.lists;
+                std::memset(g_lob.name, 0, sizeof g_lob.name);
+                std::memcpy(g_lob.idx, idx, static_cast<size_t>(m));
+                std::memcpy(g_lob.name, name, sizeof(name[0]) * static_cast<size_t>(m));
+                g_lob.n = m;
+                if (changed) {
+                    char lb[300];
+                    int lo = 0;
+                    for (int i = 0; i < m && lo < 280; ++i)
+                        lo += std::snprintf(lb + lo, sizeof lb - lo, "%s%s", i ? ", " : "", name[i]);
+                    TO1_LOG("voice: lobby voice room: %d other player(s)%s%s", m, m ? ": " : "", lb);
+                    LobReset();
+                }
+                continue;
+            }
+            if (b[0] == 0x08 && n >= 7) { LobRx(b[1], b + 2, n - 2); continue; }
+        }
+        g_lob.on = g.on && g_lob.ok && g_lob.n > 0;
+    }
+
     void ReceiveEvent(uint32_t slot, const uint8_t* buf, uint8_t size)
     {
         if (!buf || size < core::kHeaderLen || size >= 1024) return;
@@ -775,8 +938,20 @@ namespace {
 
         const bool inMatch = InMatchNow();
         if (!inMatch) {
-            if (g.wasInMatch) { g.wasInMatch = false; ResetTalkers(); CapStop(); VsClose(); }
-            if (g.th) CapStop();
+            if (g.wasInMatch) { g.wasInMatch = false; ResetTalkers(); VsClose(); }
+            LobTick(now);        // out of a match: the Steam helper's lobby room voice
+            if (!g_lob.on) { if (g.th) CapStop(); return; }
+            // lobby: the same push-to-talk gate, the room carries the packets
+            const bool test = g.testTone || !g.testPath.empty();
+            bool key = test || g.modeOpen ||
+                (engine::window::Focused() && (::GetAsyncKeyState(g.vk) & 0x8000) && !engine::text_input::Active());
+            if (!key && !g.padCmd.empty() && engine::window::Focused())
+                key = engine::pad::Held(g.padCmd.c_str());
+            if (SelfDead()) key = false;
+            g.txWant.store(key ? 1 : 0);
+            if (!g.th) CapStart();
+            DrainTx();
+            PlayChunks();
             return;
         }
         if (!g.wasInMatch) { g.wasInMatch = true; ResetTalkers(); }
@@ -786,6 +961,9 @@ namespace {
         const bool real = !test || g.testlive;
         bool key = test || g.modeOpen ||
             (engine::window::Focused() && (::GetAsyncKeyState(g.vk) & 0x8000) && !engine::text_input::Active());
+        // ext pad: a pad button held is push to talk too (native: a joypad command name)
+        if (!key && !g.padCmd.empty() && engine::window::Focused())
+            key = engine::pad::Held(g.padCmd.c_str());
         if (key && real && VbanLeft()) key = false;                  // voice banned: nothing is sent
         if (key && real && now < g.spamCutUntilMs) key = false;     // mic-spam cut
         if (SelfDead()) key = false;                                // dead: silent until respawn

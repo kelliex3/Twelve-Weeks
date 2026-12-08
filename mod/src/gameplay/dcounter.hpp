@@ -27,6 +27,12 @@ namespace gameplay::dcounter {
     // A pin-escape stamp (ext g_dc_pin_esc_ms).
     void NotePinEscape(int slot, uint64_t nowMs);
 
+    // The counter window is open now (ext dc_armed_at).
+    bool ArmedAt(uint64_t nowMs) noexcept;
+
+    // Every damaging hit on us (ext dc_note_hit): 1 = drop it (the counter owns both bodies).
+    int NoteHit(int attackerSlot, uint64_t weapon, float dmg);
+
     bool Installed() noexcept;
 
 } // namespace gameplay::dcounter

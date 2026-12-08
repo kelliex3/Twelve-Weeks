@@ -22,6 +22,7 @@ namespace net::anim::pairshift {
 
     bool g_installed = false;
     uint64_t g_frame = 0;
+    float g_endPh = 0.0f;   // ext pg_end_ph: the phase the running pair ends at (0 = full move)
 
     bool NativeOwner() {
       return g_installed && !boot::ExtLoaded();
@@ -221,7 +222,10 @@ namespace net::anim::pairshift {
       e = Ent {};
     }
     for (auto & f: g_fin) f = Fin {};
+    g_endPh = 0.0f;
   }
+
+  void SetEndPh(float ph) { g_endPh = ph > 0.0f && ph < 1.0f ? ph : 0.0f; }
 
   int PgGate(uint32_t slot,
     const char * att,
@@ -278,8 +282,9 @@ namespace net::anim::pairshift {
       e -> wall = core::WallPair(att, vic);
       if (!core::WallForward(ap + 3, e -> fwd, e -> tan)) e -> wall = false;
       const int g0 = PgGateBase(slot, att, vic, ap, pv, ml, gun, tag);
-      // ext pg_end_ph end-phase; no native producer here -> full move
-      if (!Build( * e, att, vic, ap, gun, 1.0f)) {
+      // ext pg_end_ph: the phase the pair ends at (the caller's hand-off fraction)
+      const float endPh = g_endPh;
+      if (!Build( * e, att, vic, ap, gun, endPh > 0.0f && endPh < 1.0f ? endPh : 1.0f)) {
         e -> state = 9;
         TO1_LOG("pair shift: slot %u %s / %s: clip paths unreadable - old gate only", slot, att, vic);
         if (g0 != 2) {

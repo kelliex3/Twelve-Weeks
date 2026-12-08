@@ -25,5 +25,7 @@ namespace net::match::melee_pullout_bridge {
     void OnEvent(uint8_t sender, const uint8_t* body, uint8_t size);
     void Reset();
     bool Installed() noexcept;
-
+    // The SP pull-out camera lease (a real execution-camera source for camcont).
+    bool CameraActive() noexcept;
+    float CameraWeight() noexcept;
 } // namespace net::match::melee_pullout_bridge

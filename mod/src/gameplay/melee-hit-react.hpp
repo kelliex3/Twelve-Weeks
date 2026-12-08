@@ -154,4 +154,8 @@ namespace gameplay::melee_hit_react {
     void Tick();
     void Reset();
 
+    // ext mhr_stop(ent, sid, blend): stop one clip on a body's animation layer.
+    // (Lives here, not in melee_dodge - it is the hit-reaction primitive every owner uses.)
+    void MhrStop(uint64_t ent, uint64_t sid, float blend) noexcept;
+
 } // namespace gameplay::melee_hit_react

@@ -6,9 +6,13 @@
 #include "dedicated-core.hpp"
 #include "loader/boot.hpp"
 #include "engine/exe_side.hpp"
+#include "engine/flag.hpp"
+#include "engine/frame.hpp"
 #include "log.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/match.hpp"
+#include "net/match/match-liveness.hpp"
+#include "net/match/net-player.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/online/net-session.hpp"
 #include "net/online/net-transport.hpp"
@@ -372,11 +376,54 @@ namespace {
         return g_ded != 0 && g_ded_latched != 0;
     }
 
+    constexpr float kDedHostDC = 10.0f;
+    constexpr float kDedModTimeout = 5.0f;
+    constexpr float kDedHoldFrom = 3.0f;
+    constexpr float kDedHoldLogAt = 4.0f;
+    static int g_ded_hold_off = -1;
+    static void HostHold(void) {
+        // The ext holds winmm's short host timeout while the match server is merely quiet
+        // by re-stamping the host peer's last-receive field in winmm's peer record. This
+        // checkout has no native peer-record writer, so the hold itself cannot run - but
+        // the host's silence IS visible natively (the replicated State's packet age), and
+        // the same facts are logged here.
+        static int on = 0, held = 0, gaveUp = 0, nlog = 0;
+        static float maxSil = 0.0f;
+        if (g_ded_hold_off < 0) {
+            g_ded_hold_off = engine::flag::Present("t2r-no-ded-hold.txt") ? 1 : 0;
+            if (g_ded_hold_off) TO1_LOG("dedicated: host hold off (t2r-no-ded-hold.txt)");
+        }
+        if (g_ded_hold_off || !g_ded || net::session::Role() != net::session::NetRole::Client ||
+            !net::match::liveness::Live()) { on = 0; return; }
+        const float now = static_cast<float>(engine::frame::NowMs() / 1000.0);
+        float sil = 1e9f;
+        for (int s = 0; s < kMaxNetPlayers; ++s) {
+            const NetPlayer& p = NetPlayers::BySlot(s);
+            if (!p.Exists()) continue;
+            const float q = p.SecondsSinceLastPacket(now);
+            if (q < sil) sil = q;
+        }
+        if (sil > 1e8f) { on = 0; return; }
+        if (!on) { on = 1; held = gaveUp = 0; maxSil = 0.0f; }
+        if (sil < kDedHoldLogAt) {
+            if (held && LOGCAP(nlog, 40)) TO1_LOG("dedicated: match server heard again after %.1f s of silence - the match goes on", static_cast<double>(maxSil));
+            held = gaveUp = 0; maxSil = 0.0f;
+        } else {
+            if (sil > maxSil) maxSil = sil;
+            if (!held && !gaveUp) {
+                held = 1;
+                if (LOGCAP(nlog, 40)) TO1_LOG("dedicated: match server quiet %.1f s - winmm's %.0f s host timeout applies natively (no peer-record writer to hold it)", static_cast<double>(sil), static_cast<double>(kDedModTimeout));
+            }
+        }
+    }
+
+
     void Tick()
     {
         if (boot::ExtLoaded()) return;   // the legacy ext owns the dedicated client
         const uint64_t now = ::GetTickCount64();
         Latch();
+        HostHold();
         SpawnTick(now);
         RegionTick(now);
     }

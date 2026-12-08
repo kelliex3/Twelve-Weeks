@@ -22,4 +22,8 @@ namespace engine::local_player {
     // -1.0f = the call failed / no answer.
     float Health();
 
+    // The player's item / weapon controller (Player+0x2F60): the object the engine's
+    // draw / holster functions take. 0 when there is no player or it is unreadable.
+    uintptr_t Controller();
+
 }
