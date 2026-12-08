@@ -136,7 +136,7 @@ static int cz_copy_merge(cz_profile_t *p, const cz_profile_t *c) {
         cz_fstat_t *q = &p->fs[f];
         const cz_fstat_t *o = &c->fs[f];
         for (int k = 1; k < CZK_N; k++)
-            if (cz_scalar(k) && k != CZK_KELLIE && o->st[k] > q->st[k]) { q->st[k] = o->st[k]; n++; }
+            if (cz_scalar(k) && k != CZK_KELLIE && k != CZK_QNTM && o->st[k] > q->st[k]) { q->st[k] = o->st[k]; n++; }
         for (int m = 0; m < CZ_NUMAP; m++) if (o->mw[m] > q->mw[m]) { q->mw[m] = o->mw[m]; n++; }
         for (int i = 1; i < CZ_NLBL; i++) {
             if (!CZ_LBL_KEY[i]) continue;

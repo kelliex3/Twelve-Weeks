@@ -25,7 +25,8 @@
 // gun hides). my / mz = metres its muzzle is above / before the standard model's. mag = the magazine prop in the hand
 // while reloading when it is not the standard model's. lamp = the bench lamps' strength for a light coloured model (0 = 1): the lamps are made for
 // dark guns, and pale wood or paint burns out under them (measured: mean brightness of the non-metal base colour, standard long guns 0.02 to 0.08)
-typedef struct { const char *key, *label, *actor; float yc, zc, len, half, half2, hy, my, mz; const char *mag; uint8_t flags; float lamp; } gm_model_t;
+// icon = the model's own gun picture (gun bar, kill card); NULL = the gun's icon
+typedef struct { const char *key, *label, *actor; float yc, zc, len, half, half2, hy, my, mz; const char *mag; uint8_t flags; float lamp; const char *icon; } gm_model_t;
 typedef struct { const char *weapon, *name, *icon; int n; gm_model_t m[GM_NMODEL]; } gm_gun_t;
 
 #define GM_IC "streaming/t2r/icons/"
@@ -74,12 +75,27 @@ static const gm_gun_t GM_GUN[] = {
     {"bow-ellie", "BOW", GM_HUD "bow-ellie/bow.png", 2, {
         {"standard", "STANDARD", "bow-ellie", 0.039f, -0.022f, 1.152f, 0.030f, 0.033f, 0.090f, 0, 0, NULL, GMF_BOW, 0.85f},
         {"lev", "SERAPHITE", "bow-lev", 0.035f, -0.027f, 1.087f, 0.022f, 0.017f, 0.056f, 0, 0, NULL, GMF_BOW, 0.7f}}},
+    // RSASS (QNTM's model, tools/models/qntm_rsass.py, prebuilt paks): a support-developer exclusive (customize_items U_CHAL "qntm").
+    // Variable = with the S&B scope on its mount, Combat = iron sights. Dimensions measured on the LOD 0 triangles in use.
+    {"rifle-vepr", "VARIABLE RIFLE", GM_HUD "rifle-vepr/vepr-scp.png", 2, {
+        {"standard", "STANDARD", "rifle-vepr", 0.043f, 0.167f, 0.921f, 0.028f, 0.033f, 0.115f, 0, 0, NULL, 0},
+        {"rsass", "RSASS", "t2r-rsassv", 0.048f, 0.212f, 0.977f, 0.036f, 0.038f, 0.130f, 0.013f, 0.073f, "t2r-rsassv-mag", 0, 0.6f,
+         GM_IC "rsass-scp.png"}}},
+    {"rifle-vz58", "COMBAT RIFLE", GM_IC "vz58.png", 2, {
+        {"standard", "STANDARD", "rifle-vz58", -0.014f, 0.146f, 0.830f, 0.023f, 0.046f, 0.128f, 0, 0, NULL, 0},
+        {"rsass", "RSASS", "t2r-rsassc", 0.027f, 0.212f, 0.977f, 0.036f, 0.026f, 0.110f, 0.008f, 0.139f, "t2r-rsassv-mag", 0, 0.6f,
+         GM_IC "rsass.png"}}},
 };
 #define GM_NGUN ((int)(sizeof GM_GUN / sizeof *GM_GUN))
-#define GM_NGUN_C 13                    // = GM_NGUN (array sizes; _Static_assert below)
+#define GM_NGUN_C 15                    // = GM_NGUN (array sizes; _Static_assert below)
 _Static_assert(sizeof GM_GUN / sizeof *GM_GUN == GM_NGUN_C, "GM_NGUN_C is not the number of guns");
 #define GM_MSG_LEN (4 + GM_NGUN_C)
 
+// the picture of gun g with model m: the model's own, else the gun's
+CZ_API const char *gm_icon(int g, int m) {
+    if (g < 0 || g >= GM_NGUN) return NULL;
+    return m > 0 && m < GM_GUN[g].n && GM_GUN[g].m[m].icon ? GM_GUN[g].m[m].icon : GM_GUN[g].icon;
+}
 CZ_API int gm_gun_of(const char *weapon) { for (int i = 0; i < GM_NGUN; i++) if (!strcmp(GM_GUN[i].weapon, weapon)) return i; return -1; }
 CZ_API int gm_model_of(int g, const char *key) {
     if (g < 0 || g >= GM_NGUN) return -1;

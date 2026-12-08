@@ -31,12 +31,13 @@ static const char *const CZ_CAT_LABEL[CZ_NCAT] = {"HEADWEAR", "TORSO", "LOWER", 
 #define CZK_OG 12
 #define CZK_KELLIE 13
 #define CZK_ACH 14
-#define CZK_N 15
-static const char *const CZK_KEY[CZK_N] = {"", "weeks", "rank", "survivors", "safes", "mapwins", "wins", "matches", "flawless", "streak", "count", "best", "og", "kellie", "ach"};
+#define CZK_QNTM 15
+#define CZK_N 16
+static const char *const CZK_KEY[CZK_N] = {"", "weeks", "rank", "survivors", "safes", "mapwins", "wins", "matches", "flawless", "streak", "count", "best", "og", "kellie", "ach", "qntm"};
 #define CZ_NLBL 64          // per-match counters (t2r-ext.c g_mis_cnt, MIS_N): file key per counted id, NULL = not kept
 static const char *const CZ_LBL_KEY[CZ_NLBL] = {NULL, "downs", "executions", "revives", "headshots", "marks", "heals", "special-executions", "molotov-downs", "nail-bomb-downs", "gifts", "melee-downs", "shiv-kills", "long-range-downs", "downs-9mm", "downs-revolver", "downs-shorty", "downs-hunting-rifle", "downs-semi-auto", "downs-burst-rifle", "downs-bow", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, "downs-vintage-rifle", "downs-pump-shotgun", "downs-double-barrel", "exec-pump-shotgun", "exec-double-barrel", "downs-semi-auto-jacket", "exec-variable-rifle", "exec-hunting-rifle", "exec-bow", "exec-full-auto", "exec-semi-auto", "exec-tactical-shotgun", "exec-frontier-rifle", "exec-burst-rifle", "exec-9mm", "exec-revolver", "exec-burst-pistol", "exec-enforcer", "exec-shorty", NULL, "assists", "team-revenge", "streaks-stopped", "retaliations", "rapid-kills", "kills-while-hurt", "last-one-standing", "crafts", "interrogations-denied", "marked-target-kills"};
 typedef struct { unsigned char kind, arg; const char *key, *title, *line; } cz_chal_t;   // kind CZK_*, arg = counter id (count / best)
-#define CZ_NCHAL 70
+#define CZ_NCHAL 71
 static const cz_chal_t CZ_CHAL[CZ_NCHAL] = {{0, 0, "", "", ""},
     {CZK_WEEKS, 0, "weeks", "THE LONG ROAD", "SURVIVE %u WEEKS"},
     {CZK_RANK, 0, "rank", "VETERAN", "REACH RANK %u"},
@@ -107,11 +108,12 @@ static const cz_chal_t CZ_CHAL[CZ_NCHAL] = {{0, 0, "", "", ""},
     {CZK_ACH, 2, "ach-wlf_12", "ACHIEVEMENT", "EARN THE ACHIEVEMENT WOLF PACK"},
     {CZK_ACH, 3, "ach-se_hammer", "ACHIEVEMENT", "EARN THE ACHIEVEMENT HAMMER TIME"},
     {CZK_ACH, 4, "ach-lockbox_10", "ACHIEVEMENT", "EARN THE ACHIEVEMENT SAFECRACKER"},
+    {CZK_QNTM, 0, "qntm", "QNTM", "BE QNTM (SUPPORT DEVELOPER)"},
 };
 // gun model locks (customize_new_unlocks.csv category gun): weapon id + model key of gun_models.h, uk = CZ_CHAL index, un = the number
 typedef struct { const char *weapon, *key; unsigned char uk; unsigned short un; } cz_gun_unlock_t;
-#define CZ_NGUNU 17
-static const cz_gun_unlock_t CZ_GUN_UNLOCK[CZ_NGUNU + 1] = {{"pistol-beretta", "beretta", 24, 60}, {"pistol-beretta", "cz75", 39, 35}, {"pistol-revolver-taurus", "short", 25, 45}, {"pistol-revolver-taurus", "scar", 40, 30}, {"pistol-cz75-enforcer", "1911-silver", 42, 20}, {"pistol-cz75-enforcer", "1911-dark", 42, 45}, {"rifle-m14-semi", "model-81", 49, 30}, {"rifle-m14-semi", "mini-14", 35, 30}, {"rifle-m14-semi", "marksman", 28, 120}, {"rifle-frontier", "long", 37, 30}, {"rifle-vintage", "m24", 44, 60}, {"shotgun-tactical", "old", 36, 30}, {"shotgun-remington-pump", "sawed-off", 45, 45}, {"shotgun-remington-pump", "stock", 47, 25}, {"shotgun-baserri-over-under", "scar", 46, 45}, {"shotgun-baserri-over-under", "over-under", 48, 25}, {"bow-ellie", "lev", 30, 100}, {NULL, NULL, 0, 0}};
+#define CZ_NGUNU 19
+static const cz_gun_unlock_t CZ_GUN_UNLOCK[CZ_NGUNU + 1] = {{"pistol-beretta", "beretta", 24, 60}, {"pistol-beretta", "cz75", 39, 35}, {"pistol-revolver-taurus", "short", 25, 45}, {"pistol-revolver-taurus", "scar", 40, 30}, {"pistol-cz75-enforcer", "1911-silver", 42, 20}, {"pistol-cz75-enforcer", "1911-dark", 42, 45}, {"rifle-m14-semi", "model-81", 49, 30}, {"rifle-m14-semi", "mini-14", 35, 30}, {"rifle-m14-semi", "marksman", 28, 120}, {"rifle-frontier", "long", 37, 30}, {"rifle-vintage", "m24", 44, 60}, {"shotgun-tactical", "old", 36, 30}, {"shotgun-remington-pump", "sawed-off", 45, 45}, {"shotgun-remington-pump", "stock", 47, 25}, {"shotgun-baserri-over-under", "scar", 46, 45}, {"shotgun-baserri-over-under", "over-under", 48, 25}, {"bow-ellie", "lev", 30, 100}, {"rifle-vepr", "rsass", 70, 1}, {"rifle-vz58", "rsass", 70, 1}, {NULL, NULL, 0, 0}};
 #define CZ_NUMAP 12
 static const char *const CZ_UMAP_KEY[CZ_NUMAP] = {"forest", "shipyard", "resort", "seraphite-camp", "houses", "hospital", "train-station", "wilds-houses", "capitol-shops", "into-the-city", "overpass", "jackson-market"};
 static const char *const CZ_UMAP_NAME[CZ_NUMAP] = {"FOREST", "SHIPYARD", "RESORT", "SERAPHITE CAMP", "HOUSES", "HOSPITAL", "TRAIN STATION", "HILLSIDE", "CAPITOL HILL SHOPS", "CONVENTION CENTER", "OVERPASS", "SUPERMARKET"};

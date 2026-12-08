@@ -1491,6 +1491,11 @@ static const loc_ent_t LOC_PL[] = {
     {"OG EXCLUSIVE", "TYLKO DLA OG"},
     {"BE KELLIE", "BĄDŹ KELLIE"},
     {"KELLIE", "KELLIE"},
+    {"BE KELLIE (DEVELOPER)", "BĄDŹ KELLIE (TWÓRCA)"},
+    {"BE QNTM (SUPPORT DEVELOPER)", "BĄDŹ QNTM (TWÓRCA WSPIERAJĄCY)"},
+    {"QNTM", "QNTM"},
+    {"RSASS", "RSASS"},
+    {"COMBAT RIFLE", "KARABIN BOJOWY"},
     {"FOR MY FELLOW STONERS THAT HELPED SHAPE THIS MOD", "DLA MOICH ZIOMKÓW JARACZY, KTÓRZY POMOGLI UKSZTAŁTOWAĆ TEN MOD"},
     {"NOT YOUR CURRENT FACTION - WORN ONCE YOU SWITCH SIDES", "TO NIE TWOJA OBECNA FRAKCJA - STRÓJ ZAŁOŻYSZ PO ZMIANIE STRONY"},
     {"WIN A MATCH WITHOUT DYING", "WYGRAJ MECZ BEZ ŚMIERCI"},
@@ -2299,7 +2304,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2291
+#define LOC_PL_N 2296
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},

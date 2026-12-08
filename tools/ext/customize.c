@@ -190,7 +190,24 @@ static int cz_is_kellie(void) {
     }
     return v;
 }
-static int cz_plain_kind(int kind) { return kind == CZK_OG || kind == CZK_KELLIE || kind == CZK_ACH; }      // no challenge: a plain line, no bar (customize_items.U_PLAIN)
+// QNTM: the support developer who made the RSASS gun model; its two gun models are his (customize_items U_CHAL "qntm",
+// customize_new_unlocks.csv). Same test as KELLIE with its own salt: fnv64("t2r-qntm-1208:" + his decimal Steam id 64) == CZ_QNTM_HASH.
+// (the id itself is not in the source)
+#define CZ_QNTM_HASH 0x38a3cc3118b98467ULL
+static int cz_is_qntm(void) {
+    static int v = -1; static uint64_t at;
+    uint64_t now = GetTickCount64();
+    if (v >= 0 && now - at < 15000) return v;
+    at = now; v = 0;
+    DWORD au = 0, sz = sizeof au;
+    if (CZ_QNTM_HASH && RegGetValueA(HKEY_CURRENT_USER, "Software\\Valve\\Steam\\ActiveProcess", "ActiveUser", RRF_RT_REG_DWORD, NULL, &au, &sz) == ERROR_SUCCESS && au) {
+        char t[64]; snprintf(t, sizeof t, "t2r-qntm-1208:%llu", 76561197960265728ULL + (unsigned long long)au);
+        v = fnv64(t) == CZ_QNTM_HASH;
+    }
+    return v;
+}
+static void gm_changed(void);                     // gun_models.c (the QNTM tick below equips the RSASS on a dev build)
+static int cz_plain_kind(int kind) { return kind == CZK_OG || kind == CZK_KELLIE || kind == CZK_ACH || kind == CZK_QNTM; }      // no challenge: a plain line, no bar (customize_items.U_PLAIN)
 // the rows of a list the page shows: hidden rows (hid: only their owner's page lists them)
 // are left out. The page works in ROW positions (CZ.foc / CZ.off / the cards); cz_r2k / cz_k2r convert to and from the table index that the
 // profile, the compose and the network carry.
@@ -591,6 +608,27 @@ static void cz_stats_tick(void) {
         int ch = 0;
         for (int f = 0; f < CZ_NFAC; f++) if (g_cz.fs[f].st[CZK_KELLIE] != k) { g_cz.fs[f].st[CZK_KELLIE] = k; ch = 1; }
         if (ch) { g_cz_gen++; cz_clamp_locked(&g_cz); cz_save(); xlog("customize: KELLIE rows %s for this account", k ? "open" : "closed"); }
+    }
+    {   // the QNTM kind (RSASS gun models) the same way. Dev builds only (A/B tests, never release): the KELLIE account opens them
+        // too, and the first time they open there the Variable Rifle and the Combat Rifle are set to the RSASS (the developer's A/B check)
+#ifdef T2R_RELEASE
+        const uint32_t k = (uint32_t)cz_is_qntm();
+#else
+        const uint32_t k = (uint32_t)(cz_is_qntm() || cz_is_kellie());
+#endif
+        int ch = 0;
+        for (int f = 0; f < CZ_NFAC; f++) if (g_cz.fs[f].st[CZK_QNTM] != k) { g_cz.fs[f].st[CZK_QNTM] = k; ch = 1; }
+        if (ch) {
+#ifndef T2R_RELEASE
+            if (k && !cz_is_qntm()) {
+                static const char *const RS[] = {"rifle-vepr", "rifle-vz58"};
+                for (int i = 0; i < 2; i++) { const int g = gm_gun_of(RS[i]), m = gm_model_of(g, "rsass"); if (g >= 0 && m > 0) g_cz.gun[g] = (uint8_t)m; }
+                gm_changed();
+                xlog("customize: dev build, KELLIE account: RSASS set on the Variable Rifle and the Combat Rifle");
+            }
+#endif
+            g_cz_gen++; cz_clamp_locked(&g_cz); cz_save(); xlog("customize: QNTM models %s for this account", k ? "open" : "closed");
+        }
     }
     clan_t c = clan_get();
     if (!c.ok) return;

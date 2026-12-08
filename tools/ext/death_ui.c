@@ -385,6 +385,11 @@ static void du_fill_card(uint64_t now) {
     const char *name = NULL, *icon = NULL, *src = "-";
     int found = w ? du_weapon(w, &name, &icon, &src) : 0;
     if (!found && k >= 0 && k != (int)me && (!w || !base_weapon_is_gun(w))) { found = du_weapon(fnv64("fists"), &name, &icon, &src); src = "unknown weapon -> fists"; }
+    if (found && w && k >= 0 && k < T2R_MAX_PEERS) {            // the killer's picked gun model has its own picture (gun_models.h icon)
+        const int g = gm_gun_sid(w);
+        const char *mi = g >= 0 ? gm_icon(g, gm_pick(k == (int)me ? -1 : k, g)) : NULL;
+        if (mi && mi != GM_GUN[g].icon) icon = mi;
+    }
     g_du.wsrc = src;
     char kn[48] = "";
     if (k >= 0 && k < T2R_MAX_PEERS && k != (int)me) {

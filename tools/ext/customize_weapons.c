@@ -750,7 +750,7 @@ static void czw_bar_fill(void) {
         snprintf(p, sizeof p, "anim-group.tabs.tabGn%d", i);
         ui_visible(p, on);
         if (!on) continue;
-        ui_image(p, GM_GUN[g].icon);
+        ui_image(p, gm_icon(g, g_cz.gun[g]));          // the picked model's own picture (RSASS), else the gun's
         w_alpha(ui_w(p), CZ_NCAT + g == CZ.cat ? 1.0f : CZ_NCAT + g == CZ.hv_tab ? 0.6f : CZ_TAB_A_OFF);
     }
     ui_visible("anim-group.tabs.tabGnL", wp && czw_more(-1)); ui_visible("anim-group.tabs.tabGnR", wp && czw_more(1));

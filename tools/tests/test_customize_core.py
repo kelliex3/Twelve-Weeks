@@ -231,6 +231,8 @@ def core_checks():
                     check(lo == 1 and hi == 0 and L.cz_item_progress(b, fi, si, ci, k) == u[1],
                           f"{kind}: {it['label']} ({CI.unlock_title(u)}: {CI.unlock_text(u)}) opens at its number")
     want_kinds = set(CI.U_KINDS) - (set() if CI.KELLIE else {"kellie"})        # (the KELLIE rows exist only with their list file + paks)
+    seen |= {CI.U_CHAL[ch][0] for ch, _ in CI.NEW_GUN_UNLOCKS.values()}       # (a kind only on gun models: QNTM's RSASS)
+    want_kinds &= seen | (set(CI.U_KINDS) - {"qntm"})                             # (its gun rows live in the local list only)
     check(seen == want_kinds, f"every challenge kind is on some item ({sorted(want_kinds - seen)} missing)")
     used = {it["unlock"][0] for cats in T.values() for its in cats.values() for it in its if it.get("unlock")}
     used |= {ch for ch, _n in CI.NEW_GUN_UNLOCKS.values()}                       # (the gun model locks, customize.c cz_pitem)

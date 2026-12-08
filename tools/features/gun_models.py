@@ -42,17 +42,29 @@ PAKS = {
     "shotgun-baserri-over-under": dict(plain=1),
     "rifle-bolt-m24": dict(pak="rifle-bolt-m24", cover=1),
     "bow-lev": dict(plain=1),
+    # RSASS (QNTM's model, a support-developer exclusive): built by tools/models/qntm_rsass.py from his paks (third-party art: never
+    # in a public repo), read from PREBUILT. Missing there = not shipped (the game keeps the standard model).
+    "t2r-rsassv": dict(prebuilt=1),
+    "t2r-rsassc": dict(prebuilt=1),
 }
 MAGS = ["rifle-remington-81-mag", "rifle-mini-14-mag"]        # the magazine in the hand while reloading (plain sp-common actors)
+PREBUILT_MAGS = ["t2r-rsassv-mag"]                            # ... and ours, from PREBUILT
+MAGS += PREBUILT_MAGS
+PREBUILT = os.environ.get("T2R_QNTM_RSASS_DIR", "")
 COPIES = [a for a, s in PAKS.items() if s.get("old")]         # own actor names: actor97.txt needs them
 
 
+def _have(a):
+    """a prebuilt pak is loaded only when it is there to ship"""
+    return not (PAKS.get(a, {}).get("prebuilt") or a in PREBUILT_MAGS) or os.path.exists(os.path.join(PREBUILT, a + ".pak"))
+
+
 def level_adds():
-    return ["actor " + a for a in list(PAKS) + MAGS] if ON else []
+    return ["actor " + a for a in list(PAKS) + MAGS if _have(a)] if ON else []
 
 
 def bench_actors():
-    return list(PAKS) if ON else []
+    return [a for a in PAKS if _have(a)] if ON else []
 
 
 def _read(pak, archive):
@@ -130,7 +142,10 @@ def _m24_cover(data):
 def build_one(actor, source=None):
     """-> (pak file name, bytes, what was done) of a shipped model; source = the game's pak when it is already read"""
     import rebind
-    s = PAKS[actor]
+    s = PAKS.get(actor, {"prebuilt": 1} if actor in PREBUILT_MAGS else None)
+    if s.get("prebuilt"):
+        f = os.path.join(PREBUILT, actor + ".pak")
+        return actor, (open(f, "rb").read() if os.path.exists(f) else None), "prebuilt " + f
     arc = s.get("archive", SP)
     data = source if source is not None else _read(s["pak"], arc)
     done = []
@@ -168,10 +183,13 @@ def stage(stage_dir, paths, order):
     if not ON:
         return
     os.makedirs(os.path.join(stage_dir, "actor97"), exist_ok=True)
-    for actor, s in PAKS.items():
+    for actor, s in list(PAKS.items()) + [(m, {"prebuilt": 1}) for m in PREBUILT_MAGS]:
         if s.get("plain"):
             continue
         name, data, done = build_one(actor)
+        if data is None:
+            print("gun model: %s NOT shipped (%s missing: run tools/models/qntm_rsass.py build)" % (actor, done))
+            continue
         p = "actor97/" + name + ".pak"
         assert p not in paths, "%s is already shipped: a second build of it would replace that one" % p
         open(os.path.join(stage_dir, p), "wb").write(data)
@@ -184,5 +202,8 @@ if __name__ == "__main__":          # python gun_models.py <out dir>: builds the
     for a, s in PAKS.items():
         if not s.get("plain"):
             nm, dat, what = build_one(a)
+            if dat is None:
+                print("%-34s missing (%s)" % (a, what))
+                continue
             open(os.path.join(sys.argv[1], nm + ".pak"), "wb").write(dat)
             print("%-34s %8d bytes  %s" % (a, len(dat), what))

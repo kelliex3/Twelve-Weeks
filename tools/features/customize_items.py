@@ -1503,9 +1503,9 @@ def table():
 # torso = the fight and the journey; lower = sidearms and backup; backpack = the carrier (gifts, heals, revives, throwables, safes);
 # face = the gun executions and the moments a player is remembered for; melee = the knife is earned with the fists). SEX is never locked
 # (who the player is, not a reward). Progress: customize.c + customize_core.h; re/customize-1117.md "Unlocks".
-U_KINDS = ("weeks", "rank", "survivors", "safes", "mapwins", "wins", "matches", "flawless", "streak", "count", "best", "og", "kellie", "ach")   # CZK_*: index + 1
-U_SCALAR = ("weeks", "rank", "survivors", "safes", "wins", "matches", "flawless", "streak", "og", "kellie")    # one number each (file: stat <kind> <n>)
-U_PLAIN = ("og", "kellie", "ach")    # kinds that are no challenge: a plain line, no number, no bar, off the CHALLENGES page
+U_KINDS = ("weeks", "rank", "survivors", "safes", "mapwins", "wins", "matches", "flawless", "streak", "count", "best", "og", "kellie", "ach", "qntm")   # CZK_*: index + 1
+U_SCALAR = ("weeks", "rank", "survivors", "safes", "wins", "matches", "flawless", "streak", "og", "kellie", "qntm")    # one number each (file: stat <kind> <n>)
+U_PLAIN = ("og", "kellie", "ach", "qntm")    # kinds that are no challenge: a plain line, no number, no bar, off the CHALLENGES page
 # CLOTHING BY ACHIEVEMENT (some clothing is unlockable via achievements, and achievements show that
 # UNLOCKS: X too): item label -> (achievement id of tools/achievements.py, its title). The item's line reads EARN THE ACHIEVEMENT
 # <TITLE>; the ext asks the achievements code (achieve.c ach_earned) and, once earned, writes a "grant <label>" line into the
@@ -1634,10 +1634,13 @@ U_RATE = {"downs": 6, "executions": 3, "revives": 1.5, "headshots": 1.5, "marks"
 U_RATE.update({k: 3 for k in U_CHAL if k.startswith("downs-")})        # downs with one gun (while it is the gun carried)
 U_RATE.update({k: 1.5 for k in U_CHAL if k.startswith("exec-")})       # executions with one gun
 if KELLIE:
-    U_CHAL["kellie"] = ("kellie", 0, "KELLIE", "BE KELLIE", (1,) * 10, 1)
+    U_CHAL["kellie"] = ("kellie", 0, "KELLIE", "BE KELLIE (DEVELOPER)", (1,) * 10, 1)
 for _i, (_lb, (_aid, _ati)) in enumerate(sorted(U_ACH.items())):
     U_CHAL["ach-" + _aid] = ("ach", _i, "ACHIEVEMENT", "EARN THE ACHIEVEMENT " + _ati, (1,) * 10, 1)
-U_FIXED = {"og": (1,) * 10, "kellie": (1,) * 10, "weeks": (1, 2, 3, 4, 6, 8, 10, 12, 12, 12), "rank": (2, 2, 2, 2, 2, 2, 3, 3, 4, 5),
+# QNTM: the support developer who made the RSASS model; his exclusive (the RSASS gun models, customize_new_unlocks.csv category
+# gun). Owner test = customize.c cz_is_qntm (salted Steam id 64 hash, as KELLIE). Last in U_CHAL: the rows before keep their indices.
+U_CHAL["qntm"] = ("qntm", 0, "QNTM", "BE QNTM (SUPPORT DEVELOPER)", (1,) * 10, 1)
+U_FIXED = {"og": (1,) * 10, "kellie": (1,) * 10, "qntm": (1,) * 10, "weeks": (1, 2, 3, 4, 6, 8, 10, 12, 12, 12), "rank": (2, 2, 2, 2, 2, 2, 3, 3, 4, 5),
            **{"ach-" + _aid: (1,) * 10 for _aid, _ati in U_ACH.values()},
            "survivors": (15, 20, 25, 30, 40, 50, 60, 75, 90, 110),
            # (the ISLANDER LONG COAT is one of the coolest Seraphite pieces and was too easy, 2 matches on the

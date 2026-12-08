@@ -115,7 +115,7 @@ CZ_API uint32_t cz_progress(const cz_profile_t *p, const cz_item_t *it) {
     return cz_fprogress(&p->fs[cz_item_fac(it)], c, it);
 }
 static int cz_granted(const cz_profile_t *p, const cz_item_t *it) {
-    if (it->uk < CZ_NCHAL && (CZ_CHAL[it->uk].kind == CZK_OG || CZ_CHAL[it->uk].kind == CZK_KELLIE)) return 0;
+    if (it->uk < CZ_NCHAL && (CZ_CHAL[it->uk].kind == CZK_OG || CZ_CHAL[it->uk].kind == CZK_KELLIE || CZ_CHAL[it->uk].kind == CZK_QNTM)) return 0;
     for (int i = 0; i < CZ_NGRANT; i++) if (p->grant[i] && !strcmp(p->grant[i], it->label)) return 1;
     return 0;
 }

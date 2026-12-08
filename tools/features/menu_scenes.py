@@ -59,7 +59,7 @@ POSE_ANIM_ACTORS = ["anim-npc-m-buddy-ambi", "anim-npc-ambi-caps"]
 BENCH_ACTORS = bench_places.actors()         # (bench_places.json: the level editor's placer can name another bench)
 BENCH_GUN_ACTORS = ["pistol-base", "rifle-base", "pistol-beretta", "pistol-deagle-mp", "rifle-m14-dark", "rifle-mpx5", "rifle-brst",
                     "rifle-remington-bolt", "rifle-marlin-lever", "shotgun-pump-stock-black", "pistol-revolver-taurus", "rifle-bolt-scar",
-                    "shotgun-remington-pump", "shotgun-dbl-barrel-abby", "bow-base", "bow-ellie"]
+                    "shotgun-remington-pump", "shotgun-dbl-barrel-abby", "bow-base", "bow-ellie", "rifle-vepr", "rifle-vz58"]
 BENCH_GUN_ACTORS += [a for a in gun_models.bench_actors() if a not in BENCH_GUN_ACTORS]      # the other models (T2R_GUN_MODELS=1)
 
 MENU_SCENES = [
