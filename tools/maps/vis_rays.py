@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "models"))
 import level_edit as le  # noqa: E402
 import ndpak  # noqa: E402
 
-VERSION = 1
+VERSION = 2                                                       # 2: every draw entry of a placement at its own matrix
 PLAN_VERSION = 2                                                  # 2: gap beams
 SHADOW = re.compile(r"shadow", re.I)
 VEG = re.compile(r"veg|(?<!s)tree|leaf|leaves|branch|bush|plant|grass|ivy|foliage", re.I)
@@ -85,6 +85,15 @@ def level_geom(path):
         dr = p.ptr(o + 0x98)
         if not dr:
             continue
+        # A placement draws its meshes once per DRAW ENTRY (list at +0x90, count at +0xC8, 0x80 bytes each, matrix placement-relative:
+        # world = entry x placement, level_edit.entry_instance).  Shelves, boxes, bushes placed several times are one placement with several
+        # entries, and the Scene Editor deletes ONE copy by parking its entry far below (level_edit hide_dy).  With the placement matrix only,
+        # the copies stood in one spot and a deleted copy still blocked the rays: what it hid never opened (holes behind deleted shelves).
+        ea, en = p.ptr(o + 0x90), struct.unpack_from("<I", d, o + 0xC8)[0]
+        if ea and 0 < en < 4096:
+            Ms = [np.frombuffer(d, "<f4", 16, ea + le.ENTRY_STRIDE * k).reshape(4, 4).astype(np.float64) @ M for k in range(en)]
+        else:
+            Ms = [M]
         for k in range(cnt):
             i = struct.unpack_from("<I", d, dr + 0x70 * k + 0x48)[0]
             if i >= len(p.submeshes):
@@ -99,13 +108,15 @@ def level_geom(path):
             L = cache[i]
             if not len(L):
                 continue
-            W = (np.concatenate([L, np.ones(L.shape[:2] + (1,))], 2) @ M)[:, :, :3]
-            ext = W.reshape(-1, 3)
-            if (ext.max(0) - ext.min(0)).max() > 400 or ext[:, 1].max() < -500:     # sky domes / placements parked far below by a removal
-                continue
-            T.append(W.astype(np.float32))
-            OW.append(np.full(len(W), j, np.int32))
-            FO.append(np.full(len(W), bool(VEG.search(sm["name"]))))
+            H = np.concatenate([L, np.ones(L.shape[:2] + (1,))], 2)
+            for Me in Ms:
+                W = (H @ Me)[:, :, :3]
+                ext = W.reshape(-1, 3)
+                if (ext.max(0) - ext.min(0)).max() > 400 or ext[:, 1].max() < -500:     # sky domes / placements or entries parked far below by a removal
+                    continue
+                T.append(W.astype(np.float32))
+                OW.append(np.full(len(W), j, np.int32))
+                FO.append(np.full(len(W), bool(VEG.search(sm["name"]))))
     if not T:
         return np.zeros((0, 3, 3), np.float32), np.zeros(0, np.int32), np.zeros(0, bool), bits
     return np.concatenate(T), np.concatenate(OW), np.concatenate(FO), bits
