@@ -73,6 +73,6 @@ CONTENT = {
         ("b", "Prone players slid under the edge walls on Capitol Hill Shops, Downtown and Outpost."),
         ("b", "Overtime never ended when the other team left before the buzzer."),
         ("b", "Late stats showed as 0 on the post-match scoreboard."),
-        ("b", "Crashes: lip sync, respawn, physics and many more."),
+        ("b", "Crashes: lip sync, respawn, physics, animation (vaults, spawns), map loading and many more."),
     ],
 }
