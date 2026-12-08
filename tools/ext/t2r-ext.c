@@ -61714,9 +61714,14 @@ static void feature_ui_watchdog(void) {
     uint8_t *wo = g2_find(fnv64(path));
     float a = wo ? *(float *)(wo + 0x3bc) : 1.0f;
     static uint8_t *last_wo; static float last_a = -1;
+    // A page object replaced while it is on top (new instance at
+    // alpha 0), the restore below made the new one visible, and the old instance (the search list) kept drawing under it. The instance
+    // that was visible when the object changed is remembered and hidden when the new one is forced visible.
+    static uint8_t *stale_wo; static uint64_t stale_top, wo_top;
     if (wo != last_wo || ((a <= 0.05f) != (last_a <= 0.05f))) {   // object / visibility changes: is the page object replaced?
         xlog("ui alpha trace: %s anim-group obj %p alpha %.2f (was obj %p alpha %.2f) frame %llu", nm, wo, a, last_wo, last_a, (unsigned long long)g_frame);
-        last_wo = wo; last_a = a;
+        if (wo != last_wo) { stale_wo = last_wo && last_a > 0.05f && wo_top == top ? last_wo : NULL; stale_top = top; }
+        last_wo = wo; last_a = a; wo_top = top;
     }
     if (a > 0.05f) { low_since = 0; return; }
     if (!low_since) { low_since = now; if (wo) hpw_arm_at((uint64_t)(wo + 0x3bc), 600, "ui alpha watch"); return; }
@@ -61729,6 +61734,12 @@ static void feature_ui_watchdog(void) {
     // (a log: 25 'alpha 1, visible' lines, UI still invisible). The engine's object setter, as page restore uses it:
     if (wo) ((void (*)(uint8_t *, float))((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B4D0 /* RVA_WIDGET_ALPHA */))(wo, 1.0f);
     { uint64_t h = ui_w(path + strlen("canvas.hudRoot.hudMenuStack.")); if (h) w_visible(h, 1); }
+    if (wo && stale_wo && stale_wo != wo && stale_top == top && !IsBadReadPtr(stale_wo, 0x3c0) && *(uint64_t *)stale_wo == *(uint64_t *)wo &&
+        *(float *)(stale_wo + 0x3bc) > 0.05f) {
+        xlog("ui watchdog: the replaced %s instance %p still drew at alpha %.2f - hidden", nm, (void *)stale_wo, *(float *)(stale_wo + 0x3bc));
+        ((void (*)(uint8_t *, float))((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B4D0 /* RVA_WIDGET_ALPHA */))(stale_wo, 0.0f);
+    }
+    stale_wo = NULL;
     xlog("ui watchdog: %s anim-group was at alpha %.2f for %llu ms with no hide condition (top %.1f s, state %d, veil %d, horn %d) - alpha 1, visible",
          nm, a, (unsigned long long)(now - low_since), (now - top_since) / 1000.0, ms, g_veil_on, g_mh_st);
     low_since = 0;
