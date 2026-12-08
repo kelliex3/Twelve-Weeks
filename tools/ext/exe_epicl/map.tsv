@@ -931,3 +931,4 @@ be3fc9	bef0a9	high	1	same instructions checked; crash guards, fourth pass
 14d1810	14eadf0	high	1	code-exact+off bytes-equal (exe_l_map s-el)
 3e04cd8	3e3e2d8	high	1	data-ref x10 bytes-equal (exe_l_map s-el); setter pattern agrees
 18f78f0	1916670	high	1	same 28-byte leaf (record check: [rdx+0xe] count, [[rdx]+0x68] & 0x1400) unique in both exes; crash guard, load crash
+c24431	c2f64f	high	1	code: the REMEMBER SHOULDER SWAP moved-away side reset (mov [rdi+0x4820],r12d), the first of the two such writes in both exes

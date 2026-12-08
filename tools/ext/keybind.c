@@ -355,10 +355,30 @@ static void keybind_mark_tick(void) {
 // (exe 0x140c243eb). While not aiming, a side the engine changed is set back to g_swap_hip. At an aim's end: REMEMBER on = the aim's side becomes
 // the hip side (an aim swap stays); REMEMBER off = the hip side comes back (an aim swap ends with the aim). -1 = the key was not used: no hold.
 static int g_swap_hip = -1;
+// The key only worked after an aim, went back once the player moved, and sometimes did not swap at all: the side above was set back every frame, but too late. With REMEMBER SHOULDER SWAP off the player update writes the default
+// side to player+0x4820 EVERY frame while the player stands farther than a threshold from a stored position (exe 0x140c24431,
+// mov [rdi+0x4820],r12d after the 0x143e04cd8 test); before the first aim that position is not ours at all, so it fired even standing still.
+// winmm's TryShoulderSwap wrapper reads the side right after the engine's call, before our tick wrote it back, so the mirror and the hip
+// camera never followed. While the key's hip side is in use (g_swap_hip >= 0) that one write is a NOP; the stock bytes come back when the
+// match ends. The aim-end rule above (REMEMBER off = the hip side returns after an aim) stays ours.
+static void keybind_swap_reset_patch(uint8_t *exe, int on) {
+    static const uint8_t orig[7] = {0x44, 0x89, 0xA7, 0x20, 0x48, 0x00, 0x00}, nop7[7] = {0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00};
+    static int state, bad;
+    if (bad || state == on) return;
+    uint8_t *f = exe + 0xc24431;
+    if (IsBadReadPtr(f, 7) || memcmp(f, on ? orig : nop7, 7)) { bad = 1; hook_miss(f, 7, "SHOULDER SWAP: side reset bytes differ, the key's hip side is not held while moving"); return; }
+    DWORD old; VirtualProtect(f, 7, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(f, on ? nop7 : orig, 7);
+    VirtualProtect(f, 7, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), f, 7);
+    state = on;
+    xlog("keybind: SHOULDER SWAP side reset on move %s", on ? "off (the key's hip side is held)" : "back to stock");
+}
 static void keybind_swap_hold(uint8_t *exe) {
     typedef uint8_t *(*fn_me)(void);
     static int was_aim, nlog;
-    if (match_substate() != 6) { g_swap_hip = -1; was_aim = 0; return; }
+    if (match_substate() != 6) { g_swap_hip = -1; was_aim = 0; keybind_swap_reset_patch(exe, 0); return; }
+    keybind_swap_reset_patch(exe, g_swap_hip >= 0);
     if (g_swap_hip < 0) return;
     uint8_t *p = ((fn_me)(exe + 0xdabea0))();
     if (!p || IsBadReadPtr(p + 0x4820, 4)) return;
