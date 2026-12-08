@@ -33,6 +33,19 @@ static const float NTF_BLOBS[3][7] = {{1.18f, 70.0f, 1.45f, 16.0f, 0.00f, 0.00f,
 #define NTF_MAXW     430.0f      // widest line before wrapping
 #define NTF_HARDW    760.0f      // a line wider than this (one long word) shrinks the whole text
 #define NTF_QN       6
+// 12-08: in the match HUD the toast and the banner sit on the game's own HUD backdrop (notify_widgets t2rNtBd = hud_backdrop.rect:
+// blur + the auto-brightness dark layer; t2rNtBdU / t2rNtBdD = its two hairlines, separate so their 2-unit thickness survives the box's y scale)
+// instead of the three blobs. The box is fitted to the content with the same room each side; an 'up' kind (NTF_LAST, NTF_LB*) boxes only its
+// text and its figure stands free above the box, centred on it, the whole block (figure + gap + box) centred on the old centre line.
+// Older paks without t2rNtBd keep the blobs; the menu pages keep their own (blob) copies.
+#define NTF_BD_W0    1000.0f     // = notify_widgets.BD_W / BD_H (unscaled backdrop, canvas units)
+#define NTF_BD_H0    300.0f
+#define NTF_BD_LINE  2.0f        // = hud_backdrop.LINE_H (hairline group height, canvas units)
+#define NTF_BD_PADX  22.0f       // text px: room left / right of the content (ink width = the measured line width)
+#define NTF_BD_PADY  6.0f        // text px: room above / below the line box (the line box holds ~3 px of empty ascent / descent: ink gap ~9)
+#define NTF_BAN_BD_PADY 4.5f
+#define NTF_FIG_GAP  6.0f        // text px between the free figure and the top of its text's box
+#define NTF_INK_DY   0.0f        // text px: the nametag font's ink centre below its line box centre (0 until measured in game)
 // (the 2013 Interrogation banner): a LONG thin bar with the SAME background as the toast (the three soft blobs), ONE long line of gold text, no icon, centred
 // at 1080p x 960 / text cap top y 286 .. baseline 310 (centre line 298 px = 198.7 in the 1280 x 720 text space), font 33 px at 1080p (= 22 text px), colour #E1B23C. Pops in on one
 // frame (no fade-in), holds, fades in 0.15 s; queued like the toasts so no two overlap (ntf_banner). The geometry numbers are mirrored by tools/lockbox_banner_preview.py.
@@ -79,7 +92,9 @@ typedef struct { int kind; float secs; char text[200]; uint64_t t_enq; int banne
 static ntf_item_t g_ntfq[NTF_QN];
 static int g_ntfqn;
 static volatile LONG g_ntf_lock;
-static uint64_t g_ntfw[4];                      // t2rNtL, t2rNtM, t2rNtR, t2rNtIc
+static uint64_t g_ntfw[7];                      // t2rNtL, t2rNtM, t2rNtR, t2rNtIc, t2rNtBd, t2rNtBdU, t2rNtBdD
+static int g_ntf_bd;                            // the backdrop widgets are in this pak (else the blobs)
+static int ntf_hud_n(void) { return g_ntf_bd ? 7 : 4; }
 static int g_ntf_ok;                            // widgets resolved for this match
 // ntf_push_over_menu (imctl_tick, t2r-ext.c): until then a server-kind toast in a match is drawn with the menu page's widgets while a menu
 // (pause / OPTIONS) is over the HUD - the HUD's own toast is hidden under a menu (hud_menu_up), and the line is about that menu
@@ -125,8 +140,11 @@ static int ntf_resolve(void) {
     last_try = now;
     static const char *const N[4] = {"t2rNtL", "t2rNtM", "t2rNtR", "t2rNtIc"};
     for (int i = 0; i < 4; i++) { g_ntfw[i] = hudw(N[i]); if (!g_ntfw[i]) { static int nl; if (LOGCAP(nl, 2)) xlog("notify: %s not in hud-root (older gui2-widgets.pak) - old notification paths stay", N[i]); return 0; } }
+    static const char *const NB[3] = {"t2rNtBd", "t2rNtBdU", "t2rNtBdD"};
+    g_ntf_bd = 1;
+    for (int i = 0; i < 3; i++) { g_ntfw[4 + i] = hudw(NB[i]); if (!g_ntfw[4 + i]) g_ntf_bd = 0; }
     g_ntf_ok = 1;
-    xlog("notify: widgets found - styled notifications on");
+    xlog("notify: widgets found - styled notifications on (%s)", g_ntf_bd ? "HUD backdrop box" : "blobs: no t2rNtBd in this pak");
     return 1;
 }
 // Called by every notification path. Returns 1 when the styled notification takes the message (the caller does nothing more), 0 for the old path.
@@ -250,8 +268,8 @@ static void ntf_start(const ntf_item_t *it, uint64_t now) {
     g_ntf.tcy = up ? cy + innerh * 0.5f - texth * 0.5f : cy;   // the text block's centre line (under the figure for NTF_LAST)
     // widgets (canvas units = 3 x text px; x is the offset from the screen centre; the blobs are top-left pivoted, scaled about it)
     uint64_t *w = g_ntfw;
-    for (int i = 0; i < 4; i++) w_visible(w[i], 0);
-    for (int i = 0; i < 4; i++) feed_alpha(w[i], 0.0f);
+    for (int i = 0; i < ntf_hud_n(); i++) w_visible(w[i], 0);
+    for (int i = 0; i < ntf_hud_n(); i++) feed_alpha(w[i], 0.0f);
     for (int i = 0; i < 3; i++) {
         const float *b = it->banner ? NTF_BAN_BLOBS[i] : NTF_BLOBS[i];
         float wp = (boxw * b[0] + b[1]) * 3.0f, hp = (boxh * b[2] + b[3]) * 3.0f;
@@ -261,12 +279,30 @@ static void ntf_start(const ntf_item_t *it, uint64_t now) {
     ((fn_settext_t)VMA(0x180068260))(w[3], ntf_icon_of(it->kind));
     if (up) { w_scale(w[3], NTF_LAST_PX / NTF_ICON_PX, NTF_LAST_PX / NTF_ICON_PX); w_pivot(w[3], -NTF_LAST_PX * 1.5f, (cy - innerh * 0.5f) * 3.0f); }   // top-left pivot: scaled about it
     else { w_scale(w[3], 1.0f, 1.0f); w_pivot(w[3], -innerw * 1.5f, (cy - NTF_ICON_PX * 0.5f) * 3.0f); }
+    float bdw = 0.0f, bdh = 0.0f, bdy = 0.0f;
+    if (g_ntf_bd) {                                            // the HUD backdrop box (text px; x centred on the screen centre)
+        float px = NTF_BD_PADX, py = it->banner ? NTF_BAN_BD_PADY : NTF_BD_PADY;
+        if (up) {                                              // only the text is boxed; the figure stands free above it
+            bdw = mx + 2.0f * px; bdh = texth + 2.0f * py;
+            float top = cy - (NTF_LAST_PX + NTF_FIG_GAP + bdh) * 0.5f;
+            bdy = top + NTF_LAST_PX + NTF_FIG_GAP;
+            g_ntf.tcy = bdy + bdh * 0.5f - NTF_INK_DY;
+            w_pivot(w[3], -NTF_LAST_PX * 1.5f, top * 3.0f);
+        } else {
+            bdw = innerw + 2.0f * px; bdh = innerh + 2.0f * py;
+            bdy = cy + NTF_INK_DY - bdh * 0.5f;
+        }
+        w_scale(w[4], bdw * 3.0f / NTF_BD_W0, bdh * 3.0f / NTF_BD_H0); w_pivot(w[4], -bdw * 1.5f, bdy * 3.0f);
+        w_scale(w[5], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[5], -bdw * 1.5f, bdy * 3.0f);
+        w_scale(w[6], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[6], -bdw * 1.5f, (bdy + bdh) * 3.0f - NTF_BD_LINE);
+    }
     g_ntf.st = 1; g_ntf.set_frame = g_frame; g_ntf.la = -1.0f; g_ntf.a = 0.0f;
     float secs = it->secs;
     g_ntf.until = now + (uint64_t)((secs > 0 && secs < (it->kind == NTF_SERVER ? 600.0f : 30.0f) ? secs : 5.0f) * 1000);
     if (it->banner) ((fn_settext_t)VMA(0x180068260))(w[3], NTF_ICON[NTF_INFO]);   // (the icon widget stays at alpha 0 for a banner)
     xlog("notify: show %s \"%.100s\" %d line(s) box %.0f x %.0f px at y %.1f (radar centre), %.1f s", NTF_KIND[it->kind], g_ntf.text, nl, boxw, boxh, cy,
          (double)(g_ntf.until - now) / 1000.0);
+    if (g_ntf_bd) { static int nb; if (LOGCAP(nb, 30)) xlog("notify: backdrop %.1f x %.1f px, top %.1f, text centre %.1f%s", bdw, bdh, bdy, g_ntf.tcy, up ? " (figure free above)" : ""); }
 }
 // The sound of a toast: our toasts had none, so it is the game's own "new item / journal entry added" chime
 // (sfx-tutorial-journal-entry-added, bank gbl-hud, re/journal-notify-1020.md), falling back to the stock menu tick (sfx-cycle, gbl-menu) where that
@@ -370,7 +406,7 @@ static void feature_notify(void) {
     if (hud && g_ntf.st && g_ntf.menu) g_ntf.st = 0;                                                  // the menu page's widgets are gone
     if (hud && !g_ntf_ok && !ntf_resolve()) { ntf_lock(); g_ntfqn = 0; ntf_unlock(); return; }
     uint64_t mw[5], key = 0, *w = g_ntfw;
-    int nw = 4;
+    int nw = ntf_hud_n();
     if (!hud) {
         w = mw; nw = 5;
         if (g_ntf.st) {                                                                               // a toast is up: the page it sits on must still be there
@@ -412,7 +448,7 @@ static void feature_notify(void) {
     }
     if (g_ntf.st == 1) {
         if (g_frame <= g_ntf.set_frame) return;            // the icon path / string has had no frame yet
-        for (int i = 0; i < nw; i++) w_visible(w[i], 1);
+        for (int i = 0; i < nw; i++) w_visible(w[i], !(w == g_ntfw && g_ntf_bd && i < 3));     // (the blobs stay hidden under the backdrop box)
         g_ntf.st = 2; g_ntf.t0 = now;
         if (ntf_is_lb(g_ntf.kind)) int_stage_sting(g_ntf.kind);   // the stage's own stinger instead of the toast chime (interrogation.c)
         else if (!g_ntf.banner) ntf_sound();
@@ -423,7 +459,11 @@ static void feature_notify(void) {
     if (a <= 0.0f) { for (int i = 0; i < nw; i++) { feed_alpha(w[i], 0.0f); w_visible(w[i], 0); } g_ntf.st = 0; g_ntf.a = 0.0f; return; }
     if (hud_menu_up()) a = 0.0f;                       // a menu over the HUD (hud_menu_up): the toast keeps ageing, drawn again when it closes
     g_ntf.a = a;
-    if (__builtin_fabsf(a - g_ntf.la) > 0.01f) { for (int i = 0; i < nw; i++) feed_alpha(w[i], i < 3 ? a * (g_ntf.banner ? NTF_BAN_BLOBS[i][6] : NTF_BLOBS[i][6]) : (g_ntf.banner && i == 3) ? 0.0f : a); g_ntf.la = a; }
+    if (__builtin_fabsf(a - g_ntf.la) > 0.01f) {
+        int bd = w == g_ntfw && g_ntf_bd;
+        for (int i = 0; i < nw; i++) feed_alpha(w[i], i < 3 ? (bd ? 0.0f : a * (g_ntf.banner ? NTF_BAN_BLOBS[i][6] : NTF_BLOBS[i][6])) : (g_ntf.banner && i == 3) ? 0.0f : a);
+        g_ntf.la = a;
+    }
 }
 static void feature_notify_draw(void) {
     typedef void (*fn_text_va)(...);

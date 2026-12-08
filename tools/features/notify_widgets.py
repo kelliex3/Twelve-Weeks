@@ -14,6 +14,11 @@ BLOB_W, BLOB_H = 1000, 400
 BLOB = "hud/status-effects/radial-gradient-arrow.png"
 ICON = 84                              # canvas units (28 px of the 1280 x 720 text space; = notify.c NTF_ICON_PX * 3)
 NAMES = ("t2rNtL", "t2rNtM", "t2rNtR", "t2rNtIc")
+# 12-08: the match HUD toast / banner on the game's own HUD backdrop instead of the blobs (notify.c NTF_BD_*): t2rNtBd = hud_backdrop.rect without
+# lines (blur + auto-brightness dark layer), t2rNtBdU / t2rNtBdD = its two hairlines (a group with the native Polyline), kept apart so the box can be
+# scaled in y while the lines stay 2 units thick. All top-left pivoted, x anchored on the screen centre like the blobs, hidden until a toast shows.
+BD_W, BD_H = 1000, 300
+BD_NAMES = ("t2rNtBd", "t2rNtBdU", "t2rNtBdD")
 
 
 def add_notify(wdir):
@@ -31,6 +36,13 @@ def add_notify(wdir):
     ic = D._new(db["killerWeaponIcon"], root["guid"], "t2rNtIc", 7.1, path="streaming/t2r/icons/notify-info.png", scaleMode="StretchAspect",
                 alignH=1, alignV=1, visible=0, **{"tint.start": 0xFFFFFFFF, "tint.end": 0xFFFFFFFF})
     new.append(D._bc(ic, 0, 0, ICON, ICON))
+    import hud_backdrop as HB
+    bd = HB.rect(BD_NAMES[0], root["guid"], 0, 0, 0, 0, lines=False, box=D._bc({}, 0, 0, BD_W, BD_H), depth=6.9)
+    bd[0]["visible"] = 0
+    new += bd
+    for nm in BD_NAMES[1:]:
+        g = HB._item(HB._GROUP, nm, root["guid"], depth=6.95, visible=0, **D._bc({}, 0, 0, BD_W, HB.LINE_H))
+        new += [g, HB._item(HB._POLYLINE, nm + "Ln", g["guid"], locked=1, lineWidth=HB.LINE_H, **dict(HB._FILL, **{"color.a": HB.LINE_A}))]
     w["items"].extend(new)
     D.json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
     return len(new)
