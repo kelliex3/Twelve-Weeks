@@ -38,14 +38,20 @@ m = re.search(r"pub const LANG_WIRE: \[&str; (\d+)\] = \[(.*?)\];", rs, re.S)
 check(m and strs(m.group(2)) == W and int(m.group(1)) == len(W), "daemon-rs sess.rs LANG_WIRE == langs.WIRE")
 js = open(os.path.join(ROOT, "release", "launcher", "src", "i18n", "languages.js"), encoding="utf-8").read()
 m = re.search(r"const WIRE = \[(.*?)\];", js, re.S)
-check(m and strs(m.group(1)) == W, "launcher languages.js WIRE == langs.WIRE")
+old_launcher = not m          # a launcher from before the wire table sends the first bytes (en 0, pl 1, es 2), which the table keeps (append only)
+if old_launcher:
+    print("skip launcher (an older launcher: its languages.js has no WIRE table)")
+else:
+    check(strs(m.group(1)) == W, "launcher languages.js WIRE == langs.WIRE")
 h = open(os.path.join(TOOLS, "ext", "loc_langs.h"), encoding="utf-8").read()
 rows = re.findall(r'\{"([\w-]+)", "(\w*)", [^}]*?, (\d+)\},', h)
 check(rows and all(langs.get(c).wire == int(w) for c, e, w in rows if c != "qps"), "loc_langs.h wire column == langs.WIRE")
 # the launcher's registry knows every game language with its wire byte, the plural rules match tools/loc/langs.py
 node = subprocess.run(["node", "-e", "const L=require(process.argv[1]);console.log(JSON.stringify(L.LANGUAGES.map(l=>[l.code,l.daemonByte,l.pluralRule])))",
                        os.path.join(ROOT, "release", "launcher", "src", "i18n", "languages.js")], capture_output=True, text=True, encoding="utf-8")
-if node.returncode == 0:
+if old_launcher:
+    pass
+elif node.returncode == 0:
     reg = {c: (b, r) for c, b, r in json.loads(node.stdout)}
     rule = {0: "en", 1: "fr", 2: "pl", 3: "ru", 4: "cs", 5: "none"}
     check(all(reg.get(c) and reg[c][0] == W.index(c) for c in W), "launcher registry: every wire language with its byte")

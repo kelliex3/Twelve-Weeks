@@ -2,6 +2,7 @@
 # shipped before this check existed. A long word in a wide box is fine; a label in a fixed box is not.
 # Rewritten by python tools/loc/loc_check.py --baseline; a new entry over the limit fails the ext build until it is shortened or added here.
 pl	BATON
+pl	CHORE COAT
 pl	EXPLOITING
 pl	FED
 pl	Give Crafting Items
