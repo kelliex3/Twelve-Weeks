@@ -12,6 +12,9 @@
 //!   T2R_MATCHD_VOICE      0 = no match voice recorder (default on; see voicerec.rs: only reported players' voice is kept)
 //!   T2R_MATCHD_VOICE_DIR  its directory (default ./voice); T2R_MATCHD_VOICE_HOLD_S how long an unreported file stays (default 3600)
 //!   T2R_MATCHD_VOICE_FILE_MB / T2R_MATCHD_VOICE_DIR_MB  caps per file (32) and for the directory (4000)
+//!   T2R_MATCHD_REC        0 = no match recording (default on; see rec.rs: every match, kept for reported ones)
+//!   T2R_MATCHD_REC_DIR    its directory (default: "rec" next to the voice directory); T2R_MATCHD_REC_HOLD_S how long an unreported
+//!                         file stays (default 21600, never under 7200); T2R_MATCHD_REC_FILE_MB / T2R_MATCHD_REC_DIR_MB caps (160 / 4000)
 //!
 //! Threads: the main thread owns the Server (UDP receive, 60 Hz tick, control replies); one thread accepts control links and
 //! one thread per link reads its lines and hands them to the main thread.
@@ -144,6 +147,12 @@ fn main() {
         "voice rec: {}",
         if von { format!("on, {} (unreported files deleted after {} s)", vdir.display(), vhold.max(60.0) as i64) } else { "off".into() }
     ));
+    let rcfg = matchd::rec::RecCfg::from_env();
+    log.line(&format!(
+        "match recording: {}",
+        if rcfg.on { format!("on, {} (unreported files deleted after {} s, dir cap {} MB, file cap {} MB)", rcfg.dir.display(), rcfg.hold_s as i64, rcfg.max_total >> 20, rcfg.max_file >> 20) } else { "off".into() }
+    ));
+    srv.rec = matchd::rec::RecStore::new(rcfg, log.clone());
 
     let sock = UdpSocket::bind(format!("{}:{}", host, udp_port)).expect("UDP bind");
     big_buffers(&sock);
