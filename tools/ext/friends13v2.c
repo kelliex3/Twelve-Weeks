@@ -106,10 +106,9 @@ static void fr2_upper(char *o, size_t n, const char *s) {     // ASCII to capita
 static void fr2_map(char *o, size_t n, int map) { if (map < 0) { if (n) o[0] = 0; return; } fr2_upper(o, n, mf_map_name(map)); }
 static const char *fr2_mode(int isint) { return isint ? FRT("INTERROGATION", "PRZESŁUCHANIE") : FRT("SUPPLY RAID", "ATAK PO ZAPASY"); }
 static int fr2_ban_art(char *o, size_t n, int map) {           // make_icons.friends_art cuts the built-in maps that have a map-pvp picture
-    static const char *const ART[] = {"forest", "gas-station", "school", "shipyard", "resort", "seraphite-camp", "houses"};
     if (map < 0) return 0;
     const char *img = mf_map_img(map);
-    for (size_t k = 0; img && k < sizeof ART / sizeof ART[0]; k++) if (!strcmp(img, ART[k])) { snprintf(o, n, "streaming/t2r/icons/fr-ban-%s.png", ART[k]); return 1; }
+    for (size_t k = 0; img && k < sizeof MF_ART / sizeof MF_ART[0]; k++) if (!strcmp(img, MF_ART[k])) { snprintf(o, n, "streaming/t2r/icons/fr-ban-%s.png", MF_ART[k]); return 1; }
     return 0;
 }
 static struct { uint64_t w; uint32_t h; } g_fr2_ic[192];

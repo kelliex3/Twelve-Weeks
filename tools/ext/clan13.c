@@ -674,9 +674,8 @@ static void cl13_rd_watch(const char *why) {                          // WATCH R
 }
 // the map's picture for a raid row ("rds") or the hero ("rdh"): make_icons.clan13_raid_art cuts the built-in maps that have one; 0 = none (a pack map)
 static int cl13_rd_art(char *o, size_t n, const char *kind, const char *map) {
-    static const char *const ART[] = {"forest", "gas-station", "school", "shipyard", "resort", "seraphite-camp", "houses"};
     for (int i = 0; i < MF_NMAPS; i++) if (!_stricmp(MF_MAPS[i].name, map)) {
-        for (size_t k = 0; k < sizeof ART / sizeof ART[0]; k++) if (!strcmp(MF_MAPS[i].img, ART[k])) { snprintf(o, n, "streaming/t2r/icons/c13-%s-%s.png", kind, ART[k]); return 1; }
+        for (size_t k = 0; k < sizeof MF_ART / sizeof MF_ART[0]; k++) if (!strcmp(MF_MAPS[i].img, MF_ART[k])) { snprintf(o, n, "streaming/t2r/icons/c13-%s-%s.png", kind, MF_ART[k]); return 1; }
         return 0;
     }
     return 0;

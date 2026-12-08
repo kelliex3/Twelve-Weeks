@@ -59594,6 +59594,9 @@ static const struct { const char *name, *img; } MF_MAPS[MF_NMAPS] = {   // = too
     {"Train Station", "train-station"}, {"Downtown", "downtown"}, {"Lodge", "lodge"},
     {"Jackson Suburbs", "jackson-suburbs"}, {"Suburbs", "outpost"}, {"Bookstore (Part I)", "p1-bookstore"},
     {"Hillside", "wilds-houses"}, {"Capitol Hill Shops", "capitol-shops"}, {"Convention Center", "into-the-city"}, {"Overpass", "overpass"}, {"Chase", "chase"}, {"Supermarket", "jackson-market"}, {"Plaza (Part I)", "p1-plaza"}};
+// maps with a map-pvp picture that make_icons.py cuts into RAIDS rows / hero (c13-rds-/c13-rdh-) and FRIENDS banners (fr-ban-) = make_icons.RAID_MAPS
+static const char *const MF_ART[] = {"forest", "gas-station", "school", "shipyard", "resort", "seraphite-camp", "houses",
+    "hospital", "train-station", "wilds-houses", "capitol-shops", "into-the-city", "overpass", "jackson-market"};
 static const char *const MF_BOOSTER[8][2] = {
     {"Nothing", "Earn One-Use Boosters by growing your clan population and completing Missions."},
     {"Starting Ammo Multiplier", "Spawn with 25% more ammo for your firearms. Used up when the match starts."},
