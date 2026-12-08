@@ -137,7 +137,10 @@ CZ_API int cz_grant_add(cz_profile_t *p, const char *label) {
     for (int i = 0; i < CZ_NGRANT; i++) if (!p->grant[i]) { p->grant[i] = lb; return 1; }
     return 0;
 }
-CZ_API int cz_unlocked(const cz_profile_t *p, const cz_item_t *it) { return it && (!it->uk || cz_granted(p, it) || (it->uk < CZ_NCHAL && cz_progress(p, it) >= it->un)); }
+#ifndef CZ_ALL_OPEN
+#define CZ_ALL_OPEN() 0           // the ext: customize.c cz_test_server_open (the test server opens every item)
+#endif
+CZ_API int cz_unlocked(const cz_profile_t *p, const cz_item_t *it) { return it && (CZ_ALL_OPEN() || !it->uk || cz_granted(p, it) || (it->uk < CZ_NCHAL && cz_progress(p, it) >= it->un)); }
 // the default is always unlocked; an index that is not unlocked (a hand-edited file, an older build's list) -> the default
 CZ_API int cz_clamp_locked(cz_profile_t *p) {
     int bad = 0;

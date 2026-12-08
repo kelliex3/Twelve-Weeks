@@ -14,6 +14,29 @@
 // hover, EQUIP, the requirement card, UNLOCKED ONLY, ZOOM, CHALLENGES) is the one code; SWITCH FACTION becomes FLIP WEAPON there.
 // First slice: the page, the lists and the saved choice. Not yet: the two live 3D models, wearing the outfit in a match,
 // MSG_CUSTOM_LOOK (customize_core.h has the format; the send stays off until receivers can compose the look) - see the doc.
+// Test server: when
+// winmm points at the test server (46.101.255.94:7101, the launcher's SWITCH TO TESTING SERVER patches that into winmm) every item
+// counts as unlocked: CUSTOMIZE rows, the WEAPONS bench, the CHALLENGES page, the worn-item clamp. Nothing is written to the progress file,
+// and the post-match "unlocked" list sees the same answer at match start and end, so it shows nothing new. Back on the live server the
+// items lock again and cz_clamp_locked puts a locked worn item back to the default. Checked every 5 s (the launcher patches winmm before
+// the game starts, so it does not change mid-run). Log line "customize: test server".
+static int cz_test_server_open(void) {
+    static ULONGLONG at;
+    static int v = -1;
+    const ULONGLONG now = GetTickCount64();
+    if (v >= 0 && now - at < 5000) return v;
+    at = now;
+    t2r_sin a;
+    int o = 0;
+    if (hm_server(&a)) {
+        const uint8_t *ip = (const uint8_t *)&a.addr;
+        o = ip[0] == 46 && ip[1] == 101 && ip[2] == 255 && ip[3] == 94 && (uint16_t)((a.port >> 8) | (a.port << 8)) == 7101;
+    }
+    if (o != v) xlog("customize: test server %s", o ? "- every cosmetic item unlocked (nothing saved to the progress file)" : "not in use - normal unlocks");
+    v = o;
+    return v;
+}
+#define CZ_ALL_OPEN() cz_test_server_open()
 #include "customize_core.h"
 #include <io.h>                      // _get_osfhandle (cz_og_tick: a file's creation time)
 
