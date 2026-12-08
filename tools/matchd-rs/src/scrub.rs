@@ -219,6 +219,22 @@ impl Frames {
         wire_s3::self_contained(body, fr.weapon, fr.melee, sec.as_deref())
     }
 
+    /// The frame of `slot` made from record `rec` (frames are in record order), None if that record is not one of its frames.
+    pub fn by_rec(&self, slot: u8, rec: usize) -> Option<usize> {
+        let v = self.slots.get(slot as usize)?;
+        let n = v.partition_point(|f| (f.rec as usize) < rec);
+        (n < v.len() && v[n].rec as usize == rec).then_some(n)
+    }
+
+    /// Normal playback: frame `i` with the list its receivers held as a raw keyframe, like `body`, but its events and shot count
+    /// kept. Every State then stands alone: after a seek or a pause the puppet's pose comes with the first frame, never "the next keyframe".
+    pub fn body_live(&self, recs: &[Rec], slot: u8, i: usize, kid: u8, ms: u32) -> Option<Vec<u8>> {
+        let fr = self.slots[slot as usize].get(i)?;
+        let body = &recs[fr.rec as usize].data[W::HDR_LEN..];
+        let sec = self.list(recs, slot, i).and_then(|(l, skel, epoch)| anim2::standalone(&l, kid, ms, skel, epoch));
+        wire_s3::self_contained_live(body, fr.weapon, fr.melee, sec.as_deref())
+    }
+
     /// Test (matchd-replay frames): every frame's list from `list` (stored keyframes, deltas decoded again) against a second in-order
     /// decode, and every frame's self-contained body parsed back with its raw keyframe decoded. -> (frames checked, mismatches,
     /// bodies that failed, largest body).

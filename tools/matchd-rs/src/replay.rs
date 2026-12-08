@@ -456,6 +456,8 @@ pub struct Replay {
     pub paused: bool,
     pub speed: f64,
     last_up: [f64; W::MAX_SLOTS],
+    /// normal playback: the last raw keyframe id sent per slot (every recorded State goes out self-contained)
+    live_kid: [u8; W::MAX_SLOTS],
     /// game packets for the reviewer (no relay framing), drained by the socket layer
     pub out: Vec<Vec<u8>>,
     /// the timeline events of the whole recording (downs, executions, deaths), built once at load by a silent pass
@@ -517,6 +519,7 @@ impl Replay {
             paused: false,
             speed: 1.0,
             last_up: [-1.0; W::MAX_SLOTS],
+            live_kid: [0; W::MAX_SLOTS],
             out: Vec::new(),
             marks: Vec::new(),
             any_grant,
@@ -775,8 +778,12 @@ impl Replay {
         self.fed = t;
         let lim = (t * 1000.0).round() as u64;
         while self.idx < self.recs.len() && self.recs[self.idx].t_ms as u64 <= lim {
+            let live = self.live_packet(self.idx);
             let r = std::mem::replace(&mut self.recs[self.idx], Rec { kind: 0, slot: 0, t_ms: 0, data: Vec::new() });
-            self.feed(&r, now);
+            match live {
+                Some(data) => self.feed(&Rec { kind: r.kind, slot: r.slot, t_ms: r.t_ms, data }, now),
+                None => self.feed(&r, now),
+            }
             self.recs[self.idx] = r;
             self.idx += 1;
         }
@@ -788,6 +795,28 @@ impl Replay {
                 self.last_up[s as usize] = -1.0;
             }
         }
+    }
+
+    /// Record `idx` as the reviewer gets it in normal playback: a recorded State made self-contained (the list its receivers held as
+    /// a raw keyframe, weapon / melee in full, events and shots kept). The client then never waits for "the next keyframe" after a seek, a
+    /// pause or a rewind (puppets held their last pose for a second or more), and no frame depends on an earlier one. None = feed it as recorded.
+    fn live_packet(&mut self, idx: usize) -> Option<Vec<u8>> {
+        if std::env::var("T2R_REPLAY_RECORDED_ANIM").is_ok() {
+            return None;
+        }
+        let r = &self.recs[idx];
+        if r.kind != rec::K_UP || Some(r.slot) == self.hidden || r.slot == self.spectator || (r.slot as usize) >= W::MAX_SLOTS {
+            return None;
+        }
+        let frames = self.frames.as_ref()?;
+        let i = frames.by_rec(r.slot, idx)?;
+        let s = r.slot as usize;
+        let kid = (self.live_kid[s] + 1) & 15;
+        let body = frames.body_live(&self.recs, r.slot, i, kid, r.t_ms.wrapping_add(1000))?;
+        let mut d = r.data[..W::HDR_LEN].to_vec();
+        d.extend_from_slice(&body);
+        self.live_kid[s] = kid;
+        Some(d)
     }
 
     fn feed(&mut self, r: &Rec, now: f64) {

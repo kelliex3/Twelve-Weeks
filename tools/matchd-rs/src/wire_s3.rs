@@ -386,6 +386,15 @@ pub fn state_with_block(fixed: &[u8], blk: &[u8]) -> Vec<u8> {
 /// (`weapon` / `melee` = the values the receiver held; a melee "= weaponId" stays so); no shot count (a frame shown out of order must not
 /// fire); the anim section replaced by `anim` (None = no section). None if `body` is malformed.
 pub fn self_contained(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>) -> Option<Vec<u8>> {
+    contained(body, weapon, melee, anim, false)
+}
+
+/// Normal playback: the same self-contained State, but its events and shot count kept (the frame plays forward once).
+pub fn self_contained_live(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>) -> Option<Vec<u8>> {
+    contained(body, weapon, melee, anim, true)
+}
+
+fn contained(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>, live: bool) -> Option<Vec<u8>> {
     let p = parse(body)?;
     let mut w = BitW::new();
     let copy = |w: &mut BitW, from: usize, to: usize| {
@@ -399,9 +408,13 @@ pub fn self_contained(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>)
     };
     let start = p.head * 8;
     w.put(anim.is_some() as u64, 1);
-    copy(&mut w, start + 1, p.shots_at.0);
-    w.put(0, 1); // no shot count
-    copy(&mut w, p.shots_at.1, p.weapon.0);
+    if live {
+        copy(&mut w, start + 1, p.weapon.0); // shot count as recorded
+    } else {
+        copy(&mut w, start + 1, p.shots_at.0);
+        w.put(0, 1); // no shot count
+        copy(&mut w, p.shots_at.1, p.weapon.0);
+    }
     let full = |w: &mut BitW, v: u64| {
         if v == 0 {
             w.put(0, 2);
@@ -418,11 +431,14 @@ pub fn self_contained(body: &[u8], weapon: u64, melee: u64, anim: Option<&[u8]>)
         full(&mut w, melee);
     }
     copy(&mut w, p.melee.1, p.bit_end);
-    let mut out = vec![0u8];
+    let mut out = if live { body[..p.head].to_vec() } else { vec![0u8] }; // (live: the recorded eventBytes field; the events go last)
     out.extend_from_slice(&w.bytes());
     if let Some(a) = anim {
         put_len(&mut out, a.len());
         out.extend_from_slice(a);
+    }
+    if live {
+        out.extend_from_slice(&body[p.fixed_end..]);
     }
     Some(out)
 }
@@ -575,6 +591,19 @@ mod tests {
         assert_eq!(&o[p.a_off..p.a_off + p.a_len], &a);
         assert_eq!(p.pos, parse(&b).unwrap().pos);
         assert!(!p.view.shots);
+    }
+
+    #[test]
+    fn self_contained_live_keeps_events() {
+        let b = server_state(&[5, 6, 7]);
+        let a = [1u8, 0, 0, 7, 0, 0, 0, 3, 0, 0, 0, 1];
+        let o = self_contained_live(&b, 0x1122334455667788, 0, Some(&a)).unwrap();
+        let p = parse(&o).unwrap();
+        assert_eq!(p.ev, 3);
+        assert_eq!(&o[p.fixed_end..], &[5, 6, 7]);
+        assert_eq!(&o[p.a_off..p.a_off + p.a_len], &a);
+        assert_eq!(p.weapon.3, 0x1122334455667788);
+        assert_eq!(p.pos, parse(&b).unwrap().pos);
     }
 
     #[test]
