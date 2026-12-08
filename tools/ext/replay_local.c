@@ -126,7 +126,7 @@ static void rpl_cap_up(const char *buf, int n, const void *to, int tl) {
     if (n < 19 || IsBadReadPtr(b, 19) || !rl_game_pkt(b, n) || g_rl_watch_on || g_rl_off == 1) return;
     uint32_t sid = *(const uint32_t *)(b + 1);
     if (!RL.on) {
-        if (RL.stop || RL.writer || (sid == RL.done_sid && GetTickCount64() - RL.done_at < 120000) || !rl_region_addr(to, tl) || ded_is_off()) return;
+        if (RL.stop || RL.writer || (sid == RL.done_sid && GetTickCount64() - RL.done_at < 120000 && g_ded_sess_at <= RL.done_at) || !rl_region_addr(to, tl) || ded_is_off()) return;
         rl_cs();
         EnterCriticalSection(&g_rl_cs);
         if (!RL.on && !RL.writer) {

@@ -54,6 +54,7 @@ static uint8_t g_ded_seq_ok[T2R_MAX_PEERS];
 static struct { uint32_t ip; uint16_t port; uint16_t ms; } g_ded_reg[DED_MAX_REGIONS];   // the daemon's region list (0xC5); ms 0xFFFF = no answer
 static volatile LONG g_ded_nreg;
 
+static volatile uint64_t g_ded_sess_at;      // GetTickCount64 when the last match server session began (replay_local.c: a reused session id is a new match)
 static int ded_is_off(void) {
     if (g_ded_off < 0) {
         FILE *f = exe_side_open("t2r-no-dedicated.txt", "r");
@@ -119,6 +120,7 @@ static void ded_latch(void) {
     if (r < 0 && rpl_local_hub_is(ip, port)) r = 0;     // WATCH REPLAY: the local replay hub plays the match server
     if (r < 0) { xlog("dedicated: player-hosted session (relay %.15s:%u, %d region(s) known)", ip, port, (int)g_ded_nreg); return; }
     g_ded = 1;
+    g_ded_sess_at = GetTickCount64();
     if (role == 1) {
         // winmm hosts because the 0x04 record gave us slot 0: join the match server as slot 0 instead (JoinGameRelay = LeaveInternal + relay
         // register + Hello, exactly the call TickRelayHandoff makes for slot >= 1). Our own copy of the ip: JoinGameRelay resets the session first.
