@@ -30,6 +30,8 @@ CONTENT = {
         ("sec", "GUN BALANCE"),
         ("b", "Vintage Rifle: faster bolt, bigger magazine, full damage to 20 m."),
         ("b", "Variable Rifle: slower fire, more kick, spreads when spammed. Less kick through the scope."),
+        ("b", "Variable Rifle scope: 2x zooms inside the lens, SPACE switches 1x / 2x without leaving the scope."),
+        ("b", "Controller aim assist now helps on enemies instead of teammates, and pulls less."),
         ("b", "Semi-Auto Rifle: fires slower and spreads when spammed. Paced shots unchanged."),
         ("b", "Frontier Rifle: back to 2013 accuracy. Hip lever fixed."),
         ("b", "Combat Rifle: less kick, a bit more accurate."),
