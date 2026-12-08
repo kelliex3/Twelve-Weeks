@@ -213,6 +213,15 @@ static void vislog_tick(void) {
 static void vistrace_tick(int in_match) {
     static uint64_t at, nf_a; static int nf_v; static float prev[3] = {1e9f, 0, 0};
     if (!in_match) { prev[0] = 1e9f; return; }
+    // holemark: a screenshot key in a match logs the exact camera, so every screenshot of a culling hole carries its position + view for
+    // the offline ray tool (tools/maps/vis_rays.py) - no hunting the spot in vistrace by time.  Win+Shift+S (Snipping Tool), Print Screen
+    // (also Win+Alt+Print Screen, Game Bar), F12.  The game loses focus to the snipping overlay right after the press: the key is read unfocused too.
+    static int hm_down;
+    int win = (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000);
+    int hm = (win && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState('S') & 0x8000)) || (GetAsyncKeyState(VK_SNAPSHOT) & 0x8000)
+             || (game_focused() && (GetAsyncKeyState(VK_F12) & 0x8000));
+    if (hm && !hm_down) { float hp[3], hd[3]; if (cam_pos_dir(hp, hd)) xlog("holemark: cam=%.2f,%.2f,%.2f dir=%.3f,%.3f,%.3f", (double)hp[0], (double)hp[1], (double)hp[2], (double)hd[0], (double)hd[1], (double)hd[2]); }
+    hm_down = hm;
     uint64_t t = GetTickCount64();
     if (t - at < 100 || !rsdiag_on() || imm_noflag("t2r-no-vistrace.txt", &nf_a, &nf_v)) return;
     at = t;
