@@ -17,7 +17,9 @@ The game's MP weapon HUD (hud-health-ammo/health-code-ref bgRect) and its reusab
                         Two older layouts failed in game: one shared id ("self") on every backdrop left the figures box reading the
                         radar's dark ground, and the named colour put straight on a WHITE square (measure + adjust on that square)
                         drew the boxes LIGHT grey over a bright sky (the colour's own RGB is not dark; only its strength is meant).
-  two hairlines         white, alpha 33, 2 units high: along the top and the bottom edge (rectangles only)
+  two hairlines         white Polylines, lineWidth 2, alpha 25, along the top and the bottom edge (rectangles only): the weapon
+                        box's own lineUp / lineDown (health-code-ref bgRect). They used to be square-32px images stretched 2 units
+                        high at alpha 20; the sliced texture's soft edges drew them far fainter than the game's.
 
 A round element (the health ring) uses the blur with a filled Ellipse as its mask, so the blur and the dark layer are a disc.
 Our widgets use the same stack, so every HUD element shares one background.
@@ -34,8 +36,7 @@ DARK_TINT = "t2-health-ammo-bg"      # the game's named colour for the weapon HU
 def channel(name, parent):
     """the backdrop's own measure / adjust channel (name + parent, as the INTERROGATIONS pieces all use "shade")"""
     return "instance.t2r-%s-%s-brightness" % (name, str(parent)[:8])
-LINE_A = 20                         # hairline alpha: the weapon HUD uses 25-33, ours are dimmer (user: ours stood out, and the left side
-                                    # stacks several boxes where the game has one)
+LINE_A = 25                         # hairline alpha = the MP weapon box's (health-code-ref bgRect lineUp / lineDown; SP health-root uses 33)
 LINE_H = 2.0
 WHITE, BLACK = 4294967295, 4278190080
 
@@ -49,6 +50,8 @@ _IMAGE = dict(_COMMON, **{"class": "Image", "alignH": 0, "alignV": 0, "autoSize"
                           "slices": [0.328125, 0.328125, 0.328125, 0.328125]})
 _ELLIPSE = dict(_COMMON, **{"class": "Ellipse", "beginDegrees": 0.0, "endDegrees": 360.0, "drawWhenMask": 1, "effect": "Regular",
                             "filled": 1, "lineWidth": 0.0})
+_POLYLINE = dict(_COMMON, **{"class": "Polyline", "capStyle": "Flat", "closed": 0, "effect": "Regular", "focusable": 1, "isHoverable": 0,
+                              "joinStyle": "Bevel", "lineWidth": 2.0, "pointsUv": [0.0, 0.5, 1.0, 0.5]})    # a copy of the weapon box's lineUp
 _FILL = {"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 1.0, "anchorMaxN.y": 1.0, "pivotN.x": 0.0, "pivotN.y": 0.0,
          "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 0.0, "rectSizeDelta.height": 0.0}
 
@@ -95,7 +98,7 @@ def rect(name, parent, cx, cy, w, h, lines=True, box=None, depth=0.0, line_a=LIN
            ] + _measure_dark(name, parent, g["guid"], _IMAGE, path=SQUARE, scaleMode="Stretch")
     if lines:
         for k, (nm, ay) in enumerate((("LineUp", 0.0), ("LineDown", 1.0))):
-            out.append(_item(_IMAGE, name + nm, g["guid"], path=SQUARE, scaleMode="Stretch", depth=1.0 + 2 * k,
+            out.append(_item(_POLYLINE, name + nm, g["guid"], lineWidth=LINE_H, depth=1.0 + 2 * k,
                              **{"anchorMinN.x": 0.0, "anchorMaxN.x": 1.0, "anchorMinN.y": ay, "anchorMaxN.y": ay, "pivotN.x": 0.0,
                                 "pivotN.y": ay, "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 0.0,
                                 "rectSizeDelta.height": LINE_H, "color.a": line_a}))
