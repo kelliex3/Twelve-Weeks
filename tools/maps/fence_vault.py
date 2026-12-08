@@ -7,7 +7,7 @@ through.  Measured over the SOLID ground the stock plank top (y -0.254) stands 2
 
 Height: the tallest vault the player has is the 2 m thin vault.  The player overlays (player-overlays.bin) pick the vault clips by
 jump-height-run-type 05 / 10 / 15 / 20-meter; anim-overlay-player-jump-height-run-type-20-meter maps vault-begin / mid / over / fall to
-ellie-run^vault-2m-thin-*.  SINK 0.6 m puts every face at 1.43 - 1.91 m.  The fence (every submesh, LOD_1 copies, the ivy) and its collision
+ellie-run^vault-2m-thin-*.  SINK 0.6 m puts every face at 1.43 - 1.91 m.  The fence (every submesh, LOD_1 copies, the hanging ivy, the two ivy placements on run A) and its collision
 item move down as one rigid "detach" piece; no ground collision changes (slabs at the grass-top height stood ~0.5 m proud of the real ground
 and were the "square block" players could not walk back onto).
 
@@ -37,6 +37,8 @@ BOX = [58.9, -3.0, 466.5, 61.2, 0.4, 470.0]          # the fence corner (world)
 KEEP_OUT = ("fence", "post", "ivy_weeds_a_hanging")    # submesh names that are this fence
 SINK = 0.6                                             # m down: the plank top over the solid ground 2.2 - 2.51 m -> 1.6 - 1.91 m (2 m vault class)
 COLL_ITEM = 1                                          # the fence's collision item of the -phys (item 0 = the tall grass around it)
+IVY_RECORDS = (0x15b940, 0x15ba50)                     # the two ivy-weeds-a-grp-a-mod placements draped over run A's top and posts (instances of a shared
+                                                       # prototype: world_candidates skips them, so the 0.6 m sink left them floating over the boards)
 CAP = 0.055
 MAIN_MAX = 1.2
 POST_GAP = 0.772
@@ -101,6 +103,25 @@ def sink_entries(src):
             e["collision"], e["items"], e["box"], e["collision_triangles"] = "inside", [COLL_ITEM], [round(v, 3) for v in pc], 108
         out.append(e)
         moved.append(W[np.unique(I[tris].ravel())])
+    return out + ivy_entries(R.p)
+
+
+def ivy_entries(p):
+    """the ivy placements on the fence move down with it: one editor "transform" entry per record (no collision, the shadow stays)"""
+    import level_edit as L
+    by = {it.pak_off: it for it in L.find_instances(p, variant=True)}
+    out = []
+    for off in IVY_RECORDS:
+        it = by.get(off)
+        if it is None or "ivy-weeds" not in it.proto:
+            raise SystemExit("fence_vault: @%#x in %s is not an ivy placement" % (off, LEVEL))
+        lo, hi = np.asarray(it.wlo, float), np.asarray(it.whi, float)
+        if np.any(lo > np.array(BOX[3:])) or np.any(hi < np.array(BOX[:3])):
+            raise SystemExit("fence_vault: the ivy @%#x lies outside the fence box %s" % (off, BOX))
+        nm = os.path.basename(it.proto).replace(".ma", "")
+        out.append({"name": "fence sunk for vault ivy %s (%s)" % (hex(off), nm), "level": LEVEL, "kind": "transform", "asset": nm,
+                    "box": [round(float(v), 3) for v in list(lo) + list(hi)], "collision": "keep_shadow", "collision_triangles": 0, "active": True,
+                    "record": hex(off), "matrix": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -SINK, 0.0, 1.0]})
     return out
 
 
