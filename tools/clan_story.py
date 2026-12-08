@@ -409,6 +409,8 @@ def _params(people, sym):
 
 def render_msg(lid, params, lang="en"):
     """A stored message (lid + params) in a language ("en" | "pl"); None when the template is unknown (an older / newer line set)."""
+    if lid and lid.startswith("lo/"):                       # a lore row (tools/clan_lore.py): English only for now, the stored text stands
+        return None
     if lid and lid.startswith("al/"):                       # a clan A-Life row (tools/clan_alife.py)
         import clan_alife
         return clan_alife.render_msg(lid, params, lang)
@@ -902,7 +904,7 @@ def _store(c, tid, st, msgs, faction, day, week):
         if "sn" not in st:
             st["sn"] = st["n"]
         st["n"] += 1
-        if m.get("kind") not in ("alife", "chron"):
+        if m.get("kind") not in ("alife", "chron", "lore"):
             st["sn"] += 1
         m.update(id=st["n"], day=day, week=week, faction=faction, ts=round(now, 3))
         c.execute("INSERT OR REPLACE INTO clan_feed(token_id,id,ts,day,week,kind,mood,faction,text,names,lid,params) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -911,8 +913,21 @@ def _store(c, tid, st, msgs, faction, day, week):
     c.execute("DELETE FROM clan_feed WHERE token_id=? AND id<=?", (tid, st["n"] - feed_max()))
 
 
+def _lore():
+    """tools/clan_lore.py (the clan journal v2: bonds, deaths told through the people bound to the dead, grief, seekers) when its switch is on (default on).
+    When on, the A-Life and the chronicle / saga / arc rows are not written (the lore replaces them). Never raises."""
+    try:
+        import clan_lore
+        return clan_lore if clan_lore.enabled() else None
+    except Exception as ex:                                # noqa: BLE001 - the lore is optional
+        sys.stderr.write("clan_lore unavailable: %r" % (ex,) + chr(10))
+        return None
+
+
 def _alife():
     """tools/clan_alife.py when it exists and its switch is on (default off), else None. Never raises."""
+    if _lore():
+        return None
     try:
         import clan_alife
         return clan_alife if clan_alife.enabled() else None
@@ -921,6 +936,8 @@ def _alife():
 
 
 def _chronicle():
+    if _lore():
+        return None
     try:
         import clan_chronicle
         return clan_chronicle if clan_chronicle.enabled() else None
@@ -929,7 +946,7 @@ def _chronicle():
 
 
 def feed_max():
-    return 100 if (_alife() or _chronicle()) else FEED_MAX
+    return 100 if (_lore() or _alife() or _chronicle()) else FEED_MAX
 
 
 def _rng(st, salt):
@@ -965,6 +982,14 @@ def on_new_run(c, tid, faction, run=None):
     w = Writer(rng, st, 0, 1)
     ppl = {k: p for k, p in zip("ABC", st["people"])}
     w.add("founding", ppl)
+    lo = _lore()
+    if lo:
+        try:
+            rows = lo.on_new_run(c, tid, st)
+            if rows:
+                w.out = rows                                   # the lore's first page (the camp's origin, the bonds, the twelve weeks) replaces the founding line
+        except Exception as ex:                            # noqa: BLE001 - the lore never breaks the clan
+            sys.stderr.write("clan_lore (new run) failed: %r" % (ex,) + chr(10))
     _store(c, tid, st, w.out, faction, 0, 1)
     try:
         import clan_journal
@@ -1016,6 +1041,13 @@ def on_day(c, tid, newc, r):
     away = {p["n"] for p in st["people"] if str(p["i"]) in ((st.get("ch") or {}).get("away") or {})}
     if away:                                               # somebody in a story arc is away from camp: no diary line names them (deaths excepted)
         msgs = [m for m in msgs if not (set(m["names"]) & away) or m["kind"].startswith("death_") or m["kind"].startswith("loss")]
+    lo = _lore()
+    if lo:                                                 # the lore: deaths told through the bound, grief, seekers, raid scenes (replaces A-Life + chronicle)
+        try:
+            keep, rows = lo.on_day(c, tid, st, newc, r, msgs)
+            msgs = keep + rows
+        except Exception as ex:                            # noqa: BLE001 - the diary never breaks because of the lore
+            sys.stderr.write("clan_lore failed: %r" % (ex,) + chr(10))
     al = _alife()
     if al:                                                 # the A-Life rows of the day come after the diary rows (it never changes a number or a state)
         try:
@@ -1088,12 +1120,20 @@ def read_feed(c, tid, limit=30, since=0, lang="en", callbacks=False, _who=False,
             except Exception:                                  # noqa: BLE001 - an unreadable row stays English
                 pass
         m = {"id": i, "day": day, "week": week, "kind": kind, "mood": mood, "faction": fac, "text": text, "names": nm, "ts": ts, "lang": used}
-        if _who and params and not (lid or "").startswith(("ch/", "sg/", "arc/", "pk/", "al/", "cn/")):          # diary rows: who is who (letters A / D), for the call-backs
+        if _who and params and not (lid or "").startswith(("ch/", "sg/", "arc/", "pk/", "al/", "cn/", "lo/")):          # diary rows: who is who (letters A / D), for the call-backs
             try:
                 m["who"] = {k: v[0] for k, v in json.loads(params).get("p", {}).items() if k in "AD"}
             except (ValueError, AttributeError, TypeError, IndexError, KeyError):
                 pass
-        if lid and lid.startswith("ch/"):                      # chronicle rows: the first piece's pool = the entry's style (band colour / icon) in the clan screens
+        if lid and lid.startswith("lo/"):                      # a lore row (tools/clan_lore.py): style lore_<pool head>; a thread's rows share "arc" (thread id) + "step"
+            m["style"] = "lore_" + lid[3:].split("~")[0].split(".")[0]
+            try:
+                pj = json.loads(params or "{}")
+                if pj.get("a"):
+                    m["arc"], m["step"] = pj["a"], pj.get("n")
+            except ValueError:
+                pass
+        elif lid and lid.startswith("ch/"):                    # chronicle rows: the first piece's pool = the entry's style (band colour / icon) in the clan screens
             m["style"] = lid[3:].split("+")[0].split("~")[0]
         elif lid and lid.startswith("cn/"):                    # the one-time recap of a clan that had a diary before the chronicle (tools/clan_continuity.py)
             m["style"] = "saga_recap"
@@ -1160,7 +1200,7 @@ LINE_MAX = 96                                                  # chars of a time
 # chronicle styles that are camp colour, not a story: always a timeline line (their first sentence), never a card
 _MINOR_STYLES = ("saga_keepcb", "saga_use", "saga_lack", "kids", "quiet", "sick_watch", "saga_prep", "saga_keepfind", "saga_rel", "saga_prof")
 # the strongest stories first: when a day has more than DAY_STORIES, the first of these keep their card, the rest give it up (a line)
-_STORY_ORDER = ("arc_", "saga_win", "saga_down", "saga_exec", "saga_rev", "saga_inj", "saga_grief", "saga_haul")
+_STORY_ORDER = ("lore_", "arc_", "saga_win", "saga_down", "saga_exec", "saga_rev", "saga_inj", "saga_grief", "saga_haul")
 
 
 def _story_rank(m):
@@ -1171,6 +1211,8 @@ def _story_rank(m):
     n = len(_sentences(txt, m.get("names") or ()))
     if n < 2 or (len(txt) < STORY_MIN_CHARS and not k.startswith(("death_", "loss", "join"))):
         return None
+    if st.startswith("lore_"):                                 # the lore: a death / a finding / a first page is always a card, the rest are stories
+        return 0 if st in ("lore_gone", "lore_bite", "lore_turned", "lore_mercy", "lore_fade", "lore_atk", "lore_lone", "lore_pro") else 1
     if k.startswith(("death_", "loss", "join")) or st in ("saga_death", "saga_loss", "saga_recap", "arc_new", "arc_birth", "arc_spore"):
         return 0
     if st in _MINOR_STYLES:

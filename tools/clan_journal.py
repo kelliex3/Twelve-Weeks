@@ -133,6 +133,8 @@ def render(sent, lang="en"):
     """One stored sentence [lid "jn/<pool>.<index>", params {"p": {letter: [name, gender]}, "s": symbols}] in a language; "" when the line set no longer has it."""
     try:
         lid, params = sent
+        if str(lid).startswith("lo/"):                       # a lore paragraph (tools/clan_lore.py): its English text is stored with it
+            return str((params or {}).get("t") or "")
         pool, i = lid[3:].rsplit(".", 1)
         i = int(i)
         people = {k: {"n": str(v[0]), "g": v[1] if v[1] in CS.PRON else "n"} for k, v in (params.get("p") or {}).items()}
@@ -175,6 +177,14 @@ _EMPTY_LOSS = frozenset(i for i, (_s, t) in enumerate(EN.POOLS["raid_loss"]) if 
 
 
 # ------------------------------------------------------------------ the day
+def lore_today(st, day):
+    """What tools/clan_lore.py told on this clan day: (names whose death it told, [{"lid", "head", "body", "pool"}]).  Empty without the lore."""
+    t = ((st or {}).get("lo") or {}).get("today") or {}
+    if int(t.get("d", -1)) != int(day):
+        return set(), []
+    return set(t.get("told") or []), list(t.get("rows") or [])
+
+
 def snapshot(st):
     """The roster before the day (clan_story.on_day takes it before story_day): {id: [name, gender, role, state, illness]}."""
     return {"p": {int(p["i"]): [p["n"], p.get("g", "n"), p.get("r", ""), p.get("s", "h"), p.get("il", "")] for p in (st or {}).get("people", [])},
@@ -288,7 +298,10 @@ def compose(st, before, newc, r, rng):
             if q:
                 camp.append(q)
         else:
+            told, _lr = lore_today(st, day)
             for i, d in enumerate(deaths):
+                if d.get("n") in told:
+                    continue                                                    # the lore tells this death in its own paragraph
                 c = str(d.get("c") or "illness")
                 pool = {"attack": "death_attack", "illness": "death_illness", "mercy": "death_mercy", "starved": "death_starved", "lost": "death_lost",
                         "walkout": "death_walkout", "suicide": "death_suicide", "bite": "death_bite", "bite_kin": "death_bite", "turned": "death_turned"}.get(c, "death_illness")
@@ -340,6 +353,9 @@ def compose(st, before, newc, r, rng):
                 person("fed", "f_fed", p)
     if camp:
         paras.append(["camp", "", camp])
+    for lr in lore_today(st, day)[1]:                                            # the lore's stories of the day (tools/clan_lore.py): one paragraph each, its headline as caption
+        if not str(lr.get("pool", "")).startswith("week."):
+            paras.append(["lore", lr.get("head", ""), [[lr["lid"], {"t": lr.get("body", "")}]]])
 
     # ---- the EVENT: settled today, or starting with the next match
     ev = []
@@ -501,6 +517,9 @@ def on_new_run(c, tid, st):
     n = len(st["people"])
     rec = {"v": REC_V, "d": 0, "tone": "info", "h": n, "u": 0, "s": 0, "dn": 0, "sup": 0, "need": 0, "map": "", "win": -1, "k": 0, "x": 0, "r": 0, "hs": 0, "dw": 0, "left": 0,
            "ti": W.s("t_founding"), "pa": [["start", "", [q]]] if q else []}
+    lore = lore_today(st, 0)[1]
+    if lore:                                                    # the lore's first page (the camp's origin and its bonds) replaces the founding line
+        rec["pa"] = [["lore", lr.get("head", ""), [[lr["lid"], {"t": lr.get("body", "")}]]] for lr in lore]
     _put(c, tid, 0, st.get("n", 0), rec)
     return rec
 
@@ -681,7 +700,9 @@ def entries(c, tid, lang="en", days_done=None):
                 continue
             for q in sents:
                 fk = (q[1].get("s") or {}).get("f", fk)
-            if cap == "hatk":
+            if kind == "lore":
+                caption = cap
+            elif cap == "hatk":
                 caption = T.HORDE_NAME
             elif cap == "atk":
                 en = PLN.ENEMY[fk][0] if lang == "pl" else D.FACTION[fk]["enemies"]
