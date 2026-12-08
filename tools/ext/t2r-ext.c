@@ -42779,43 +42779,50 @@ static void ammo_reset_pools(int only_unused) {
 }
 typedef void (*fn_void)(void);
 static fn_void g_spawnkit_tramp;
+// A pending class pick (CHANGE LOADOUT mid-match) applied to the lobby object: at the spawn (spawnkit_hook), or already on the death screen.
+// The death-screen store (shop_refresh, winmm 0x1800189A0) reads the lobby object, which lo_snap_tick kept at the old life's loadout, so a class
+// picked while dead only showed in the store after the next death. Dead, there is no life left to protect, so the switch is made at once
+// (lo_snap_tick); the spawn then finds nothing pending. g_class_changed stays set until that spawn (ammo_reset_pools(1) there).
+static loadout_t g_lo_want;
+static int g_lo_want_set;
+static void lo_snap_drop(void);
+static void lo_pending_apply(const char *when) {
+    loadout_t want;
+    lo_snap_drop();
+    loadout_t before;
+    memset(&before, 0xff, sizeof before.w);
+    lo_read_obj(&before);
+    const loadout_t *wsrc = lo_of(g_lo_pending - 1);     // (the table's own object: a copy would lose which 4th skill is meant, skills.c sk4_slot)
+    want = *wsrc; g_lo_want = want;
+    g_lo_want_set = lo_write_obj_forced(wsrc);
+    loadout_t after;
+    memset(&after, 0xff, sizeof after.w);
+    lo_read_obj(&after);
+    drops_swap(before.w, want.w);
+    if (!lo_same(&before, &want)) {      // the class really changes: the old purchasable is lost, the spawn ammo starts from the new class's amounts
+        uint8_t *st = (uint8_t *)VMA(0x180135388);
+        xlog("loadout: class switch %u/%u/%u -> %u/%u/%u - purchasable %s%s", before.w[0], before.w[1], before.w[2], want.w[0], want.w[1], want.w[2],
+             st[0x2c68] ? "owned (winmm flag) -> LOST" : "", g_machete_owned ? " machete owned -> LOST" : (st[0x2c68] ? "" : "none owned"));
+        if (before.w[2] == want.w[2] && want.w[2] != 0xffffffffu)       // same purchasable in the new class: stays bought (its ammo still resets below)
+            xlog("loadout: class switch keeps the same purchasable (row %u) - not lost", want.w[2]);
+        else {
+            st[0x2c68] = 0; g_machete_owned = 0;
+            if (g_keep_melee == fnv64("machete")) { g_keep_melee = 0; g_keep_melee_hp = 0; }
+        }
+        g_class_changed = 1;
+        if (before.w[2] != want.w[2]) {  // another purchasable (or none); the same one keeps its rounds, a class switch is no way to refill it
+            if (g_pac.valid) xlog("purchasable ammo: class switch - %s is gone", g_pac.name);
+            g_pac.valid = 0;
+        }
+        ammo_reset_pools(0);
+    } else xlog("loadout: same class picked again - purchasable and ammo rules unchanged");
+    xlog("loadout: pending change applied %s (%d): guns %u/%u/%u -> %u/%u/%u (read back %u/%u/%u)", when, g_lo_pending - 1,
+         before.w[0], before.w[1], before.w[2], want.w[0], want.w[1], want.w[2], after.w[0], after.w[1], after.w[2]);
+    g_lo_pending = 0;
+}
 static void spawnkit_hook(void) {
-    static loadout_t want;
-    static int want_set;
     gl_spawn_fix();                          // gunlimit.c: a loadout holding a gun a teammate has taken (per-team limit) is swapped first
-    if (g_lo_pending) {                      // a mid-match loadout change takes effect now
-        lo_snap_drop();
-        loadout_t before;
-        memset(&before, 0xff, sizeof before.w);
-        lo_read_obj(&before);
-        const loadout_t *wsrc = lo_of(g_lo_pending - 1);     // (the table's own object: a copy would lose which 4th skill is meant, skills.c sk4_slot)
-        want = *wsrc;
-        want_set = lo_write_obj_forced(wsrc);
-        loadout_t after;
-        memset(&after, 0xff, sizeof after.w);
-        lo_read_obj(&after);
-        drops_swap(before.w, want.w);
-        if (!lo_same(&before, &want)) {      // the class really changes: the old purchasable is lost, the spawn ammo starts from the new class's amounts
-            uint8_t *st = (uint8_t *)VMA(0x180135388);
-            xlog("loadout: class switch %u/%u/%u -> %u/%u/%u - purchasable %s%s", before.w[0], before.w[1], before.w[2], want.w[0], want.w[1], want.w[2],
-                 st[0x2c68] ? "owned (winmm flag) -> LOST" : "", g_machete_owned ? " machete owned -> LOST" : (st[0x2c68] ? "" : "none owned"));
-            if (before.w[2] == want.w[2] && want.w[2] != 0xffffffffu)       // same purchasable in the new class: stays bought (its ammo still resets below)
-                xlog("loadout: class switch keeps the same purchasable (row %u) - not lost", want.w[2]);
-            else {
-                st[0x2c68] = 0; g_machete_owned = 0;
-                if (g_keep_melee == fnv64("machete")) { g_keep_melee = 0; g_keep_melee_hp = 0; }
-            }
-            g_class_changed = 1;
-            if (before.w[2] != want.w[2]) {  // another purchasable (or none); the same one keeps its rounds, a class switch is no way to refill it
-                if (g_pac.valid) xlog("purchasable ammo: class switch - %s is gone", g_pac.name);
-                g_pac.valid = 0;
-            }
-            ammo_reset_pools(0);
-        } else xlog("loadout: same class picked again - purchasable and ammo rules unchanged");
-        xlog("loadout: pending change applied at spawn (%d): guns %u/%u/%u -> %u/%u/%u (read back %u/%u/%u)", g_lo_pending - 1,
-             before.w[0], before.w[1], before.w[2], want.w[0], want.w[1], want.w[2], after.w[0], after.w[1], after.w[2]);
-        g_lo_pending = 0;
-    }
+    if (g_lo_pending) lo_pending_apply("at spawn");   // a mid-match loadout change takes effect now (unless the death screen already did: lo_snap_tick)
     lo_spawn_expect();                       // the rows' weapon ids (give_hook checks winmm's gives against them)
     g_in_spawn = 1; g_spawn_ngun = 0;
     g_spawnkit_tramp();
@@ -42823,15 +42830,15 @@ static void spawnkit_hook(void) {
     g_in_spawn = 0;
     if (g_class_changed) { ammo_reset_pools(1); g_class_changed = 0; }
     wh_arm();                                // weapon head watch (crash): the gives' guns, checked through the next frames
-    if (want_set) {                          // the spawn routine / winmm must not have put the old loadout back
+    if (g_lo_want_set) {                     // the spawn routine / winmm must not have put the old loadout back
         loadout_t now;
         memset(&now, 0xff, sizeof now.w);
         lo_read_obj(&now);
-        if (memcmp(now.w, want.w, 12)) {
+        if (memcmp(now.w, g_lo_want.w, 12)) {
             xlog("loadout: lobby object reverted during the spawn (%u/%u/%u) - rewritten", now.w[0], now.w[1], now.w[2]);
-            lo_write_obj_forced(&want);
+            lo_write_obj_forced(&g_lo_want);
         }
-        want_set = 0;
+        g_lo_want_set = 0;
     }
     wh_check("the loadout write-back");
     keep_restore();
@@ -50885,6 +50892,13 @@ static void lo_snap_tick(void) {
         xlog("loadout: pending change %d applied after the match (no spawn came)%s", g_lo_pending - 1, ok ? "" : " - write failed");
         g_lo_pending = 0;
         return;
+    }
+    // dead on the death screen with a pick waiting and the loadout list closed: the switch is made now, so the death-screen store
+    // (shop_refresh) already offers the new class's guns and upgrades. t2r-dead-class-late.txt next to the exe = the old way (at the spawn).
+    if (g_lo_pending && g_lo_state != LO_MATCH && shop_dead()) {
+        static int late = -1;
+        if (late < 0) { late = GetFileAttributesA("t2r-dead-class-late.txt") != INVALID_FILE_ATTRIBUTES; if (late) xlog("loadout: t2r-dead-class-late.txt - a class pick waits for the spawn, as before"); }
+        if (!late) { lo_pending_apply("on the death screen (the store shows the new class)"); return; }
     }
     if (!g_lo_snap.ok) return;
     if (!g_lo_pending && g_lo_state != LO_MATCH) { g_lo_snap.ok = 0; return; }
