@@ -181,11 +181,12 @@ static const sk_def_t SK[SK_COUNT] = {
         "III also: once per life (sk_footwork_free) the first dodge in a melee duel that drops no blow pays only the clip's own lock (MD_FAIL_CD_MS 560 ms) instead of the full cooldown, "
         "so a second dodge can follow at once."},
     [SK_ADRENALINE] = {"ADRENALINE", SK_ICON("adrenaline"), 2, {3, 5}, 3,
-        {"Sprinting towards an enemy within 5 m makes you take 15% less damage while you sprint.",
-         "Sprinting towards an enemy within 10 m makes you take 30% less damage while you sprint. That damage hits you as a bleed instead, and any heal stops the bleed."},
-        "Decided on the victim's own machine (sk_adr_tick, sk_adr_hit from recv_hit_hook). On = sprinting (own speed > 3.6 m/s, not exhausted) with a standing enemy within 5 / 10 m "
-        "and our run aimed at them (within ~37 degrees), held 0.3 s after it ends for the hit's travel time. II: 1 hp of a hit lands now (the hit reaction), the rest of the reduced "
-        "damage joins a bleed of 5 hp per 0.25 s that keeps going after the sprint; a heal (any hp rise) empties it, a health kit pauses it; at 1 hp it downs (credit: the last hitter). "
+        {"With fists or a melee weapon in hand, sprinting towards an enemy within 5 m: 10% less damage while you sprint.",
+         "With fists or a melee weapon in hand, sprinting towards an enemy within 8 m: 15% less damage, and another 15% of each hit comes as a bleed that any heal stops."},
+        "Decided on the victim's own machine (sk_adr_tick, sk_adr_hit from recv_hit_hook). On = fists or a melee weapon in hand (sk_adr_melee_hand: no gun, bow or throwable), "
+        "sprinting (own speed > 3.6 m/s, not exhausted) with a standing enemy within 5 / 8 m and our run aimed at them (within ~37 degrees), held 0.3 s after it ends for the "
+        "hit's travel time. I: x0.90. II: x0.85 at once, and another 15% of the hit (ADR_BLEED_SHARE) joins a bleed of 5 hp per 0.25 s that keeps going after the sprint; a heal "
+        "(any hp rise) empties it, a health kit pauses it; at 1 hp it downs (credit: the last hitter). So II saves 15%, or 30% only if you heal before the bleed runs out. "
         "Lethal markers (finishers, executions, explosion kill rings) are not reduced."},
 #if T2R_BODYSHIELD
 #include "skills_bodyshield.h"
@@ -2480,8 +2481,8 @@ static void sk_log_effects(void) {
     if (skl(SK_GUNSLINGER)) xlog("skills: Gunslinger %d: pistol ammo %s at spawn", skl(SK_GUNSLINGER), skl(SK_GUNSLINGER) >= 2 ? "doubled" : "+50%");
     if (skl(SK_AGILITY)) xlog("skills: Agility %d: crouch x%.2f%s", skl(SK_AGILITY), skl(SK_AGILITY) >= 2 ? 1.19f : 1.15f, skl(SK_AGILITY) >= 2 ? ", walk x1.09, climb x1.35 (perk 0x08 constant), quiet footsteps for observers" : "");
     if (skl(SK_SECOND)) xlog("skills: Second Chance %d: health kit below 50%% hp, ammo +%d%% per 2 deaths%s", skl(SK_SECOND), skl(SK_SECOND) >= 2 ? 50 : 25, skl(SK_SECOND) >= 2 ? ", armour 25% cheaper per 2 deaths" : "");
-    if (skl(SK_ADRENALINE)) xlog("skills: Adrenaline %d: sprinting at a standing enemy within %.0f m: damage x%.2f%s", skl(SK_ADRENALINE), (double)sk_adr_range(), (double)(1.0f - sk_adr_cut()),
-                                 skl(SK_ADRENALINE) >= 2 ? ", taken as a bleed (5 hp / 0.25 s) that any heal stops" : "");
+    if (skl(SK_ADRENALINE)) xlog("skills: Adrenaline %d: fists / melee in hand, sprinting at a standing enemy within %.0f m: damage x%.2f%s", skl(SK_ADRENALINE), (double)sk_adr_range(), (double)(1.0f - sk_adr_cut()),
+                                 skl(SK_ADRENALINE) >= 2 ? " + 15% of each hit as a bleed (5 hp / 0.25 s) that any heal stops" : "");
     if (skl(SK_FOOTWORK)) xlog("skills: Boxer's Footwork %d: dodge cooldown x%.2f%s", skl(SK_FOOTWORK), (double)sk_footwork_mul(), skl(SK_FOOTWORK) >= 3 ? ", one free back-to-back dodge per life (melee duel)" : "");
     if (skl(SK_LETHAL)) xlog("skills: Lethal Efficiency %d: neck-snap instead of special executions (I: fast 1.633 s clip, II: fastest 0.8 s clip)", skl(SK_LETHAL));
     if (skl(SK_LONEWOLF)) xlog("skills: Lone Wolf %d: when alone Agility 2 / Sharpshooter 2%s, +%d parts per down / execution", skl(SK_LONEWOLF), skl(SK_LONEWOLF) >= 2 ? " / Sharp Ears 3" : "", 30 * skl(SK_LONEWOLF));
@@ -2499,6 +2500,7 @@ static void sk_log_effects(void) {
 #define ADR_HOLD_MS 300                // still on this long after the condition ends (a hit fired at us arrives a ping later)
 #define ADR_TICK_MS 250                // II bleed: one tick every 0.25 s
 #define ADR_TICK_HP 5                  // II bleed: hp per tick (20 hp/s)
+#define ADR_BLEED_SHARE 0.15f          // II: this share of each hit comes later as the bleed (on top of the 15% cut)
 static struct {
     int on, was_on;                    // the damage cut applies now / last tick (log edges)
     uint64_t until, win_ms, last_hit, next_tick;
@@ -2507,8 +2509,13 @@ static struct {
     uint32_t slot;                     // II: the last enemy whose damage joined the bleed (the down's credit)
     uint64_t me, att, w, ammo; uint8_t flag;
 } g_adr;
-static float sk_adr_range(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 10.0f : l == 1 ? 5.0f : 0.0f; }
-static float sk_adr_cut(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 0.30f : l == 1 ? 0.15f : 0.0f; }
+static float sk_adr_range(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 8.0f : l == 1 ? 5.0f : 0.0f; }
+static float sk_adr_cut(void) { int l = skl(SK_ADRENALINE); return l >= 2 ? 0.15f : l == 1 ? 0.10f : 0.0f; }
+static int sk_adr_melee_hand(void) {       // fists or a melee weapon in hand (no gun, bow, crossbow or throwable): the skill is for closing in to melee
+    uint64_t w = current_weapon();
+    if (w == ~0ULL) return 0;              // (not readable: off)
+    return !w || (!base_weapon_is_gun(w) && !weapon_is_throwable(w));
+}
 static void sk_adr_clear(const char *why) {
     if (g_adr.pool > 0.0f) xlog("skills: Adrenaline bleed stopped (%s): %.0f hp not taken, %d ticks", why, (double)g_adr.pool, g_adr.ticks);
     g_adr.pool = 0.0f; g_adr.ticks = 0;
@@ -2549,13 +2556,13 @@ static void sk_adr_tick(void) {
                 g_adr.px = me[0]; g_adr.pz = me[2]; g_adr.win_ms = now;
             }
             float dist = 0.0f;
-            int tg = !g_sk_exhausted && g_adr.v > ADR_SPRINT_MS ? sk_adr_target(me, sk_adr_range(), &dist) : -1;
+            int tg = !g_sk_exhausted && g_adr.v > ADR_SPRINT_MS && sk_adr_melee_hand() ? sk_adr_target(me, sk_adr_range(), &dist) : -1;
             if (tg >= 0) g_adr.until = now + ADR_HOLD_MS;
             g_adr.on = g_adr.until && now < g_adr.until;
             static int nl;
             if (g_adr.on != g_adr.was_on && LOGCAP(nl, 60))
                 xlog(g_adr.on ? "skills: Adrenaline %d ON: sprinting %.1f m/s at slot %d (%.1f m) - damage x%.2f%s" : "skills: Adrenaline %d off%s",
-                     lv, (double)g_adr.v, tg, (double)dist, (double)(1.0f - sk_adr_cut()), lv >= 2 ? ", taken as a bleed" : "");
+                     lv, (double)g_adr.v, tg, (double)dist, (double)(1.0f - sk_adr_cut()), lv >= 2 ? " + 15% as a bleed" : "");
         }
     }
     g_adr.was_on = g_adr.on;
@@ -2594,15 +2601,16 @@ static float sk_adr_hit(float dmg, uint32_t slot, uint64_t me, uint64_t att, uin
     if (!lv || !g_adr.on || !(dmg > 0.0f) || dmg >= 200.0f || g_downed || g_down_dying) return dmg;
     float cut = dmg * (1.0f - sk_adr_cut()), now_d = cut;
     if (lv >= 2) {
-        now_d = cut < 1.0f ? cut : 1.0f;                           // the hit is still felt (reaction, stinger): 1 hp now, the rest bleeds
-        g_adr.pool += cut - now_d;
+        float b = dmg * ADR_BLEED_SHARE;                           // balance: only this share bleeds (was all but 1 hp of the hit, which a heal then wiped)
+        now_d = cut - b;
+        g_adr.pool += b;
         g_adr.last_hit = GetTickCount64();
         if (!g_adr.next_tick || g_adr.next_tick < g_adr.last_hit) g_adr.next_tick = g_adr.last_hit + ADR_TICK_MS;
         g_adr.slot = slot; g_adr.me = me; g_adr.att = att; g_adr.w = w; g_adr.ammo = ammo; g_adr.flag = flag;
     }
     static int nl;
     if (LOGCAP(nl, 80)) xlog("skills: Adrenaline %d: hit %.1f from slot %u -> %.1f now%s (bleed %.0f)", lv, (double)dmg, slot, (double)now_d,
-                             lv >= 2 ? ", rest as a bleed" : "", (double)g_adr.pool);
+                             lv >= 2 ? ", 15% as a bleed" : "", (double)g_adr.pool);
     return now_d;
 }
 static void skills_on_spawn(void) {
