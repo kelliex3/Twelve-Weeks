@@ -7,9 +7,14 @@ The game's MP weapon HUD (hud-health-ammo/health-code-ref bgRect) and its reusab
   brightness measurer   an empty Group over the box with brightnessMeasureId + brightnessAdjustId on one channel and settings
                         health-ammo (the weapon HUD's "autoBrightness" group, the rogue HUD's "ab" group): the engine reads the scene
                         under this rectangle. The measurer draws nothing, so the box never measures its own dark layer.
-  dark layer            a composited Group with tint t2-health-ammo-bg and brightnessAdjustId on that channel (settings health-ammo),
-                        holding a BLACK square-32px (a black Ellipse for a disc) (the weapon HUD's "darkBg"). The named colour only
-                        gives the group's strength: its children are black, so the box can only darken. The engine's auto brightness
+  dark layer            a Group with tint t2-health-ammo-bg and brightnessAdjustId on that channel (settings health-ammo), holding
+                        ONE black square-32px (a black Ellipse for a disc) that inherits the group's tint (the weapon HUD's "darkBg").
+                        The named colour only gives the group's strength: the child is black, so the box can only darken.
+                        NOT composited (12-08): the weapon HUD's darkBg is composited because it holds three overlapping black
+                        pieces; ours holds one, and every composited node takes a cell of the engine's composite grid, which has
+                        only 16 (gui2 system 23, dim 4). Ten-plus composited backdrops filled it, the FAR's composited circle-reticle
+                        got no clean cell and drew a black bar inside its rect (bisected to this data; un-compositing them at run
+                        time removed the bar). The engine's auto brightness
                         darkens it more over a bright scene and hardly at all over a dark one, so white numbers stay readable on a
                         bright sky (measured on the weapon HUD: a grey 153 sky reads 123 through it, about 20 % darker). Each backdrop
                         has its own channel, "instance.t2r-<name>-<parent guid 8>-brightness" (the game's notification card uses
@@ -83,9 +88,10 @@ def _measure_dark(name, parent, gid, fill_tpl, dark_depth=0.5, **fill_kv):
     ch = channel(name, parent)
     meas = _item(_GROUP, name + "Bright", gid, locked=1, focusable=1, depth=0.25, brightnessAdjustId=ch, brightnessMeasureId=ch,
                  brightnessSettingsId="health-ammo", **_FILL)
-    dark = _item(_GROUP, name + "Dark", gid, locked=1, focusable=1, depth=dark_depth, composited=1, brightnessAdjustId=ch,
+    dark = _item(_GROUP, name + "Dark", gid, locked=1, focusable=1, depth=dark_depth, brightnessAdjustId=ch,
                  brightnessSettingsId="health-ammo", **dict(_FILL, **{"tint.start": DARK_TINT, "tint.end": DARK_TINT}))
-    fill = _item(fill_tpl, name + "DarkFill", dark["guid"], locked=1, **dict(_FILL, **fill_kv, **{"tint.start": BLACK, "tint.end": BLACK}))
+    fill = _item(fill_tpl, name + "DarkFill", dark["guid"], locked=1, inheritTint=1,
+                 **dict(_FILL, **fill_kv, **{"tint.start": BLACK, "tint.end": BLACK}))
     return [meas, dark, fill]
 
 
