@@ -52,13 +52,21 @@ static int cc_polish(void) { return g_loc_cur >= 0 && !strcmp(LOC_LANGS[g_loc_cu
 enum { PW_ROW, PW_BAND, PW_BIG, PW_PT, PW_TX, PW_SB, PW_N };
 static const char *const CC_LEAF[PW_N] = {NULL, "popBand", "popBig", "popPt", "popTx", "popSb"};
 #define CC_PT_U 380.0f
-#define CC_PT_X 120.0f
+// The HUD backdrop look: popBand is the HUD backdrop (clancard_widgets POP_BD_*: blur + dark + the weapon box's hairlines, built CC_BD_W0 wide with its pivot at
+// the top-left) instead of the smoky band. cc_start fits it to the text: the item icon (popBig) goes CC_BIG_GAP after the longer of the two lines (nr_twf estimate)
+// and the box ends CC_BD_PAD after the icon (w_scale in x). The text block sits 51.5 lower: its ink centred on the box's middle.
+#define CC_PT_X 89.0f                    // = clancard_widgets POP_PT_X (everything centred on the box by its ink: POP_PT_INK there)
 #define CC_PT_Y ((520.0f - CC_PT_U) / 2.0f)
-#define CC_BIG_X 2020.0f
-#define CC_BIG_Y (260.0f - 112.5f - 20.0f)
-#define CC_TX_X (CC_PT_X + CC_PT_U - 30.0f)
-#define CC_TX_Y (260.0f - 80.0f - 50.0f)
-#define CC_SB_Y (260.0f - 15.0f - 22.0f)
+#define CC_BD_X 60.0f                    // = clancard_widgets POP_BD_X / POP_BD_W0 / POP_BD_PAD
+#define CC_BD_W0 2200.0f
+#define CC_BD_PAD 40.0f
+#define CC_BIG_U 150.0f                  // = POP_ICON_U2
+#define CC_BIG_GAP 70.0f
+#define CC_BIG_Y (260.0f - CC_BIG_U / 2.0f)
+#define CC_TX_X 500.0f                   // = POP_TX_X
+#define CC_TX_Y (260.0f - 80.0f - 50.0f + 51.5f)      // + POP_TX_DY: the text block's ink centred on the box's middle (260)
+#define CC_SB_Y (260.0f - 15.0f - 22.0f + 51.5f)
+static float nr_twf(const char *t, float pt);    // nrui.c (included far below): a text's estimated width (translated, colour tags skipped)
 static int g_cc_wait;                    // logged: the head of the queue waits for the buy hint
 static struct { cc_card_t c; } g_ccq[CC_QN];
 static int g_ccqn;
@@ -130,6 +138,14 @@ static void cc_start(const cc_card_t *c, uint64_t now) {
     ((fn_settext_t)VMA(0x180064450))(g_cc.w[PW_TX], line);
     ((fn_settext_t)VMA(0x180064450))(g_cc.w[PW_SB], sub);
     ((fn_img)VMA(0x180068260))(g_cc.w[PW_BIG], cc_perk_icon(c->icon));
+    {   // the box fitted to the text (box layout, above): the subline's wide tracking (7 at 27 pt) is added on top of nr_twf's 1.06
+        float wt = nr_twf(line, 50.0f), ws = nr_twf(sub, 27.0f) + 5.5f * (float)strlen(sub);
+        float w = (wt > ws ? wt : ws) * 1.04f;
+        if (w > 1500.0f) w = 1500.0f;
+        float bx = CC_TX_X + w + CC_BIG_GAP;
+        w_pivot(g_cc.w[PW_BIG], bx, CC_BIG_Y);
+        w_scale(g_cc.w[PW_BAND], (bx + CC_BIG_U + CC_BD_PAD - CC_BD_X) / CC_BD_W0, 1.0f);
+    }
     // the card shows the member's clan-journal portrait (c13p-<model>_<expression>.png, the daemon's pkp tail), not the grey silhouette
     int portrait = c->pic[0] && cl13_portraits_on();
     if (portrait) {
