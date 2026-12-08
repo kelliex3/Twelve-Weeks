@@ -10492,6 +10492,7 @@ static int proc_pos(uint8_t *proc, float out[3]);
 static void kd_puppet(uint32_t slot, const uint8_t *peer, uint64_t h);
 #define FLING_PIN_MAX_M 40.0f      // a put-back further than this is no clip slide but a flung ragdoll: not teleported
 #define FLING_PIN 45               // frames a puppet that died here is held on its death spot
+static volatile LONG g_cbpin_n[T2R_MAX_PEERS]; static volatile float g_cbpin_max[T2R_MAX_PEERS];   // pa_root_hook: dead-root jumps written back in the callback
 static volatile LONG g_dead_root_n[T2R_MAX_PEERS], g_dead_root_old;   // ps43 P3 (pa_root_hook): winmm root writes skipped on the slot's dead puppet; 1 = t2r-dead-root-write-old.txt
 static volatile float g_dead_root_mv[T2R_MAX_PEERS];                  // the furthest one anim callback moved the dead puppet (m)
 static void set_obj_loc(uint64_t h, void *bfp);
@@ -10638,6 +10639,8 @@ static void feature_respawn_grace(void) {
                         xlog("fling: slot %u dead puppet - 12 frames after it died here: winmm's root write skipped %ld time(s) (%s), one anim callback (%s) moved the body up to %.2f m (ps43 P3; > 0.5 m with the skip on = the ENGINE's callback is the second writer, not winmm)",
                              slot, (long)(g_dead_root_n[slot] - n43[slot]), g_dead_root_old ? "OLD: t2r-dead-root-write-old.txt, winmm writes it" : "the ragdoll / fling own the body",
                              g_dead_root_old ? "the engine's + winmm's root write" : "the engine's own, winmm's write skipped", (double)g_dead_root_mv[slot]);
+                        if (g_cbpin_n[slot]) xlog("fling: slot %u dead puppet - the anim callback jumped its root %ld time(s), up to %.2f m in one call - written back in the callback (cb pin; t2r-no-cb-pin.txt = off)",
+                                                  slot, (long)g_cbpin_n[slot], (double)g_cbpin_max[slot]);
                         at43[slot] = 0;
                     }
                 }
@@ -49288,6 +49291,19 @@ static int dead_root_slot(uint64_t proc, uint64_t *hp) {
     }
     return -1;
 }
+// A downed body shot in the head flew ~9 m toward the shooter and lay at their feet (the same cause as bodies vanishing on a downed death).
+// Test log: [21292] 'killed by our hit while down ... npc-die no-anim now', [21293] 'held at 40.79 -1.95 485.84' but 'dead root +0 frames: root
+// 38.20 -2.25 477.18', then 'moved 9.04 / 6.71 / 4.36 / 2.71 / 1.94 m off its death spot - put back': the victim's own body never moved (B 'death view'
+// 40.8 486.1 throughout) and winmm's root write is already skipped from our npc-die on (npcdie_dead) - the ENGINE's own callback (the kept lying clip's
+// align, no net write over it any more) moved the root 9 m in one call. The tick's hold runs one frame later, after the ragdoll took the jump with it.
+// Now the hook itself undoes it: for CB_PIN_FRAMES after a puppet starts counting as dead here, a single callback that moves its root more than
+// CB_PIN_STEP_M horizontally (no ragdoll or death clip moves a root that far in one frame) is written back to where the root was before the call.
+// t2r-no-cb-pin.txt = off.
+#define CB_PIN_FRAMES 90
+#define CB_PIN_STEP_M 1.0f
+static uint64_t g_cbpin_h[T2R_MAX_PEERS], g_cbpin_f[T2R_MAX_PEERS];
+static volatile LONG g_cbpin_n[T2R_MAX_PEERS];
+static volatile float g_cbpin_max[T2R_MAX_PEERS];
 static uint64_t pa_root_hook(uint64_t proc, uint64_t a2, uint64_t a3, uint64_t a4) {
     int done;
     uint64_t r = psync_root_bypass(proc, a2, a3, a4, &done);
@@ -49306,6 +49322,18 @@ static uint64_t pa_root_hook(uint64_t proc, uint64_t a2, uint64_t a3, uint64_t a
             if (ok0 && l1 && __builtin_isfinite(l1[0]) && __builtin_isfinite(l1[2])) {
                 float mx43 = l1[0] - p0[0], mz43 = l1[2] - p0[2], m43 = __builtin_sqrtf(mx43 * mx43 + mz43 * mz43);
                 if (m43 > g_dead_root_mv[ds43]) g_dead_root_mv[ds43] = m43;
+                static int cb_off = -1; static uint64_t cb_chk;
+                if (cb_off < 0 || g_frame - cb_chk > 120) { cb_chk = g_frame; cb_off = GetFileAttributesA("t2r-no-cb-pin.txt") != INVALID_FILE_ATTRIBUTES; }
+                if (g_cbpin_h[ds43] != dh43) { g_cbpin_h[ds43] = dh43; g_cbpin_f[ds43] = g_frame ? g_frame : 1; g_cbpin_n[ds43] = 0; g_cbpin_max[ds43] = 0.0f; }
+                if (!cb_off && g_frame - g_cbpin_f[ds43] <= CB_PIN_FRAMES && m43 > CB_PIN_STEP_M && m43 < FLING_PIN_MAX_M) {
+                    float l8[8]; memcpy(l8, b0, 32);           // the root as it was before this call (position + rotation)
+                    if (l0 != b0) memcpy(l8, l0, 32);
+                    psync_bf pbf;
+                    psync_bf_from_loc(&pbf, l8);
+                    set_obj_loc(dh43, &pbf);
+                    InterlockedIncrement(&g_cbpin_n[ds43]);
+                    if (m43 > g_cbpin_max[ds43]) g_cbpin_max[ds43] = m43;
+                }
             }
             return r43;
         }
