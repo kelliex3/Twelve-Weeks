@@ -9,7 +9,7 @@ line, NFace -x (toward the car), NUp = the roof's own normal at the eave.  Heigh
 
   ledge_edges(src) -> [edge dicts] (prev / next relative to the chain, starting at 0; fence_vault.featuredb offsets them)
 
-The car moves CAR_MOVE m toward the porch (+x): from the trunk the eave was 3.0 - 3.3 m away.  Moved, on the solid collision (kind 0x100 items
+The car stays at its stock place (CAR_MOVE 0; the 0.9 m move toward the porch was undone).  With CAR_MOVE set it moves +x: from the trunk the eave was 3.0 - 3.3 m away.  Moved, on the solid collision (kind 0x100 items
 only) the trunk deck is y 0.2 - 0.36 with its end at x 46.95: the eave is 2.3 m across and 1.6 - 1.7 m up.  The SP Houses level's own climb
 ledges (6, ..) that are reached across a gap (22 of them, solid collision) rise at most 1.30 m once the gap is >= 1.9 m (2.0 m / 1.30,
 2.3 m / 1.11, 2.8 m / 1.16): this jump asks 0.3 - 0.4 m more than any of ND's, and it failed in game.  The records stay (nothing else uses
@@ -92,7 +92,8 @@ CAR_BODY = 0x157540                      # compact-sedan-a-body (level_edit.py g
 CAR_PARTS = (0x157540, 0x157870, 0x158ec0, 0x159410, 0x159960, 0x158420)    # body, interior, wheels 01 / 02 / 03, leaf kit
 CAR_WET = 0x157ba0                       # compact-sedan-a-wet.ma: the body's rain / glass layer, at the body's own matrix, boxes +1e38 / -1e38
                                          # (find_instances skips it: the first move left it, the car's windows, behind)
-CAR_MOVE = 0.9                           # m toward the porch (+x)
+CAR_MOVE = 0.0                           # m toward the porch (+x); 0 = the car stays at its stock place (moving it 0.9 m was undone: no
+                                         # placement / layer / occluder / cull / breakable-box entries and no car_edges records are written)
 # float runs of the level pak that are the car's but no placement (found by the car's world coordinates in the pak):
 CAR_OCCLUDER = (0x124180, 24)            # INTERACTIVE_BG_1: the car's hull as 6 faces x 4 corners, world vec3s (x 41.97 .. 46.18)
 CAR_BG_BOX = 0x173850                    # ... its table entry's world AABB (min3, max3; entry @0x173820, id 0x1f0: faces ptr -> 0x123fa0 -> the corners,
@@ -113,6 +114,8 @@ def _car_body(src):
 
 
 def car_entries(src):
+    if not CAR_MOVE:
+        return []
     import level_edit as L
     p, by = _car_body(src)
     out = []
@@ -214,6 +217,8 @@ def car_edges(src):
     carry them: belt-line vault edges round hood, trunk and sides (CAR_REC_FLAGS belt), the roof's side edges to climb on (roof).  Every point is
     read off the car's own collision (car-local hull top, the walk outward stops where the top ends), then placed with the moved body matrix.
     -> [edge dicts] (prev / next relative, from 0)"""
+    if not CAR_MOVE:
+        return []
     loc, Mw = _car_hull(src)
     R = Mw[:3, :3] / np.linalg.norm(Mw[:3, :3], axis=1, keepdims=True)
     up = R[1] / np.linalg.norm(R[1])
