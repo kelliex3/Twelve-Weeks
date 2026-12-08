@@ -55,7 +55,7 @@ CONTENT = {
         ("b", "RECONNECT keeps your spot and your stuff for 90 s. FIX STUCK PLAYER when you can't move."),
         ("b", "AGILITY's crouch and walk bonus finally works."),
         ("b", "Melee: finishers play out, dodge out of combos, smoother camera."),
-        ("b", "Houses: the fence vaults from both sides, and the sedan by the porch can be vaulted."),
+        ("b", "Houses: the fence vaults from both sides."),
         ("b", "Real ping on the scoreboard and up to ~50 ms less delay."),
         ("b", "Voice volume sliders, the game's own key pictures in prompts."),
         ("b", "The Epic Games version and PCs without AVX2 are supported now. Reading this on one? Then it works."),
