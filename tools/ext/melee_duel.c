@@ -299,10 +299,16 @@ static uint64_t g_mdu_fw_move;   // the engine move of the swing mdu_fw_begin is
 // punch rule for weapons too.
 static int g_mdu_fw_wpn = -1;   // the weapon set of the running weapon-finisher intro (-1 = none)
 static const char *mdu_set_name(int set) { return set == MDU_1HBLUNT ? "1h blunt" : set == MDU_1HBLADE ? "1h blade" : set == MDU_2H ? "2h" : set == MDU_KNIFE ? "knife" : "fists"; }
+// Fists too now (user: "the finishing punch not go to finisher straight away but instead play a regular punch and then the 2nd half of a finisher"; B log
+// 'FINISHER PUNCH on slot 1: the lethal swing fist-light-attack-1 plays at its SP time (contact in 266 ms, the SP intro abby-fist-kill-kick-face-intro--abby of
+// fist-kick-face-kill would be 500 ms)', then 'FINISHER start ... attacker half from phase 0.950' on both screens): the fists' lethal swing is the finisher's SP
+// intro, as for the weapons above. The ps41 gate first still holds: with no fresh path gate YES the punch path plays and the contact decides. Cost: the downing
+// blow lands at the intro's end (467-500 ms) instead of the punch's 266-386 ms (the complaint that made the punch rule). t2r-fin-fist-punch-old.txt = the
+// punch rule for fists (old).
 static int mdu_fw_weapon_intro(const mdu_row_t *m) {
-    static int old = -1; static uint64_t at; uint64_t n = GetTickCount64();
-    if (old < 0 || n - at > 2000) { at = n; old = GetFileAttributesA("t2r-fin-weapon-intro-ps36.txt") != INVALID_FILE_ATTRIBUTES; }
-    return !old && m->set != MDU_FIST;
+    static int old = -1, fold = -1; static uint64_t at; uint64_t n = GetTickCount64();
+    if (old < 0 || n - at > 2000) { at = n; old = GetFileAttributesA("t2r-fin-weapon-intro-ps36.txt") != INVALID_FILE_ATTRIBUTES; fold = GetFileAttributesA("t2r-fin-fist-punch-old.txt") != INVALID_FILE_ATTRIBUTES; }
+    return !old && (m->set != MDU_FIST || !fold);
 }
 static int mdu_fwpunch_on(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; int o = GetFileAttributesA("t2r-fin-intro-windup.txt") == INVALID_FILE_ATTRIBUTES; if (o != v) xlog("DUEL: finisher windup mode %s", o ? "PUNCH: the lethal swing lands at its own SP time, the finisher's -sync pair starts at its contact (t2r-fin-intro-windup.txt = the SP intro windup)" : "SP INTRO (t2r-fin-intro-windup.txt): the lethal swing is replaced by the finisher's SP intro"); v = o; } return v; }
 static int g_mdu_fw_ptc[T2R_MAX_PEERS]; static uint64_t g_mdu_fw_rsid[T2R_MAX_PEERS], g_mdu_fw_rend[T2R_MAX_PEERS];   // victim side: the partner's finisher windup (its contact ms on its clock, the replica clip, its end here)
