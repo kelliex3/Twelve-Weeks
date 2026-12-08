@@ -70,6 +70,8 @@
 #include "gameplay/melee-aimkeep.hpp"
 #include "gameplay/mv3-anim.hpp"
 #include "gameplay/mv3-glue.hpp"
+#include "gameplay/dpadlog.hpp"
+#include "gameplay/fallprobe.hpp"
 #include "gameplay/bot.hpp"
 #include "gameplay/wpnbreak.hpp"
 #include "gameplay/armor.hpp"
@@ -2619,6 +2621,8 @@ namespace net::replication {
             gameplay::melee_aimkeep::Reset();
             gameplay::mv3_anim::Reset();
             gameplay::mv3_glue::Reset();
+            gameplay::dpadlog::Reset();
+            gameplay::fallprobe::Reset();
             gameplay::bot::Reset();
             gameplay::wpnbreak::Reset();
             gameplay::armor::Reset();

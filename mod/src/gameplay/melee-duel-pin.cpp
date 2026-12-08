@@ -24,6 +24,9 @@
 #include "gameplay/ctxdown.hpp"
 #include "gameplay/dcounter.hpp"
 #include "gameplay/melee-duel-tl.hpp"
+#include "gameplay/melee-duel-parry.hpp"
+#include "gameplay/melee-hit-react.hpp"
+#include "net/ui/prompt-producer.hpp"
 #include "gameplay/motion.hpp"
 #include "sid/sid.hpp"
 
@@ -57,6 +60,10 @@ namespace gameplay::melee_duel_pin {
             bool   qteOpen = false;
             uint64_t qteOpenMs = 0;
             uint64_t qteEndMs = 0;
+            int    qteId = -1, qteShown = -1, qteSlot = -1;   // v5-pinfix3 5: prompt state shown (-1 none, 0 WAIT, 1 PRESS, 2 FAILED)
+            bool   qteOk = false;
+            uint64_t lastPressMs = 0, prevPressMs = 0;   // anti-mash: a press counts only 250 ms after the previous
+            uint64_t dropUntil = 0;                     // the escaped blow's pair is refused for 900 ms
             uint64_t escCoolUntil = 0;
             uint64_t holdAttUntil = 0;
             uint64_t pinRecentUntil = 0;
@@ -68,8 +75,6 @@ namespace gameplay::melee_duel_pin {
             uint64_t wallH = 0;
             int      wallSet = 0;
             uint64_t wallAt = 0;
-            // bystander windup replicas seen from the side
-            uint64_t bystUntil[8] = {};
         };
         PinState g;
 
@@ -198,6 +203,25 @@ namespace gameplay::melee_duel_pin {
         // ---- the victim's swing replica on the pinner's puppet (ext mpn_vic_swing) -----
         // ps39: the last pair's attacker half is kept under the replica, then let go.
         struct Out39 { uint32_t uid = 0; int slot = -1; uint64_t at = 0; } g_out39;
+        // mpn_byst_replica: the windup replica a bystander runs on the pinner's puppet
+        struct BystRep { uint64_t t = 0; int win = 0, row = 0; } g_bystRep[kMaxPeers];
+        bool g_bystCall = false;   // mpn_vic_swing: this call is a bystander's copy
+
+        bool BystOff()
+        {
+            static int v = -1;
+            static uint64_t at = 0;
+            const uint64_t n = ClockMs();
+            if (v < 0 || n - at > 2000) {
+                at = n;
+                const int o = engine::flag::Present("t2r-no-pin-byst-windup.txt") ? 1 : 0;
+                if (o != v) TO1_LOG("pin: bystander windup %s", o
+                    ? "OFF (t2r-no-pin-byst-windup.txt): bystanders get the pair STARTs only"
+                    : "ON - the pin blow's windup also goes to the other peers (MDPO_BYST), longer entry blend on the pin pair half");
+                v = o;
+            }
+            return v != 0;
+        }
 
         void Out39Tick()
         {
@@ -249,7 +273,7 @@ namespace gameplay::melee_duel_pin {
             if (ph > 0.5f) ph = 0.5f;
             const bool full = gameplay::melee_duel_tl::Partner(slot);
             if (full) ph = 0.0f;
-            const float bl = overHalf ? 0.30f : full ? 0.18f : 0.12f;
+            const float bl = (overHalf || g_bystCall) ? 0.30f : full ? 0.18f : 0.12f;   // PS45_PIN_SW_BLEND
             const uint64_t res = engine::anim::AnimateFromSid(static_cast<StringId64>(ent),
                 static_cast<StringId64>(clip), bl, ph);
             for (int l = 0; l < 4; ++l)
@@ -415,6 +439,8 @@ namespace gameplay::melee_duel_pin {
     void Tick()
     {
         const uint64_t now = ClockMs();
+        const bool pe = PressEdge();   // this frame's press edge (tracked outside the window too)
+        if (pe) { g.prevPressMs = g.lastPressMs; g.lastPressMs = now; }
         Out39Tick();   // ps39: let go of the last pair's attacker half under the replica
         // the wall probe behind the victim: read the answer of an earlier frame
         if (g.wallJob) {
@@ -446,10 +472,33 @@ namespace gameplay::melee_duel_pin {
                     const float dx = g.wallTo[0] - g.wallFrom[0], dz = g.wallTo[2] - g.wallFrom[2];
                     const float dl = std::sqrt(dx * dx + dz * dz);
                     const float yaw = dl > 0.01f ? std::atan2(-dx / dl, -dz / dl) : 0.0f;
-                    const float ap[7] = { hx, g.wallFrom[1], hz, 0.0f,
-                                          std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
+                    float ap[7] = { hx, g.wallFrom[1], hz, 0.0f,
+                                    std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
                     const uint64_t h = NetPlayers::BySlot(static_cast<int>(g.slot)).npcSid;
-                    if (!Play(en[0], static_cast<int>(g.slot), h, ap, "PUSH"))
+                    // the ext's push row pick: every ENTER row is solved on the wall frame and
+                    // the one whose authored spots fit both bodies best wins (the hint row first).
+                    float vl8[8], me8[8];
+                    if (!melee_duel_parry::PuppetLocator(h, vl8))
+                        vl8[0] = g.wallFrom[0], vl8[1] = g.wallFrom[1], vl8[2] = g.wallFrom[2], vl8[3] = 1.0f,
+                        vl8[4] = vl8[5] = vl8[6] = 0.0f, vl8[7] = 1.0f;
+                    int best = en[0];
+                    float bestScore = 1e9f;
+                    if (MyLoc8(me8)) {
+                        const float vd = std::sqrt((vl8[0] - me8[0]) * (vl8[0] - me8[0]) + (vl8[2] - me8[2]) * (vl8[2] - me8[2]));
+                        for (int i = 0; i < n; ++i) {
+                            float tryAp[7], da = 0.0f, sa[3];
+                            if (!melee_duel_parry::CdAnchorAt(en[i], h, vl8, me8, 0.0f, tryAp, &da, sa)) continue;
+                            if (da > core::kAttMax) continue;
+                            const float auth = melee_duel_parry::MduAuthDist(en[i], h);
+                            const float score = da + std::fabs(auth - vd);
+                            if (score < bestScore) {
+                                bestScore = score; best = en[i];
+                                for (int k = 0; k < 7; ++k) ap[k] = tryAp[k];
+                            }
+                        }
+                        TO1_LOG("mpn: push row %s (best of %d ENTER rows, score %.2f)", MPN_ROWS[best].name, n, static_cast<double>(bestScore));
+                    }
+                    if (!Play(best, static_cast<int>(g.slot), h, ap, "PUSH"))
                         End("the push pair was refused", 1);
                 } else {
                     End("no push rows for this set", 1);
@@ -465,16 +514,40 @@ namespace gameplay::melee_duel_pin {
             g.qteOpenMs = 0;
             g.qteEndMs = 0;
         }
-        // a press during the QTE: inside the window = escape, before it = burnt
-        if (g.qteOpen && PressEdge()) {
-            if (core::PressValid(now, g.qteOpenMs, g.qteEndMs)) QtePress(now);
-            else EarlyPress(now);
+        // the prompt: WAIT from the blow's START, PRESS at the window start
+        if (g.qteOpen) {
+            const int want = now < RingAt() ? 0 : 1;
+            if (want != g.qteShown) {
+                g.qteShown = want;
+                TO1_LOG("mpn: QTE %d %s (ring at %llu ms, window ends %llu ms)", g.qteId,
+                    want ? "PRESS - Escape!" : "WAIT - the ring fills toward the press",
+                    static_cast<unsigned long long>(RingAt()), static_cast<unsigned long long>(g.qteEndMs));
+                // the prompt's own cues: select when PRESS appears, error on a failed press
+                if (want == 1)
+                    melee_duel_parry::EsfxPlay("sfx-select", SID("player"), nullptr);
+            }
+        }
+        // a press during the QTE: inside the window = escape, before it = FAILED for this blow
+        if (g.qteOpen && pe) {
+            if (g.prevPressMs && now - g.prevPressMs < 250) {   // MPN_LOCK_MS: mash
+                TO1_LOG("mpn: QTE press %llu ms after the previous one (< 250) ignored - mash, one more press escapes",
+                    static_cast<unsigned long long>(now - g.prevPressMs));
+            } else if (core::PressValid(now, g.qteOpenMs, g.qteEndMs)) { g.qteOk = true; QtePress(now); }
+            else {
+                g.qteShown = 2;   // Too early: the prompt stays failed for the rest of the blow
+                melee_duel_parry::EsfxPlay("sfx-menu-error", SID("player"), nullptr);
+                EarlyPress(now);
+            }
         }
         // cooldowns expire
         if (now >= g.escCoolUntil) g.escCoolUntil = 0;
         if (now >= g.holdAttUntil) g.holdAttUntil = 0;
         if (now >= g.pinRecentUntil) g.pinRecentUntil = 0;
         if (now >= g.swingGuardUntil) g.swingGuardUntil = 0;
+        // the prompt owner: the real pin QTE state (overrides the exchange-window feed)
+        if (g.qteOpen || g.qteEndMs)
+            net::ui::prompt_producer::NotePin(g.qteSlot, g.qteOpen, g.qteOpenMs, g.qteEndMs,
+                                              RingAt(), pe, false);
         // pin ends after a bounded window
         if (now - g.startMs > 10000) {
             g.active = false;
@@ -496,6 +569,10 @@ namespace gameplay::melee_duel_pin {
             return g.slot == static_cast<uint32_t>(slot);
         if (!vl || !me)
             return false;
+        if (now < g.escCoolUntil)
+            return false;   // escaped a pin recently: no re-pin
+        if (gameplay::melee_hit_react::ReactionActive())
+            return false;   // our own hit reaction runs (a simultaneous trade): plain blow
         // The victim must be in front of us and within reach.
         const float dx = vl[0] - me[0], dz = vl[2] - me[2];
         const float d = std::sqrt(dx * dx + dz * dz);
@@ -602,9 +679,21 @@ namespace gameplay::melee_duel_pin {
         // MSG_MEX family 5: MDPO_BLOW(8), MDPO_ESC(9), MDPO_END(10), MDPO_BYST(7)
         const uint8_t op = buf[1];
         switch (op) {
-        case core::kOpBlow:   // attacker -> victim: pin blow landed
-            BlowContact(ClockMs());
+        case core::kOpBlow: {   // attacker -> victim: {id, win lo, win hi}
+            const uint64_t now = ClockMs();
+            if (g.active && g.slot == slot) { BlowContact(now); break; }   // we are the pinner
+            if (len < 7) break;
+            const int win = buf[5] | (buf[6] << 8);
+            g.qteOpen = true;
+            g.qteOpenMs = now;
+            g.qteEndMs = now + static_cast<uint64_t>(win) + static_cast<uint64_t>(core::kGraceMs);
+            g.qteId = buf[4];
+            g.qteSlot = static_cast<int>(slot);
+            g.qteOk = false;
+            g.qteShown = -1;   // no QTE starts burnt (v5-pinfix3)
+            TO1_LOG("mpn: pin blow %d on us by slot %u: QTE open, window %d ms (+grace)", g.qteId, slot, win);
             break;
+        }
         case core::kOpEsc:    // victim -> attacker: escape press
             if (g.qteOpen) {
                 g.qteOpen = false;
@@ -613,11 +702,31 @@ namespace gameplay::melee_duel_pin {
             break;
         case core::kOpEnd:    // pin ended
             g.active = false;
+            g.qteOpen = false;
+            g.qteOpenMs = 0;
+            g.qteEndMs = 0;
+            g.qteOk = false;
+            g.dropUntil = 0;
             break;
-        case core::kOpByst:   // bystander windup: a pin blow's windup seen from the side
-            g.bystUntil[slot] = ClockMs() + core::kAfterMs;
-            TO1_LOG("mpn: bystander windup of slot%u taken", slot);
+        case core::kOpByst: {   // MDPO_BYST: slot's pin blow windup as a bystander sees it
+            // {5, 7, uid lo, uid hi} + [win lo, win hi, row, ?] + [u64 clip]
+            if (len < 8 || Off() || BystOff() || slot == static_cast<uint32_t>(net::session::MySlot())) break;
+            const uint64_t now = ClockMs();
+            if ((g.active && g.slot == static_cast<int>(slot))
+                || (net::anim::paired::Active() && net::anim::paired::Get().role == 2
+                    && net::anim::paired::Get().att == static_cast<int>(slot))
+                || (g.active && static_cast<int>(slot) == g.slot && g.qteEndMs && now <= g.qteEndMs + 400)) break;   // we are its pin's victim / pinner
+            const int win = buf[5] | (buf[6] << 8);
+            if (buf[7] >= static_cast<int>(MPN_ROWS_N) || win < 100 || win > 1500) break;
+            uint64_t sc = 0;
+            if (len >= 16) std::memcpy(&sc, buf + 8, 8);
+            g_bystCall = true;
+            VicSwing(slot, &MPN_ROWS[buf[7]], win, sc);
+            g_bystCall = false;
+            g_bystRep[slot] = { now, win, buf[7] };
+            TO1_LOG("mpn: PIN windup of slot %u seen as a bystander: %s swing on its puppet, crossfade 0.30 s over the held pair half (MDPO_BYST)", slot, MPN_ROWS[buf[7]].move);
             break;
+        }
         default:
             break;
         }
@@ -636,9 +745,14 @@ namespace gameplay::melee_duel_pin {
     int NoteHit(uint32_t slot, uint64_t w, float dmg)
     {
         // ext mpn_note_hit: 1 = drop the blow (the pin takes it).
-        (void)w;
+        const uint64_t now = ClockMs();
+        // we escaped this blow: its pair is refused for 900 ms (ext vq_drop_until)
+        if (g.qteOk && g.dropUntil && now < g.dropUntil && static_cast<int>(slot) == g.qteSlot)
+            return 1;
         if (!g.active || g.slot != slot || !(dmg > 0.0f)) return 0;
-        BlowContact(ClockMs());
+        TO1_LOG("mpn: pin blow took the hit (weapon %llx, dmg %.0f)",
+            static_cast<unsigned long long>(w), static_cast<double>(dmg));
+        BlowContact(now);
         return 1;
     }
 
@@ -662,18 +776,24 @@ namespace gameplay::melee_duel_pin {
 
     bool BystPair(uint64_t move) noexcept
     {
-        // ext mpn_byst_pair: is this move a pin pair (a wall-attack / low-cover row)?
-        for (int i = 0; i < ctxdown::Count(); ++i)
-            if (SID(ctxdown::At(i).name) == move)
-                return core::PairIsPinName(ctxdown::At(i).name);
-        return false;
+        // ext mpn_byst_pair: a wall / low-cover pin blow pair (mp-*-wall-attack-* /
+        // mp-*-cover-attack-*) that a bystander watches
+        if (BystOff()) return false;
+        const int cd = melee_duel_parry::CdPairOfMove(move);
+        if (cd < 0) return false;
+        const char* n = melee_duel_parry::CdName(cd);
+        if (!n || std::strncmp(n, "mp-", 3) != 0) return false;
+        return std::strstr(n, "wall-attack") != nullptr || std::strstr(n, "cover-attack") != nullptr;
     }
 
     bool BystReplica(int slot) noexcept
     {
-        // ext mpn_byst_replica: the pinner's windup replica plays on this slot's puppet.
-        if (slot < 0 || slot >= kMaxPeers) return false;
-        return g.bystUntil[slot] != 0 && ClockMs() < g.bystUntil[slot];
+        // ext mpn_byst_replica: the windup replica runs on that attacker's puppet
+        // from the arrival to about the window's end + 0.5 s
+        if (slot < 0 || slot >= kMaxPeers || BystOff() || !g_bystRep[slot].t) return false;
+        const uint64_t now = ClockMs();
+        return now >= g_bystRep[slot].t
+            && now - g_bystRep[slot].t <= static_cast<uint64_t>(g_bystRep[slot].win) + 500;
     }
 
     void EarlyPress(uint64_t now)
@@ -697,6 +817,9 @@ namespace gameplay::melee_duel_pin {
         net::session::SendEventRaw(static_cast<uint8_t>(NEVT_MEX), body, 8,
                                    static_cast<uint8_t>(g.slot));
         g.qteOpen = false;
+        g.qteOpenMs = 0;
+        g.qteEndMs = 0;   // a valid escape: no "Too late" linger
+        g.dropUntil = now + 900;   // the escaped blow's pair is refused (ext vq_drop_until)
         g.escCoolUntil = now + static_cast<uint64_t>(core::kEscCoolMs);
         // the counter that follows a pin escape is a pin escape (its own damage)
         gameplay::dcounter::NotePinEscape(static_cast<int>(g.slot), now);

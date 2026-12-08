@@ -46,6 +46,10 @@
 #include "engine/render-camera.hpp"
 #include "engine/local-player.hpp"
 #include "net/match/downed-state.hpp"
+#include "net/anti-cheat.hpp"
+#include "engine/edge-probe.hpp"
+#include "gameplay/dpadlog.hpp"
+#include "gameplay/fallprobe.hpp"
 #include "net/anim/paired.hpp"
 #include "gameplay/melee-v2.hpp"
 #include "gameplay/melee-camcont.hpp"
@@ -406,6 +410,11 @@ namespace boot {
 			gameplay::melee_aimkeep::Tick();
 			gameplay::mv3_anim::Tick();
 			gameplay::mv3_glue::Tick(now);
+			net::anti_cheat::Tick(now);   // TO1_ANTICHEAT builds only; inert otherwise
+			engine::edge_probe::Install();   // dev only: no-op in release, hooks once
+			gameplay::fallprobe::Install();  // the fall-kill thresholds (idempotent)
+			gameplay::fallprobe::Tick();     // the game rewrites G: re-set it
+			gameplay::dpadlog::Tick(now);    // weapon cross / d-pad logger
 			gameplay::bot::Tick(now);
 			gameplay::wpnbreak::Tick(now);
 			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state

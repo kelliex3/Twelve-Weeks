@@ -159,9 +159,35 @@ namespace net::ui::prompt_producer {
             uint64_t open = 0, end = 0, ring = 0;
         } gPin;
         lc::CounterState gPinState;
+        // the pin owner's own QTE (melee_duel_pin) when it runs: it overrides the
+        // exchange-window approximation below.
+        struct PinQte { bool on = false, pressEdge = false, lenient = false; int peer = -1; uint64_t open = 0, end = 0, burnAt = 0; } gPinQte;
 
         void FeedPin(bool oldTexts)
         {
+            if (gPinQte.end) {   // the pin owner drives the prompt
+                if (gPinQte.end != gPin.end) gPinState.Reset();
+                gPin.peer = gPinQte.peer;
+                gPin.open = gPinQte.open;
+                gPin.end = gPinQte.end;
+                gPin.ring = lc::RingAt(gPin.open, gPin.end, lc::kPinRingMs, lc::kPinGraceMs);
+                const uint64_t now = NowMs();
+                const lc::Label l = lc::Counter(now, gPinQte.on, gPin.open, gPin.end,
+                                                gPinQte.burnAt, gPinQte.pressEdge,
+                                                oldTexts, gPinQte.lenient, lc::Style::Pin,
+                                                gPinState);
+                gPinQte.pressEdge = false;
+                float x = 0.0f, y = 0.0f;
+                PeerAnchor(gPin.peer, x, y);
+                Offer(gSlot0, 2, l, x, y);
+                if (l.valid && (l.kind == Kind::Press || l.kind == Kind::Text)) {
+                    Offer(gSlot1, 5, l, x, y);
+                    if (!prompt_anim::RegularOptIn())
+                        Offer(gSlot0, 4, l, x, y);
+                }
+                if (!gPinState.lateUntil && !l.valid) { gPin.end = 0; gPinQte.end = 0; }
+                return;
+            }
             if (!net::match::melee_bridge::Installed()) return;
             namespace Exchange = gameplay::melee_exchange;
             const bool live = Exchange::CurrentRole() == Exchange::kDefender &&
@@ -345,6 +371,19 @@ namespace net::ui::prompt_producer {
         }
 
     } // namespace
+
+    void NotePin(int peer, bool on, uint64_t openMs, uint64_t endMs,
+                 uint64_t burnAt, bool pressEdge, bool lenient)
+    {
+        if (gPinQte.end != endMs) gPinState.Reset();
+        gPinQte.peer = peer;
+        gPinQte.on = on;
+        gPinQte.open = openMs;
+        gPinQte.end = endMs;
+        gPinQte.burnAt = burnAt;
+        gPinQte.lenient = lenient;
+        if (pressEdge) gPinQte.pressEdge = true;
+    }
 
     void NotePullout(int peer, bool on, uint64_t openMs, uint64_t endMs)
     {

@@ -34,10 +34,14 @@
 #include "engine/render-camera.hpp"
 #include "engine/script.hpp"
 #include "engine/backpack-prop.hpp"
+#include "engine/joints.hpp"
 #include "engine/local-player.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"
+#include "net/match/nametag.hpp"
+#include "net/match/match.hpp"
+#include "net/ui/net-gui2.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
 #include "net/online/net-session.hpp"
@@ -344,6 +348,194 @@ namespace gameplay::bot {
                 std::snprintf(why, wn, "faced slot %d (yaw %.0f deg, flat dist %.2f m)", s, static_cast<double>(yaw * 57.2958f),
                     static_cast<double>(std::sqrt((o[0] - me[0]) * (o[0] - me[0]) + (o[2] - me[2]) * (o[2] - me[2]))));
                 return 1;
+            }
+            if (std::strcmp(cmd, "pullpos") == 0) {
+                // ps45 prone: next to the nearest prone enemy, on one side of its body
+                // axis (0 past its head, +90 its left, 180 its feet), m away, facing it
+                char side[16] = "feet";
+                float m = 1.0f;
+                std::sscanf(args, "%15s %f", side, &m);
+                const int s = Opp(o);
+                if (s < 0 || !haveMe) return el > kTimeoutDefault ? (std::snprintf(why, wn, "no live enemy for pullpos"), -1) : 0;
+                const NetPlayer& vp = NetPlayers::BySlot(s);
+                const Transform vt = LOCATOR::GET_TRANSFORM(vp.npcSid);
+                if (!std::isfinite(vt.Position.x)) return el > kTimeoutDefault ? (std::snprintf(why, wn, "no victim locator"), -1) : 0;
+                const float fx = 2.0f * (vt.Rotation.x * vt.Rotation.z + vt.Rotation.w * vt.Rotation.y);
+                const float fz = 1.0f - 2.0f * (vt.Rotation.x * vt.Rotation.x + vt.Rotation.y * vt.Rotation.y);
+                const float bearing = std::strcmp(side, "left") == 0 ? 90.0f
+                                    : std::strcmp(side, "right") == 0 ? -90.0f
+                                    : std::strcmp(side, "head") == 0 ? 0.0f : 180.0f;
+                const float a = bearing * 0.0174533f;
+                // +x is the body's left when facing +z: left = (fz, -fx)
+                const float dx = fx * std::cos(a) + fz * std::sin(a);
+                const float dz = fz * std::cos(a) - fx * std::sin(a);
+                const float px = vt.Position.x + dx * m, pz = vt.Position.z + dz * m;
+                const float yaw = std::atan2(vt.Position.x - px, vt.Position.z - pz);
+                float t[4] = { px, vt.Position.y, pz, yaw * 57.2958f };
+                Teleport(t);
+                std::snprintf(why, wn, "pullpos %s %.2f m at slot %d -> %.2f %.2f yaw %.0f", side, static_cast<double>(m), s,
+                    static_cast<double>(px), static_cast<double>(pz), static_cast<double>(yaw * 57.2958f));
+                return 1;
+            }
+            if (std::strcmp(cmd, "posedump") == 0) {
+                // "posedump <tag>" = our body's joint world pos + quat (get-joint-locator) and the held weapon -> t2r-pose-<tag>.json
+                char tag[64] = "";
+                if (std::sscanf(args, "%63s", tag) != 1 || !tag[0]) { std::snprintf(why, wn, "need a tag"); return -1; }
+                if (!BotReady()) return el > 15000 ? (std::snprintf(why, wn, "not in a live match"), -1) : 0;
+                char fn[96];
+                std::snprintf(fn, sizeof fn, "t2r-pose-%s.json", tag);
+                FILE* f = std::fopen(fn, "w");
+                if (!f) { std::snprintf(why, wn, "cannot write %s", fn); return -1; }
+                const uint64_t wid = engine::backpack_prop::CurrentWeapon();
+                uint64_t none = 0;
+                const uint64_t aimRaw = DC::Call<"player-is-aiming?">(0, &none);
+                const bool aiming = aimRaw != ~0ULL && (aimRaw & 0xff);
+                std::fprintf(f, "{"tag": "%s", "weapon_id": "%016llx", "aiming": %d, "joint_format": "x y z qx qy qz qw (world)",\n", tag,
+                    static_cast<unsigned long long>(wid), aiming ? 1 : 0);
+                float lb[16];
+                const float* pl = LOCATOR::GET_TRANSFORM(SID("player")).Position.x ? nullptr : nullptr;
+                (void)pl;
+                const Transform lt = LOCATOR::GET_TRANSFORM(SID("player"));
+                std::fprintf(f, " "locator": [%.5f, %.5f, %.5f, %.6f, %.6f, %.6f, %.6f],\n",
+                    lt.Position.x, lt.Position.y, lt.Position.z, lt.Rotation.x, lt.Rotation.y, lt.Rotation.z, lt.Rotation.w);
+                std::fprintf(f, " "joints": {");
+                static const char* const PJ[] = {"root","pelvis","spinea","spineb","spinec","spined","neck","heada","headb","jaw","l_clavicle","r_clavicle",
+                    "l_shoulder","r_shoulder","l_elbow","r_elbow","l_wrist","r_wrist","l_palm","r_palm","l_hand_prop","r_hand_prop","l_hand_prop_attachment",
+                    "r_hand_prop_attachment","spine_prop","spine_prop_attachment","r_upper_leg","l_upper_leg","r_knee","l_knee","r_ankle","l_ankle","r_ball","l_ball",
+                    "r_toe","l_toe","r_heel","l_heel","l_thumba","r_thumba","l_thumbb","r_thumbb","l_thumbc","r_thumbc","l_index_meta","r_index_meta","l_indexa",
+                    "r_indexa","l_indexb","r_indexb","l_indexc","r_indexc","l_middle_meta","r_middle_meta","l_middlea","r_middlea","l_middleb","r_middleb","l_middlec",
+                    "r_middlec","l_ring_meta","r_ring_meta","l_ringa","r_ringa","l_ringb","r_ringb","l_ringc","r_ringc","l_pinky_meta","r_pinky_meta","l_pinkya",
+                    "r_pinkya","l_pinkyb","r_pinkyb","l_pinkyc","r_pinkyc","l_eyeball","r_eyeball"};
+                int nj = 0;
+                for (const char* jn : PJ) {
+                    float jp[3] = {0,0,0};
+                    const bool ok = engine::joints::Position(SID("player"), jn, jp);
+                    if (!ok) continue;
+                    if (nj++) std::fprintf(f, ",");
+                    std::fprintf(f, "\n  "%s": {"pos": [%.5f, %.5f, %.5f], "pos_ok": %d}", jn, jp[0], jp[1], jp[2], ok ? 1 : 0);
+                }
+                std::fprintf(f, "\n },\n "weapon": {"process": "%016llx"}\n }}\n", static_cast<unsigned long long>(wid));
+                std::fclose(f);
+                std::snprintf(why, wn, "posedump %s: %d joints, weapon %016llx, aiming %d", tag, nj, static_cast<unsigned long long>(wid), aiming ? 1 : 0);
+                return 1;
+            }
+            if (std::strcmp(cmd, "bpmenu") == 0) {
+                // "bpmenu open|close" = engine-level pad press of "inventory-open"
+                if (!BotReady()) return el > 15000 ? (std::snprintf(why, wn, "not in a live match"), -1) : 0;
+                const int want = std::strcmp(args, "open") == 0;
+                if (g.ph == 0) {
+                    const int before = net::gui2::PlayerMenuActive();
+                    const bool act = before > 0;
+                    if (act == want) { std::snprintf(why, wn, "backpack menu already %s", want ? "open" : "closed"); return 1; }
+                    engine::padinject::Press("inventory-open", 160);
+                    g.ph = 1;
+                    TO1_LOG("bot: bpmenu %s requested (menu active before %d) tms %llu", want ? "open" : "close", before,
+                        static_cast<unsigned long long>(PT_MS()));
+                    return 0;
+                }
+                const uint64_t now2 = Now();
+                const bool act = net::gui2::PlayerMenuActive() > 0;
+                if (act == want) { std::snprintf(why, wn, "backpack menu %s", want ? "open" : "closed"); return 1; }
+                return now2 - now > 3000 ? (std::snprintf(why, wn, "menu2-player-menu-active? still %d", act ? 1 : 0), -1) : 0;
+            }
+            if (std::strcmp(cmd, "aimat") == 0) {
+                // "aimat <ms> [height m]" = closed-loop camera aim onto the opponent's body via the right stick
+                int ms = 1500; float h = 1.2f;
+                std::sscanf(args, "%d %f", &ms, &h);
+                const int s = Opp(o);
+                float cp[3], cd[3];
+                if (s < 0 || !net::match::nametag::CamPosDir(cp, cd)) return el > 10000 ? (std::snprintf(why, wn, "no live enemy / no camera"), -1) : 0;
+                if (g.ph == 0) { engine::padinject::Press("aim", 0); engine::padinject::Press("aim", 0); g.ph = 1; g.a0 = 0; }
+                const float tx = o[0] - cp[0], ty = o[1] + h - cp[1], tz = o[2] - cp[2];
+                const float fl = std::sqrt(tx * tx + tz * tz);
+                const float ey = std::atan2(tx, tz) - std::atan2(cd[0], cd[2]);
+                const float ep = std::atan2(ty, fl) - std::atan2(cd[1], std::sqrt(cd[0] * cd[0] + cd[2] * cd[2]));
+                static float sy = 1.0f, sp = 1.0f, pey = 0.0f, pep = 0.0f;
+                if (!g.a0 || now - g.a0 >= 250) {
+                    if (g.a0) {
+                        if (std::fabs(pey) > 0.05f && std::fabs(ey) > std::fabs(pey) + 0.01f) sy = -sy;
+                        if (std::fabs(pep) > 0.05f && std::fabs(ep) > std::fabs(pep) + 0.01f) sp = -sp;
+                    }
+                    pey = ey; pep = ep; g.a0 = now;
+                }
+                float rx = sy * ey * 4.0f, ry = sp * ep * 4.0f;
+                if (std::fabs(rx) < 0.2f) rx = rx < 0 ? -0.2f : 0.2f;
+                if (std::fabs(ry) < 0.2f) ry = ry < 0 ? -0.2f : 0.2f;
+                if (rx > 1.0f) rx = 1.0f; if (rx < -1.0f) rx = -1.0f;
+                if (ry > 1.0f) ry = 1.0f; if (ry < -1.0f) ry = -1.0f;
+                if (std::fabs(ey) < 0.008f) rx = 0.0f;
+                if (std::fabs(ep) < 0.008f) ry = 0.0f;
+                engine::pad::Stick(0.0f, 0.0f, rx, ry, 60);
+                if (el < static_cast<uint64_t>(ms)) return 0;
+                engine::pad::StickOff();
+                std::snprintf(why, wn, "camera on slot %d: yaw error %.1f deg, pitch error %.1f deg (stick signs %+.0f %+.0f), dist %.1f m", s,
+                    static_cast<double>(ey * 57.2958f), static_cast<double>(ep * 57.2958f), sy, sp, static_cast<double>(fl));
+                return 1;
+            }
+            if (std::strcmp(cmd, "box") == 0) {
+                // "box [dist]" = stand dist m (default 1.0) from the nearest closed + ready
+                // supply box facing it, then press interact.
+                float dist = 1.0f; std::sscanf(args, "%f", &dist);
+                if (!BotReady()) return el > kTimeoutWalk ? (std::snprintf(why, wn, "not in a live match"), -1) : 0;
+                if ((net::anim::paired::Active() || OurSwing()) && el < kTimeoutDefault) return 0;
+                const float nowSec = net::match::Get().NowSec();
+                NetPlayers::SupplyBox* best = nullptr;
+                float bd = 1e9f;
+                for (NetPlayers::SupplyBox& b : NetPlayers::supplyBoxes) {
+                    if (!b.CanOpenSupplyBox(nowSec)) continue;
+                    const float d = b.GetDistanceToPlayer();
+                    if (d < bd) { bd = d; best = &b; }
+                }
+                if (!best) { std::snprintf(why, wn, "no closed + ready supply box on this map"); return -1; }
+                const Transform t = LOCATOR::GET_TRANSFORM(best->boxSID);
+                if (!std::isfinite(t.Position.x)) { std::snprintf(why, wn, "supply box locator unreadable"); return -1; }
+                float dx = me[0] - t.Position.x, dz = me[2] - t.Position.z;
+                float dl = std::sqrt(dx * dx + dz * dz);
+                if (dl < 0.05f) { dx = 0.0f; dz = 1.0f; dl = 1.0f; }
+                dx /= dl; dz /= dl;
+                const float px = t.Position.x + dx * dist, pz = t.Position.z + dz * dist;
+                const float yaw = std::atan2(t.Position.x - px, t.Position.z - pz) * 57.2958f;
+                float tt[4] = { px, t.Position.y, pz, yaw };
+                Teleport(tt);
+                PadPress("interact", 120);
+                std::snprintf(why, wn, "stood %.2f m from supply box %llx (was %.2f m), interact pressed",
+                    static_cast<double>(dist), static_cast<unsigned long long>(best->boxSID), static_cast<double>(bd));
+                return 1;
+            }
+            if (std::strcmp(cmd, "duel-human") == 0) {
+                // "duel-human <aggressor|dodger|average> [seed N] [ms N]" = a long-running
+                // human fight model against the nearest enemy: reacts to its swing with a
+                // dodge, swings back in the gaps, with a deterministic per-seed jitter.
+                char mode[16] = "average";
+                int seed = 0, ms = 120000;
+                std::sscanf(args, "%15s", mode);
+                if (const char* q = std::strstr(args, "seed")) seed = std::atoi(q + 4);
+                if (const char* q = std::strstr(args, "ms")) ms = std::atoi(q + 2);
+                if (ms < 1000) ms = 1000;
+                if (g.ph == 0) {
+                    g.ph = 1; g.a0 = now; g.a1 = 0; g.i0 = static_cast<uint32_t>(seed); g.i1 = 0; g.f0 = 0.0f;
+                    TO1_LOG("bot: duel-human %s (seed %d, %d ms) - fighting the nearest enemy tms %llu",
+                        mode, seed, ms, static_cast<unsigned long long>(PT_MS()));
+                    return 0;
+                }
+                if (el >= static_cast<uint64_t>(ms)) {
+                    std::snprintf(why, wn, "duel-human %s over: %.0f action(s)", mode, static_cast<double>(g.f0));
+                    return 1;
+                }
+                const int s = Opp(o);
+                if (s < 0 || !haveMe) return el > kTimeoutWalk ? (std::snprintf(why, wn, "no live enemy"), -1) : 0;
+                const bool busy = OurSwing() || net::anim::paired::Active() || net::match::downed::IsDown();
+                const uint64_t sw = melee_dodge::SwingMs(s);
+                const bool theirs = sw && now >= sw && now - sw < 1200;
+                const int md = std::strcmp(mode, "dodger") == 0 ? 0 : std::strcmp(mode, "aggressor") == 0 ? 2 : 1;
+                auto rnd = [&]() { g.i0 = g.i0 * 1664525u + 1013904223u; return g.i0; };
+                if (theirs && !busy && md != 2) {          // dodge the announced swing
+                    if (!g.i1) { g.a1 = now + 120 + rnd() % 220; g.i1 = 1; }
+                    else if (now >= g.a1) { PadPress("evade", 120); g.i1 = 0; g.f0 += 1.0f; }
+                } else if (!busy && (!theirs || md == 2)) {  // swing in the gap
+                    if (now - g.a1 >= 350 + rnd() % 300) { PadPress("melee-attack", 110); g.a1 = now; g.f0 += 1.0f; }
+                }
+                return 0;
             }
             if (std::strcmp(cmd, "approach") == 0 || std::strcmp(cmd, "retreat") == 0) {
                 const int ap = cmd[0] == 'a';

@@ -34,6 +34,11 @@ namespace net::ui::prompt_producer {
 
     void NoteGiftCarried(int kind);   // -1 = no gift, 0..3 = ext GIFT_K index
 
+    // melee_duel_pin.c's QTE, fed by the pin owner: WAIT -> PRESS -> "Too late".
+    // `pressEdge` is this frame's press, `lenient` the pin's lenient rule.
+    void NotePin(int peer, bool on, uint64_t openMs, uint64_t endMs,
+                 uint64_t burnAt, bool pressEdge, bool lenient);
+
     void SetGiftPeerRoom(int peer, bool known, uint8_t roomMask);
 
 }
