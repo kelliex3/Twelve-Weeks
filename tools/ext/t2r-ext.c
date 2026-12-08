@@ -582,6 +582,7 @@ static void hr_note_original(uint32_t from);
 // TLOU2's own death clip for the hit side; the victim announces it so every screen plays the same one on the dying body; a flamethrower kill (standing or
 // downed) plays SP's burning death + fire on the body
 #define MSG_GORE_SYNC 0x74         // peer msg (ours): [u8 headshot][u64 weapon] the shooter's killing shot on a DOWNED player: the victim's own body gets the same gore (own_gore_kill)
+#define MSG_CORPSE_GORE 0x7E       // peer msg (ours): [u8 victim slot][u64 weapon][u8 n][u64 gore region x n] a hit on a dead body before its respawn (corpse_gore_send): every other screen gores its copy of the body
 static void own_gore_kill(uint64_t w, uint32_t att_slot, int snipe);
 // helpcall.c: ping a downed teammate / call for help while downed, MSG_HELPCALL 0x9D
 static void hc_ping_tick(uint64_t enemy_cand);               // the mark button on a downed teammate (called from the mark tick)
@@ -599,6 +600,8 @@ static void hs_arm(uint64_t ent, int force, int delay_ms);  // the body just die
 static int hs_recent(uint64_t ent);
 static int hs_play(uint64_t ent);                           // 1 = the headshot take was started on ent
 static void gore_sync_recv(uint32_t from, const uint8_t *buf, uint64_t len);
+static void corpse_gore_recv(uint32_t from, const uint8_t *buf, uint64_t len);
+static void corpse_gore_send(uint32_t vslot, const uint8_t *di);
 #define MSG_DEATHREACT 0x72        // peer msg (ours): [u8 kind 1 downed shot / 2 sniper / 3 burning (flamethrower)][u8 dir 0 fw 1 bw 2 lt 3 rt][u8 weapon class][u8 epoch][u8 prone (downed) - 5th byte is newer, older senders send 4]
 static void dr_recv(uint32_t from, const uint8_t *buf, uint64_t len);
 static int dr_own_begin(int kind, uint64_t w, uint32_t att_slot, float dmg, int prone);
@@ -13865,6 +13868,7 @@ static void dmg_probe(uint64_t p1, uint64_t victim, uint8_t *di, uint32_t p4) {
             if (ch_off < 0 || g_frame - ch_chk > 120) { ch_chk = g_frame; ch_off = GetFileAttributesA("t2r-no-corpse-hit.txt") != INVALID_FILE_ATTRIBUTES; }
             if (!ch_off) {
                 LONG s0 = g_corpse_hit_sends;
+                corpse_gore_send(slot, di);      // the same wound on every other screen (MSG_CORPSE_GORE)
                 g_corpse_hit_slot = (int)slot;
                 g_dmg_tramp(p1, victim, di, p4);
                 g_corpse_hit_slot = -1;
@@ -19651,6 +19655,7 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
     if ((uint8_t)type == 0x7B /* MSG_EXPBOW_BURST, expbow2013.c */) { expbow_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }   // ours: the sender's explosive arrow blew up at that point
     if ((uint8_t)type == MSG_XBOLT) { xb_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }          // ours: a crossbow bolt in / out of that player
     if ((uint8_t)type == MSG_GORE_SYNC) { gore_sync_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }     // ours: the shooter's killing shot (headshot flag + weapon) on us, while downed
+    if ((uint8_t)type == MSG_CORPSE_GORE) { corpse_gore_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }   // ours: that player shot a dead body - the same gore on our copy of it
     if ((uint8_t)type == MSG_DEATHREACT) { dr_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }     // ours: how that player's death plays (deathreact.c)
 #ifndef T2R_RELEASE
     if ((uint8_t)type == 0x92 /* MSG_PAIRTEST, pairtest.c: dev-only, obeyed only with t2r-pairtest-target.txt */) { pt_recv((uint32_t)(uint8_t)slot, buf, len); return 0; }
@@ -32357,6 +32362,158 @@ static void bystander_gore_kill(uint32_t vslot, uint32_t att_slot, int head, uin
     if (fl_old & 0x10) *(uint32_t *)(vp + 0x1a38) = fl_old;
     xlog("gore: bystander - Gore_Spawn called directly on the puppet of slot %u, weapon %llx -> result %llx %llx %llx %llx", vslot,
          (unsigned long long)fnv64(wn), (unsigned long long)out[0], (unsigned long long)out[1], (unsigned long long)out[2], (unsigned long long)out[3]);
+}
+// ---- corpse hits on every screen. The shooter's hit on a dead body is applied locally only (dmg_probe:
+// no hit message reaches the dead player), so the other screens never saw the wound. The shooter now broadcasts MSG_CORPSE_GORE: the weapon
+// and the gore regions the hit struck. The hit entries name skeleton joints (headb, l_knee ...); Gore_Spawn picks its effects by region
+// (targHead, targLKnee ...), so the joints are mapped here. Every other screen calls Gore_Spawn directly on ITS copy of the body with those
+// regions and a lethal-sized damage, the same as the shooter's own corpse hit (gore_spawn_hook forces the lethal pick there):
+// bystanders on the victim's puppet, the victim on its own dead body. A torso hit has no gun gore effect in gore.bin (blood only).
+// Off: t2r-no-corpse-hit.txt (both ends).
+#define CORPSE_GORE_MAX 4
+static int corpse_hit_off(void) {
+    static int off = -1; static uint64_t chk;
+    if (off < 0 || g_frame - chk > 120) { chk = g_frame; off = GetFileAttributesA("t2r-no-corpse-hit.txt") != INVALID_FILE_ATTRIBUTES; }
+    return off;
+}
+static uint64_t corpse_joint_region(uint64_t j) {
+    static uint64_t J[18], R[18]; static int n;
+    if (!n) {
+        static const char *const M[][2] = {{"headb", "targHead"}, {"heada", "targHead"}, {"head", "targHead"}, {"neck", "targNeck"},
+            {"l_knee", "targLKnee"}, {"r_knee", "targRKnee"}, {"l_ankle", "targLAnkle"}, {"r_ankle", "targRAnkle"},
+            {"l_upper_leg", "targLUpperLeg"}, {"r_upper_leg", "targRUpperLeg"}, {"l_elbow", "targLElbow"}, {"r_elbow", "targRElbow"},
+            {"l_wrist", "targLPalm"}, {"r_wrist", "targRPalm"}};
+        for (size_t i = 0; i < sizeof M / sizeof *M; i++) { J[n] = fnv64_rt(M[i][0]); R[n] = fnv64_rt(M[i][1]); n++; }
+    }
+    for (int i = 0; i < n; i++) if (J[i] == j || R[i] == j) return R[i];      // (a hit entry that already names a region keeps it)
+    return 0;
+}
+// the weapon Gore_Spawn is given for it (gore_spawn_hook's swaps: Shorty = over-under, FAR = pistol, El Diablo = hunting rifle)
+static uint64_t corpse_gore_weapon(uint64_t w) {
+    if (w == fnv64("shotgun-shorty")) return fnv64("shotgun-baserri-over-under");
+    if (base_weapon(w) == fnv64("rifle-mpx5")) return fnv64("pistol-beretta");
+    if (base_weapon(w) == fnv64("pistol-el-diablo")) return fnv64("rifle-remington-bolt");
+    return base_weapon(w) ? base_weapon(w) : w;
+}
+static void corpse_gore_send(uint32_t vslot, const uint8_t *di) {
+    static uint64_t last[T2R_MAX_PEERS];
+    static int nl;
+    if (!g_send_tramp || vslot >= T2R_MAX_PEERS || !di || IsBadReadPtr(di, 0x890) || corpse_hit_off()) return;
+    uint64_t w = *(const uint64_t *)(di + 0x20);
+    if (!base_weapon_is_gun(w)) return;
+    uint32_t cnt = *(const uint32_t *)(di + 0x44);
+    if (cnt > 24) cnt = 0;
+    uint64_t reg[CORPSE_GORE_MAX]; int n = 0;
+    for (uint32_t k = 0; k < cnt && n < CORPSE_GORE_MAX; k++) {
+        uint64_t r = corpse_joint_region(*(const uint64_t *)(di + 0x110 + k * 0x50 + 0x38));
+        int dup = !r;
+        for (int i = 0; i < n && !dup; i++) dup = reg[i] == r;
+        if (!dup) reg[n++] = r;
+    }
+    uint64_t now = GetTickCount64();
+    if (!n || (last[vslot] && now - last[vslot] < 50)) {
+        if (LOGCAP(nl, 40)) xlog("corpse gore: hit on slot %u's body (%u hit entries, first joint %llx) - %s", vslot, cnt,
+                                 cnt ? (unsigned long long)*(const uint64_t *)(di + 0x110 + 0x38) : 0ULL, n ? "sent < 50 ms ago, not sent" : "no gore region (torso / no joint), not sent");
+        return;
+    }
+    last[vslot] = now;
+    uint8_t m[10 + CORPSE_GORE_MAX * 8];
+    m[0] = (uint8_t)vslot; memcpy(m + 1, &w, 8); m[9] = (uint8_t)n; memcpy(m + 10, reg, (size_t)n * 8);
+    g_send_tramp(MSG_CORPSE_GORE, m, 10 + (uint64_t)n * 8, 0xff);
+    if (LOGCAP(nl, 40)) xlog("corpse gore: hit on slot %u's body sent to every screen: weapon %llx, %d region(s) %llx %llx", vslot, (unsigned long long)w, n,
+                             (unsigned long long)reg[0], n > 1 ? (unsigned long long)reg[1] : 0ULL);
+}
+static void corpse_gore_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
+    typedef void *(*fn_proc)(uint64_t);
+    typedef uint8_t *(*fn_me)(void);
+    typedef uint8_t *(*fn_peer)(uint32_t);
+    typedef uint8_t *(*fn_cast)(uint8_t *);
+    static uint64_t win[T2R_MAX_PEERS + 1]; static int cnt[T2R_MAX_PEERS + 1];
+    static int nl;
+    if (!buf || len < 18 || from >= T2R_MAX_PEERS || !g_gore_spawn_tramp || gore_fix_off() || corpse_hit_off()) return;
+    uint32_t vslot = buf[0], n = buf[9];
+    if (vslot >= T2R_MAX_PEERS || vslot == from || !n || n > CORPSE_GORE_MAX || len < 10 + (uint64_t)n * 8) return;
+    uint64_t w, reg[CORPSE_GORE_MAX];
+    memcpy(&w, buf + 1, 8); memcpy(reg, buf + 10, (size_t)n * 8);
+    for (uint32_t i = 0; i < n; i++) if (!corpse_joint_region(reg[i])) return;      // only the regions the sender can name (peer msg trust)
+    if (!base_weapon_is_gun(w)) return;
+    uint32_t self = *(uint32_t *)VMA(0x180138090);
+    int own = vslot == self;
+    uint32_t wi = own ? T2R_MAX_PEERS : vslot;
+    uint64_t now = GetTickCount64();
+    if (now - win[wi] > 1000) { win[wi] = now; cnt[wi] = 0; }
+    if (++cnt[wi] > 15) return;                                                     // 15 a second per body at most
+    if (own ? local_hp() > 0.0f : !g_puppet_dead_here[vslot]) {
+        if (LOGCAP(nl, 40)) xlog("corpse gore: slot %u shot %s body, but it is not dead here - skipped", from, own ? "our" : "slot's");
+        return;
+    }
+    if (!own && same_team(from, vslot) && !g_ff_off && pt_deny(PTK_gore_enemy, from)) return;
+    uint8_t *pa = ((fn_peer)t2r_peer)(from);
+    uint64_t ah = pa && !IsBadReadPtr(pa, 0x68) ? *(uint64_t *)(pa + 0x60) : 0;
+    uint8_t *op = ah ? (uint8_t *)((fn_proc)VMA(0x18000A200))(ah) : NULL;
+    uint8_t *chr = NULL, *pl = NULL, *npc_self = NULL;
+    uint64_t vh = 0;
+    fn_cast cast_pl = (fn_cast)((uint8_t *)GetModuleHandleW(NULL) + 0x3ef720), cast_npc = (fn_cast)((uint8_t *)GetModuleHandleW(NULL) + 0x4fb010);
+    if (own) {
+        uint8_t *me = ((fn_me)VMA(0x180050390))();
+        uint8_t *cand[2] = {me, (uint8_t *)((fn_proc)VMA(0x18000A200))(SID_PLAYER)};
+        chr = me; vh = SID_PLAYER;
+        for (int ci = 0; ci < 2; ci++) {
+            uint8_t *c = cand[ci];
+            if (!c || (uint64_t)c < 0x10000 || IsBadReadPtr(c + 0x40, 8)) continue;
+            uint8_t *ti = *(uint8_t **)(c + 0x40);
+            if (!ti || (uint64_t)ti < 0x10000 || IsBadReadPtr(ti + 0x28, 0x20)) continue;
+            uint8_t *pc = cast_pl(c), *nc = cast_npc(c);
+            if ((pc || nc) && !pl && !npc_self) { chr = c; pl = pc; npc_self = nc; }
+        }
+    } else {
+        uint8_t *pv = ((fn_peer)t2r_peer)(vslot);
+        vh = pv && !IsBadReadPtr(pv, 0x68) ? *(uint64_t *)(pv + 0x60) : 0;
+        chr = vh ? (uint8_t *)((fn_proc)VMA(0x18000A200))(vh) : NULL;
+    }
+    if (!chr || (uint64_t)chr < 0x10000 || !op || (uint64_t)op < 0x10000 || IsBadReadPtr(chr + 0x100, 0x50) || IsBadReadPtr(op + 0x100, 0x50)) {
+        if (LOGCAP(nl, 40)) xlog("corpse gore: slot %u shot %s body - body / shooter's puppet not found, skipped", from, own ? "our" : "a");
+        return;
+    }
+    for (uint32_t i = 0; i < n; i++) if (reg[i] == fnv64("targHead")) { hs_mark(vh); break; }
+    if (old_blood_particles()) armor_fx_spawn(fnv64("squib-blood"), vh, reg[0] == fnv64("targHead") ? "headb" : "spined");
+    uint64_t wg = corpse_gore_weapon(w);
+    static __attribute__((aligned(16))) uint8_t ai_buf[0xa8c];
+    static __attribute__((aligned(16))) uint64_t out_buf[0x40];
+    memset(ai_buf, 0, sizeof ai_buf); memset(out_buf, 0, sizeof out_buf);
+    uint8_t *ai = ai_buf; uint64_t *out = out_buf;
+    ((void (*)(void *, int))((uint8_t *)GetModuleHandleW(NULL) + 0x394c10))(ai, 0);
+    *(uint64_t *)(ai + 8) = *(uint64_t *)(op + 0x80);
+    *(uint32_t *)(ai + 0x10) = *(uint32_t *)(op + 0x94);
+    *(uint64_t *)(ai + 0x20) = wg;
+    *(float *)(ai + 0x40) = GORE_LETHAL_DMG;
+    memcpy(ai + 0x110, chr + 0x100, 0x50); memcpy(ai + 0x8e0, chr + 0x100, 0x50); memcpy(ai + 0x950, op + 0x100, 0x50);
+    *(uint32_t *)(ai + 0x9a0) = 1; *(uint64_t *)(ai + 0x9a8) = wg;
+    *(uint32_t *)(ai + 0x48) = n;
+    for (uint32_t i = 0; i < n; i++) *(uint64_t *)(ai + 0x50 + i * 8) = reg[i];
+    // our own body: the one-object Player cast and the shooter puppet's gore type, as own_gore_kill
+    int tbit_set = 0, gt_old = -1, patched = 0;
+    int *own_gt = NULL;
+    if (own) {
+        if (!pl && !npc_self && g_gore_cast_ok && !IsBadReadPtr(chr + 0x1d28, 4)) { tbit_set = 1; pl = chr; }
+        int gt_ref = 0;
+        uint8_t *npc = cast_npc(op);
+        if (npc && !IsBadReadPtr(npc + 0x3da0, 8)) { uint8_t *gp = *(uint8_t **)(npc + 0x3da0); if (gp && !IsBadReadPtr(gp, 4)) gt_ref = *(int *)gp; }
+        if (npc_self && !IsBadReadPtr(npc_self + 0x3da0, 8)) { uint8_t *gp = *(uint8_t **)(npc_self + 0x3da0); if (gp && !IsBadReadPtr(gp, 4)) own_gt = (int *)gp; }
+        else if (pl && !IsBadReadPtr(pl + 0x1d28, 4)) own_gt = (int *)(pl + 0x1d28);
+        gt_old = own_gt ? *own_gt : -1;
+        if (own_gt && (gt_old == 0 || tbit_set) && gt_ref > 0) { *own_gt = gt_ref; patched |= 1; }
+    }
+    uint32_t fl_old = !IsBadReadPtr(chr + 0x1a38, 4) ? *(uint32_t *)(chr + 0x1a38) : 0;
+    if (fl_old & 0x10) { *(uint32_t *)(chr + 0x1a38) = fl_old & ~0x10u; patched |= 2; }
+    if (tbit_set) g_gore_cast_obj = (uint64_t)(uintptr_t)chr;
+    g_gore_spawn_tramp(out, ai, chr);
+    g_gore_cast_obj = 0;
+    if (patched & 1) *own_gt = gt_old;
+    if (patched & 2) *(uint32_t *)(chr + 0x1a38) = fl_old;
+    if (LOGCAP(nl, 60)) xlog("corpse gore: slot %u shot %s body (weapon %llx as %llx, %u region(s) %llx %llx): Gore_Spawn -> %llx %llx %llx %llx", from,
+                             own ? "our dead" : "a dead puppet's", (unsigned long long)w, (unsigned long long)wg, n, (unsigned long long)reg[0],
+                             n > 1 ? (unsigned long long)reg[1] : 0ULL, (unsigned long long)out[0], (unsigned long long)out[1], (unsigned long long)out[2], (unsigned long long)out[3]);
 }
 // The victim half (3.8 s) outlasts the kill (kill_s ~2.6 s): the layer kept playing on the dead body and held the kneel for the
 // rest of the clip while the ragdoll was already on. Ended as the death takes over (not before: a blend-out earlier stands the
