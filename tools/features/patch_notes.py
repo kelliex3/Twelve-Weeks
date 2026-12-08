@@ -58,6 +58,7 @@ CONTENT = {
         ("b", "Convention Center is out of the map rotation for now."),
         ("b", "Real ping on the scoreboard and up to ~50 ms less delay."),
         ("b", "Voice volume sliders, the game's own key pictures in prompts, and SHOULDER SWAP as its own key in MP settings (works outside aim too)."),
+        ("b", "Every language the game has: our menus, server messages and the clan journal follow your game's text language (the new ones are machine translated)."),
         ("b", "The Epic Games version and PCs without AVX2 are supported now. Reading this on one? Then it works."),
         ("sec", "NEW LOOKS"),
         ("h", "WEAPON LOOKS"),
