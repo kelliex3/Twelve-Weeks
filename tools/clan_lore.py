@@ -486,7 +486,7 @@ def _pp(d, st, lo, p, dead=False):
 def _sym_base(d):
     f = d.f
     s = {"enemy": "Scars" if f == "W" else "Wolves", "enemy1": "a Scar" if f == "W" else "a Wolf", "camp": "the FOB" if f == "W" else "the village",
-         "leader": "Isaac" if f == "W" else "the Elders", "n": len(d.st["people"]), "day": d.day, "week": clan.week_day(d.day)[0]}
+         "leader": "Isaac" if f == "W" else "the Elders", "n": len(d.st["people"]) + 1, "day": d.day, "week": clan.week_day(d.day)[0]}
     return s
 
 

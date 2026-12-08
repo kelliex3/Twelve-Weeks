@@ -613,7 +613,7 @@ impl<'a> Day<'a> {
         s.insert("enemy1".into(), json!(if w { "a Scar" } else { "a Wolf" }));
         s.insert("camp".into(), json!(if w { "the FOB" } else { "the village" }));
         s.insert("leader".into(), json!(if w { "Isaac" } else { "the Elders" }));
-        s.insert("n".into(), json!(self.people().len() as i64));
+        s.insert("n".into(), json!(self.people().len() as i64 + 1)); // the crew counting the writer ("we are {n}")
         s.insert("day".into(), json!(self.day));
         s.insert("week".into(), json!(cl::week_day(self.day).0));
         s

@@ -3741,7 +3741,7 @@ POOLS["raid.loss"] = [
      "We lost at {map} today, and tomorrow I'm sending {A} and {B} out again, hurt as they are. A blade peeled a "
      "strip of skin off the back of {A}'s hand from the knuckles to the wrist, and {B} has a broken nose packed with "
      "cloth and two black eyes that are almost shut. I would leave them both in bed for a week if I could, but only "
-     "seven of us can walk properly right now, and we have three days of food. {A} heard the plan at supper and "
+     "a few of us can walk properly right now, and we have three days of food. {A} heard the plan at supper and "
      "nodded, and then went to rewrap the hand so it would fit inside a glove. {B} asked me if {B_he} could have the "
      "first watch tonight so {B_he} could sleep in the morning. If either of them comes home worse tomorrow, I'll "
      "have done it with my eyes open."),
