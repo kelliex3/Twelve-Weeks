@@ -302,9 +302,9 @@ static const char *mdu_set_name(int set) { return set == MDU_1HBLUNT ? "1h blunt
 // Fists too now (user: "the finishing punch not go to finisher straight away but instead play a regular punch and then the 2nd half of a finisher"; B log
 // 'FINISHER PUNCH on slot 1: the lethal swing fist-light-attack-1 plays at its SP time (contact in 266 ms, the SP intro abby-fist-kill-kick-face-intro--abby of
 // fist-kick-face-kill would be 500 ms)', then 'FINISHER start ... attacker half from phase 0.950' on both screens): the fists' lethal swing is the finisher's SP
-// intro, as for the weapons above. The ps41 gate first still holds: with no fresh path gate YES the punch path plays and the contact decides. Cost: the downing
-// blow lands at the intro's end (467-500 ms) instead of the punch's 266-386 ms (the complaint that made the punch rule). t2r-fin-fist-punch-old.txt = the
-// punch rule for fists (old).
+// intro, as for the weapons above. The ps41 gate first still holds: with no fresh path gate YES the punch path plays and the contact decides. The punch rule
+// came from a misread: the complaint behind it ("if thats supposed to be the npc wind up then its not, it just plays the same animation but is too long so the hit
+// is delayed") was about the synthetic windup stretch on every hit, never about SP's finisher intro. t2r-fin-fist-punch-old.txt = the punch rule for fists (old).
 static int mdu_fw_weapon_intro(const mdu_row_t *m) {
     static int old = -1, fold = -1; static uint64_t at; uint64_t n = GetTickCount64();
     if (old < 0 || n - at > 2000) { at = n; old = GetFileAttributesA("t2r-fin-weapon-intro-ps36.txt") != INVALID_FILE_ATTRIBUTES; fold = GetFileAttributesA("t2r-fin-fist-punch-old.txt") != INVALID_FILE_ATTRIBUTES; }
