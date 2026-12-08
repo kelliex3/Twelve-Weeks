@@ -27,7 +27,7 @@
 // The guns and their models: gun_models.h GM_GUN. A model the menu scene has not loaded (a build without the paks) has no card. The actor names
 // are the engine's: remap.txt of the game folder gives the pak (pistol-beretta = pistol-a-semi-auto, rifle-mpx5 = rifle-autorifle4,
 // rifle-remington-bolt = rifle-rembrandt-bolt).
-#define CZW_NGUN GM_NGUN
+#define CZW_NGUN gm_nlist()                 // (GM_HIDE_RSASS: the RSASS-only rifles are off the strip)
 static int apply_bundle_proc(uint64_t pid, const char *bundle, uint64_t *ret);      // t2r-ext.c (upgsync)
 #define CZW_BAR_X0 420.0f                    // = customize_widgets.py WP_BAR_X0 / WP_CELL / WP_GAP / WP_NSLOT
 #define CZW_NSLOT 5                          // the bar shows this many of the guns
@@ -492,7 +492,7 @@ static void czw_knock(float gain, const char *why) {
 }
 // this model lies on the bench from now on: it drops in, on its first side
 static void czw_show(int g, int m) {
-    CZWS.gun = g; CZWS.model = m >= 0 && m < GM_GUN[g].n ? m : 0;
+    CZWS.gun = g; CZWS.model = m >= 0 && m < gm_n(g) ? m : 0;
     CZWS.drop_gun = -1; CZWS.flip = 0; CZWS.flip_s = 0; CZWS.pv_k = CZWS.model;
 }
 // the bench follows the page's focus: a new gun at once, another model of it once the focus has stayed (as the outfit's preview)

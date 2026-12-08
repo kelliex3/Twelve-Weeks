@@ -77,7 +77,13 @@ static int cz_tab_pos(int cat) { for (int i = 0; i < CZ_NCAT; i++) if (CZ_TAB_OR
 #define CZ_NALL (CZ_NCAT + GM_NGUN_C)            // the categories of the page: the outfit's, then one per gun
 static int cz_gun(int cat) { return cat >= CZ_NCAT && cat < CZ_NALL ? cat - CZ_NCAT : -1; }      // the gun of a category, -1 = the outfit's
 static const char *cz_cat_label(int cat) { return cz_gun(cat) >= 0 ? GM_GUN[cz_gun(cat)].name : cat >= 0 && cat < CZ_NCAT ? CZ_CAT_LABEL[cat] : "?"; }
-static int cz_tab_step(int cat, int d) { if (cz_gun(cat) >= 0) return CZ_NCAT + ((cz_gun(cat) + d) % GM_NGUN_C + GM_NGUN_C) % GM_NGUN_C; return CZ_TAB_ORDER[((cz_tab_pos(cat) + d) % CZ_NCAT + CZ_NCAT) % CZ_NCAT]; }
+static int cz_tab_step(int cat, int d) {
+    if (cz_gun(cat) >= 0) {             // (GM_HIDE_RSASS: a gun whose other models are all hidden has no tab)
+        int g = cz_gun(cat);
+        for (int i = 0; i < GM_NGUN_C; i++) { g = ((g + d) % GM_NGUN_C + GM_NGUN_C) % GM_NGUN_C; if (gm_n(g) > 1 || GM_GUN[g].n <= 1) break; }
+        return CZ_NCAT + g;
+    }
+    return CZ_TAB_ORDER[((cz_tab_pos(cat) + d) % CZ_NCAT + CZ_NCAT) % CZ_NCAT]; }
 static const char *const CZ_LOGO[CZ_NFAC] = {"streaming/photo-mode/logos/wlf-wolf-logo.png", "streaming/photo-mode/logos/scar-logo.png"};
 static const char *const CZ_FAC_NAME[CZ_NFAC] = {"WLF", "SERAPHITES"};
 
@@ -249,7 +255,7 @@ static const cz_item_t *cz_pitem(int fac, int sex, int cat, int k) {
     static char pic[GM_NGUN_C][GM_NMODEL][64];
     const int g = cz_gun(cat);
     if (g < 0) return cat >= 0 && cat < CZ_NCAT ? cz_item(fac, sex, cat, k) : NULL;
-    if (k < 0 || k >= GM_GUN[g].n) return NULL;
+    if (k < 0 || k >= gm_n(g)) return NULL;
     if (!it[g][k].label) {                       // (the card: a 3D render of the model, tools/models/gun_cards.py)
         snprintf(pic[g][k], sizeof pic[g][k], "czw-%s-%s", GM_GUN[g].weapon, GM_GUN[g].m[k].key);
         it[g][k].tier = 1; it[g][k].pic = pic[g][k]; it[g][k].label = GM_GUN[g].m[k].label;
@@ -260,10 +266,10 @@ static const cz_item_t *cz_pitem(int fac, int sex, int cat, int k) {
     }
     return &it[g][k];
 }
-static int cz_pcount(int fac, int sex, int cat) { const int g = cz_gun(cat); return g >= 0 ? GM_GUN[g].n : cz_count(fac, sex, cat); }
+static int cz_pcount(int fac, int sex, int cat) { const int g = cz_gun(cat); return g >= 0 ? gm_n(g) : cz_count(fac, sex, cat); }
 static int cz_worn(int fac, int sex, int cat) {  // table index of what is worn / the gun's model
     const int g = cz_gun(cat);
-    if (g >= 0) return g_cz.gun[g] < GM_GUN[g].n ? g_cz.gun[g] : 0;
+    if (g >= 0) return g_cz.gun[g] < gm_n(g) ? g_cz.gun[g] : 0;
     return g_cz.it[fac][sex < CZ_NSEX ? sex : 0][cat];
 }
 static int cz_clash(int fac, int sex, int cat, int k) { return cat < CZ_NCAT && cat != CZ_SEX ? cz_conflict_cat(fac, sex, g_cz.it[fac][sex], cat, k) : -1; }

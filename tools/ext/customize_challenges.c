@@ -57,7 +57,7 @@ static int czc_rows_of(int fac, int sex, int *rcat, int *rn, int rk[][CZC_MAXIT]
     int nr = 0;
     for (int g = 0; fac == CZC_WP && g < GM_NGUN; g++) {
         int n = 0;
-        for (int k = 1; k < GM_GUN[g].n; k++) if (!cz_row_out(0, 0, CZ_NCAT + g, k) || cz_locked(0, 0, CZ_NCAT + g, k)) rk[nr][n++] = k;
+        for (int k = 1; k < gm_n(g); k++) if (!cz_row_out(0, 0, CZ_NCAT + g, k) || cz_locked(0, 0, CZ_NCAT + g, k)) rk[nr][n++] = k;
         if (n) { rcat[nr] = CZ_NCAT + g; rn[nr] = n; nr++; }
     }
     for (int c = 0; fac < CZ_NFAC && c < CZ_NWEAR; c++) {

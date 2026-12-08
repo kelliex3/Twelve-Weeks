@@ -87,6 +87,23 @@ static const gm_gun_t GM_GUN[] = {
          GM_IC "rsass.png"}}},
 };
 #define GM_NGUN ((int)(sizeof GM_GUN / sizeof *GM_GUN))
+// The RSASS models are the last ones of their guns; GM_HIDE_RSASS
+// takes them off every list (CUSTOMIZE, CHALLENGES, the weapon viewer) and off what is worn / sent / drawn: a saved or received RSASS pick = STANDARD.
+// The Variable / Combat Rifle tabs (no other model) are skipped. The paks stay in the data, unused. 0 = shown again.
+#ifndef GM_HIDE_RSASS
+#define GM_HIDE_RSASS 1
+#endif
+static int gm_n(int g) {
+    int n = GM_GUN[g].n;
+    while (GM_HIDE_RSASS && n > 1 && !strcmp(GM_GUN[g].m[n - 1].key, "rsass")) n--;
+    return n;
+}
+// the guns the CUSTOMIZE strip lists: all but the last ones whose models are all hidden (the RSASS-only Variable / Combat Rifle)
+static int gm_nlist(void) {
+    int n = GM_NGUN;
+    while (n > 1 && GM_GUN[n - 1].n > 1 && gm_n(n - 1) <= 1) n--;
+    return n;
+}
 #define GM_NGUN_C 15                    // = GM_NGUN (array sizes; _Static_assert below)
 _Static_assert(sizeof GM_GUN / sizeof *GM_GUN == GM_NGUN_C, "GM_NGUN_C is not the number of guns");
 #define GM_MSG_LEN (4 + GM_NGUN_C)

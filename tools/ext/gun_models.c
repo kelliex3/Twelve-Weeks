@@ -62,7 +62,7 @@ static int gm_pick(int slot, int g) {
         if (nm[0] && g_gm_rx[slot].nm[0] && strcmp(nm, g_gm_rx[slot].nm)) return 0;
         m = g_gm_rx[slot].pick[g];
     }
-    return m < GM_GUN[g].n ? m : 0;
+    return m < gm_n(g) ? m : 0;          // (GM_HIDE_RSASS: a hidden model, ours or a peer's = STANDARD)
 }
 // the revolver's free long barrel is left off (upgrades_after_spawn, upgsync): slot -1 = ours
 static int gm_no_long_barrel(int slot) {
@@ -92,7 +92,7 @@ static void *gm_init_hook(uint8_t *self, void *ret, uint8_t *sp) {
         if (g >= 0 && !*(uint64_t *)(info + 0x50)) {
             uint64_t sid = 0; int who = -3, m = 0;
             if (g_gm_force.w == w && GetTickCount64() < g_gm_force.until && g_gm_force.tid == GetCurrentThreadId()) { sid = g_gm_force.sid; g_gm_force.w = 0; }
-            else if (GM_GUN[g].n > 1 && (who = gm_owner(info)) >= -1) { m = gm_pick(who, g); sid = gm_sid(g, m); }
+            else if (gm_n(g) > 1 && (who = gm_owner(info)) >= -1) { m = gm_pick(who, g); sid = gm_sid(g, m); }
             if (sid) {
                 const int there = gm_loaded(sid);
                 if (there) { old = *(uint64_t *)(info + 0x50); *(uint64_t *)(info + 0x50) = sid; set = 1; }
