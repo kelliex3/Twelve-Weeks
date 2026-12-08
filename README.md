@@ -11,6 +11,8 @@ Website: <https://twelve-weeks.com>
 > You need your own legitimately purchased copy of the game (Steam). This repository contains no game
 > files and no assets taken from the game.
 
+> **Using this code for your own project? Crediting Twelve Weeks is mandatory.** See [License](#license).
+
 ## Playing
 
 Players do not need this repository. Download the launcher from the website; it finds the game, installs
@@ -63,4 +65,7 @@ Although Twelve Weeks is mostly a one-person project, it wouldn't be the same wi
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+GPL-3.0 with one additional term: **credit is mandatory.** If you use Twelve Weeks or any part of it
+as the base for your own project (fork, mod, framework, server, tool), you must credit it as
+"Based on Twelve Weeks by Kellie - https://github.com/kelliex3/Twelve-Weeks" in your README and in your
+credits / about screen, and keep the [NOTICE](NOTICE) file. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

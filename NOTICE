@@ -1,0 +1,39 @@
+Twelve Weeks
+Copyright (C) Kellie and the Twelve Weeks contributors
+https://twelve-weeks.com
+https://github.com/kelliex3/Twelve-Weeks
+
+Twelve Weeks is free software under the GNU General Public License, version 3
+(see LICENSE), with the additional term below.
+
+
+ATTRIBUTION IS MANDATORY
+(additional term under section 7(b) of the GNU GPL version 3)
+
+If you use Twelve Weeks, or any part of it, as the base for your own work, you
+must credit Twelve Weeks. This covers forks, mods, frameworks, servers,
+launchers, libraries, tools and any other work that contains, is built on or
+is ported from this code, its tools, its network protocol implementation or
+its documentation, in whole or in part, modified or not.
+
+To credit it, you must:
+
+1. Keep this NOTICE file and every copyright and author notice in the source
+   files you use.
+
+2. Put this attribution in the README (or main description page) of your
+   project, where readers see it without searching:
+
+       Based on Twelve Weeks by Kellie - https://github.com/kelliex3/Twelve-Weeks
+
+3. Show the same attribution in the Appropriate Legal Notices of your work
+   (as defined in section 0 of the GPL): its credits screen, about page or
+   about box, release / download page, and --version or help output if it
+   has one.
+
+4. Mark your work as modified and do not present it as Twelve Weeks or as
+   made or endorsed by the Twelve Weeks authors (section 7(c)).
+
+This term is permitted by section 7 of the GPL, so it may not be removed from
+copies or modified versions. Conveying a work that leaves the attribution out
+is a breach of the license and ends your rights under it (section 8).
