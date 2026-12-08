@@ -1569,8 +1569,10 @@ def stage_modfs(salt=0):
                     "-Pak", os.path.join(STAGE, "pak68", "starlight-mp-test-ingame.pak"),
                     "-Src", "to1-interact-generic-1", "-Add", ",".join(f"t2r-art-armor-{k}-{i}={a}" for i in range(4) for k, a in (("helmet", dc_data_patches.ARMOUR_HELMET_ACTOR), ("torso", dc_data_patches.ARMOUR_TORSO_ACTOR)))], check=True)
     _prof.lap('art_spawners.ps1 (pwsh)')
-    dc_data_patches.patch_pipe_bomb_text(os.path.join(STAGE, "text2", "eng.common"))
-    dc_data_patches.patch_recipe_texts(os.path.join(STAGE, "text2", "eng.common"))
+    for _lang in ("eng.common", "uke.common"):          # (uke = English (UK): the game reads it instead of eng for UK English players; 12-08 it still said "Crafts 2 bombs")
+        if os.path.exists(os.path.join(STAGE, "text2", _lang)):
+            dc_data_patches.patch_pipe_bomb_text(os.path.join(STAGE, "text2", _lang))
+            dc_data_patches.patch_recipe_texts(os.path.join(STAGE, "text2", _lang))
     for _lang in ("eng.common", "uke.common"):
         if os.path.exists(os.path.join(STAGE, "text2", _lang)):
             dc_data_patches.patch_text_ciphers(os.path.join(STAGE, "text2", _lang))   # OPTIONS > MULTIPLAYER: BOW AIM ARC / CHANGE NAME labels

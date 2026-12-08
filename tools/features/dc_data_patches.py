@@ -493,7 +493,7 @@ RECIPE_TEXTS = [
     ("Instantly kills enemies from stealth and saves from clicker grabs. Crafts",
      "Kills an unaware enemy from behind, or a stunned one. Crafts 1 shiv, used up on the kill."),
     ("Bounces on impact and explodes after a short delay. Crafts",
-     "Explodes 1.5 s after it lands. Lethal within 2 m. Crafts 1 bomb."),
+     "Lethal within 2 m. Press |gen:fire| without aiming to plant a mine."),     # user 12-08: no craft count, the mine tip with the fire glyph (67 = the slot)
     ("Stun enemies in a small area on impact.",
      "Stuns all nearby 1.5 s after landing."),
     ("Restores melee weapon to full durability and increases its damage.",

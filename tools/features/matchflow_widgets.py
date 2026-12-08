@@ -567,6 +567,9 @@ HUD_BLUE, HUD_RED = 0xFF48A8D8, 0xFFE04848          # 2013UI.png figure / lives 
 # the game's text style for HUD numbers: the MP weapon HUD ammo count (hud-health-ammo/health-code-ref clipAmmo) is faceId Default +
 # style ingame-number-large; winmm's score banner texts had no style (the numbers looked different from the game's own). The same
 # style shows at several point sizes in the stock pak (ingame-number-bold 41 / 33), so our sizes stay.
+# NOT SO in game: the style brings its own size and colour (the lives row came out white, 19 and 20 the same size, the leader's underline
+# far under the digits). So only the timer (white, one size) keeps it; the lives, the colon, PARTS / SUPPLIES and the buy hint price
+# (team colours, leader / tied / trailer sizes) have no style.
 NUM_STYLE = "ingame-number-large"
 # timer: 2013 cap height 26 px of 1079 x K 0.69 = 12 units; the radar's top is at y 32 units, so the text is centred ON the disc's rim
 # (3.1 % of the height from the top edge, bottom at the disc's rim at its own width) instead of pressed against the screen edge
@@ -623,12 +626,15 @@ def remake_score_banner(wdir):
     tp.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0, "pivotN.x": 0.0, "pivotN.y": 0.0,
                "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 3840.0, "rectSizeDelta.height": 2160.0})
 
-    def place(i, cx, cy, wd, ht, pt=None, argb=None, align=None, vis=None):
+    def place(i, cx, cy, wd, ht, pt=None, argb=None, align=None, vis=None, style=False):
         i.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0, "pivotN.x": 0.5, "pivotN.y": 0.5,
                   "pivotAs.x": cx, "pivotAs.y": cy, "rectSizeDelta.width": wd, "rectSizeDelta.height": ht})
         if pt is not None:
             i["pointSize"] = pt
-            i["style"] = NUM_STYLE                       # every sized text here is a number (timer, lives, colon)
+            if style:
+                i["style"] = NUM_STYLE                   # (the timer only: the style overrides size and colour)
+            else:
+                i.pop("style", None)
         if argb is not None:
             i["tint.start"] = i["tint.end"] = argb
         if align is not None:
@@ -642,9 +648,9 @@ def remake_score_banner(wdir):
         c.update(guid=t2guid.guid(), name=name, visible=vis)
         return c
     new = []
-    place(by["matchTimer"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6)
+    place(by["matchTimer"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6, style=True)
     if "matchTimerB" in by:
-        place(by["matchTimerB"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6)
+        place(by["matchTimerB"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6, style=True)
     for side, argb, align, cx in (("ally", HUD_BLUE, 2, LV_CX - LV_GAP - LV_W / 2), ("enemy", HUD_RED, 0, LV_CX + LV_GAP + LV_W / 2)):
         for suf, pt, yy in (("", LV_PT_SMALL, LV_Y_SMALL), ("Mid", LV_PT_MID, LV_Y_MID), ("Big", LV_PT_BIG, LV_Y_BIG)):
             for tw in ("", "B"):
