@@ -13,6 +13,7 @@ pub mod guard;
 pub mod json;
 pub mod log;
 pub mod loot;
+pub mod rec;
 pub mod rng;
 pub mod server;
 pub mod spawns;
