@@ -25,17 +25,19 @@ POOLS["grief.numb"] = [
      "smoothed flat, a nub of pencil, and a list in {A_his} cramped hand: {B}'s boot size, with a question mark, and under "
      "it \"ask about the heel\". {B} read it standing in the doorway, unable to go in or out."),
     ("*", "par", "THE WOODPILE",
-     "{B} split wood through the whole of the second night, by lantern, in a rhythm that did not break when anyone spoke. "
-     "By dawn the stack leaned against the shed roof, and the cook, who counted such things, said it was three weeks of "
-     "burning. {B} looked at it, then at {B_his} hands, and asked what else needed splitting."),
+     "{B} split wood through the whole of the second night after {A} died, by lantern, in a rhythm that did not "
+     "break when anyone spoke. By dawn the stack leaned against the shed roof, and the cook, who counted such "
+     "things, said it was three weeks of burning. {B} looked at it, then at {B_his} hands, and asked what else "
+     "needed splitting."),
     ("*", "par", "THE WRONG TENSE",
      "A scout said at the fire that {A} was good with the traps, and {B} said, very quietly, \"Is.\" Everybody heard it. "
      "Nobody used the word again that night. It was {B} who said \"was\" first, two mornings later, and then went behind "
      "the shed for a while."),
     ("*", "par", "THE FOOTSTEP ON THE STAIRS",
-     "At the hour {A} used to come off shift, {B} heard the tread on the stairs, the heavy left foot and then the light "
-     "right one, and had the door open before {B_he} remembered. It was a boy with a wet boot and an armful of kindling. "
-     "He said sorry, though he had done nothing, and {B} stood aside to let him through."),
+     "At the hour {A} used to come off shift, {B} heard the tread on the stairs, the heavy left foot and then the "
+     "light right one, and had the door open before {B_he} remembered. It was a boy with a wet boot and an armful of "
+     "kindling, who said sorry, though there was nothing to be sorry for, and {B} stood aside to let the boy "
+     "through."),
     # --- B lost a child
     ("*", "chi", "AT DUSK BY THE GATE",
      "Every dusk since the raid {B} stood by the gate and watched the road with folded arms, the way {B_he} did whenever "
@@ -55,9 +57,9 @@ POOLS["grief.numb"] = [
      "again to the water barrel in the morning, as if the sentence might come out different with enough tries. It never "
      "did. {B} was still saying it under {B_his} breath when the day shift went out."),
     ("*", "chi", "THREE DAYS OF MENDING",
-     "{B} mended everything in the first three days: socks, pack straps, the tarp over the well, a bucket handle that had "
-     "been broken since spring. By the third evening nothing in camp was torn. {B} sat with a needle and nothing to use "
-     "it on, then unpicked a seam of {B_his} own sleeve so as to have something to sew."),
+     "{B} mended everything in the first three days without {A}: socks, pack straps, the tarp over the well, a "
+     "bucket handle that had been broken since spring. By the third evening nothing in camp was torn. {B} sat with a "
+     "needle and nothing to use it on, then unpicked a seam of {B_his} own sleeve so as to have something to sew."),
     ("*", "chi", "THE NAME ON THE BOARD",
      "The chore board by the kitchen still had {A}'s name against the water run, in chalk, three days old. {B} stood in "
      "front of it a long time while people went round. Then {B} rubbed it out with a sleeve, carefully, leaving no streak, "
@@ -72,17 +74,17 @@ POOLS["grief.numb"] = [
      "nights of dew, and when the cook reached for it {B} said \"Leave it\" in a voice nobody argued with. By the third "
      "day the sun had faded one shoulder. {B} watched it more than {B_he} watched the gate."),
     ("*", "love", "WE'LL TAKE THE NORTH BUNK",
-     "At the quartermaster's table {B} asked for a bunk, then said, \"We'll take the north one, by the stove,\" and heard "
-     "it only after it was out. The quartermaster looked up with a pity so open that {B} left without any bunk at all. "
-     "{B} slept that night on a coil of rope in the doorway."),
+     "At the quartermaster's table {B} asked for a bunk, then said, \"We'll take the north one, by the stove,\" and "
+     "heard it only after it was out, with {A} gone. The quartermaster looked up with a pity so open that {B} left "
+     "without any bunk at all. {B} slept that night on a coil of rope in the doorway."),
     ("*", "love", "ELEVEN LAST THINGS",
      "{B} went from bunk to bunk asking what {A} had said last. Eleven answers, and not one of them was goodbye: a "
      "request for salt, a complaint about a boot, \"Save me a seat.\" {B} wrote them on the inside of {B_his} forearm in "
      "charcoal and slept with the arm outside the blanket so as not to smudge them."),
     ("*", "love", "THE JOKE THAT STILL WORKED",
      "On the second night a boy told the joke {A} used to tell, badly, with the ending wrong, and {B} laughed before "
-     "{B_he} could stop. The laugh went on a moment too long and turned into something else. The boy stood frozen in the "
-     "firelight until {B} waved a hand at him: go on, tell it again, tell it right."),
+     "{B_he} could stop. The laugh went on a moment too long and turned into something else. The boy stood frozen in "
+     "the firelight until {B} waved a hand at the boy: go on, tell it again, tell it right."),
     ("*", "love", "A HAIR IN THE SEAM",
      "{B} found one of {A}'s hairs on a collar and held it up to the window, a thread of dark glass. {B} wound it round "
      "one finger, then another, then could not think where to keep it. In the end it went into the stitching of {B_his} "
@@ -102,16 +104,16 @@ POOLS["grief.numb"] = [
      "hands, and did not get up until the lamp ran dry."),
     ("*", "sib", "THREE KNOCKS ON THE BUNK FRAME",
      "As children they had a knock for \"are you awake\": two short and one long on the wall between their beds. {B} "
-     "knocked it that night, softly, knowing, and then lay listening to the camp snore. Nothing came back. {B} knocked "
-     "once more, and then put {B_his} forehead against the planks."),
+     "knocked it that night, softly, knowing {A} could not answer, and then lay listening to the camp snore. Nothing "
+     "came back. {B} knocked once more, and then put {B_his} forehead against the planks."),
     ("*", "sib", "CHALK TICKS ON THE MORNING ROUND",
      "{B} walked {A}'s morning round on the second day, gate, well, broken stair, and found {A_his} private marks "
      "all along it: a chalk tick on a post, a pebble on a sill, the word \"dry\" scratched on the cistern. {B} had "
      "never known {A_he} left them. {B} followed them like a trail of crumbs and added none of {B_his} own."),
     ("*", "sib", "ONE CLEAN SWING",
-     "{B} hit the scout who brought the news, one swing, before {B_he} had understood the news. The scout did not hit "
-     "back, only stood there with a split lip and said, \"Again, if you need it.\" {B} needed it once more. Then {B} sat "
-     "down in the dirt of the yard with both hands open on {B_his} knees."),
+     "{B} hit the scout who brought the news of {A}, one swing, before {B_he} had understood it. The scout did not "
+     "hit back, only stood there with a split lip and said, \"Again, if you need it.\" {B} needed it once more. Then "
+     "{B} sat down in the dirt of the yard with both hands open on {B_his} knees."),
     # --- B lost an old friend
     ("*", "fri", "THE STORY NOBODY COULD FINISH",
      "At the fire someone asked how {A}'s long story about the river crossing ended, and {B} realised {B_he} was the only "
@@ -126,13 +128,13 @@ POOLS["grief.numb"] = [
      "family {A} had. {B} said, \"I will,\" and was surprised by how much weight a voice could carry. Afterwards {B} "
      "could not remember who had asked."),
     ("*", "fri", "THE ROOF WHERE THEY SAT",
-     "On the third evening {B} climbed to the slope of roof where the two of them used to sit with a chimney at their "
-     "backs. {B} stayed until the light went, and talked about nothing, which was all they had ever talked about. Down in "
-     "the yard somebody lit the lamps. {B} was not ready to be seen and stayed up there a while longer."),
+     "On the third evening {B} climbed to the slope of roof where {A} and {B_he} used to sit with a chimney at their "
+     "backs. {B} stayed until the light went, and talked about nothing, which was all they had ever talked about. "
+     "Down in the yard somebody lit the lamps. {B} was not ready to be seen and stayed up there a while longer."),
     ("*", "fri", "A BOOTLACE",
-     "{B} did not cry for three days, and the camp talked about it in lowered voices. Then a bootlace snapped in {B}'s "
-     "hands, an ordinary lace, and {B} sat down on the step and wept over it for most of an hour while the early shift "
-     "stepped round. Nobody said a word. Someone left a spare lace on the step beside {B_him}."),
+     "{B} did not cry for {A} for three days, and the camp talked about it in lowered voices. Then a bootlace "
+     "snapped in {B}'s hands, an ordinary lace, and {B} sat down on the step and wept over it for most of an hour "
+     "while the early shift stepped round. Nobody said a word. Someone left a spare lace on the step beside {B_him}."),
     ("*", "fri", "THE BET OF ELEVEN YEARS",
      "They had a bet running for eleven years over which of them would see a light on in the Space Needle again. {B} put "
      "the stake, a chipped marble, on {A}'s empty bunk and said, \"You win.\" That felt wrong, so {B} said, \"Nobody "
@@ -148,9 +150,9 @@ POOLS["grief.item"] = [
      "times a day without knowing. On the wall at night, on the road, in the queue for food, the hand would slip down and "
      "find it and come back. {B} only noticed when a scout grinned and said, \"Still there?\" Then {B} had to leave the room."),
     ("*", "", "A SMALL HAND ASKED TO HOLD IT",
-     "A small boy from the next bunk asked if he could hold {A_item}, just for a minute, because {A} had once let him. "
-     "{B} nearly said no. Instead {B} knelt down and put it in the boy's two hands, and showed him where to grip so it "
-     "would not slip, the way {A} always had."),
+     "A small boy from the next bunk asked to hold {A_item}, just for a minute, because {A} had once allowed it. {B} "
+     "nearly said no. Instead {B} knelt down and put it in the boy's two hands, and showed the boy where to grip so "
+     "it would not slip, the way {A} always had."),
     ("*", "", "WHAT THE TRADER WANTED",
      "A trader at the south gate had antibiotics, enough for the boy with the abscess, and wanted something old and "
      "handmade in return. {B} stood at the table a long while, then laid {A_item} down on it. {B} did not stay to watch it "
@@ -213,17 +215,18 @@ POOLS["grief.item"] = [
      "Then {B} walked through a doorway ahead of a Stalker that had been in the rafters the whole time, and the Stalker "
      "dropped a hand's breadth behind {B_his} heels, and nobody laughed any more. They gave {B} the point after that."),
     ("*", "", "THE PROMISE TO THE YOUNGEST",
-     "{A} had told the youngest in camp that {A_item} would be hers someday. {B} had forgotten until the girl came and "
-     "stood at the foot of the bunk, not asking, just standing. {B} gave it to her on the spot and showed her what {A} "
-     "used to do with it, and she did it right the first time, which made it worse."),
+     "{A} had told the youngest in camp that {A_item} would go to the girl someday. {B} had forgotten until the girl "
+     "came and stood at the foot of the bunk, not asking, just standing. {B} handed it over on the spot and showed "
+     "the girl what {A} used to do with it, and the girl did it right the first time, which made it worse."),
     ("*", "", "SOMETHING FOR THE HANDS",
      "In the evening meetings {B} turned {A_item} over and over in {B_his} fingers until the person beside {B_him} asked, "
      "mildly, whether {B_he} could stop. {B} stopped for the length of one sentence. Then {B} started again, and the "
      "person beside moved their stool a little closer and let it be."),
     ("*", "", "THE THIEF WHO GAVE IT BACK",
      "{A_item} went missing from {B}'s bunk one night. By morning {B} had found the thief, a hungry-eyed boy of ten, "
-     "asleep behind the water store with it clutched to his chest. {B} did not wake him. {B} sat down in the dust and "
-     "waited, and when he woke and held it out with both hands, {B} took it, and pushed half a biscuit across instead."),
+     "asleep behind the water store with it clutched to a thin chest. {B} did not wake the thief. {B} sat down in "
+     "the dust and waited, and when the boy woke and held it out with both hands, {B} took it, and pushed half a "
+     "biscuit across instead."),
     ("*", "", "TALKING TO A POUCH",
      "Some nights {B} left {A_item} in its pouch, and some nights {B} took it out and talked to it. It was a very "
      "ordinary object. It did not help, and {B} was not looking for help. {B} was only afraid that if the talking "
@@ -345,9 +348,9 @@ POOLS["grief.map"] = [
      "old, from a raid long before, when {A} had thought it the funniest thing in the world, and {B} had forgotten it "
      "entirely. {B} sat down under it with a face full of laughing and crying and no way to tell which was which."),
     ("*", "sib", "TWO MINUTES AND A GUARD",
-     "{B} asked the lead for two minutes in {site0}. The lead did not ask why. The biggest of the squad was sent along, "
-     "and he turned his back on the doorway and watched the street with folded arms, giving {B} the only privacy a "
-     "raid allows. When the two minutes were up he coughed once and walked ahead."),
+     "{B} asked the lead for two minutes in {site0}. The lead did not ask why. The biggest of the squad was sent "
+     "along, and that one turned to face the street, arms folded, giving {B} the only privacy a raid allows. When "
+     "the two minutes were up the big one coughed once and walked ahead."),
     ("*", "par", "SHOW ME WHERE",
      "One of the squad had been there when {A} fell, and had never spoken of it. On {map0} {B} said, \"Show me where,\" "
      "and the raider led the way to {site0} and stood off. \"Didn't make a sound,\" the raider said at last. \"Just sat "
@@ -391,9 +394,9 @@ POOLS["grief.map"] = [
 # ---------------------------------------------------------------------------
 POOLS["grief.vow"] = [
     ("*", "", "THE WHETSTONE",
-     "Every night after the watch changed {B} sat on the step and worked a whetstone down the blade until the edge sang. "
-     "{B} never said why. The new recruits learned to give that step a wide berth, and the camp's one old man, passing "
-     "with his pipe, said only, \"It's sharp enough, you know,\" and was not answered."),
+     "Every night after the watch changed {B} sat on the step and worked a whetstone down the blade until the edge "
+     "sang. {B} never said why. The new recruits learned to give that step a wide berth, and the camp's one old man, "
+     "passing with a pipe, said only, \"It's sharp enough, you know,\" and was not answered."),
     ("*", "", "TALLY ON THE DOORPOST",
      "{B} took a knife to the doorpost of the gatehouse and cut a nick for every infected put down since the raid. By "
      "the second week there were forty-one. {B} no longer said where the nicks had started, or for whom. The post was "
@@ -469,9 +472,9 @@ POOLS["grief.vow"] = [
      "heavy enough to swing when {B} walked, and the children moved aside for it."),
     ("S", "", "A FORMER WOLF AT THE FIRE",
      "There was a man in camp who had run with the Wolves once and come over, welcome by the Elders' word. {B} was "
-     "civil to him and no more. Every morning {B} saw the badge he used to wear, and every morning the Prophet's teaching "
-     "on mercy lay on {B_his} tongue like a stone that would not go down. He understood, and kept to the far side of the "
-     "fire."),
+     "civil to the man and no more. Every morning {B} saw the badge that man used to wear, and every morning the "
+     "Prophet's teaching on mercy lay on {B_his} tongue like a stone that would not go down. The man understood, and "
+     "kept to the far side of the fire."),
 ]
 
 # ---------------------------------------------------------------------------
@@ -495,9 +498,9 @@ POOLS["grief.ritual"] = [
      "about the lighthouse and got it wrong, and everyone sang it wrong on purpose, loudly, until they reached {A}'s own "
      "terrible verse about a sheep. {B} was the only one who knew it. {B} sang it alone, first, and then everyone."),
     ("*", "", "A BREATH FOR THE NAME",
-     "At morning roll call the roll-keeper read {A}'s name out, as the rota required, and the silence that followed was "
-     "written down as an answer. By the fifth morning the whole camp had learned to leave a breath for it. A boy of "
-     "seven, new to the rule, once answered \"Here\" for {A}, loudly. Nobody corrected him."),
+     "At morning roll call the roll-keeper read {A}'s name out, as the rota required, and the silence that followed "
+     "was written down as an answer. By the fifth morning the whole camp had learned to leave a breath for it. A boy "
+     "of seven, new to the rule, once answered \"Here\" for {A}, loudly. Nobody corrected the boy."),
     ("*", "", "A STONE ON THE SHELF",
      "On the long shelf above the door every dead person had a stone: smooth, from the river, one each. {B} took an "
      "hour to choose {A}'s from forty. It was grey with a white vein running straight across, like a road on a map. "
@@ -508,10 +511,10 @@ POOLS["grief.ritual"] = [
      "{A}. It was thin and sour and tasted of the cellar it came from. Everyone drank a capful. {B} drank the last of it "
      "and said, \"{A} would have complained about this,\" and the whole room laughed until it hurt."),
     ("*", "", "THE BUNK MADE UP",
-     "For three nights the bunk stayed as {A} had left it, blanket thrown back. On the fourth {B} and two others made it "
-     "up properly, tight, and left it for whoever needed it next. The next was a ragged boy who came in off the road at "
-     "midnight. He slept in {A}'s blanket without ever knowing, and in the morning {B} brought him breakfast and "
-     "said nothing."),
+     "For three nights the bunk stayed as {A} had left it, blanket thrown back. On the fourth {B} and two others "
+     "made it up properly, tight, and left it for whoever needed it next. The next was a ragged boy who came in off "
+     "the road at midnight. The boy slept in {A}'s blanket without ever knowing, and in the morning {B} brought the "
+     "boy breakfast and said nothing."),
     ("*", "", "THE JAR OF BUTTONS",
      "Somebody started a jar of buttons: one from the clothes of each person lost, cut off by someone who loved them. "
      "{B} cut {A}'s from a shirt that had come back from the raid, a round brown button with four holes. The jar lived "
@@ -573,9 +576,9 @@ POOLS["grief.end.ok"] = [
      "look up, only ladled, and put the ladle down very gently, as if the pot were asleep. {B} was ashamed to be hungry, "
      "and ate it anyway. {A} would have kicked {B_him} under the table for doing anything else."),
     ("*", "", "THE KNOT THAT DOES NOT SLIP",
-     "A boy asked {B} how to tie the knot that does not slip. {B} did not know it was {A}'s knot until {B_his} fingers "
-     "made it, under, over, twice through, and stopped. The boy waited. {B} showed him again, slower, and the knot "
-     "held. It held for the rest of the winter, on the boy's pack, and nobody ever tied it differently."),
+     "A boy asked {B} how to tie the knot that does not slip. {B} did not know it was {A}'s knot until {B_his} "
+     "fingers made it, under, over, twice through, and stopped. The boy waited. {B} showed the boy again, slower, "
+     "and the knot held. It held for the rest of the winter, on the boy's pack, and nobody ever tied it differently."),
     ("*", "", "BREAD, FOR ONCE RIGHT",
      "{B} had tried {A}'s bread three times and burned it twice. The third loaf came out soft, with a crust that crackled "
      "like ice on a puddle. {B} stood by the oven with it in both hands, and for the first time in weeks nothing hurt. "
@@ -589,9 +592,10 @@ POOLS["grief.end.ok"] = [
      "Nobody thought it would take. It took. By the end of the month there were green shoots through the frost, and the "
      "whole camp walked past to look and said nothing, because nothing was needed."),
     ("*", "", "A DRY SOCK AND A HEEL OF BREAD",
-     "A frightened girl came in off the road with a blistered foot, and {B} found {B_himself} doing for her exactly what "
-     "{A} had once done for {B}: a dry sock, a heel of bread, a wordless shove toward the fire. It was not planned. {B} "
-     "noticed only afterward, standing alone in the yard, with a feeling like standing in {A}'s boots."),
+     "A frightened girl came in off the road with a blistered foot, and {B} found {B_himself} doing for the girl "
+     "exactly what {A} had once done for {B}: a dry sock, a heel of bread, a wordless shove toward the fire. It was "
+     "not planned. {B} noticed only afterward, standing alone in the yard, with a feeling like standing in {A}'s "
+     "boots."),
     ("*", "", "THE OLD TRICK AT THE CARD TABLE",
      "{B} sat down at the card table for the first time since and won two hands with {A}'s old trick, a sigh at just the "
      "right moment. The table groaned. \"That's {A}'s,\" somebody said, outraged, and {B} said, \"It was,\" and raked in "
@@ -621,10 +625,10 @@ POOLS["grief.end.ok"] = [
      "closer, someone's idea of company, with a blanket tucked round {B_his} shoulders and a mug of cold tea at the "
      "pillow. It was the first morning since the raid that had not felt like an insult."),
     ("*", "", "THUMB BEHIND THE BLADE",
-     "{B} showed a ten-year-old how to whittle the way {A} had: thumb behind the blade, away from the body, slow. The "
-     "boy cut himself on the second go and did not cry, and {B} bound it up, and heard {B_himself} say, \"{A} did that "
-     "too,\" and then kept on talking about {A}, easily, until the lamp was low. Nobody had let {B} talk that long "
-     "before, and {B} had not known there was so much."),
+     "{B} showed a ten-year-old how to whittle the way {A} had: thumb behind the blade, away from the body, slow. "
+     "The boy got cut on the second go and did not cry, and {B} bound it up, and heard {B_himself} say, \"{A} did "
+     "that too,\" and then kept on talking about {A}, easily, until the lamp was low. Nobody had let {B} talk that "
+     "long before, and {B} had not known there was so much."),
     ("*", "", "FOUR LINES ON A RATION SLIP",
      "{B} wrote four lines on the back of a ration slip to whoever might still be waiting for {A} somewhere: that {A} "
      "had been fed, laughed with, missed. There was no way to send it. A trader going east took it for a button and a "
@@ -668,7 +672,7 @@ POOLS["grief.end.bad"] = [
      "heard as a compliment. Twice that month {B} went down. Both times {B_he} was angry to be pulled up."),
     ("*", "", "A VOICE LIKE A DOOR",
      "When a boy cried over a skinned knee in the yard, {B} said, \"Everyone loses somebody. Get up.\" The yard went "
-     "silent. Nobody had heard {B} speak like that, and the boy stared with his mouth open. {B} walked away, not "
+     "silent. Nobody had heard {B} speak like that, and the boy stared with mouth open. {B} walked away, not "
      "quickly, and did not look back, and for the rest of the day nobody asked {B} for anything."),
     ("*", "", "YOU KNOW WHO",
      "{B} would not say {A}'s name. When it came up, {B} left the room; when someone said it carelessly, {B} stopped "
@@ -740,10 +744,10 @@ POOLS["grief.kid"] = [
      "beneath it. For a week {B} slept in the passage with a blanket over the head, until a scout climbed into the top "
      "bunk and let {B_his} boots hang over the edge, so that {B} could look up and see feet."),
     ("*", "Bkid sib", "A KNOCK NOBODY ANSWERED",
-     "{A} and {B} had a secret language of knocks and clicks, and {B} went round the camp using it, to the sentry, the "
-     "cook, the dogs, the water barrel. Nobody answered. At last one of the old hands, who had been listening all "
-     "along, tapped back the one reply he could guess, slow, wrong, near enough. {B} sat down on the step and cried, and "
-     "the old man sat with {B_him} and tapped again."),
+     "{A} and {B} had a secret language of knocks and clicks, and {B} went round the camp using it, to the sentry, "
+     "the cook, the dogs, the water barrel. Nobody answered. At last one of the old hands, who had been listening "
+     "all along, tapped back the one reply that could be guessed, slow, wrong, near enough. {B} sat down on the step "
+     "and cried, and the old man sat with {B_him} and tapped again."),
     ("*", "Bkid sib", "BEHIND THE RAIN BARREL",
      "{B} insisted on playing hide and seek with the other children, and when it came to {B_his} turn to seek, went "
      "straight to every place {A} had ever hidden. The third was behind the rain barrel. {B} looked behind the "
@@ -777,9 +781,9 @@ POOLS["mem.map"] = [
      "came from, the stupid thing {A} said the morning of the raid. The recruits listened the way people listen to a "
      "story about a stranger. At the doorway {C} stopped talking, and the recruits, who were not stupid, stopped too."),
     ("*", "C", "SIXTY SECONDS",
-     "{C} asked the squad to wait outside {site0}, and nobody asked why. {C} stood in the spot for exactly as long as it "
-     "takes to count to sixty, then came out and said, \"Right,\" and the raid went on as if the room were not special. "
-     "It was. Everybody carried the crates a little more carefully for the next hour."),
+     "{C} asked the squad to wait outside {site0}, and nobody asked why. {C} stood in the spot where {A} died for "
+     "exactly as long as it takes to count to sixty, then came out and said, \"Right,\" and the raid went on as if the "
+     "room were not special. It was. Everybody carried the crates a little more carefully for the next hour."),
     ("*", "C", "THE WRONG ROOM",
      "{C} had been sure it was {site0}. It was the next room along. Everything about that day had gone soft in memory, and "
      "{C} stood in the real place with a small shock, as if {A} had moved. The mistake nagged for the rest of the raid. "
@@ -789,9 +793,9 @@ POOLS["mem.map"] = [
      "{C} had never been sure what it was. There was only a water tank, a dead aerial, and the grey spread of the bay. "
      "It was probably the water tank. {A} had always liked water."),
     ("*", "C", "A PATCH ON THE BOARDS",
-     "The dark patch on the boards of {site0} had gone brown and then grey, with the grain of the wood showing through, "
-     "and {C} stood beside it with both hands in {C_his} pockets. A scout asked what it was. \"A friend,\" {C} said, and "
-     "went to see about the crates."),
+     "The dark patch on the boards of {site0} had gone brown and then grey, with the grain of the wood showing "
+     "through, and {C} stood beside it with both hands in {C_his} pockets. A scout asked what it was. \"{A}. A "
+     "friend,\" {C} said, and went to see about the crates."),
     ("*", "C", "ONE CIGARETTE, SAVED",
      "{C} had saved a single cigarette for the day the clan went back to {map0}. It was dry and bent and lit on the "
      "third match. {C} smoked it in {site0} the way {A} used to, held at the very end, with an air of disapproval, "
@@ -815,9 +819,10 @@ POOLS["mem.map"] = [
      "apologised. \"No,\" {C} said. \"Go on.\" The whole squad went up behind a tune that was not theirs, and let it "
      "belong to {A} for as long as the stairs lasted."),
     ("*", "C", "SWEEPING A CLEAN FLOOR",
-     "{C} swept the floor of {site0} with a branch for a broom, and there was nothing wrong with the floor. It took ten "
-     "minutes. The squad stood about with their weapons and pretended there was a reason. It was a poor day for sweeping "
-     "and nobody said so. When the dust lay still again {C} took off a glove, laid a palm on the boards, and was done."),
+     "{C} swept the floor of {site0}, where {A} had died, with a branch for a broom, and there was nothing wrong "
+     "with the floor. It took ten minutes. The squad stood about with their weapons and pretended there was a "
+     "reason. It was a poor day for sweeping and nobody said so. When the dust lay still again {C} took off a glove, "
+     "laid a palm on the boards, and was done."),
     ("*", "C", "A SENTENCE LEFT OPEN",
      "In {site0} {C} began to tell the squad what {A} had said just before it happened, and stopped halfway through the "
      "sentence, and shook {C_his} head. It was better untold. The squad understood that too, and left the sentence "
@@ -863,15 +868,15 @@ POOLS["mem.map"] = [
      "died. {C} did not scrub it. {C} stood in front of it, and laid a hand against the ash, and in the end drew it "
      "clean in one stroke with the flat of a knife. The squad understood, and no one made a joke."),
     ("S", "C", "FOREHEAD, LIPS, CHEST",
-     "At {site0} the squad stopped in a line and the oldest of the faithful touched forehead, then lips, then chest, as "
-     "is done for those who walk ahead. {C} was last, and slowest. Behind them the broken window let in the wind from the "
-     "water. It said nothing in particular. The faithful took it for an answer."),
+     "At {site0} the squad stopped in a line and the oldest of the faithful touched forehead, then lips, then chest, "
+     "as is done for those who walk ahead, for {A} here. {C} was last, and slowest. Behind them the broken window "
+     "let in the wind from the water. It said nothing in particular. The faithful took it for an answer."),
     ("S", "C", "A PRAYER NOT IN THE BOOK",
      "{C} knew {A}'s own prayer, the one that is not in the book, because {A} had said it aloud every night from the "
      "next bunk. In {site0} {C} said it, wrong in two places, and the squad, who had never heard it, answered \"So be "
      "it\" at the end. It was the first time anyone but its owner had said it."),
     ("S", "C", "THE BOW ON THE SILL",
-     "{C} laid {C_his} bow across the sill of {site0} for the time of one slow breath, as is done to tell the dead that "
+     "{C} laid {C_his} bow across the sill of {site0} for the time of one slow breath, as is done to tell {A} that "
      "the fight goes on. A scout beside {C} did the same with a machete, and then they all did, one blade after "
      "another on the sill, until the window was edged in iron and the Wolves' road outside was entirely forgotten."),
 ]
@@ -890,8 +895,8 @@ POOLS["seek.arrive"] = [
      "been passed round the whole camp, and nobody had seen {Q_him}. {A} thanked them as if they had."),
     ("*", "", "CHALK ON THE GATEPOST",
      "{A} chalked {Q}'s name on the gatepost the first morning, small, with the words \"looking for\" and the name of "
-     "{A_from}. A scout rubbed it out, taking it for a boundary mark, and {A} chalked it again without a word. After the "
-     "fourth time the scout left it alone and added a line of his own beneath: \"Anyone?\""),
+     "{A_from}. A scout rubbed it out, taking it for a boundary mark, and {A} chalked it again without a word. After "
+     "the fourth time the scout left it alone and added a line beneath: \"Anyone?\""),
     ("*", "", "ELEVEN CROSSED-OUT PLACES",
      "{A} unrolled a strip of cloth by the fire with eleven place names stitched on it, each one crossed out in black "
      "thread, and a twelfth that was not. It was the road from {A_from}, all of it a search for {A_his} {Q_rel}, {Q}. {A} "
@@ -938,9 +943,8 @@ POOLS["seek.arrive"] = [
      "\"Come back tomorrow. I'll have remembered.\" {A} came back every day for a week. The old hand never remembered, "
      "and never said so."),
     ("*", "", "THAT LAUGH",
-     "A scout laughed at the fire with a hand over his mouth, and {A} went white and stood up, and sat down again. "
-     "\"Sorry,\" {A} said. \"It's only that {Q} does that.\" \"Does?\" said the scout. \"Did,\" said {A}, and then, "
-     "stubbornly, \"Does.\""),
+     "A scout laughed at the fire behind a hand, and {A} went white and stood up, and sat down again. \"Sorry,\" {A} "
+     "said. \"It's only that {Q} does that.\" \"Does?\" said the scout. \"Did,\" said {A}, and then, stubbornly, \"Does.\""),
     ("*", "", "THE FIRST NIGHT ON THE WALL",
      "{A} volunteered for the night watch on the first night, and kept it up, because from the wall you could see the "
      "road for a mile and {Q} might be on it. Someone found {A} at dawn with frost on {A_his} shoulders, awake, the "
@@ -1030,12 +1034,12 @@ POOLS["seek.ask"] = [
     ("W", "", "FIVE MINUTES WITH THE CAGE",
      "{A} asked to be allowed to question the Scar prisoners in the cage under the stands: had any of them seen {Q}? "
      "Isaac's lieutenant said it was not usual. Then the lieutenant said, \"Five minutes. I'll stand there.\" The "
-     "prisoners had never heard of {Q}. But one asked what {Q} looked like, and listened, and said he would keep an eye "
-     "out, for whatever a Scar's word was worth."),
+     "prisoners had never heard of {Q}. But one asked what {Q} looked like, and listened, and promised to keep an "
+     "eye out, for whatever a Scar's word was worth."),
     ("S", "", "THE QUESTION GOES ROUND THE FIRE",
      "At the evening prayer the Elders asked the faithful, all of them, whether any had heard of {Q}, {A}'s {Q_rel}, "
-     "from the road. The question went round the fire as the cup does. Nobody had. But the oldest woman said she would "
-     "carry the name in her prayers, and {A}, who had not slept in a week, slept."),
+     "from the road. The question went round the fire as the cup does. Nobody had. But the oldest woman promised to "
+     "carry the name in prayer, and {A}, who had not slept in a week, slept."),
     ("S", "", "A NAME KNOTTED IN THE ROPE",
      "{A} knotted {Q}'s name into the supply boat's rope, as the faithful do for the missing, and asked the oarsmen to "
      "carry it to the far shore where the other camps trade. \"It will find {Q_him}, or the sea will,\" one of them said. "

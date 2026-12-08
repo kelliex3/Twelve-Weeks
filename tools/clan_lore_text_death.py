@@ -9,16 +9,16 @@ POOLS["gone.missing"] = [
     # ---- par: A is B's parent
     ("*", "par Anokid", "THE SECOND BOWL STAYED FULL",
      "{B} set out two bowls at dark, the way {B_he} did every raid night, and ate from one. By the time the lamp guttered the "
-     "other had a skin on it. {B_He} told the cook that {B_his} {A_rel} was holed up somewhere on {map} waiting out a patrol, "
+     "other had a skin on it. {B_He} told the cook that {B_his} {A_rel} {A} was holed up somewhere on {map} waiting out a patrol, "
      "and the cook nodded the way people nod at a lie they would like to share."),
     ("*", "par Anokid", "COUNTING THE GAPS ON THE ROAD",
      "{B} stood at the gate until the watch said to go inside, and then stood a little further back. {B_He} counted the seconds "
      "between the barks that carried from the road to {map}, because {A} had taught {B_him} that the gaps tell you what is out "
      "there. The gaps were long. {B} kept counting anyway."),
     ("*", "par Anokid", "BOOTS NOT BY THE DOOR",
-     "{B} woke at four because the other bunk was still made. {A}'s boots were not by the door. {B_He} put {B_his} coat on over "
-     "nothing and went up to the wall to ask the watch who had seen the {map} party come in, and the boy on duty could not "
-     "look at {B_him}. \"They're still straggling,\" he said. Not all of them were."),
+     "{B} woke at four because the other bunk was still made. {A}'s boots were not by the door. {B_He} put {B_his} "
+     "coat on over nothing and went up to the wall to ask the watch who had seen the party from {map} come in, and "
+     "the boy on duty could not look at {B_him}. \"They're still straggling,\" the boy said. Not all of them were."),
     ("*", "par Anokid", "TWO MEN AT THE GATE",
      "{B} wanted to go out after {B_his} {A_rel} in the dark, and two people had to hold {B_him} by the arms while {B_he} "
      "argued. {A} had walked out of worse than {map}, {B_he} said. {A} had walked out of {A_from} with a bad hip and no "
@@ -46,18 +46,19 @@ POOLS["gone.missing"] = [
      "being warm. The raiders came back from {map} without {A}, and a woman put a hand on {B}'s shoulder, and {B} said "
      "\"I'll keep it a bit longer,\" and carried the pot back inside."),
     ("*", "chi Anokid", "WHAT WAS CARRIED IN LIKE THAT",
-     "The scout who came in last from {map} had {A_item} in his hands. {B} saw it from across the yard and knew what a person "
-     "carries in like that, held out in front, like something that might wake. \"Found it by the {map} wall,\" the scout said. "
-     "\"That's all, {B}. That's all there was.\""),
+     "The scout who came in last from {map} had {A_item} in both hands, and it was {A}'s. {B} saw it from across the yard and knew "
+     "what a person carries in like that, held out in front, like something that might wake. \"Found it by the wall "
+     "at {map},\" the scout said. \"That's all, {B}. That's all there was.\""),
     # ---- sib
     ("*", "sib Anokid", "THE SECOND SPOON",
      "They had shared one spoon since {A_from}, and it hung from a cord around {A_his} neck, so tonight {B} ate with "
      "{B_his} fingers. {B} sat by the gate and talked to the empty place at {B_his} side about the raid, as though "
      "{A} were just late. The watch let {B_him} talk."),
     ("*", "sib Anokid", "AN ARGUMENT WITH NOBODY",
-     "{B} and {A} had fought that morning over a boot, a stupid fight, {B_he} had said something about {B_his} {A_rel}'s "
-     "laziness and {A} had said something back. When the {map} party came in light by one, {B} was already composing the "
-     "apology, line by line, word by word, the way you do with someone who must still be there to hear it."),
+     "{B} and {A} had fought that morning over a boot, a stupid fight, {B_he} had said something about {B_his} "
+     "{A_rel}'s laziness and {A} had said something back. When the party from {map} came in light by one, {B} was "
+     "already composing the apology, line by line, word by word, the way you do with someone who must still be there "
+     "to hear it."),
     ("*", "sib Anokid", "LOOKING FOR A RED SCARF",
      "{B} worked down the line of the returning raiders at the gate, lifting hoods, looking for {A}'s red scarf. {B_He} "
      "lifted every hood twice. The last man in, a big quiet farmhand, took {B}'s wrist and said, \"Not on {map}, {B}. "
@@ -73,24 +74,26 @@ POOLS["gone.missing"] = [
     # ---- love
     ("*", "love Anokid", "THE LAMP LEFT TURNED UP",
      "{B} kept the lamp burning past curfew, turned high in the window where a person coming over the field from {map} could "
-     "see it. The watch let it be. {A_He} {A_is} late, {B} told whoever passed, the way {B_he} had told the empty room an "
+     "see it. The watch let it be. {A} {A_is} late, {B} told whoever passed, the way {B_he} had told the empty room an "
      "hour ago, the way {B_he} would tell it again at dawn."),
     ("*", "love Anokid", "STILL WARM ON THE SIDE OF THE BED",
      "{B} lay on {B_his} own half of the bunk with {B_his} back to the wall, so that the other half stayed ready. Around "
      "three {B_he} reached over and touched the blanket. Cold. {B_He} thought about {A_item}, about the way {A} hummed when "
      "{A_he} cleaned it, and did not sleep at all."),
     ("*", "love Anokid", "RAIDERS WITH THEIR EYES DOWN",
-     "The party from {map} came through the gate in a clump, and not one of them would meet {B}'s eyes, which was how {B} "
-     "knew before anyone spoke. {B} counted heads anyway, twice, aloud, while the woman beside {B_him} said \"Wait, "
-     "wait,\" like a person talking to a horse. Then {B} stopped counting."),
+     "The party from {map} came through the gate in a clump, and not one of them would meet {B}'s eyes, which was "
+     "how {B} knew before anyone spoke. {B} counted heads anyway, twice, aloud, looking for {A}'s face, while the "
+     "woman beside {B_him} said \"Wait, wait,\" like a person talking to a horse. Then {B} stopped counting."),
     ("*", "love Anokid", "THE RING IN THE POCKET",
-     "{B} had been turning a bent nail ring in {B_his} pocket all day, meaning to give it to {B_his} {A_rel} tonight, after "
-     "the {map} raid, in the quiet. The raiders came in at dusk. The nail was warm from {B}'s hand when someone told {B_him} "
-     "{A} was not with them. {B} closed {B_his} fist around it and asked which road they had lost {A_him} on."),
+     "{B} had been turning a bent nail ring in {B_his} pocket all day, meaning to give it to {B_his} {A_rel} "
+     "tonight, after the raid on {map}, in the quiet. The raiders came in at dusk. The nail was warm from {B}'s hand "
+     "when someone told {B_him} {A} was not with them. {B} closed {B_his} fist around it and asked which road they "
+     "had lost {A_him} on."),
     ("*", "love Anokid", "A WHISTLE FROM THE WRONG SIDE",
-     "Near midnight {B} heard a whistle from the east fence and was over the wire before the watch could stop {B_him}. It "
-     "was a scavenger's kid, calling a dog. {B} sat down in the mud, not hurt, only emptied, and the boy with the dog "
-     "stood there with the leash in his hand saying he was sorry, over and over, until {B} had to tell him to go home."),
+     "Near midnight {B} heard a whistle from the east fence, near enough to {A}'s, and was over the wire before the "
+     "watch could stop {B_him}. It was a scavenger's kid, calling a dog. {B} sat down in the mud, not hurt, only "
+     "emptied, and the boy with the dog stood there with the leash in hand saying sorry, over and over, until {B} "
+     "had to send the boy home."),
     # ---- fri
     ("*", "fri Anokid", "THE BET ON THE WALL",
      "They had a bet, {B} and {A}: whoever came back from {map} last bought the other the first cup of whatever the "
@@ -109,9 +112,9 @@ POOLS["gone.missing"] = [
      "cut {A_him} off to go and check straps. Now {B} stood at the same gate repeating the first half to the dark, hoping "
      "the end would be supplied. It never is. The raiders from {map} came in without it."),
     ("*", "fri Anokid", "THE LONG WAY ROUND TO THE WALL",
-     "{B} took the long way round the yard so as to pass {A_his} bunk, and the long way back so as to pass it again. The "
-     "{map} party was over three hours late. A friend does not pace, {B_he} told the dog in the doorway, and went on "
-     "pacing, and the dog, which knew better, stayed where it was."),
+     "{B} took the long way round the yard so as to pass {A}'s bunk, and the long way back so as to pass it again. "
+     "The party from {map} was over three hours late. A friend does not pace, {B_he} told the dog in the doorway, "
+     "and went on pacing, and the dog, which knew better, stayed where it was."),
     # ---- any relation
     ("*", "Anokid", "THE LAST ONE THROUGH THE GATE",
      "The gate was dropped at dusk with one name still unaccounted for. {B} was in the crowd that stayed to see it shut, "
@@ -122,17 +125,18 @@ POOLS["gone.missing"] = [
      "{B} sat with them because it was easier than sitting with people. {A} fed them from {A_his} own bowl when {A_he} "
      "thought no one looked. Near dawn one of them lay down against {B}'s boot."),
     ("*", "Anokid", "A RADIO THAT ONLY HISSED",
-     "{B} took the radio up to the roof and turned it to every band. Nothing from {map}, only hiss, and once what might "
-     "have been a woman's voice reading numbers, and once what might have been a whistle. {B} held it to {B_his} ear "
-     "until the battery gave out, and then held it there longer."),
+     "{B} took the radio up to the roof and turned it to every band, calling {A} by name. Nothing from {map}, only "
+     "hiss, and once what might have been a woman's voice reading numbers, and once what might have been a whistle. "
+     "{B} held it to {B_his} ear until the battery gave out, and then held it there longer."),
     ("*", "Anokid", "BREAKFAST FOR ONE FEWER",
-     "The cook counted bowls out loud at dawn, as she did every day, and stopped at one short. \"Leave it,\" {B} said, "
-     "though nobody had asked. \"{A}'ll want it cold.\" The cook put the bowl on the shelf and turned it so the "
+     "The cook counted bowls out loud at dawn, as on every other day, and stopped at one short. \"Leave it,\" {B} "
+     "said, though nobody had asked. \"{A}'ll want it cold.\" The cook put the bowl on the shelf and turned it so the "
      "chip faced the wall, and nobody ate from it for a long time."),
     ("*", "Anokid", "PACKING THE BAG FOR ANOTHER DAY",
-     "{B} packed a bag at first light: water, a roll of bandage, {B_his} knife, a heel of bread for the walk. Then "
-     "{B} stood by the gate with the strap in {B_his} fist while the others explained, kindly, what {map} looked like "
-     "in the morning. {B} did not unpack. {B} only put the bag down by the door where it could be found."),
+     "{B} packed a bag at first light to go and find {A}: water, a roll of bandage, {B_his} knife, a heel of bread "
+     "for the walk. Then {B} stood by the gate with the strap in {B_his} fist while the others explained, kindly, "
+     "what {map} looked like in the morning. {B} did not unpack. {B} only put the bag down by the door where it "
+     "could be found."),
 ]
 
 POOLS["gone.walkout"] = [
@@ -224,16 +228,17 @@ POOLS["gone.search"] = [
      "stairs lay one boot, the left, laces still done up, and a smear on the second tread that was not mud. {B} "
      "stood a long while with the boot in {B_his} hands before {B_he} could make {B_himself} look at the floor above."),
     ("*", "Anokid Bnokid", "A CASING IN THE GUTTER",
-     "At {site0} {B} found a brass casing in the gutter, still bright, and another a little way on, and a third by the "
-     "wall. Somebody had fought backwards down this street. {B} followed the casings as if they were a rosary until "
-     "they stopped, and the street stopped, and {B} was alone with the silence."),
+     "At {site0} {B} found a brass casing in the gutter, still bright, and another a little way on, and a third by "
+     "the wall. Somebody had fought backwards down this street, and {B} wanted it to be {A}. {B} followed the "
+     "casings as if they were a rosary until they stopped, and the street stopped, and {B} was alone with the "
+     "silence."),
     ("*", "Anokid Bnokid", "BLOOD ON A RAILING",
      "On the railing outside {site0} there was a handprint in blood, dry now, the fingers spread. {B} put {B_his} own "
      "hand over it, and the print was larger. So not {A}. {B} did not know whether to feel relief or to grieve a "
      "stranger, and so did both, standing in the cold at {map0}."),
     ("*", "Anokid Bnokid", "THE SMELL OF THE SECOND FLOOR",
      "{B} smelled the second floor of {site0} before reaching the landing, the sweet-sour rot, the damp. There was "
-     "a blanket there, a half-eaten tin, {A_item} lying on its side. {B} picked up the {A_item}, found it empty, "
+     "a blanket there, a half-eaten tin, {A_item} lying on its side. {B} picked up {A_item}, found it empty, "
      "and began to look in the corners, hurriedly, as for a lost kid."),
     ("*", "Anokid Bnokid", "SCRATCHES ON THE DOOR",
      "The door of {site0} had been barricaded from the inside with a dresser and scratched, high and low, with "
@@ -260,21 +265,22 @@ POOLS["gone.search"] = [
      "like a thumbnail on a tin cup. Clickers do not speak, but {B} spoke to it anyway, quietly: \"{A}? {A}, is "
      "that you?\" The click stopped. {B} backed out with {B_his} heart going, and did not go in again."),
     ("W", "Anokid Bnokid", "A SCAR'S ARROW IN THE DOOR",
-     "An arrow stood in the doorframe of {site0}, fletched with grey feathers, its shaft cut with a tally of notches. "
-     "Scars. {B} pulled it free and counted the notches twice, then wrapped it in {B_his} sleeve and went up "
-     "the stairs quietly, because the Scars had been here, and where Scars had been, people were hung."),
+     "An arrow stood in the doorframe of {site0}, fletched with grey feathers, its shaft cut with a tally of "
+     "notches. Scars. {B} pulled it free and counted the notches twice, thinking of {A} somewhere ahead of them, "
+     "then wrapped it in {B_his} sleeve and went up the stairs quietly, because the Scars had been here, and where "
+     "Scars had been, people were hung."),
     ("S", "Anokid Bnokid", "A WOLF SIGNAL ON THE WALL",
-     "Someone had sprayed the WLF mark on the wall of {site0}, the wolf's head in red, fresh enough to smear. "
-     "{B} touched the paint with one finger and it came away wet. The Wolves had been here, and recently. {B} "
-     "whistled once, softly, the signal for danger, and went in with the hammer low."),
+     "Someone had sprayed the WLF mark on the wall of {site0}, the wolf's head in red, fresh enough to smear. {B} "
+     "touched the paint with one finger and it came away wet. The Wolves had been here, and recently, with {A} "
+     "somewhere ahead of them. {B} whistled once, softly, the signal for danger, and went in with the hammer low."),
     ("*", "Anokid Bnokid", "MUD AND A SINGLE GLOVE",
-     "The only thing {B} found at {site0} was a glove, left hand, caught on a nail, torn through the palm. "
-     "It could be anyone's. {B} turned it over and over, checking the stitching against what {B_he} remembered, "
-     "and could not be sure, and so could not stop hoping, which was the worse of the two."),
+     "The only thing {B} found at {site0} was a glove, left hand, caught on a nail, torn through the palm. It could "
+     "be anyone's, or {A}'s. {B} turned it over and over, checking the stitching against what {B_he} remembered, and "
+     "could not be sure, and so could not stop hoping, which was the worse of the two."),
     ("*", "Anokid Bnokid", "THE SPORE ROOM",
      "{B} stopped at the cellar door of {site0} because the air coming up the steps was sweet, and thick, and "
      "faintly gold in the lamp. Spores. {B} tied a wet cloth over {B_his} face and went down three steps, saw "
-     "something furred on the far wall, and came back up. {B_He} would need a better mask to look further."),
+     "something furred on the far wall, and came back up. {B_He} would need a better mask to look further for {A}."),
     ("*", "Anokid Bnokid", "THREE DAYS OF LOOKING",
      "{B} had been out for three days at {map0}, sleeping in doorways, eating cold tins. By the third night "
      "{B} had searched {site0} twice and every street between it and the wall. Everything {B_he} found "
@@ -289,9 +295,9 @@ POOLS["gone.search"] = [
      "{A}'s coat stuck to the bark. Someone had sat here, warmed {A_item} over the fire, and gone on. "
      "{B} followed the line of the stones out to the road, where the tracks overlapped and became too many."),
     ("*", "chi Anokid Bnokid", "THE BAD RAFT",
-     "The trail led {B} through {site0} to the water's edge, and there it stopped. A raft of crates and rope "
-     "had been dragged to the shore and pushed out and had lasted perhaps ten metres, to judge by the floating "
-     "slats. {B} stood at the edge with {B_his} boots wet, calling a name across flat grey water."),
+     "The trail led {B} through {site0} to the water's edge, and there it stopped. A raft of crates and rope had "
+     "been dragged to the shore and pushed out and had lasted perhaps ten metres, to judge by the floating slats. "
+     "{B} stood at the edge with {B_his} boots wet, calling {A}'s name across flat grey water."),
     ("*", "sib Anokid Bnokid", "A BOARD WITH TEETH MARKS",
      "{B} found a plank inside {site0} with bite marks in it, deep, bloodied, the wood chewed as if by a dog. Beside "
      "it lay two spent flares and a coil of wire. {A} had been here, had made a stand. The marks went round the "
@@ -310,8 +316,8 @@ POOLS["gone.search"] = [
      "followed the arrow two blocks and found another, then another, each one smaller, as though the chalk "
      "had been running out. The last mark was a lone dot on a doorstep in {map0}. The door was locked from inside."),
     ("*", "Anokid Bnokid", "WHAT THE DOGS KNEW",
-     "{B} brought a camp dog along to {map0}, a rangy brindle that could smell infection through a wall. At "
-     "{site0} it stopped, hackles up, and sat down in the doorway and would not go in. {B} coaxed, pleaded, "
+     "{B} brought a camp dog along to {map0} to find {A}, a rangy brindle that could smell infection through a wall. "
+     "At {site0} it stopped, hackles up, and sat down in the doorway and would not go in. {B} coaxed, pleaded, "
      "pulled. The dog only looked at {B_him} with one tilted ear. {B} left it there and went in alone."),
     ("*", "Anokid Bnokid", "A FROZEN COUNTER, A COLD PAN",
      "In {site0} a table had been set for one, a tin plate, a spoon, a bottle of water with the cap still on. "
@@ -328,7 +334,7 @@ POOLS["gone.found.inf"] = [
     ("*", "sib Anokid Bnokid", "TWO CLICKERS FACING THE WALL",
      "The place was quiet when {B} arrived at {site0}. Two Clickers stood in the corner with their faces to the "
      "wall, rocking, and between them on the floor lay what was left of {A}, still wearing the jacket {B} had "
-     "stitched. {B} waited an hour for them to drift off. Then {B_he} crawled in and took only the {A_item}."),
+     "stitched. {B} waited an hour for them to drift off. Then {B_he} crawled in and took only {A_item}."),
     ("*", "par Anokid Bnokid", "THE LAST RUNNER ON THE LANDING",
      "{B} met a Runner on the stairs of {site0}, a skinny thing in a blue coat, its mouth still wet. {B} put "
      "the hatchet through its skull in one stroke and then saw the coat's collar, and the pin on it, and went "
@@ -411,7 +417,7 @@ POOLS["gone.found.inf"] = [
     ("*", "chi Anokid Bnokid", "THE NURSERY WINDOW",
      "{B} found {A} in a room of {site0} that had once been a nursery, a mobile still hanging from "
      "the ceiling, the paper stars brown. {A} was on the floor beneath it, and the walls "
-     "around were furred with something pale. {B} kept {B_his} mask on, took the {A_item}, "
+     "around were furred with something pale. {B} kept {B_his} mask on, took {A_item}, "
      "and sang the first line of a lullaby {B_he} had not sung in twenty years."),
     ("*", "love Anokid Bnokid", "A HAND STILL ON THE LOCK",
      "{A}'s hand was still on the lock of the door in {site0}, fingers bent around the turn, as if "
@@ -455,7 +461,7 @@ POOLS["gone.found.turned"] = [
     ("*", "sib Anokid Bnokid", "THE RUNNER IN THE PATCHED COAT",
      "The Runner in {site0} wore {A}'s patched coat and still had the shape of {A_his} walk, the left shoulder low. "
      "It came at {B} screaming, and {B} said {A}'s name once, hoping, and then swung the hatchet with both hands. It "
-     "was quick. {B} took the {A_item} out of the coat pocket and sat beside {B_his} {A_rel} until the shaking "
+     "was quick. {B} took {A_item} out of the coat pocket and sat beside {B_his} {A_rel} until the shaking "
      "stopped."),
     ("*", "par Anokid Bnokid", "THE RESOLED SHOES ON THE LANDING",
      "{B} heard the scream before seeing the shoes, the same shoes {A} had resoled with tyre rubber the winter before "
@@ -583,7 +589,7 @@ POOLS["gone.found.old"] = [
      "It took nine days to find {A}. By then the infection had taken the wall of {site0} and {A} with it, grown "
      "into the plaster at the shoulders, pale stalks rising out of the ribs. {B} touched the cheek and a "
      "little cloud came away, gold in the lamplight. {B} had a mask. It did not seem to matter. "
-     "{B} cut the {A_item} loose from the roots and ran."),
+     "{B} cut {A_item} loose from the roots and ran."),
     ("*", "par Anokid Bnokid", "THE SHAPE UNDER THE FUNGUS",
      "In the cellar of {site0}, {B} found a mound of pale growth the size of a grown person, and a boot sticking "
      "from it. The boot was {A}'s. {B} knew that if the growth was breathed on it would shed, "
@@ -597,7 +603,7 @@ POOLS["gone.found.old"] = [
     ("*", "love Anokid Bnokid", "THE FLOWERS IN THE CHEST",
      "Out of {A}'s chest, in the corner of {site0}, a bloom of pale fungus had opened, soft, almost pretty. "
      "{B} knelt in front of it, mask tight, eyes streaming. {B_He} said that {A} would have hated the "
-     "colour. Then {B} cut the {A_item} from the roots with a knife, held {B_his} breath, "
+     "colour. Then {B} cut {A_item} from the roots with a knife, held {B_his} breath, "
      "and left without turning."),
     ("*", "fri Anokid Bnokid", "A CLOUD FROM ONE TOUCH",
      "{B} touched {A}'s shoulder in {site0} and the whole upper body shed a haze of spores into the "
@@ -630,10 +636,9 @@ POOLS["gone.found.old"] = [
      "a corner among the roots, fully rooted, fully gone. The footprint was the "
      "only thing about the scene that looked like someone {B} had known."),
     ("*", "Anokid Bnokid", "THE BOOTS WERE EMPTY",
-     "In {site0} the boots stood upright with nothing in them but pale threads, and above them a "
-     "stained coat on a hook. The body had sunk into the wall and was a stain in "
-     "the plaster, a darkness, a fruiting scatter. {B} picked up the boots, held "
-     "them against {B_his} chest, and carried them like a child."),
+     "In {site0} the boots stood upright with nothing in them but pale threads, and above them a stained coat on a "
+     "hook. {A}'s body had sunk into the wall and was a stain in the plaster, a darkness, a fruiting scatter. {B} "
+     "picked up the boots, held them against {B_his} chest, and carried them like a child."),
     ("*", "chi Anokid Bnokid", "THE LITTLE GARDEN IN THE ATTIC",
      "{A} lay in the attic of {site0} under a sprawling garden of grey caps, and {B} saw it "
      "from the hatch and did not climb the last rung. Instead {B} stayed on the ladder, "
@@ -702,10 +707,9 @@ POOLS["gone.found.enemy"] = [
      "{A_he} stood and left the gate open. {B} cut the straps with a hand that did "
      "not feel like {B_his} own, and took {B_his} {A_rel} down gently."),
     ("W", "Anokid Bnokid", "THE HOWL FROM THE FOB RADIO",
-     "{B} keyed the radio at {site0} and reported what was there: a Wolf, hanged, gutted. {B} "
-     "did not give a name. The man at the FOB paused, and then the line carried back a "
-     "single dog's howl, long, for a soldier. {B} cut the rope and heard the line "
-     "go on for a while after the howl had ended."),
+     "{B} keyed the radio at {site0} and reported what was there: {A}, a Wolf, hanged, gutted. {B} did not say the "
+     "name aloud. The man at the FOB paused, and then the line carried back a single dog's howl, long, for a "
+     "soldier. {B} cut the rope and heard the line go on for a while after the howl had ended."),
     # ---- S: our clan is Seraphite, the enemy is the Wolves
     ("S", "sib Anokid Bnokid", "SCAR PAINTED ON A SIGNPOST",
      "The Wolves had tied {A} to a signpost on the road past {site0} with a sign hung round the neck in "
@@ -828,10 +832,9 @@ POOLS["gone.found.none"] = [
      "person could vanish from a building that size, and decided, for the sake of {B_his} sleep, "
      "that a person could."),
     ("*", "par Anokid Bnokid", "A SLEEVE WITH BLOOD ON IT",
-     "A sleeve, torn from the elbow, hung on a nail by the door of {site0}. {B} knew the pattern. "
-     "Blood had dried on it in a brown ring, a lot of it, and inside the sleeve was nothing. "
-     "{B} folded it in four and put it inside {B_his} coat and did not return to {map0} "
-     "again, except in dreams."),
+     "A sleeve, torn from the elbow, hung on a nail by the door of {site0}. {B} knew the pattern: {A}'s. Blood had "
+     "dried on it in a brown ring, a lot of it, and inside the sleeve was nothing. {B} folded it in four and put it "
+     "inside {B_his} coat and did not return to {map0} again, except in dreams."),
     ("*", "chi Anokid Bnokid", "TRACKS INTO THE SPORE TUNNEL",
      "{A}'s boot prints went into the tunnel under {site0} and did not come out. The tunnel breathed "
      "gold, and the air stood so thick that {B}'s lamp turned to a smear. {B} "
@@ -844,10 +847,9 @@ POOLS["gone.found.none"] = [
      "ink had run into the rain. {B} kept the book and let the rest of the "
      "street keep the mystery."),
     ("*", "fri Anokid Bnokid", "THE BROKEN FENCE AND NOTHING",
-     "The fence behind {site0} had been broken outward, and on the far side the "
-     "grass was flat in a broad swath where something big had dragged something "
-     "else. {B} followed the swath to the edge of the water and no further. "
-     "{B} left a candle there. The wind put it out within the hour."),
+     "The fence behind {site0} had been broken outward, and on the far side the grass was flat in a broad swath "
+     "where something big had dragged something else. {B} followed the swath to the edge of the water and no "
+     "further. {B} left a candle there for {A}. The wind put it out within the hour."),
     ("*", "Anokid Bnokid", "A TIN WITH A NAME SCRATCHED ON IT",
      "In {site0} {B} found a tin cup with {A}'s name scratched on the base, a "
      "little cold coffee still in it, and a blanket beside it, as if somebody "
@@ -855,11 +857,9 @@ POOLS["gone.found.none"] = [
      "{B} drank the cold dregs, because it seemed to be what {A} would "
      "have wished, and waited a day for {A_him} to come back for the cup."),
     ("*", "sib Anokid Bnokid", "THE SECOND BOOT",
-     "{B} had found one boot already, a week ago. Now, on {map0}, in "
-     "the yard behind {site0}, {B} found the other, and it did not "
-     "make the story any clearer. Two boots and a path through "
-     "the long grass. A person walks barefoot from here only for "
-     "one reason. {B} left both boots on the step, side by side."),
+     "{B} had found one of {A}'s boots already, a week ago. Now, on {map0}, in the yard behind {site0}, {B} found "
+     "the other, and it did not make the story any clearer. Two boots and a path through the long grass. A person "
+     "walks barefoot from here only for one reason. {B} left both boots on the step, side by side."),
     ("*", "par Anokid Bnokid", "A WALL OF CHALK MARKS",
      "{A} had chalked the wall of {site0} with tally marks, dozens of them, "
      "the days {A} had been holed up, and then stopped. {B} counted "
@@ -933,10 +933,9 @@ POOLS["gone.home"] = [
      "the officers left, {B} took the flag and put {A_item} inside the folds, and laid "
      "the bundle in the earth with {B_his} own hands, and shovelled."),
     ("*", "Anokid", "A BOWL AT THE EMPTY PLACE",
-     "At the next meal the cook set a bowl at {A}'s place and nobody mentioned it. {B} ate across from "
-     "it, slowly, eyes on the table, until a boy pushed his own bowl across and said he "
-     "wasn't hungry, and {B} finally took it. It was thin soup, and salty, and {B} "
-     "drank every drop."),
+     "At the next meal the cook set a bowl at {A}'s place and nobody mentioned it. {B} ate across from it, slowly, "
+     "eyes on the table, until a boy pushed a bowl across and said it was going spare, and {B} finally took it. It "
+     "was thin soup, and salty, and {B} drank every drop."),
     ("*", "Anokid", "WRAPPED IN THE GOOD BLANKET",
      "The good blanket was kept in a chest and used for nothing, and {B} fetched it without "
      "asking. {A} was washed, and wrapped, and the blanket's edge tucked under with "
@@ -961,7 +960,7 @@ POOLS["gone.home"] = [
      "{B} went through what {A} had owned, which took a quarter of an hour: a coat, a "
      "tin of tacks, {A_item}, a drawing of the camp done badly. The coat went to a "
      "newcomer who needed one. The tacks, to the carpenter. {B} kept the drawing "
-     "and the {A_item}, and put both on the shelf by {B_his} bunk."),
+     "and {A_item}, and put both on the shelf by {B_his} bunk."),
     ("*", "Anokid", "WE DID NOT BURY THE CART",
      "Something about the cart that carried {A} home stayed with {B}. It stood in the yard "
      "for days with the blanket still in it, until {B} dragged it to the burn "
@@ -985,11 +984,9 @@ POOLS["gone.home"] = [
      "it, and {B} did not wave it off. It was an honest portion, "
      "and the crow ate it all."),
     ("*", "Anokid", "TOLD TO THE YOUNGEST",
-     "When it was over {B} sat the youngest of the camp on the step and "
-     "told {B_him} who {A} had been: the faces, the jokes, the {A_item}, "
-     "{A_from}. The boy listened with his chin on his knees. Then he "
-     "asked whether {A} had been afraid. {B} said, \"A little. "
-     "Not of the right things.\""),
+     "When it was over {B} sat the youngest of the camp on the step and told the boy who {A} had been: the faces, "
+     "the jokes, {A_item}, {A_from}. The boy listened with chin on knees, and then asked whether {A} had been "
+     "afraid. {B} said, \"A little. Not of the right things.\""),
     ("*", "Anokid", "THE WORK OF THE HANDS",
      "{B} washed {A_his} body alone. The cuts and bruises, the "
      "old scar on the knee, the cracked thumbnail that had never "
@@ -1073,10 +1070,9 @@ POOLS["atk.fall"] = [
      "in the yard and the seed ran out across the stones and {B} saw {A}'s hand "
      "among it, still holding on."),
     ("*", "Anokid", "THE KID WHO RAN FOR HELP",
-     "The messenger boy ran for {leader} and made it. {A}, who sent him, did not make the "
-     "twenty steps back to the gate. {B} had followed the messenger to the door and "
-     "turned just in time to see the end of it, the figure in the dark, the "
-     "unremarkable gesture, {A} folding at the middle like someone bowing."),
+     "The messenger boy ran for {leader} and made it. {A}, who had sent the messenger, did not make the twenty steps "
+     "back to the gate. {B} had followed the messenger to the door and turned just in time to see the end of it, the "
+     "figure in the dark, the unremarkable gesture, {A} folding at the middle like someone bowing."),
     # ---- W
     ("W", "sib Anokid", "SCARS OVER THE STADIUM WALL",
      "The Scars came up the old stadium wall at dusk with ropes and a single whistle for a signal, and the "
@@ -1231,11 +1227,9 @@ POOLS["bite.hidden"] = [
      "on the collarbone, from {site0} on {map0}, {nd} old. "
      "\"Don't make a scene,\" {A} said. \"Please.\""),
     ("*", "Anokid", "WHAT THE MEDIC DID NOT SAY",
-     "The medic cut away the bandage and her face did not change, which was the "
-     "worst sign. {B} watched her look at the bite from {site0}, {nd} old, "
-     "and at {A}, and then at {B}. She said \"Sit with {A_him},\" "
-     "and put her scissors away, and did not "
-     "say anything else."),
+     "The medic cut away the bandage and the medic's face did not change, which was the worst sign. {B} watched the "
+     "medic look at the bite from {site0}, {nd} old, and at {A}, and then at {B}. The medic said \"Sit with {A_him},\" "
+     "and put the scissors away, and did not say anything else."),
     ("*", "sib Anokid", "TWO WEEKS OF LAUGHING",
      "{A} had laughed more in those {nd} than in years, a bright, brittle "
      "laughter, and {B} had been glad of it. The bite on {A}'s hip was "
@@ -1639,12 +1633,9 @@ POOLS["fade.ill"] = [
      "said. \"Tough little bastard.\" The moth was still "
      "there at dawn."),
     ("*", "chi Anokid", "THE ROUTINE OF THE BEDSIDE",
-     "{B} had a routine, and the routine kept {B} upright: wash, "
-     "water, turn, comb the hair. On the last morning {B} "
-     "did all four and the hair, still, was warm. {B} "
-     "washed the face again, and combed the hair once "
-     "more, because the routine did not have a last "
-     "step."),
+     "{B} had a routine, and the routine kept {B} upright: wash, water, turn, comb {A}'s hair. On the last morning "
+     "{B} did all four and the hair, still, was warm. {B} washed the face again, and combed the hair once more, "
+     "because the routine did not have a last step."),
     ("*", "fri Anokid", "THE MEDICINE FROM JACKSON",
      "Somebody swore a trader had medicine in Jackson, and {B} walked "
      "two days to find it and two more back, and the "
@@ -1670,11 +1661,9 @@ POOLS["fade.ill"] = [
      "{A} looked at {B} for a long time, as if trying to memorise. \"You'll do,\" {A} said. {B} would remember it for "
      "years, that small, brusque verdict."),
     ("*", "love Anokid", "THE SPOON THAT STAYED",
-     "After the funeral {B} found the spoon still in the bowl on the "
-     "shelf, where it had been the whole last week, with a "
-     "dried skin of broth in it. {B} washed the bowl with a "
-     "brush and left the spoon in, and put it back "
-     "on the shelf, and left it there."),
+     "After {A}'s funeral {B} found the spoon still in the bowl on the shelf, where it had been the whole last week, "
+     "with a dried skin of broth in it. {B} washed the bowl with a brush and left the spoon in, and put it back on "
+     "the shelf, and left it there."),
 ]
 
 POOLS["fade.ill.kid"] = [
@@ -1944,10 +1933,9 @@ POOLS["lone.lost"] = [
      "wrong with the count. {C} went to the bunk by the door, the one with {A_item} hung beside it, "
      "and sat on it a while, so that someone at least had."),
     ("*", "C Anokid", "THE BOOTS BY THE DOOR",
-     "{A}'s boots stood by the door long after the {map} raid, and {C} kept stepping round them. "
-     "Nobody knew whose job it was to move them. In the end {C} did, on the fourth morning, and "
-     "found a folded note in the left one: a list of tools {A} had borrowed and from whom. "
-     "{C} returned every one, and told each owner why."),
+     "{A}'s boots stood by the door long after the raid on {map}, and {C} kept stepping round them. Nobody knew "
+     "whose job it was to move them. In the end {C} did, on the fourth morning, and found a folded note in the left "
+     "one: a list of tools {A} had borrowed and from whom. {C} returned every one, and told each owner why."),
     ("*", "C Anokid", "A NAME ON THE ROLL",
      "{C} read the roll after the raid on {map} and stopped at {A}'s name. Nobody had seen "
      "{A_him} fall. Nobody had seen {A_him} leave. The roll was only ink on a rag, but "

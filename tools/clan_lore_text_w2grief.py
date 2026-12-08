@@ -46,21 +46,22 @@ POOLS["grief.numb"] = [
      "name in {B}'s hand. {B} stood in front of it with the stub of pencil and could find no honest place for the next line. "
      "In the end {B} put the pencil in a pocket and kept it there."),
     ("*", "chi", "GOOD MORNING TO THE BUNK",
-     "{B} said good morning to the bunk across the aisle, the way {B} had said it every day for years, and then stood very "
-     "still with the blanket in both fists. The room found things to do. Someone put the kettle on without being asked, and "
-     "someone else opened the shutter only a little, so the light would not be too sudden."),
+     "{B} said good morning to {A}'s bunk across the aisle, the way {B} had said it every day for years, and then "
+     "stood very still with the blanket in both fists. The room found things to do. Someone put the kettle on "
+     "without being asked, and someone else opened the shutter only a little, so the light would not be too sudden."),
     ("*", "chi", "A TOOTH IN A TIN",
      "At the bottom of {B}'s pack, wrapped in a handkerchief, was a tin, and in the tin a milk tooth gone brown with age. "
      "{B} had carried it through three camps and never told {A}. On the third night {B} took it out and sat holding it, and "
      "the cook, who knew, put a hot cup beside {B_him} and went away."),
     ("*", "chi", "THE SHOUT ACROSS THE YARD",
-     "A voice across the yard called a child in for supper, one long ragged shout, and {B} had turned round before {B_he} "
-     "knew it. The yard looked at {B} and then at its own boots. {B} went into the nearest shed and stood with a forehead "
-     "against the doorpost until the shout came again, fainter, and was only somebody else's."),
+     "A voice across the yard called a child in for supper, one long ragged shout, and {B} had turned round for {A} "
+     "before {B_he} knew it. The yard looked at {B} and then at its own boots. {B} went into the nearest shed and "
+     "stood with a forehead against the doorpost until the shout came again, fainter, and was only somebody else's."),
     ("*", "chi", "THE WRONG ORDER OF THINGS",
-     "The old people at the fire said a parent is not meant to outlast a child, and {B} got up and walked out of the "
-     "circle. Outside, {B} counted the posts of the fence until the number came out right, and then counted them again. The "
-     "sentry on the gate looked the other way, and went on looking the other way until it was light."),
+     "The old people at the fire said a parent is not meant to outlast a child, and {B}, who had just buried {A}, "
+     "got up and walked out of the circle. Outside, {B} counted the posts of the fence until the number came out "
+     "right, and then counted them again. The sentry on the gate looked the other way, and went on looking the other "
+     "way until it was light."),
     ("W", "chi", "STRUCK OFF THE DUTY SHEET",
      "On the duty sheet in the FOB office {A}'s name still stood against Thursday's mess detail. {B} held the sergeant's "
      "pencil over it and could not bring it down. In the end the sergeant took the pencil back and drew one clean line, "
@@ -120,13 +121,13 @@ POOLS["grief.numb"] = [
      "put it on, and it still held the smell of woodsmoke and old canvas and {A}, and {B} could not take it off. It went "
      "to the table, to the well, and to bed."),
     ("*", "sib", "AN ARGUMENT WITH A CHAIR",
-     "Over something as small as whose turn it was to wash the pans, {B} found {B_himself} quarrelling with the empty chair, "
-     "loud, low, and unfair. The kitchen went silent. Then the cook said steadily that it had been {B}'s turn, and {B} "
-     "laughed until it stopped being laughter."),
+     "Over something as small as whose turn it was to wash the pans, {B} found {B_himself} quarrelling with {A}'s "
+     "empty chair, loud, low, and unfair. The kitchen went silent. Then the cook said steadily that it had been "
+     "{B}'s turn, and {B} laughed until it stopped being laughter."),
     ("*", "sib", "THE SAME NOSE",
-     "A newcomer looked across the table at {B} and said, kindly, that {B} had a familiar face, someone from the road "
-     "maybe. 'I know,' said {B}, and put down the spoon, and turned that face to the wall. Everyone at the table knew where "
-     "the likeness had been seen first."),
+     "A newcomer looked across the table at {B} and said, kindly, that {B} had a familiar face, someone from the "
+     "road maybe. 'I know,' said {B}, and put down the spoon, and turned that face to the wall. Everyone at the "
+     "table knew where the likeness had been seen first, on {A}."),
     ("*", "sib", "NINETY STEPS",
      "{A} and {B} had grown up counting the steps of every stair they climbed, aloud, a game that never ended. {B} went up "
      "the water tower counting all ninety, because somebody had to say the numbers. At the top the sentry looked down, and "
@@ -169,9 +170,9 @@ POOLS["grief.numb"] = [
      "had to stand there with the whole fine lie in {B_his} mouth. A friend is someone who believes a story halfway. {B} "
      "swallowed it and went to wash the pans."),
     ("W", "fri", "A GAP IN THE BUDDY LINE",
-     "In the FOB every recruit is paired at the door of the mess, two by two, buddy and buddy. On the third morning {B} "
-     "stood at the end of the line and the sergeant, who knew, did not bark. The line shuffled forward. Beside {B} a "
-     "body's width was left clear, and nobody stepped into it."),
+     "In the FOB every recruit is paired at the door of the mess, two by two, buddy and buddy. On the third morning "
+     "{B} stood at the end of the line and the sergeant, who knew, did not bark. The line shuffled forward. Beside "
+     "{B} the width of {A}'s body was left clear, and nobody stepped into it."),
     ("W", "fri", "WINTER'S BINOCULARS",
      "The binoculars had belonged to both of them by a rule they had made over cards: {B} had them in winter, {A} in "
      "summer. It was winter. {B} handed them in to the rack, took them out again, and stood on the roof glassing the broken "

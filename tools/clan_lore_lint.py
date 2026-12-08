@@ -16,6 +16,7 @@ GENDER_HEAD = re.compile(r"\b(MOTHER|FATHER|MOTHER'S|FATHER'S|SON|SON'S|DAUGHTER
 PRON_BODY = re.compile(r"\b(he|she|his|her|hers|him|himself|herself|He|She|His|Her)\b")
 BANNED = [("somehow", "filler"), ("in this world", "cliche"), ("a reminder", "cliche"), ("—", "em dash"), ("–", "en dash"), ("’", "curly quote"),
           ("“", "curly quote"), ("”", "curly quote"), (" against {need}", "ledger"), ("{sup}", "ledger")]
+ITEM_DET = re.compile(r"(\{[A-DQ]\}'s|\{[A-DQ]_his\}|[Tt]he|[Aa]n?|[Hh]is|[Hh]er|[Tt]his|[Yy]our|[Oo]ur|[Mm]y) \{[A-DQ]_item\}")
 SUBJ_PRES = re.compile(r"\{([A-DQ])_[Hh]e\} (?!(?:\{[A-DQ]_(?:is|was|has|does)\}|had|could|would|will|did|might|must|should|can|may|never|always|still|just|only|said|"
                        r"\w+ed\b))([a-z]+?)(s)\b")
 
@@ -42,6 +43,10 @@ def check(all_warn=False):
             if not L._req_ok((tok,), tok if tok in ("sib", "par", "chi", "spo", "lov", "fri", "men") else "sib", {"r": "adult"}, {"r": "adult"}, {"r": "adult"}, {"r": "adult"}) \
                     and tok not in ("kin", "love", "win", "loss") and not (tok[0] in "ABCD" and tok[1:] in ("kid", "adult", "elder", "nokid")):
                 err.append("%s: bad req token %r" % (where, tok))
+        if ITEM_DET.search(body):
+            err.append("%s: {X_item} already has its article ('the harmonica'): %r" % (where, ITEM_DET.search(body).group(0)))
+        if pool.startswith(("gone.missing", "gone.walkout", "atk.fall", "bite.hidden", "turned.", "mercy.", "fade.", "lone.")) and "{A}" not in body:
+            err.append("%s: a death / disappearance row must name {A}" % where)
         if GENDER_HEAD.search(head.replace("{", " ").replace("}", " ")):
             err.append("%s: gendered headline" % where)
         if not head.isupper() and VAR.sub("", head).upper() != VAR.sub("", head):

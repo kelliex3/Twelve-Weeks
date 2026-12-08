@@ -83,9 +83,9 @@ POOLS["fade.hungry"] = [
      "stencilled. To pass the hours {B} read the names aloud, and {A} laughed at the long ones. The last name before dawn "
      "was one nobody remembered. {B} finished reading it and found the cot silent."),
     ("W", "", "THE MESS LINE, ONE SHORT",
-     "In the morning the mess line was one short, and the cook, who had counted bowls for months, looked at the gap before "
-     "anyone said a word. {B} walked up with an empty tin all the same. The cook filled it halfway and did not ask whose. "
-     "{B} carried it to the bunk and set it by the pillow, where it went cold."),
+     "In the morning the mess line was one short, {A}'s place bare, and the cook, who had counted bowls for months, "
+     "looked at the gap before anyone said a word. {B} walked up with an empty tin all the same. The cook filled it "
+     "halfway and did not ask whose. {B} carried it to the bunk and set it by the pillow, where it went cold."),
     ("W", "", "CHALK ON THE PATROL BOARD",
      "{A}'s name stayed on the patrol board two days, chalk on slate, because nobody on the night shift wanted to be the one "
      "to wipe it. {B} did it in the end with the heel of a hand, standing on a crate, and the chalk worked into the creases "
@@ -95,9 +95,9 @@ POOLS["fade.hungry"] = [
      "It took the whole evening, because the thread was good and the hands were not steady. The stripe went into the box "
      "with the others. The sleeve {B} kept, because it was warm."),
     ("W", "", "THE GRAVE DETAIL",
-     "The ground below the south ramp was frozen, so {B} began alone with a trowel, and the camp came out one by one with "
-     "whatever they had, a bayonet, a mess tin, a boot heel. The hole was shallow and exact. Nobody had the breath for "
-     "words, and the dogs lay down in a line along the fence while it was filled."),
+     "The ground below the south ramp was frozen, so {B} began alone with a trowel, for {A}, and the camp came out "
+     "one by one with whatever they had, a bayonet, a mess tin, a boot heel. The hole was shallow and exact. Nobody "
+     "had the breath for words, and the dogs lay down in a line along the fence while it was filled."),
     ("W", "", "A DEER IN THE RIVER",
      "{B} stood at the clinic door as the foragers came in with their packs flat and their faces turned away, and "
      "understood the look before a word was said. \"There was a deer,\" the youngest said. \"We lost it at the river.\" "
@@ -151,9 +151,9 @@ POOLS["fade.hungry"] = [
      "hungry. {A} turned toward it and breathed in, and {B} thought, that is not light, that is dinner, and wanted to "
      "laugh and could not. When the oil ran out the room went dark, and {A} went with it."),
     ("S", "", "THE ELDER SERVED THE MOURNER",
-     "That evening an Elder carried the pot to the head of the table, lifted the lid, and served the children first, then "
-     "the old, then {B} before anyone else. {B} held the bowl in both hands and could not raise it. The Elder waited, and "
-     "the whole room waited, and at last {B} ate."),
+     "That evening an Elder carried the pot to the head of the table, lifted the lid, and served the children first, "
+     "then the old, then {B}, who had lost {A}, before anyone else. {B} held the bowl in both hands and could not "
+     "raise it. The Elder waited, and the whole room waited, and at last {B} ate."),
     ("S", "", "A BOW ON THE LONGHOUSE PEG",
      "{A}'s bow hung on the longhouse peg with the string slack, because {A} had not been able to draw it for a month and "
      "had gone hunting all the same, only by pretending, the whole way up the hill. {B} took it down and found the "
@@ -351,8 +351,8 @@ POOLS["lone.starve"] = [
      "and the whole table turned, and the Elder only nodded, and let the next one start."),
     ("S", "C Anokid", "A WEEK TOO LATE FOR THE SERMON",
      "The Elder preached the next day that sharing does not mean giving all, and said it plainly, looking at the "
-     "faces of the village. {C} sat on the back bench and thought it a week too late, and a day, and an hour. It was the "
-     "truest thing said at that hall all winter, and it was said to nobody."),
+     "faces of the village. {C} sat on the back bench and thought it a week too late for {A}, and a day, and an "
+     "hour. It was the truest thing said at that hall all winter, and it was said to nobody."),
     ("S", "C Anokid", "THE NET NEEDLE",
      "A net needle still hung in the half-mended seine on the drying frame, wound with tarred twine, the knot "
      "unfinished. {C} sat down at the frame at dusk and finished the row, as {A} would have done, and the next, and "

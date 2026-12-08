@@ -47,13 +47,13 @@ POOLS["lone.kid"] = [
      "line stopping one pace short of the counter, as if the first place were still taken, and for a time nobody stepped "
      "into it. \"Come on, eat,\" the cook said at last to the air, and the line shuffled forward."),
     ("W", "C Akid", "HOW IS THE LITTLE ONE",
-     "Every patrol coming in at the south gate asked the sentry the same thing before the rifles were cleared. How is the "
-     "little one. For weeks the sentry gave the report, and on the last day said only \"Quiet\", and the patrol cleared "
-     "its rifles in silence. The gate log has no line for it. {C} wrote one in the margin."),
+     "Every patrol coming in at the south gate asked the sentry the same thing before the rifles were cleared. How "
+     "is {A}, the little one. For weeks the sentry gave the report, and on the last day said only \"Quiet\", and the "
+     "patrol cleared its rifles in silence. The gate log has no line for it. {C} wrote one in the margin."),
     ("W", "C Akid", "QUIET HERE",
-     "Somebody had pinned a note on the bunkroom door in the quartermaster's square capitals, QUIET HERE, SICK, and a camp "
-     "of loud people had obeyed it for weeks. Nobody took it down afterwards. The paper curled and went yellow, and "
-     "everyone who passed it dropped their voice, long after the reason was out of the room."),
+     "Somebody had pinned a note on the bunkroom door in the quartermaster's square capitals, QUIET HERE, SICK, and "
+     "a camp of loud people had obeyed it for weeks. Nobody took it down afterwards. The paper curled and went "
+     "yellow, and everyone who passed it dropped their voice, long after {A} was out of the room."),
     ("W", "C Akid", "THE CRATE AT THE SOUTH GATE",
      "The sentries had made {A} an honorary lookout, with a scrap of paper that said so and an upturned crate to stand on. "
      "Each morning they saluted the crate. When the crate stayed empty, the sentry on duty saluted it anyway, stiffly, "
@@ -76,9 +76,9 @@ POOLS["lone.kid"] = [
      "the road would see there was a house. {A} trimmed the wick each dusk with careful fingers. After the burial {C} took "
      "over the wick, and the lamp burned on, and the road stayed empty."),
     ("S", "C Akid", "THE HYMN THAT DID NOT STOP",
-     "The faithful took turns at the foot of the bunk, singing the Prophet's evening hymn in shifts so that it never stopped "
-     "through three nights. The old fishers with no voice left hummed it. {C} took the dawn shift, and found the floorboards "
-     "worn pale where so many people had knelt."),
+     "The faithful took turns at the foot of {A}'s bunk, singing the Prophet's evening hymn in shifts so that it "
+     "never stopped through three nights. The old fishers with no voice left hummed it. {C} took the dawn shift, and "
+     "found the floorboards worn pale where so many people had knelt."),
     ("S", "C Akid", "A GULL OF DRIFTWOOD",
      "The net-mender carved {A} a gull from a driftwood plank, with a wing that moved on a peg and a bead for an eye, and "
      "{A} flew it along the blanket for hours. When it was over {C} carried it down to the pier and set it on the highest "
@@ -88,9 +88,9 @@ POOLS["lone.kid"] = [
      "eat it or not. The morning after, the fishers laid it down again out of habit, and stood about looking at it. {C} cut "
      "it into pieces for the children of the village, and the fishers watched every piece go."),
     ("S", "C Akid", "THE ELDER ON THE FLOOR",
-     "An Elder came down to the bunkroom and lowered to the boards beside the bed, joints cracking, because the only stool "
-     "was for the sitter and the sitter was {C}. The Elder spoke softly about the Prophet and the village that is meant to "
-     "be a family, and about how it had not been one in time. Nobody had a better word than that."),
+     "An Elder came down to the bunkroom and lowered to the boards beside {A}'s bed, joints cracking, because the "
+     "only stool was for the sitter and the sitter was {C}. The Elder spoke softly about the Prophet and the village "
+     "that is meant to be a family, and about how it had not been one in time. Nobody had a better word than that."),
     ("S", "C Akid", "NO CUT FOR THE CHEEK",
      "{A} had asked, more than once, when the knife would come and the cheek be cut like everyone's. The Elders had said "
      "when you are tall enough. In the hall the Elder said {A} would go unmarked and be counted among the faithful, and "

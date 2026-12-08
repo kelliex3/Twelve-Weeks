@@ -356,10 +356,10 @@ POOLS["raid.first"] = [
      "{B} said a thing that stands that still has been taught to. We went out the way we came and spent a "
      "week working out what had called them. It was only noise, which is all it ever is."),
     ("*", "", "PIGEONS IN THE HALL",
-     "A flight of pigeons went up from the rafters of {site} at the first footstep, with a sound like a "
-     "bedsheet torn in half. {A} dropped to one knee, and {B} stood with a hammer raised over {A}, and "
-     "nothing came. We laughed all the way to the next room. Then we learned that {map} carries sound "
-     "like a bell, and stopped laughing."),
+     "A flight of pigeons went up from the rafters of {site} at the first footstep, with a sound like a bedsheet "
+     "torn in half. {A} dropped to one knee, and {B} stood with a hammer raised over {A}, and nothing came. We "
+     "laughed all the way to the next room. Then we learned how sound carries across {map}, like a bell, and stopped "
+     "laughing."),
     ("*", "", "THE WRONG STAIRS",
      "{A} took the wrong stairs at {map}, and they ended in a wall at {site2}, and the way back was full. "
      "{B} found the second stair, a servant's one, behind a cupboard. It was narrow and black and smelled "

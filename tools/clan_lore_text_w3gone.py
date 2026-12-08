@@ -23,16 +23,16 @@ POOLS["gone.missing.atk"] = [
      "back out the same hole toward {map}. A coat on a fence can mean a hundred things, the cook said, and {B} "
      "folded it over {B_his} arm and kept saying that to {B_himself}."),
     ("*", "", "THE SHOUT IN THE LONG GRASS",
-     "{B} heard it just before dawn, from somewhere past the burned-out cart: one voice, hoarse, calling a name that "
-     "could have been {B_hers}. The infected were still thick out there, drifting back toward {map} with nothing "
-     "left to hunt. Two people took {B} by the belt and sat {B_him} down on the wall steps. The voice called twice "
-     "more and quit, and the sun came up over the empty place where it had been."),
+     "{B} heard it just before dawn, from somewhere past the burned-out cart: one voice, hoarse, that could have "
+     "been {A}'s, calling a name that could have been {B}'s. The infected were still thick out there, drifting back "
+     "toward {map} with nothing left to hunt. Two people took {B} by the belt and sat {B_him} down on the wall "
+     "steps. The voice called twice more and quit, and the sun came up over the empty place where it had been."),
     # ---- "*" : raiders (5) ----
     ("*", "", "TWO LANES OF BOOT PRINTS",
-     "The {enemy} came out of {map} in the dark and fell back into it before first light, and they left their "
-     "road behind them in the mud: two lanes of boot prints, thick and sure. In the middle of the left lane one "
-     "pair had dragged its heels, as if the owner did not want to go. {B} knelt in the heel marks with a stub of "
-     "candle and did not stand up until the cook put a blanket on {B_his} shoulders."),
+     "The {enemy} came out of {map} in the dark and fell back into it before first light, and they left their road "
+     "behind them in the mud: two lanes of boot prints, thick and sure. In the middle of the left lane one pair had "
+     "dragged its heels, as if the owner, who might have been {A}, did not want to go. {B} knelt in the heel marks "
+     "with a stub of candle and did not stand up until the cook put a blanket on {B_his} shoulders."),
     ("*", "", "A KNIFE IN THE GATEPOST",
      "Somebody had driven a knife into the gatepost at shoulder height, hard enough that it took two people to "
      "work it out. It was {A}'s, the one with the wire-wrapped grip. The blade had been angled, deliberately or "
@@ -59,7 +59,7 @@ POOLS["gone.missing.atk"] = [
      "Right as the firing slackened at the stadium wall, a Scar whistle went up from the tree line toward {map}, "
      "two long and one short, and a second answered it, farther off. {B} knew that call. It meant they had what "
      "they came for. {B} counted the squad twice at the sally port, and when the count was one short, it was "
-     "{B_his} {A_rel} who was missing, and the dogs began to whine."),
+     "{B_his} {A_rel} {A} who was missing, and the dogs began to whine."),
     ("W", "par", "THE SERGEANT'S LOG HAD A BLANK",
      "The sergeant read the casualty log out at the gate: nine names, each with a line beside it. When {A}'s turn "
      "came {B} heard only the blank, no dead, no wounded, no 'in camp'. {B} had already walked the stretcher "
@@ -83,7 +83,7 @@ POOLS["gone.missing.atk"] = [
     ("W", "sib", "A ROPE BURN IN THE SOD",
      "{B} saw it by the generator light, a long smooth scar in the sod behind the east barracks, as if something "
      "heavy had been hauled by a rope. It ended at the fence and began again outside the wire, headed for {map}. "
-     "A Scar arrow lay snapped across the first stretch. {B} found {A}'s {A_item} there and sat down on the "
+     "A Scar arrow lay snapped across the first stretch. {B} found {A_item} there, {A}'s, and sat down on the "
      "ground with it, and the dog sat down next to {B_him}."),
     ("W", "par", "THE HAMMER MARKS IN THE GATE",
      "The Scars had come at the gate with hammers, and the iron still rang a little when the wind got into it. "
@@ -106,25 +106,25 @@ POOLS["gone.missing.atk"] = [
      "sandbags the grass was flattened down the slope toward {map}. Nothing else lay on the hill, living or "
      "dead. {B} put the shell in {B_his} pocket and kept {B_his} hand on it."),
     ("W", "", "THE LOUDSPEAKER STOPPED",
-     "The speaker on the north pole had been calling for stragglers all night, flat and patient, and around "
-     "four it quit. Somebody had finally decided there were no more to call. {B} went on whispering the name "
-     "toward {map} and the dark. A handler stopped beside {B} with a lamp and said the Scars had pulled back "
-     "so neatly it looked ordered. Prisoners, the handler said, meant ropes."),
+     "The speaker on the north pole had been calling for stragglers all night, flat and patient, and around four it "
+     "quit. Somebody had finally decided there were no more to call. {B} went on whispering {A}'s name toward {map} "
+     "and the dark. A handler stopped beside {B} with a lamp and said the Scars had pulled back so neatly it looked "
+     "ordered. Prisoners, the handler said, meant ropes."),
     ("W", "", "THE ARROW IN THE BUNK POST",
      "An arrow stood in the post of {A}'s bunk, driven in so deep the shaft had split. There was no blood "
      "on the blanket, only a smear on the sill where someone had gone through the window. Fletching of green "
      "feathers, the Scar kind. {B} worked it free, and the tip had a scrap of {A}'s sleeve on it. The Scars "
      "had gone back across the field to {map} and none of the sentries had seen the window."),
     ("W", "", "WHAT THE FLOODLIGHTS DID NOT REACH",
-     "The floodlights swept the dead ground in long slow arcs, and every arc stopped at the same ragged line "
-     "of trees toward {map}. {B} stood at the sally port with a rifle and was told, kindly, that a lone "
-     "rifleman in the dark was how the Scars made more prisoners. {B} watched the beam pass over the trees "
+     "The floodlights swept the dead ground in long slow arcs, and every arc stopped at the same ragged line of "
+     "trees toward {map}. {B} stood at the sally port with a rifle, waiting for {A}, and was told, kindly, that a "
+     "lone rifleman in the dark was how the Scars made more prisoners. {B} watched the beam pass over the trees "
      "again, and again, and again."),
     ("W", "", "THE FIELD PHONE IN THE KENNELS",
-     "The field phone in the kennel block rang just after midnight, and every head came up. It was a patrol, "
-     "calling from the rail yard to say they had seen movement on the road to {map}, a column, bound people "
-     "walking between hooded ones. They could not make out faces. {B} held the receiver a long time after "
-     "the line went dead and asked for the patrol's route twice."),
+     "The field phone in the kennel block rang just after midnight, and every head came up. It was a patrol, calling "
+     "from the rail yard to say they had seen movement on the road to {map}, a column, bound people walking between "
+     "hooded ones. They could not make out faces, or say whether {A} was one of them. {B} held the receiver a long "
+     "time after the line went dead and asked for the patrol's route twice."),
     ("W", "", "A CORPORAL'S ORDER AT THE GATE",
      "The corporal stood square in the sally port and said that nobody was going out tonight, and {B} said "
      "{A}'s name to {B_his} face, and the corporal said it back. They both knew what was out there: the Scars "
@@ -157,10 +157,10 @@ POOLS["gone.missing.atk"] = [
      "a horn, and left the same way, trailing their dogs. {A} had been seen at the wall, and then not. The "
      "Elder came at dawn and asked for the bow, and {B} gave it back one finger at a time."),
     ("S", "love", "A RADIO WHERE NO RADIO BELONGED",
-     "In the hush after the burying someone heard a hiss out in the reeds, and a voice reading numbers. It "
-     "was a Wolf radio, dropped or left, still on, and the faithful stood around it as around a snake. "
-     "{B} picked it up before anyone could stop {B_him} and heard the voice say, once, a woman's name, then "
-     "\"{map}\", then nothing. {B} sat with the thing in {B_his} lap until it ran out of whatever fed it."),
+     "In the hush after the burying someone heard a hiss out in the reeds, and a voice reading numbers. It was a "
+     "Wolf radio, dropped or left, still on, and the faithful stood around it as around a snake. {B} picked it up "
+     "before anyone could stop {B_him} and heard the voice say, once, {A}'s name, then \"{map}\", then nothing. {B} "
+     "sat with the thing in {B_his} lap until it ran out of whatever fed it."),
     ("S", "fri", "AN EMPTY PLACE AT THE LITANY",
      "At the evening litany each of the faithful called out the name of the one beside them, and when it "
      "came to {B}, there was nobody beside. {A} had stood there all those years. The Wolves had cut through "
@@ -178,20 +178,20 @@ POOLS["gone.missing.atk"] = [
      "the boats. The Wolves had left in a column toward {map} while the bells still tolled. An Elder laid a "
      "hand on {B}'s head, and {B} said {A}'s name, not the prayer."),
     ("S", "", "A HORN IN THE REEDS",
-     "Before light a horn sounded far out in the reeds toward {map}, flat and mechanical, nothing a Seraphite "
-     "would ever blow. It was the Wolves calling their own back. {B} listened with a hand on the palisade "
-     "and counted the notes, and then listened for the answering whistle of the faithful. None came. The "
-     "Elder told {B} to sleep, and {B} sat on the step with the lamp unlit."),
+     "Before light a horn sounded far out in the reeds toward {map}, flat and mechanical, nothing a Seraphite would "
+     "ever blow. It was the Wolves calling their own back. {B} listened with a hand on the palisade and counted the "
+     "notes, and then listened for the answering whistle of the faithful, {A}'s above all. None came. The Elder told "
+     "{B} to sleep, and {B} sat on the step with the lamp unlit."),
     ("S", "", "THE KNOT IN THE NET",
-     "The fish net hung in the yard where it had been mended the day before, and in its centre someone had "
-     "tied a knot that was not a fisher's knot: three loops, the sign the faithful use to say I am taken. "
-     "{B} untied nothing. The Wolves had come over the water at dusk and gone back toward {map} with their "
-     "dogs, and whoever tied that knot had done it in a hurry."),
+     "The fish net hung in the yard where it had been mended the day before, and in its centre someone had tied a "
+     "knot that was not a fisher's knot: three loops, the sign the faithful use to say I am taken. {B} untied "
+     "nothing. The Wolves had come over the water at dusk and gone back toward {map} with their dogs, and whoever "
+     "tied that knot, {A} perhaps, had done it in a hurry."),
     ("S", "", "THE ELDERS FORBADE THE ROAD",
-     "{B} asked leave to follow the Wolves toward {map} and the Elders said no, as {B} had known they would. "
-     "The faithful do not go out into a Wolf's dark. {B} nodded, and went and sat by the gate with the "
-     "bow, and when the watch changed nobody asked what {B} was doing there. The night was long. The "
-     "whistles stayed silent."),
+     "{B} asked leave to follow the Wolves who had taken {A} toward {map} and the Elders said no, as {B} had known "
+     "they would. The faithful do not go out into a Wolf's dark. {B} nodded, and went and sat by the gate with the "
+     "bow, and when the watch changed nobody asked what {B} was doing there. The night was long. The whistles stayed "
+     "silent."),
     ("S", "", "A WHISTLE ON A WET CORD",
      "{A}'s whistle lay beside the trampled gate on its wet cord, the bone mouthpiece split. {B} picked it up and "
      "blew it, once, and the note came out cracked and thin over the cleared ground toward {map}. A very long way "
@@ -216,7 +216,7 @@ POOLS["gone.missing.atk"] = [
     ("*", "chi", "A SMALL SET OF TRACKS BESIDE THE LARGE",
      "The rain had left the ground soft enough to read, and {B} read it on {B_his} knees before the sun was "
      "properly up. Big boots, a dozen pairs, heading out toward {map}. Among them one narrower track that "
-     "stumbled and was picked up again. {A_item} lay in the mud at the start of it, and {B} tucked it into "
+     "stumbled and was picked up again. {A_item}, {A}'s, lay in the mud at the start of it, and {B} tucked it into "
      "{B_his} coat as if it might get cold."),
     ("*", "love", "THE LAMP IN THE WRONG WINDOW",
      "Somebody had left a lamp burning in the storeroom window, and it was {A}'s habit to leave a lamp on when "

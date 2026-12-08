@@ -214,11 +214,11 @@ POOLS["pro.open"] = [
      "bowl between them. The island teaches that Her Light is for the ones who gather. Gather first. "
      "The twelve weeks will do the rest."),
     ("S", "C fri", "THREE IN THE ORCHARD",
-     "The orchard on the mainland shore had not borne fruit since the year they were children, and "
-     "{A}, {B} and {C} still met there at the broken ladder to eat whatever the others could steal. "
-     "When the Wolves burned the orchard they walked to the water together and asked the boatman for "
-     "passage. He asked for their names and gave them in a single breath to the Elders. Twelve weeks "
-     "of cold, the Elders said. Stay together or do not stay."),
+     "The orchard on the mainland shore had not borne fruit since the year they were children, and {A}, {B} and {C} "
+     "still met there at the broken ladder to eat whatever the others could steal. When the Wolves burned the "
+     "orchard they walked to the water together and asked the boatman for passage. The boatman asked for their names "
+     "and gave them in a single breath to the Elders. Twelve weeks of cold, the Elders said. Stay together or do not "
+     "stay."),
     ("S", "C", "TWELVE KNOTS ON A CORD",
      "An old woman on the island tied twelve knots in a length of cord and hung it from the lintel of "
      "our hut. {A} undid the first knot that night, and {B} said it was too early. {C} said, for the "
@@ -615,10 +615,9 @@ POOLS["love.wed"] = [
      " years. The couple stood side by side in their one clean shirt each and did not look at the "
      "chalk. They looked at each other."),
     ("W", "love", "THE KENNEL MASTER MARRIED THEM",
-     "The kennel master had never married anyone, and said so, and then did it anyway, in the straw of"
-     " the whelping pen with a litter of pups chewing on his bootlaces. He asked if they would keep "
-     "each other warm, fed and out of trouble. They said yes to all three. The pups added their own "
-     "opinion."),
+     "The kennel master had never married anyone, and said so, and then did it anyway, in the straw of the whelping "
+     "pen with a litter of pups chewing on the bootlaces. The kennel master asked if they would keep each other "
+     "warm, fed and out of trouble. They said yes to all three. The pups added their own opinion."),
     ("S", "love", "AT LOW TIDE",
      "The Elders blessed them on the shingle at low tide, with the sea gone far enough out that the "
      "whole shore lay open to the sky. A thumbprint of salt on each forehead, a whistle from the "
@@ -635,9 +634,9 @@ POOLS["love.wed"] = [
      "hands in the middle of it and did not know where to look, and the Elder put a hand on each cheek"
      " over the scars."),
     ("S", "love", "THE CORD AND THE KNOT",
-     "They were bound with a cord of nettle fibre by the oldest woman in the village, one loop for "
-     "each, and a knot between. She said a knot is only as strong as the two who tie it. Then she cut "
-     "the cord and gave one half to each. They hang the halves above the bunk now."),
+     "They were bound with a cord of nettle fibre by the oldest woman in the village, one loop for each, and a knot "
+     "between. The old woman said a knot is only as strong as the two who tie it. Then the cord was cut and one half "
+     "given to each. They hang the halves above the bunk now."),
     ("S", "love", "A VOW BEFORE THE PROPHET'S NAME",
      "They made their vow facing the cliff where the Prophet's name is cut in the rock, a plain stone,"
      " a plain hand. It was short. Behind them the faithful sat quiet with their bows across their "
@@ -974,8 +973,8 @@ POOLS["fri.old"] = [
      "said why."),
     ("*", "fri", "WHAT THEY TOLD THE QUARTERMASTER",
      "{B} had lost a pack, and {A} told the quartermaster it had been lost in the same raid as {A_his} own. It was "
-     "not true. The quartermaster did not believe it. He wrote it down anyway and gave both of them a long look, and "
-     "a replacement, and the two of them left the room trying not to laugh until they reached the stairs."),
+     "not true. The quartermaster did not believe it, wrote it down anyway, and gave both of them a long look, and a "
+     "replacement, and the two of them left the room trying not to laugh until they reached the stairs."),
     ("*", "fri", "THE FUNERAL THEY LAUGHED AT",
      "At the burial of someone they had both loved, {A} and {B} were seized at the same moment by the "
      "same terrible joke, an old one about the dead man's snoring. They stood at the back, shaking, "
@@ -1021,10 +1020,10 @@ POOLS["fri.old"] = [
      "sounded like a bird. The Prophet's followers are forbidden nothing that harms no one, and this "
      "harmed no one. It was a small, private mercy."),
     ("S", "fri", "THE PRAYER THEY GOT BACKWARDS",
-     "They had learned the evening prayer together as children and gotten the last two lines "
-     "backwards, and had never been corrected. Now when the whole village sang it they sang their "
-     "version, under their breath, a beat behind. An old woman once caught them at it. She said the "
-     "Prophet would have laughed, and let them finish."),
+     "They had learned the evening prayer together as children and gotten the last two lines backwards, and had "
+     "never been corrected. Now when the whole village sang it they sang their version, under their breath, a beat "
+     "behind. An old woman once caught them at it. The old woman said the Prophet would have laughed, and let them "
+     "finish."),
 ]
 
 POOLS["rival"] = [
@@ -1174,15 +1173,15 @@ POOLS["owe"] = [
 
 POOLS["past.bostonqz"] = [
     ("*", "", "THE BLUE LIGHT AT THE BRIDGE",
-     "\"They ran a scanner at the bridge, a blue light on a pole,\" {A} told {B} over the stove, \"and "
-     "everybody crossing held their breath like it could see inside.\" A man in {A_from}'s line coughed"
-     " from the cold. The line stepped back from him in one motion, the way water steps back from oil."
-     " The soldiers did not shout. {A} said it was the quietest thing {A_he} had ever seen."),
+     "\"They ran a scanner at the bridge, a blue light on a pole,\" {A} told {B} over the stove, \"and everybody "
+     "crossing held their breath like it could see inside.\" A man in {A_from}'s line coughed from the cold. The line "
+     "stepped back from the man in one motion, the way water steps back from oil. The soldiers did not shout. {A} "
+     "said it was the quietest thing {A_he} had ever seen."),
     ("*", "", "RATION DAY",
-     "On ration day in {A_from} you stood from four in the morning with the card in your teeth to keep"
-     " both hands free. {A} told it flat, to nobody, feeding sticks to the fire: the clerk's thumb, "
-     "the punch that sounded like a tooth coming out. {A_His} mother traded her wedding ring for a "
-     "week of cards, and never mentioned the ring again."),
+     "On ration day in {A_from} you stood from four in the morning with the card in your teeth to keep both hands "
+     "free. {A} told it flat, to nobody, feeding sticks to the fire: the clerk's thumb, the punch that sounded like "
+     "a tooth coming out. {A_His} mother traded the wedding ring for a week of cards, and never mentioned the ring "
+     "again."),
     ("*", "", "LOOK FOR THE LIGHT",
      "There was a poster on the school wall in {A_from} that said LOOK FOR THE LIGHT, and under it, in"
      " a child's hand, somebody had added a firefly. {A} learned to read from the scrap of leaflet "
@@ -1220,10 +1219,9 @@ POOLS["past.tacomadocks"] = [
      " and orange, and every fire was a house. {A} counted them. {A} stopped climbing the night the "
      "count came out the same as the night before."),
     ("*", "", "THE ROPE MASTER",
-     "The dock boss was an old woman who ran salvage out of a tugboat and taught {A} to splice rope. "
-     "Her hands were knobs of scar tissue and she could tie anything by feel. \"A knot is a decision,\" "
-     "she told {A}, \"and the sea hates indecision.\" {A} still has the first splice, in a coat pocket, "
-     "gone grey as a bone."),
+     "The dock boss was an old woman who ran salvage out of a tugboat and taught {A} to splice rope. The hands were "
+     "knobs of scar tissue that could tie anything by feel. \"A knot is a decision,\" the dock boss told {A}, \"and the "
+     "sea hates indecision.\" {A} still has the first splice, in a coat pocket, gone grey as a bone."),
 ]
 
 POOLS["past.jackson"] = [
@@ -1269,10 +1267,9 @@ POOLS["past.seaqz"] = [
      "listen to the boots,\" {A} told {B}. \"You get so you can count the men, and tell which ones are "
      "tired.\""),
     ("*", "", "THE DAY THE WOLVES CAME OVER",
-     "The day the Wolves broke the Seattle QZ, {A} was in a queue for water. The bells went crazy, the"
-     " whole line broke, and a soldier dropped his rifle in the road and ran, crying. {A} picked up "
-     "the rifle and held it, bewildered, for ten minutes. Then {A} took it home and sold it for a "
-     "coat."),
+     "The day the Wolves broke the Seattle QZ, {A} was in a queue for water. The bells went crazy, the whole line "
+     "broke, and a soldier dropped a rifle in the road and ran, crying. {A} picked up the rifle and held it, "
+     "bewildered, for ten minutes. Then {A} took it home and sold it for a coat."),
     ("*", "", "THE FIRST NIGHT WITHOUT A BELL",
      "The night after the QZ fell, nobody in {A}'s block slept, because there was no bell. The whole "
      "street sat on its steps in the dark and waited for a sound that had stopped. {A} told {B} about "
@@ -1281,10 +1278,9 @@ POOLS["past.seaqz"] = [
 
 POOLS["past.sound"] = [
     ("*", "", "THE BOAT NAMED FOR THE DEAD",
-     "The fishing boat in {A_from} was named for the skipper's mother, a faded blue hull with her name"
-     " in white, and {A} was deckhand at nine. {A} told {B} about the last good catch, the whole net "
-     "silver, how the boat rode low and the whole crew cheered. A week later the Runners came down to "
-     "the harbour and nobody went to sea again."),
+     "The fishing boat in {A_from} was named for the skipper's mother, a faded blue hull with the name in white, and "
+     "{A} was deckhand at nine. {A} told {B} about the last good catch, the whole net silver, how the boat rode low "
+     "and the whole crew cheered. A week later the Runners came down to the harbour and nobody went to sea again."),
     ("*", "", "THE BELL UNDER THE TIDE",
      "There was a church bell at the bottom of the harbour, drowned with the old chapel, and at low "
      "tide on a still day you could hear it if you stood on the end of the pier. {A} swore it rang "
@@ -1299,10 +1295,9 @@ POOLS["past.sound"] = [
 
 POOLS["past.fireflies"] = [
     ("W", "", "THE CACHE IN THE CASCADES",
-     "\"We had a cache in the mountains,\" {A} told {B}, \"two hundred tins and a radio, and we all "
-     "scratched the same thing in the wall: LOOK FOR THE LIGHT.\" There had been a girl who bandaged "
-     "wounds with a patience that made grown men weep. {A} had loved her, and had never said, and the "
-     "Firefly camp was gone by spring."),
+     "\"We had a cache in the mountains,\" {A} told {B}, \"two hundred tins and a radio, and we all scratched the same "
+     "thing in the wall: LOOK FOR THE LIGHT.\" There had been a girl who bandaged wounds with a patience that made "
+     "grown men weep. {A} had loved the girl, and had never said, and the Firefly camp was gone by spring."),
     ("W", "", "THE CURE THAT NEVER CAME",
      "The rumour came by radio, a whisper, a hospital in Salt Lake, a cure at last. {A} believed it "
      "with a heart that hurt. When the rumour turned to silence and then to bad news, the camp in "
@@ -1443,14 +1438,13 @@ POOLS["past.ranger"] = [
      "dusk. {A} learned their names, which were invented. {A} told {B} it was the only quiet time in a"
      " long life, and the only time fear had gone away."),
     ("*", "", "THE OLD MAPS",
-     "The ranger left {A} his maps when he died, a whole drawer of them, contour lines and creek names"
-     " and little drawings of waterfalls. {A} still carries three. \"He said a map is a promise that "
-     "the place exists,\" {A} told {B}, \"and that every place wants to be found.\" {B} said the places "
-     "had been unlucky."),
+     "When the ranger died {A} was left the maps, a whole drawer of them, contour lines and creek names and little "
+     "drawings of waterfalls. {A} still carries three. \"The ranger said a map is a promise that the place exists,\" "
+     "{A} told {B}, \"and that every place wants to be found.\" {B} said the places had been unlucky."),
     ("*", "", "THE ELK AT THE FENCE",
-     "The elk came down to the fence every evening in the cold, a herd of nine, steaming. The ranger "
-     "would not let {A} shoot them. \"They're the only thing here that doesn't want something,\" he "
-     "said. {A} thought about that for years, and was hungry for most of them."),
+     "The elk came down to the fence every evening in the cold, a herd of nine, steaming. The ranger would not let "
+     "{A} shoot them. \"They're the only thing here that doesn't want something,\" the ranger said. {A} thought about "
+     "that for years, and was hungry for most of them."),
 ]
 
 POOLS["past.hospital"] = [
@@ -1465,10 +1459,9 @@ POOLS["past.hospital"] = [
      "came back up, a long click, and nobody ever dropped a stone there again. {A} told {B} to be "
      "careful of every counted silence."),
     ("*", "", "THE NURSE WHO STAYED",
-     "A nurse had stayed on in the hospital long after everyone else left, a grey woman with one "
-     "working eye, and she ran the basement like a ward. {A} was given a cot and a sentence: \"You are "
-     "not sick, so you are useful.\" {A} learned to dress a wound, and has never since been afraid of "
-     "blood."),
+     "A nurse had stayed on in the hospital long after everyone else left, a grey woman with one working eye, who "
+     "ran the basement like a ward. {A} was given a cot and a sentence: \"You are not sick, so you are useful.\" {A} "
+     "learned to dress a wound, and has never since been afraid of blood."),
 ]
 
 POOLS["past.school"] = [
@@ -1483,9 +1476,9 @@ POOLS["past.school"] = [
      "years later, in a cellar in a different city, when the real bell rang, and the old body knew "
      "exactly what to do."),
     ("*", "", "THE TEACHER WHO CRIED",
-     "The teacher cried once, at the board, over a chalk drawing of a Clicker, and the whole class "
-     "watched and said nothing. {A} remembered the chalk dust on her sleeve. \"She had a daughter who "
-     "was not in the room,\" {A} told {B}. \"That was the only lesson that stuck.\""),
+     "The teacher cried once, at the board, over a chalk drawing of a Clicker, and the whole class watched and said "
+     "nothing. {A} remembered the chalk dust on the sleeve. \"The teacher had a daughter who was not in the room,\" "
+     "{A} told {B}. \"That was the only lesson that stuck.\""),
 ]
 
 POOLS["past.boatyard"] = [
@@ -1524,20 +1517,18 @@ POOLS["past.grain"] = [
 
 POOLS["past.bunker"] = [
     ("*", "", "THE DATES ON THE CANS",
-     "The prepper bunker above Snoqualmie had cans stacked to the ceiling, and every one of them "
-     "dated, and the owner had labelled his shelves by year. \"He thought it would last six months,\" "
-     "{A} told {B}. \"He had enough for twenty.\" He had also had enough for himself only, and the door "
-     "had a lock on the inside."),
+     "The prepper bunker above Snoqualmie had cans stacked to the ceiling, and every one of them dated, and the "
+     "owner had labelled the shelves by year. \"The owner thought it would last six months,\" {A} told {B}. \"There was "
+     "enough for twenty.\" There had also been the owner alone to feed, and the door had a lock on the inside."),
     ("*", "", "SIX MONTHS",
      "{A} was twelve when the family went into the bunker and told it would be six months. The lights "
      "stayed on for four. After the lights went out, the father counted the cans each morning and "
      "wrote the number on the wall, smaller each day. {A} came out at fifteen with a clear memory of "
      "the exact color of the dark."),
     ("*", "", "THE KID ON THE OTHER SIDE",
-     "There was a girl on the other side of the bunker door, and {A} could hear her knocking for the "
-     "first three days, small even raps. The father said not to answer. {A} lay on a bunk with a "
-     "pillow over {A_his} head. {A} told {B} that there are things a person cannot explain, only "
-     "carry, and this was the one."),
+     "There was a girl on the other side of the bunker door, and {A} could hear the knocking for the first three "
+     "days, small even raps. The father said not to answer. {A} lay on a bunk with a pillow over {A_his} head. {A} "
+     "told {B} that there are things a person cannot explain, only carry, and this was the one."),
 ]
 
 POOLS["past.orchard"] = [
@@ -1598,9 +1589,9 @@ POOLS["past.skagit"] = [
      "a rule: pay or swim. {A} swam, once, in November, in a coat and boots, and came out blue on the "
      "far side. {A} told {B} that was the day {A} learned what it costs to have nothing to offer."),
     ("*", "", "THE BRIDGE KEEPER'S KID",
-     "The bridge keeper had a daughter, and she and {A} used to sit on the rail with their legs "
-     "dangling and spit into the river. {A} told {B} how she had a laugh like a gate banging. She "
-     "stayed at the bridge when {A} left, and {A} did not know whether the bridge had lasted."),
+     "The bridge keeper had a daughter, and the girl and {A} used to sit on the rail with their legs dangling and "
+     "spit into the river. {A} told {B} how the girl had a laugh like a gate banging. The girl stayed at the bridge "
+     "when {A} left, and {A} did not know whether the bridge had lasted."),
     ("*", "", "THE BRIDGE BY NIGHT",
      "At night the toll bridge was lit with a single lamp at each end, and in between a long dark "
      "where people stopped and listened. {A} had crossed it a hundred times and still held {A_his} "
@@ -1626,10 +1617,9 @@ POOLS["past.lodge"] = [
 
 POOLS["past.wlfradio"] = [
     ("W", "", "THE VOICE IN THE STATIC",
-     "{A} worked a WLF radio post on Capitol Hill for two winters, a headset and a cold lamp, and "
-     "heard things in the static no one else did. Once, a child's voice, counting, far off, and then "
-     "gone. {A} wrote down the numbers and kept them. \"I still do not know what they were,\" {A} told "
-     "{B}. \"I know she was alive.\""),
+     "{A} worked a WLF radio post on Capitol Hill for two winters, a headset and a cold lamp, and heard things in "
+     "the static no one else did. Once, a child's voice, counting, far off, and then gone. {A} wrote down the "
+     "numbers and kept them. \"I still do not know what they were,\" {A} told {B}. \"I know the child was alive.\""),
     ("W", "", "THE NIGHT SHIFT CODE",
      "The night shift on the radio post had its own code, tap and pause, and {A} learned it from a man"
      " who was killed the next month. {A} taught it to {B} on a bench by the water. \"It means I am "

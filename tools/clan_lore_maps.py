@@ -985,7 +985,7 @@ MAPS["Hillside"] = {
             ("*", "Anokid", "THE CULVERT",
              """In the culvert under the road the spores came out to meet {B}. {A} was there, rooted into the wet concrete with a white crust over {A_his} face, a half-circle of fungus spreading round {A_hers} on the pipe. {B} did not go in, but sat on the lip of the culvert in the sun, and talked to what was left, for a good long while."""),
             ("*", "Anokid", "THE YELLOW HOUSE",
-             """The porch of the yellow house had caved in on a thick grey bloom, and {A} lay under it, grown through the boards. The cordyceps had climbed the rafters and flowered. {B} stood in the garden, a cloth tight round {B_his} nose, and read the boots, the belt, and the {A_item}, and knew."""),
+             """The porch of the yellow house had caved in on a thick grey bloom, and {A} lay under it, grown through the boards. The cordyceps had climbed the rafters and flowered. {B} stood in the garden, a cloth tight round {B_his} nose, and read the boots, the belt, and {A_item}, and knew."""),
         ],
         "enemy": [
             ("W", "Anokid", "THE GATE POST",
@@ -1125,7 +1125,7 @@ MAPS["Convention Center"] = {
             ("*", "Anokid", "UNDER THE DOME",
              """In the roof garden under the cracked dome a grey mass had grown across the old planters. {A} lay at the heart of it, rooted, with a stalk of fungus standing from {A_his} chest like a plant in a pot. {B} came up the stairs with the cloth over {B_his} face and stood at the edge of the white."""),
             ("*", "Anokid", "THE CATWALK GROWS",
-             """Along the catwalk above the main hall a long white thread ran, and {A} lay at the end of it, fused with the rail. The spores drifted down to the exhibition hall below in slow clouds. {B} knew {A} by the {A_item} lying out of reach, and left it there."""),
+             """Along the catwalk above the main hall a long white thread ran, and {A} lay at the end of it, fused with the rail. The spores drifted down to the exhibition hall below in slow clouds. {B} knew {A} by {A_item} lying out of reach, and left it there."""),
         ],
         "enemy": [
             ("W", "Anokid", "THE RED WALL",
@@ -1335,7 +1335,7 @@ MAPS["Supermarket"] = {
             ("*", "Anokid", "THE FREEZER GROWTH",
              """The frosted freezers had held the cold, but not enough. {A} sat in one, grown into the shelves, with a ruff of pale fungus round {A_his} neck. The frost over it glittered, and the spores hung just under the ice. {B} put one gloved hand flat on the glass and said goodbye to {B_his} {A_rel}."""),
             ("*", "Anokid", "THE PHARMACY COUNTER",
-             """At the back, behind the pharmacy counter, a white mass reached the ceiling. {A} was in the middle, the shape of a person gone to bloom. {B} found the {A_item} by the counter and carried it out through the snow without looking back."""),
+             """At the back, behind the pharmacy counter, a white mass reached the ceiling. {A} was in the middle, the shape of a person gone to bloom. {B} found {A_item} by the counter and carried it out through the snow without looking back."""),
         ],
         "enemy": [
             ("W", "Anokid", "THE CART CORRAL",
@@ -1462,7 +1462,9 @@ POOLS["raid.win"] = [
     ("*", "", "THE SMELL BEFORE THE SIGHT",
      """{A} smelled the spores at {site} before anyone saw them and stopped the whole line with a flat hand. {B} wetted the cloths. We went through in three quick breaths and came out with watering eyes and the best haul of the week."""),
     ("*", "", "A SHARED CANTEEN",
-     """In the middle of the raid, in a shed no bigger than a closet, {A} and {B} shared a canteen and a heel of bread, and said nothing at all, and the dead walked by outside. Then they went out and took the {map} that was owed us."""),
+     "In the middle of the raid, in a shed no bigger than a closet, {A} and {B} shared a canteen and a heel of "
+     "bread, and said nothing at all, and the dead walked by outside. Then they went out and took {map}, which was "
+     "owed us."),
     ("*", "", "THE WRONG DOOR WAS RIGHT",
      """{B} opened the wrong door at {site} and it was the right one: a storeroom nobody had touched, dry, with the dust unbroken. {A} sat on a crate and cried a little, very quietly, at the sight of the tins."""),
     ("*", "", "STAIRS IN THE DARK",

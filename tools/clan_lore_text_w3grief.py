@@ -12,45 +12,69 @@ POOLS["grief.numb"] = [
     ("*", "", "THE LANTERN ON THE PORCH RAIL",
      "For three nights {B} lit the lantern and set it on the porch rail, as {A} had always done when someone was out late. It burned down to the dregs each time. On the fourth night the neighbour opposite lit theirs too, and the two small lights stood facing each other until morning."),
     ("*", "", "WHERE THE TALK STOPPED",
-     "Whenever {B} came into a room that week, the talk stopped halfway through a word. {B} learned to read the silence from the doorway: whose eyes slid off, who found a job for their hands. By the fifth room {B} had stopped going in, and stood with a shoulder against the frame, listening to people begin again."),
+     "Whenever {B} came into a room after {A} died, the talk stopped halfway through a word. {B} learned to read the "
+     "silence from the doorway: whose eyes slid off, who found a job for their hands. By the fifth room {B} had "
+     "stopped going in, and stood with a shoulder against the frame, listening to people begin again."),
     ("*", "", "A NAME ON THE SLATE",
      "The sign-out slate by the gate had room for two names a day, and {B} wrote {A}'s up out of habit, then stood there with the chalk. Wiping it would take one second. {B} left it a full day, and the sentry, who passed the slate fifty times a shift, wiped round it."),
     ("*", "", "A HAND FROM A STRANGER",
-     "A trader passing through, who knew nothing, laid a hand on {B}'s shoulder and said it was a good camp, you could feel it. {B} stood stiff as a post under the hand. When the trader had gone, {B} found {B_his} own fingers curled shut and four red crescents in the palm."),
+     "A trader passing through, who knew nothing of {A}, laid a hand on {B}'s shoulder and said it was a good camp, "
+     "you could feel it. {B} stood stiff as a post under the hand. When the trader had gone, {B} found {B_his} own "
+     "fingers curled shut and four red crescents in the palm."),
     ("*", "", "THE MARK ON THE CUFF",
-     "There was a rust-coloured mark on {B}'s cuff, and {B} scrubbed at it in the trough until the knuckles bled. It would not lift. The laundry hand came over, looked, and said it was only dirt from the raid, from nothing that mattered. {B} knew whose it was, and scrubbed for the length of one more bucket."),
+     "There was a rust-coloured mark on {B}'s cuff, and {B} scrubbed at it in the trough until the knuckles bled. It "
+     "would not lift. The laundry hand came over, looked, and said it was only dirt from the raid, from nothing that "
+     "mattered. {B} knew it was {A}'s, and scrubbed for the length of one more bucket."),
     ("*", "", "THE LINE IN THE REGISTER",
      "The camp register is a fat book with a cracked spine, and a line in it now read {A}, a date, and one word in the clerk's tidy hand. {B} read it at the lectern with a finger under the letters like a child. Then {B} asked for the pen, and the clerk, after a moment, said there was nothing to add."),
     ("*", "", "A BOW TIED, UNTIED, TIED",
-     "{B} sat on the edge of the porch tying and untying one shoe. Tied it, looked at it, pulled the bow undone, tied it again. A child watched from the step and at last offered to do the other. {B} held out the foot and let the child finish, bow and all, and said it was a very good bow."),
+     "{B} sat on the edge of the porch tying and untying one shoe, the morning after {A} was buried. Tied it, looked "
+     "at it, pulled the bow undone, tied it again. A child watched from the step and at last offered to do the "
+     "other. {B} held out the foot and let the child finish, bow and all, and said it was a very good bow."),
     ("*", "", "THE BACKS IN THE CROWD",
      "On trading day {B} searched the crowd by the awnings for {A} the way a tongue goes to a missing tooth. Twice {B} half raised an arm at a back of the right height. Each time the back turned and was a stranger's, and each time {B} lowered the arm slowly, like something set down in the dark."),
     ("*", "", "A BUCKET AT THE WRONG DOOR",
      "{B} carried a bucket of water to {A}'s door and knocked before remembering. Nobody answered, which was the whole point of the knock. {B} set the bucket on the step, and it stayed there until evening with a skin of dust on the water."),
     ("*", "", "THE LAUGH THAT ESCAPED",
-     "On the fifth day somebody dropped a pan, and {B} laughed, one short bark, and the whole mess went still. {B} put a hand over {B_his} mouth as if something had got out. Then the cook dropped a second pan on purpose, with a face like a judge, and the room let go of its breath."),
+     "On the fifth day after {A} died somebody dropped a pan, and {B} laughed, one short bark, and the whole mess "
+     "went still. {B} put a hand over {B_his} mouth as if something had got out. Then the cook dropped a second pan "
+     "on purpose, with a face like a judge, and the room let go of its breath."),
     ("W", "", "THE TAGS IN A CLOSED FIST",
      "The quartermaster stamped {A}'s tags and gave one back, the way the FOB does, and kept the other for the ledger. {B} held the chain in a closed hand through the whole briefing. The edge of the metal had printed a line across the palm, and it was still there at supper."),
     ("W", "", "THE RIFLE CLEANED TWICE",
-     "{B} stripped and cleaned the rifle after the funeral, and again before the lamps went out, and was reaching for the oil a third time when the armourer took it away. \"It's clean,\" the armourer said. \"Look at it.\" The barrel shone like water, and {B_his} hands had nowhere to go."),
+     "{B} stripped and cleaned the rifle after {A}'s funeral, and again before the lamps went out, and was reaching "
+     "for the oil a third time when the armourer took it away. \"It's clean,\" the armourer said. \"Look at it.\" The "
+     "barrel shone like water, and {B_his} hands had nowhere to go."),
     ("W", "", "COUNTING THE FLOODLIGHTS",
      "The stadium floodlights came on at dusk, one tower at a time, each clanking into life, and {B} watched them from the stands. {A} used to count them out loud, as a joke on the engineer. {B} counted under {B_his} breath, lost the number at thirty, and went back to one."),
     ("W", "", "THE BOX MARKED RELATIONSHIP",
      "The clerk in the FOB office pushed a form across the desk and tapped the box marked relationship. {B} wrote {A_rel} in capitals and stared at the word. It was the first time it had been written down anywhere as something finished."),
     ("W", "", "THREE DAYS OF LEAVE",
-     "The sergeant struck {B} from the patrol roster for three days, and {B} was on the wall at first light of the first. \"Go and sit somewhere,\" said the sergeant. {B} sat on the wall, which was not what had been meant, and the sergeant let it stand."),
+     "The sergeant struck {B} from the patrol roster for three days after {A} died, and {B} was on the wall at first "
+     "light of the first. \"Go and sit somewhere,\" said the sergeant. {B} sat on the wall, which was not what had "
+     "been meant, and the sergeant let it stand."),
     ("W", "", "A BAR OF CHOCOLATE GONE WHITE",
      "The locker clerk cleared {A}'s locker on the second day, as the form required, with {B} watching from the door. Two shirts, a cracked mirror, half a bar of chocolate gone white with age. The clerk held the chocolate up, and {B} said to throw it away, and then said no, give it here."),
     ("S", "", "THE BASIN AND THE CLEAN CLOTH",
      "Before the burial {B} was handed the basin and the clean cloth, because among the faithful the dead are washed by their own. Cold seawater, a little lye soap, a long quiet on the shore. {B} washed {A}'s hands first, each finger in turn, and for some time could not do more."),
     ("S", "", "THE ELDER'S ONLY QUESTION",
-     "\"What do you need?\" asked the Elder, and {B} said nothing, and the Elder nodded as if that were an answer. Then the Elder took a hammer and a bucket of nails to the boat shed and asked {B} to hold the planks steady. They worked until the light went. It was the only counsel {B} was given that week, and the only kind that helped."),
+     "\"What do you need?\" asked the Elder on the day {A} was buried, and {B} said nothing, and the Elder nodded as "
+     "if that were an answer. Then the Elder took a hammer and a bucket of nails to the boat shed and asked {B} to "
+     "hold the planks steady. They worked until the light went. It was the only counsel {B} was given that week, and "
+     "the only kind that helped."),
     ("S", "", "A GAP IN THE EVENING PRAYER",
-     "The words of the evening prayer, which {B} had known since before learning to read, came apart on the second night. {B} got as far as the word Light and then there was a blank where the next line should be. The faithful on either side carried it on in low voices, and {B} stood between them with {B_his} lips moving over the gap."),
+     "The words of the evening prayer, which {B} had known since before learning to read, came apart on the second "
+     "night without {A}. {B} got as far as the word Light and then there was a blank where the next line should be. "
+     "The faithful on either side carried it on in low voices, and {B} stood between them with {B_his} lips moving "
+     "over the gap."),
     ("S", "", "THE YOKE AND THE BUCKETS",
-     "It fell to {B} to carry water up to the long house for the meal, a task the Elders give to the grieving so the hands stay busy. Forty steps up, forty down, the yoke biting into the shoulders. By the tenth trip {B} had stopped hearing the prayers and heard only the slosh, and was grateful for it."),
+     "It fell to {B} to carry water up to the long house for the meal, a task the Elders give to the grieving so the "
+     "hands stay busy, and {B} was grieving {A}. Forty steps up, forty down, the yoke biting into the shoulders. By "
+     "the tenth trip {B} had stopped hearing the prayers and heard only the slosh, and was grateful for it."),
     ("S", "", "THE NET LOFT AFTER PRAYERS",
-     "{B} sat in the net loft with the big wooden needle long after the others had gone to prayers. A tear that should have taken an hour took three, because {B} kept undoing the knots to tie them better. The loft master looked in once, and went down again without disturbing the work."),
+     "{B} sat in the net loft with the big wooden needle long after the others had gone to prayers for {A}. A tear "
+     "that should have taken an hour took three, because {B} kept undoing the knots to tie them better. The loft "
+     "master looked in once, and went down again without disturbing the work."),
     ("S", "", "A SMOOTH STONE AT THE LIP",
      "On the shore path {B} found {B_himself} stooping for a flat grey stone, the sort {A} used to skip, and turning it over and over. A fisher mending a boat nearby said nothing. {B} threw it, once, badly, and it sank at the first touch, and the fisher went on mending."),
     # ---- par : 2 *, 1 W, 1 S
@@ -95,9 +119,13 @@ POOLS["grief.numb"] = [
     ("*", "fri", "THE LONG PATH PAST THE ORCHARD",
      "On the second evening {B} took the longer path back from the washhouse, the one {A} and {B} had always taken because it passed the orchard. The trees stood bare, with a single apple, frost-blackened, on the top bough. {B} stood beneath it until a sentry asked what was up there. \"Nothing,\" said {B}, \"a piece of fruit.\""),
     ("W", "fri", "THE ONLY PHOTOGRAPH, IN STOLEN HELMETS",
-     "{B} found the photograph in the quartermaster's drawer, soft at the corners: the two of them at the stadium, grinning in helmets borrowed from the armoury. The quartermaster said it could stay in the drawer, if that was wanted. {B} took it, and studied the pair of helmets, which were far too big for both."),
+     "{B} found the photograph in the quartermaster's drawer, soft at the corners: {A} and {B} at the stadium, "
+     "grinning in helmets borrowed from the armoury. The quartermaster said it could stay in the drawer, if that was "
+     "wanted. {B} took it, and studied the pair of helmets, which were far too big for both."),
     ("S", "fri", "A NEW PARTNER AT THE OARS",
-     "The boats row in pairs on the island, and {B}'s partner now was a stranger. The stroke fell out of time and the blades clashed, until the Elder at the tiller called a halt and said nothing, only waited. {B} began again, slowly, and the stranger matched without being told."),
+     "The boats row in pairs on the island, and {B}'s partner now, with {A} gone, was a stranger. The stroke fell "
+     "out of time and the blades clashed, until the Elder at the tiller called a halt and said nothing, only waited. "
+     "{B} began again, slowly, and the stranger matched without being told."),
 ]
 
 POOLS["grief.ritual"] = [
