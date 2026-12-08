@@ -104,7 +104,8 @@ def _add(pool, rows):
 
 # Wave-2 text: more rows for the pools a full run spends most (POOLS like the others; MAPRAID {map name: [raid rows]}, PAST {origin id: [rows]})
 W2 = ("clan_lore_text_w2atk", "clan_lore_text_w2raid", "clan_lore_text_w2owe", "clan_lore_text_w2maps", "clan_lore_text_w2life",
-      "clan_lore_text_w2past", "clan_lore_text_w2grief", "clan_lore_text_w2seek")
+      "clan_lore_text_w2past", "clan_lore_text_w2grief", "clan_lore_text_w2seek",
+      "clan_lore_text_w3atk", "clan_lore_text_w3raid", "clan_lore_text_w3grief", "clan_lore_text_w3seek")
 _W2M = []
 for _n in W2:
     try:
