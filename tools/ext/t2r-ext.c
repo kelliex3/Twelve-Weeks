@@ -62680,27 +62680,33 @@ static void sb_resolve(void) {
 // "17 : 4" leans to the side with the wider number. Every piece of the row (both numbers in all sizes + twins, the underlines, the colon)
 // moves by half the width difference, and the backdrop is scaled in x to the row + the same room each side (hud_backdrop.PAD_X).
 // Digit widths as measured in game (LV_UL notes): a digit ~0.6 x the point size, ~0.1 x the point size off the aligned edge.
+// The number style (NUM_STYLE) draws every lives
+// number at ONE size whatever the widget's point size, so the row is laid out for that size (matchflow_widgets LV_* / lives_center, keep in
+// step): a digit's ink ~28.5 px wide, ours (right-aligned) ends 3 px inside its edge, theirs starts 5.5 px inside. The row's ink is centred
+// on the box's centre (LV_CX_). Height: built 77.4 (ink top 949.8 .. a leader's underline bottom 1007.2, + PAD_Y 10 each side, centre
+// 978.5 = the pivot); a tie has no underline, so the box shrinks to the ink (42.4 + 2 x PAD_Y) and the row moves down LV_TIED_DY_ onto
+// the box's centre. The hairlines (pnlLivesLineUp / LineDown) get the inverse y scale so they stay LINE_H thick.
 #define LV_CX_ 318.0f
 #define LV_GAP_ 16.0f
 #define LV_PAD_ 20.0f
-#define LV_BD_W_ 278.0f                 // pnlLives width as built: 2 x 119 (widest row half) + 2 x LV_PAD_
-// Height (the box fits the numbers): built 124 high (938..1062, centre 1000 = the pivot) for a leader's big digits +
-// underline. A tie has neither: the box shrinks about its centre to the tied ink (970..1026, 56) + PAD_Y 10 each side. The hairlines
-// (pnlLivesLineUp / LineDown) get the inverse y scale so they stay LINE_H thick.
-#define LV_BD_H_ 124.0f
-#define LV_TIED_H_ (56.0f + 2.0f * 10.0f)
-static float lv_num_w(int v, float pt) {
-    int n = v >= 100 ? 3 : v >= 10 ? 2 : 1;
-    return (0.6f * (float)n + 0.1f) * pt;
+#define LV_DIGIT_ 28.5f
+#define LV_BEAR_A_ 3.0f
+#define LV_BEAR_E_ 5.5f
+#define LV_BD_W_ 194.5f                 // pnlLives width as built: the widest row t2r-ext scales from (two 2-digit numbers) + 2 x LV_PAD_
+#define LV_BD_H_ 77.4f
+#define LV_TIED_H_ (42.4f + 2.0f * 10.0f)
+#define LV_TIED_DY_ 7.5f
+static float lv_num_w(int v) {
+    return LV_DIGIT_ * (float)(v >= 100 ? 3 : v >= 10 ? 2 : 1);
 }
 static void sb_lives_center(int big) {
     static uint64_t hw[24]; static float hx[24], hy[24];       // handles and their pivotAs as built (read once per handle)
-    static float last_dx = 1e9f, last_s = -1.0f, last_sy = -1.0f; static uint64_t last_pw, last_ln[2];
+    static float last_dx = 1e9f, last_dy = 1e9f, last_s = -1.0f, last_sy = -1.0f; static uint64_t last_pw, last_ln[2];
     if (g_sb_val[0] < 0 || g_sb_val[1] < 0) return;
-    float pt[2];
-    for (int side = 0; side < 2; side++) pt[side] = big < 0 ? 60.0f : big == side ? 75.0f : 52.0f;     // LV_PT_MID / BIG / SMALL
-    float wa = lv_num_w(g_sb_val[0], pt[0]), we = lv_num_w(g_sb_val[1], pt[1]);
-    float dx = (wa - we) * 0.5f, s = (2.0f * LV_GAP_ + wa + we + 2.0f * LV_PAD_) / LV_BD_W_;
+    float wa = lv_num_w(g_sb_val[0]), we = lv_num_w(g_sb_val[1]);
+    float l = LV_CX_ - LV_GAP_ - LV_BEAR_A_ - wa, r = LV_CX_ + LV_GAP_ + LV_BEAR_E_ + we;
+    float dx = LV_CX_ - (l + r) * 0.5f, s = (r - l + 2.0f * LV_PAD_) / LV_BD_W_;
+    float dy = big < 0 ? LV_TIED_DY_ : 0.0f;
     float sy = big < 0 ? LV_TIED_H_ / LV_BD_H_ : 1.0f;
     uint64_t w[24]; int n = 0;
     for (int side = 0; side < 2; side++) {
@@ -62714,7 +62720,7 @@ static void sb_lives_center(int big) {
     for (int i = 0; i < n; i++) {
         if (!w[i]) continue;
         if (hw[i] != w[i]) { float x, y; if (!w_pivot_get(w[i], &x, &y)) continue; hw[i] = w[i]; hx[i] = x; hy[i] = y; last_dx = 1e9f; }
-        if (dx != last_dx) { w_pivot(w[i], hx[i] + dx, hy[i]); moved++; }
+        if (dx != last_dx || dy != last_dy) { w_pivot(w[i], hx[i] + dx, hy[i] + dy); moved++; }
     }
     if (pw) {
         uint64_t ln[2] = {sb_w_in("pnlLives", "pnlLivesLineUp"), sb_w_in("pnlLives", "pnlLivesLineDown")};
@@ -62724,9 +62730,9 @@ static void sb_lives_center(int big) {
             last_s = s; last_sy = sy; last_pw = pw; last_ln[0] = ln[0]; last_ln[1] = ln[1];
         }
     }
-    if (moved || dx != last_dx) {
-        static int lg; if (LOGCAP(lg, 20)) xlog("hud lives: row centred %d : %d (widths %.0f / %.0f) -> shift %.1f, backdrop x %.2f y %.2f", g_sb_val[0], g_sb_val[1], wa, we, dx, s, sy);
-        last_dx = dx;
+    if (moved || dx != last_dx || dy != last_dy) {
+        static int lg; if (LOGCAP(lg, 20)) xlog("hud lives: row centred %d : %d (ink widths %.0f / %.0f) -> shift %.1f, %.1f, backdrop x %.2f y %.2f", g_sb_val[0], g_sb_val[1], wa, we, dx, dy, s, sy);
+        last_dx = dx; last_dy = dy;
     }
 }
 // which lives pair / underline pair is shown: ally big (0), enemy big (1) or both normal (-1). pre = before the text write (only

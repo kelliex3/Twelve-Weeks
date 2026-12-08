@@ -629,7 +629,7 @@ def add_hud_counters(wdir):
             am["pivotAs.x"] = 72.0
             am["pivotAs.y"] = AMOUNT_DY      # the digits' centre on the icon's centre (measured in game)
             am["pointSize"] = 54
-            am.pop("style", None)                    # no gui2 style: it overrides the tint (matchflow_widgets.NUM_STYLE)
+            am["style"] = "ingame-number-large"     # the weapon HUD ammo count's number style (matchflow_widgets.NUM_STYLE)
             n += 1
     root = next(i for i in items if i["name"] == "root")
     grp = by["partsRow"]
@@ -707,15 +707,18 @@ def hud_panel_geom(name, wd, ht):
 #           (32 above, 36 below) and a leader's digits + underline inside it.
 HUD_CONTENT = {"pnlTimer": (230.0, 140.0, 392.0, 188.0),
                "pnlFigures": (67.0, 811.0, 565.0, 900.0),
-               "pnlLives": (318.0 - 119.0, 950.0, 318.0 + 119.0, 1052.0)}     # (content = the box 938..1062 less PAD_Y)
+               "pnlLives": (318.0 - 119.0, 950.0, 318.0 + 119.0, 1052.0)}     # (replaced by matchflow_widgets.lives_box, below)
 
 
 def hud_backdrop_boxes():
     """{name: (cx, cy, w, h)} 4K px of the game-style backdrops (hud_backdrop.rect) behind the timer, the figures row and the lives row:
     the drawn content + the same room on each side (hud_backdrop.PAD_X / PAD_Y). The figures and the lives backdrops stack under the
     radar with a small gap (t2r-ext hides each one on its own: RADAR off keeps the lives, the lives option keeps the figures)."""
+    import matchflow_widgets
     out = {}
-    for n, (x0, y0, x1, y1) in HUD_CONTENT.items():
+    lx0, ly0, lx1, ly1 = matchflow_widgets.lives_box()      # the one-size lives row (ink top .. a leader's underline), centred on the colon
+    hw = (lx1 - lx0) / 2
+    for n, (x0, y0, x1, y1) in dict(HUD_CONTENT, pnlLives=(matchflow_widgets.LV_CX - hw, ly0, matchflow_widgets.LV_CX + hw, ly1)).items():
         out[n] = ((x0 + x1) / 2, (y0 + y1) / 2) + hud_backdrop.padded(x1 - x0, y1 - y0)
     return out
 
@@ -1005,7 +1008,7 @@ def add_buy_hint(wdir):
     new = [top, row,
            # backdrop from the screen's left edge (x -200 = page 0) to 700 px right of the content
            image("buyHintPanel", g, FIG_ICON + "buy-hint-panel.png", -BUYH_X, -34.0, BUYH_X + BUYH_W + 300.0, BUYH_H + 68.0, 0xFFFFFFFF, "Stretch"),
-           text("buyHintPrice", g, "450", 0.0, 6.0, 150.0, 80.0, 54, HUD_PARTS_GREEN),     # (no style: it overrides the green)
+           dict(text("buyHintPrice", g, "450", 0.0, 6.0, 150.0, 80.0, 54, HUD_PARTS_GREEN), style="ingame-number-large"),
            image("buyHintCoin", g, FIG_ICON + "hud-parts.png", 150.0, 18.0, 56.0, 56.0, HUD_PARTS_GREEN),
            image("buyHintItemA", g, FIG_ICON + "armor-hit.png", 236.0, -4.0, 92.0, 92.0),
            image("buyHintItemW", g, FIG_ICON + "armor-hit.png", 236.0, -4.0, 150.0, 92.0),

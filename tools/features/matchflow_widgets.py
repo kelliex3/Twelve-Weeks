@@ -567,9 +567,6 @@ HUD_BLUE, HUD_RED = 0xFF48A8D8, 0xFFE04848          # 2013UI.png figure / lives 
 # the game's text style for HUD numbers: the MP weapon HUD ammo count (hud-health-ammo/health-code-ref clipAmmo) is faceId Default +
 # style ingame-number-large; winmm's score banner texts had no style (the numbers looked different from the game's own). The same
 # style shows at several point sizes in the stock pak (ingame-number-bold 41 / 33), so our sizes stay.
-# NOT SO in game: the style brings its own size and colour (the lives row came out white, 19 and 20 the same size, the leader's underline
-# far under the digits). So only the timer (white, one size) keeps it; the lives, the colon, PARTS / SUPPLIES and the buy hint price
-# (team colours, leader / tied / trailer sizes) have no style.
 NUM_STYLE = "ingame-number-large"
 # timer: 2013 cap height 26 px of 1079 x K 0.69 = 12 units; the radar's top is at y 32 units, so the text is centred ON the disc's rim
 # (3.1 % of the height from the top edge, bottom at the disc's rim at its own width) instead of pressed against the screen edge
@@ -577,30 +574,50 @@ NUM_STYLE = "ingame-number-large"
 HUD_SHIFT_PX = 216.0
 TIMER_Y, TIMER_PT = 62.0 + HUD_SHIFT_PX / 2, 52
 LV_CX, LV_GAP, LV_W = 318.0, 16.0, 300.0           # colon centre (figure row centre), clear gap each side, text box width
-LV_DROP = 12.0                                     # the lives row 12 px lower, so its backdrop keeps a 16 px gap under the figures' one
-LV_Y_BIG, LV_Y_SMALL, LV_Y_MID = (770.0 + HUD_SHIFT_PX + LV_DROP, 778.5 + HUD_SHIFT_PX + LV_DROP,
-                                  775.5 + HUD_SHIFT_PX + LV_DROP)                 # centre lines (small sits lower: same baseline)
-# three sizes: LEADER (the team with more lives) 75 pt, EQUAL (tied: both) 60 pt, TRAILER (behind) 52 pt; the centre lines
-# differ so the baselines stay level (about 0.3 x the point size difference)
-LV_PT_BIG, LV_PT_SMALL, LV_PT_MID = 75, 52, 60
-# underline widths per size and digit count (a digit is ~0.52 x the point size wide): 2+ digits / 1 digit, a bit wider than the number
-# measured in game (60 pt "20" = 72 px wide, glyph side bearing 6 px at the aligned edge): a digit is ~0.6 x the point size
-# wide, and the text starts ~0.1 x the point size off the aligned edge -> the underline is centred on the digits, not on the edge
-LV_UL = {"Big2": 90.0, "Big1": 46.0, "Small2": 62.0, "Small1": 32.0}
-LV_UL_PAD = {"Big": 7.5, "Small": 5.2}             # side bearing between the aligned edge and the first / last digit
-LV_UL_DY = {"Big": 52.0, "Small": 24.0}           # underline centre below the number's centre line (Big: a clear gap under the digits)
+# ONE SIZE (seen in game): with NUM_STYLE the
+# game draws every number at the style's own size, whatever pointSize says (18 at 52 pt and 20 at 75 pt both came out 42 px cap height),
+# so the old three sizes only moved the leader 8 px up and the row 15 px left, and the leader's underline (sized for 75 pt) ran past
+# its digits. Measured on a 2000 x 1125 shot (x 1.92): "18" ink 230..284 x 981..1023, "20" 325..382 x 973..1016, colon 301..309 x
+# 993..1016. So: one centre line for all three widget sizes (the Big / Mid / normal widgets stay: t2r-ext still switches them), the
+# underline under the leader's ink, the backdrop fitted to the row. Pieces as drawn relative to the layout:
+#   number ink centre = LV_Y - 4; ink cap height 42.4; a digit ~28.5 px wide ("18" 54, "20" 58)
+#   right-aligned (ours): ink ends 3 px inside the aligned edge; left-aligned (theirs): ink starts 5.5 px inside it
+#   colon (centred): ink centre = its line + 7, so its line is LV_Y - 11 to sit on the digits' middle
+LV_Y = 975.0                                       # number centre line: ink 950..992 (the box content's top = 950, under the figures box)
+LV_PT_BIG = LV_PT_SMALL = LV_PT_MID = 60           # (ignored by the style in game; one value so the preview draws one size too)
+LV_Y_BIG = LV_Y_SMALL = LV_Y_MID = LV_Y
+LV_DIGIT = 28.5                                    # ink width of one digit
+LV_BEAR = {"ally": 3.0, "enemy": 5.5}              # aligned edge -> nearest ink
+LV_INK_DY, LV_CAP = -4.0, 42.4                     # ink centre below the centre line, ink height
+LV_UL_GAP, LV_UL_H, LV_UL_OVER = 10.0, 5.0, 4.0    # ink bottom -> underline top, its thickness, how far it reaches past the ink each side
+LV_UL = {"Big2": 2 * LV_DIGIT + 2 * LV_UL_OVER, "Big1": LV_DIGIT + 2 * LV_UL_OVER}
+LV_UL_Y = LV_Y + LV_INK_DY + LV_CAP / 2 + LV_UL_GAP + LV_UL_H / 2      # underline centre line
+LV_COLON_Y = LV_Y - 11.0
+
+
+def lives_extent(ally, enemy):
+    """(left, right) ink x of the row at dx 0 (4K px)"""
+    return (LV_CX - LV_GAP - LV_BEAR["ally"] - LV_DIGIT * len(str(ally)), LV_CX + LV_GAP + LV_BEAR["enemy"] + LV_DIGIT * len(str(enemy)))
+
+
+def lives_box():
+    """(x0, y0, x1, y1) of the lives backdrop's CONTENT as built (clan_widgets.HUD_CONTENT): x the widest row t2r-ext scales from
+    (two 2-digit numbers), y the ink top to a leader's underline bottom"""
+    x0, x1 = lives_extent(10, 10)
+    return x0, LV_Y + LV_INK_DY - LV_CAP / 2, x1, LV_UL_Y + LV_UL_H / 2
 
 
 def lives_center(ally, enemy):
-    """-> (dx, backdrop x scale, backdrop y scale): what t2r-ext (sb_lives_center) does to centre the lives row in pnlLives: every piece
-    of the row moves by dx and the backdrop is scaled in x to the row + hud_backdrop.PAD_X each side. Digit ~0.6 x pt, 0.1 x pt off the
-    aligned edge. A tie (no big digits, no underline) shrinks the box in y about its centre to the tied ink (56) + PAD_Y each side."""
-    big = 0 if ally > enemy else 1 if enemy > ally else -1
-    pt = [LV_PT_MID if big < 0 else LV_PT_BIG if big == k else LV_PT_SMALL for k in (0, 1)]
-    w = [(0.6 * len(str(v)) + 0.1) * p for v, p in zip((ally, enemy), pt)]
+    """-> (dx, dy, backdrop x scale, backdrop y scale): what t2r-ext (sb_lives_center) does to centre the lives row in pnlLives: every
+    piece of the row moves by (dx, dy) and the backdrop is scaled about its centre to the row + hud_backdrop.PAD_X / PAD_Y each side.
+    A tie has no underline: the box shrinks in y to the ink and the row moves down onto its centre."""
     import hud_backdrop
-    sy = (56.0 + 2 * hud_backdrop.PAD_Y) / 124.0 if big < 0 else 1.0
-    return (w[0] - w[1]) / 2, (2 * LV_GAP + w[0] + w[1] + 2 * hud_backdrop.PAD_X) / (238.0 + 2 * hud_backdrop.PAD_X), sy
+    l, r = lives_extent(ally, enemy)
+    bx0, by0, bx1, by1 = lives_box()
+    tied = ally == enemy
+    dy = ((by0 + by1) / 2 - (LV_Y + LV_INK_DY)) if tied else 0.0
+    sy = (LV_CAP + 2 * hud_backdrop.PAD_Y) / (by1 - by0 + 2 * hud_backdrop.PAD_Y) if tied else 1.0
+    return LV_CX - (l + r) / 2, dy, (r - l + 2 * hud_backdrop.PAD_X) / (bx1 - bx0 + 2 * hud_backdrop.PAD_X), sy
 
 
 def banner_panel_rects():
@@ -608,7 +625,7 @@ def banner_panel_rects():
     return [("pnlTimer", 312.0, TIMER_Y, 150.0, 44.0),
             # sized for the WIDEST case (two big 2-digit numbers, both underlined) and centred on the colon, so whatever the numbers'
             # sizes the panel stays one centred rectangle; top = the big digits' cap line, bottom = the big underline
-            ("pnlLives", LV_CX, LV_Y_BIG + 6.0, 2 * (LV_GAP + LV_UL["Big2"] + 8.0), 96.0)]
+            ("pnlLives", LV_CX, (lives_box()[1] + lives_box()[3]) / 2, lives_box()[2] - lives_box()[0], lives_box()[3] - lives_box()[1])]
 
 
 def remake_score_banner(wdir):
@@ -626,15 +643,12 @@ def remake_score_banner(wdir):
     tp.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0, "pivotN.x": 0.0, "pivotN.y": 0.0,
                "pivotAs.x": 0.0, "pivotAs.y": 0.0, "rectSizeDelta.width": 3840.0, "rectSizeDelta.height": 2160.0})
 
-    def place(i, cx, cy, wd, ht, pt=None, argb=None, align=None, vis=None, style=False):
+    def place(i, cx, cy, wd, ht, pt=None, argb=None, align=None, vis=None):
         i.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0, "pivotN.x": 0.5, "pivotN.y": 0.5,
                   "pivotAs.x": cx, "pivotAs.y": cy, "rectSizeDelta.width": wd, "rectSizeDelta.height": ht})
         if pt is not None:
             i["pointSize"] = pt
-            if style:
-                i["style"] = NUM_STYLE                   # (the timer only: the style overrides size and colour)
-            else:
-                i.pop("style", None)
+            i["style"] = NUM_STYLE                       # every sized text here is a number (timer, lives, colon)
         if argb is not None:
             i["tint.start"] = i["tint.end"] = argb
         if align is not None:
@@ -648,9 +662,9 @@ def remake_score_banner(wdir):
         c.update(guid=t2guid.guid(), name=name, visible=vis)
         return c
     new = []
-    place(by["matchTimer"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6, style=True)
+    place(by["matchTimer"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6)
     if "matchTimerB" in by:
-        place(by["matchTimerB"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6, style=True)
+        place(by["matchTimerB"], 312.0, TIMER_Y, 300.0, 70.0, TIMER_PT, 0xFFE6E6E6)
     for side, argb, align, cx in (("ally", HUD_BLUE, 2, LV_CX - LV_GAP - LV_W / 2), ("enemy", HUD_RED, 0, LV_CX + LV_GAP + LV_W / 2)):
         for suf, pt, yy in (("", LV_PT_SMALL, LV_Y_SMALL), ("Mid", LV_PT_MID, LV_Y_MID), ("Big", LV_PT_BIG, LV_Y_BIG)):
             for tw in ("", "B"):
@@ -665,9 +679,9 @@ def remake_score_banner(wdir):
     for side, argb, edge, sgn in (("ally", HUD_BLUE, LV_CX - LV_GAP, -1), ("enemy", HUD_RED, LV_CX + LV_GAP, 1)):
         for suf in ("Big2", "Big1"):                         # (only the leader is underlined)
             wd = LV_UL[suf]
-            y = (LV_Y_BIG if suf.startswith("Big") else LV_Y_SMALL) + LV_UL_DY[suf[:-1]]
+            ink = LV_DIGIT * int(suf[-1])                    # centred on the digits' ink (2 / 1 digits)
             c = clone(ul, f"{side}Ul{suf}", 0)      # (t2r-ext shows only the leader's)
-            place(c, edge + sgn * (LV_UL_PAD[suf[:-1]] + wd / 2), y, wd, 5.0, argb=argb)
+            place(c, edge + sgn * (LV_BEAR[side] + ink / 2), LV_UL_Y, wd, LV_UL_H, argb=argb)
             c["color.a"] = 255
             c["depth"] = 3.0
             new.append(c)
@@ -681,7 +695,7 @@ def remake_score_banner(wdir):
         panels += hud_backdrop.rect(pname, tp["guid"], *bd[pname])
     colon = clone(by["matchTimer"], "livesColon", 1)
     colon["text"] = ":"
-    place(colon, LV_CX, LV_Y_MID - 6.0, 60.0, 110.0, LV_PT_MID, 0xFFD0D0D0, 1)
+    place(colon, LV_CX, LV_COLON_Y, 60.0, 110.0, LV_PT_MID, 0xFFD0D0D0, 1)
     new.append(colon)
     at = max(k for k, i in enumerate(items) if i["name"] in ("allyLives", "enemyLives", "allyLivesB", "enemyLivesB")) + 1
     items[at:at] = new
