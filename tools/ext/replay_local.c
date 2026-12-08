@@ -661,7 +661,7 @@ int rpl_local_watch(const rpl_info_t *r) {
     STARTUPINFOW si; PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (lf != INVALID_HANDLE_VALUE) { si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = lf; si.hStdError = lf; si.hStdInput = NULL; }
-    BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, lf != INVALID_HANDLE_VALUE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi);
+    BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, lf != INVALID_HANDLE_VALUE, CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi);     // below normal starved the hub next to the game (puppet jitter of hundreds of ms)
     if (lf != INVALID_HANDLE_VALUE) CloseHandle(lf);
     if (!ok) { xlog("replays: watch - matchd-replay.exe did not start (error %lu)", GetLastError()); return 0; }
     CloseHandle(pi.hThread);

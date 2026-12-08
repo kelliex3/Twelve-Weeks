@@ -118,6 +118,25 @@ static void rpl_scrub_tick(uint64_t now) {
     }
 }
 
+// A thrown copy is the client's own physics object with
+// its own fuse, so a seek, a rewind or a pause would let it fly on and burst. Every copy made in the replay (g_rpl_thrown) and every tracked
+// one (g_rproj) is killed, and the queued bursts / fallbacks are dropped. Fire or smoke already burning stays (no native removes it).
+static void rpl_purge_throws(const char *why) {
+    uint64_t hs[16 + MAX_REMOTE_PROJ]; int nh = 0, n = 0;
+    for (int i = 0; i < 16; i++) { if (g_rpl_thrown[i]) hs[nh++] = g_rpl_thrown[i]; g_rpl_thrown[i] = 0; }
+    for (int i = 0; i < MAX_REMOTE_PROJ; i++) { if (g_rproj[i].born && g_rproj[i].handle) hs[nh++] = g_rproj[i].handle; g_rproj[i].born = 0; }
+    for (int i = 0; i < nh; i++) {
+        int dup = 0;
+        for (int j = 0; j < i; j++) if (hs[j] == hs[i]) dup = 1;
+        if (!dup && ob_proc(hs[i])) { sk_kill(hs[i], "replay: thrown copy"); n++; }
+    }
+    for (int k = 0; k < 6; k++) g_rv[k].on = 0;
+    for (int k = 0; k < 4; k++) g_nb_fb[k].on = 0;
+    for (int k = 0; k < MAX_BURSTS; k++) g_bursts[k].ms = 0;
+    memset(g_molo_fb_ms, 0, sizeof g_molo_fb_ms); memset(g_molo_auth_ms, 0, sizeof g_molo_auth_ms); memset(g_nail_auth_ms, 0, sizeof g_nail_auth_ms);
+    if (n) xlog("replay: %d thrown cop%s killed (%s)", n, n == 1 ? "y" : "ies", why);
+}
+
 // a seek: the recorded players' downed state starts over (the hub re-sends the target time's downs / deaths after its respawn grants).
 // Epochs forgotten, so a backward seek's older MSG_DOWNED epochs are taken again.
 static void rpl_reset_puppets(const char *why) {
@@ -129,6 +148,7 @@ static void rpl_reset_puppets(const char *why) {
         rv_clear(s);
     }
     g_kf_mute_until = GetTickCount64() + 1500;
+    rpl_purge_throws(why);
     xlog("replay: puppets reset (%s)", why);
 }
 
@@ -143,12 +163,14 @@ static void rpl_parse(const char *b) {
     if ((p = strstr(b, " paused="))) pa = atoi(p + 8);
     if ((p = strstr(b, " slot="))) sl = atoi(p + 6);
     if ((p = strstr(b, " map="))) mp = atoi(p + 5);
+    int fm0 = g_rpl_st.fm;
     g_rpl_st.can_scrub = 0; g_rpl_st.fm = 0; g_rpl_st.scrub = 0;
     if ((p = strstr(b, " scrub="))) {                     // "-" can scrub, "x" cannot (an old recording), a number = in frame mode at that rate
         p += 7;
         g_rpl_st.can_scrub = *p != 'x';
         if (*p != '-' && *p != 'x') { g_rpl_st.fm = 1; g_rpl_st.scrub = atof(p); }
     }
+    if (g_rpl_st.fm && !fm0) rpl_purge_throws("frame mode: pause / rewind");     // (the hub sends no events in frame mode: nothing new is thrown)
     if ((p = strstr(b, " seek="))) {
         int sk = atoi(p + 6);
         if (g_rpl_seeks >= 0 && sk != g_rpl_seeks) rpl_reset_puppets("hub seek");

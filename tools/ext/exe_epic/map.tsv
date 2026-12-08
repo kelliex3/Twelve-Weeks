@@ -649,6 +649,7 @@ f7f2b0	f7ff10	high	1	code-vote; GAP insn equal
 2646c40	26477f0	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 2654870	2655420	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 2674fd0	2675b80	high	1	code-vote; GAP insn equal
+29388e0	2939590	high	1	code-exact (sig unique), sibling of 2938920 -> 29395d0
 2938920	29395d0	high	1	code-vote; GAP insn equal
 2a8c000	2a8d000	high	1	hand: start of .rdata = end of .text
 2b09a78	2b0ac58	medium	1	data-between (2b09988..2b09b50 shift +11e0); NO-REFS + table of 8 pointers maps

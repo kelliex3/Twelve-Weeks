@@ -16702,6 +16702,7 @@ static int impact_projectile(uint64_t sid) {
     return sid == 0x2a3164cb4a1c95d9ULL;     // molotov (stun / smoke bombs: timed fuse now, like the pipe bomb)
 }
 
+static uint64_t g_rpl_thrown[16]; static unsigned g_rpl_thrown_n;     // a replay: every thrown copy made here (replay.c rpl_purge_throws kills them on a seek / rewind / pause)
 static int remote_throw(uint32_t slot, const uint8_t *buf) {
     typedef void *(*fn_spawn)(float *, float *, uint64_t, uint64_t, float, void *);
     typedef void *(*fn_cast)(void *);
@@ -16734,6 +16735,7 @@ static int remote_throw(uint32_t slot, const uint8_t *buf) {
     // object's event handler; removed by the engine when the projectile dies). The thrower's copy here gets the same add
     // (listen-mode-visible(h, 1, 0, 0.0) = that vfunc); not players / bodies. t2r-no-throw-listen.txt = off. The first few are dumped
     // (pb_lm_entry: entry + mesh rows, instance listen bit 4 / slot) - the placed bomb's identical entry did not draw yet.
+    if (p && rpl_live()) g_rpl_thrown[g_rpl_thrown_n++ & 15] = *(uint64_t *)(p + 0xc0);
     if (p) {
         static int off = -1; static uint64_t at; static int nd;
         if (off < 0 || GetTickCount64() - at > 2000) { FILE *f = exe_side_open("t2r-no-throw-listen.txt", "r"); off = f != NULL; if (f) fclose(f); at = GetTickCount64(); }
@@ -68711,7 +68713,7 @@ static void fc_hud(int hide) {
 static void mp_ui_full_tick(void) {
     static int on, n;
     static uint64_t path[128]; static int np;
-    int want = g_mp_ui_off && match_substate() == 6 && g2_ok();
+    int want = (g_mp_ui_off || rpl_live()) && match_substate() == 6 && g2_ok();     // (a replay: the match HUD under the replay bar is hidden)
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
     void (*alpha)(uint8_t *, float) = (void (*)(uint8_t *, float))(exe + RVA_WIDGET_ALPHA);
     if (!want) {

@@ -140,8 +140,11 @@ static const char *rh_p(const char *fmt, ...) {                 // a widget path
 static volatile int g_rh_ptr;                            // 1 = the pointer is ours this frame (a replay, focused, right button up)
 static BOOL (WINAPI *g_rh_scp)(int, int);
 static BOOL (WINAPI *g_rh_clip)(const RECT *);
-static BOOL WINAPI rh_scp_w(int x, int y) { return g_rh_ptr ? TRUE : g_rh_scp(x, y); }
-static BOOL WINAPI rh_clip_w(const RECT *r) { return g_rh_clip(g_rh_ptr ? NULL : r); }
+static BOOL (WINAPI *g_rh_pscp)(int, int);
+static volatile LONG g_rh_n[3];                         // re-centres / clips held back: SetCursorPos, SetPhysicalCursorPos, ClipCursor
+static BOOL WINAPI rh_scp_w(int x, int y) { if (g_rh_ptr) { InterlockedIncrement(&g_rh_n[0]); return TRUE; } return g_rh_scp(x, y); }
+static BOOL WINAPI rh_pscp_w(int x, int y) { if (g_rh_ptr) { InterlockedIncrement(&g_rh_n[1]); return TRUE; } return g_rh_pscp(x, y); }     // the exe also re-centres through SetPhysicalCursorPos
+static BOOL WINAPI rh_clip_w(const RECT *r) { if (g_rh_ptr && r) InterlockedIncrement(&g_rh_n[2]); return g_rh_clip(g_rh_ptr ? NULL : r); }
 static int rh_exe_iat(const char *dll, const char *fn, void *wrap, void **orig) {      // the exe's import of dll!fn -> wrap (by name; no address map row)
     uint8_t *b = (uint8_t *)GetModuleHandleW(NULL);
     IMAGE_NT_HEADERS64 *nt = (IMAGE_NT_HEADERS64 *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
@@ -171,9 +174,12 @@ static void rh_cursor_install(void) {
     done = 1;
     int a = rh_exe_iat("user32.dll", "SetCursorPos", (void *)rh_scp_w, (void **)&g_rh_scp);
     int b = rh_exe_iat("user32.dll", "ClipCursor", (void *)rh_clip_w, (void **)&g_rh_clip);
+    int c = rh_exe_iat("user32.dll", "SetPhysicalCursorPos", (void *)rh_pscp_w, (void **)&g_rh_pscp);
     if (!a) g_rh_scp = SetCursorPos;
     if (!b) g_rh_clip = ClipCursor;
-    xlog("replay hud: exe SetCursorPos %s, ClipCursor %s (the replay pointer stays free unless the right button is held)", a ? "wrapped" : "NOT wrapped", b ? "wrapped" : "NOT wrapped");
+    if (!c) g_rh_pscp = SetPhysicalCursorPos;
+    xlog("replay hud: exe SetCursorPos %s, SetPhysicalCursorPos %s, ClipCursor %s (the replay pointer stays free unless the right button is held)",
+         a ? "wrapped" : "NOT wrapped", c ? "wrapped" : "NOT wrapped", b ? "wrapped" : "NOT wrapped");
 }
 // feature_freecam asks: no look from the mouse this frame (the pointer is on the HUD); the right stick still looks
 static int rh_look_blocked(void) { return rpl_live() && RH.ready && !RH.look; }
@@ -281,6 +287,12 @@ static void rh_input(void) {
     RH.rb = rb;
     RH.look = RH.lock || rb || stick;
     g_rh_ptr = foc && !rb && !RH.lock;
+    {   static uint64_t at; static LONG last[3];
+        if (now - at > 10000 && (g_rh_n[0] != last[0] || g_rh_n[1] != last[1] || g_rh_n[2] != last[2])) {
+            at = now; last[0] = g_rh_n[0]; last[1] = g_rh_n[1]; last[2] = g_rh_n[2];
+            xlog("replay hud: pointer kept free - held back %ld SetCursorPos, %ld SetPhysicalCursorPos, %ld ClipCursor (focused %d)", last[0], last[1], last[2], foc);
+        }
+    }
     if (g_rh_ptr && g_rh_clip) g_rh_clip(NULL);
     float cx = -1, cy = -1;
     int have = !rb && !RH.lock && ui_cursor_canvas(&cx, &cy);

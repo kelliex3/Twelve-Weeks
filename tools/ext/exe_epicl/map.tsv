@@ -649,6 +649,7 @@ f7f2b0	f8e200	high	1	via tlou-ii-l.exe f8d5a0: code-vote; direct map agrees
 2646c40	267d090	high	1	via tlou-ii-l.exe 267c4e0: code-exact+off; direct map agrees
 2654870	268acc0	high	1	via tlou-ii-l.exe 268a110: code-exact+off; direct map agrees
 2674fd0	26ab420	high	1	via tlou-ii-l.exe 26aa870: code-vote; direct map agrees
+29388e0	296e840	high	1	code-exact (sig unique), sibling of 2938920 -> 296e880
 2938920	296e880	high	1	via tlou-ii-l.exe 296dbd0: code-vote; direct map agrees
 2a8c000	2ac2000	high	1	hand: start of .rdata
 2b09a78	2b3fc78	medium	1	via tlou-ii-l.exe 2b3ea98: data-between (2b3e9a8..2b3eb70 shift +11e0); direct map agrees
