@@ -18048,12 +18048,14 @@ static void ob_tick(void) {
     }
 }
 static void rb_visual(uint64_t sid, const float *pos);
+static int rwd_is_ghost(uint64_t h);   // replay_world.c: a replay's ghost bomb (frame mode) never bursts
 static uint64_t expl_hook(void *p, void *b, void *c, void *d, uint64_t e, uint64_t f, uint64_t g, uint64_t h) {
     typedef const float *(*fn_loc)(void *, float *);
     uint8_t *po = (uint8_t *)p;
     if (match_substate() == 6) puppet_blast_guard_arm();         // before the blast lands (it killed a remote puppet here)
     if (po && !IsBadReadPtr(po, 0x110)) {
         uint64_t hnd = *(uint64_t *)(po + 0xc0);
+        if (rwd_is_ghost(hnd)) return 0;
         { int pbm = ob_find(hnd) >= 0 ? 0 : pb_hook(hnd); if (pbm == 1) return 0; if (pbm == 2) return g_expl_tramp(p, b, c, d, e, f, g, h); }   // a PLACED bomb: its fuse explode is swallowed, ours goes through
         if (g_rexp_allow == 2) return g_expl_tramp(p, b, c, d, e, f, g, h);       // rb_visual_tick's burst projectile: no bookkeeping, it only has to be seen / heard
         int remote = 0;
@@ -75841,6 +75843,7 @@ static void mv3_net_set_hp(int idx, int16_t hp10);             // INTERFACE REQU
 #include "shiv_sting.c"         // shock sting for the shiv victim (PCM mixer, faded when the death sting starts)
 #include "pullout_sting.c"     // Prone pull-out victim feel (SP trace): grab kick + grunt, struggle screen, fail death sfx/vox + the set's decay
 #include "replay_local.c"      // replays kept on this PC: record every dedicated match (netdiag.c's socket wrappers feed it), WATCH REPLAY without the daemon
+#include "replay_world.c"      // the capture's world track: live bombs at 30 Hz; ghost bombs on that path while the replay is in frame mode
 #include "netdiag.c"           // winmm's socket calls counted; "connect check:" at each TWELVE WEEKS entry
 #include "loadseq.c"           // TWELVE WEEKS entry sequence: black, slow title fade-in with a stinger, thin bar, fade out
 #include "titlebg.c"          // title (boat) screen background = Hillcrest overlook: camera + sway + render layer (menu_title.py; t2r-menu-boat.txt = off)
@@ -76975,6 +76978,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PROF(21, feature_inf_ingredients());
     ml_tick();
     PF(rpl_local_tick());                          // replay_local.c: the match recording's facts / save, a local replay's flow
+    PF(rwd_tick());                                 // replay_world.c: record the live bombs / show them in a replay's frame mode
     PF(rpc_tick());
     { static int bw_sub = -1; int sb = match_substate(); if (sb != bw_sub) { bw_sub = sb; InterlockedIncrement(&g_bw_gen); } }   // t2r_bad_write cache: dropped on every match-state change (loads / unloads)
     if (!g_no_throw_owner && match_substate() == 6) PROF(22, feature_remote_impacts());

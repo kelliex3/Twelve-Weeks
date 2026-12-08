@@ -563,7 +563,11 @@ static const char *rpl_local_ext_at(const char *what, double t) {
     for (int i = 0; i < RW.ext_n && RW.ext_t[i] <= ms; i++) if (!strncmp(RW.ext_s[i], what, wl) && RW.ext_s[i][wl] == ' ') best = RW.ext_s[i] + wl + 1;
     return best;
 }
+static void rwd_take(uint32_t ms, const uint8_t *d, uint32_t len);   // replay_world.c: one world-track record of the capture
+static void rwd_free(void);
+static void rwd_loaded(void);
 static void rw_free_ext(void) {
+    rwd_free();
     for (int i = 0; i < RW.ext_n; i++) free(RW.ext_s[i]);
     free(RW.ext_t); free(RW.ext_s); RW.ext_t = NULL; RW.ext_s = NULL; RW.ext_n = 0;
 }
@@ -591,7 +595,8 @@ static void rw_load_ext(const wchar_t *path) {
         while (o + 8 <= tot) {
             uint32_t len = raw[o + 2] | raw[o + 3] << 8;
             if (o + 8 + len > tot) break;
-            if (raw[o] == RL_K_EXT) {
+            if (raw[o] == 10 /* RL_K_WORLD */) rwd_take(raw[o + 4] | raw[o + 5] << 8 | raw[o + 6] << 16 | (uint32_t)raw[o + 7] << 24, raw + o + 8, len);
+            else if (raw[o] == RL_K_EXT) {
                 if (RW.ext_n >= cap) { cap = cap ? cap * 2 : 256; RW.ext_t = (uint32_t *)realloc(RW.ext_t, cap * sizeof(uint32_t)); RW.ext_s = (char **)realloc(RW.ext_s, cap * sizeof(char *)); }
                 char *s = (char *)malloc(len + 1);
                 if (s && RW.ext_t && RW.ext_s) { memcpy(s, raw + o + 8, len); s[len] = 0; RW.ext_t[RW.ext_n] = raw[o + 4] | raw[o + 5] << 8 | raw[o + 6] << 16 | (uint32_t)raw[o + 7] << 24; RW.ext_s[RW.ext_n++] = s; }
@@ -605,6 +610,7 @@ static void rw_load_ext(const wchar_t *path) {
     if (d) dcl(d);
     CloseHandle(f);
     xlog("replays: %d ext facts in the capture", RW.ext_n);
+    rwd_loaded();
 }
 static void rw_end(const char *why) {
     if (!RW.sess && !RW.proc) return;
