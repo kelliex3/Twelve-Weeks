@@ -3701,6 +3701,7 @@ static uint64_t anim_end_blend(uint64_t obj, const char *anim, float secs);
 // (= a denormal float ~1e-45: "health never drops to 0"), and the native takes an hp FLOAT: threshold 0 was still "cannot drop below 0 hp" and npc-die
 // (Die = maxhp damage) left the puppet alive for the 4 retries (log: "still alive - threshold 0 + npc-die again ... character-is-dead? 0") until the
 // victim's net death ~70 frames later. The guard is only off below zero: threshold -1.0f (+ full invincibility off), then the health set to 0 on retries.
+static int kd_kill_off(void) { static int off = -1; static uint64_t chk; if (off < 0 || g_frame - chk > 120) { chk = g_frame; off = GetFileAttributesA("t2r-no-kd-kill.txt") != INVALID_FILE_ATTRIBUTES; } return off; }
 static uint64_t g_lk_until[T2R_MAX_PEERS];        // R-DK: our own kill of a DOWNED puppet (shot dead while down): hp / blast guards stay off it until the net confirms (or this tick)
 static uint64_t g_pbg_until[T2R_MAX_PEERS];       // blast / low-hp guard: the puppet's cannot-die threshold is on until this tick (puppet_blast_guard_tick)
 static void puppet_guard_off(uint64_t h) {
@@ -26887,6 +26888,7 @@ static void feature_downed(void) {
         typedef uint8_t *(*fn_peer2)(uint32_t);
         for (uint32_t sl = 0; sl < T2R_MAX_PEERS; sl++) {
             if (!g_peer_downed[sl]) {
+                int was_down = since[sl] != 0;      // (the down ended this frame: since[] is cleared below)
                 g_pup_getup_at[sl] = 0;
                 if (g_pup_pre_done[sl] && g_uc4_down && !g_uc4_pup[sl].dying) g_uc4_pup[sl].ent = 0;   // the get-up already played
                 if (since[sl] && !g_uc4_down && !g_down_end[sl] && !g_puppet_dead_here[sl] && !g_pup_pre_done[sl]) {   // revived: the get-up half
@@ -26899,7 +26901,17 @@ static void feature_downed(void) {
                 if (g_uc4_down && g_uc4_pup[sl].dying) {        // the downed death played: no blend-out, no get-up
                     memset(&g_uc4_pup[sl], 0, sizeof g_uc4_pup[sl]);
                     chk[sl] = 0;
-                } else if (g_uc4_down && g_uc4_pup[sl].ent && (g_down_end[sl] || g_puppet_dead_here[sl])) {
+                } else if (g_uc4_down && (g_uc4_pup[sl].ent || (was_down && !kd_kill_off())) && (g_down_end[sl] || g_puppet_dead_here[sl])) {
+                    // A kill while the knock-down FALL still plays (shot ~1 s after the down) has no lying loop yet (g_uc4_pup.ent 0):
+                    // this branch was skipped, the puppet kept the finisher's cannot-die threshold at 1 hp, the hp guard held it as a
+                    // standing body, and ~1.2 s later winmm's fallback death played the SP standing death animation on it. The puppet
+                    // handle stands in for the loop's entity; the same no-anim death + ragdoll from the falling pose follows.
+                    // Off: t2r-no-kd-kill.txt.
+                    if (!g_uc4_pup[sl].ent) {
+                        uint8_t *kp = ((fn_peer2)t2r_peer)(sl);
+                        g_uc4_pup[sl].ent = kp && !IsBadReadPtr(kp, 0x68) ? *(uint64_t *)(kp + 0x60) : 0;
+                        xlog("downed: slot %u killed during the knock-down fall (no lying loop yet) - puppet %llx takes the downed death", sl, (unsigned long long)g_uc4_pup[sl].ent);
+                    }
                     // killed while down: keep the lying clip until the ragdoll takes over - the 0.3 s
                     // blend-out stood the puppet up in its NPC pose before it ragdolled (seen in a recording)
                     xlog("downed: slot %u killed while down - lying clip kept until the ragdoll", sl);
