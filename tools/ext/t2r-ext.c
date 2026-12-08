@@ -58185,6 +58185,37 @@ static int fig_slot_dead(uint32_t sl, uint32_t me) {
     if (!peer || !peer[4]) return 1;                     // gone / not spawned (waiting to respawn)
     return peer[5] || g_puppet_dead_here[sl] || g_trade_dead_ms[sl] || trade_peer_dead(sl, peer);
 }
+// The figures' backdrop fitted to the figures shown. hudPanels.pnlFigures is built for 4 + 4 (clan_widgets HUD_CONTENT ink x 67..565
+// + hud_backdrop.PAD_X each side, centre 316, 855.5 = its pivotAs); here it is scaled in x to the ink of the figures each side really shows
+// and its pivot moves onto their middle (a 2 v 4 row is not centred on the ":"). Figure rects as clan_widgets.add_team_figs builds them
+// (4K px, keep in step): our figure k from FIG_CX - TF_GAP/2 - TF_W - k*TF_PITCH, the enemy's from FIG_CX + TF_GAP/2 + k*TF_PITCH; the
+// outer figures' ink sits 5.2 / 9.2 px inside their rects (HUD_CONTENT against the rects). A side with nobody ends at the ":" (figSep
+// rect). Height and hairline thickness unchanged.
+#define FIGBD_CX_ 318.0f
+#define FIGBD_HALF_GAP_ 20.7f
+#define FIGBD_FIG_W_ 49.1625f
+#define FIGBD_PITCH_ 62.1f
+#define FIGBD_INK_L_ 5.16f
+#define FIGBD_INK_R_ 9.16f
+#define FIGBD_SEP_HALF_ 12.29f
+#define FIGBD_PAD_ 20.0f
+#define FIGBD_W_ 538.0f
+#define FIGBD_BUILT_CX_ 316.0f
+#define FIGBD_BUILT_CY_ 855.5f
+static void fig_backdrop_fit(uint64_t page, uint64_t pw, int n0, int n1) {
+    static uint64_t pg, hw; static float last_s = -1.0f, last_dx = 1e9f;
+    if (page != pg) { pg = page; hw = 0; }
+    if (!pw || n0 + n1 <= 0) return;
+    if (pw != hw) { hw = pw; last_s = -1.0f; }
+    float l = n0 > 0 ? FIGBD_CX_ - FIGBD_HALF_GAP_ - FIGBD_FIG_W_ - (float)(n0 - 1) * FIGBD_PITCH_ + FIGBD_INK_L_ : FIGBD_CX_ - FIGBD_SEP_HALF_;
+    float r = n1 > 0 ? FIGBD_CX_ + FIGBD_HALF_GAP_ + (float)(n1 - 1) * FIGBD_PITCH_ + FIGBD_FIG_W_ - FIGBD_INK_R_ : FIGBD_CX_ + FIGBD_SEP_HALF_;
+    float s = (r - l + 2.0f * FIGBD_PAD_) / FIGBD_W_, dx = (l + r) * 0.5f - FIGBD_BUILT_CX_;
+    if (s == last_s && dx == last_dx) return;
+    w_pivot(pw, FIGBD_BUILT_CX_ + dx, FIGBD_BUILT_CY_);
+    w_scale(pw, s, 1.0f);
+    last_s = s; last_dx = dx;
+    static int lg; if (LOGCAP(lg, 20)) xlog("team figures: backdrop fitted to %d v %d -> ink x %.0f..%.0f, scale %.2f, shift %.1f", n0, n1, l, r, s, dx);
+}
 static void feature_team_figures(void) {
     static uint64_t pg;
     static int cache[9] = {-9, -9, -9, -9, -9, -9, -9, -9, -9}, want[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}, retry;
@@ -58217,6 +58248,7 @@ static void feature_team_figures(void) {
         // fills in, with the option off, or in Interrogation (the INTERROGATIONS block has its own backdrop there)
         int hp = !(n[0] + n[1]);
         if (hp != pnl_hid) { uint64_t pw = hud_widget("hudPanels", "pnlFigures", NULL); if (pw) { w_visible(pw, !hp); pnl_hid = hp; } }
+        if (!hp) fig_backdrop_fit(page, hud_widget("hudPanels", "pnlFigures", NULL), n[0], n[1]);
     }
     if (retry > 0) { retry--; return; }
     for (int i = 0; i < 9; i++) {
