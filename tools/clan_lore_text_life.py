@@ -410,13 +410,13 @@ POOLS["week.6"] = [
      "every one of us at the end. That is true, and it got groaned at for being the leader's answer. What I didn't "
      "say is that I want the peaches too, so I'm going to look for some on the next raid."),
     ("W", "", "ISAAC ASKED HOW MANY CAN RUN",
-     "Isaac came down to our block tonight and asked me how many of my people could run a full patrol tomorrow. I "
-     "said all {n}. He looked down the row of bunks at the bandaged legs and at the people too tired to sit up. One "
-     "recruit was asleep in boots because there was no strength left to take them off. He asked me again, and the "
-     "second time I said about half. He wrote it in his book and told me that a crew leader who lies about the "
-     "numbers gets people killed. He's right, and I lied because I didn't want us to look weak in front of the other "
-     "crews. Five weeks are gone. I want to be able to say all {n} in week twelve and mean it. That only happens if "
-     "we bring home enough food and medicine for those bandages to come off."),
+     "The lieutenant came down to our block tonight and asked me how many of my people could run a full patrol "
+     "tomorrow. I said all {n}. He looked down the row of bunks at the bandaged legs and at the people too tired to "
+     "sit up. One recruit was asleep in boots because there was no strength left to take them off. He asked me "
+     "again, and the second time I said about half. He wrote it in his book and told me that a crew leader who lies "
+     "about the numbers gets people killed. He's right, and I lied because I didn't want us to look weak in front of "
+     "the other crews. Five weeks are gone. I want to be able to say all {n} in week twelve and mean it. That only "
+     "happens if we bring home enough food and medicine for those bandages to come off."),
     ("S", "", "THE ELDERS ASKED WHO IS WEAKEST",
      "The Elders called me to the longhouse today and asked which of our crew is weakest. I didn't want to answer, "
      "because naming someone felt like giving them up. But the Elders wanted to know who should stay off the raids "
@@ -505,12 +505,12 @@ POOLS["week.9"] = [
      "number didn't change. I've done the sum three times since, and it only closes if every raid from here brings "
      "home more than the last ones did."),
     ("W", "", "THE PATROL CAME BACK LATE",
-     "The quartermaster counted heads in our block today to reissue the ration cards and came out with {n}. Isaac "
-     "asked to see the count and wanted to know whether that was everyone. Two of our people are in the infirmary, "
-     "and one was on a patrol that was a day late. It was everyone. The patrol came back an hour after supper, "
-     "filthy, with one of ours limping on a leg cut open from knee to ankle. They had a bag of tins between them. "
-     "I've never been so glad to see someone late. With four weeks left, I want the quartermaster to count the same "
-     "number on the last day, and every one of them walking."),
+     "The quartermaster counted heads in our block today to reissue the ration cards and came out with {n}. The "
+     "lieutenant asked to see the count and wanted to know whether that was everyone. Two of our people are in the "
+     "infirmary, and one was on a patrol that was a day late. It was everyone. The patrol came back an hour after "
+     "supper, filthy, with one of ours limping on a leg cut open from knee to ankle. They had a bag of tins between "
+     "them. I've never been so glad to see someone late. With four weeks left, I want the quartermaster to count the "
+     "same number on the last day, and every one of them walking."),
     ("S", "", "A SEAL ON THE ROCKS",
      "The Elders doubled the watch on the shore last night after someone heard a whistle from the wrong direction. "
      "The watchers stood with their bows strung until first light. When the light came it was a seal on the rocks, "
@@ -719,10 +719,10 @@ POOLS["love.grow"] = [
      "me to keep the hot water pot free for them on Saturday nights, which is the only reason I know any of this."),
     ("*", "love", "THE HALF NEITHER WOULD TAKE",
      "Two of ours sent one bowl of stew back and forth across the table tonight until it went cold. Each of them "
-     "wanted the other to have the bigger half. {Cook} watched it from the hatch, came over and took the bowl away. "
-     "Each of them got a spoon of the burnt scrapings from the bottom of the pot instead. They ate the scrapings and "
-     "laughed about it until their eyes watered. Half the room was smiling at them by the end, and I was one of "
-     "them."),
+     "wanted the other to have the bigger half. {Cook} watched it from the serving counter, came over and took the "
+     "bowl away. Each of them got a spoon of the burnt scrapings from the bottom of the pot instead. They ate the "
+     "scrapings and laughed about it until their eyes watered. Half the room was smiling at them by the end, and I "
+     "was one of them."),
     ("*", "love", "READING BY CANDLE STUB",
      "{B} has been teaching {A} to read for six weeks, and last night they finished their first whole book. {A} "
      "never went to school and has always hidden it, so they do their lessons in the pantry after supper, where "
@@ -1354,9 +1354,9 @@ POOLS["fri.old"] = [
      "Two of our patrol crew used their tapping code on the radio again last night. The sergeant on the night desk "
      "finally asked me what it means. They made it up on the road years ago: two taps and a pause means I am here, "
      "three taps means come to me. On long night patrols they use it instead of talking, so nothing goes out over "
-     "the air that the Scars could understand. Isaac asked them about it once, and both said it was nothing, with "
-     "completely straight faces. I told the sergeant the truth, because the desk should know what it means if one of "
-     "them ever taps three times and then stops."),
+     "the air that the Scars could understand. The lieutenant asked them about it once, and both said it was "
+     "nothing, with completely straight faces. I told the sergeant the truth, because the desk should know what it "
+     "means if one of them ever taps three times and then stops."),
     ("S", "fri", "THE WHISTLE ONLY THEY KNEW",
      "{A} and {B} have a whistle from before they came to the island, three short notes and a falling one. No Elder "
      "ever taught it to them. They use it across the shingle at dusk, quietly enough that it sounds like a bird. "
@@ -1562,7 +1562,7 @@ POOLS["owe"] = [
      "through {B_his} face, because nobody dared pull it out there. {Medic} cut it in half tonight and drew the two "
      "pieces out. {B} can't eat anything but broth for two weeks. {A} sat by the infirmary door all evening, "
      "flinching at every whistle from the yard, and wouldn't go to bed. I've never seen anything braver than {B} "
-     "walking in with that arrow, and I'm going to tell Isaac so tomorrow."),
+     "walking in with that arrow, and I'm going to tell the sergeant so tomorrow."),
     ("S", "", "A DOG AT {A}'S THROAT",
      "{B} put {B_himself} between {A} and a Wolf dog at {site} today, and the dog's teeth went into {B}'s forearm "
      "instead of {A}'s throat. {A} was down with a wound in the thigh and could not get up, and the dog came "
@@ -2141,8 +2141,8 @@ POOLS["past.kennels"] = [
      "was marked the same way. A dog that can't keep up on patrol gets its handler killed. {A} hid that pup inside a "
      "coat for three weeks and fed it from a rag dipped in milk powder stolen from the mess. The kennel master found "
      "out, looked at the pup for a long time, and gave it to {A}. It grew up slow and small and worked the gate for "
-     "eleven years, sniffing every truck that came in. I told the handler tonight that if the runt costs us "
-     "anything, I'll answer to Isaac for it myself, and I damn well meant it."),
+     "eleven years, sniffing every truck that came in. I told the handler tonight that I'll answer to the sergeant "
+     "for the runt myself. I damn well meant it."),
 ]
 
 POOLS["past.cannery"] = [

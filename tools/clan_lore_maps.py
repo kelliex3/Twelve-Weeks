@@ -142,9 +142,9 @@ MAPS["Forest"] = {
              "{A_his} mouth so that we would know who did it. {A_His} boots were gone and the soles of {A_his} feet were cut "
              "to pieces, so they had made {A_him} walk there barefoot. {B} climbed the fir with a knife in {B_his} teeth and "
              "cut the rope. I stood underneath and caught {A} so that {A} would not hit the ground. Afterwards {B} kept the "
-             "whistle instead of throwing it into the ferns, because Isaac would want to see it. Isaac has it now. The rope "
-             "they used was WLF rope, new, the kind the QM hands out to our own patrols. I want to know which patrol came "
-             "home without its rope, and I want the sergeant to ask before I do."),
+             "whistle instead of throwing it into the ferns, because the lieutenant would want to see it. The lieutenant has "
+             "it now. The rope they used was WLF rope, new, the kind the QM hands out to our own patrols. I want to know "
+             "which patrol came home without its rope, and I want the sergeant to ask before I do."),
             ("W", "Anokid", "THREE ARROWS IN THE CREEK",
              "We found {A} in the creek at the Forest this afternoon with three Scar arrows in {A_his} back. {A_His} hands "
              "were tied with strips of cedar bark, so the Scars had caught {A_him} alive at the ford and shot {A_him} "
@@ -309,17 +309,17 @@ MAPS["Gas Station"] = {
              "Scars had carved their mark into {A_his} chest and left the knife standing in the dirt underneath. They wanted "
              "us to be the ones who found {A_him}. {B} cut {A} down and wrapped {B_his} {A_rel} in the canvas off the tow "
              "truck, and then refused to leave. So I went back to the FOB alone for a cart. {B} sat guard over the body with "
-             "a rifle across {B_his} knees for six hours. The cart reached {B} at dusk. Isaac shouted at {B} afterwards for "
-             "staying out there alone, and I stood in the corridor and heard all of it without going in. I should have been "
-             "the one to stay. I left {B} sitting there with {A} because I wanted to get away from that canopy, and that's "
-             "the truth."),
+             "a rifle across {B_his} knees for six hours. The cart reached {B} at dusk. The sergeant shouted at {B} "
+             "afterwards for staying out there alone, and I stood in the corridor and heard all of it without going in. I "
+             "should have been the one to stay. I left {B} sitting there with {A} because I wanted to get away from that "
+             "canopy, and that's the truth."),
             ("W", "Anokid", "ON THE DIESEL SIDE",
              "We found {A} today on the diesel side of the Gas Station, lying across the underground tank cover with a "
              "hammer wound in the temple. The Scars had stuck a line of arrows into the cracks of the tarmac leading to "
              "{A_him}. Whoever came looking would walk straight to the body and stand still beside it. {B} walked the line "
              "anyway and pulled {A} off the cover while I watched the roofs with the rifle. There was a Scar whistle in "
              "{A}'s fist, torn off its cord, so {A} had fought the one who killed {A_him}. I'm glad of that. I'll give the "
-             "whistle to Isaac in the morning."),
+             "whistle to the lieutenant in the morning."),
             ("S", "Anokid", "THE DOG COLLAR ON THE PUMP",
              "We found {A} this morning on the pump island at the Gas Station, with {A_his} throat torn out by a Wolf dog. "
              "There were rope marks on {A_his} wrists, so the Wolves had held {A} there for the dog. Afterwards they cut "
@@ -454,8 +454,9 @@ MAPS["School"] = {
             ("*", "Anokid", "LOCKED FROM THE INSIDE",
              "We found {A} today in the janitor's closet by the pool entrance at the School, ten days after {A_he} went "
              "missing. {A} had locked the door from the inside. The white growth had spread across the floor and out under "
-             "the door, and that is how we found {A_him}. {B} knew {A} by {A_item} on the shelf inside. We left the door "
-             "locked and chalked {A}'s name on it. Ten days is too long. I'm the one who set the pace of that search."),
+             "the door, and that is how we found {A_him}. {B} knew {A} by {A_item} on the shelf inside, which we saw through "
+             "the vent slats in the door. We left the door locked and chalked {A}'s name on it. Ten days is too long. I'm "
+             "the one who set the pace of that search."),
         ],
         "enemy": [
             ("W", "Anokid", "FOUR ARROWS IN THE CORRIDOR",
@@ -469,8 +470,8 @@ MAPS["School"] = {
              "Whoever found {A} would know who did it. {B} wiped the board clean with {B_his} sleeve before the younger ones "
              "on the search could read it. Only then did {B_he} kneel down by {B_his} {A_rel}. Most of the blows were to the "
              "hands and arms, which means {A} held them up in front of {A_his} face until the end. The sergeant says the "
-             "Scars only leave a message when they want a fight. If Isaac lets us go after them, I want to be the one who "
-             "picks the day, not the Scars."),
+             "Scars only leave a message when they want a fight. If the lieutenant lets us go after them, I want to be the "
+             "one who picks the day, not the Scars."),
             ("S", "Anokid", "THE CLOAK IN THE FISH TANK",
              "We found {A} today in the principal's office at the School, tied to the chair behind the desk. The Wolves had "
              "shot {A_him} once through the forehead, so close that the skin around the hole was burned. A fish tank full of "
@@ -766,9 +767,9 @@ MAPS["Resort"] = {
              "blackberry canes that have taken over the green, tearing at them. It had been there long enough to strip its "
              "own arms raw. {B} saw the green scarf and the cut sleeve and walked straight into the thorns. {B_He} said one "
              "thing to {B_his} {A_rel} before it was over, and I wasn't close enough to hear it. The bite was on {A}'s "
-             "ankle, from the boathouse, on the day {A_he} went missing. {B} came out of the canes bleeding from both hands "
-             "and the face and wouldn't let {medic} near the cuts until we were home. I stood at the edge of the green and "
-             "let {B} do it alone. I still don't know whether that was kindness or cowardice."),
+             "ankle, and a blood trail ran back to the boathouse where {A_he} was last seen. {B} came out of the canes "
+             "bleeding from both hands and the face and wouldn't let {medic} near the cuts until we were home. I stood at "
+             "the edge of the green and let {B} do it alone. I still don't know whether that was kindness or cowardice."),
             ("*", "Anokid", "IN THE PLUNGE POOL",
              "We found {A} today in the spa at the Resort, and {A} had turned. It was lying in the cracked plunge pool in a "
              "few inches of green water, thrashing. It had fallen in and could not work out how to climb the step. It took "
@@ -1259,15 +1260,15 @@ MAPS["Hospital"] = {
              "reach the rope was from the second-floor landing. {B} climbed up and cut it, and {A} fell two floors into the "
              "broken glass with a crash that went through the whole building. The Clickers came out of the corridors at the "
              "sound. I think that was what the Scars had wanted all along: not only the body, but the noise of us taking it "
-             "down. {B} got {A} onto {B_his} back and ran anyway while I held the stairs. Isaac asked me tonight whether it "
-             "was worth it. It was, and if he asks me again I'll say the same."),
+             "down. {B} got {A} onto {B_his} back and ran anyway while I held the stairs. The lieutenant asked me tonight "
+             "whether it was worth it. It was, and if he asks me again I'll say the same."),
             ("W", "Anokid", "BEHIND THE LEAD DOOR",
              "We found {A} today in the radiology room of the Hospital, shut in behind the heavy lead door. There was one "
              "Scar arrow in {A_his} chest, and one of their whistles laid on top of {A_him}. The door has no handle on "
-             "either side. {B} spent twenty minutes feeling along the frame until {B_he} found the release lever above it. "
-             "The inside of the door was covered in scratches and blood from {A_his} fingers. {A} had lived in there for a "
-             "long time after the arrow. Nobody could have heard {A} through that much lead. I said that to {B} on the way "
-             "home to comfort {B_him}, and it only made it worse."),
+             "either side, so the Scars must have shut {A_him} in after the arrow. {B} spent twenty minutes feeling along "
+             "the frame until {B_he} found the release lever above it. The inside of the door was covered in scratches and "
+             "blood from {A_his} fingers. {A} had lived in there for a long time after the arrow. Nobody could have heard "
+             "{A} through that much lead. I said that to {B} on the way home to comfort {B_him}, and it only made it worse."),
             ("S", "Anokid", "THE PHARMACY FLOOR",
              "We found {A} this morning on the pharmacy floor in the Hospital, with a Wolf rifle round through {A_his} "
              "cheek. Spilt pill bottles lay all around {A_him}. {A} must have gone back behind the bent bars of the pharmacy "
@@ -1749,7 +1750,7 @@ MAPS["Jackson Suburbs"] = {
              "firewood, and then cut {A_his} throat. {A_His} hands were still tied in front with a strip of Scar cloth. {B} "
              "chewed through the knot, because {B_his} hands were shaking too hard to use a knife. Someone had carved a "
              "whistle into the porch rail, which is how the Scars sign their work. The sergeant wants a patrol out after "
-             "them tomorrow, and I'm going to ask Isaac to let me lead it."),
+             "them tomorrow, and I'm going to ask the lieutenant to let me lead it."),
             ("S", "Anokid", "THE COTS IN THE CHURCH HALL",
              "We found {A} in the church hall at Jackson Suburbs, dead on one of the cots where the Wolves had kept {A_him}. "
              "{A_His} wrists were tied to the frame. The face was so swollen that {B} only knew {A_him} by the old cut on "
@@ -1777,12 +1778,12 @@ MAPS["Jackson Suburbs"] = {
              "I don't know who to be angry with."),
             ("*", "Anokid", "THE PIT IN THE GARAGE",
              "We found {A} today at the bottom of the inspection pit in the garage with the sled on the wall at Jackson "
-             "Suburbs. The pit had been covered with old boards, and they broke under {A}. {A_He} fell six feet onto "
-             "concrete and broke both ankles, and could not climb out on those legs. {A_He} had wrapped {A_himself} in an "
-             "old tarp against the cold. There were scratch marks on the pit walls as high as {A_he} could reach. {Medic} "
-             "thinks {A} lived two nights down there. {B} climbed into the pit, sat beside {B_his} {A_rel} and did not come "
-             "up for an hour. We searched that street on the first afternoon and never opened that garage. The door was "
-             "stuck, and I said it would be empty."),
+             "Suburbs. {A} had climbed in through a side window to hide after the raid. The pit had been covered with old "
+             "boards, and they broke under {A_him}. {A_He} fell six feet onto concrete and broke both ankles, and could not "
+             "climb out on those legs. {A_He} had pulled an old tarp over {A_himself}. There were scratch marks on the pit "
+             "walls as high as {A_he} could reach. {Medic} thinks {A} lived two nights down there. {B} climbed into the pit, "
+             "sat beside {B_his} {A_rel} and did not come up for an hour. We searched that street on the first afternoon and "
+             "never opened that garage. The door was stuck, and I said it would be empty."),
         ],
     },
 }
@@ -2091,8 +2092,9 @@ MAPS["Bookstore"] = {
              "in the street what the Scars do to Wolves. {B} smashed the glass with the butt of {B_his} rifle, climbed in "
              "over the broken edge and cut both hands open doing it. Then {B_he} carried {B_his} {A_rel} out through the "
              "hole. {Medic} spent an hour tonight picking glass out of {B}'s palms, and {B} sat through it staring at the "
-             "wall. We walked past that window on the first day of searching, and it was boarded over then. So {A} was still "
-             "alive somewhere while we went by. Damn them, and damn me for not looking twice."),
+             "wall. We walked past that window on the first day of searching, and it was boarded over then. So the Scars set "
+             "this up after we passed, and {A} was still alive somewhere while we went by. Damn them, and damn me for not "
+             "looking twice."),
             ("W", "Anokid", "{A} BEHIND THE CASH DESK",
              "We found {A} behind the cash desk at the Bookstore today, killed by the Scars. They had strangled {A_him} with "
              "a bowstring and pinned one hand to the desk with an arrow. They left a sign in charcoal on a broken shelf "
@@ -2251,8 +2253,8 @@ MAPS["Hillside"] = {
              "belly. The Scars had scratched their mark into the paint of the gate above {A_his} head. The cut was shallow "
              "at one end and deep at the other, so they had done it slowly. {B} cut the ropes with {B_his} knife. {B_His} "
              "hands were shaking so badly that {B_he} sliced {B_his} own thumb and didn't notice until I pointed at the "
-             "blood. We carried {A} home on the gate itself, because we had no stretcher. Isaac wants to know how the Scars "
-             "got that close to our side of the hill, and so do I."),
+             "blood. We carried {A} home on the gate itself, because we had no stretcher. The lieutenant wants to know how "
+             "the Scars got that close to our side of the hill, and so do I."),
             ("W", "Anokid", "THE RETAINING WALL",
              "We found {A} this morning on Hillside, hanging halfway down the retaining wall above the road with a Scar "
              "bowstring knotted round {A_his} neck. They had tied the other end to the railing at the top and dropped {A} "
@@ -2913,7 +2915,7 @@ MAPS["Chase"] = {
              "the pier. Two people were waiting on {medic} for those tools. {B} climbed the gangway to the gantry, cut the "
              "rope and held {B_his} {A_rel} against {B_his} chest the whole way down the ladder. The bag was lying under the "
              "gantry where the Scars had thrown it, so they knew exactly what {A} had come for. I want the ones who did "
-             "this, and tomorrow I'm asking Isaac to send us back to the Chase."),
+             "this, and tomorrow I'm asking the lieutenant to send us back to the Chase."),
             ("W", "Anokid", "THE WHITE SCARF",
              "We found {A} at the end of the Chase pier with three arrows in {A_his} ribs and a white scarf tied over "
              "{A_his} face. The Scars cover the faces of the people they kill, and they think of it as respect. {A} had gone "
@@ -3243,8 +3245,8 @@ MAPS["Financial Plaza"] = {
              "loose. {A} had gone back after the raid because the youngest dog was still out there. {A} was the only one it "
              "would come to. {B} climbed the bull, cut the rope and caught {B_his} {A_rel} in both arms and carried {A_him} "
              "home that way. {B_He} did not put {A} down once, all the way through the gate. The dog came home two days "
-             "later on its own, thin and limping. Isaac has asked for my report on how {A} came to be out there alone. I'm "
-             "going to tell him the truth, which is that I let {A} go."),
+             "later on its own, thin and limping. The lieutenant has asked for my report on how {A} came to be out there "
+             "alone. I'm going to tell him the truth, which is that I let {A} go."),
             ("W", "Anokid", "UNDER THE SKYBRIDGE",
              "The Scars hung {A} by the ankles from the glass skybridge at the Financial Plaza. We found {A_him} there this "
              "morning, hanging just above the paving. They had cut {A_him} the way they cut all of ours, and the blood had "

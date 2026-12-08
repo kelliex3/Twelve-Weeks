@@ -188,7 +188,7 @@ POOLS["seek.arrive"] = [
      "nine names written in pen on the back of one hand. Somebody had thrown in a loaf of bread too. All through "
      "supper {A_he} held the hand away from {A_his} body so the ink wouldn't smear. None of the nine is {Q}, but any "
      "of them might have seen {Q_him}. I'll copy them into this journal in the morning before {A} washes. Then I'll "
-     "ask Isaac's clerk about every one."),
+     "ask the quartermaster's clerk about every one."),
     ("W", "", "THE PATROL LOG READ ALOUD",
      "{A} asked the duty officer tonight to read out the last month of the patrol log, every body found and every "
      "stranger turned back. The one {A_he} came for could be in either list. The officer read it flat, like a supply "
@@ -363,8 +363,8 @@ POOLS["seek.ask"] = [
     ("*", "", "THE FERRYMAN ASKED FOR A WALK",
      "The ferryman at the river crossing asked {A} today to show how {Q} walks instead of describing {Q}'s face. "
      "Faces change on the road, but people keep their walk. So {A} walked the length of the dock the way {Q} does, "
-     "with a small stoop and one shoulder lower than the other. Then it was walked again, when the ferryman asked. "
-     "The ferryman had not seen that walk but promised to remember it. Our crew watched from the bank and nobody "
+     "with a small stoop and one shoulder lower than the other. {A} walked it again when the ferryman asked. The "
+     "ferryman had not seen that walk but promised to remember it. Our crew watched from the bank and nobody "
      "laughed. I was proud of them."),
     ("*", "", "THE THIRD NO",
      "{A} came back today from two days following a rumour about {Q}, mud to the thighs and nothing to show for it. "
@@ -452,11 +452,11 @@ POOLS["seek.ask"] = [
      "we came home short on two of them. So I know exactly what that room cost us."),
     ("W", "", "THE INFIRMARY LIST",
      "{A} asked {medic} today to read out every patient the infirmary has taken in since we arrived. A stranger with "
-     "a bad leg would have ended up there first. Most of the list was our own people or Isaac's: two broken legs, a "
-     "burn from the generator, the fevers. One entry was a stranger who came in from the south road with an infected "
-     "foot and refused to give a name. That patient left before dawn three days later, heading north. {A} made "
-     "{medic} describe that patient twice. Then {A_he} went to the gate log and found the same morning marked with "
-     "one departure on foot. The north road runs past two of our raid sites. So I told {A} we would look at the "
+     "a bad leg would have ended up there first. Most of the list was our own people or other Wolves: two broken "
+     "legs, a burn from the generator, the fevers. One entry was a stranger who came in from the south road with an "
+     "infected foot and refused to give a name. That patient left before dawn three days later, heading north. {A} "
+     "made {medic} describe that patient twice. Then {A_he} went to the gate log and found the same morning marked "
+     "with one departure on foot. The north road runs past two of our raid sites. So I told {A} we would look at the "
      "ground along it after the next raid. I shouldn't have promised that, because I have no idea what we would be "
      "looking for."),
     ("W", "", "A PAINTED PLY BOARD",
@@ -475,8 +475,8 @@ POOLS["seek.ask"] = [
      "the driver turned it off. Today the driver climbed down with a cap in hand. A depot two hundred miles down the "
      "line has a worker who fits {A}'s description, down to the bad leg, the driver said. {A} sat on the running "
      "board with the depot's name on a scrap of paper. {A_He} read it over and over until the convoy had to leave. "
-     "Two hundred miles is too far for any of us. So tomorrow I'm asking Isaac whether the convoy can carry a "
-     "letter."),
+     "Two hundred miles is too far for any of us. So tomorrow I'm asking the quartermaster whether the convoy can "
+     "carry a letter."),
     ("W", "", "FACES ON THE WANTED SHEETS",
      "{A} asked the gate guard this morning for the old wanted sheets. They are the ones that came down from the "
      "board by the main gate: smugglers, Scar spies, deserters. {A} reads the current sheets every morning, and the "
@@ -605,7 +605,7 @@ POOLS["seek.find.dead"] = [
     ("*", "", "THE DRY BATH",
      "We found {Q} after the raid in the bathroom at {site}, dead in an empty bathtub with every blanket in the "
      "building packed around {Q_him}. {A} had noticed the bathroom window taped shut from the inside, which is how "
-     "{Q} always sealed a room before sleeping. That is why we went up to look as soon as the other crew had gone. "
+     "{Q} always sealed a room before sleeping. That is why we went up to look as soon as the fighting was over. "
      "From the empty pill strips on the floor, {Q} had died of a fever, and none of those pills could have helped. "
      "There were no spores in that room, so {A} took off the mask for a minute and pressed {A_his} face into {Q}'s "
      "hair. {A_He} put the mask back on. We wrapped {Q} in the cleanest blanket and carried {Q_him} to the trucks. "
@@ -622,8 +622,9 @@ POOLS["seek.find.dead"] = [
     ("*", "", "THE WORMS WERE STILL MOVING",
      "We found {Q} dead at {site} after the raid, and by the look of it we missed {Q_him} by a few hours. {Q}'s name "
      "has been on a paper in every raider's pocket for weeks. {Q} was sitting at the edge of the flooded floor with "
-     "a fishing line wound on a nail. The worms in the bait tin were still moving. If we had searched that floor "
-     "first instead of last, we would have found {Q} alive."),
+     "a fishing line wound on a nail. The worms in the bait tin were still moving. There was no wound on {Q}, so it "
+     "was sickness or hunger. If we had searched that floor first instead of last, we might have found {Q_him} "
+     "alive."),
     ("W", "", "THE LAST LINE OF THE PATROL SHEET",
      "{Q} is dead, and we found the body at {site} after the raid with a WLF patrol sheet folded in one boot. Two "
      "months ago {Q} went out on patrol from another post and never came back. {A} has asked about {Q}'s name at the "
@@ -686,12 +687,12 @@ POOLS["seek.find.turned"] = [
      "have cost us all. I would give {A_him} the same hour again."),
     ("*", "", "A SHOVEL IN THE YARD",
      "Today at {site} {A} killed the person {A_he} had searched for ever since joining us, and did not know it until "
-     "it was done. The noise of the raid had pulled infected into the yard from the streets around it. A Stalker "
-     "dropped off the fence straight at {A}, fast and silent. {A} swung the shovel before there was time to think. "
-     "Only when it fell did {A} see the front tooth, chipped at the corner exactly the way {A} had known it for "
-     "years. {A} laid the shovel down very carefully and sat in the dirt beside the body. We had to carry {A} to the "
-     "trucks because more of them were coming over the fence. I made the crew leave the body there, and {A} hasn't "
-     "asked me about it yet."),
+     "it was done. When the raid was over, we crossed the yard again, and the noise of the fight had pulled infected "
+     "in from the streets around it. A Stalker dropped off the fence straight at {A}, fast and silent. {A} swung the "
+     "shovel before there was time to think. Only when it fell did {A} see the front tooth, chipped at the corner "
+     "exactly the way {A} had known it for years. {A} laid the shovel down very carefully and sat in the dirt beside "
+     "the body. We had to carry {A} to the trucks because more of them were coming over the fence. I made the crew "
+     "leave the body there, and {A} hasn't asked me about it yet."),
     ("*", "", "THE NOTE NAILED TO THE DOOR",
      "{A} found {Q} today behind a door near {site}, turned, and {Q} had known it was coming. A page was nailed to "
      "the door in {Q_his} handwriting: \"Bitten. Do not open. Burn it after.\" We only went that way because {A} saw "
@@ -734,7 +735,7 @@ POOLS["seek.find.turned"] = [
     ("W", "", "THE DOG SAT DOWN",
      "The patrol dog found {Q} at {site} after the raid, and {A} ended it alone. We had brought the dog to sniff out "
      "our dropped gear before the infected came in. At a closed door it stopped and sat with its tail still, the way "
-     "it is trained to when it smells the turned. {A} knew the boots lying in the doorway. So {A} told the handler "
+     "it is trained to when it smells the turned. {A} knew the boots showing under the door. So {A} told the handler "
      "to hold the leash and opened the door alone. {Q} was inside, turned and past answering. It took one stroke. "
      "When {A} came out, the dog licked the back of {A}'s hand once and stayed sitting. I gave that dog half my "
      "supper, and the handler can take it up with me."),
@@ -773,10 +774,10 @@ POOLS["week.2"] = [
      "now, so tomorrow's raid has to bring home something that lasts longer than three meals."),
     ("W", "", "ASLEEP ON THE RAMP",
      "Two of ours fell asleep on the ramp during their watch last night. I had put them on the morning raid and the "
-     "night watch on the same day. Isaac found them on his walk at six and didn't wake them, and he told the "
-     "sergeant to let it go. The sergeant let it go as far as the yard and then shouted at them in front of everyone "
-     "until one of them was shaking. They didn't make a single excuse. I made that rota, so I went and told the "
-     "sergeant so, and got shouted at too, and the whole yard watched that as well. We are only {n}, and I can't "
+     "night watch on the same day. The lieutenant found them on his walk at six and didn't wake them, and he told "
+     "the sergeant to let it go. The sergeant let it go as far as the yard and then shouted at them in front of "
+     "everyone until one of them was shaking. They didn't make a single excuse. I made that rota, so I went and told "
+     "the sergeant so, and got shouted at too, and the whole yard watched that as well. We are only {n}, and I can't "
      "keep putting the same people on both jobs. Damn it, I'll stand one of those watches myself tomorrow."),
     ("W", "", "MASKS TO THE GATE AGAIN",
      "The patrols are wearing masks all the way to the gate and back this week. Spores have been drifting out of the "
@@ -822,9 +823,9 @@ POOLS["week.3"] = [
      "single drum of fuel. Next week I want the bleachers left alone, and that means a fuel drum on our truck."),
     ("W", "", "SOCKS FOR RIFLE OIL",
      "There is a trade going on under the stands this week: three pairs of wool socks for one clean rag soaked in "
-     "rifle oil. Nobody has told Isaac. Our crew is on the socks side of it. Our raids brought home a box of wool "
-     "socks and nothing to clean a rifle with, and our rifles were jamming. Now they are clean and the west stand "
-     "crew has warm feet. If Isaac finds out, I'm going to say it was the quartermaster's idea."),
+     "rifle oil. Nobody has told the lieutenant. Our crew is on the socks side of it. Our raids brought home a box "
+     "of wool socks and nothing to clean a rifle with, and our rifles were jamming. Now they are clean and the west "
+     "stand crew has warm feet. If the lieutenant finds out, I'm going to say it was the quartermaster's idea."),
     ("S", "", "THE BOAT-KEEPER WANTS TAR",
      "The boat-keeper asked me today to bring home tar, or anything that will seal a hull. Three of our five boats "
      "leak so badly that someone has to bail the whole way out to the kelp beds. Bailing takes a pair of hands off "
@@ -851,17 +852,17 @@ POOLS["week.3"] = [
 
 POOLS["week.4"] = [
     ("W", "", "THE SLOWEST CREW",
-     "Isaac stood on the ramp this morning and watched our crew drill on the field for half an hour. When it was "
-     "over he told me we were the slowest crew in the stadium. He didn't say it loudly, but our crew saw his face "
-     "and understood. We are slow because we are hungry. We are hungry because the raids have been bringing home "
-     "three days of food for every four we eat. I didn't tell Isaac any of that, because he already knows, and he "
-     "wants the next raids to fix it, not my reasons."),
+     "The lieutenant stood on the ramp this morning and watched our crew drill on the field for half an hour. When "
+     "it was over he told me we were the slowest crew in the stadium. He didn't say it loudly, but our crew saw his "
+     "face and understood. We are slow because we are hungry. We are hungry because the raids have been bringing "
+     "home three days of food for every four we eat. I didn't tell the lieutenant any of that, because he already "
+     "knows, and he wants the next raids to fix it, not my reasons."),
     ("W", "", "THE TABLE BY THE WINDOW",
      "Our crew lost its table in the mess hall this week to the crew from the north gate. They brought home more "
      "than we did. The sergeant gives the good tables to the crews that feed the camp. We eat on the steps by the "
-     "serving hatch now, with the bowls on our knees. The kids think it's a picnic. Everyone else in the crew knows "
-     "what it means, and today two of ours walked past the north gate table looking at the floor. That table goes "
-     "back to us by the end of the week, and the only way to get it is to fill the trucks."),
+     "serving counter now, with the bowls on our knees. The kids think it's a picnic. Everyone else in the crew "
+     "knows what it means, and today two of ours walked past the north gate table looking at the floor. That table "
+     "goes back to us by the end of the week, and the only way to get it is to fill the trucks."),
     ("W", "", "ONE MORE MOUTH",
      "A recruit from the north gate crew asked me this morning to join ours. Their crew has lost so many people that "
      "the sergeant wants to break it up. The recruit is seventeen, carries well and has never missed a watch, and I "
@@ -1128,9 +1129,9 @@ POOLS["week.10"] = [
      "list right under food, so the signaller can keep listening for that station."),
     ("W", "", "STROKES BEHIND THE WATER BARREL",
      "One of the kids has started a tally on the wall by the stove, one grease-pencil stroke for every day left in "
-     "the twelve weeks. This morning there were twenty-one. Isaac saw it on his walk through and had it painted "
-     "over. By evening it was back, smaller, behind the water barrel, and this time he walked past it. Twenty-one "
-     "days is not a lot of raids, and I already know we can't afford to waste a single one of them."),
+     "the twelve weeks. This morning there were twenty-one. The sergeant saw it on his walk through and had it "
+     "painted over. By evening it was back, smaller, behind the water barrel, and this time he walked past it. "
+     "Twenty-one days is not a lot of raids, and I already know we can't afford to waste a single one of them."),
     ("S", "", "A MEAL IN SILENCE",
      "The Elders asked the whole village to eat tonight's meal in silence for the people we have lost since the "
      "first week, and we did. For the length of the meal there was nothing but spoons on wood and the boats knocking "

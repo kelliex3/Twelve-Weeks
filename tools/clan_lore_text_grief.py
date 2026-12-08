@@ -594,9 +594,9 @@ POOLS["grief.map"] = [
      "Scars had strung cords of feathers and bone whistles across the place. It is the way they mark ground they say "
      "is theirs. {B} cut every cord, then stood in the middle of the spot and crushed the whistles one by one under "
      "a heel. A shard of bone went deep into {B_his} palm, and tonight {medic} had to dig it out with a needle "
-     "before putting in four stitches. We won't be telling Isaac about this, because he would call it provoking the "
-     "Scars, and he would be right. I should have stopped {B}. Instead I held the knife while {B} cut the last cords "
-     "down, and I'd do that again."),
+     "before putting in four stitches. We won't be telling the lieutenant about this, because he would call it "
+     "provoking the Scars, and he would be right. I should have stopped {B}. Instead I held the knife while {B} cut "
+     "the last cords down, and I'd do that again."),
     ("S", "", "SEAWATER AT THE PLACE",
      "{B} carried a flask of seawater from the island all the way to the raid today and poured it out at {site0}, "
      "where {A} died. Among the faithful we wash the ground where one of our own fell. That way the Wolves' boots "
@@ -1115,12 +1115,13 @@ POOLS["grief.end.bad"] = [
      "was back under {B}'s pillow by morning. Tonight I'm sleeping in the next bunk, and I'm taking that knife "
      "again."),
     ("W", "", "ISAAC'S ORDER TO REST",
-     "Isaac ordered {B} to rest today, and {B_he} {B_was} back on the wall before dark. Isaac came down to the east "
-     "stand himself after {B} fell asleep standing up on watch two nights in a row. He told {B} to take three days "
-     "off. {B} said rest was for the dead. Isaac said, \"Then take it for the living,\" and {B} saluted and walked "
-     "straight back up the ladder. Since we buried the last of ours, {B} has stood four double shifts. {B}'s hands "
-     "shake so badly now that at supper a whole cup of water went down the front of the uniform. The officers call "
-     "{B} a good soldier. I'll be sitting at the foot of that ladder tomorrow, and {B} will have to climb over me."),
+     "The lieutenant ordered {B} to rest today, and {B_he} {B_was} back on the wall before dark. The lieutenant came "
+     "down to the east stand himself after {B} fell asleep standing up on watch two nights in a row. He told {B} to "
+     "take three days off. {B} said rest was for the dead. The lieutenant said, \"Then take it for the living,\" and "
+     "{B} saluted and walked straight back up the ladder. Since we buried the last of ours, {B} has stood four "
+     "double shifts. {B}'s hands shake so badly now that at supper a whole cup of water went down the front of the "
+     "uniform. The officers call {B} a good soldier. I'll be sitting at the foot of that ladder tomorrow, and {B} "
+     "will have to climb over me."),
     ("W", "", "THE QUIET SENTRY",
      "{B} has taken the night watch on the stadium roof night after night and has stopped answering the radio. The "
      "sentries on the next posts kept calling over to check. When {B} went quiet for a full hour last night, they "
@@ -1623,8 +1624,8 @@ POOLS["seek.ask"] = [
      "hour afterwards, picking at the skin around one thumbnail until it bled. I'm not supposed to know about any of "
      "this. I'm going to keep pretending I don't."),
     ("W", "", "FIVE MINUTES AT THE CAGE",
-     "Isaac's lieutenant gave {A} five minutes today with the Scar prisoners in the cage under the north stand. It "
-     "was to ask if any of them had seen {Q}. The lieutenant stood beside the bars the whole time with one hand on a "
+     "The lieutenant gave {A} five minutes today with the Scar prisoners in the cage under the north stand. It was "
+     "to ask if any of them had seen {Q}. The lieutenant stood beside the bars the whole time with one hand on a "
      "pistol. None of the prisoners knew the name. One of them, a thin Scar with a burned ear, asked {A} what {Q} "
      "looks like. The Scar listened to the whole answer and promised to watch for {Q}. A Scar's promise is worth "
      "shit to me, and I told {A} so on the stairs. But {A} had already gone back down to thank that prisoner."),
@@ -1655,10 +1656,10 @@ POOLS["seek.find.dead"] = [
      "tonight {A} was wearing both coats and sweating through them. I won't be the one who tells {A} to take one "
      "off."),
     ("*", "", "THE OTHER CHAIR",
-     "{Q} was sitting dead at a table in a room off {site}, hands folded, when {A} opened the door after the raid. "
-     "{A} asked us twice to wait outside, and we did. For half an hour {A} sat in the other chair across the table "
-     "while we watched the street for anything the shooting had drawn in. I counted every minute of that half hour, "
-     "and I would give it again."),
+     "{Q} was sitting dead at a table in a room off {site}, hands folded. {A} had opened every closed door after the "
+     "raid, and knew {Q} at once. {A} asked us twice to wait outside, and we did. For half an hour {A} sat in the "
+     "other chair across the table while we watched the street for anything the shooting had drawn in. I counted "
+     "every minute of that half hour, and I would give it again."),
     ("*", "", "THE COLUMN OF DAYS",
      "We found {Q} dead at {site} after the raid, lying under a wall covered in scratches made with a nail. {A} went "
      "in because the door had an old sign chalked on it. It was a circle with a line through it, which only {Q} "
@@ -1711,18 +1712,18 @@ POOLS["seek.find.dead"] = [
      "between that last entry and today."),
     ("*", "", "ALMOST A STRANGER",
      "We found {Q} dead between the shelves at {site} after the raid, so changed that {A} only knew {Q} by the "
-     "boots. {Q} was half the weight of the photograph, with the front teeth gone and {Q_his} hair hacked short with "
-     "a knife. {A} had mended those boots years ago and threaded a red lace into the left one. The red lace was "
-     "still there. Then {A} knelt and said \"Hello\" very politely, the way you speak to a stranger. Then {A_he} said, "
-     "\"It's me.\" The rest of us stayed back between the shelves while {A} held {Q}'s hand. If {A} hadn't mended "
-     "those boots, we would have buried {Q} as a stranger. I would have let us."),
+     "boots. {Q} was half the weight of the person in {A}'s photograph, with the front teeth gone and {Q_his} hair "
+     "hacked short with a knife. {A} had mended those boots years ago and threaded a red lace into the left one. The "
+     "red lace was still there. Then {A} knelt and said \"Hello\" very politely, the way you speak to a stranger. Then "
+     "{A_he} said, \"It's me.\" The rest of us stayed back between the shelves while {A} held {Q}'s hand. If {A} "
+     "hadn't mended those boots, we would have buried {Q} as a stranger. I would have let us."),
     ("*", "", "TWO TINS AND TWO SPOONS",
      "{Q} was dead at {site} with an empty tin beside {Q_him} and a second tin, unopened, with a clean spoon laid "
      "across it. {A} said {Q} was saving it for somebody, and {A} knew who. After the raid {A} sat on the floor next "
      "to {Q}, opened that tin and ate all of it while we guarded the door. Nobody hurried {A}, and I'm glad of that."),
     ("*", "", "THIRTY MILES THE WRONG WAY",
      "We found {Q} dead at {site} today, thirty miles south of every place {A} has searched. For two years {A} "
-     "followed rumours north, and the whole time {Q} was here, a day's walk from where {A} started. After the raid "
+     "followed rumours north, and the whole time {Q} was here, two days' walk from where {A} started. After the raid "
      "{A} recognised {Q}'s knapsack hanging on a hook by the stairs and went up. {Q} was in the room at the top, "
      "starved, so thin under a heap of coats that {A} lifted {Q_him} with one arm. {A} drew a blanket over {Q}'s "
      "face. Then {A_he} said quietly, \"I walked past you.\" On the ride home {A} worked out the dates aloud, again "
@@ -1954,10 +1955,10 @@ POOLS["seek.find.enemy"] = [
      "{Q} is alive and with the Wolves, and we learned it today from a body at {site}. After the raid {A} saw a Wolf "
      "who had been dead for days, long before the fighting, lying behind the wall. It had a patch on the sleeve with "
      "{Q}'s name stitched into it in {Q}'s own uneven stitches. It was not {Q}. It was a young Wolf wearing {Q}'s "
-     "old patch, and in the pocket was a letter for {A}, written by {Q} and never delivered. The letter says, \"I am "
-     "sorry. I went where the food was.\" {A} folded it into {A_his} sleeve and said a prayer for the young Wolf who "
-     "had been carrying it. All evening {A} has been reading that letter by the lamp. I have not been able to make "
-     "myself go to sleep while {A} does."),
+     "old patch, and in the pocket was a letter for {A}. {Q} wrote it and gave it to the young Wolf to carry to us. "
+     "It was never delivered. The letter says, \"I am sorry. I went where the food was.\" {A} folded it into {A_his} "
+     "sleeve and said a prayer for the young Wolf who had been carrying it. All evening {A} has been reading that "
+     "letter by the lamp. I have not been able to make myself go to sleep while {A} does."),
     ("S", "", "THEY HAD A STOVE",
      "A wounded Wolf left behind at {site} told {A} today why {Q} went over to the Wolves, in four words. \"They had "
      "a stove.\" After the raid we found the Wolf under a collapsed shelf with a broken leg. {A} asked about {Q} "
@@ -2002,9 +2003,10 @@ POOLS["seek.find.none"] = [
      "{A} walked back in through the gate this afternoon after two days alone on the road, with nothing. The search "
      "{A} came here for is over. After the last raid {A} had gone out with a pack and a lantern. The raid site was "
      "the last place anyone had seen the person {A_he} {A_was} looking for, and {A} wanted to follow the road beyond "
-     "it. The lantern came back empty and one boot came back with the sole hanging off. {Cook} put a bowl in front "
-     "of {A}, and {A} ate it and then slept for eighteen hours. Nobody lectured {A}, even though I badly wanted to. "
-     "Two days alone out there could have cost us {A} as well."),
+     "it. The road led nowhere, and there was no trace of anyone. The lantern came back empty and one boot came back "
+     "with the sole hanging off. {Cook} put a bowl in front of {A}, and {A} ate it and then slept for eighteen "
+     "hours. Nobody lectured {A}, even though I badly wanted to. Two days alone out there could have cost us {A} as "
+     "well."),
     ("*", "", "THE FACE IN EVERY CROWD",
      "{A} stopped looking for {Q} today, because the last place on the list was empty when we searched it after the "
      "raid. For months {A} has seen {Q}'s face in every crowd, at the well, on the wall, among the new arrivals, and "

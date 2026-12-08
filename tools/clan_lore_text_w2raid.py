@@ -368,10 +368,10 @@ POOLS["raid.downs"] = [
      "{B} made a stretcher out of two rifles and {B_his} own jacket at {site2} today. The sleeves were turned inside "
      "out and the rifles pushed through them. {A} had a bullet in the thigh and couldn't walk. Four of us carried "
      "{A} out on it, each with a rifle end in one hand. {A} cried out every time the rifles knocked together. It "
-     "held, but the jacket split down the back seam before we reached the trucks. It was the jacket Isaac gave {B} "
-     "the day {B} joined the WLF. {B} says the jacket did its job. Tonight {medic} found the bullet against the "
-     "thigh bone and got it out in one piece. I'm going to tell Isaac myself what happened to that jacket, before "
-     "somebody else does it worse."),
+     "held, but the jacket split down the back seam before we reached the trucks. It was the jacket the "
+     "quartermaster gave {B} the day {B} joined the WLF. {B} says the jacket did its job. Tonight {medic} found the "
+     "bullet against the thigh bone and got it out in one piece. I'm going to tell the quartermaster myself what "
+     "happened to that jacket, before somebody else does it worse."),
     ("W", "", "TAPE FROM A RIFLE STOCK",
      "{B} unwound the grip tape from {B_his} own rifle today to hold a dressing on {A}'s hand. {A} had grabbed a "
      "blade by the edge to keep it away from {A_his} throat. The palm was cut open under all four fingers, deep "
@@ -401,10 +401,10 @@ POOLS["raid.downs"] = [
      "{B} kept the radio open the whole drive home from {map} today, telling the FOB what {Medic} would need for "
      "{A}. That way it would be ready at the gate. {A} had taken a bullet in the belly. {B} sat in the back of the "
      "truck with one hand on the wound and the radio in the other. {B} gave the report: bleeding slower, eyes open, "
-     "pulse fast and thin. Isaac came on once and told {B} to stop wasting the battery. Then he stayed on the line "
-     "and listened all the way to the gate. {Medic} had the table, boiled water and two lamps waiting, and was "
+     "pulse fast and thin. The sergeant came on once and told {B} to stop wasting the battery. Then he stayed on the "
+     "line and listened all the way to the gate. {Medic} had the table, boiled water and two lamps waiting, and was "
      "cutting within a minute of the truck stopping. {A} is alive tonight with a row of stitches from the navel to "
-     "the hip. Those minutes saved at the gate were {B}'s doing, and Isaac knows it as well as I do."),
+     "the hip. Those minutes saved at the gate were {B}'s doing, and the sergeant knows it as well as I do."),
     ("W", "", "THE BLADE STAYED IN",
      "A Scar's blade went into {A}'s side at {site} today, and {B} left it in. Pulling it out would have opened the "
      "wound, and {A} would have bled out before the trucks. {B} cut the cord off the radio and wrapped it twice "
@@ -456,12 +456,12 @@ POOLS["raid.downs"] = [
      "in all. I spent those forty minutes sitting on the infirmary floor with my back to the wall, because my legs "
      "would not hold me. {B} never once asked to be relieved. I'd have handed the lamp to somebody else after ten."),
     ("W", "", "ISAAC CAME TO THE INFIRMARY",
-     "Isaac came down to the infirmary in the middle of the night, which he rarely does. He stood at the foot of "
-     "{A}'s cot for a long time. {A} came back from the raid with a bullet through the lung. {B} had been sitting "
-     "beside the cot holding {A}'s wrist since the afternoon. Isaac told {B} that the WLF looks after its own and "
-     "that {A} would have whatever {medic} needed. He didn't smile when he said it. I was standing by the door with "
-     "a bucket and would have given a week's rations to be somewhere else. Tomorrow I'll find out if Isaac meant it, "
-     "because {medic} needs a chest drain we don't have."),
+     "The lieutenant came down to the infirmary in the middle of the night, which he rarely does. He stood at the "
+     "foot of {A}'s cot for a long time. {A} came back from the raid with a bullet through the lung. {B} had been "
+     "sitting beside the cot holding {A}'s wrist since the afternoon. The lieutenant told {B} that the WLF looks "
+     "after its own and that {A} would have whatever {medic} needed. He didn't smile when he said it. I was standing "
+     "by the door with a bucket and would have given a week's rations to be somewhere else. Tomorrow I'll find out "
+     "if the lieutenant meant it, because {medic} needs a chest drain we don't have."),
     ("W", "", "THE TRUCK AT THE BRIDGE",
      "The driver kept the truck running at the bridge today against standing orders, and that is why {A} reached "
      "{medic} in time. {B} carried {A} out of {site} with a bullet through the groin. The blood was coming so fast "
@@ -821,7 +821,7 @@ POOLS["raid.big"] = [
      "could believe, for {k} of theirs. Every round that leaves the armoury has to be signed back in or paid for. So "
      "{A} and {B} sat at the table with me and signed the book under my name, line by line, while the armourer "
      "counted. {A} counted along under {A_his} breath and stopped at two hundred. {B} kept a straight face until the "
-     "end and then went outside and threw up behind the armoury. Isaac reads that book every morning. I want "
+     "end and then went outside and threw up behind the armoury. The sergeant reads that book every morning. I want "
      "somebody to count my brass again tomorrow, because I'd like the number to be smaller."),
     ("W", "", "WHAT FELL OUT OF THEIR POCKETS",
      "I put down more Scars today than anyone else in the crew. Afterwards {A} and {B} went over what their people "

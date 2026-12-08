@@ -265,9 +265,9 @@ POOLS["grief.numb"] = [
     ("W", "fri", "A GAP IN THE BUDDY LINE",
      "Every morning the recruits pair off at the mess door two by two. This morning {B} stood at the end of the line "
      "with nobody beside {B_him}. The sergeant, who barks at anyone who is out of step, knew why and didn't bark. "
-     "The line shuffled forward, and the space next to {B} stayed open the whole way to the hatch, exactly the width "
-     "of {A}. Nobody stepped into it, and I think the whole line was watching that space. We will have to pair {B} "
-     "with somebody soon. Not this week, and for once the sergeant agrees with me."),
+     "The line shuffled forward, and the space next to {B} stayed open the whole way to the serving counter, exactly "
+     "the width of {A}. Nobody stepped into it, and I think the whole line was watching that space. We will have to "
+     "pair {B} with somebody soon. Not this week, and for once the sergeant agrees with me."),
     ("W", "fri", "THE SHARED BINOCULARS",
      "The good binoculars belonged to {A} and {B} together, by a rule they made over a game of cards. {B} had them "
      "on odd days and {A} on even days. Today was an even day. {B} handed them in to the rack at the end of the "

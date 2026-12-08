@@ -4,12 +4,13 @@ MAPRAID = {}
 
 MAPRAID["Forest"] = [
     ("W", "win", "ISAAC CAME DOWN TO THE YARD",
-     "We beat the Scars in the Forest today, and Isaac came down to the yard himself to look at what we brought "
-     "back. It was four boxes of rifle rounds, a crate of tinned meat and a bag of antibiotics still in their foil. "
-     "{A} spent most of the raid lying on the fire lookout's third landing with a rifle. It left cramp in both hands "
-     "and a red ring pressed round one eye from the scope. {B} rubbed {A_his} hands in the truck the whole way home "
-     "until {A} could hold a cup. Isaac told the sergeant in front of everyone that we were the best crew he had "
-     "this week. {A} hadn't eaten since before dawn, so before bed I made {A_him} eat two bowls in front of me."),
+     "We beat the Scars in the Forest today, and the lieutenant came down to the yard himself to look at what we "
+     "brought back. It was four boxes of rifle rounds, a crate of tinned meat and a bag of antibiotics still in "
+     "their foil. {A} spent most of the raid lying on the fire lookout's third landing with a rifle. It left cramp "
+     "in both hands and a red ring pressed round one eye from the scope. {B} rubbed {A_his} hands in the truck the "
+     "whole way home until {A} could hold a cup. The lieutenant told the sergeant in front of everyone that we were "
+     "the best crew he had this week. {A} hadn't eaten since before dawn, so before bed I made {A_him} eat two bowls "
+     "in front of me."),
     ("S", "win", "SMOKED VENISON FROM THE FOREST",
      "We took the supplies from the Wolves in the Forest today. We carried home two sacks of smoked venison, a crate "
      "of rifle rounds and a roll of good canvas. The canvas is for the drying sheds, where the old cover has rotted "
@@ -258,8 +259,8 @@ MAPRAID["Resort"] = [
      "staff corridor behind the laundry by the straps of {B_his} vest. It left a red smear on the tiles all the way. "
      "{Medic} says the bullet is lodged against the bone and too deep to dig for without ether. We have none, "
      "because ether was on the list of what we went out there to win. {B} is lying on {B_his} side in the infirmary "
-     "with a rolled blanket behind {B_his} back. {A} hasn't left the chair beside the cot. The sergeant says Isaac "
-     "may be able to spare a dose from the main stores if I ask. I'm going to beg."),
+     "with a rolled blanket behind {B_his} back. {A} hasn't left the chair beside the cot. The sergeant says the "
+     "quartermaster may be able to spare a dose from the main stores if I ask. I'm going to beg."),
     ("S", "loss", "THE DOG BY THE SPA",
      "The Wolves beat us at the Resort today, and one of their dogs tore {A}'s forearm open from the wrist to the "
      "elbow. It caught {A} by the spa and would not let go. {B} had to drive a knife into its neck twice before the "
@@ -280,8 +281,8 @@ MAPRAID["Resort"] = [
      "toward the trucks with {A} in the passenger seat. Neither of them wanted to carry the last crate. Nobody had "
      "checked the brakes. The cart went down the slope, along the dock and into the lake. The two of them jumped off "
      "just before the end of the planks, but the crate went in with the cart. {A} laughed about it over the radio "
-     "all the way home. The FOB took the laughing for an emergency, and they sent out a second truck. Isaac wants to "
-     "see both of them in the morning. I'm going with them, because I'm the one who let them take the cart."),
+     "all the way home. The FOB took the laughing for an emergency, and they sent out a second truck. The sergeant "
+     "wants to see both of them in the morning. I'm going with them, because I'm the one who let them take the cart."),
 ]
 
 MAPRAID["Seraphite Camp"] = [
@@ -540,7 +541,7 @@ MAPRAID["Downtown"] = [
      "across {A_his} shoulder. {B} took a rifle butt to the top of the head and kept going until the blood blinded "
      "{B_him}. {B_He} held on to the back of {A}'s belt and let {A} lead the way to the trucks. {Medic} put twelve "
      "stitches in {B}'s scalp and strapped {A}'s arm across {A_his} chest, and says {A} can't carry anything for six "
-     "weeks. We came home with nothing, and Isaac wants to know why. So do I. Shit."),
+     "weeks. We came home with nothing, and the lieutenant wants to know why. So do I. Shit."),
     ("S", "loss", "DOWN THE SUBWAY STAIRS",
      "The Wolves beat us Downtown today, and {B} fell the length of the subway stairs and broke {B_his} leg below "
      "the knee. The stairs are slick with moss, and {B} went down them backwards with {B_his} pack still on. {A} "
@@ -682,9 +683,9 @@ MAPRAID["Bookstore"] = [
      "medical kit with sutures and two bottles of iodine. {A} carried the medical kit the whole way home held to "
      "{A_his} chest, because {A} had promised {medic} we'd bring one back this week. {B} limped in last with a knife "
      "wound right through the calf, and {medic} closed it with the new sutures before anything else was unpacked. "
-     "Isaac came down to the trucks and counted the crates himself. The ammunition means the patrols go out full "
-     "tomorrow, and the iodine means the next bad wound has a chance. I'm sending the same people out again in the "
-     "morning."),
+     "The quartermaster came down to the trucks and counted the crates himself. The ammunition means the patrols go "
+     "out full tomorrow, and the iodine means the next bad wound has a chance. I'm sending the same people out again "
+     "in the morning."),
     ("S", "win", "SIX DAYS OF FULL SHARES",
      "Today we brought the supplies home from the Bookstore. We carried home enough salt fish, flour and lamp oil to "
      "put the village back on full shares for six days. The Wolves kept sending their people in until they had "
@@ -763,8 +764,8 @@ MAPRAID["Hillside"] = [
      "it out until we have something to put {B} to sleep with. It went in under {B_his} collarbone at the bus "
      "shelter at the top, and the shaft snapped when {B} fell. {A} dragged {B} by the pack straps all the way to the "
      "trucks. Every breath moves the arrowhead, so {B} has to sleep sitting up, and {A} is sitting up with {B_him}. "
-     "We came home with nothing to trade for the drugs, so tomorrow I'm going to Isaac to ask for some from the main "
-     "stores. I'm not leaving his office until he says yes."),
+     "We came home with nothing to trade for the drugs, so tomorrow I'm going to the quartermaster to ask for some "
+     "from the main stores. I'm not leaving his store until he says yes."),
     ("S", "loss", "A SHIN BONE THROUGH THE SKIN",
      "We lost to the Wolves on Hillside today, and {A} came home with {A_his} shin bone through the skin. The "
      "crumbled stairs down to the lower street gave way under {A} as we pulled back. On the broken concrete, {A_his} "
@@ -795,9 +796,9 @@ MAPRAID["Capitol Hill Shops"] = [
      "and a sealed box of radio batteries. The batteries matter most. Two of the posts on the north wall have had "
      "dead radios for a week. The sergeant has been running messages up and down the stairs by hand. {A} split "
      "{A_his} knuckles open on a door frame early on and fought the rest of the afternoon with the hand wrapped in a "
-     "sock. {B} rode home with the battery box on {B_his} lap and wouldn't let the quartermaster open it until Isaac "
-     "had seen it. Tonight every post answered on the first call. The tomatoes will last us six days, so I want us "
-     "back out before the fourth."),
+     "sock. {B} rode home with the battery box on {B_his} lap and wouldn't let the quartermaster open it until the "
+     "sergeant had seen it. Tonight every post answered on the first call. The tomatoes will last us six days, so I "
+     "want us back out before the fourth."),
     ("S", "win", "SOAP FOR THE SICK HOUSE",
      "We won the supplies at Capitol Hill today. On the way out {B} found four sealed tubs of washing soap in the "
      "back of the laundromat. The rest of the haul was two sacks of dried beans and a crate of thread for mending "
@@ -883,8 +884,8 @@ MAPRAID["Convention Center"] = [
      "shirt and held it shut all the way home in the truck. {Medic} washed it out with the last of the boiled water "
      "and closed it in two layers, and says the gut may be nicked. If so, {A} will be dead within three days. "
      "Nothing here can stop it. We came home without a single crate, and the quartermaster has cut supper to a bowl "
-     "of thin oats. Isaac came down to the east stand himself to tell us he expected better, and he's right. I'll "
-     "have us back out the day after tomorrow, whatever {medic} says about who is fit."),
+     "of thin oats. The lieutenant came down to the east stand himself to tell us he expected better, and he's "
+     "right. I'll have us back out the day after tomorrow, whatever {medic} says about who is fit."),
     ("S", "loss", "THE BULLET IN {B}'S ARM",
      "The Wolves beat us at the Convention Center today, and {B} came home with a bullet hole through the upper arm. "
      "The round chipped the bone on the way through. By the time we reached the planters, {B} could not lift the arm "
@@ -916,8 +917,8 @@ MAPRAID["Overpass"] = [
      "It held two spools of copper wire, a box of valves and a handset with the cord still on. The sergeant's radio "
      "has been dead for a week. By midnight {B} had it working again on the bench in the east stand. {A} held the "
      "lamp and told {B} what {B_he} {B_was} doing wrong. The first voice we heard was the north gate post asking for "
-     "a time check. The whole room cheered as if it were music. Isaac sent down a bottle for the two of them, and I "
-     "let them drink all of it."),
+     "a time check. The whole room cheered as if it were music. The lieutenant sent down a bottle for the two of "
+     "them, and I let them drink all of it."),
     ("S", "win", "THE PAINTED WHISTLE",
      "We won at the Overpass today, and the boats came home loaded with nets, rope and three sacks of grain. While "
      "the crates went down to the boats, {A} knelt at the concrete pillar with the painted whistle and prayed. Our "

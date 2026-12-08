@@ -189,8 +189,8 @@ POOLS["fri.old"] = [
      "kids after sneaking in through a delivery gate. The stadium is the FOB now. On quiet nights they climb up "
      "there with a canteen of water and call made-up plays for a team that no longer exists. Tonight they called a "
      "whole game after the raid, a narrow loss for the home side. They cheered loudly enough for the post on the "
-     "south wall to radio in and ask what was going on. Isaac knows they go up there and has never ordered them "
-     "down. I'm glad, because they're the only people left here who still cheer."),
+     "south wall to radio in and ask what was going on. The sergeant knows they go up there and has never ordered "
+     "them down. I'm glad, because they're the only people left here who still cheer."),
     ("W", "fri", "ONE SECOND PAST THE SALUTE",
      "{A} saluted {B} in the yard this morning, properly, because {B} made sergeant last month and {A} did not. {B} "
      "returned it, and behind the cap {B} mouthed the nickname from their school days that {A} hates most. {A} held "
@@ -771,8 +771,8 @@ POOLS["kin.sib"] = [
      "the Scars have been seen. It is the best glass at the FOB, taken off a hunting shop shelf years ago. {A} "
      "unscrewed the mount with a coin and handed it over without explaining. {B} carried it in an inside pocket "
      "wrapped in a sock and brought it back tonight without a scratch. With that glass {B} spotted a Scar lookout "
-     "two miles closer to us than anyone thought. Neither of them said thank you. I'm taking the report to Isaac in "
-     "the morning, and I'm telling him whose glass it was."),
+     "two miles closer to us than anyone thought. Neither of them said thank you. I'm taking the report to the "
+     "lieutenant in the morning, and I'm telling him whose glass it was."),
     ("W", "sib", "ONE COAT, TWO WATCHES",
      "There is only one proper coat for the east ramp at night. {A} and {B} spent all of last night handing it back "
      "and forth. {A} gave it to {B} at the start of the watch and went to {A_his} own post in shirtsleeves. By "

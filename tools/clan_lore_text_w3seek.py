@@ -64,7 +64,7 @@ POOLS["seek.arrive"] = [
      "always hid things wherever they lived. {A} thinks {Q} might have sheltered here once on the road and left "
      "something behind. We have no wood to spare and no real reason to say yes, but {A} asked with {A_his} hands "
      "shaking, so we said yes. By evening half the common room floor was up. Under the boards were a tin of buttons, "
-     "two letters too faded to read and a dead mouse in a sock. None of it was from {Q}. The carpenter numbered "
+     "two letters in a stranger's hand and a dead mouse in a sock. None of it was from {Q}. The carpenter numbered "
      "every board in chalk so they would go back in the right places and nailed them down after dark. I know {Q} was "
      "never here. I lifted the board in my own hut anyway, before anybody could ask me to."),
     ("*", "", "ONE RED MITTEN",
@@ -166,10 +166,10 @@ POOLS["seek.arrive"] = [
     ("W", "", "A NAME ON THE SCOREBOARD",
      "{A} joined us today, and by evening {A_he} had painted {A_his} {Q_rel}'s name across the dead scoreboard in "
      "letters as tall as a person. First {A} traded two ration cards to the quartermaster for a pot of white paint. "
-     "Then {A_he} climbed the iron ladder behind the board with a brush in {A_his} teeth. Isaac allowed it, and only "
-     "said that paint flakes. The lookouts say {Q}'s name can be read from the water through binoculars. The dog "
-     "handlers stood in the yard all afternoon shouting up which letters were crooked. I held the bottom of the "
-     "ladder for the last hour. If {Q} is anywhere out on that water, {Q_he} can read that name now. That's more "
+     "Then {A_he} climbed the iron ladder behind the board with a brush in {A_his} teeth. The lieutenant allowed it, "
+     "and only said that paint flakes. The lookouts say {Q}'s name can be read from the water through binoculars. "
+     "The dog handlers stood in the yard all afternoon shouting up which letters were crooked. I held the bottom of "
+     "the ladder for the last hour. If {Q} is anywhere out on that water, {Q_he} can read that name now. That's more "
      "than we can say for most of the people we're looking for."),
     ("W", "", "THE OLDEST MUSTER ROLL",
      "{A} joined us today and asked to read the WLF's oldest muster roll, because {A_his} {Q_rel}, {Q}, may have "
@@ -192,8 +192,8 @@ POOLS["seek.arrive"] = [
      "{A_is} searching for would know it. The sergeant shut it down after ten minutes. A light on the wall shows the "
      "Scars exactly where our sentries stand, and two of our sentries were shot from those blocks last month. {A} "
      "didn't argue. {A_He} sat on the wall with the shutter closed until the watch changed. Tomorrow I'll take {A} "
-     "up to the roof of the stands behind the old scoreboard. The light only faces our own side up there, and I'll "
-     "let {A_him} try."),
+     "up to the roof of the stands behind the old scoreboard. A hooded lamp on that roof throws only a narrow beam, "
+     "too high to pick out any sentry. I'll let {A_him} try."),
     ("W", "", "A LINE ON EVERY RATION SLIP",
      "The QM has a little hand press for stamping ration slips. After so many days of {A} asking, the QM let {A} set "
      "one line of type at the bottom. The line says anyone knowing {Q} should ask for {A} at the FOB. The slips go "
@@ -1009,10 +1009,10 @@ POOLS["week.10"] = [
      "instead. Boots are coming home with us tomorrow, even if it means one tin less."),
     ("W", "", "NAMING THE SOUPS",
      "{Cook} has started naming the soups, because after ten weeks the ingredients no longer tell them apart. The "
-     "names go up in chalk on the slate at the serving hatch: Monday was Brown, Tuesday was Grey, and today is Brown "
-     "Again. The line reads the name out loud every day, very seriously, and some of the kids salute the slate. It's "
-     "the best joke in the camp, and it's also a list of everything we didn't bring home. Before week twelve I want "
-     "something on that slate that needs a real name, like Stew With Meat In It."),
+     "names go up in chalk on the slate at the serving counter: Monday was Brown, Tuesday was Grey, and today is "
+     "Brown Again. The line reads the name out loud every day, very seriously, and some of the kids salute the "
+     "slate. It's the best joke in the camp, and it's also a list of everything we didn't bring home. Before week "
+     "twelve I want something on that slate that needs a real name, like Stew With Meat In It."),
     ("W", "", "THE BENT SPOON",
      "Two of ours got into a fight in the mess hall last night over a bent spoon. The straight ones scoop a little "
      "more, and the portions are that small now. They shoved and shouted and ended up on the floor between the "

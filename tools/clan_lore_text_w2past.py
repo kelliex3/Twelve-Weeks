@@ -232,10 +232,10 @@ PAST["seaqz"] = [
     ("*", "", "ONE HAND OUT OF THE WATER",
      "{A} washes with one hand held up out of the water, and tonight at the trough {B} finally asked why. In the old "
      "Seattle QZ a soldier stamped a ration number on the back of that hand every morning. The ink ran if it got "
-     "wet. A smudged number meant no bread that day, because the soldiers at the hatch would not serve a number they "
-     "had to guess. {A} told us {A_he} learned that at seven, standing in the bread line with a blue smear across "
-     "{A_his} knuckles. {A} was crying while everyone else ate. \"You kept the hand dry or you went hungry, so you "
-     "kept it dry,\" {A} said. Then {A} laughed at {A_himself} for still doing it twenty years later. {B} reached "
+     "wet. A smudged number meant no bread that day, because the soldiers at the counter would not serve a number "
+     "they had to guess. {A} told us {A_he} learned that at seven, standing in the bread line with a blue smear "
+     "across {A_his} knuckles. {A} was crying while everyone else ate. \"You kept the hand dry or you went hungry, so "
+     "you kept it dry,\" {A} said. Then {A} laughed at {A_himself} for still doing it twenty years later. {B} reached "
      "over, pushed the hand down into the water and held it there until {A} stopped laughing. I've watched {A} wash "
      "like that at the trough for weeks and never once thought to ask."),
     ("*", "", "THIRTY PIGEONS",
@@ -337,8 +337,8 @@ PAST["fireflies"] = [
      "in pencil, and the empty ones were crossed out in red. {A} was trusted to carry it up a ridge and learn every "
      "mark by heart. Then {A} had to watch the chart burn and the tin go into a stream, so nobody could take it off "
      "a body. {A} says that even now, with eyes shut, {A_he} can see the pencil dots. Most of those dumps were "
-     "emptied long ago. I asked whether any might still be full, and {A} said no, then said maybe. So I'm asking "
-     "Isaac tomorrow whether a patrol could look at the nearest one."),
+     "emptied long ago. I asked whether any might still be full, and {A} said no, then said maybe. So I'm asking the "
+     "lieutenant tomorrow whether a patrol could look at the nearest one."),
     ("W", "", "THE BEST ARMED DEER",
      "{A} told us tonight about {A_his} first night on watch at the Firefly camp. The alarm line of tin cans across "
      "the trail went off in the dark. {A} fired six rounds into the trees and woke the whole camp, and everyone "

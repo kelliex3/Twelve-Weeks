@@ -233,7 +233,7 @@ POOLS["atk.fall"] = [
      "and leaned out to push the first one off. {B} wanted to go straight out the gate after {A}. The sergeant kept "
      "it shut until the Scars pulled back, which took eleven minutes. {B} beat on the gate with both fists for all "
      "of them and broke two knuckles. The sergeant was right, and {B} knows it. With that hand {B} can't hold a "
-     "rifle, so tomorrow I'm asking Isaac to let {B} stand down for a few days."),
+     "rifle, so tomorrow I'm asking the lieutenant to let {B} stand down for a few days."),
     ("W", "sib", "THE LAST MAGAZINE",
      "{A} was killed on the concourse stairs tonight, holding them with a rifle while the Scars came up in twos and "
      "threes. {B} loaded for {A} from the ammunition crate until it was empty, then gave {A} the last magazine from "

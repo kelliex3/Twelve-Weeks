@@ -273,8 +273,8 @@ POOLS["owe"] = [
      "{B} fired the flare gun straight at the Scars at {site} today so {A} could get out of the open. {B} caught an "
      "arrow through the calf for standing up to do it. The red smoke covered {A} long enough to reach the trucks. "
      "{Medic} pushed the arrow through and out tonight, and {B} bit through a leather strap while it happened. {A} "
-     "asked the quartermaster for a new flare gun for {B}, and the quartermaster laughed, so I'm going to ask Isaac "
-     "myself."),
+     "asked the quartermaster for a new flare gun for {B}, and the quartermaster laughed, so I'm going to ask the "
+     "lieutenant myself."),
     ("W", "", "A BELT AROUND {A}'S LEG",
      "{B} kept {A} from bleeding to death at {site} today with a belt and both hands. {B} took a Scar arrow in the "
      "back while doing it. A blade had opened the inside of {A}'s thigh, and the blood was coming out in spurts. So "
@@ -1012,8 +1012,8 @@ POOLS["fri.old"] = [
      "between two vents is a flat spot where two people can lie down and see the whole field. {A} and {B} found it "
      "in their first week at the FOB. They climb up after their watch, name the stars the old way, mostly wrongly, "
      "and talk about the people they lost on the way here. The sentries below hear only low voices and now and then "
-     "a laugh. Nobody is supposed to be on that roof, and I haven't told Isaac, because those two come down from "
-     "there easier to live with."),
+     "a laugh. Nobody is supposed to be on that roof, and I haven't told the sergeant, because those two come down "
+     "from there easier to live with."),
     ("W", "fri", "THE BLACK BOOK OF HABITS",
      "{B} read a page from the black book on {A}'s birthday again tonight, and the whole barracks turned up to hear "
      "it. For ten years {B} has kept a small notebook of {A}'s bad habits in alphabetical order, from Arguing to "

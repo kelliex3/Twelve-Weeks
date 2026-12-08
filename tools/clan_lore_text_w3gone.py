@@ -109,10 +109,10 @@ POOLS["gone.missing.atk"] = [
     ("W", "fri", "TWO SETS OF TAGS",
      "{A} is gone, taken when the Scars came over the wall at dusk. This morning {B} is wearing two sets of tags, "
      "{B_his} own and the spare set from {A}'s locker. {A}'s name isn't on the list of the dead or on any list the "
-     "medics keep. One of the kitchen crew saw three Scars drag {A} through the breach with {A_his} hands tied. "
-     "Isaac's second sat {B} down by the generator and said what everybody here knows: the Scars take prisoners to "
-     "hang them where we'll find them. Then came the order that nobody goes out tonight. I agree with the order, and "
-     "I wish to hell I didn't."),
+     "medics keep. One of the kitchen crew saw three Scars drag {A} through the breach with {A_his} hands tied. The "
+     "lieutenant sat {B} down by the generator and said what everybody here knows: the Scars take prisoners to hang "
+     "them where we'll find them. Then came the order that nobody goes out tonight. I agree with the order, and I "
+     "wish to hell I didn't."),
     ("W", "sib", "THE GROOVE IN THE TURF",
      "{A} was dragged out through the east fence by the Scars tonight. {B} found the trail by the generator light: a "
      "long, smooth groove in the turf behind the east barracks. It looked as if something heavy had been pulled "
@@ -158,14 +158,15 @@ POOLS["gone.missing.atk"] = [
      "a flashlight looking for drag marks. Where the wire was cut, {B} found a boot print in the mud too narrow to "
      "be a Scar's. The dog handler says a dead body would have been left by the fence. Nobody hauls dead weight "
      "through cut wire with bullets coming after them. So the Scars carried {A} off alive. That's the only good news "
-     "I have, and it's fucking awful news. Isaac has given us one patrol for tomorrow, and {B} and I are both on it."),
+     "I have, and it's fucking awful news. The lieutenant has given us one patrol for tomorrow, and {B} and I are "
+     "both on it."),
     ("W", "", "THE ARROW IN THE BUNK POST",
      "{A} was taken out of {A_his} own bunk during the Scar attack last night, and none of the sentries saw it. An "
      "arrow stood in the post of {A}'s bunk, driven so deep that the shaft had split. There was no blood on the "
-     "blanket, only a smear on the windowsill where somebody went out through the window. On the arrowhead {B} found "
-     "a scrap of {A}'s sleeve. The fletching was green, the Scar kind. They must have come in through the east block "
-     "while the fighting was at the gate, and that window looks straight onto a sentry post. Somebody on that post "
-     "was asleep or somebody is lying, and I'm going to find out which before the day is over."),
+     "blanket, only a smear on the windowsill where somebody went out through the window. Caught on the splinters of "
+     "the shaft, {B} found a scrap of {A}'s sleeve. The fletching was green, the Scar kind. They must have come in "
+     "through the east block while the fighting was at the gate, and that window looks straight onto a sentry post. "
+     "Somebody on that post was asleep or somebody is lying, and I'm going to find out which before the day is over."),
     ("W", "", "FOUR OF THEM AND ONE WITH A SACK",
      "{A} was taken in the Scar attack on the FOB tonight, and {B} wanted to go out after {A_him} alone in the dark. "
      "The floodlights swept the dead ground in slow arcs. Every arc stopped at the same line of trees toward {map}, "
@@ -179,8 +180,8 @@ POOLS["gone.missing.atk"] = [
      "patrol at the rail yard had seen a column on the road to {map}: people walking with their hands bound, between "
      "hooded Scars. The patrol couldn't make out faces, or say whether {A} was one of them. {B} held the receiver a "
      "long time after the line went quiet, then rang back. {B_He} asked for the patrol's route twice and wrote it on "
-     "{B_his} forearm in pen. Isaac has been told, and I'd bet my boots that nothing moves until first light. "
-     "Somebody should be on that road right now, and it should be me."),
+     "{B_his} forearm in pen. The lieutenant has been told, and I'd bet my boots that nothing moves until first "
+     "light. Somebody should be on that road right now, and it should be me."),
     ("W", "", "THE CORPORAL'S ORDER",
      "{A} was dragged off by the Scars at the end of the attack tonight. The corporal at the sally port said nobody "
      "goes out after {A_him} in the dark. {B} said {A}'s name to the corporal's face and got the order said back, "

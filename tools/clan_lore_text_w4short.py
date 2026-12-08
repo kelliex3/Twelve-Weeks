@@ -12,7 +12,7 @@ POOLS["short.first"] = [
      "The mess line moved fast tonight, because our raid came home light and the ladle only went in once for each "
      "card. {A} watched {cook} punch {B}'s ration card and pour one flat spoonful of beans over a slice of bread. "
      "{B} has been on double shifts at the generator all week. The spoonful is the same for everyone, so {B} ate it "
-     "at the hatch in four bites and went straight back to work. One spoonful doesn't run a generator for twelve "
+     "at the counter in four bites and went straight back to work. One spoonful doesn't run a generator for twelve "
      "hours, so I've taken {B} off the second shift tomorrow and I'm standing it myself."),
     ("W", "", "A PADLOCK ON THE PEACHES",
      "Our raid came home short today. So the quartermaster moved the last case of tinned peaches into the store room "
@@ -56,9 +56,9 @@ POOLS["short.first"] = [
     ("W", "", "BREAD IN QUARTERS",
      "{Cook} cut the loaves into quarters tonight instead of thirds. {Cook} did it in front of the whole line with a "
      "long knife, so nobody could argue about the size. The raid brought home enough flour for thirty loaves when we "
-     "needed forty. {A} took a quarter and ate it standing at the hatch. {B} took a quarter and put half of it in a "
-     "jacket pocket. An hour later I saw {B} give that half to one of the kids in the bunk room. That half was {B}'s "
-     "whole supper, and I'm the reason it had to stretch that far."),
+     "needed forty. {A} took a quarter and ate it standing at the counter. {B} took a quarter and put half of it in "
+     "a jacket pocket. An hour later I saw {B} give that half to one of the kids in the bunk room. That half was "
+     "{B}'s whole supper, and I'm the reason it had to stretch that far."),
     ("W", "", "THE DOGS CUT BY A THIRD",
      "The dog handlers agreed at the kennel gate today to cut the dogs by the same third as the rest of the FOB. Our "
      "raid came home short. {B} handles the two youngest dogs and tried to give them {B_his} own bread to make up "
@@ -303,8 +303,8 @@ POOLS["short.mid"] = [
      "The dawn watch gets no breakfast at all now, because the kitchen opens after the shift changes and by then the "
      "morning ration is gone. {A} stood on the wall from four until eight this morning on nothing but last night's "
      "half bowl. {B} came up the ladder at six with a tin cup of hot water and a pinch of salt in it. {A} drank it "
-     "holding the cup in both hands. I've put in a request to Isaac to keep a bowl back for the watch. It will sit "
-     "on the desk with the others until a raid of mine brings home enough to make it possible."),
+     "holding the cup in both hands. I've put in a request to the quartermaster to keep a bowl back for the watch. "
+     "It will sit on the desk with the others until a raid of mine brings home enough to make it possible."),
     ("W", "", "WHAT STORES",
      "{B} wrote WHAT STORES under the sign on the pantry door this morning, in pencil. The old sign says STORES, "
      "AUTHORISED PERSONNEL ONLY. After so many days of short raids the shelves behind it hold four tins and a sack "

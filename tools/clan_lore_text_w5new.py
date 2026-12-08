@@ -19,8 +19,8 @@ POOLS["raid.int.first.win"] = [
      "told us how it goes. Both sides keep a safe somewhere at the site. You catch the other side's people until "
      "somebody tells you where theirs is and how to get into it. Inside we found a pot of honey, a roll of clean "
      "linen, a bundle of arrows and four WLF dog tags on a string. {C} read the names out at the gate, and the "
-     "sergeant knew two of them. Isaac came down and took the tags from us, and for a minute the whole yard was "
-     "quiet. {A} was the one who made the prisoner talk. Tonight {A} sat on the end of {A_his} bunk digging the "
+     "sergeant knew two of them. The lieutenant came down and took the tags from us, and for a minute the whole yard "
+     "was quiet. {A} was the one who made the prisoner talk. Tonight {A} sat on the end of {A_his} bunk digging the "
      "dried blood out from under {A_his} nails with a splinter. {B} brought {A_him} supper and an hour later carried "
      "the plate away full. Four of those tags were people like us, and the Scar we caught was a person too. I don't "
      "know what to do with that."),
@@ -28,7 +28,7 @@ POOLS["raid.int.first.win"] = [
      "We took a Scar safe at {map} today, the first one we have ever taken. The way it works is that you catch their "
      "people and make one of them tell you where the safe is and how it opens. Then you hold on until it does. "
      "Inside were three boxes of shells and a sack of flour. {B} did the questioning. Ever since, {B_he} {B_has} "
-     "been strangely polite, saying please and thank you at the mess hatch to people {B_he} would normally walk "
+     "been strangely polite, saying please and thank you at the mess counter to people {B_he} would normally walk "
      "straight past. When I asked if {B_he} {B_was} all right, {B} thanked me for asking and walked away. I'll ask "
      "again tomorrow, and the day after that."),
     ("W", "", "ANTIBIOTICS FOR {C}",
@@ -233,12 +233,12 @@ POOLS["raid.int.win"] = [
      "them."),
     ("W", "", "ISAAC SHOOK {A}'S HAND",
      "Our raid on {map} today ended with the Scars' safe open. It held the best haul we have had in a while: "
-     "morphine in glass vials, a sack of flour and a jar of real coffee. Isaac heard about the morphine and came "
-     "down to the east stand to shake hands with whoever had done the questioning. That was {A}. {A} shook the hand, "
-     "said thank you and went back to scrubbing {A_his} boots in the wash trough, because there was blood on the "
-     "toes. Later {A} asked me, very quietly, if Isaac could send somebody else next time. {Medic} locked the "
-     "morphine away and gave {B} the first vial tonight for {B_his} wrenched shoulder. I told {A} I'd ask. I "
-     "haven't, because I don't have anybody else who can do it."),
+     "morphine in glass vials, a sack of flour and a jar of real coffee. The lieutenant heard about the morphine and "
+     "came down to the east stand to shake hands with whoever had done the questioning. That was {A}. {A} shook the "
+     "hand, said thank you and went back to scrubbing {A_his} boots in the wash trough, because there was blood on "
+     "the toes. Later {A} asked me, very quietly, if the lieutenant could send somebody else next time. {Medic} "
+     "locked the morphine away and gave {B} the first vial tonight for {B_his} wrenched shoulder. I told {A} I'd "
+     "ask. I haven't, because I don't have anybody else who can do it."),
     ("W", "", "FOURTEEN DAYS OF FOOD",
      "We took the Scars' safe at {map} today, and the quartermaster counted it out as fourteen days of food for the "
      "whole crew. {A} did the questioning and slept in the back of the truck tonight instead of in the bunkroom. I "
@@ -461,13 +461,13 @@ POOLS["raid.int.loss"] = [
      "skull is cracked, so {C} and I are taking turns talking to {A_him}. We lost every tin in that safe and the dog "
      "food too. I want to know, and I keep searching {A}'s face as if the answer is written there."),
     ("W", "", "{B} TOOK THE BLAME FOR {A}",
-     "We lost our safe to the Scars at {map} today, and Isaac came down to the east stand tonight to find out who "
+     "We lost our safe to the Scars at {map} today. Tonight the sergeant came down to the east stand to find out who "
      "had talked. It was {A}, and {A} had told me so at the trucks, with the blood from {A_his} broken nose still "
-     "running into {A_his} mouth. Before {A} could speak, {B} stepped forward and said it was {B_him}. Isaac looked "
-     "at {B} for a long time, took {B}'s ration card for two days and left. Afterwards {A} wanted to go and tell "
-     "Isaac the truth, and {B} took {A} by the arm and walked {A_him} away. We lost the coffee, the shells and a "
-     "week of flour. I let {B} take it, and I'm not sure that was right, but I couldn't stand there and hand {A} "
-     "over either."),
+     "running into {A_his} mouth. Before {A} could speak, {B} stepped forward and said it was {B_him}. The sergeant "
+     "looked at {B} for a long time, took {B}'s ration card for two days and left. Afterwards {A} wanted to go and "
+     "tell the sergeant the truth, and {B} took {A} by the arm and walked {A_him} away. We lost the coffee, the "
+     "shells and a week of flour. I let {B} take it, and I'm not sure that was right, but I couldn't stand there and "
+     "hand {A} over either."),
     ("W", "", "{B} SAT ON {A}'S BAG",
      "The Scars opened our safe at {map} today, and tonight {A}, who told them how, tried to leave camp. {A_His} "
      "wrists are rope-burned down to the raw flesh where they tied {A_him} to a pipe, and {A_he} had packed {A_his} "

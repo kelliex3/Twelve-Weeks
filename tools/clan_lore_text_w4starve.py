@@ -92,7 +92,7 @@ POOLS["fade.hungry"] = [
      "handler counts every one. The handler told me afterwards that one evening {A} picked a single dog biscuit out "
      "of the bin and smelled it for a long time. Then {A_he} put it back, because taking it would have meant a "
      "hungrier dog on patrol. When {B} came down to the kennels to tell the handler, the biggest dog walked over and "
-     "laid its chin on {B}'s boot. Isaac sent word that {A} will be buried below the south ramp tomorrow. I'm "
+     "laid its chin on {B}'s boot. The sergeant sent word that {A} will be buried below the south ramp tomorrow. I'm "
      "carrying {A} down there myself, because those raids were mine."),
     ("W", "", "STATIC ON THE RADIO",
      "{A} died on the second level of the stadium an hour before {B} heard about it. {B} was in the radio shack "
@@ -128,9 +128,9 @@ POOLS["fade.hungry"] = [
      "{A} died in the night, and this morning {A}'s place in the mess line was empty. {Cook}, who has counted bowls "
      "for months, saw the gap before anyone pointed at it. Like everyone else, {A} had been on half bowls for nine "
      "days, since the raids started coming back light. When the fever came, {A} had nothing left. {B} walked up to "
-     "the hatch with {A}'s empty tin anyway. {Cook} filled it halfway without asking whose it was. {B} carried it to "
-     "{A}'s bunk and left it by the pillow until it went cold. If anyone wants to complain about a wasted half bowl, "
-     "they can complain to me."),
+     "the counter with {A}'s empty tin anyway. {Cook} filled it halfway without asking whose it was. {B} carried it "
+     "to {A}'s bunk and left it by the pillow until it went cold. If anyone wants to complain about a wasted half "
+     "bowl, they can complain to me."),
     ("W", "", "{A}'S NAME ON THE BOARD",
      "{A} died of the fever on Tuesday. {A}'s name stayed on the patrol board for two more days, because nobody on "
      "the night shift wanted to wipe it. Tonight {B} climbed on a crate and rubbed it out with the heel of {B_his} "
@@ -367,7 +367,7 @@ POOLS["fade.starve"] = [
     ("W", "Anokid", "A CARD WITH NO HOLES",
      "{A} starved, and none of us noticed until it was too late. {Cook} punches a hole in your ration card for every "
      "meal. When {B} went through {A}'s coat this morning for the pocketknife, the card was nearly clean. {B} found "
-     "a few holes at the top, and then nothing. {A} had been showing the card at the hatch and carrying the bowl "
+     "a few holes at the top, and then nothing. {A} had been showing the card at the counter and carrying the bowl "
      "away to give to someone else, probably the kids. {B} stood at the counter and punched out the whole card, hole "
      "by hole, one for every meal {A} missed. Behind it, {cook} let {B} do it. There were forty-three of them, "
      "forty-three meals {A} gave away because what I brought home from the raids wasn't enough to go around. Fuck."),
@@ -582,9 +582,9 @@ POOLS["lone.starve"] = [
      "from the kennel stock, and I'm not going to tell."),
     ("W", "C Anokid", "THE RATION CARD",
      "{A}'s ration card went to the newest recruit this afternoon, a few hours after {A} died of hunger in the east "
-     "bunkroom. The quartermaster handed it over at the hatch. The recruit would not take it, and stood holding the "
-     "clean card at arm's length as if it had been taken off the body. {C} was next in the line, took the card out "
-     "of the quartermaster's hand and pushed it into the recruit's fist. \"That's what it's for,\" {C} said. The "
+     "bunkroom. The quartermaster handed it over at the counter. The recruit would not take it, and stood holding "
+     "the clean card at arm's length as if it had been taken off the body. {C} was next in the line, took the card "
+     "out of the quartermaster's hand and pushed it into the recruit's fist. \"That's what it's for,\" {C} said. The "
      "recruit used it for supper and then cried into the bowl in front of everyone. {C} stood beside the bench until "
      "the bowl was empty. If the next raid comes home short too, that card won't be the last one we hand on."),
     ("W", "C Anokid", "THE LOCKER FULL OF BISCUITS",
@@ -671,7 +671,7 @@ POOLS["fade.starve.kid"] = [
      "that child almost nothing, and I am the one who leads the raids."),
     ("W", "Akid sib", "A RATION CARD FULL OF STARS",
      "{A} starved to death last night, and all day {B} has carried {A}'s ration card in {B_his} coat pocket. The "
-     "quartermaster had drawn a small pencil star on that card every time {A} came to the hatch, because {A} liked "
+     "quartermaster had drawn a small pencil star on that card every time {A} came to the counter, because {A} liked "
      "stars. By the end the card was covered in them. {A} showed it to everybody in the mess line. Every one of "
      "those stars stood for a bowl that was half what a child needs. Our raids have come home light for most of this "
      "month. At supper tonight {B} took the card out, looked at it and laid it face down on the table. The "

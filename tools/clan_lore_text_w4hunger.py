@@ -143,8 +143,8 @@ POOLS["short.long"] = [
     ("W", "", "THE CARD WITH NO SQUARES LEFT",
      "{A}'s ration card ran out this morning, on yet another short day, because the quartermaster has cut every card "
      "to ten meals a week. Because {A} had been on the wall all night and could hardly stand up straight, {A_he} "
-     "stood at the hatch holding the card out anyway. The QM looked at the floor for a while. Then the QM punched "
-     "one more hole in the margin where no hole belongs and pushed a bowl across. {A} ate it standing at the hatch "
+     "stood at the counter holding the card out anyway. The QM looked at the floor for a while. Then the QM punched "
+     "one more hole in the margin where no hole belongs and pushed a bowl across. {A} ate it standing at the counter "
      "in about a minute and went straight back to {A_his} bunk. That's against the rules, and I saw it, and if "
      "anyone asks, I'm calling it a clerical error. Ten meals a week is where my raids have got us, and the QM "
      "shouldn't have to break rules to cover for that. Damn it."),
@@ -474,10 +474,10 @@ POOLS["short.kid"] = [
      "tonight, and {B} knows it. {B} had to invent a word for liar tonight because of what I brought home."),
     ("W", "Bkid", "THE CARD WITH TWO HOLES",
      "{B} found out today that {A} has been skipping meals. {A}'s ration card had only two holes punched this week, "
-     "and {B}'s had all of them. {B} took {A}'s card out of {A_his} jacket, marched to the mess hatch with it and "
-     "handed it to {cook}. Then {B_he} stood there with arms folded until {A} came over and took the bowl. {A} ate "
-     "it at the table with {B} watching every spoonful. {A} had been skipping meals for a week, and a child noticed "
-     "before I did."),
+     "and {B}'s had all of them. {B} took {A}'s card out of {A_his} jacket, marched to the serving counter with it "
+     "and handed it to {cook}. Then {B_he} stood there with arms folded until {A} came over and took the bowl. {A} "
+     "ate it at the table with {B} watching every spoonful. {A} had been skipping meals for a week, and a child "
+     "noticed before I did."),
     ("W", "Bkid", "THE BEST SEAT",
      "{A} took {B} up to the highest row of the stands this evening, the back row where you can see over the flooded "
      "city. It was to keep {B}'s mind off supper. {A} had to stop four times on the stairs to get {A_his} breath "
@@ -676,8 +676,8 @@ POOLS["short.end"] = [
      "Our raid came home full today. The quartermaster opened the inner cage under the north stand to put it away. I "
      "saw for the first time how little had been left in there. There were two tins and half a sack of flour on the "
      "shelves. The QM had been feeding the whole FOB from that cage for eight days. The QM told everyone at the "
-     "hatch that there was plenty, because a frightened mess line fights. {A} and {B} carried our crates in one at a "
-     "time and stacked them to the roof. The QM walked along the stack touching each one. Two tins. If today had "
+     "counter that there was plenty, because a frightened mess line fights. {A} and {B} carried our crates in one at "
+     "a time and stacked them to the roof. The QM walked along the stack touching each one. Two tins. If today had "
      "gone like the days before it, the FOB would have had nothing by Friday, and I had no idea. It's my damn job to "
      "know."),
     ("W", "", "THE DOGS EAT TOO",

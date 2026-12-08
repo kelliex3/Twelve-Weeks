@@ -355,15 +355,15 @@ POOLS["owe"] = [
      "side with the bayonet fixed. It was ugly and quick, but the hammer still fell and crushed three of {B}'s "
      "knuckles. {Medic} says the hand will heal crooked, and {B} won't hold a rifle with it the old way. At supper "
      "{A} tore {A_his} bread in half and put the bigger half in front of {B}. Then {A_he} did the same with {A_his} "
-     "meat. Isaac came down to look at the hand and said the Scars would be telling that story for a while. I'd "
-     "rather they were telling it about somebody whose hand still worked."),
+     "meat. The lieutenant came down to look at the hand and said the Scars would be telling that story for a while. "
+     "I'd rather they were telling it about somebody whose hand still worked."),
     ("W", "", "A STRIPE NOBODY ASKED FOR",
      "{B} ran out under fire at {site} today to drag {A} back behind the trucks. On the way out {B_he} took a bullet "
      "through the top of the shoulder that chipped the bone on the way out. Tonight {A} went to the sergeant's tent "
-     "with {A_his} arm in a sling and asked for {B} to be put up for a stripe. The sergeant said those come from "
-     "Isaac. So {A} asked for a pen and paper and wrote to Isaac then and there. {B} doesn't know yet. {A} made me "
-     "promise not to tell {B}, and I'll keep the promise. But I put my own name under {A}'s at the bottom of that "
-     "letter."),
+     "with {A_his} arm in a sling and asked for {B} to be put up for a stripe. The sergeant said those come from the "
+     "lieutenant. So {A} asked for a pen and paper and wrote to the lieutenant then and there. {B} doesn't know yet. "
+     "{A} made me promise not to tell {B}, and I'll keep the promise. But I put my own name under {A}'s at the "
+     "bottom of that letter."),
     ("W", "", "SHOULDER TO SHOULDER",
      "{B} took a Scar arrow in the hip at {site} today, because {B} pushed {A} out of its way at the last moment. On "
      "the walk home across {map}, the two of them did not leave each other's side once. {Medic} had the arrowhead "
@@ -687,11 +687,11 @@ POOLS["raid.first"] = [
      "road, even if it adds two hours, because I'm not putting {A} through that water again."),
     # ------------------------------------------------------------ W (10)
     ("W", "", "ISAAC WANTED A REPORT",
-     "Isaac came on the radio as we were leaving {map} after our first raid there and asked for {A} by name. \"What "
-     "does it look like?\" he said. {A} told him a road, a roof and a lot of doors, and {B} took the radio and added "
-     "that {site} was worth knowing. Isaac said that would do for a start. {A} has been walking round the yard all "
-     "evening looking pleased, even with seven stitches in {A_his} split lip. I wish he had asked for {B}, who saw "
-     "more of that place than any of us."),
+     "The lieutenant came on the radio as we were leaving {map} after our first raid there and asked for {A} by "
+     "name. \"What does it look like?\" he said. {A} told him a road, a roof and a lot of doors, and {B} took the "
+     "radio and added that {site} was worth knowing. The lieutenant said that would do for a start. {A} has been "
+     "walking round the yard all evening looking pleased, even with seven stitches in {A_his} split lip. I wish he "
+     "had asked for {B}, who saw more of that place than any of us."),
     ("W", "", "A PLAN IN PENCIL ON THE QM'S TABLE",
      "By morning there was a new sheet pinned to the quartermaster's table. It was a plan of {map} in pencil, drawn "
      "from memory by {A} after our first raid there and corrected with a ruler by {B}. {A} drew it with a bandaged "

@@ -99,8 +99,8 @@ POOLS["gone.missing"] = [
      "looking for {A}'s red scarf. {B_He} lifted every hood twice. The last raider in took {B}'s wrist and said, "
      "\"{A} isn't with us, {B}. We'd have seen the red.\" On the way home two of the {enemy}'s scouts were trailing "
      "the cart. {A} ran back toward them to drive them off. They could not be allowed to follow us all the way to "
-     "{camp}. {B} went to ask the next patrol anyway. It worked, because nobody followed us home, and I'd give back "
-     "every tin on that cart to have {A} here instead."),
+     "{camp}. {B} went to ask the next patrol anyway. {A}'s run worked, because nobody followed us home, and I'd "
+     "give back every tin on that cart to have {A} here instead."),
     ("*", "sib Anokid", "THE QUIET WHERE THE SNORING WAS",
      "{A} didn't come back from the raid today, and it's the quiet that's keeping {B} awake. For years {A} snored "
      "like a saw going through wet wood, and {B} threw boots at {B_his} {A_rel} about it most nights. {A} lagged "
@@ -256,7 +256,7 @@ POOLS["gone.walkout"] = [
      "walked off."),
     ("*", "Anokid", "THE DROPPED MEDICINE BAG",
      "{A} walked out of {camp} last night, and I think it's because of the raid at {map}. It was {A} who dropped the "
-     "medicine bag on the way back to the trucks there. By the time we noticed, it was too late to go back for it. "
+     "medicine bag on the way back to the cart there. By the time we noticed, it was too late to go back for it. "
      "Since then two of our sick have got worse. {A} stopped eating at the common table and started taking every "
      "night watch, so nobody would have to look at {A_him}. Nobody blamed {A} out loud, but nobody had to. This "
      "morning {B} found {A}'s bunk empty, {A_his} water ration untouched, and a line of flattened grass going toward "
@@ -269,8 +269,8 @@ POOLS["gone.walkout"] = [
      "searched every place {A} might be sitting, the roof, the kennels, the old dugout, before believing it. A "
      "soldier who leaves the rifle has decided not to fight anything on the road. That scares me more than if {A} "
      "had taken it. We've been losing raids, and {A} came home hurt from them and blamed {A_himself} every time. The "
-     "dogs didn't bark, because they knew {A}. I'm asking Isaac for one patrol, and if the answer is no, I'm going "
-     "anyway and taking {A}'s rifle with me."),
+     "dogs didn't bark, because they knew {A}. I'm asking the lieutenant for one patrol, and if the answer is no, "
+     "I'm going anyway and taking {A}'s rifle with me."),
     ("S", "Anokid", "THE WHISTLE LEFT ON THE PEG",
      "{A} left the village during the night and left {A_his} bow on its peg with the string slackened. That is the "
      "way the Elders teach us to rest a bow. {A_His} whistle was hanging beside it on its cord. We each carry a "
@@ -499,7 +499,7 @@ POOLS["gone.search"] = [
      "soaked brown. {A} was hurt in the leg on the raid, and the bandage was tied off with a double loop. It was the "
      "knot {A} taught {B} when {B} was small. {B} recognised it from three steps away. The tracks went from the fire "
      "out to the road, where too many other tracks crossed them to follow. So {A} was alive, hurt and eating rats "
-     "out here while we were eating supper at home. I'm the one who said we couldn't wait any longer at the trucks."),
+     "out here while we were eating supper at home. I'm the one who said we couldn't wait any longer at the cart."),
     ("*", "chi Anokid Bnokid", "THE RAFT CAME APART",
      "{A}'s trail from {site0} ended at the water today, at a raft that had come apart. {B} and I followed "
      "footprints and a drag mark from the place {A} was last seen down to the shore. There someone had lashed crates "
@@ -536,10 +536,11 @@ POOLS["gone.search"] = [
      "{A} left a trail of chalk arrows from {site0} into the streets of {map0}. {B} and I followed it today until it "
      "stopped at a locked door. The first arrows were big and clear, the way {A} marks routes for the scouts. Every "
      "one after that was smaller and fainter, as if the chalk was running out or {A}'s hand was getting weaker. The "
-     "last mark was a single dot on a doorstep. The door was barred from the inside. {B} knocked {A}'s knock, three "
-     "and one, and nothing came back, not a voice, not a footstep. We couldn't break that door down without bringing "
-     "every infected in the street, and there were only two of us. I made {B} walk away from it, and I could see {B} "
-     "hating me all the way home. We go back tomorrow with four people and a crowbar."),
+     "last mark was a single dot on a doorstep. The door was barred from the inside, so {A} had gone in and shut it "
+     "behind {A_him}. {B} knocked {A}'s knock, three and one, and nothing came back, not a voice, not a footstep. We "
+     "couldn't break that door down without bringing every infected in the street, and there were only two of us. I "
+     "made {B} walk away from it, and I could see {B} hating me all the way home. We go back tomorrow with four "
+     "people and a crowbar."),
     ("*", "Anokid Bnokid", "THE DOG WOULD NOT GO IN",
      "We took a camp dog to {map0} today to help find {A}, and it would not go into {site0}. It had taken {A}'s "
      "scent from {A_his} blanket and pulled us straight there across half of {map0}. Then it stopped short, hackles "
@@ -551,11 +552,11 @@ POOLS["gone.search"] = [
     ("*", "Anokid Bnokid", "A MEAL FOR ONE",
      "Somebody laid out a meal for one at {site0} and ran before eating it, and I think it was {A}. {B} and I found "
      "a board across two crates with a tin plate, a spoon and a bottle of water with the cap still on. There was "
-     "also a tin of beans opened the way {A} opens them, cut three-quarters round and bent back. {A} was carrying "
-     "beans when we went out to the raid. {B} sat down on the crate in front of the plate and looked at the doorway, "
-     "the way {A} must have. The thought was that whoever sat there saw something coming through it. The beans were "
-     "untouched, and {A} would only leave food behind for one reason. We searched until dark and found no blood "
-     "anywhere, and that's the best news we've had in three days."),
+     "also a tin of beans with {A}'s initial scratched into the lid. {A} marks every tin in {A_his} pack, so nobody "
+     "else eats them. {B} sat down on the crate in front of the plate and looked at the doorway, the way {A} must "
+     "have. {B} thinks whoever sat there saw something coming through it. The beans were untouched, and {A} would "
+     "only leave food behind for one reason. We searched until dark and found no blood anywhere, and that's the best "
+     "news we've had in three days."),
 ]
 
 POOLS["gone.found.inf"] = [
@@ -591,7 +592,7 @@ POOLS["gone.found.inf"] = [
      "after {A} died, maybe a scavenger passing through. But the Clickers came afterwards, and the sheet was stiff "
      "and brown when {B} pulled it back. {B} pulled it straight again and lay down on the bed beside {B_his} {A_rel} "
      "until the shaking stopped. I stood at the door listening for clicks. It took twenty minutes. I'd like to think "
-     "whoever crossed {A}'s arms stayed with {A_him} at the end, because we didn't."),
+     "whoever crossed {A}'s arms sat with {A_him} a while, because we didn't."),
     ("*", "fri Anokid Bnokid", "TWENTY BLOCKS HOME",
      "We found {A} today at {site0}, out at {map0}, at the end of the trail {A} left crawling toward home. {A} had "
      "crawled twenty blocks with both legs torn open below the knee, leaving a smear of blood every few yards. {B} "
@@ -611,8 +612,8 @@ POOLS["gone.found.inf"] = [
      "was left. The railing was torn out of the wall. A ring of burst spore sacs lay on the stones, and {A}'s pack "
      "was split open. {A} had been thrown against the wall hard enough to crack the plaster. {B} put a hand against "
      "the crack for a long time and then went to find a door we could carry {A} on. Everything in {A}'s pack was "
-     "gone, so whatever {A} went back for, {A} never got it out of there. I'm keeping everyone away from {site0} for "
-     "the next few days, until that Bloater moves on."),
+     "gone, and we will never know what {A} went back for. I'm keeping everyone away from {site0} for the next few "
+     "days, until that Bloater moves on."),
     ("*", "sib Anokid Bnokid", "MARKS ON THE CLOSET DOOR",
      "We found {A} today in a closet at {site0}, where {A} had pulled the door shut, and the Runners had got through "
      "it anyway. There were scratches on the inside of the door at the height of a hand. {B} opened it slowly, "
@@ -838,12 +839,12 @@ POOLS["gone.found.turned"] = [
      "there would have been a waste. {B} carries it now and sharpens it every night. I would have left it on {A_his} "
      "belt, and I'm glad {B} didn't ask me."),
     ("*", "par Anokid Bnokid", "THE LULLABY ON THE STAIRS",
-     "{B} put {B_his} {A_rel} down at {site0} today, and {B_he} did it singing. {A} had turned and was shut in a "
-     "room upstairs, throwing {A_himself} against the door. {B} wanted {A} to come out to a sound {A_he} knew. So "
-     "{B} stood on the landing and sang the lullaby {A} used to sing over {B_his} bed in {A_from}. The door gave on "
-     "the second verse, and {B} kept singing while {B_he} used the knife. When it was over {B} sat down and finished "
-     "the song to the end, quietly, with {A}'s head in {B_his} lap. I heard all of it from the bottom of the stairs, "
-     "and I didn't go up, because {B} had asked me not to."),
+     "{B} put {B_his} {A_rel} down at {site0} today, and {B_he} did it singing. {A} had turned. {A_He} had barred "
+     "{A_himself} in a room upstairs after the bite and now threw {A_himself} against the door. {B} wanted {A} to "
+     "come out to a sound {A_he} knew. So {B} stood on the landing and sang the lullaby {A} used to sing over "
+     "{B_his} bed in {A_from}. The door gave on the second verse, and {B} kept singing while {B_he} used the knife. "
+     "When it was over {B} sat down and finished the song to the end, quietly, with {A}'s head in {B_his} lap. I "
+     "heard all of it from the bottom of the stairs, and I didn't go up, because {B} had asked me not to."),
     ("*", "Anokid Bnokid", "{B} WENT IN ALONE",
      "{B} put {A} down at {site0} today with one blow of the hatchet, and the noise nearly got all of us killed. We "
      "were still in the street at {map0} checking doors when {B} heard {A} moving inside. {B_He} went in alone, "
@@ -1078,18 +1079,18 @@ POOLS["gone.found.enemy"] = [
      "Scars had cut the faces off the other two but not {A}'s. {A} was still wearing the boots {B} once traded a "
      "rifle sling for. {B} cut {A} down first and then the two strangers, because nobody was going to leave them "
      "hanging there. {B_He} carried all three out to the truck one at a time. On the radio {B} gave the report twice "
-     "in exactly the same words, like reading it off a card. Isaac wants the other two named, and I have no idea how "
-     "we do that without faces. Their crew is out there somewhere looking for them right now, the same way we were "
-     "looking for {A}."),
+     "in exactly the same words, like reading it off a card. The lieutenant wants the other two named, and I have no "
+     "idea how we do that without faces. Their crew is out there somewhere looking for them right now, the same way "
+     "we were looking for {A}."),
     ("W", "Anokid Bnokid", "A KNIFE IN THE FLAG",
      "We found {A} at {site0} today under a WLF flag that the Scars had pinned to the wall above {A_him} with one of "
      "their knives. {A} was a long way from the road, so {A_he} had been chased there, and there were three Scar "
      "arrows in {A_his} back. Three dead Scars lay in the rubble between {A} and the street, and {A}'s knife was "
      "still in the last of them. {B} pulled the Scar knife out of the wall, folded the flag, and put it under {A}'s "
      "head in the back of the truck. On the drive home {B} pulled the arrows out one by one. {B_He} dropped them "
-     "over the side, because {B_he} didn't want {A} carried through the gate with Scar arrows in {A_him}. Isaac will "
-     "log it as three for one. I don't want three for one, I want {A} back in {A_his} bunk, and nobody in this FOB "
-     "can give me that."),
+     "over the side, because {B_he} didn't want {A} carried through the gate with Scar arrows in {A_him}. The "
+     "sergeant will log it as three for one. I don't want three for one, I want {A} back in {A_his} bunk, and nobody "
+     "in this FOB can give me that."),
     ("W", "sib Anokid Bnokid", "WHAT THE HAMMER LEAVES",
      "We found {A} at {site0} this afternoon, killed by a Scar hammer to the side of the head. The left side of "
      "{A}'s skull was caved in, one eye open and one shut. From the rope burns on {A_his} wrists the Scars had kept "
@@ -1285,9 +1286,9 @@ POOLS["gone.found.fall"] = [
      "skiff was upside down in the reeds with one oar caught beside it. There was no wound on {A} and nothing "
      "broken, so the boat went over and the water did the rest. {B} walked the shore for three hours, turning over "
      "every dark shape at the waterline. At last {B_he} found {A} among the rubbish with {A_his} coat full of sand. "
-     "Then {B} sat down on the overturned skiff and let the water come in over {B_his} boots. I let {B_him} sit "
-     "there until it reached the knees. We bring {A} home on the low water tomorrow morning, because the skiff is "
-     "too broken to carry anyone tonight."),
+     "Then {B} went back along the shore, sat down on the overturned skiff and let the water come in over {B_his} "
+     "boots. I let {B_him} sit there until it reached the knees. We bring {A} home on the low water tomorrow "
+     "morning, because the skiff is too broken to carry anyone tonight."),
 ]
 
 POOLS["gone.found.none"] = [
@@ -1326,7 +1327,7 @@ POOLS["gone.found.none"] = [
      "We didn't find {A} today, but we found {A}'s tin cup at {site0}. {A}'s name was scratched into the bottom, and "
      "a little cold coffee was still in it. A blanket lay beside it, and whoever had been sitting there left through "
      "the back door in a hurry. {B} drank the cold dregs, because {B} said that's what {A} would want. Then we "
-     "waited a full day in that room for {A} to come back for the cup. Nobody came. Tomorrow we try the streets "
+     "waited in that room until dark for {A} to come back for the cup. Nobody came. Tomorrow we try the streets "
      "beyond that back door, and I'm bringing the cup with us."),
     ("*", "sib Anokid Bnokid", "THE SECOND BOOT",
      "We didn't find {A} today, only {A}'s second boot, in the yard behind {site0} out at {map0}. {B} found the "
@@ -1411,8 +1412,8 @@ POOLS["gone.home"] = [
      "could barely play the bugle played it anyway, and {B} stood stiff at attention through all of it. {B} took the "
      "folded flag when the officers had gone, and put {A_item} inside the folds. {B_He} laid the bundle in the grave "
      "with {B_his} own hands. Then {B_he} took the shovel from the burial detail and filled the grave in "
-     "{B_himself}. Flags are supposed to go back to stores, and Isaac saw exactly what {B} did with that one and let "
-     "it go. I'll give Isaac that much tonight."),
+     "{B_himself}. Flags are supposed to go back to stores, and the quartermaster saw exactly what {B} did with that "
+     "one and let it go. I'll give the quartermaster that much tonight."),
     ("*", "Anokid", "THE BOWL AT THE EMPTY PLACE",
      "At supper tonight {cook} set a bowl at {A}'s place out of habit, and nobody moved it. {B} sat across from it "
      "and ate with {B_his} eyes on the table. Then one of the kids pushed the bowl over and said it was going to "
@@ -1924,8 +1925,8 @@ POOLS["bite.end"] = [
      "squad's good rifle and walked {A} out there before the camp was awake. Standing straight, {A} said, \"Make it "
      "clean.\" {B} answered, \"Yes, sir,\" though {A} was never an officer. It was the only thing {B} could think of to "
      "say. It was clean. Afterwards {B} cleaned and oiled the rifle at the armory bench and put it back in the rack. "
-     "We all pretended not to see how {B_his} hands were shaking. Isaac will want to know why the good rifle left "
-     "the rack without his say, and he can ask me."),
+     "We all pretended not to see how {B_his} hands were shaking. The sergeant will want to know why the good rifle "
+     "left the rack without his say, and he can ask me."),
     ("S", "Anokid Bnokid", "DONE IN THE OLD WAY",
      "{B} ended it for {A} at the shrine this evening, two days after {A} was bitten in the flooded cellar under the "
      "old net store. The Elders ruled that it must be done in the old way, at the Prophet's stone, by the one who "
@@ -2187,8 +2188,8 @@ POOLS["mercy.end"] = [
      "those dogs for three years and wanted them close. This afternoon {A} put a hand on {B}'s wrist and asked, and "
      "{B} said yes. After dark {B} carried {A} out behind the kennels, and one of the old dogs followed and lay down "
      "at {A_his} feet. When it was over the handler came and led the dog away. {B} sat in the yard until the "
-     "sergeant made {B_him} go inside. Isaac signed for the antibiotics we asked for a week ago and they never came. "
-     "Tomorrow I'm going to ask him where the fuck they went."),
+     "sergeant made {B_him} go inside. The quartermaster signed for the antibiotics we asked for a week ago and they "
+     "never came. Tomorrow I'm going to ask him where the fuck they went."),
     ("S", "Anokid Bnokid", "{B} ASKED THE PROPHET FIRST",
      "{A} died tonight by {B}'s hand, because {A} begged for it and {B} could not refuse any longer. {A_His} leg was "
      "crushed under a boat on the landing, and the rot set in above the knee. For the pain, {medic} had nothing but "
@@ -2972,11 +2973,11 @@ POOLS["lone.starve"] = [
      "kids {A_his} own bowl as well, and kept doing it at every meal after that. {C} saw it and let it go. Our raids "
      "have brought home no meat in nine days, and that bone was the last we had."),
     ("*", "C Anokid", "{A} NEVER ASKED",
-     "{A} died of hunger today, and {A} never once asked anyone for more. When {cook} asked at the hatch who was "
-     "still hungry, {A} kept {A_his} hands in {A_his} lap. So {A} never got the scrapings that went to the ones who "
-     "held their bowls out. {C} noticed it weeks ago and kept meaning to say something to {cook}. Tonight {C} stood "
-     "up in the middle of supper and said it out loud to the whole mess, too late. I sat across the table from {A} "
-     "yesterday and saw how grey {A_his} face was, and I didn't mention it to anyone. I have no excuse."),
+     "{A} died of hunger today, and {A} never once asked anyone for more. When {cook} asked at the serving counter "
+     "who was still hungry, {A} kept {A_his} hands in {A_his} lap. So {A} never got the scrapings that went to the "
+     "ones who held their bowls out. {C} noticed it weeks ago and kept meaning to say something to {cook}. Tonight "
+     "{C} stood up in the middle of supper and said it out loud to the whole mess, too late. I sat across the table "
+     "from {A} yesterday and saw how grey {A_his} face was, and I didn't mention it to anyone. I have no excuse."),
     ("*", "C Anokid", "WATER INSTEAD OF FOOD",
      "{A} died of hunger before morning, sitting against the water barrel by the yard tap. {A} had been too weak to "
      "walk to the mess last night, so {A} sat by the barrel, where at least there was water. {C} brought it to {A} "
