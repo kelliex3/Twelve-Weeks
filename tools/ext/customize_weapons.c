@@ -591,7 +591,10 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
         CZWS.g_obj[gi] = czw_spawn_gun(fp, CZWS.gun, CZWS.model); CZWS.g_bad[gi] = !CZWS.g_obj[gi]; CZWS.shown = -1; CZWS.drop_gun = -1; fresh = 1;
         // the revolver's long barrel is a part given to the gun (FREE_BUNDLES); the short one goes without
         const int rev = !strcmp(GM_GUN[CZWS.gun].weapon, "pistol-revolver-taurus");
-        CZWS.g_part[gi] = rev && CZWS.model == 0 ? now + 120 : 0;
+        // the Variable Rifle's scope is an upgrade part too (joint scope0, every model): in a match the "scope" bundle is given at each
+        // spawn (t2r-ext.c FREE_BUNDLES), so the bench gives it as well
+        const int vepr = !strcmp(GM_GUN[CZWS.gun].weapon, "rifle-vepr");
+        CZWS.g_part[gi] = (rev && CZWS.model == 0) || vepr ? now + 120 : 0;
         CZWS.g_rest[gi] = rev ? now + 60 : 0; CZWS.g_tries[gi] = 0;
     }
     // the revolver's own rest clip (weapon-art idle: taurus-idle) holds the trigger pulled, 46 degrees. Lying on the bench it holds the
@@ -607,7 +610,8 @@ static void czw_bench_tick(const float *fp, uint64_t now) {
     }
     if (CZWS.g_part[gi] && now >= CZWS.g_part[gi]) {
         uint64_t ret = 0; CZWS.g_part[gi] = 0;
-        if (CZWS.g_obj[gi] && live_proc(CZWS.g_obj[gi])) { int ok = apply_bundle_proc(CZWS.g_obj[gi], LONG_BARREL_BUNDLE, &ret); xlog("customize: bench: long barrel %s", ok ? "given" : "NOT given"); }
+        const char *bun = strcmp(GM_GUN[CZWS.gun].weapon, "rifle-vepr") ? LONG_BARREL_BUNDLE : "scope";
+        if (CZWS.g_obj[gi] && live_proc(CZWS.g_obj[gi])) { int ok = apply_bundle_proc(CZWS.g_obj[gi], bun, &ret); xlog("customize: bench: %s %s", bun, ok ? "given" : "NOT given"); }
     }
     // the fall begins when the picture is there (a new object a moment later: it is drawn late)
     if (CZWS.drop_gun != gi) { CZWS.drop_gun = gi; CZWS.drop_s = 0; CZWS.drop_snd = 0; CZWS.drop_wait = now + (fresh ? 250 : 50); }
@@ -750,7 +754,7 @@ static void czw_bar_fill(void) {
         snprintf(p, sizeof p, "anim-group.tabs.tabGn%d", i);
         ui_visible(p, on);
         if (!on) continue;
-        ui_image(p, gm_icon(g, g_cz.gun[g]));          // the picked model's own picture (RSASS), else the gun's
+        ui_image(p, GM_GUN[g].icon);                    // the gun's own picture (the picked model's shows in the match: kill card)
         w_alpha(ui_w(p), CZ_NCAT + g == CZ.cat ? 1.0f : CZ_NCAT + g == CZ.hv_tab ? 0.6f : CZ_TAB_A_OFF);
     }
     ui_visible("anim-group.tabs.tabGnL", wp && czw_more(-1)); ui_visible("anim-group.tabs.tabGnR", wp && czw_more(1));
