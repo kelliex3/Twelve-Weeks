@@ -34,6 +34,26 @@ static int ch_put8(char *o, size_t cap, size_t *k, uint32_t cp) {
 // a character the chat draws: the nametag font's letters (Latin, below U+0250; Polish etc. stay), no control characters, never '<' '>' (the text widgets read
 // markup; a stray '<' in a drawn name crashed the game, nametaglt-1122) and never '|' (the notice wire's separator)
 static int ch_ok(uint32_t cp) { return cp >= 0x20 && cp < 0x250 && cp != 0x7F && !(cp >= 0x80 && cp < 0xA0) && cp != '<' && cp != '>' && cp != '|'; }
+// '<' could not be typed in chat. A chat BODY may carry '<' '>' when CH_LT_ON() (chat.c: the dev switch
+// t2r-chat-lt.txt until the gui2 text is shown to read the entities); every draw of a body then writes '<' '>' '&' as &lt; &gt; &amp; (ch_esc).
+// Names, mute reasons and friend messages keep ch_ok: names reach winmm's own text routines too, where a lone '<' never ends (draw.cpp's strpbrk loop).
+#ifndef CH_LT_ON
+#define CH_LT_ON() 0
+#endif
+static int ch_ok_body(uint32_t cp) { return ch_ok(cp) || ((cp == '<' || cp == '>') && CH_LT_ON()); }
+// n bytes of a body -> o as gui2 text (escaped when CH_LT_ON(), else copied); never cuts an entity in half
+static void ch_esc(char *o, size_t cap, const char *s, int n) {
+    size_t k = 0;
+    if (!cap) return;
+    for (int i = 0; i < n && s[i]; i++) {
+        char c1[2] = {s[i], 0};
+        const char *r = !CH_LT_ON() ? c1 : s[i] == '<' ? "&lt;" : s[i] == '>' ? "&gt;" : s[i] == '&' ? "&amp;" : c1;
+        size_t l = strlen(r);
+        if (k + l >= cap) break;
+        memcpy(o + k, r, l); k += l;
+    }
+    o[k] = 0;
+}
 // Cyrillic / Greek letters that look like a Latin one -> that letter (slurs.py _LOOK, upper case too); 0 = none
 static uint32_t ch_look(uint32_t cp) {
     static const uint16_t T[][2] = {
@@ -53,7 +73,7 @@ static int ch_has_lat(const unsigned char *p, size_t n) {   // the rest of a wor
 // in (n bytes, not necessarily NUL ended) -> out: drawable characters only, runs of spaces made one, trimmed, at most maxc characters. Returns the characters kept.
 // A Cyrillic / Greek look-alike inside a word that also has Latin letters becomes its Latin twin ("сhink" reads "chink" to the slur filter);
 // a word in those scripts alone is still dropped, as before.
-static int ch_clean(const char *in, size_t n, char *out, size_t cap, int maxc) {
+static int ch_clean_x(const char *in, size_t n, char *out, size_t cap, int maxc, int body) {
     size_t k = 0; int nc = 0, sp = 0, wlat = 0;
     const unsigned char *s = (const unsigned char *)in;
     if (cap) out[0] = 0;
@@ -65,7 +85,7 @@ static int ch_clean(const char *in, size_t n, char *out, size_t cap, int maxc) {
         if (cp == ' ') wlat = 0;
         else if (cp < 0x80 && ch_lat((int)cp)) wlat = 1;
         else if (cp >= 0x370) { uint32_t m = ch_look(cp); if (m && (wlat || ch_has_lat(s, n))) { cp = m; wlat = 1; } }
-        if (!ch_ok(cp)) continue;
+        if (!(body ? ch_ok_body(cp) : ch_ok(cp))) continue;
         if (cp == ' ') { sp = nc > 0; continue; }
         if (nc >= maxc) break;
         if (sp) { if (nc + 1 >= maxc || !ch_put8(out, cap, &k, ' ')) break; nc++; sp = 0; }
@@ -75,6 +95,8 @@ static int ch_clean(const char *in, size_t n, char *out, size_t cap, int maxc) {
     if (cap) out[k] = 0;
     return nc;
 }
+static int ch_clean(const char *in, size_t n, char *out, size_t cap, int maxc) { return ch_clean_x(in, n, out, cap, maxc, 0); }
+static int ch_clean_body(const char *in, size_t n, char *out, size_t cap, int maxc) { return ch_clean_x(in, n, out, cap, maxc, 1); }   // a chat line's text
 // The slur filter (the same rules as the server's slurs.py, so a line the server strikes is also starred on screen).
 // chat.c applies it to every line it shows (ours, received, party) and friends13.c to the friend messages, so lines from older clients are filtered too.
 // How a line is read (slurs.py's own steps):
@@ -222,7 +244,7 @@ static int ch_pkt_parse(const uint8_t *b, size_t len, int *chan, uint16_t *seq, 
     size_t tl = b && len >= 6 ? (size_t)(b[4] | b[5] << 8) : 0;
     if (!b || len < 7 || b[0] != CH_PKT_VER || b[1] > CH_TEAM || !tl || tl > CH_BUF || tl + 6 > len) return 0;
     *chan = b[1]; *seq = (uint16_t)(b[2] | b[3] << 8);
-    return ch_clean((const char *)b + 6, tl, out, cap, CH_MAXC) > 0;
+    return ch_clean_body((const char *)b + 6, tl, out, cap, CH_MAXC) > 0;
 }
 // the party chat part of an op 0xD9 reply (social.py S_PCHAT / S_PSAY): {"pchat":{"lines":[{"id","name","t","me","age"}],"last":N}}
 #define CH_PL_MAX 20
@@ -293,7 +315,7 @@ static int ch_pchat_parse(ch_pchat_t *d, const char *text, size_t len) {
                             else fj_skip(&j);
                             if (j.bad) break;
                         }
-                        ch_clean(raw, strlen(raw), t.t, sizeof t.t, CH_MAXC);
+                        ch_clean_body(raw, strlen(raw), t.t, sizeof t.t, CH_MAXC);
                         if (t.t[0] && ac && d->an < CH_PL_MAX) d->al[d->an++] = t;
                         else if (t.t[0] && !ac && d->n < CH_PL_MAX) d->l[d->n++] = t;
                         if (j.bad) break;

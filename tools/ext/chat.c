@@ -27,6 +27,13 @@
 //   chat-muted in our match (S_MUTE "cmuted"), so an older or changed client's lines do not show either.
 // OFF: OPTIONS > MULTIPLAYER > DISABLE CHAT (a child row of DISABLE MP UI: g_mp_hide[3]) or t2r-no-chat.txt next to the exe: no box, no ESC block, Enter is the game's,
 //   nothing is received or shown.
+// '<' '>' in chat lines (chat.h ch_ok_body / ch_esc): on only with t2r-chat-lt.txt next to the exe until the gui2 text is shown to read &lt;
+static int g_ch_lt = -1;
+static int ch_lt_file(void) {
+    if (g_ch_lt < 0) { FILE *f = exe_side_open("t2r-chat-lt.txt", "r"); g_ch_lt = f != NULL; if (f) fclose(f); if (g_ch_lt) xlog("chat: '<' '>' allowed in lines, drawn as &lt; &gt; (t2r-chat-lt.txt)"); }
+    return g_ch_lt;
+}
+#define CH_LT_ON() ch_lt_file()
 #include "chat.h"
 #define MSG_CHAT 0xC7
 #define CH_KEEP 40                                   // lines kept per tab
@@ -137,10 +144,11 @@ static int ch_line_rows(const ch_line_t *l, float maxw, float pt, ch_row_t *out)
             if (brk > at) end = brk;
             else if (end == at) { end++; while (end < n && ((unsigned char)t[end] & 0xC0) == 0x80) end++; }
         }
-        if (!nr && l->who[0] && l->team) snprintf(out[nr], sizeof out[nr], "<font color=%c%s%c>%s</font> <font color=%c%s%c>%s:</font> %.*s", 34, l->col, 34, l->who,
-                                                  34, CH_COL[l->team], 34, ch_team_tag(l->team), end - at, t + at);
-        else if (!nr && l->who[0]) snprintf(out[nr], sizeof out[nr], "<font color=%c%s%c>%s:</font> %.*s", 34, l->col, 34, l->who, end - at, t + at);
-        else snprintf(out[nr], sizeof out[nr], "%.*s", end - at, t + at);
+        char eb[CH_BUF + 96]; ch_esc(eb, sizeof eb, t + at, end - at);
+        if (!nr && l->who[0] && l->team) snprintf(out[nr], sizeof out[nr], "<font color=%c%s%c>%s</font> <font color=%c%s%c>%s:</font> %s", 34, l->col, 34, l->who,
+                                                  34, CH_COL[l->team], 34, ch_team_tag(l->team), eb);
+        else if (!nr && l->who[0]) snprintf(out[nr], sizeof out[nr], "<font color=%c%s%c>%s:</font> %s", 34, l->col, 34, l->who, eb);
+        else snprintf(out[nr], sizeof out[nr], "%s", eb);
         nr++;
         at = end; while (at < n && t[at] == ' ') at++;
     }
@@ -488,7 +496,7 @@ static void ch_net_tick(uint64_t now, int in_match) {
 }
 static void ch_send(int tab, const char *text) {
     char t[CH_BUF];
-    if (ch_clean(text, strlen(text), t, sizeof t, CH_MAXC) <= 0) return;
+    if (ch_clean_body(text, strlen(text), t, sizeof t, CH_MAXC) <= 0) return;
     if (ch_mute_left()) { ch_mute_note(tab); xlog("chat: line not sent (muted)"); return; }
     if (tab == CH_LOBBY) {
         ch_q(CH_S_LSAY, t);
@@ -519,7 +527,7 @@ static void ced_cut(ced_t *e, int from, int to) {
     e->len -= to - from; e->caret = from; e->nch = ced_count(e->b, e->len); e->edit = GetTickCount64();
 }
 static void ced_put(ced_t *e, uint32_t cp) {
-    if (!ch_ok(cp) || e->nch >= CH_MAXC) return;
+    if (!ch_ok_body(cp) || e->nch >= CH_MAXC) return;
     char u[4]; size_t k = 0;
     if (!ch_put8(u, sizeof u + 1, &k, cp) || e->len + (int)k >= CH_BUF - 1) return;
     memmove(e->b + e->caret + k, e->b + e->caret, (size_t)(e->len - e->caret) + 1);
@@ -577,7 +585,8 @@ static int ced_tick(ced_t *e) {
 // the text with the caret: a '|' solid for 450 ms after an edit, then blinking
 static void ced_show(const ced_t *e, char *o, size_t n, uint64_t now) {
     int car = now - e->edit < 450 || ((now - e->edit) / 530) % 2 == 0;
-    snprintf(o, n, "%.*s%s%s", e->caret, e->b, car ? "|" : "<font color=\"#262626\">|</font>", e->b + e->caret);
+    char a[CH_BUF * 2], z[CH_BUF * 2]; ch_esc(a, sizeof a, e->b, e->caret); ch_esc(z, sizeof z, e->b + e->caret, e->len - e->caret);
+    snprintf(o, n, "%s%s%s", a, car ? "|" : "<font color=\"#262626\">|</font>", z);
 }
 // the same, kept inside a field maxw wide (the typed text ran over the tab name at the field's right; it may run up to just before that name:
 // ch_fld_w): the part around the caret that fits;
@@ -592,7 +601,8 @@ static void ced_view(ced_t *e, char *o, size_t n, uint64_t now, float maxw, floa
     int end = e->caret;
     while (end < e->len) { int nx = ced_next(e, end); if (ch_tw(e->b + e->sc, nx - e->sc, pt) + cw > maxw) break; end = nx; }
     int car = now - e->edit < 450 || ((now - e->edit) / 530) % 2 == 0;
-    snprintf(o, n, "%.*s%s%.*s", e->caret - e->sc, e->b + e->sc, car ? "|" : "<font color=\"#262626\">|</font>", end - e->caret, e->b + e->caret);
+    char a[CH_BUF * 2], z[CH_BUF * 2]; ch_esc(a, sizeof a, e->b + e->sc, e->caret - e->sc); ch_esc(z, sizeof z, e->b + e->caret, end - e->caret);
+    snprintf(o, n, "%s%s%s", a, car ? "|" : "<font color=\"#262626\">|</font>", z);
 }
 // ------------------------------------------------------------------ Enter: eaten while the chat can open (the catcher's Enter-only mode, gearup13.c g_kt_enter)
 static ced_t g_ch_ed;                                // the one typing line (HUD or ESC menu)
