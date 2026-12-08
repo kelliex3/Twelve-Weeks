@@ -24410,6 +24410,36 @@
       0.0,
       0.8093
      ]
+    },
+    {
+     "art": "res-neighborhood-window-boards",
+     "pos": [
+      -75.751,
+      -2.815,
+      -244.726
+     ],
+     "quat": [
+      -0.270599,
+      -0.270599,
+      0.653282,
+      0.653281
+     ],
+     "note": "donut shop 2nd floor SW bay, north side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side north' box in edits"
+    },
+    {
+     "art": "res-neighborhood-window-boards",
+     "pos": [
+      -73.577,
+      -2.815,
+      -246.9
+     ],
+     "quat": [
+      -0.270599,
+      -0.270599,
+      0.653282,
+      0.653281
+     ],
+     "note": "donut shop 2nd floor SW bay, south side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side south' box in edits"
     }
    ],
    "dead_zones": [
@@ -24622,6 +24652,34 @@
         0.3
        ],
        "yaw": 45
+      },
+      {
+       "name": "SW bay side north: in the board plane, 1.64 wide x 2.39 tall",
+       "center": [
+        -76.37,
+        -1.62,
+        -245.267
+       ],
+       "size": [
+        1.75,
+        2.5,
+        0.3
+       ],
+       "yaw": -45
+      },
+      {
+       "name": "SW bay side south: in the board plane, 1.64 wide x 2.39 tall",
+       "center": [
+        -74.196,
+        -1.62,
+        -247.441
+       ],
+       "size": [
+        1.75,
+        2.5,
+        0.3
+       ],
+       "yaw": -45
       }
      ],
      "room": [
