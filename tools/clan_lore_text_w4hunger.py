@@ -157,13 +157,13 @@ POOLS["short.long"] = [
      "us. The handler said yes. I'm not reporting it, because {A} is starving on what my raids bring home, and "
      "that's the bigger theft."),
     ("W", "", "ISAAC SAID HOLD",
-     "Isaac came down to the mess hall early this morning, after a week of short raids. Isaac stood on a table and "
-     "said one word over and over: hold. Hold the wall, hold the line, hold on. Nobody clapped. In the quiet "
-     "afterwards somebody's stomach made a long, loud growl, and the whole room started laughing. It was the first "
-     "laugh we've had in days. {A} laughed so hard {A_he} couldn't stand, and {B} had to hold {A} up by the belt. "
-     "Isaac laughed too and got down off the table, and that did more for the room than the speech did. Then he went "
-     "back up to the office without eating anything, because he would not take a bowl from a mess that was already "
-     "short. Nobody can eat the word hold, and I'm the one who has to bring home something they can."),
+     "Isaac came on the speakers in the mess hall early this morning, after a week of short raids. He said one word "
+     "over and over: hold. Hold the wall, hold the line, hold on. Nobody clapped. In the quiet afterwards somebody's "
+     "stomach made a long, loud growl, and the whole room started laughing. It was the first laugh we've had in "
+     "days. {A} laughed so hard {A_he} couldn't stand, and {B} had to hold {A} up by the belt. We heard Isaac laugh "
+     "too over the speakers, and that did more for the room than the speech did. Then the sergeant told us Isaac had "
+     "gone without breakfast, because he would not take a bowl from a mess that was already short. Nobody can eat "
+     "the word hold, and I'm the one who has to bring home something they can."),
     ("W", "", "THE QUIET MESS LINE",
      "Nobody talks in the mess line any more, because the bowls have been half full for two weeks and everyone is "
      "watching the ladle. People stand with their eyes on the floor so they don't have to see how little comes up, "
@@ -247,10 +247,9 @@ POOLS["short.long"] = [
      "{A} went upstairs to the command table today. {A_He} wanted to find out if the rumour was true that the "
      "officers eat better than the rest of us. After so many days of thin rations, half the FOB believes it. {A} "
      "took a message up as an excuse and found the officers eating the same grey broth we get in the mess. Isaac's "
-     "chair was empty, because Isaac was down on the line pouring his own bowl into somebody else's. {A} came back "
-     "and told {B}, and {B} went and told everyone in the bunkroom, loudly. The rumour was dead by lights out. I "
-     "think someone hungry started it, and the person who could have stopped it first is me, by bringing home a full "
-     "raid."),
+     "chair was empty, because Isaac had sent his own bowl down to the sentries on the wall. {A} came back and told "
+     "{B}, and {B} went and told everyone in the bunkroom, loudly. The rumour was dead by lights out. I think "
+     "someone hungry started it, and the person who could have stopped it first is me, by bringing home a full raid."),
     ("W", "", "LEFT FOOT, RIGHT FOOT",
      "The fence patrol came back empty again tonight. {A} and {B} had to hold on to the wire to make the last two "
      "hundred yards to the gate. They had been sent to check the snares along the south fence. The raids have "
@@ -491,13 +490,13 @@ POOLS["short.kid"] = [
      "said it should go to the sick bay. That is where it went. I came home short again today, and it took a kid to "
      "think of the sick bay before any of us did."),
     ("W", "Bkid", "THE QUESTION FOR ISAAC",
-     "After Isaac's speech in the yard today, {B} tugged at {A}'s sleeve and asked whether Isaac goes hungry too. "
-     "{A} started to say of course, then stopped. Instead {A_he} said that {A_he} had once seen Isaac give a sentry "
-     "his whole bowl, which is true. {B} thought about that for a long time. At supper {B} carried {B_his} own bowl "
-     "over to the sentry at the gate. The sentry was too surprised to refuse it. The sentry brought the empty bowl "
-     "back to the mess an hour later and asked who the kid was. {A} split {A_his} bowl with {B} after that, so "
-     "neither of them had enough. I don't know if Isaac goes hungry, but {B} did tonight, and the bowl {B} gave away "
-     "was only half full because of my raid."),
+     "After Isaac's speech over the speakers today, {B} tugged at {A}'s sleeve and asked whether Isaac goes hungry "
+     "too. {A} started to say of course, then stopped. Instead {A_he} said that {A_he} had once seen Isaac give a "
+     "sentry his whole bowl, which is true. {B} thought about that for a long time. At supper {B} carried {B_his} "
+     "own bowl over to the sentry at the gate. The sentry was too surprised to refuse it. The sentry brought the "
+     "empty bowl back to the mess an hour later and asked who the kid was. {A} split {A_his} bowl with {B} after "
+     "that, so neither of them had enough. I don't know if Isaac goes hungry, but {B} did tonight, and the bowl {B} "
+     "gave away was only half full because of my raid."),
     ("W", "Bkid", "THE BOLT WOULD NOT GO IN",
      "{A} let {B} clean a rifle this afternoon, with the bolt out and no rounds anywhere near it. It was to keep "
      "{B}'s mind off the empty lunch bowl. {B} worked the oily rag into every part for two hours and was proud of "
@@ -696,13 +695,14 @@ POOLS["short.end"] = [
      "watched me count crates every night and swear at the totals. We earned that pot today, and we have to earn "
      "another one by Thursday."),
     ("W", "", "ISAAC AT THE LONG TABLE",
-     "Isaac ate in our mess hall tonight, on the first night in a week that the FOB had full bowls. Our raid had "
-     "brought home four crates of tins and a sack of rice. He sat at the long table between {A} and a dog handler "
-     "and ate exactly what we ate. When {A} passed him the bread basket, he took one piece and sent it on. {A} kept "
-     "holding the basket in the air for a moment afterwards. {B} told me later that {B_he} had never seen Isaac eat "
-     "before and had half believed he didn't. The troops at the far end sat up straighter the whole time he was "
-     "there. On the way out he shook my hand and said the crates were good work. I want to hear him say that again, "
-     "so tomorrow we go out early."),
+     "A lieutenant ate in our mess hall tonight, on the first night in a week that the FOB had full bowls. He said "
+     "Isaac was eating the same bowl at his desk. Our raid had brought home four crates of tins and a sack of rice. "
+     "The lieutenant sat at the long table between {A} and a dog handler and ate exactly what we ate. When {A} "
+     "passed him the bread basket, he took one piece and sent it on. {A} kept holding the basket in the air for a "
+     "moment afterwards. {B} told me later that {B_he} had never heard of Isaac eating and had half believed he "
+     "didn't. The troops at the far end sat up straighter the whole time he was there. On the way out he shook my "
+     "hand and said Isaac thought the crates were good work. I want to hear him say that again, so tomorrow we go "
+     "out early."),
     ("W", "", "RED TOMATOES FROM THE GLASS",
      "We came home full from the raid today, and on the same afternoon the first tomatoes in the greenhouse behind "
      "the east stand turned red. {A} picked a dozen of them one at a time, holding each one like an egg. {B} sliced "

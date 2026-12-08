@@ -331,11 +331,11 @@ POOLS["gone.missing.atk"] = [
      "to find where {A} went through, and I've told {B} to sleep until they're back. {B} won't."),
     ("*", "", "THE STOREROOM DOOR WAS OPEN",
      "{A} has been missing since the {enemy} broke into {camp} last night. They came over the back wall while most "
-     "of us were still unloading the trucks from {map}. So the storeroom door was standing open and nobody was "
+     "of us were still unloading the {trucks} from {map}. So the storeroom door was standing open and nobody was "
      "guarding it. {A} and {B} were inside stacking sacks. {B} says {A} grabbed a crowbar and ran out toward the "
      "shouting, and that was the last {B} saw. When the {enemy} pulled back they had four sacks of our flour and had "
      "left two of ours dead by the wall. {A} was not with the dead, and {A_he} {A_was} not anywhere else in the "
      "camp. {B} went through every hut and under every bunk, then climbed down into the ditch outside the wall with "
-     "a lamp. {B_He} walked it end to end until the oil ran out. I left that door open because I wanted the trucks "
+     "a lamp. {B_He} walked it end to end until the oil ran out. I left that door open because I wanted the {trucks} "
      "empty before dark. We go out after them as soon as it's light."),
 ]

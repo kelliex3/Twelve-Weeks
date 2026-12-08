@@ -390,13 +390,13 @@ POOLS["fade.starve"] = [
      "quartermaster's desk and tipped it out across the ration ledger. The notice was meant for thieves, not for a "
      "starving person picking food for the sick. I never told {A} the difference. That one is on me."),
     ("W", "Anokid", "ISAAC CAME DOWN TO THE BUNKS",
-     "{A} died of hunger before dawn, and Isaac came down to our bunks this morning, which he almost never does. He "
-     "stood at the foot of {A}'s bed with his cap in both hands. He told {B} that he would have fed {A} if the FOB "
-     "had anything left to feed people with. We came home short from the last raids, and the stores have been bare "
-     "for days. {B} had been sitting on the end of that bed since {A} died. When Isaac held out his hand, {B} took "
-     "it and could not let go. So he stood there and let {B} hold on. Half the camp says Isaac doesn't care about "
-     "anyone below the rank of sergeant, so I'm writing down that he cared about {A}. It doesn't change the fact "
-     "that my crews brought home nothing four times running. That is mine to fix, not his."),
+     "{A} died of hunger before dawn, and a lieutenant came down to our bunks this morning with a message from "
+     "Isaac. He stood at the foot of {A}'s bed with his cap in both hands. He told {B} that Isaac would have fed {A} "
+     "if the FOB had anything left to feed people with. We came home short from the last raids, and the stores have "
+     "been bare for days. {B} had been sitting on the end of that bed since {A} died. When the lieutenant held out "
+     "his hand, {B} took it and could not let go. So he stood there and let {B} hold on. Half the camp says Isaac "
+     "doesn't care about anyone below the rank of sergeant, so I'm writing down that Isaac sent word about {A}. It "
+     "doesn't change the fact that my crews brought home nothing four times running. That is mine to fix, not his."),
     ("W", "Anokid", "THE BOWL BEHIND THE POT",
      "{A} died last night, and only then did {B} tell me where {A}'s supper had been going. {Cook} had kept a bowl "
      "behind the big pot for {A} every evening, because {A} would not take food in front of people. {A} carried it "

@@ -9,7 +9,6 @@ Rows are (scope, req, "HEADLINE", "body"). Placeholders per SPEC.md only. ASCII 
 """
 
 ORIGINS = [
-    ("bostonqz", "*", "the Boston QZ"),
     ("olydairy", "*", "a dairy farm outside Olympia"),
     ("tacomadocks", "*", "the Tacoma docks"),
     ("jackson", "*", "Jackson, Wyoming"),
@@ -156,8 +155,9 @@ POOLS["pro.open"] = [
      "rule: nobody goes into the water alone. When a patrol dog slipped off the sea wall and the current started "
      "taking it, {C} broke that rule straight away. {A} and {B} had to go in after {C}. We dragged the dog onto the "
      "stones between us, and the patrol walked all of us to the stadium. The quartermaster gave us a corner of the "
-     "lower stands, a lamp and twelve weeks to earn our keep. Isaac came down to look at the dog and thanked {C} by "
-     "name. I'm writing it down because it's a good way to start twelve weeks, and we may not get many good days."),
+     "lower stands, a lamp and twelve weeks to earn our keep. A lieutenant came down to look at the dog and thanked "
+     "{C} by name, with thanks from Isaac. I'm writing it down because it's a good way to start twelve weeks, and we "
+     "may not get many good days."),
     ("W", "C par", "THE LAST NINE MILES",
      "We reached the WLF gate this evening because {A} walked {A_his} {B_rel} {B} the last nine miles with {B_his} "
      "arm over {A_his} shoulders. {B_his} ankle had given out on a broken overpass. At every overpass after that {A} "
@@ -280,9 +280,9 @@ POOLS["week.2"] = [
      "At the start of the second week I finally know the name of every one of the {n} people in our crew. I also "
      "know what each of them does on a raid. It took me a week, because half of them were strangers who walked into "
      "{camp} with us only because they had nowhere else to go. I know who carries the most, who stays calm when "
-     "someone is screaming, and who eats too fast and is sick behind the trucks. I don't know yet who will drag a "
-     "hurt friend back to the trucks and who will freeze. That is the one thing I need to know before the raids get "
-     "harder."),
+     "someone is screaming, and who eats too fast and is sick behind the {trucks}. I don't know yet who will drag a "
+     "hurt friend back to the {trucks} and who will freeze. That is the one thing I need to know before the raids "
+     "get harder."),
     ("*", "", "THE WATER BARREL",
      "Our big water barrel split along its seam this morning, and we lost a whole day of drinking water before "
      "anyone could stop it. For an hour the whole crew stood in a ring around it holding rags against the leak. That "
@@ -441,12 +441,12 @@ POOLS["week.7"] = [
      "own pieces and slid them across without looking up. I took the crust because it was the smallest piece. We "
      "have six weeks left, and before they are over I want {cook} baking two loaves for the same number of people."),
     ("W", "", "THE SMALLEST NUMBER IN THE ROOM",
-     "Isaac had every crew leader stand up at the halfway meeting today and say how many people they have left. I "
-     "said {n}. Most of the others said more, and one said a number so much bigger than mine that a few heads turned "
-     "to look at me. Isaac only wrote it in his book with the rest. Afterwards the quartermaster told me quietly "
-     "that crews with more people get more ration cards and the first pick of the recruits. Recruits go where the "
-     "food is. I fucking hated standing there with the smallest number in the room. The only way out of it is fuller "
-     "trucks, starting with the next raid."),
+     "The lieutenant had every crew leader stand up at the halfway meeting today and say how many people they have "
+     "left, for Isaac. I said {n}. Most of the others said more, and one said a number so much bigger than mine that "
+     "a few heads turned to look at me. The lieutenant only wrote it in the book with the rest. Afterwards the "
+     "quartermaster told me quietly that crews with more people get more ration cards and the first pick of the "
+     "recruits. Recruits go where the food is. I fucking hated standing there with the smallest number in the room. "
+     "The only way out of it is fuller trucks, starting with the next raid."),
     ("S", "", "NAMES READ OUT TO THE WATER",
      "The Elders read the names of the village's dead out to the water tonight. We are halfway through the twelve "
      "weeks, and that is the custom. Each name was answered by a whistle from somebody on the shingle, and it took "
@@ -493,10 +493,10 @@ POOLS["week.8"] = [
 POOLS["week.9"] = [
     ("*", "", "THE OLDEST OF US ASKED TO STAY",
      "The oldest of our crew asked me today to stay at {camp} for the next two raids and rest. It wasn't fear. Those "
-     "knees are finished. On the last raid the climb down from the truck took so long that the others had to wait at "
-     "the tailgate. Our oldest could not bear to be the reason for that. In return came an offer to take on every "
-     "job at home while we are out: the mending, the cooking, sitting with the sick. I said yes, and then sat up "
-     "half the night working out who takes that place at the trucks. We are {n}, with four weeks to go, and there is "
+     "knees are finished. On the last raid the climb down from the {truck} took so long that the others had to wait "
+     "beside it. Our oldest could not bear to be the reason for that. In return came an offer to take on every job "
+     "at home while we are out: the mending, the cooking, sitting with the sick. I said yes, and then sat up half "
+     "the night working out who takes that place at the {trucks}. We are {n}, with four weeks to go, and there is "
      "nobody spare. The next raid goes out one short, and I'm the one who has to make up the difference."),
     ("*", "", "ELEVEN DAYS OF FOOD",
      "{Cook} counted the stores today and found eleven days of food for {n} people, with twenty-eight days still "
@@ -536,13 +536,13 @@ POOLS["week.10"] = [
      "I'd like one more evening like it before the twelve weeks are up, so on the next raid I'm opening every drawer "
      "I pass."),
     ("W", "", "ISAAC ASKS FOR NUMBERS",
-     "Isaac came down the ramp this morning with a clipboard and asked every crew leader for three numbers: people, "
-     "bullets and days of food. Ours were {n} people, about forty bullets and six days of food. I had to say them "
-     "out loud in front of the other crews. The crew from the west stand had more of everything. Isaac nodded at "
-     "each number and wrote it down, and then he said thank you, which I have never heard him say before. That "
-     "frightened me more than the numbers did, because it sounded like the thanks you give someone you don't expect "
-     "to see again. Next week I mean to give him better numbers, so tomorrow we bring back food before anything "
-     "else."),
+     "A lieutenant came down the ramp today with a clipboard and asked every crew leader for Isaac's three numbers: "
+     "people, bullets and days of food. Ours were {n} people, about forty bullets and six days of food. I had to say "
+     "them out loud in front of the other crews. The crew from the west stand had more of everything. The lieutenant "
+     "nodded at each number and wrote it down, and then said thank you from Isaac, which I have never heard before. "
+     "That frightened me more than the numbers did, because it sounded like the thanks you give someone you don't "
+     "expect to see again. Next week I mean to give Isaac better numbers, so tomorrow we bring back food before "
+     "anything else."),
     ("S", "", "ELEVEN FULL RACKS",
      "We begin the tenth week with {n} of us. This morning the oldest net-mender asked me how many more raids it "
      "will take to fill the drying sheds before the twelve weeks are over. I didn't have an answer, so we walked to "
@@ -568,12 +568,12 @@ POOLS["week.11"] = [
      "already hot and swollen up to the ankle. If I don't find a second pair at the next raid, the boots I'm wearing "
      "go to that foot."),
     ("W", "", "THE ARMORY IS OPENED",
-     "Isaac opened the armory today and handed out the last of the reserve ammunition, five bullets to every Wolf. "
-     "He told us that is all there is until the twelve weeks are over. Our crew lined up for it with everyone else, "
-     "{n} of us, and the quartermaster checked every name twice. Afterwards the squads sat in the tunnel cleaning "
-     "rifles that were already clean. Five bullets will not last one raid. Whatever we carry home over the next two "
-     "weeks has to include ammunition, or the last raids will be fought with knives and bricks. I've wrapped mine in "
-     "a sock and put it under my pillow. Five bullets each, for two weeks. Shit."),
+     "Isaac had the armory opened today, and the last of the reserve ammunition went out, five bullets to every "
+     "Wolf. His word was that is all there is until the twelve weeks are over. Our crew lined up for it with "
+     "everyone else, {n} of us, and the quartermaster checked every name twice. Afterwards the squads sat in the "
+     "tunnel cleaning rifles that were already clean. Five bullets will not last one raid. Whatever we carry home "
+     "over the next two weeks has to include ammunition, or the last raids will be fought with knives and bricks. "
+     "I've wrapped mine in a sock and put it under my pillow. Five bullets each, for two weeks. Shit."),
     ("S", "", "THE ASH ON THE RAIDERS",
      "The Elders went along the benches this morning with a bowl of ash. They marked the forehead of everyone who "
      "goes on the raids this week. The children asked to be marked too and were refused, and one of them cried, "
@@ -599,8 +599,8 @@ POOLS["week.12"] = [
      "every night. Isaac has taken two people from every crew to fill them. He took two of ours. That leaves fewer "
      "of us for the raids at exactly the time we need the most from them. Isaac has been on the ramp with the radio "
      "since yesterday and hasn't slept. I asked the sergeant to give us back one of the two, and the answer was no "
-     "before I had finished asking. With two of our {n} on the wall, the rest run in sooner and stay out longer this "
-     "week. If one of ours gets badly hurt because we were short-handed, I'll make damn sure Isaac hears the name."),
+     "before I had finished asking. With two of our {n} on the wall, the rest take more of the raid work this week. "
+     "If one of ours gets badly hurt because we were short-handed, I'll make damn sure Isaac hears the name."),
     ("S", "", "THE ISLAND SINGS IT OUT",
      "The whole village came down to the landing this morning and sang the Prophet's last hymn for the raiders "
      "before they left. The hymn is meant for the end of a long work, and this is the last week of ours. Fewer than "
@@ -651,7 +651,7 @@ POOLS["love.spark"] = [
      "{B_his} blanket, which is too thin for one person, never mind two. They sat under it until the watch changed. "
      "I was on the stairs below them and heard none of it. Tomorrow I'll find them a thicker blanket."),
     ("*", "love", "{A} SHOUTED {B}'S NAME",
-     "{A} shouted {B}'s name during today's raid, again and again, until {B} made it back to the trucks. Everyone "
+     "{A} shouted {B}'s name during today's raid, again and again, until {B} made it back to the {trucks}. Everyone "
      "heard it. At supper somebody teased {A} about it, and {A} only said it had been a long way across the yard. "
      "{B} came home with {B_his} sleeve torn open and a long cut under it that {medic} closed with nine stitches. I "
      "was the one who sent {B} across that yard, so I'm not teasing anybody."),
@@ -757,8 +757,8 @@ POOLS["love.grow"] = [
      "lost before I came here who I never understood like that, and it's too late to go back and try."),
     ("*", "love", "HANDS THAT WOULDN'T STOP SHAKING",
      "{A} came back through the gate after today's raid with both hands shaking so badly that {A_he} couldn't undo "
-     "{A_his} own pack straps. {B} had come home on the first truck and was waiting in the yard. {B_he} crossed the "
-     "whole yard without slowing down and took both of {A}'s hands in {B_his}. Half the camp was standing there "
+     "{A_his} own pack straps. {B} had come home on the first {truck} and was waiting in the yard. {B_he} crossed "
+     "the whole yard without slowing down and took both of {A}'s hands in {B_his}. Half the camp was standing there "
      "unloading, and everybody stared, me included. They stood like that until the shaking stopped, and neither of "
      "them looked at anybody else. I sent the rest of the yard back to unloading, a bit louder than I needed to."),
     ("*", "love", "{A} AND {B} TALK ABOUT AFTER",
@@ -818,11 +818,11 @@ POOLS["love.wed"] = [
      "leaves at dawn and both of them are on it. Nobody gets a day off for a wedding here. I gave them the front "
      "seats in the truck, which was the only present I had."),
     ("W", "love", "ISAAC SIGNED IT IN CHALK",
-     "Isaac signed a wedding in chalk today on the concrete wall by the east gate. There was no paper, and somebody "
-     "had to make it official. He wrote the two names and drew a short line between them. He said it was the first "
-     "wedding in the stadium register in three years. The couple stood in front of the wall in their one clean shirt "
-     "each. They didn't look at the chalk at all, only at each other. The cleaning crew scrubs that wall every "
-     "Sunday, so tonight I'm copying the names into the register book before they're gone."),
+     "A lieutenant signed a wedding in chalk today, in Isaac's name, on the concrete wall by the east gate. There "
+     "was no paper, and somebody had to make it official. He wrote the two names and drew a short line between them. "
+     "He said it was the first wedding in the stadium register in three years. The couple stood in front of the wall "
+     "in their one clean shirt each. They didn't look at the chalk at all, only at each other. The cleaning crew "
+     "scrubs that wall every Sunday, so tonight I'm copying the names into the register book before they're gone."),
     ("W", "love", "THE KENNEL MASTER MARRIED THEM",
      "Our kennel master married two of ours this morning in the straw of the whelping pen. It had never been done "
      "before, we were told three times. A litter of pups chewed everybody's bootlaces through the whole ceremony. "
@@ -866,7 +866,7 @@ POOLS["love.rift"] = [
      "the walls are thin and everybody listens. {B} wanted {A} to stay home from today's raid with twelve stitches "
      "still fresh in {A_his} forearm. A blade had opened it to the muscle on an earlier raid. {A} said we were short "
      "of people and somebody had to go. Neither of them said what they meant, which was that they're terrified of "
-     "losing each other. {A} went out with the others at dawn. {B} carried {A}'s pack all the way to the trucks "
+     "losing each other. {A} went out with the others at dawn. {B} carried {A}'s pack all the way to the {trucks} "
      "without once looking at {A}. Tonight {A} came home with two of the stitches torn and the cut leaking again, "
      "and {medic} had to close it a second time. I let {A} go because we really were short. So those torn stitches "
      "are on me, not on {A}."),
@@ -897,9 +897,9 @@ POOLS["love.rift"] = [
      "find a place with no fences and no raid lists. Neither of them would give way. {B} took {B_his} blanket and "
      "slept on the bench in the mess hall, the first night they've spent apart since they got together. Today "
      "neither of them said the other's name until supper, and then only to ask for the salt. {A} went out on the "
-     "raid this afternoon with puffy eyes and was the last one back to the trucks. If one of them goes and the other "
-     "stays, I lose one of them either way, and I don't want to lose either. I'm keeping out of it unless one of "
-     "them comes to me."),
+     "raid this afternoon with puffy eyes and was the last one back to the {trucks}. If one of them goes and the "
+     "other stays, I lose one of them either way, and I don't want to lose either. I'm keeping out of it unless one "
+     "of them comes to me."),
     ("*", "love", "THE ONE DOOR THAT WORKED",
      "{B} slammed the only good door in the building during a fight with {A} this afternoon, and it came off its top "
      "hinge. The fight was about whether {A} should go out on tomorrow's raid with nine stitches still fresh in "
@@ -1162,7 +1162,7 @@ POOLS["kin.sib"] = [
      "{A} gave {B} the house key this morning before going out on the raid, and did not count to sixty. That key is "
      "all that is left of their old house. {A} won the argument over it years ago and wears it on a string. Normally "
      "{B} asks to hold it every few days and gets exactly one minute, because {A} counts out loud. Today {A} took "
-     "the string off at the trucks and put it over {B}'s head without a word of counting. {B} wore it all day. The "
+     "the string off at the {trucks} and put it over {B}'s head without a word of counting. {B} wore it all day. The "
      "moment we came back through the gate, {B} took it off and put it back round {A}'s neck. I'm writing it down "
      "because it's the first time I've seen {A} afraid before a raid."),
 ]
@@ -1247,7 +1247,7 @@ POOLS["fri.old"] = [
     ("*", "fri", "THE NAME FROM THE SCHOOLYARD",
      "{B} is the only person in camp allowed to call {A} by the nickname from their old schoolyard. Today {B} used "
      "it at the gate in front of everyone. We had come back from the raid with {A} limping on a twisted ankle and in "
-     "a foul mood. {A} had dropped a full bag of tins running for the trucks. {B} said the name quietly as {A} "
+     "a foul mood. {A} had dropped a full bag of tins running for the {trucks}. {B} said the name quietly as {A} "
      "limped past, and {A} turned round grinning like a ten-year-old. Anybody else who has tried that has been "
      "shoved into a wall. I know the name now, but I was told I would lose a tooth if I wrote it down, and I believe "
      "it."),
@@ -1299,7 +1299,7 @@ POOLS["fri.old"] = [
      "moved on, and nobody made a sound. I kept my twelve to myself, because they didn't need to hear it."),
     ("*", "fri", "WHAT THEY TOLD THE STORES",
      "{B} lost a pack on the way home from today's raid, and {A} told the stores keeper it had been torn off in the "
-     "fight. That wasn't true: {B} left it on the tailgate of the truck and it fell off somewhere on the road. The "
+     "fight. That wasn't true: {B} left it on the edge of the {truck} and it fell off somewhere on the way. The "
      "keeper looked at both of them for a long time, wrote it in the book and gave {B} a replacement. They made it "
      "as far as the stairs before they started laughing. I'll pay that pack back out of my own share if anybody "
      "asks."),
@@ -1413,7 +1413,7 @@ POOLS["rival"] = [
      "between them at supper, and they ate it at opposite ends of the table."),
     ("*", "", "THE SAME RAID",
      "Two of ours volunteered for today's raid just to prove something to each other, and I let them, because we "
-     "were short. For a week they've been needling each other about who has more nerve. At the trucks they stood a "
+     "were short. For a week they've been needling each other about who has more nerve. At the {trucks} they stood a "
      "careful three feet apart and wouldn't look at each other. One of them came back from the raid with a cut "
      "across the forearm. The other one bandaged it, too tight, and got told so. Tonight each of them came to me "
      "separately and said the other one did well out there. I'm not passing either message on."),
@@ -1484,7 +1484,7 @@ POOLS["owe"] = [
      "through {A}'s cheek and broke the jaw, and {A} went down on {A_his} back with the blood running into {A_his} "
      "throat. {B} rolled {A} onto {A_his} side. Then {B_he} pushed two fingers into {A}'s mouth to scoop out the "
      "blood and the broken teeth so {A_he} could breathe. {A} was half out of it and bit down hard, right to the "
-     "bone. {B} kept the fingers there all the way to the trucks. {Medic} wired {A}'s jaw shut tonight, and {B}'s "
+     "bone. {B} kept the fingers there all the way to the {trucks}. {Medic} wired {A}'s jaw shut tonight, and {B}'s "
      "two fingers are swollen black with tooth marks on both sides. {A} can't talk, so {A_he} wrote SORRY on a scrap "
      "of paper and pushed it under {B}'s door. Then {A_he} wrote it again on another scrap in case the first one got "
      "lost. {Medic} is watching {B}'s hand closely, because a human bite goes bad faster than a dog's. If it does, "
@@ -1530,18 +1530,18 @@ POOLS["owe"] = [
      "{A_him}. {B} then fought on with only a knife. It was enough for {A}. It nearly wasn't enough for {B}, who "
      "took a blade in the side, just under the ribs, before the fight moved away from them. {Medic} says the knife "
      "went in three fingers deep and missed everything that matters, which is luck we did nothing to earn. "
-     "Afterwards they sat on the truck counting what ammunition they had left between them. It was nothing. {A} said "
-     "a debt like that can't be paid in anything we have. I've put {B} on my own watch tomorrow so I can keep an eye "
-     "on that side."),
+     "Afterwards they sat on the {truck} counting what ammunition they had left between them. It was nothing. {A} "
+     "said a debt like that can't be paid in anything we have. I've put {B} on my own watch tomorrow so I can keep "
+     "an eye on that side."),
     ("*", "", "ONE SHORT AT THE TRUCKS",
      "{A} is alive tonight because {B} went back for {A_him} behind {site} today. {B} carried {A_him} out on {B_his} "
-     "back, half an hour after the rest of us were back at the trucks. {A} had been knocked out cold near the end of "
-     "the fight, and nobody saw where {A} fell. So when we counted heads at the trucks we were one short. Everyone "
-     "else wanted to leave before the noise brought anything in. {B} went back alone, because {A} had once done the "
-     "same for {B}. {B} carried {A} two hundred yards with {A}'s blood running down {B_his} neck. Something in "
-     "{B_his} lower back tore on the way, so tonight {B} can only lie flat on the bunkroom floor. {A} woke up on the "
-     "truck with a lump on {A_his} skull the size of an egg. The first thing {A} asked was who had carried {A_him}. "
-     "I was ready to leave without {A}, and {B} knows it."),
+     "back, half an hour after the rest of us were back at the {trucks}. {A} had been knocked out cold near the end "
+     "of the fight, and nobody saw where {A} fell. So when we counted heads at the {trucks} we were one short. "
+     "Everyone else wanted to leave before the noise brought anything in. {B} went back alone, because {A} had once "
+     "done the same for {B}. {B} carried {A} two hundred yards with {A}'s blood running down {B_his} neck. Something "
+     "in {B_his} lower back tore on the way, so tonight {B} can only lie flat on the bunkroom floor. {A} woke up on "
+     "the {truck} with a lump on {A_his} skull the size of an egg. The first thing {A} asked was who had carried "
+     "{A_him}. I was ready to leave without {A}, and {B} knows it."),
     ("*", "", "CUT FROM THE STRAP",
      "{B} cut the straps of {A}'s pack at {site} today, because the pack had caught and {A} was stuck in the open. A "
      "bullet went through {B_his} forearm while {B} did it. The pack stayed behind with a week of our food in it and "
@@ -1680,7 +1680,7 @@ POOLS["past.jackson"] = [
      "stop waiting for. {A} never found a trace and never went back, because {A} couldn't face that gate again "
      "alone. {B} asked if {A} still thinks about going home. {A} said there is nobody waiting at that gate any more, "
      "and that it's easier to wait at ours. Tomorrow {A} goes out with the first group, and I'll be the one standing "
-     "at the gate when the trucks come back."),
+     "at the gate when the {trucks} come back."),
 ]
 
 POOLS["past.pitt"] = [
@@ -1970,8 +1970,8 @@ POOLS["past.ranger"] = [
      "is a promise that a place exists, {A} told {B} tonight. Every place wants to be found. {B} said most of the "
      "places {B_he} had found would have been better left alone. We spread the three charts on the table after "
      "supper, and none of them reach this far. So {A} has started drawing one of our own on the back of the third. "
-     "I've asked {A} to begin with the roads our trucks take, because I want them written down somewhere other than "
-     "my head."),
+     "I've asked {A} to begin with the roads our {trucks} take, because I want them written down somewhere other "
+     "than my head."),
     ("*", "", "NINE ELK AT THE FENCE",
      "Every evening at the ranger station in the Olympics nine elk came down to the fence. {A} said at supper that "
      "the ranger would not let {A} shoot a single one, even when they were both hungry. \"They're the only thing out "
@@ -2263,3 +2263,6 @@ POOLS["past.hermit"] = [
      "into the boat. \"It was not the Prophet I heard first,\" {A} said. \"It was people.\" I have whistled that call a "
      "thousand times without thinking, and tonight I could not do it without thinking of {A}."),
 ]
+
+# the Boston QZ backstories are told as the old Seattle QZ (user 12-08: no Boston QZ)
+POOLS["past.seaqz"] = POOLS["past.seaqz"] + POOLS.pop("past.bostonqz")

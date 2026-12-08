@@ -616,6 +616,11 @@ impl<'a> Day<'a> {
         s.insert("n".into(), json!(self.people().len() as i64 + 1)); // the crew counting the writer ("we are {n}")
         s.insert("day".into(), json!(self.day));
         s.insert("week".into(), json!(cl::week_day(self.day).0));
+        // the crew's own transport (Seraphites never use trucks)
+        s.insert("trucks".into(), json!(if w { "trucks" } else { "boats" }));
+        s.insert("truck".into(), json!(if w { "truck" } else { "boat" }));
+        s.insert("Trucks".into(), json!(if w { "Trucks" } else { "Boats" }));
+        s.insert("Truck".into(), json!(if w { "Truck" } else { "Boat" }));
         s
     }
 

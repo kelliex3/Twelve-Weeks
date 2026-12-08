@@ -494,11 +494,12 @@ POOLS["seek.ask"] = [
      "footbridge at dusk for the next few days. The sniper agreed. I'm putting {A} on the east wall watch tomorrow "
      "so the two of them can do it together."),
     ("W", "", "OTHER BUSINESS",
-     "{A} stood up at the morning briefing today and said {Q}'s name out loud in front of Isaac. Isaac had read out "
-     "the day's patrols and the losses in the same voice. At the end, as every day, he asked if there was other "
-     "business, and {A} took it. Nobody laughed. Isaac looked at {A} for a moment. \"Write it down,\" Isaac said. The "
-     "clerk did, so the name went on the morning sheet that goes out to every post. I'd have bet anything that {A} "
-     "would be told to sit down. I'd have lost, and I'm glad."),
+     "{A} stood up at the morning briefing today and said {Q}'s name out loud in front of the lieutenant. The "
+     "lieutenant had read out the day's patrols and the losses in the same voice. At the end, as every day, he asked "
+     "if there was other business, and {A} took it. Nobody laughed. The lieutenant looked at {A} for a moment. "
+     "\"Write it down,\" the lieutenant said. \"It goes to Isaac.\" The clerk did, so the name went on the morning sheet "
+     "that goes out to every post. I'd have bet anything that {A} would be told to sit down. I'd have lost, and I'm "
+     "glad."),
     ("W", "", "A SHIFT AT THE EAST CHECKPOINT",
      "{A} asked for a shift at the east checkpoint today and got two, back to back, because nobody else wants to "
      "stand there. Every new arrival at the FOB comes through that gate and gets the scanner held against the neck. "
@@ -608,7 +609,7 @@ POOLS["seek.find.dead"] = [
      "{Q} always sealed a room before sleeping. That is why we went up to look as soon as the fighting was over. "
      "From the empty pill strips on the floor, {Q} had died of a fever, and none of those pills could have helped. "
      "There were no spores in that room, so {A} took off the mask for a minute and pressed {A_his} face into {Q}'s "
-     "hair. {A_He} put the mask back on. We wrapped {Q} in the cleanest blanket and carried {Q_him} to the trucks. "
+     "hair. {A_He} put the mask back on. We wrapped {Q} in the cleanest blanket and carried {Q_him} to the {trucks}. "
      "All the way home {A} kept saying that {medic} has a full box of antibiotics in the infirmary right now. A "
      "month earlier and that box would have saved {Q}. I had nothing to say back."),
     ("*", "", "A HOUSE ON THE WALL",
@@ -691,7 +692,7 @@ POOLS["seek.find.turned"] = [
      "in from the streets around it. A Stalker dropped off the fence straight at {A}, fast and silent. {A} swung the "
      "shovel before there was time to think. Only when it fell did {A} see the front tooth, chipped at the corner "
      "exactly the way {A} had known it for years. {A} laid the shovel down very carefully and sat in the dirt beside "
-     "the body. We had to carry {A} to the trucks because more of them were coming over the fence. I made the crew "
+     "the body. We had to carry {A} to the {trucks} because more of them were coming over the fence. I made the crew "
      "leave the body there, and {A} hasn't asked me about it yet."),
     ("*", "", "THE NOTE NAILED TO THE DOOR",
      "{A} found {Q} today behind a door near {site}, turned, and {Q} had known it was coming. A page was nailed to "
@@ -1179,8 +1180,8 @@ POOLS["week.11"] = [
      "wrote it doesn't make it to the end of the twelve weeks. Everybody has read it, and everybody has put it back "
      "in the same coat pocket on the hook by the stove. I read it twice. I'm fairly sure I know whose handwriting it "
      "is, because only one person in our crew writes a seven with a line through the middle. That person has gone "
-     "out on every raid since the first week and has never once asked to wait at the trucks. Tomorrow I'm putting "
-     "that person at the back of the line, and I'm not going to explain why."),
+     "out on every raid since the first week and has never once asked to sit one out. Tomorrow I'm keeping that "
+     "person right beside me, and I'm not going to explain why."),
     ("S", "", "THE LAST OF THE LAMP OIL",
      "The oil in the hall lamp is down to a finger's depth. The Elders have decided to let it burn to the end "
      "instead of saving it. A child asked an Elder what would happen when it goes out. The Elder said we would sit "
@@ -1211,9 +1212,10 @@ POOLS["week.12"] = [
      "At dawn the whole garrison fell in on the field for the last roll call of the twelve weeks. The sergeants read "
      "every name out loud. After each name there was a pause, and then \"Here.\" The pauses were not all the same "
      "length. Everybody heard the long ones, where a crew had to remember that somebody was not there to answer. "
-     "Isaac walked the line once and looked at faces. When our crew's turn came, {n} of us answered. The one with a "
-     "jaw wired shut for days answered by banging a fist on the rail. I said my own \"Here\" too quickly, because I "
-     "was afraid of the pause before it. At the end of this week I want the same number to answer."),
+     "Isaac listened to the whole roll over the speakers and said nothing. When our crew's turn came, {n} of us "
+     "answered. The one with a jaw wired shut for days answered by banging a fist on the rail. I said my own \"Here\" "
+     "too quickly, because I was afraid of the pause before it. At the end of this week I want the same number to "
+     "answer."),
     ("W", "", "THE FLOODLIGHTS BURN LOW",
      "The generator ran out of good fuel last night. The floodlights dimmed to a dull orange and left half the "
      "stadium wall in the dark until morning. The mechanics are running it on fuel cut with cooking oil, and it "

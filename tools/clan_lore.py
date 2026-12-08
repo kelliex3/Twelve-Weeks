@@ -390,7 +390,7 @@ PRON = {"m": {"he": "he", "him": "him", "his": "his", "hers": "his", "himself": 
         "f": {"he": "she", "him": "her", "his": "her", "hers": "hers", "himself": "herself", "is": "is", "was": "was", "has": "has", "does": "does", "s": "s", "es": "es"},
         "n": {"he": "they", "him": "them", "his": "their", "hers": "theirs", "himself": "themself", "is": "are", "was": "were", "has": "have", "does": "do", "s": "", "es": ""}}
 PERSON_KEYS = ("he", "him", "his", "hers", "himself", "is", "was", "has", "does", "s", "es", "He", "His", "Him", "rel", "item", "itema", "from", "role")
-SYM_KEYS = ("map", "Map", "site", "site2", "map0", "Map0", "site0", "enemy", "enemy1", "camp", "leader", "k", "dn", "n", "day", "week", "nd",
+SYM_KEYS = ("map", "Map", "site", "site2", "map0", "Map0", "site0", "enemy", "enemy1", "camp", "leader", "trucks", "truck", "Trucks", "Truck", "k", "dn", "n", "day", "week", "nd",
             "medic", "Medic", "cook", "Cook")
 
 
@@ -486,7 +486,9 @@ def _pp(d, st, lo, p, dead=False):
 def _sym_base(d):
     f = d.f
     s = {"enemy": "Scars" if f == "W" else "Wolves", "enemy1": "a Scar" if f == "W" else "a Wolf", "camp": "the FOB" if f == "W" else "the village",
-         "leader": "Isaac" if f == "W" else "the Elders", "n": len(d.st["people"]) + 1, "day": d.day, "week": clan.week_day(d.day)[0]}
+         "leader": "Isaac" if f == "W" else "the Elders", "n": len(d.st["people"]) + 1, "day": d.day, "week": clan.week_day(d.day)[0],
+         "trucks": "trucks" if f == "W" else "boats", "truck": "truck" if f == "W" else "boat",       # the crew's own transport (Seraphites never use trucks)
+         "Trucks": "Trucks" if f == "W" else "Boats", "Truck": "Truck" if f == "W" else "Boat"}
     return s
 
 

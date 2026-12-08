@@ -20,7 +20,7 @@ POOLS["owe"] = [
      "{B} kept {A} alive at {site} today with one thumb pressed into the inside of {A}'s arm, and then gave {A} "
      "{B_his} own blood tonight. A blade had cut the big vessel above {A}'s elbow, and the blood came out so fast "
      "that {A} went white in a minute. {B} found the spot with a thumb and pressed until the bleeding stopped. Then "
-     "{B_he} kept it there all the way back to the trucks, walking sideways beside {A}. When we got home, {Medic} "
+     "{B_he} kept it there all the way back to the {trucks}, walking sideways beside {A}. When we got home, {Medic} "
      "said {A} had lost too much and needed blood, and {B} turned out to have the right kind. {Medic} took it twice "
      "from {B}'s arm through a tube. The second time {B} fainted off the stool and split {B_his} chin open on the "
      "floor. {A} is sitting up tonight with colour in {A_his} face, eating everything {Medic} puts in front of "
@@ -31,8 +31,8 @@ POOLS["owe"] = [
      "tipped over slowly with all its glass. {B} saw the angle before {A} did, knocked {A} clear with a shoulder, "
      "and got everything out of the way except one boot. Three of the toes in that boot are broken, and the big "
      "toenail came off with the sock. There was one unopened bag of crisps behind the glass. {B} ate the whole bag "
-     "on the truck home, out of nerves, while {A} watched and kept apologising. I didn't get a single crisp, and I'm "
-     "still annoyed about that."),
+     "on the {truck} home, out of nerves, while {A} watched and kept apologising. I didn't get a single crisp, and "
+     "I'm still annoyed about that."),
     ("*", "", "A DOOR LAID OVER THE GLASS",
      "{B} got {A} off a cracking skylight at {site} today by laying a door across it and crawling out on top. The "
      "glass broke under {B_his} legs on the way back. {B} fell through to the knees and hung on by the door frame "
@@ -51,7 +51,7 @@ POOLS["owe"] = [
      "{B} stepped out into the open at {site} today so that {A} would not be found. {B} paid for it with a bullet "
      "through the calf. {A} was hiding in a corner with a deep gash in {A_his} side while two of the {enemy} "
      "searched for {A_him}. {B} let them see {B_him} and ran, which pulled both of them away from {A}. {B} got far "
-     "enough to lose them before the bullet caught {B_his} leg, and then crawled back to the trucks on {B_his} "
+     "enough to lose them before the bullet caught {B_his} leg, and then crawled back to the {trucks} on {B_his} "
      "elbows. Tonight {medic} dug the bullet out of the muscle, and {B} was grey and shaking for an hour afterwards. "
      "{A} needed twelve stitches in {A_his} own side and still got up three times tonight to ask me whether {B} had "
      "eaten. I told {A} yes, and that was a lie. I've put {B} on light duties for three days and told {B} it's "
@@ -77,7 +77,7 @@ POOLS["owe"] = [
     ("*", "", "{B} STEPPED IN FRONT OF {A}",
      "{B} stepped in front of {A} at {site} today and took the bullet in {B_his} own belly. {A} had run out of "
      "ammunition and was crouched against a wall reloading with shaking hands. One of the {enemy} came round the "
-     "corner. {B} was the only one close enough to do anything. {B} walked back to the trucks holding {B_his} "
+     "corner. {B} was the only one close enough to do anything. {B} walked back to the {trucks} holding {B_his} "
      "stomach with both hands and only fell when we got there. {Medic} opened {B} up on the table tonight, found the "
      "bullet lodged against the back muscle and sewed up two holes in the gut. {A} stood outside the infirmary door "
      "the whole time with {A_his} forehead against the wall. {B} is asleep now, and {Medic} says the next three days "
@@ -102,12 +102,12 @@ POOLS["owe"] = [
      "bled to death without knowing why. {A} had been hit and hadn't felt it, and was still running and loading and "
      "shouting until {A_he} went white and sat down. {B} ripped {A}'s shirt open, found the hole and pushed two "
      "fingers into it to stop the bleeding. {B} kept them there while one of the {enemy} cracked {B} over the head "
-     "with a pipe from behind. {B} didn't take the fingers out. We got both of them back to the trucks. Tonight "
+     "with a pipe from behind. {B} didn't take the fingers out. We got both of them back to the {trucks}. Tonight "
      "{medic} found the bullet against {A}'s shoulder blade and put eight stitches in {B}'s scalp. {A} keeps "
      "reaching out to touch {B}'s hand while they lie there, as if checking that the fingers are still warm. I was "
      "five yards away when {A} sat down, and I thought {A} was just tired."),
     ("*", "", "{A} CAME BACK WITHOUT TROUSERS",
-     "{B} tore {A} loose from a fence at {site} today, and {A} came back to the trucks without any trousers. {A}'s "
+     "{B} tore {A} loose from a fence at {site} today, and {A} came back to the {trucks} without any trousers. {A}'s "
      "trouser leg had caught on a spike as {A_he} climbed over, and {A} was left hanging upside down in full view. "
      "{B} climbed up after {A} and ripped the cloth until it gave. They both fell into the dirt on the right side. "
      "On the way down a bullet cut a groove across the top of {B}'s head and took a strip of hair with it. {B} bled "
@@ -187,8 +187,8 @@ POOLS["owe"] = [
     ("*", "chi", "A TIGHT GRIP",
      "{B} caught {A} by the wrist at {site} today as {A} fell backwards through a broken railing. {B} held on while "
      "the jagged metal tore open {B_his} own forearm. {A} hung over the drop for what felt like a minute before {B} "
-     "could haul {B_his} {A_rel} back up. Tonight {B} still wouldn't let go of {A}'s wrist, not in the truck and not "
-     "while {medic} stitched {B_his} arm. Nobody asked {B} to let go, me least of all."),
+     "could haul {B_his} {A_rel} back up. Tonight {B} still wouldn't let go of {A}'s wrist, not in the {truck} and "
+     "not while {medic} stitched {B_his} arm. Nobody asked {B} to let go, me least of all."),
     ("*", "love", "{A} SAID IT PLAINLY",
      "{B} hauled {A} out from under a fallen door at {site} today and cut both hands to ribbons on the broken glass "
      "in its frame. {A} finally said it plainly, lying on the ground with dust in {A_his} mouth. \"I love you,\" said "
@@ -212,7 +212,7 @@ POOLS["owe"] = [
     ("*", "chi", "LEARNING HOW TO BE CARRIED",
      "{B} carried {A} out of {site} today on {B_his} back, and {A} is alive because of it. {A} is {B}'s {A_rel}, "
      "grown now and far too big to be picked up. But a bullet had smashed {A}'s knee and {A_he} could not stand. {B} "
-     "got {A} across both shoulders and walked all the way back to the trucks bent nearly double. {A} said \"Put me "
+     "got {A} across both shoulders and walked all the way back to the {trucks} bent nearly double. {A} said \"Put me "
      "down\" over and over. {B} said no every time. Halfway there something tore low in {B}'s back, and {B} has not "
      "been able to stand up straight since. {Medic} says {A} will keep the leg, but the knee will never bend all the "
      "way again. Tonight {A} made {B} lie flat on the floor next to {A_his} cot so the two of them could hold hands "
@@ -468,10 +468,10 @@ POOLS["owe"] = [
 POOLS["raid.downs"] = [
     # ---- "*" (26)
     ("*", "", "A WHEELBARROW WITH A FLAT",
-     "{B} pushed {A} back to the trucks from {site} today in a wheelbarrow with a flat tyre. {A}'s foot was crushed, "
-     "and the wheelbarrow was the only thing with a wheel. The flat wheel shrieked the entire way. {A} held on to "
-     "the sides with both hands and complained about every bump. I laughed when I heard that sound coming, and then "
-     "I saw {A}'s foot and stopped."),
+     "{B} pushed {A} back to the {trucks} from {site} today in a wheelbarrow with a flat tyre. {A}'s foot was "
+     "crushed, and the wheelbarrow was the only thing with a wheel. The flat wheel shrieked the entire way. {A} held "
+     "on to the sides with both hands and complained about every bump. I laughed when I heard that sound coming, and "
+     "then I saw {A}'s foot and stopped."),
     ("*", "", "THE RED WAGON",
      "{B} pulled {A} home in a child's red wagon today, because {A}'s kneecap was smashed at {site} and we had no "
      "stretcher left. The wagon was standing in a front garden on the way back, with the paint still bright under "
@@ -489,7 +489,7 @@ POOLS["raid.downs"] = [
      "turned {A_his} face to the wall."),
     ("*", "", "AN IRONING BOARD STRETCHER",
      "{B} got {A} out of {site} today on an ironing board, tied on with the flex from a lamp. {A}'s ankle was broken "
-     "so badly that the foot pointed sideways. There was no stretcher left at the trucks. {B} found the board in a "
+     "so badly that the foot pointed sideways. There was no stretcher left at the {trucks}. {B} found the board in a "
      "house nearby and tore the cover off it, and the legs kept unfolding and clanking the whole way back. {A} gave "
      "directions from the board the entire time, and {B} ignored every one of them. Tonight {medic} pulled the foot "
      "straight with two of us holding {A} down. {A} bit a strip of leather so hard that {medic} had to prise it out "
@@ -513,16 +513,16 @@ POOLS["raid.downs"] = [
     ("*", "", "DON'T LOOK",
      "\"Don't look,\" {B} told {A} at {site} today, and pulled {A}'s hat down over {A_his} eyes. {A}'s left hand had "
      "been crushed when {A} went down. Two fingers were bent back against the back of the hand with bone showing "
-     "through the skin. {B} held the hat in place the whole way to the trucks and talked about anything else. "
+     "through the skin. {B} held the hat in place the whole way to the {trucks} and talked about anything else. "
      "{Medic} took the two fingers off at the knuckle tonight, before {A} had ever seen them. Afterwards {A} asked "
      "me what they had looked like, and I said it didn't matter. I lied because {B} had gone to so much trouble, and "
      "I'd lie again."),
     ("*", "", "{A} PUNCHED {B} IN THE MOUTH",
      "{B} dragged {A} out of {site} today against {A_his} will. {A} had a bullet through the upper arm and was "
      "trying to keep fighting with the other one. While {B} was hauling {A_him} backwards by the collar, {A} punched "
-     "{B} in the mouth and split {B_his} lip open. At the trucks {A} kept insisting {A_he} could have gone on. That "
-     "lasted right up until {medic} cut the sleeve away and {A} saw the white end of the bone sticking out of the "
-     "arm. Tonight {medic} set the arm with three of us holding {A} down. {A} has been apologising to {B} ever "
+     "{B} in the mouth and split {B_his} lip open. At the {trucks} {A} kept insisting {A_he} could have gone on. "
+     "That lasted right up until {medic} cut the sleeve away and {A} saw the white end of the bone sticking out of "
+     "the arm. Tonight {medic} set the arm with three of us holding {A} down. {A} has been apologising to {B} ever "
      "since, and {B} keeps pushing a plate of food at {A} instead of answering. I'm angrier with {A} than {B} is, "
      "and I'm going to tell {A} why tomorrow, once the arm is set."),
     ("*", "", "THE CREASE FROM THE CHAIR",
@@ -575,7 +575,7 @@ POOLS["raid.downs"] = [
      "could have walked for help, and I didn't go."),
     ("*", "", "{B} LOST BOTH BOOTS",
      "{B} lost both boots at {site} today while pulling {A} out from under a collapsed shelf. {B} carried {A} to the "
-     "trucks anyway over broken glass and gravel in {B_his} socks. {A} had a bullet through the knee and couldn't "
+     "{trucks} anyway over broken glass and gravel in {B_his} socks. {A} had a bullet through the knee and couldn't "
      "put the leg down. By the time we got home the socks were gone and the soles of {B}'s feet were cut open in a "
      "dozen places. {Medic} pulled glass out of them for an hour while {A} lay on the next table asking where the "
      "boots were. There are no spare boots in {B}'s size in the stores. I have a pair that might fit, and I'm "
@@ -609,7 +609,7 @@ POOLS["raid.downs"] = [
     ("*", "", "RACE YOU",
      "{B} carried {A} thirty yards across the open at {site} today after a bullet went through {A}'s foot. All {B} "
      "said before lifting was, \"Race you.\" {A} called it cheating the whole way, loud enough for the rest of the "
-     "crew to hear. At the trucks {B} put {A} down and said, \"I win,\" and then sat down hard. {B} had pulled "
+     "crew to hear. At the {trucks} {B} put {A} down and said, \"I win,\" and then sat down hard. {B} had pulled "
      "something in {B_his} back on the second step and carried {A} the rest of the way on it. Both of them are lying "
      "on cots next to each other tonight, arguing about who won. I'll be carrying both their packs tomorrow."),
     ("*", "", "THE WATCH STRAP",
@@ -621,9 +621,9 @@ POOLS["raid.downs"] = [
      "in the morning."),
     ("*", "", "{B}'S OWN PAINKILLERS",
      "{B} gave {A} the four painkillers {B} had been saving for {B_his} own bad tooth. {A} went down at {site} with "
-     "a knee knocked sideways. By the time we got {A_him} onto the truck, the kneecap was sitting halfway round the "
-     "side of the leg. {A_he} screamed at every bump in the road. {B} kept those pills wrapped in oilcloth for three "
-     "weeks, chewing on the other side of {B_his} mouth the whole time so they would last. {Medic} pushed the "
+     "a knee knocked sideways. By the time we got {A_him} onto the {truck}, the kneecap was sitting halfway round "
+     "the side of the leg. {A_he} screamed at every bump in the road. {B} kept those pills wrapped in oilcloth for "
+     "three weeks, chewing on the other side of {B_his} mouth the whole time so they would last. {Medic} pushed the "
      "kneecap back into place tonight while three of us held {A} down. {B}'s jaw is so swollen now that {B} can only "
      "take broth. I'm going to find something for that tooth before the next raid, even if it comes out of the "
      "camp's own share."),
@@ -845,8 +845,8 @@ POOLS["fri.old"] = [
     ("*", "fri", "TWO KEYS ON STRINGS",
      "{A} wears the key to {B}'s old front door on a string round {A_his} neck, and {B} wears the key to {A}'s. Both "
      "houses burned eighteen years ago, along with the street they stood on. Today {B}'s string snapped while we "
-     "were loading the trucks. {A} spent twenty minutes on {A_his} knees in the gravel until the key turned up. I've "
-     "never heard either of them mention the keys, and I'm not going to ask."),
+     "were loading the {trucks}. {A} spent twenty minutes on {A_his} knees in the gravel until the key turned up. "
+     "I've never heard either of them mention the keys, and I'm not going to ask."),
     ("*", "fri", "SIGNS FROM THE BACK OF THE CLASS",
      "Two of ours had posts at either end of the wall last night, fifty yards apart under the lamps. They talked all "
      "night with their hands. They made up the signs at school to talk behind the teacher's back: hungry, bored, "
@@ -885,11 +885,11 @@ POOLS["fri.old"] = [
      "hours alone for a broken umbrella, and I'm the one who let {A} out of the gate."),
     ("*", "fri", "THE QUARTER WITH A HOLE",
      "Two of ours settle every argument with an old quarter that has a hole drilled through it. It decides who "
-     "cooks, who washes, who gets the seat by the window on the truck. They never actually flip it. They lay it flat "
-     "on the table between them and each says what the other one wants, and they're almost always right. Today the "
-     "coin decided who would take the late watch after the raid. The one who lost carried both packs back to the "
-     "bunks without a word of complaint. I've asked three times to have a go with it for the window seat, and they "
-     "still won't let me."),
+     "cooks, who washes, who gets the best seat on the {truck}. They never actually flip it. They lay it flat on the "
+     "table between them and each says what the other one wants, and they're almost always right. Today the coin "
+     "decided who would take the late watch after the raid. The one who lost carried both packs back to the bunks "
+     "without a word of complaint. I've asked three times to have a go with it for the best seat, and they still "
+     "won't let me."),
     ("*", "fri", "THE LAST TUBE OF TOOTHPASTE",
      "{B} squeezed the last dab out of the old toothpaste tube tonight and gave it to {A}. For fifteen years {B} has "
      "carried that flattened tube of mint in {B_his} kit. On the worst nights {A} asks for a dab on one finger. The "
@@ -961,18 +961,18 @@ POOLS["fri.old"] = [
     ("W", "fri", "THE OATH AND THE GIGGLES",
      "Two of ours told the story of their WLF oath again tonight. Both of them got the giggles halfway through it, "
      "on the field, in front of two hundred silent people. They got through the rest with their fists clenched "
-     "white. They still can't hear the oath read out without catching each other's eye. Last month Isaac read it to "
-     "the new recruits. I watched the pair of them leave the room one after the other with their heads down. I think "
-     "he noticed. Neither of them has been late for a single watch since the day they took that oath. If Isaac ever "
-     "asks, I'll tell him so."),
+     "white. They still can't hear the oath read out without catching each other's eye. Last month the lieutenant "
+     "read it to the new recruits, in Isaac's name. I watched the pair of them leave the room one after the other "
+     "with their heads down. I think he noticed. Neither of them has been late for a single watch since the day they "
+     "took that oath. If Isaac ever asks, I'll tell him so."),
     ("W", "fri", "THE FIREFLY PIN",
      "{A} found a new hiding place for {B}'s Firefly pin tonight, after a bunk search came close to finding it this "
      "morning. {B} has kept that small silver pin hidden in a boot heel for ten years. It belonged to the Firefly "
-     "medic who stitched {B} up in Boston when {B} was fourteen and was killed a week later. Isaac has no love for "
-     "old Fireflies, and a pin like that could cost {B} {B_his} place in the WLF. {A} has known about it since the "
-     "day {A_he} found it by accident, and has kept it to {A_himself} ever since. Tonight {A} sewed the pin into the "
-     "lining of {B}'s jacket so it no longer sits under a heel. I know where it is now as well, and I'll be the one "
-     "searching that jacket if there is ever another bunk search."),
+     "medic who stitched {B} up in the old Seattle QZ when {B} was fourteen and was killed a week later. Isaac has "
+     "no love for old Fireflies, and a pin like that could cost {B} {B_his} place in the WLF. {A} has known about it "
+     "since the day {A_he} found it by accident, and has kept it to {A_himself} ever since. Tonight {A} sewed the "
+     "pin into the lining of {B}'s jacket so it no longer sits under a heel. I know where it is now as well, and "
+     "I'll be the one searching that jacket if there is ever another bunk search."),
     ("W", "fri", "THE MOTORBIKE UNDER THE TARP",
      "{A} and {B} got their motorbike engine to cough once today, and the whole yard heard it. They have been "
      "rebuilding that bike in a garage near the FOB since the week they arrived, under a tarp, in secret. That means "

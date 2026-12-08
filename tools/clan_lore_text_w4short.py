@@ -267,13 +267,12 @@ POOLS["short.mid"] = [
      "and fed it to the dog a bite at a time. Then {B_he} went to bed with nothing. That dog is hungry because of "
      "the raids I lead, the same as the rest of us."),
     ("W", "", "THE PLATE AT THE HEAD OF THE TABLE",
-     "Isaac didn't eat with us tonight, and the plate set for him at the head of the table went to the kids instead. "
-     "Word came down at supper that Isaac would eat at the desk. So {cook} split the plate into two bowls for the "
-     "two youngest kids on the east stand. {A} carried the bowls over. {B} sat with the kids and made them eat "
-     "slowly, so they wouldn't be sick after so many days of half rations. The kids had never sat at the head of the "
-     "table before, and the smaller one asked if it was somebody's birthday. Nobody could answer, because nobody "
-     "could remember the last time we had enough food to celebrate one. I want to bring home enough that Isaac's "
-     "plate isn't the extra one."),
+     "Isaac's plate from the officers' table went to the kids tonight instead. Word came down at supper that Isaac "
+     "would eat at his desk. So {cook} split the plate into two bowls for the two youngest kids on the east stand. "
+     "{A} carried the bowls over. {B} sat with the kids and made them eat slowly, so they wouldn't be sick after so "
+     "many days of half rations. The kids had never been given an officer's plate before, and the smaller one asked "
+     "if it was somebody's birthday. Nobody could answer, because nobody could remember the last time we had enough "
+     "food to celebrate one. I want to bring home enough that Isaac's plate isn't the extra one."),
     ("W", "", "THREE HOLES, NOT TWO",
      "The armourer set up a bench by the gate this afternoon and spent hours punching new holes in people's belts. "
      "After so many days of short rations half the FOB is holding their trousers up by hand. {A} held out a belt and "

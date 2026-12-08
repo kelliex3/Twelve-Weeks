@@ -123,9 +123,9 @@ POOLS["seek.arrive"] = [
      "agreed on a promise. If they were ever split up, they would look at that star at night and know the other was "
      "looking too. The sentry asked which star it was, so {A} pointed, and by the next watch the sentry was looking "
      "for it as well. By the end of the week the whole watch had a name for it. Two of them were going up the ladder "
-     "with {A} after their shift. The trouble is that {A} hardly sleeps. On the trucks before today's raid {A} could "
-     "barely keep {A_his} eyes open and nearly dropped a full pack off the tailgate. I'm letting {A} keep the roof, "
-     "but not on the nights before a raid."),
+     "with {A} after their shift. The trouble is that {A} hardly sleeps. On the {trucks} before today's raid {A} "
+     "could barely keep {A_his} eyes open and nearly dropped a full pack off the side. I'm letting {A} keep the "
+     "roof, but not on the nights before a raid."),
     ("W", "", "SECTION 312, ROW F, SEAT 14",
      "{A} arrived at the FOB today with an old ticket stub for this stadium, section 312, row F, seat 14, worn as "
      "soft as cloth. Before the outbreak {A} and {Q} sat in the two seats side by side at every home game. {A} "
@@ -412,8 +412,8 @@ POOLS["seek.ask"] = [
      "room, at the place where {Q} was last seen. The other end swung round to mark a day's walk for someone tired "
      "and hungry. Every week {A} lets the string out by a finger's width. The circle is creeping across the chart "
      "toward our own walls. \"One day it will reach us,\" {A} said. I measured it, and at this rate it reaches our "
-     "gate in about a month. I said yes to two patrols this week. That is two people who won't be on the trucks for "
-     "the raids."),
+     "gate in about a month. I said yes to two patrols this week. That is two people who won't be on the {trucks} "
+     "for the raids."),
     ("W", "", "THE FIREFLY ON THE WALL",
      "{A} went out with the afternoon patrol today to look at a small firefly. It was painted under the eaves of a "
      "house at the edge of the cleared zone. An old Firefly who works in the motor pool told {A} what it means. "
@@ -581,8 +581,8 @@ POOLS["week.2"] = [
      "nothing. One of those two sat behind the sandbags afterwards crying quietly, after telling everyone for a week "
      "about hunting deer before the outbreak. Bullets are counted out on the range like food. So the test cost us "
      "more than a day of ammunition, and the quartermaster wrote the number down in front of me. The two who missed "
-     "will wait at the trucks and run in last. Once our raids bring home enough bullets to spare, I'll take them "
-     "back to the range myself."),
+     "will stay near the trucks on the next raid and carry crates. Once our raids bring home enough bullets to "
+     "spare, I'll take them back to the range myself."),
     ("W", "", "THREE-QUARTER CARDS",
      "We start our second week at the stadium with {n} of us. The quartermaster has already moved our crew from full "
      "ration cards to three-quarter cards. Our first week of raids brought home less than we ate. The quartermaster "
@@ -630,12 +630,12 @@ POOLS["week.3"] = [
      "bottom of the sack. The bakers scrape every loaf now, and nobody asks what they scraped off. Mine had a green "
      "edge today and I ate it anyway. Tomorrow I'm opening every sack of flour before it goes on the truck."),
     ("W", "", "MOVED TO THE MIDDLE",
-     "I wrote out our crew's raid order this morning, who runs in first and who waits at the trucks longest. Then I "
-     "pinned it to the door of the bunk room. Within the hour one of ours came and asked me to be moved from first "
-     "to last. Their reason was plain, and I believed it. Two weeks ago that person went down in the first minutes "
-     "and spent three days with a split scalp. That person hasn't slept properly since. I moved them to the middle "
-     "instead of the end. I can't fill the front of the line with only the ones who aren't afraid. They thanked me "
-     "for it, and I felt worse."),
+     "I wrote out our crew's order of march this morning, who walks first and who walks last. Then I pinned it to "
+     "the door of the bunk room. Within the hour one of ours came and asked me to be moved from first to last. Their "
+     "reason was plain, and I believed it. Two weeks ago that person went down in the first minutes and spent three "
+     "days with a split scalp. That person hasn't slept properly since. I moved them to the middle instead of the "
+     "end. I can't fill the front of the line with only the ones who aren't afraid. They thanked me for it, and I "
+     "felt worse."),
     ("W", "", "TWO SACKS FOR ONE",
      "The crew from the west stand lent us a sack of rice this morning. Our stores ran out a day before the "
      "quartermaster's next issue. They want two sacks back by the end of next week. Their crew leader shook my hand "
@@ -663,7 +663,7 @@ POOLS["week.3"] = [
      "raiders' cloaks the colour of wet earth. They say that colour is harder to see among the old houses. Our "
      "raiders came home with more wounds last week than any other household. The cloth came from our last good raid, "
      "three bolts of it, and it isn't enough for everyone. The weavers asked me who should get the cloaks, because I "
-     "lead the raids. I gave them to the ones who run in first. Tonight I have to sit at supper with the ones who "
+     "lead the raids. I gave them to the ones who walk in front. Tonight I have to sit at supper with the ones who "
      "didn't get one."),
 ]
 
@@ -677,8 +677,8 @@ POOLS["week.4"] = [
      "{Cook} packed the carrots from the rooftop beds in damp sand in barrels along the old equipment tunnel this "
      "week. The sergeant has posted a guard on them. It's the only thing in the stadium anyone guards with a "
      "straight face. I walked past twice today just to look at the orange tops in the dark. Those carrots are four "
-     "meals at most for {n} people. Isaac has stopped at the barrels twice this week. Before he stops a third time, "
-     "the shelves beside them should be full of what our raids brought home."),
+     "meals at most for {n} people. Word is that Isaac has asked about the barrels twice this week. Before he stops "
+     "a third time, the shelves beside them should be full of what our raids brought home."),
     ("W", "", "THE STRETCHER LESSON",
      "{Medic} spent the morning teaching our crew how to carry a stretcher properly. Last week two of ours were "
      "carried home from a raid with their wounds opening wider at every step. It takes four people, one at each "
@@ -970,12 +970,13 @@ POOLS["week.9"] = [
      "it will be black with mould by the end of the week. I'm taking blankets home from the next raid, as many as "
      "the truck can hold, and until then we sleep on the deck."),
     ("W", "", "ISAAC WANTS A LIST",
-     "Isaac asked every crew leader today for a list in three columns: who can still fight, who can only work, and "
-     "who can do neither. I sat on my bunk with the paper for an hour before I wrote anything. Putting a person in "
-     "the last column feels like giving up on them. In the end there were {n} names, two in the middle column and "
-     "none in the last, and that is a lie. One of the two I moved up can't lift a pack since a shoulder wound three "
-     "weeks ago. The other one's hands shake too badly to hold a knife steady. I'll keep them both at the trucks and "
-     "away from the fighting on the next raid. Isaac can shout at me if he finds out."),
+     "A lieutenant brought an order from Isaac today. Every crew leader must hand in a list in three columns: who "
+     "can still fight, who can only work, and who can do neither. I sat on my bunk with the paper for an hour before "
+     "I wrote anything. Putting a person in the last column feels like giving up on them. In the end there were {n} "
+     "names, two in the middle column and none in the last, and that is a lie. One of the two I moved up can't lift "
+     "a pack since a shoulder wound three weeks ago. The other one's hands shake too badly to hold a knife steady. "
+     "I'll keep them both at the trucks and away from the fighting on the next raid. Isaac can shout at me if he "
+     "finds out."),
     ("S", "", "NINE EGGS FOR THE SICK HUT",
      "The hens laid nine eggs this week, the most since we came, and the Elders sent every one to the sick hut. A "
      "child asked me why the crew gets none, since we are the ones who go out and fight. I said the sick need them "

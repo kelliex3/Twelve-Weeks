@@ -301,7 +301,7 @@ POOLS["grief.item"] = [
      "hand and waved {B} through. The sentry knew {A} too. I'm counting that as a kindness, not a breach."),
     ("*", "", "WRAPPED IN A SHIRT",
      "{B} has wrapped {A_item} in the last shirt {A} left on the washing line. {B_He} packed the bundle at the "
-     "bottom of {B_his} bag under the spare socks. Before every raid {B} stops at the same post by the trucks and "
+     "bottom of {B_his} bag under the spare socks. Before every raid {B} stops at the same post by the {trucks} and "
      "checks the bundle by feel, without taking it out. The shirt has never been unwrapped. {B} took it off the line "
      "the day after the funeral, still damp, and has not let anyone wash it since. I asked {B} once what would "
      "happen if the bag got lost, and {B_he} looked at me as if I had asked something cruel. Maybe I had."),
@@ -705,11 +705,11 @@ POOLS["grief.ritual"] = [
      "one who brought home too little to fill the other trays."),
     ("W", "", "THE GAP IN THE LINE",
      "At morning formation today the squad left a gap a pace wide where {A} used to stand, on the sergeant's order. "
-     "They stood eyes front across it for the whole inspection. Isaac walked the line himself and stopped at the gap "
-     "for a moment before moving on. The recruit who was supposed to fill {A}'s place stood behind the gap instead. "
-     "The recruit stared at the back of the next person's head and turned red to the ears. That recruit had been "
-     "issued {A}'s helmet that morning and kept it tucked under one arm instead of wearing it. Tomorrow the line "
-     "closes up again, because the sergeant says one morning is what the FOB gives. I'd have kept the gap for a "
+     "They stood eyes front across it for the whole inspection. The lieutenant walked the line and stopped at the "
+     "gap for a moment before moving on. The recruit who was supposed to fill {A}'s place stood behind the gap "
+     "instead. The recruit stared at the back of the next person's head and turned red to the ears. That recruit had "
+     "been issued {A}'s helmet that morning and kept it tucked under one arm instead of wearing it. Tomorrow the "
+     "line closes up again, because the sergeant says one morning is what the FOB gives. I'd have kept the gap for a "
      "week, and I'd have been wrong. We need that recruit in the line more than we need the space."),
     ("W", "", "RED OVER THE ROOFTOPS",
      "A red flare went up from the stadium roof at midnight for {A}. It hung over the rooftops for most of a minute "

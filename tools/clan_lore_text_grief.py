@@ -234,8 +234,8 @@ POOLS["grief.item"] = [
     ("*", "", "A CRACK IN IT NOW",
      "{B} cracked {A_item} today by falling down a stairwell on the raid and landing on it. The fall itself did "
      "little harm, only a long, deep scrape down one shin that {medic} had to pick the grit out of. But the first "
-     "thing {B} did at the trucks was take it out and turn it over and over, looking for the damage. The rest of us "
-     "pretended to be busy with the crates. It was a single crack, right across. {B} limped to supper and back "
+     "thing {B} did at the {trucks} was take it out and turn it over and over, looking for the damage. The rest of "
+     "us pretended to be busy with the crates. It was a single crack, right across. {B} limped to supper and back "
      "without a complaint about the shin. Tonight {B} sat up by the lamp mending it with pine resin, and it held. "
      "{B} asked me if {A} would have been angry about it. I said {A} would have been angry about the shin and not "
      "the crack, and {B} laughed. I hope I was right."),
@@ -259,7 +259,7 @@ POOLS["grief.item"] = [
     ("*", "", "BACK FOR IT IN THE DARK",
      "{B} went back to the raid site alone tonight for {A_item}, the one thing of {A}'s that {B} carries everywhere. "
      "The trip ended with it safe, and with a gash across {B_his} palm. It had fallen out of {B_his} jacket during "
-     "the fighting, and {B} only noticed at the trucks while we were loading the wounded. I said no, because the "
+     "the fighting, and {B} only noticed at the {trucks} while we were loading the wounded. I said no, because the "
      "shooting had gone on for an hour and every infected for blocks around would be heading for the noise. {B} "
      "waited until I was busy with the stretchers and went anyway. A Runner came out of a doorway on the way back. "
      "{B} cut {B_his} hand open to the bone on a broken window getting away from it. {Medic} put nine stitches in "
@@ -390,7 +390,7 @@ POOLS["grief.map"] = [
     ("*", "sib", "FOUR MINUTES, THEN BACK",
      "The lead gave {B} four minutes at {site0} after the raid today. {B} spent one walking there, one standing "
      "where {A} was found. {B_He} spent two more looking at the dark stain that is still on the floor under the "
-     "dust. Then {B} said \"Right,\" walked back and carried crates to the trucks with everyone else until the last "
+     "dust. Then {B} said \"Right,\" walked back and carried crates to the {trucks} with everyone else until the last "
      "one was loaded. I counted the minutes. It was four exactly, and I don't know how {B} did it."),
     ("*", "par", "LUNCH AT THE SPOT",
      "After today's raid {B} ate lunch at {site0}, sitting in the dust. The wall at {B_his} back was the one where "
@@ -410,7 +410,7 @@ POOLS["grief.map"] = [
     ("*", "love", "THE LAST VIEW",
      "After today's raid {B} went to {site0} and stood where we found {A}, looking at everything {A} could have seen "
      "from there at the end. There was a bent signpost, a strip of sky between two roofs and a gutter full of dead "
-     "leaves. {B} turned all the way round twice and came back to the trucks white in the face. On the drive home "
+     "leaves. {B} turned all the way round twice and came back to the {trucks} white in the face. On the drive home "
      "{B} said that the worst part was that it wasn't even a good view. It was a gutter, and {A} lay there for hours "
      "looking at it. Before we left I went and looked at it myself, and {B} is right, there's nothing there. If we "
      "had found {A} sooner, {A} wouldn't have been lying there looking at that gutter at all. I'm the one who called "
@@ -436,13 +436,13 @@ POOLS["grief.map"] = [
      "to a child. I watched from the cart and didn't call {B} back. At supper everybody ate well and nobody talked "
      "much. It was the best haul we've had in two weeks, and I couldn't finish my bowl either."),
     ("*", "loss", "THE LAST ONE OUT",
-     "{B} was the last one back to the trucks today, because {B} wouldn't leave {site0}. After the raid {B} went to "
-     "stand where {A} was found. When the lead called everyone back because the shooting had drawn infected toward "
-     "us, {B} didn't move. The lead called twice. I went in and pulled {B} out by the jacket, and we reached the "
-     "trucks with Runners already in the street behind us. {B} caught a sleeve on a nail in the doorframe on the way "
-     "out and has a long cut down one forearm. It took eleven stitches from {medic} tonight. The lead hasn't spoken "
-     "to {B} since, and that's fair, and it's worse than shouting. I don't think I could have left that room either, "
-     "but next time I'll go in with {B} from the start."),
+     "{B} was the last one back to the {trucks} today, because {B} wouldn't leave {site0}. After the raid {B} went "
+     "to stand where {A} was found. When the lead called everyone back because the shooting had drawn infected "
+     "toward us, {B} didn't move. The lead called twice. I went in and pulled {B} out by the jacket, and we reached "
+     "the {trucks} with Runners already in the street behind us. {B} caught a sleeve on a nail in the doorframe on "
+     "the way out and has a long cut down one forearm. It took eleven stitches from {medic} tonight. The lead hasn't "
+     "spoken to {B} since, and that's fair, and it's worse than shouting. I don't think I could have left that room "
+     "either, but next time I'll go in with {B} from the start."),
     ("*", "", "A CLICKER ON THE SPOT",
      "{B} killed a Clicker at {site0} this afternoon, on the spot where {A} died, and then apologised to it. The "
      "raid was over, and the shooting had drawn the infected in from all around. But {B} wanted to see the place, so "
@@ -740,12 +740,12 @@ POOLS["grief.vow"] = [
     ("W", "", "ISAAC'S PATIENCE",
      "{B} went to the quartermaster's cage this morning and asked for extra ammunition. {B_He} also asked for the "
      "drawings of the river crossings where the Scars slip through at night. Two days ago Isaac told the whole camp "
-     "that the war will be won slowly, with numbers and ground. {A} used to believe every word of those speeches. "
-     "{B} listened to that one with arms folded and walked out before the end. {B} also asked for a second canteen "
-     "and two days of dry rations. That is what you carry when you don't plan to be back by dark. Nobody at the cage "
-     "asked {B} what any of it was for. Isaac has never lied to us about the numbers, but the numbers won't bring "
-     "{A} back, and {B} knows it. If {B} goes to that river alone, it will be because I stood in that line right "
-     "behind {B} and didn't ask."),
+     "over the speakers that the war will be won slowly, with numbers and ground. {A} used to believe every word of "
+     "those speeches. {B} listened to that one with arms folded and walked out before the end. {B} also asked for a "
+     "second canteen and two days of dry rations. That is what you carry when you don't plan to be back by dark. "
+     "Nobody at the cage asked {B} what any of it was for. Isaac has never lied to us about the numbers, but the "
+     "numbers won't bring {A} back, and {B} knows it. If {B} goes to that river alone, it will be because I stood in "
+     "that line right behind {B} and didn't ask."),
     ("S", "", "BEFORE THE PROPHET'S TREE",
      "{B} knelt at the Prophet's tree this morning, where we tie the cloth strips for the dead. {B_He} swore in a "
      "low steady voice to do {A}'s work as well as {B_his} own until the drying sheds are full again. The Elders who "
@@ -1037,11 +1037,11 @@ POOLS["grief.end.ok"] = [
      "feeding time, got nipped on the thumb, knocked flat and licked, and then took the lead from the dog handler. "
      "The handler wants to give the pup a proper name now that {A} is gone. {B} said no, and I'm on {B}'s side."),
     ("W", "", "ISAAC SAID BETTER",
-     "Isaac stopped in front of {B} at inspection this morning and said one word: \"Better\". It was the first time "
-     "since the funeral that {B} stood the line with clean boots, a clean rifle and a shave. Isaac looked at the "
-     "boots, then at {B}'s face, said it, and moved on down the line. {B} hadn't known anyone was watching. All day "
-     "{B} stood straighter, and at supper {B} told the story twice. Isaac doesn't hand out praise, and I'm glad this "
-     "one went to {B}."),
+     "The lieutenant stopped in front of {B} at inspection this morning and said one word from Isaac: \"Better\". It "
+     "was the first time since the funeral that {B} stood the line with clean boots, a clean rifle and a shave. The "
+     "lieutenant looked at the boots, then at {B}'s face, said it, and moved on down the line. {B} hadn't known "
+     "anyone was watching. All day {B} stood straighter, and at supper {B} told the story twice. Isaac doesn't hand "
+     "out praise, and I'm glad this one went to {B}."),
     ("S", "", "THE MORNING PRAYER",
      "{B} led the morning prayer today, in the turn that used to be {A}'s. On the second line {B}'s voice cracked, "
      "but it held on the third, and after that the faithful answered together, loud and steady. When it was over an "
@@ -1070,9 +1070,9 @@ POOLS["grief.end.bad"] = [
     ("*", "", "FIRST THROUGH EVERY DOOR",
      "Since the burial, {B} has run into every raid first and come home more badly hurt each time. {B_He} go{B_es} "
      "in without waiting for cover, as if being hurt would be a relief. Twice this week {B} went down and had to be "
-     "dragged back to the trucks. The second time {B} came round with a gash across the forehead, and the first "
+     "dragged back to the {trucks}. The second time {B} came round with a gash across the forehead, and the first "
      "thing {B_he} did was curse the people who carried {B_him}. {Medic} put eleven stitches in it and asked {B} to "
-     "sit out the next raid, and {B} refused. I'm keeping {B} at the trucks tomorrow whatever {B_he} say{B_s}, "
+     "sit out the next raid, and {B} refused. I'm keeping {B} at the {trucks} tomorrow whatever {B_he} say{B_s}, "
      "because next time nobody may get there in time."),
     ("*", "", "EVERYONE LOSES SOMEBODY",
      "{B} told a crying kid today that everyone loses somebody, so get up. The kid had fallen in the yard and "
@@ -1096,7 +1096,7 @@ POOLS["grief.end.bad"] = [
     ("*", "", "THREE RAIDS WITHOUT TALKING",
      "{B} has gone out on three raids since the burial and hasn't spoken to anyone on any of them, not even to call "
      "for help. Before today's raid the squad leader asked whether {B} wanted to stay home. {B} shrugged and said, "
-     "\"Whatever's easiest.\" On the way back {Medic} noticed blood dripping off {B}'s fingers onto the truck floor. "
+     "\"Whatever's easiest.\" On the way back {Medic} noticed blood dripping off {B}'s fingers onto the {truck} floor. "
      "It was a knife cut across the forearm, one that {B} had never mentioned. I'm not sending {B} out again until "
      "{B} talks to me."),
     ("*", "", "SPLIT KNUCKLES",
@@ -1249,7 +1249,7 @@ POOLS["mem.map"] = [
      "Today's raid took us back to {site0}, where {A} died. Once it was over, {C} asked the rest of us to wait "
      "outside for a minute. {C} went in alone and stood on the spot where it happened. Both of {C_his} hands were "
      "pressed flat against {C_his} legs, like someone waiting to be called. I counted sixty seconds on my watch "
-     "before {C} came out. Then {C} picked up the nearest crate and carried it to the trucks without stopping. It "
+     "before {C} came out. Then {C} picked up the nearest crate and carried it to the {trucks} without stopping. It "
      "was a crate for two people, and everyone could see {C_his} arms shaking. Two of the squad took their caps off "
      "while {C} was inside, and nobody had told them to. I timed it because I didn't know what else to do. That's "
      "the part of today I'm ashamed of."),
@@ -1263,17 +1263,17 @@ POOLS["mem.map"] = [
      "{C} asked to be on today's raid crew because we were going back near {site0}, where {A} died, and {C} had "
      "never seen the place. When the fighting was over {C} walked once around the spot, slowly, and pressed a palm "
      "against the ground where {A} fell. Then {C} told me it was smaller than {C} had pictured it, and slept on the "
-     "truck all the way home with {C_his} mouth open. I almost said no to {C} this morning, and I'm glad I didn't."),
+     "{truck} all the way home with {C_his} mouth open. I almost said no to {C} this morning, and I'm glad I didn't."),
     ("*", "C", "A GREY PATCH",
      "The stain where {A} died at {site0} has faded to a grey patch. After today's raid {C} stood next to it with "
-     "both hands in {C_his} pockets until the trucks were loaded. A new scout who joined after {A} was gone asked "
+     "both hands in {C_his} pockets until the {trucks} were loaded. A new scout who joined after {A} was gone asked "
      "what it was. {C} said \"{A}, a friend of ours,\" and then spent a quarter of an hour telling the scout stories. "
      "{A} used to steal the last potato from the pot and blame whoever was standing nearest. The scout laughed in "
      "the right places. I think {C} needed to tell it to somebody who didn't already know. So tomorrow I'm putting "
      "the two of them on the same watch."),
     ("*", "C", "ONE CIGARETTE, SAVED",
      "{C} had been saving one of {A}'s cigarettes for the day a raid took us back to {map0}, and today was that day. "
-     "When the fighting was over and we were loading the trucks, {C} walked to {site0}, where {A} died. It took "
+     "When the fighting was over and we were loading the {trucks}, {C} walked to {site0}, where {A} died. It took "
      "three tries to light it, because {C_his} hands were shaking. {C} doesn't smoke. {C_He} held it pinched at the "
      "very end the way {A} always did. Then {C_he} took two pulls, coughed until {C_his} eyes ran, and stubbed it "
      "out carefully on the ground. A young scout asked whether {A} had been a good friend. {C} said {A} had been a "
@@ -1298,18 +1298,18 @@ POOLS["mem.map"] = [
      "fast without checking anything, with {C} a few steps behind. Today {C} did all the checking {A} skipped, and "
      "it cost us ten minutes we didn't really have. Nobody complained. I'd have waited an hour if {C} needed it."),
     ("*", "C", "{A}'S TUNE",
-     "One of the recruits started whistling near {site0} while we loaded the trucks after today's raid, and {C} "
+     "One of the recruits started whistling near {site0} while we loaded the {trucks} after today's raid, and {C} "
      "snapped at the recruit to stop. Then {C} clapped a hand over {C_his} own mouth, because it was the tune {A} "
      "always whistled. The recruit had no way of knowing that {A} died right there. The recruit went red and started "
      "to apologise. {C} shook {C_his} head and said to keep going. So the recruit whistled it all the way back to "
-     "the trucks, badly, while {C} walked behind with {C_his} eyes on the ground. Tonight I asked the recruit to "
+     "the {trucks}, badly, while {C} walked behind with {C_his} eyes on the ground. Tonight I asked the recruit to "
      "teach me the tune, because {C} won't be able to whistle it for a long time. Somebody should keep it."),
     ("*", "C", "SWEEPING A CLEAN FLOOR",
      "{C} swept the ground at {site0}, where {A} died, after today's raid, using a dead branch because we hadn't "
      "brought a broom. Nothing there needed sweeping. It took ten minutes. The squad stood around holding their "
      "weapons and pretending there was a reason to wait. Nobody wanted to be the one to call {C} back. When the dust "
-     "settled, {C} pulled off a glove, laid {C_his} palm flat on the cleared patch. Then {C} walked to the trucks "
-     "without looking back. A year ago I'd have called it foolish. Today I held the trucks for those ten minutes, "
+     "settled, {C} pulled off a glove, laid {C_his} palm flat on the cleared patch. Then {C} walked to the {trucks} "
+     "without looking back. A year ago I'd have called it foolish. Today I held the {trucks} for those ten minutes, "
      "and I would hold them again."),
     ("*", "C", "A SENTENCE LEFT OPEN",
      "At {site0} today {C} started to tell the new ones what {A} said just before {A_he} died there, and stopped "
@@ -1826,7 +1826,7 @@ POOLS["seek.find.turned"] = [
      "the one to think of that."),
     ("*", "", "WHICH ONE",
      "{Q} was one of six Runners in the courtyard at {site} after the raid, and {A} could not tell which one until "
-     "it was dead. They had come in after the noise, and they were between us and the trucks. The crew had to work "
+     "it was dead. They had come in after the noise, and they were between us and the {trucks}. The crew had to work "
      "through them one at a time while {A} watched each face and said \"No\" each time. The fourth was {Q}. {A} said "
      "\"No\" once more in the same flat voice, then \"Yes,\" and sat down on the cobbles with both hands over {A_his} "
      "face. We stayed with {A} on the cobbles until the light started to go, and nobody tried to move {A_him}. I let "
@@ -1861,7 +1861,7 @@ POOLS["seek.find.turned"] = [
      "{B} had dropped. By then there were infected on the lower floor, come to see what all the noise had been. The "
      "Runner at the end of the corridor was {Q}, and {A} went down on the floor and couldn't get up. \"Do it,\" {A} "
      "said. {B} didn't, because {B} needed to hear it twice. \"Say it again,\" {B} said, and {A} said it again, and "
-     "{B} did it. Then {B} picked {A} up off the boards and carried {A} on {B_his} back all the way to the trucks. "
+     "{B} did it. Then {B} picked {A} up off the boards and carried {A} on {B_his} back all the way to the {trucks}. "
      "{B} has been sitting with {A} by the fire ever since. I asked how {B} found the strength. {B} said it wasn't "
      "strength, it was anger at whatever did this to {Q}. I'm keeping both of them off tomorrow's raid."),
     ("*", "", "A KEY ON A STRING",

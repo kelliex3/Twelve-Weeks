@@ -279,8 +279,8 @@ POOLS["atk.fall"] = [
      "Scars. They were cutting through the east fence. The dogs went through the gap in one rush and took the Scars "
      "at the knees, and the fence held because of it. One of the Scars put an arrow in {A}'s chest before going "
      "down. {B} found {A} lying at the end of the run with the dogs packed around {A_him}, growling at anyone who "
-     "came close. They would not move until Isaac himself came down and called them off. {A} let those dogs out "
-     "knowing exactly how close the Scars were. Isaac knows that now, because I told him."),
+     "came close. They would not move until a handler came down with word from Isaac and called them off. {A} let "
+     "those dogs out knowing exactly how close the Scars were. Isaac knows that now, because I told him."),
     ("W", "", "{A} DID NOT CALL IN",
      "{A} was killed at the road checkpoint last night, when the Scars came up the drainage culvert behind the post "
      "instead of along the road. At midnight the radio gave {A}'s call sign once, in an ordinary voice, and then "
@@ -289,12 +289,12 @@ POOLS["atk.fall"] = [
      "was there."),
     ("W", "", "A HOLE IN THE ROSTER",
      "{A} was one of the six we lost when the Scars hit the south gate last night. {B} was beside {A} when the arrow "
-     "came through the gap in the gate. This morning Isaac walked the line of the dead in the yard, as he always "
-     "does, and said each name aloud. {B} walked behind him with the clipboard, because {B} keeps the duty roster "
-     "and has to strike the names off it. At {A}'s name Isaac stopped no longer than at the others. {B} wrote it in "
-     "capitals like all the rest, but pressed so hard that the pencil went through the paper. Afterwards I found {B} "
-     "in the roster office copying the whole page out again, because of the hole. Isaac has walked lines like that "
-     "more times than anyone here. I'd like to ask him how he does it, but I'm afraid of what he'd tell me."),
+     "came through the gap in the gate. This morning Isaac read the names of the dead over the speakers, one by one, "
+     "as he always does. {B} stood by the speaker post with the clipboard, because {B} keeps the duty roster and has "
+     "to strike the names off it. At {A}'s name Isaac paused no longer than at the others. {B} wrote it in capitals "
+     "like all the rest, but pressed so hard that the pencil went through the paper. Afterwards I found {B} in the "
+     "roster office copying the whole page out again, because of the hole. Isaac has read lists like that more times "
+     "than anyone here. I'd like to ask him how he does it, but I'm afraid of what he'd tell me."),
     ("W", "", "THE LADDER AT THE SOUTH GATE",
      "{A} died at the infirmary door tonight, after a Scar ladder came down on {A} at the south gate. The Scars had "
      "built ladders out of fence rails. When ours pushed the first one off the wall, it fell across the gate and "

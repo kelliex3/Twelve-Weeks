@@ -443,7 +443,7 @@ PAST["island"] = [
      "{A_he} went down to the shore every morning of that month to lay a flat stone at the waterline. The tide took "
      "one each night, so {A} brought another each morning, thirty in all, until the Elders rang the bell again. {A} "
      "still carries the thirty-first in {A_his} pocket. The bell rang on the morning {A_he} had brought it down, and "
-     "it never went into the sea. I've seen {A} turning that stone over at the trucks before every raid, and I used "
+     "it never went into the sea. I've seen {A} turning that stone over at the boats before every raid, and I used "
      "to think it was nerves."),
 ]
 PAST["hillvillage"] = [
@@ -551,7 +551,7 @@ PAST["portland"] = [
      "of onions on {A_his} lap, and halfway down something large bumped the hull from underneath and moved off. The "
      "boatman never stopped singing and never looked down. Afterwards the boatman told {A} that singing kept the "
      "hands from shaking. The day the singing stopped would be the day the pole slipped. {A} called it the bravest "
-     "thing {A_he} ever saw, from the most frightened person {A_he} ever met. I hum under my breath at the trucks "
+     "thing {A_he} ever saw, from the most frightened person {A_he} ever met. I hum under my breath at the {trucks} "
      "before every raid, and until {A} looked at me while telling it, I thought nobody had noticed."),
     ("*", "", "FISH IN A DROWNED BANK",
      "{A} spent a whole year in Portland dropping crumbs through the revolving door of a flooded bank. They were for "
@@ -992,11 +992,11 @@ PAST["kennels"] = [
      "{A} dug the grave for the best tracker the stadium kennels ever had. At the fire tonight {A} talked to {B} "
      "about the day the whole stadium turned out for a dog. The tracker had died of old age in the straw after "
      "finding more lost patrols than anyone could count. {A}, who was fourteen, spent a whole day digging the hole "
-     "in the yard. Isaac came down and stood with everyone else. A sergeant with a voice like gravel said that dog "
-     "had found more of the living than any soldier in the yard. Then three hundred soldiers saluted a hole with a "
-     "dog in it, and {A} cried in front of all of them. {B} asked whether {A} thinks anyone would turn out like that "
-     "for one of us. {A} said probably not, because a good dog never once let anybody down. I said they would, and "
-     "{A} looked at me as if I'd lied to a child, and maybe I had."),
+     "in the yard. Isaac sent word that everyone off watch should go down and stand with the dog. A sergeant with a "
+     "voice like gravel said that dog had found more of the living than any soldier in the yard. Then three hundred "
+     "soldiers saluted a hole with a dog in it, and {A} cried in front of all of them. {B} asked whether {A} thinks "
+     "anyone would turn out like that for one of us. {A} said probably not, because a good dog never once let "
+     "anybody down. I said they would, and {A} looked at me as if I'd lied to a child, and maybe I had."),
 ]
 PAST["cannery"] = [
     ("*", "", "THE NOISE ON THE LINE",
@@ -1011,7 +1011,7 @@ PAST["cannery"] = [
      "paid in tins of sardines. {A} drove at fifteen and took the last corner so fast that the forklift tipped over "
      "on its side. {A} was thrown clear with a broken collarbone. The winner was a woman with a limp who shared the "
      "sardines with everyone, {A} included. I'd have liked to know that woman, and I'm keeping {A} away from our "
-     "trucks."),
+     "{trucks}."),
     ("*", "", "THE FISH SMELL",
      "{A} told {B} tonight that in the cannery town the smell of fish was in everything, the beds and the hair and "
      "the wooden spoons. Nobody noticed it until a visitor came. When {A} was twelve, a trader's kid held {A_his} "
@@ -1212,3 +1212,6 @@ PAST["hermit"] = [
      "{A} says {A_he} {A_does} not know if that is what {A_he} heard, but it was company. {B} asked whether {A} "
      "still goes down to the rocks, and {A} said yes, most nights. I will walk down with {A} tomorrow evening."),
 ]
+
+# the Boston QZ backstories are told as the old Seattle QZ (user 12-08: no Boston QZ)
+PAST["seaqz"] = PAST["seaqz"] + PAST.pop("bostonqz")

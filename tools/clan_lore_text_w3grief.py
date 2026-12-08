@@ -739,8 +739,8 @@ POOLS["grief.item"] = [
      "watching every spoonful. I don't know if the drawing did it, but I'm finding that child more ration slips."),
     ("*", "", "{A}'S NAME ON A TAG",
      "{B} tied a small leather tag to {A_item} today, with {A}'s name burned into it with a hot nail. Now nobody can "
-     "ever take it by mistake. Things get mixed up on the trucks after every raid. Last week it spent a whole day in "
-     "someone else's pack before {B} tracked it down. {B} worked on the letters for an hour by the lamp and went "
+     "ever take it by mistake. Things get mixed up on the {trucks} after every raid. Last week it spent a whole day "
+     "in someone else's pack before {B} tracked it down. {B} worked on the letters for an hour by the lamp and went "
      "over each one twice. Anyone who picks it up now will know whose it was. {B} showed me the tag afterwards and I "
      "said the letters were neat, and they were."),
     ("*", "", "STITCHED AROUND IT",
@@ -764,11 +764,12 @@ POOLS["grief.item"] = [
      "them moved a marker off the edge of the paper and set it down on top of {A_item}. It counted as part of the "
      "plan. Nobody made a comment about it. I'll make sure {B} is in that room again for the next planning."),
     ("W", "", "KEEP IT CLEAN, SAID ISAAC",
-     "Isaac stopped at {B} during inspection this morning, because {A_item} was hanging from {B}'s belt, which is "
-     "against kit rules. Isaac knew {A}, and looked at it for a long moment while the whole line waited. \"Keep it "
-     "clean,\" Isaac said, and moved on. {B} spent the evening on the bunk with a rag and a tin of grease, polishing "
-     "it until it shone. The sergeant told me afterwards that Isaac had just let {B} break kit rules in front of "
-     "sixty people. I take that as a pass, and I'll make sure {B} doesn't push it any further."),
+     "The lieutenant stopped at {B} during inspection this morning, because {A_item} was hanging from {B}'s belt, "
+     "which is against kit rules. The lieutenant knew {A}, and looked at it for a long moment while the whole line "
+     "waited. \"Keep it clean,\" the lieutenant said, and moved on. {B} spent the evening on the bunk with a rag and a "
+     "tin of grease, polishing it until it shone. The sergeant told me afterwards that the lieutenant had just let "
+     "{B} break kit rules in front of sixty people. I take that as a pass, and I'll make sure {B} doesn't push it "
+     "any further."),
     ("W", "", "A DAY AT THE ARMOURER'S BENCH",
      "{B} spent the whole day off at the armourer's bench cleaning {A_item}. It came back with {A}'s things caked in "
      "dirt and dried blood. Until today {B} could not look at it long enough to clean it. The armourer set out a "

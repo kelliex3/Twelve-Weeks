@@ -2157,9 +2157,9 @@ POOLS["mercy.end"] = [
      "still asked me why it had gone so quiet. I didn't know what to tell them."),
     ("*", "par Anokid Bnokid", "WHAT {A} WHISPERED",
      "{A} died last night after whispering something to {B}, and {B} has not told anyone what it was. {A} had been "
-     "bleeding inside for three days, ever since the truck rolled on the way back from the raid. Every breath was a "
-     "fight. Whatever {A} asked for, {B} did it alone, with the shutters closed. At midnight {B} came out to ask me "
-     "for a shovel. I dug beside {B} until two in the morning, because I wasn't going to let {B} do that alone."),
+     "bleeding inside for three days, ever since the {truck} rolled on the way back from the raid. Every breath was "
+     "a fight. Whatever {A} asked for, {B} did it alone, with the shutters closed. At midnight {B} came out to ask "
+     "me for a shovel. I dug beside {B} until two in the morning, because I wasn't going to let {B} do that alone."),
     ("*", "chi Anokid Bnokid", "A LOAF BY THE BED",
      "{A} died before supper, and {B} was the one who ended it. {A} could no longer swallow and asked {B} to stop it "
      "before the hunger did. This morning {B} baked a loaf for {B_his} {A_rel} from the last of {B_his} flour "
@@ -2445,11 +2445,11 @@ POOLS["fade.starve"] = [
      "{A} died this morning. When {B} went to fold {A_his} blanket, {B_he} found three tins of meat under the bunk "
      "that {A} had never opened. They were {A_his} shares from the last raids we won, the only meat anyone got "
      "lately. {A} had kept every one for {B}, because {B} had a cough that would not go away. {A} was afraid {B} "
-     "would not get through the hungry stretch. {A_He} had told us {A_he} ate {A_his} share at the trucks on the way "
-     "home. {B} sat down on the floor with the tins in {B_his} lap and couldn't get up again. {Medic} and I had to "
-     "lift {B} onto the bunk. Tonight I opened one of the tins and fed {B} myself, a spoonful at a time, because {B} "
-     "wouldn't touch it otherwise. If my raids had brought home more than three tins in a month, {A} would not have "
-     "had to choose."),
+     "would not get through the hungry stretch. {A_He} had told us {A_he} ate {A_his} share at the {trucks} on the "
+     "way home. {B} sat down on the floor with the tins in {B_his} lap and couldn't get up again. {Medic} and I had "
+     "to lift {B} onto the bunk. Tonight I opened one of the tins and fed {B} myself, a spoonful at a time, because "
+     "{B} wouldn't touch it otherwise. If my raids had brought home more than three tins in a month, {A} would not "
+     "have had to choose."),
     ("*", "love Anokid", "ONE POTATO BETWEEN THEM",
      "{A} died in the early hours, while {B} was asleep beside {A_him}. Last night the two of them had one potato "
      "between them, all that was left of their share after another raid that came home short. {A} cut it in two, "
@@ -2585,7 +2585,7 @@ POOLS["fade.starve.kid"] = [
      "empty for a year. {B_He} warmed the jar in hot water and scraped the inside with a spoon. Then {B_he} held the "
      "spoon to {A}'s mouth. \"It tastes like nothing,\" {A} said. {B} told {A_him} that is how you know it's the good "
      "kind, and {A} smiled and went to sleep. The jar is on {B}'s shelf now. There was honey in the back rooms of a "
-     "raid site we left early last week. I called the crew back to the trucks before anyone had searched them."),
+     "raid site we left early last week. I called the crew back to the {trucks} before anyone had searched them."),
     ("*", "Akid kin", "FIVE APPLE PIPS",
      "{A} died this week, and two of the five apple pips {B} planted for {A_him} have come up behind the stable. The "
      "last apple in camp came home from a raid a month ago. {A} chewed the core down to the pips because there was "
@@ -2674,9 +2674,9 @@ POOLS["lone.lost"] = [
     ("*", "C Anokid", "NOBODY WAITED UP",
      "{A} didn't come back from {map} today, and none of us noticed until supper. We got back at dusk, tired and "
      "loud. It wasn't until the bowls were going round that {C} asked where {A} was, and nobody could say. Everybody "
-     "thought {A} had been on the other truck. {C} went to {A}'s bunk by the door and sat down on it, so that at "
+     "thought {A} had been on the other {truck}. {C} went to {A}'s bunk by the door and sat down on it, so that at "
      "least somebody was waiting. It was the one with {A_item} hung beside it. I sat with {C} until midnight. I'm "
-     "supposed to count everybody onto the trucks before we leave, and today I didn't do it."),
+     "supposed to count everybody onto the {trucks} before we leave, and today I didn't do it."),
     ("*", "C Anokid", "THE LIST UNDER THE PILLOW",
      "{A} didn't come home from {map} today, and tonight {C} found a list under {A}'s pillow of everything {A} had "
      "ever borrowed in camp. Every item has the name of its owner and a tick when it went back: a saw, two needles, "
@@ -2695,8 +2695,8 @@ POOLS["lone.lost"] = [
      "{C} has had that pack at the foot of {C_his} bunk all evening, with {A_item} sticking out of the flap. {C_He} "
      "keep{C_s} getting up to check the gate. No filter is worth {A}, and I let {A} go back for it alone."),
     ("*", "C Anokid", "A PORTION BY THE STOVE",
-     "We came back from {map} today one short, and the one missing is {A}. On the way out to the trucks {A} was at "
-     "the back of the line, and when we counted at the trucks, {A} wasn't there. We waited until the light started "
+     "We came back from {map} today one short, and the one missing is {A}. On the way out to the {trucks} {A} was at "
+     "the back of the line, and when we counted at the {trucks}, {A} wasn't there. We waited until the light started "
      "to go and then had to leave. {Cook} kept {A}'s portion warm at the side of the stove all evening. At midnight "
      "{C} ate it so it wouldn't spoil and said sorry to the empty bunk while doing it. We go back at first light, "
      "and I'm the one who counted too late."),
@@ -2708,14 +2708,14 @@ POOLS["lone.lost"] = [
      "made {C} come in."),
     ("*", "C Anokid", "THE DOG AT THE GATE",
      "{A} hasn't come back from {map}. The dog {A} always fed from {A_his} own bowl has been sitting at the gate "
-     "since the trucks came in. It won't eat and won't come in when it's called. After supper {C} took a blanket out "
-     "and sat beside it. I let them both stay out past curfew. I took the gate watch myself so that nobody would "
+     "since the {trucks} came in. It won't eat and won't come in when it's called. After supper {C} took a blanket "
+     "out and sat beside it. I let them both stay out past curfew. I took the gate watch myself so that nobody would "
      "make them come in."),
     ("*", "C Anokid", "THE STORY WITH NO END",
      "{A} didn't come back from {map} today, halfway through a story. Last night at the fire {A} was telling the "
      "kids about {A_from}. It was about the night the whole street flooded and the neighbours rowed to each other's "
      "houses in bathtubs. {A} stopped at the best part and promised to finish it tonight. The kids came to the fire "
-     "tonight and asked {C} where {A} was. {C} told them the truth, that {A} hadn't come back with the trucks. One "
+     "tonight and asked {C} where {A} was. {C} told them the truth, that {A} hadn't come back with the {trucks}. One "
      "of them asked if {C} knew the ending. {C} said they would wait for {A} to tell it. I hope {C} is right, and "
      "tomorrow we go to look."),
 ]
@@ -2726,7 +2726,7 @@ POOLS["lone.walkout"] = [
      "boards and the floor beneath it swept. {A} had stopped eating more than half of {A_his} bowl a week ago and "
      "gave the rest to the kids. When {C} asked why, {A} said that {A_he} {A_was} no use on the raids and the food "
      "should go to people who were. {A} walked out in the clothes {A_he} had on, without even a coat. I put {A} on "
-     "the trucks only once last week, and I think that is when it started."),
+     "the {trucks} only once last week, and I think that is when it started."),
     ("*", "C Anokid", "THE GATE LEFT OPEN",
      "The gate was a hand's breadth open this morning, and {A}'s bunk was empty. {C} followed the footprints in the "
      "mud down the road as far as the first bridge. They were {A}'s, with the worn-down left heel, and they did not "

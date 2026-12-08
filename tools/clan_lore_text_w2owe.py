@@ -8,7 +8,7 @@ POOLS["owe"] = [
      "full pack when the top bolts tore out of the wall. {B}, who was standing underneath, didn't step back. {A} "
      "landed across {B_his} shoulders and they went down together. Under all that weight {B_his} right knee bent "
      "sideways. Tonight the knee is swollen tight and purple, and {medic} thinks something inside it is torn. On the "
-     "walk to the trucks {B} said {B_his} {A_rel} had never been that heavy when they were kids. {A} carried both "
+     "walk to the {trucks} {B} said {B_his} {A_rel} had never been that heavy when they were kids. {A} carried both "
      "packs all the way home and wouldn't give either one back. Tonight {A} did {B}'s washing as well. That knee "
      "keeps {B} off the next two raids at least, and we were already short of people."),
     ("*", "sib", "WHO TOOK THE WINDOW BUNK",
@@ -65,7 +65,7 @@ POOLS["owe"] = [
      "been cut too. {A} wouldn't sit down to be looked at and kept saying {A_he} {A_was} fine. Then the lamp showed "
      "the back of {A_his} coat sliced open and the shirt under it black with blood. {B}, with eleven fresh stitches "
      "in {B_his} own arm, sat {A} down and stitched {A_his} back until the thread ran out. I should have checked "
-     "them both at the trucks, and I didn't."),
+     "them both at the {trucks}, and I didn't."),
     ("*", "love", "{A} WON'T LET GO OF {B}",
      "{B} grabbed a knife by the blade at {site} today to keep it out of {A}'s chest. {A} was on {A_his} back with "
      "one of the {enemy} kneeling on {A_him}, and {B} had already lost {B_his} own weapon. So {B} took hold of the "
@@ -197,7 +197,7 @@ POOLS["owe"] = [
      "down\", \"stop\", while the {enemy} were still close enough to hear. On the way a second blast threw a piece of "
      "metal into the back of {B}'s leg, and {B} kept walking and kept whispering. {Medic} washed {A}'s eyes out for "
      "an hour tonight, and {A} can see again, though everything is still blurred and red. The metal in {B}'s leg was "
-     "as long as a thumb, and it came out with a sound I don't want to hear again. When we reached the trucks, {A} "
+     "as long as a thumb, and it came out with a sound I don't want to hear again. When we reached the {trucks}, {A} "
      "didn't let go of {B}'s hand, and {B} didn't ask {A} to. I was the one who said we'd leave by that way, and "
      "tomorrow I'll pick the way out myself and walk it first."),
     ("*", "", "THE BEAM AND THE DUST",
@@ -218,16 +218,16 @@ POOLS["owe"] = [
      "crate, sat down at the bottom and smiled up at us like a drunk. {B} knew what that meant. {B} took one deep "
      "breath at the top, went down without stopping and hauled {A} up the steps by the pack straps. At the top {B} "
      "fainted too and hit {B_his} head on the door frame. The cut along {B_his} hairline needed nine stitches and "
-     "bled all over the truck. {A} woke up with a headache and threw up twice. Tonight {A} has been sniffing every "
+     "bled all over the {truck}. {A} woke up with a headache and threw up twice. Tonight {A} has been sniffing every "
      "doorway in camp out loud before going through it. I'm the one who sent {A} after that crate, and I didn't "
      "check the cellar first."),
     ("*", "", "A HATCHET IN THE BACK",
      "A thrown hatchet meant for {A} went into {B}'s back below the shoulder at {site} today, because {B} stepped "
      "into its path. {A} had turned to look for the rest of us and never saw it coming. {B} saw it leave the "
      "thrower's hand and threw {B_himself} across the gap. The blade went in two fingers deep and stuck there. {B} "
-     "told us not to pull it out, so we carried {B} back to the trucks face down with the hatchet still in. {Medic} "
-     "took it out tonight and sewed the muscle and the skin in two layers. If {B} had been an inch to the left, "
-     "{Medic} says, the blade would have gone into the lung. {A} hasn't been out of the infirmary all evening. "
+     "told us not to pull it out, so we carried {B} back to the {trucks} face down with the hatchet still in. "
+     "{Medic} took it out tonight and sewed the muscle and the skin in two layers. If {B} had been an inch to the "
+     "left, {Medic} says, the blade would have gone into the lung. {A} hasn't been out of the infirmary all evening. "
      "{A_He} sat on the floor with {A_his} back against the wall and kept refilling {B}'s water cup before it was "
      "empty. When {B} fell asleep, {A} fell asleep sitting up. I sent the two of them to that corner together. I'll "
      "put them together again tomorrow, because I've seen what they do for each other."),
@@ -241,7 +241,7 @@ POOLS["owe"] = [
      "into it in the open, and every move was dragging {A} deeper. {B} had no cutters, so {B} pulled the strands "
      "apart one at a time. By the time {A} was free, {B_his} palms and forearms were torn in more than thirty "
      "places. {B_his} coat was hanging off {B_him} in strips. {Medic} spent the evening picking rust out of the cuts "
-     "with tweezers, and {B} has a fever starting already. {A} gave {B} {A_his} own coat on the truck and hasn't "
+     "with tweezers, and {B} has a fever starting already. {A} gave {B} {A_his} own coat on the {truck} and hasn't "
      "asked for it back, even though {A} is the one shivering tonight. If that fever climbs, we have nothing to give "
      "{B} for it, and I'm the one who sent the two of them across that ground."),
     ("*", "", "TWENTY-THREE PIECES IN A TIN",

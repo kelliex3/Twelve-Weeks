@@ -534,9 +534,9 @@ POOLS["love.grow"] = [
      "{A} and {B} got a reprimand from the sergeant this morning for wearing each other's rank tabs. Last night {A} "
      "unpicked the tab off {A_his} own sleeve and stitched it onto {B}'s jacket as a joke. So {B} borrowed the "
      "sewing kit from the infirmary and did the same back. They turned up at breakfast like that, dead serious, "
-     "eating their porridge. The sergeant wrote both their names down in front of the whole mess. Isaac walked past "
-     "the table on his way out and didn't even slow down, but I saw the corner of his mouth go up. They have to "
-     "unpick the tabs by tonight, and they're taking a very long time over it."),
+     "eating their porridge. The sergeant wrote both their names down in front of the whole mess. The lieutenant "
+     "walked past the table on his way out and didn't even slow down, but I saw the corner of his mouth go up. They "
+     "have to unpick the tabs by tonight, and they're taking a very long time over it."),
     ("W", "love", "SOMEBODY LEFT THE FLOODLIGHT ON",
      "{B} came back from the south bridge patrol six hours late, and {A} waited under the floodlight over the east "
      "ramp for all six. The light should have gone off at dimming time. But {A} talked the duty officer into leaving "
@@ -1170,13 +1170,13 @@ POOLS["love.wed"] = [
      "and then a long day apart. I swapped {B} off it before supper, and if the sergeant wants to shout at somebody, "
      "the sergeant can shout at me."),
     ("W", "love", "THE LIGHTS ON FOR AN HOUR",
-     "{A} and {B} were married tonight under the east floodlights, and Isaac ran the generator an extra hour for it. "
-     "He stood at the switch himself. Every floodlight on the east side came on at once. The people in the stands "
-     "cheered loud enough to set off every dog in the kennels. {A} and {B} said their words under the lights in the "
-     "cleanest shirts we could find between us. A flat cake with real flour in it had been made by {cook}, one thin "
-     "slice each. Through the whole of the vows {A} cried, and {B} kept wiping {A}'s face with a sleeve. That hour "
-     "of fuel means the bunkrooms go without heat for two nights this week, and I haven't heard one person complain "
-     "about it."),
+     "{A} and {B} were married tonight under the east floodlights, and Isaac sent word to run the generator an extra "
+     "hour for it. A mechanic stood at the switch. Every floodlight on the east side came on at once. The people in "
+     "the stands cheered loud enough to set off every dog in the kennels. {A} and {B} said their words under the "
+     "lights in the cleanest shirts we could find between us. A flat cake with real flour in it had been made by "
+     "{cook}, one thin slice each. Through the whole of the vows {A} cried, and {B} kept wiping {A}'s face with a "
+     "sleeve. That hour of fuel means the bunkrooms go without heat for two nights this week, and I haven't heard "
+     "one person complain about it."),
     ("W", "love", "CAKE MADE OF BISCUITS",
      "{A} and {B} were married today, and the wedding cake was ship's biscuits stacked three high with a spoon of "
      "plum jam between the layers. The kennel kids stuck a candle on top, and it fell over straight away. {A} and "

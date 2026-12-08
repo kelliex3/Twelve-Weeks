@@ -49,7 +49,7 @@ MAPRAID["Forest"] = [
     ("*", "loss", "A BROKEN FACE FROM THE FOREST",
      "We lost in the Forest today, and {B} came home with {B_his} nose and cheekbone broken. One of the {enemy} hit "
      "{B_him} in the face with a club near the old campsite. Now {B_his} left eye is swollen shut, and the white of "
-     "it is full of blood. {A} walked {B} back to the trucks with a hand on the back of {B_his} neck. {B} couldn't "
+     "it is full of blood. {A} walked {B} back to the {trucks} with a hand on the back of {B_his} neck. {B} couldn't "
      "see where {B_he} {B_was} putting {B_his} feet. {Medic} pushed the nose back into place tonight with two "
      "thumbs, and the noise made {A} leave the room. Whether the eye will see again, {medic} can't tell yet. We came "
      "home without a single tin, and tomorrow the soup is water and the last of the barley."),
@@ -81,9 +81,9 @@ MAPRAID["Gas Station"] = [
      "the fish will keep."),
     ("*", "win", "TIRES FOR THE CARTS",
      "We won at the Gas Station today. Along with the supplies we brought back four good tires from the rack in the "
-     "back shed. Both of our carts have been running on bare rims. {A} rolled them out to the trucks one at a time, "
-     "tripped over the last one and sprained {A_his} wrist. {B} has told that story at supper three times already. "
-     "The carts will roll properly tomorrow, and that saves us an hour on every trip."),
+     "back shed. Both of our carts have been running on bare rims. {A} rolled them out to the {trucks} one at a "
+     "time, tripped over the last one and sprained {A_his} wrist. {B} has told that story at supper three times "
+     "already. The carts will roll properly tomorrow, and that saves us an hour on every trip."),
     ("W", "loss", "A BROKEN JAW",
      "We lost to the Scars at the Gas Station today. {A} came home with {A_his} jaw broken on the left side and four "
      "teeth gone. A Scar hammer caught {A_him} in the restroom corridor. {B} got {A} back to the trucks with {A_his} "
@@ -103,7 +103,7 @@ MAPRAID["Gas Station"] = [
     ("*", "loss", "AN ARROW THROUGH THE NECK",
      "We lost at the Gas Station today, and {B} came home with an arrow wound through the side of {B_his} neck. The "
      "arrow went in near the air pump and came out under {B_his} ear, missing the big vein by about a finger's "
-     "width. {A} held a rag on both holes all the way to the trucks and kept talking to {B} so {B_he} would stay "
+     "width. {A} held a rag on both holes all the way to the {trucks} and kept talking to {B} so {B_he} would stay "
      "awake. Tonight {medic} washed the wound out and closed it with eleven stitches, and {B} can only whisper. We "
      "have nothing to trade for medicine and food for two more days. I'm the one who has to stand up at breakfast "
      "and say it."),
@@ -249,11 +249,11 @@ MAPRAID["Resort"] = [
      "oars at evening prayer. I have asked Her Light for days like this one, and today we were given one."),
     ("*", "win", "A HELMET OF BLACKBERRIES",
      "We won at the Resort, and besides the crates we came home with a helmet full of blackberries. The putting "
-     "green has gone wild with them. {A} and {B} picked while the rest of us loaded the trucks, until their hands "
+     "green has gone wild with them. {A} and {B} picked while the rest of us loaded the {trucks}, until their hands "
      "were stained black to the wrist. They carried the helmet home level between them and did not eat a single "
      "berry on the way. I would have bet against that. {Cook} stirred them into the evening porridge, and every bowl "
      "came out purple. The kids ate theirs with their fingers. Nobody in this camp has had anything sweet in a "
-     "month, and I'd send those two picking again tomorrow if the trucks went that way."),
+     "month, and I'd send those two picking again tomorrow if the {trucks} went that way."),
     ("W", "loss", "A BULLET AGAINST THE BONE",
      "We lost at the Resort, and {B} came home with a bullet still in {B_his} hip. {A} dragged {B} the length of the "
      "staff corridor behind the laundry by the straps of {B_his} vest. It left a red smear on the tiles all the way. "
@@ -606,7 +606,7 @@ MAPRAID["Jackson Suburbs"] = [
     ("*", "loss", "A WOUND THAT WHISTLES",
      "We lost at Jackson Suburbs, and {B} came home with a knife wound under the ribs that whistles when {B_he} "
      "breathe{B_s}. {B} was stabbed in the kitchen of one of the houses. {A} saw it from the doorway and dragged {B} "
-     "out by the collar. {A_He} pressed a palm flat over the hole all the way to the trucks. Every time {A_he} "
+     "out by the collar. {A_He} pressed a palm flat over the hole all the way to the {trucks}. Every time {A_he} "
      "lifted it, {B} couldn't get any air. {Medic} taped a square of plastic over the wound so the lung could fill "
      "again, and says the next two days will decide it. {A} has not let go of {B}'s hand since. If that wound turns "
      "bad there is nothing in the stores to fight it with. So tomorrow I'm going out for antibiotics whether the "
@@ -837,7 +837,7 @@ MAPRAID["Capitol Hill Shops"] = [
      "We lost at Capitol Hill today, and the only thing that came home with us was a wedding ring. {A} found it in "
      "the open till of the donut shop on the way in and put it in {A_his} pocket without thinking. Later in the "
      "fight an arrow went through {B}'s left hand between the bones. On the walk back {A} snapped the shaft and "
-     "pulled it out so that {B} could hold on in the truck. {Medic} says the hand will work again, but two of the "
+     "pulled it out so that {B} could hold on in the {truck}. {Medic} says the hand will work again, but two of the "
      "fingers may never close properly. Tonight {A} put the ring on the table in front of {cook} and asked what it "
      "would trade for. The answer was a sack of meal, if the traders are feeling kind. {B} watched the ring go round "
      "the table and kept flexing the bandaged hand underneath it. A ring and a ruined hand is all I brought home "
