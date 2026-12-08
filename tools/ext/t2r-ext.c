@@ -73520,6 +73520,7 @@ static uint64_t g_vz_ms;
 // 0x1407e38b0: out = in - raw delta/(1280,720) x 20 x sens x scale, scale = lerp(zoom blend 0..1 -> state+0xc / +0x14) x 3.0; the scoped sensitivity is the separate
 // "snipe" slider at one fixed fov), so the look update is wrapped too: while level 3 is up the per-frame rotation is multiplied by tan(fov/2) / tan(base/2).
 static volatile int g_vz_fov_on;                  // level 3 is up: the scoped-fov getter answers g_vz_fov_cur for g_vz_wid
+static volatile int g_vz_post_on;                 // level 3 is up through the scope lens magnification (post:scope-zoom-uniform-multiplier, vz_post_write)
 static volatile float g_vz_fov_cur;               // the eased fov (degrees), set by vzoom_tick
 static volatile float g_vz_k = 1.0f;              // look scale tan(fov/2) / tan(base/2) while level 3 is up (1 = off)
 static volatile uint64_t g_vz_wid;                // the held Variable Rifle instance id (current_weapon), 0 = none
@@ -73537,7 +73538,7 @@ typedef void *(*fn_vlook)(void *, float *, const float *, void *, uint64_t, cons
 static fn_vlook g_vz_look_orig;
 static void *vz_look_scale(void *st, float *out, const float *in, void *settings, uint64_t ads, const float *lim, uint64_t t) {
     float k = g_vz_k;
-    if (!g_vz_fov_on || !(k > 0.05f && k < 0.999f) || !in || !out || IsBadReadPtr(in, 8) || IsBadWritePtr(out, 8)) return g_vz_look_orig(st, out, in, settings, ads, lim, t);
+    if (!(g_vz_fov_on || g_vz_post_on) || !(k > 0.05f && k < 0.999f) || !in || !out || IsBadReadPtr(in, 8) || IsBadWritePtr(out, 8)) return g_vz_look_orig(st, out, in, settings, ads, lim, t);
     float in0 = in[0], in1 = in[1];       // (in may alias out: the call at 0x1407e21e6 passes distinct buffers, the other site too, but copy first)
     void *r = g_vz_look_orig(st, out, in, settings, ads, lim, t);
     float d0 = out[0] - in0, d1 = out[1] - in1;
@@ -73608,9 +73609,74 @@ static void vz_click(void) {      // the small scope dial: three ratchet ticks (
     }
     pcm_play_rate(g_vz_click, g_vz_click_n, 0.55f, 48000);
 }
+// Variable Rifle level 3 used to narrow the gun's scoped fov = the whole camera, so the scope assembly in front of the eye (ring, lens, reticle)
+// grew with the picture and left the frame, and the 3 -> 2 press handed the engine an unscope press once the ease was back.
+// The engine has its own scope magnification: TLOU2's scope lens shows a POST PROCESS zoom of the frame inside the scope circle (re/part1/weapons.md: exe strings
+// "Scope Zoom - Use Post Process", g_scopePostProcessBlend), scaled by the render setting post:scope-zoom-uniform-multiplier (render-settings.bin defines:
+// dev-menu-entry-float, post offset 572, range 1.00 .. 2.00 = a 2x variable scope by design; post:scope-zoom-radial-multiplier at 576 is left alone). Level 3 now
+// raises that multiplier 1 -> 2 (eased) and leaves the camera fov alone: ring and reticle keep their size, only the picture in the lens is magnified, the look speed
+// follows 1 / multiplier. No preset carries the key (change-render-setting-value-float, exe 0x140d38d20, only edits keys a preset already has), so the value is written
+// into the live render settings block the way the engine's own getter finds it: get-render-setting-value-float (exe 0x140d47c90) -> 0x14147cf10: key index from the
+// finder 0x14147ce90(key table, sid), offset = table[idx*16 + 0x1cd9c] & 0x3fffffff, value at blocks + slot * 0x2320 + offset. Those addresses are read out of that
+// code at run time from the native's own record (every byte checked), so the -l / Epic exes need no map rows; a code shape that differs = the old fov zoom.
+// Written every frame while level 3 is up or easing (the per-frame gather may restore the file value), 1.0 once when it drops. The
+// "vz lens" log lines show the address, the value before our write (1.00 every frame = the gather rewrites it) and the native's read-back.
+// t2r-vz-fovzoom.txt = the old fov zoom.
+static float g_vz_post_m = 1.0f;                  // the multiplier we wrote last
+static int vz_fovzoom(void) { static uint64_t at; static int v; return feel_flag("t2r-vz-fovzoom.txt", &at, &v, 120); }
+static float *vz_rs_ptr(void) {
+    typedef int (*fn_find)(void *, uint64_t);
+    static int st;                                  // 0 = not resolved yet, 1 = ok, -1 = failed (the fov zoom is used)
+    static uint8_t *tbl, *blocks; static int32_t *slotp; static uint32_t odisp, stride; static fn_find find; static uint64_t key;
+    if (st < 0) return NULL;
+    if (!st) {
+        st = -1;
+        uint8_t *rec = (uint8_t *)((fn_lookup)VMA(0x18000A190))(fnv64("get-render-setting-value-float"));
+        uint8_t *fn = rec ? *(uint8_t **)(rec + 8) : NULL, *g = NULL;
+        if (!fn || !is_code(fn) || IsBadReadPtr(fn, 0x90)) { xlog("variable rifle: vz lens - get-render-setting-value-float has no code record, fov zoom instead"); return NULL; }
+        for (int i = 0; i < 0x80; i++)       // mov rcx, [rsp+30h] ; call <value of key>
+            if (fn[i] == 0x48 && fn[i + 1] == 0x8B && fn[i + 2] == 0x4C && fn[i + 3] == 0x24 && fn[i + 4] == 0x30 && fn[i + 5] == 0xE8) { g = fn + i + 10 + *(int32_t *)(fn + i + 6); break; }
+        static const uint8_t A[9] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD1};
+        if (!g || !is_code(g) || IsBadReadPtr(g, 0x48) || memcmp(g, A, 9) || g[9] != 0x48 || g[10] != 0x8D || g[11] != 0x1D || g[19] != 0xE8 ||
+            g[27] != 0x48 || g[28] != 0x63 || g[29] != 0x05 || g[37] != 0x8B || g[38] != 0x94 || g[39] != 0xCB || g[44] != 0x48 || g[45] != 0x69 || g[46] != 0xC8 ||
+            g[51] != 0x81 || g[52] != 0xE2 || *(uint32_t *)(g + 53) != 0x3FFFFFFFu || g[57] != 0x48 || g[58] != 0x8D || g[59] != 0x05) {
+            xlog("variable rifle: vz lens - the render setting lookup code differs (%p), fov zoom instead", (void *)g); return NULL;
+        }
+        tbl = g + 16 + *(int32_t *)(g + 12); find = (fn_find)(g + 24 + *(int32_t *)(g + 20)); slotp = (int32_t *)(g + 34 + *(int32_t *)(g + 30));
+        odisp = *(uint32_t *)(g + 40); stride = *(uint32_t *)(g + 47); blocks = g + 64 + *(int32_t *)(g + 60);
+        key = fnv64("post:scope-zoom-uniform-multiplier");
+        if (!is_code((void *)find) || stride < 0x100 || stride > 0x10000 || odisp > 0x100000) { xlog("variable rifle: vz lens - lookup decode odd (stride %#x, disp %#x), fov zoom instead", stride, odisp); return NULL; }
+        st = 1;
+        xlog("variable rifle: vz lens - render settings at %p (stride %#x), key table %p, finder %p", (void *)blocks, stride, (void *)tbl, (void *)find);
+    }
+    int idx = find(tbl, key);
+    if (idx < 0) { static int nl; if (LOGCAP(nl, 4)) xlog("variable rifle: vz lens - no render setting post:scope-zoom-uniform-multiplier"); return NULL; }
+    uint32_t off = *(uint32_t *)(tbl + (int64_t)idx * 16 + odisp) & 0x3FFFFFFFu;
+    int32_t slot = slotp ? *slotp : -1;
+    if (slot < 0 || slot > 2 || off + 4 > stride) { static int nl2; if (LOGCAP(nl2, 4)) xlog("variable rifle: vz lens - slot %d / offset %#x out of range", slot, off); return NULL; }
+    float *p = (float *)(blocks + (int64_t)slot * stride + off);
+    return IsBadWritePtr(p, 4) ? NULL : p;
+}
+static int vz_post_write(float m) {         // 1 = written
+    float *p = vz_rs_ptr();
+    if (!p) return 0;
+    float before = *p;
+    if (m < 1.0f) m = 1.0f;
+    if (m > 2.0f) m = 2.0f;
+    *p = m; g_vz_post_m = m;
+    static int nl; static uint64_t lt;
+    if (LOGCAP(nl, 12) || (g_frame - lt > 240 && LOGCAP(nl, 40))) {
+        lt = g_frame;
+        uint64_t k = fnv64("post:scope-zoom-uniform-multiplier"), r = dc_call(fnv64("get-render-setting-value-float"), 1, &k);
+        uint32_t u = (uint32_t)r; float back; memcpy(&back, &u, 4);
+        xlog("variable rifle: vz lens multiplier %.2f at %p (was %.2f before our write, the native reads %.2f)", (double)m, (void *)p, (double)before, r == ~0ULL ? -1.0 : (double)back);
+    }
+    return 1;
+}
 static void vz_reset(const char *why) {
     if (g_vz_level || g_vz_w > 0.001f) { static int nl; if (LOGCAP(nl, 40)) xlog("variable rifle: zoom level %d -> 0 (%s)", g_vz_level, why); }
     g_vz_level = 0; g_vz_out = 0; g_vz_unscope = 0; g_vz_w = 0; g_vz_fov_on = 0; g_vz_k = 1.0f;
+    if (g_vz_post_on) { g_vz_post_on = 0; vz_post_write(1.0f); }
 }
 static uint8_t scope_btn_hook(void *in, uint64_t action, uint64_t r8, uint8_t *scope_comp) {
     if (g_vepr_noscope && scope_comp && !IsBadWritePtr(scope_comp + 0x698, 1) && scope_comp[0x698]) {
@@ -73633,7 +73699,7 @@ static uint8_t scope_btn_hook(void *in, uint64_t action, uint64_t r8, uint8_t *s
                  2.0f * __builtin_atanf(__builtin_tanf(g_vz_base * 0.00872665f) / VZ_L3_DIV) * 57.29578f, scoped);
         } else if (g_vz_level == 3 && !g_vz_out) {
             g_vz_out = 1; g_vz_ms = GetTickCount64(); vz_click();
-            xlog("variable rifle: zoom level 3 -> 2 (easing back), then the engine scopes out");
+            xlog("variable rifle: zoom level 3 -> 2 (easing back, stays scoped: aim release / the scope button scope out)");
         }
         return g_scope_btn_orig(in, action, r8);
     }
@@ -73674,10 +73740,19 @@ static void vzoom_tick(void) {
         if (want3) g_vz_w += step; else g_vz_w -= step * 1.2f;
         if (g_vz_w > 1.0f) g_vz_w = 1.0f;
         if (g_vz_w < 0.0f) g_vz_w = 0.0f;
-        if (g_vz_out && g_vz_w <= 0.001f) { g_vz_out = 0; g_vz_level = 2; g_vz_unscope = 1; xlog("variable rifle: zoom level 3 -> 2 done, unscope press handed to the engine"); }
+        if (g_vz_out && g_vz_w <= 0.001f) { g_vz_out = 0; g_vz_level = 2; xlog("variable rifle: zoom level 3 -> 2 done, still scoped"); }   // (no unscope press any more)
         if (g_vz_w > 0.001f && g_vz_scoped == 1) {
             // the eased level 3 fov goes through the gun's own scoped-fov getter (vz_sfov_hook), not override-fov
             float u = g_vz_w * g_vz_w * (3.0f - 2.0f * g_vz_w);
+            if (!vz_fovzoom()) {      // the scope lens magnification, the camera fov untouched
+                float m = __builtin_powf(VZ_L3_DIV, u);
+                if (vz_post_write(m)) {
+                    g_vz_fov_on = 0; g_vz_post_on = 1; g_vz_k = 1.0f / m;
+                    static uint64_t lg4; if (g_frame - lg4 > 90) { lg4 = g_frame; static int n4; if (LOGCAP(n4, 40)) xlog("variable rifle: level %d lens x%.2f (w %.2f), look scale %.3f", g_vz_level, (double)m, (double)g_vz_w, (double)g_vz_k); }
+                    goto vz_l3_done;
+                }
+            }
+            if (g_vz_post_on) { g_vz_post_on = 0; vz_post_write(1.0f); }
             float fov = 2.0f * __builtin_atanf(__builtin_tanf(g_vz_base * 0.00872665f) * __builtin_powf(1.0f / VZ_L3_DIV, u)) * 57.29578f;
             g_vz_fov_cur = fov; g_vz_fov_on = 1;
             uint64_t fv = dc_call(fnv64("camera-get-fov-degrees"), 0, &none); float cf = 0; if (fv != ~0ULL) memcpy(&cf, &fv, 4);   // the camera's real fov (the engine's own ease)
@@ -73685,7 +73760,8 @@ static void vzoom_tick(void) {
             float k = __builtin_tanf(use * 0.00872665f) / __builtin_tanf(g_vz_base * 0.00872665f);
             g_vz_k = k > 0.05f ? (k > 1.0f ? 1.0f : k) : 0.05f;
             static uint64_t lg3; if (g_frame - lg3 > 90) { lg3 = g_frame; static int n3; if (LOGCAP(n3, 40)) xlog("variable rifle: level %d scoped fov %.2f (camera %.2f, w %.2f, base %.2f), look scale %.3f", g_vz_level, fov, cf, g_vz_w, g_vz_base, g_vz_k); }
-        } else { g_vz_fov_on = 0; g_vz_k = 1.0f; }
+          vz_l3_done:;
+        } else { g_vz_fov_on = 0; g_vz_k = 1.0f; if (g_vz_post_on) { g_vz_post_on = 0; vz_post_write(1.0f); } }
     }
     if (on && !held && aiming && !g_vz_out && !g_vz_unscope) {
         g_vzoom_pulse = g_frame + 1;
