@@ -12868,6 +12868,37 @@ static void upg_place(uint64_t w, float *x, float *cy) {     // the arrows' left
     *x = x0 + UPG_ICONS[k].ink_x1 + UPG_GAP;
     *cy = top + (UPG_ICONS[k].ink_y0 + UPG_ICONS[k].ink_y1) * 0.5f - UPG_RAISE;
 }
+// Which gun the arrows show (players saw them disappear, reappear and move around, e.g. around vaults). get-player-desired-or-current-
+// weapon-id jumps to the next gun the frame a slot is pressed, while the hands still pass through empty / the knife / the old gun for
+// 2-60 frames, and it reads empty whenever the hands are emptied (vault, ladder, instant holsters): the arrows moved and blinked with
+// every one of those. Now:
+// - empty hands (desired and held both no item) keep the gun already shown for up to UPG_EMPTY_HOLD_MS;
+// - another gun, or melee / a throwable / a gun without upgrades, is taken only once it has held for UPG_SETTLE_MS (one-frame blips);
+// - out of a match or with the HUD hidden: off at once, as before.
+#define UPG_SETTLE_MS 120
+#define UPG_EMPTY_HOLD_MS 2500
+static uint64_t upg_shown_gun(int live) {
+    static uint64_t shown, cand, cand_ms, empty_ms, raw_d0, raw_h0; static int nlog;
+    uint64_t now = GetTickCount64();
+    if (!live) { shown = cand = 0; empty_ms = 0; return 0; }
+    uint64_t none = 0, des = current_weapon(), held = dc_call(fnv64("get-player-weapon-id"), 0, &none);
+    if (des == ~0ULL) des = 0;
+    if (held == ~0ULL) held = 0;
+    if ((des != raw_d0 || held != raw_h0) && LOGCAP(nlog, 60))
+        xlog("upgrade hud: hand desired %llx held %llx (shown %llx)", (unsigned long long)des, (unsigned long long)held, (unsigned long long)shown);
+    raw_d0 = des; raw_h0 = held;
+    uint64_t item = des ? des : held, g;
+    if (!item) {                                    // empty hands: the gun stays (the native block keeps its picture)
+        if (!empty_ms) empty_ms = now;
+        g = now - empty_ms < UPG_EMPTY_HOLD_MS ? shown : 0;
+    } else {
+        empty_ms = 0;
+        g = upgrade_row_of(item) >= 0 ? item : 0;
+    }
+    if (g != cand) { cand = g; cand_ms = now; }
+    if (g != shown && (now - cand_ms >= UPG_SETTLE_MS || !shown)) shown = g;
+    return shown;
+}
 static void feature_upgrade_hud(void) {
     static uint64_t pg, logged_w, placed_w[2]; static int vis[2] = {-1, -1}, aq[2] = {-1, -1}, off = -1, retry, logged_lv = -1;
     static const char *const ROW[2] = {"upgHud0", "upgHud1"};
@@ -12876,7 +12907,7 @@ static void feature_upgrade_hud(void) {
     if (page != pg) { pg = page; vis[0] = vis[1] = aq[0] = aq[1] = -1; placed_w[0] = placed_w[1] = 0; }
     if (!page) return;
     if (retry > 0) { retry--; return; }
-    uint64_t w = (!off && !hud_hidden() && match_substate() == 6) ? current_weapon() : 0;
+    uint64_t w = upg_shown_gun(!off && !hud_hidden() && match_substate() == 6);
     int up = w && upgrade_row_of(w) >= 0, lv = up ? upgrade_level(w) : 0;
     float px = 0.0f, pcy = 0.0f;
     if (up) upg_place(w, &px, &pcy);
