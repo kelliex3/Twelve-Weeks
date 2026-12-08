@@ -3217,6 +3217,13 @@ static fn_learn hook_rec(uint64_t sid, fn_learn thunk) {
 // on a puppet while it is dead and for RESPAWN_GRACE frames after it comes back.
 typedef void (*fn_dmg)(uint64_t, uint64_t, uint8_t *, uint32_t);
 static fn_dmg g_dmg_tramp;
+// A dead player's body did not take hits until the player respawned: dmg_probe dropped every damage event on a dead slot's puppet, so
+// the engine never saw the hit (no gore, no blood, no push); after the respawn the old body was no puppet any more and took hits like a
+// corpse. Now a hit on the dead body goes to winmm's damage path for the LOCAL effects only: winmm's hit message to the dead player is
+// dropped in send_hook while it runs (g_corpse_hit_slot), Gore_Spawn picks with corpse damage (gore_spawn_hook), and no hit tick is
+// shown for it (hit_tick_hook). t2r-no-corpse-hit.txt = old (dropped).
+static volatile int g_corpse_hit_slot = -1;
+static volatile LONG g_corpse_hit_sends;
 #define RESPAWN_GRACE 60            // counted from the puppet's ARRIVAL at its spawn point (was 120 from the message)
 // after the arrival the shield no longer runs a fixed 1 s: it holds until the puppet
 // moves (> GRACE_MOVE_M from where it arrived), fires, sprints or aims, with RESPAWN_GRACE_MAX (10 s after the intro, g_t60 frames) as the cap so an idle
@@ -11302,6 +11309,7 @@ static void hit_tick_hook(uint8_t *root, uint64_t w, uint8_t f0, uint8_t f1, uin
         if (!ok) return;
     }
     if (dmg > 0) music_event(3.0f, "we hit an enemy");
+    if (g_corpse_hit_slot >= 0) { static int nct; if (LOGCAP(nct, 20)) xlog("hit marker: tick on slot %d's dead body - not shown (corpse hit)", g_corpse_hit_slot); return; }
     g_hit_tick_tramp(root, w, f0, f1, f2, f3, f4, f5, pos, dmg, i0, i1);
 }
 static void install_hit_tick_hook(void) {
@@ -13462,6 +13470,7 @@ static void *gore_spawn_hook(void *out, uint8_t *ai, uint8_t *chr) {
             else { static int ng; g_gore_lethal_until[slot] = 0; if (ng++ < 20) xlog("gore: guard - lethal pick for slot %d withdrawn (downed %s, window not over): no head gore", slot, g_peer_downed[slot] == 1 ? "just now" : "no"); }
         }
         else if (slot == T2R_US && gx_gun_victim() && base_weapon_is_gun(*(uint64_t *)(ai + 0x20))) { lethal = 1; why = "we are executed by a gun"; }
+        else if (slot >= 0 && slot < T2R_MAX_PEERS && g_corpse_hit_slot == slot && base_weapon_is_gun(*(uint64_t *)(ai + 0x20))) { lethal = 1; why = "a dead body (corpse hit before the respawn)"; }
         if (lethal && gore_fix_off()) lethal = 0;
         // A hit with NO hit entries and NO regions (the execution's kill call: damage 1e6, attack-type 0, from a log) gives
         // Gore_Spawn nothing to pick effects from. For every gun / gore class (pistol 1, VEPR 2, shotgun 4, hunting rifle 8) a region is injected for the call: the head for the
@@ -13850,6 +13859,19 @@ static void dmg_probe(uint64_t p1, uint64_t victim, uint8_t *di, uint32_t p4) {
             static int ig;
             if (LOGCAP(ig, 50)) xlog("intro guard: hit on slot %u ignored (its intro runs)", slot);
             return;
+        }
+        if (slot < T2R_MAX_PEERS && g_grace_dead[slot] && g_puppet_dead_here[slot] && di && !IsBadReadPtr(di, 0x48) && g_dmg_tramp) {
+            static int ch_off = -1; static uint64_t ch_chk;
+            if (ch_off < 0 || g_frame - ch_chk > 120) { ch_chk = g_frame; ch_off = GetFileAttributesA("t2r-no-corpse-hit.txt") != INVALID_FILE_ATTRIBUTES; }
+            if (!ch_off) {
+                LONG s0 = g_corpse_hit_sends;
+                g_corpse_hit_slot = (int)slot;
+                g_dmg_tramp(p1, victim, di, p4);
+                g_corpse_hit_slot = -1;
+                static int nch; if (LOGCAP(nch, 60)) xlog("corpse hit: slot %u dead body took a hit locally (weapon %llx, %.0f dmg) - gore / blood here, %ld hit message(s) to the dead player dropped",
+                                                          slot, (unsigned long long)*(uint64_t *)(di + 0x20), *(float *)(di + 0x40), (long)(g_corpse_hit_sends - s0));
+                return;
+            }
         }
         if (slot < T2R_MAX_PEERS && (g_grace_dead[slot] || g_t60 < g_grace_until[slot])) {
             static int dropped;
@@ -29555,6 +29577,7 @@ static void imm_note_own_throw(uint64_t sid);   // immersion.c: our own-throw ba
 static volatile LONG g_ns_urgent;
 static void ns_note_urgent(uint64_t type) { const uint8_t t = (uint8_t)type; if (t != 0x0D && t != 0xA1 && t != 0x59) g_ns_urgent = 1; }
 static uint64_t send_hook(uint64_t type, uint8_t *buf, uint64_t len, uint64_t slot) {
+    if ((uint8_t)type == 3 && g_corpse_hit_slot >= 0) { InterlockedIncrement(&g_corpse_hit_sends); return 0; }   // a hit on a dead body: local effects only (dmg_probe)
     sendev_log(type, len, slot);
     ns_note_urgent(type);
     if ((uint8_t)type == 3 && buf && len >= 0x16) return hr_send_hit(buf, len, slot);   // winmm's own hit send: reliable for capable peers
