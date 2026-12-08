@@ -12888,7 +12888,10 @@ static void upg_place(uint64_t w, float *x, float *cy) {     // the arrows' left
 // 2-60 frames, and it reads empty whenever the hands are emptied (vault, ladder, instant holsters): the arrows moved and blinked with
 // every one of those. Now:
 // - empty hands (desired and held both no item) keep the gun already shown for up to UPG_EMPTY_HOLD_MS;
-// - another gun, or melee / a throwable / a gun without upgrades, is taken only once it has held for UPG_SETTLE_MS (one-frame blips);
+// - the desired id is taken the SAME frame it changes: the native weapon block's picture follows that id at once
+//   (A log 12-08: desired flipped every 3-6 frames on quick slot presses while held stayed on the old gun, so the 120 ms settle kept the
+//   arrows on the old gun's spot or a step behind the picture);
+// - only the held-id fallback (desired empty, the hands passing through the knife / none) waits UPG_SETTLE_MS (one-frame blips);
 // - out of a match or with the HUD hidden: off at once, as before.
 #define UPG_SETTLE_MS 120
 #define UPG_EMPTY_HOLD_MS 2500
@@ -12903,6 +12906,12 @@ static uint64_t upg_shown_gun(int live) {
         xlog("upgrade hud: hand desired %llx held %llx (shown %llx)", (unsigned long long)des, (unsigned long long)held, (unsigned long long)shown);
     raw_d0 = des; raw_h0 = held;
     uint64_t item = des ? des : held, g;
+    if (des) {                                      // the picture's own id: no settle, same frame
+        empty_ms = 0;
+        g = upgrade_row_of(des) >= 0 ? des : 0;
+        cand = shown = g; cand_ms = now;
+        return shown;
+    }
     if (!item) {                                    // empty hands: the gun stays (the native block keeps its picture)
         if (!empty_ms) empty_ms = now;
         g = now - empty_ms < UPG_EMPTY_HOLD_MS ? shown : 0;
