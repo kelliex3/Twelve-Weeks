@@ -10,7 +10,7 @@ The game's MP weapon HUD (hud-health-ammo/health-code-ref bgRect) and its reusab
   dark layer            a Group with tint t2-health-ammo-bg and brightnessAdjustId on that channel (settings health-ammo), holding
                         ONE black square-32px (a black Ellipse for a disc) that inherits the group's tint (the weapon HUD's "darkBg").
                         The named colour only gives the group's strength: the child is black, so the box can only darken.
-                        NOT composited (12-08): the weapon HUD's darkBg is composited because it holds three overlapping black
+                        NOT composited: the weapon HUD's darkBg is composited because it holds three overlapping black
                         pieces; ours holds one, and every composited node takes a cell of the engine's composite grid, which has
                         only 16 (gui2 system 23, dim 4). Ten-plus composited backdrops filled it, the FAR's composited circle-reticle
                         got no clean cell and drew a black bar inside its rect (bisected to this data; un-compositing them at run
