@@ -2561,8 +2561,11 @@ static void sk_adr_tick(void) {
             g_adr.on = g_adr.until && now < g_adr.until;
             static int nl;
             if (g_adr.on != g_adr.was_on && LOGCAP(nl, 60))
-                xlog(g_adr.on ? "skills: Adrenaline %d ON: sprinting %.1f m/s at slot %d (%.1f m) - damage x%.2f%s" : "skills: Adrenaline %d off%s",
-                     lv, (double)g_adr.v, tg, (double)dist, (double)(1.0f - sk_adr_cut()), lv >= 2 ? " + 15% as a bleed" : "");
+            {   // (crash: one call with the two formats handed the "off" format's %s the speed double - ucrtbase fault in the formatter)
+                if (g_adr.on) xlog("skills: Adrenaline %d ON: sprinting %.1f m/s at slot %d (%.1f m) - damage x%.2f%s",
+                                   lv, (double)g_adr.v, tg, (double)dist, (double)(1.0f - sk_adr_cut()), lv >= 2 ? " + 15% as a bleed" : "");
+                else xlog("skills: Adrenaline %d off", lv);
+            }
         }
     }
     g_adr.was_on = g_adr.on;

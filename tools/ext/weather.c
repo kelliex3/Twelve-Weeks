@@ -167,7 +167,7 @@ static void wxa_tick(void) {                         // every frame, also outsid
         float f = g_wxa_in[i].fade; int how = 0;
         if (!voice && !(*(uint64_t *)(o + 0x180) & 1)) { *(float *)(o + 0x490) = f; how = 1; }                 // not started: the update sends the command itself
         else if (voice && now - g_wxa_in[i].t0 < 400) { wxa_voice_cmd(voice, 0xa, f); how = 2; }               // just started: same command by hand
-        if (how && InterlockedIncrement(&g_wxa_fl) <= 120) { int k = wxa_nm_find(g_wxa_in[i].aux); xlog("wx audio: bed fade-in %.1f s %s (%s) %s storm %.2f", (double)f, k >= 0 ? g_wxa_nm[k].nm : "?", how == 1 ? "field +0x490" : "voice cmd 0xa", (void *)g_wxa_in[i].aux, (double)g_wx.env); }
+        if (how && InterlockedIncrement(&g_wxa_fl) <= 120) { int k = wxa_nm_find(g_wxa_in[i].aux); xlog("wx audio: bed fade-in %.1f s %s (%s) %p storm %.2f", (double)f, k >= 0 ? g_wxa_nm[k].nm : "?", how == 1 ? "field +0x490" : "voice cmd 0xa", (void *)g_wxa_in[i].aux, (double)g_wx.env); }
         g_wxa_in[i].aux = NULL;
     }
 }
@@ -199,7 +199,7 @@ static void wxa_stop_hook(uint8_t *aux, uint64_t a2) {
                 float f = wxa_fade_s(cls, 1);
                 wxa_voice_cmd(voice, 6, f); *(uint64_t *)(pr + 0x180) |= 2;
                 g_wxa_pend[i].aux = aux; g_wxa_pend[i].a2 = a2; g_wxa_pend[i].kill_at = GetTickCount64() + (uint64_t)(f * 1000.0f) + 150;
-                if (InterlockedIncrement(&g_wxa_fl) <= 120) xlog("wx audio: bed fade-out %.1f s %s voice %u %s storm %.2f", (double)f, nm ? nm : "?", voice, (void *)aux, (double)g_wx.env);
+                if (InterlockedIncrement(&g_wxa_fl) <= 120) xlog("wx audio: bed fade-out %.1f s %s voice %u %p storm %.2f", (double)f, nm ? nm : "?", voice, (void *)aux, (double)g_wx.env);
                 return;
             }
         }
