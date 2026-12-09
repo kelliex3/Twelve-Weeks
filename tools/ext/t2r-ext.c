@@ -37342,6 +37342,8 @@ static int vxw_sid_note(int64_t sid) {           // a line of ours that is playe
 // Seraphite lines 1-3 and 5 (Damn you! / Wretch! / Coward! / Damned Wolf!, 'see-cmbt-kill-taunt') are what a scar SHOUTS AT the player
 // who just killed their friend - not what the killer says after a kill. Index = position within the kind (0-based).
 static int vx_bad(int fac, int kind, int i) { return fac == 0 && kind == VX_KILL && (i == 0 || i == 1 || i == 2 || i == 4); }
+// female WLF mark line 18 "It's some girl!" (gen-enmy-spot-plyr-unknown-pr-011): said on marking any enemy, mostly men - never picked
+static int vx_bad_f(int fac, int kind, int i) { return fac == 1 && kind == VX_MARK && i == 17; }
 static uint64_t g_vx_bag[2][T2R_MAX_PEERS][2][VX_NKINDS];  // shuffle bag per gender / speaker slot: bit i set = line i of the kind already used this round
 static int16_t g_vx_bagl[2][T2R_MAX_PEERS][2][VX_NKINDS];  // last line per speaker (never twice in a row)
 // index into VX_LINES (fem 0) or VXF_LINES (fem 1): shuffle bag (all lines once, then refill), never a repeat
@@ -37358,7 +37360,7 @@ static int vx_pick_slot_g(int slot, int fac, int kind, int fem) {
         int useW = nw > 0 && (wh ^ pass), lo = useW ? ns : 0, hi = nw > 0 ? (useW ? n : ns) : n;
         for (int round = 0; round < 2 && !nc; round++) {
             for (int i = lo; i < hi && i < 64; i++)
-                if (!(*bag >> i & 1) && !(!fem && vx_bad(fac, kind, i)) && !(n > 1 && i == *last) && vx_lang_ok(fem, vx_first(fem, fac, kind) + i, pv) &&
+                if (!(*bag >> i & 1) && !(!fem && vx_bad(fac, kind, i)) && !(fem && vx_bad_f(fac, kind, i)) && !(n > 1 && i == *last) && vx_lang_ok(fem, vx_first(fem, fac, kind) + i, pv) &&
                     !(rules && vxw_recent(fem, vx_first(fem, fac, kind) + i))) cand[nc++] = i;
             if (!nc) for (int i = lo; i < hi && i < 64; i++) *bag &= ~(1ULL << i);      // this subset's bag is empty: new round for it
         }
