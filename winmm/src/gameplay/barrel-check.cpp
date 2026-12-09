@@ -45,8 +45,9 @@ namespace gameplay::barrelcheck {
         constexpr float    kAlignTolerance = 0.5f;
         // Only cover close to the shooter stops a shot: a ray stopped further than this from its own start (a railing, a crate or a lip by the
         // target, a far corner the camera already sees past) no longer counts. Corner peeking is cover at the shooter's own corner, inside this.
-        // Every block is now inside the X marker's 5 m, so a denied shot always shows its X.
-        constexpr float    kNearBlock      = 2.0f;
+        // 1 m (was 2 m: a door or door frame 1.5 to 2 m in front of the shooter blocked shots): only a corner the shooter hugs, where the
+        // barrel itself would be inside the cover, still blocks.
+        constexpr float    kNearBlock      = 1.0f;
 
         constexpr uint32_t kColBlocked = _rgb(255, 64, 64);
         constexpr uint32_t kColClear   = _rgb(96, 255, 128);
