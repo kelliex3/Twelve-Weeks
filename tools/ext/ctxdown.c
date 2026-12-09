@@ -2668,6 +2668,15 @@ static void cd_dis_tick(double t) {
 // ps49 (melee_duel.c forced finisher pass): the path gate's wall-only BLOCKED is accepted while g_cd49_force is set
 #define CD49_ROOM_M 0.35f   /* [TUNING ps49] m of room the victim's path keeps before the wall */
 static int g_cd49_force;
+// ps57 wide attacker turn (player report: a lethal knife slash downed the victim with a plain blow, no finisher; live log [81139]-[81156]: the victim stood
+// close to a wall with a low prop, the picked disarm row's path was blocked, and all 9 knife rows of the fallback chain were refused by our own start guard -
+// 'we stand 0.06 m / -52 deg off its attacker start', -40 to -66 deg: the duel warp had closed to a 0.38 m contact, the line to the victim swung past our
+// facing). User rule (ps46): every downing blow of a duel plays a finisher or a surface takedown, never a plain down. SP's finishers start with the attacker up
+// to 80 deg off (re/sp-melee-spec-1110.md 8), and psync's start pull turns the attacker at <= 210 deg/s (paired.c, quadratic ease-out), so no one-frame snap.
+// While g_cd_fin_wide is set (melee_duel.c: the last pass after the 40 deg chain refused every row) our start guard allows CD_FIN_ATT_WIDE.
+// t2r-fin-wide-turn-ps57-old.txt = off.
+#define CD_FIN_ATT_WIDE 80.0f   /* [TUNING ps57] deg our facing may be off the attacker start in the wide pass (SP's own max) */
+static int g_cd_fin_wide;
 static int cd49_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; int o = GetFileAttributesA("t2r-fin-force-ps49-old.txt") != INVALID_FILE_ATTRIBUTES; if (o != v) xlog("ctxdown: ps49 forced finisher %s", o ? "OFF (t2r-fin-force-ps49-old.txt): a room that blocks every row = the plain down blow" : "ON - when every row is refused by the room, a row blocked by a wall only plays with the victim held at the wall"); v = o; } return v; }
 static int mdg_slot_immune(uint32_t sl);   // melee_dodge.c
 static int cd_upg_go(uint32_t slot, uint64_t w, int style, int forced) {
@@ -2759,12 +2768,13 @@ static int cd_upg_go(uint32_t slot, uint64_t w, int style, int forced) {
         // pull (quadratic ease-out over 0.20 s) closes up to 0.75 m without a pop. t2r-fin-guard-50.txt = 0.5 m.
         // the turn tolerance is 40 deg (was 30), so pins / contextual takedowns can activate from the sides.
     float gmax = GetFileAttributesA("t2r-fin-guard-50.txt") == INVALID_FILE_ATTRIBUTES ? 0.75f : 0.5f;
-        if (pe > gmax || __builtin_fabsf(ye) > CD_FIN_TURN_MAX) {
+        if (pe > gmax || __builtin_fabsf(ye) > (g_cd_fin_wide ? CD_FIN_ATT_WIDE : CD_FIN_TURN_MAX)) {
             xlog("melee upgrade: %s on slot %u REFUSED - we stand %.2f m / %.0f deg off its attacker start (max 0.5 m / 40 deg): no one-frame snap - another finisher or the plain down blow",
                  CD_PAIRS[pair].name, slot, (double)pe, (double)ye);
             return 0;
         }
-        xlog("melee upgrade: %s on slot %u - we stand %.2f m / %.0f deg off its attacker start (within 0.5 m / 40 deg)", CD_PAIRS[pair].name, slot, (double)pe, (double)ye);
+        xlog("melee upgrade: %s on slot %u - we stand %.2f m / %.0f deg off its attacker start (within 0.5 m / %.0f deg%s)", CD_PAIRS[pair].name, slot, (double)pe, (double)ye,
+             (double)(g_cd_fin_wide ? CD_FIN_ATT_WIDE : CD_FIN_TURN_MAX), g_cd_fin_wide && __builtin_fabsf(ye) > CD_FIN_TURN_MAX ? ": ps57 WIDE pass - psync's start pull turns us" : "");
     }
     float vturn = 0.0f;
     {
@@ -2794,7 +2804,7 @@ static int cd_upg_go(uint32_t slot, uint64_t w, int style, int forced) {
             if (__builtin_fabsf(vt2) > CD_FIN_TURN_MAX) continue;                     // (the other rotation sense)
             float ax2 = vl[0] - sv2[0], az2 = vl[2] - sv2[2], wx2 = sa2[0] + ax2, wz2 = sa2[2] + az2;
             float pe2 = __builtin_sqrtf((me[0] - wx2) * (me[0] - wx2) + (me[2] - wz2) * (me[2] - wz2)), ye2 = cd_wrap180(uc4_yaw(sa2) - uc4_yaw(me));
-            if (!g_cd_fin_probe && (pe2 > gm2 || __builtin_fabsf(ye2) > CD_FIN_TURN_MAX)) {
+            if (!g_cd_fin_probe && (pe2 > gm2 || __builtin_fabsf(ye2) > (g_cd_fin_wide ? CD_FIN_ATT_WIDE : CD_FIN_TURN_MAX))) {
                 xlog("melee upgrade: %s on slot %u - sharing the victim's %.0f deg turn would put us %.2f m / %.0f deg off our start (max %.2f m / %.0f deg): not shared", CD_PAIRS[pair].name, slot, (double)__builtin_fabsf(vturn), (double)pe2, (double)ye2, (double)gm2, (double)CD_FIN_TURN_MAX);
                 continue;
             }
@@ -2819,7 +2829,7 @@ static int cd_upg_go(uint32_t slot, uint64_t w, int style, int forced) {
             if (__builtin_fabsf(vt3) >= __builtin_fabsf(vturn)) continue;              // (the other rotation sense)
             float ax3 = vl[0] - sv3[0], az3 = vl[2] - sv3[2], wx3 = sa3[0] + ax3, wz3 = sa3[2] + az3;
             float pe3 = __builtin_sqrtf((me[0] - wx3) * (me[0] - wx3) + (me[2] - wz3) * (me[2] - wz3)), ye3 = cd_wrap180(uc4_yaw(sa3) - uc4_yaw(me));
-            if (!g_cd_fin_probe && (pe3 > gm3 || __builtin_fabsf(ye3) > CD_FIN_TURN_MAX)) continue;
+            if (!g_cd_fin_probe && (pe3 > gm3 || __builtin_fabsf(ye3) > (g_cd_fin_wide ? CD_FIN_ATT_WIDE : CD_FIN_TURN_MAX))) continue;
             yaw = y3; vturn = vt3; shared = need3; ap[0] = ax3; ap[1] = vl[1] - sv3[1]; ap[2] = az3; ap[4] = __builtin_sinf(y3 * 0.5f); ap[6] = __builtin_cosf(y3 * 0.5f);
             break;
         }

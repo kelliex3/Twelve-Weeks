@@ -1178,7 +1178,8 @@ static uint64_t mdu_blow_weapon(void);   // (v5-sfx, below g_mdw)
 // mirror rows, sorted by spacing fit), the rows sharing the windup's SP intro first (seamless), then the others with their own SP intro from frame 0; each is
 // path-gated against the actual space (all gates kicked in one frame, pg_gate holds 16 - the verdicts come back together on the next frame), every refusal
 // logged; then the surface takedown against the blocking wall / cover (ctxdown's plan); only then the plain down blow. t2r-duel-fin-chain-off.txt = the old loop.
-static struct { uint64_t sw; int n, i, wait, c[CD_N]; float g[CD_N]; } g_mfc;
+static struct { uint64_t sw; int n, i, wait, c[CD_N]; float g[CD_N]; int wi, wwait, wkick; } g_mfc;   // wi / wwait / wkick: the ps57 wide pass (ctxdown.c g_cd_fin_wide)
+static int mdu_wide57_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-fin-wide-turn-ps57-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
 static int mdu_fin_chain_off(void) { return GetFileAttributesA("t2r-duel-fin-chain-off.txt") != INVALID_FILE_ATTRIBUTES; }
 static int mdu_fin_same_intro(int nx) { return !g_mdfwu.on || g_mdfwu.fin < 0 || !strcmp(CD_ATT0(nx), CD_ATT0(g_mdfwu.fin)); }
 // (finisher animation bug; log [22442]-[22468]): the disarm shoulder-check windup (500 ms intro) was refused by the path gate 32 ms before its contact
@@ -1236,7 +1237,7 @@ static int fwsc47_off(void) { static int off = -1; static uint64_t at; uint64_t 
 static void mdu_fin_chain_build(int s, uint64_t mel, int first) {
     if (g_mfc.sw == g_mdu.sw_t0 && g_mfc.sw) return;
     int c[CD_N]; float g[CD_N]; int n = cd_fin_all((uint32_t)s, c, g, (int)CD_N);
-    g_mfc.sw = g_mdu.sw_t0; g_mfc.n = 0; g_mfc.i = 0; g_mfc.wait = 0;
+    g_mfc.sw = g_mdu.sw_t0; g_mfc.n = 0; g_mfc.i = 0; g_mfc.wait = 0; g_mfc.wi = 0; g_mfc.wwait = 0; g_mfc.wkick = 0;
     uint64_t vmk = mdk_vm(s); int nd46k = 0;                         // ps46k: an armed victim - the disarm rows (intro tiers as before) ahead of every non-disarm row
     for (int pass = 0; pass < (vmk ? 4 : 2); pass++)
         for (int k = 0; k < n; k++) {
@@ -2670,6 +2671,26 @@ static void mdu_contact(uint64_t now) {
                 DULOG("DUEL: u%04x fallback finisher %d/%d %s refused (%s)", g_mdu.uid, g_mfc.i + 1, g_mfc.n, CD_PAIRS[nx].name + 3,
                       r2 == 2 ? "its path gate gave no answer in 8 frames" : "cd_upg_go 0: the reason is the 'melee upgrade' line just above - path gate / spot guard / pair turn");
                 g_mfc.i++; g_mfc.wait = 0;
+            }
+            // ps57 wide pass (note at ctxdown.c g_cd_fin_wide): every row refused with our facing held to 40 deg - the windup's row, then the chain, again with our
+            // facing allowed CD_FIN_ATT_WIDE off its start (psync's start pull turns us). Their path gates are kicked together once, then up to 10 frames in all.
+            if (r != 1 && !mdu_wide57_off()) {
+                g_cd_fin_wide = 1;
+                if (!g_mfc.wkick) { g_mfc.wkick = 1; for (int k = -1; k < g_mfc.n; k++) mdu_fin_try_row(s, mel, k < 0 ? first : g_mfc.c[k], 1); }
+                int pend = 0;
+                for (int k = g_mfc.wi; k <= g_mfc.n && r != 1; k++) {
+                    int nx = k == 0 ? first : g_mfc.c[k - 1];
+                    if (nx < 0 || (k > 0 && nx == first)) { if (k == g_mfc.wi) g_mfc.wi++; continue; }
+                    int r2 = mdu_fin_try_row(s, mel, nx, 0);
+                    if (r2 == 1) { diff = !mdu_fin_same_intro(nx); g_mdu_fin = nx; r = 1; g_mfc.i = k > 0 ? k - 1 : 0;
+                        DULOG("DUEL: u%04x ps57 WIDE finisher %s on slot %d - every row was refused with our facing held to %.0f deg; this one starts with us up to %.0f deg off, psync's start pull turns us (t2r-fin-wide-turn-ps57-old.txt = old)",
+                              g_mdu.uid, CD_PAIRS[nx].name + 3, s, (double)CD_FIN_TURN_MAX, (double)CD_FIN_ATT_WIDE); break; }
+                    if (r2 == 2) pend = 1;
+                    else if (k == g_mfc.wi && !pend) g_mfc.wi++;        // (refused for good: not asked again on the next frame)
+                }
+                g_cd_fin_wide = 0;
+                if (r != 1 && pend && g_mfc.wwait++ < 10) { g_mdu.sw_on = 1; g_mdu.sw_done = 0; return; }   // gates answer next frame
+                if (r != 1) DULOG("DUEL: u%04x ps57 wide pass: no row starts with our facing up to %.0f deg off either (path gate / position / victim turn)", g_mdu.uid, (double)CD_FIN_ATT_WIDE);
             }
             // (finishers always play in SP: every row BLOCKED by crates 0.6-1.3 m behind the
             // victim, the surface takedown rejected the same crates as clutter - the plain down blow): no row fits the room and no surface takedown is planned = the rows
