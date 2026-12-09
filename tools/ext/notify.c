@@ -42,6 +42,7 @@ static const float NTF_BLOBS[3][7] = {{1.18f, 70.0f, 1.45f, 16.0f, 0.00f, 0.00f,
 #define NTF_BD_H0    300.0f
 #define NTF_BD_LINE  2.0f        // = hud_backdrop.LINE_H (hairline group height, canvas units)
 #define NTF_BD_PADX  22.0f       // text px: room left / right of the content (ink width = the measured line width)
+#define NTF_BD_ICGAP 8.0f        // text px: clear gap between the free icon and the backdrop box's left edge (the box never overlaps the icon)
 #define NTF_BD_PADY  6.0f        // text px: room above / below the line box (the line box holds ~3 px of empty ascent / descent: ink gap ~9)
 #define NTF_BAN_BD_PADY 4.5f
 #define NTF_FIG_GAP  6.0f        // text px between the free figure and the top of its text's box
@@ -94,6 +95,7 @@ static int g_ntfqn;
 static volatile LONG g_ntf_lock;
 static uint64_t g_ntfw[7];                      // t2rNtL, t2rNtM, t2rNtR, t2rNtIc, t2rNtBd, t2rNtBdU, t2rNtBdD
 static int g_ntf_bd;                            // the backdrop widgets are in this pak (else the blobs)
+static float g_ntf_icw = NTF_ICON_PX + NTF_GAP;  // the text's x offset right of the group's left edge (ntf_start)
 static int ntf_hud_n(void) { return g_ntf_bd ? 7 : 4; }
 static int g_ntf_ok;                            // widgets resolved for this match
 // ntf_push_over_menu (imctl_tick, t2r-ext.c): until then a server-kind toast in a match is drawn with the menu page's widgets while a menu
@@ -251,7 +253,10 @@ static void ntf_start(const ntf_item_t *it, uint64_t now) {
     g_ntf.kind = it->kind; g_ntf.menu = 0; g_ntf.it = *it; g_ntf.banner = it->banner;
     snprintf(g_ntf.text, sizeof g_ntf.text, "%s", it->text);
     int up = !it->banner && ntf_icon_up(it->kind);          // the icon above the text, not at its left (NTF_LAST, NTF_LB*)
-    float icw = (it->banner || up) ? 0.0f : NTF_ICON_PX + NTF_GAP;
+    // on the backdrop the icon stands free LEFT of the box: icon, NTF_BD_ICGAP, the box's own left pad, then the text. With the plain gap the box's
+    // 22 px pad reached 12 px back into the 28 px icon, which then sat half under the blur (Scavenger: ammo etc.)
+    float icw = (it->banner || up) ? 0.0f : g_ntf_bd ? NTF_ICON_PX + NTF_BD_ICGAP + NTF_BD_PADX : NTF_ICON_PX + NTF_GAP;
+    g_ntf_icw = icw;
     float innerw = mx + icw;
     float texth = (float)(nl - 1) * NTF_PITCH + g_ntf.th;
     float innerh = texth;
@@ -471,7 +476,7 @@ static void feature_notify_draw(void) {
     typedef void (*fn_text_va)(...);
     if (g_ntf.st != 2 || g_ntf.menu || g_ntf.a <= 0.0f || match_substate() != 6) return;
     uint32_t al = (uint32_t)(g_ntf.a * 255.0f + 0.5f) << 24;
-    float left = g_ntf.up ? 640.0f - g_ntf.tbw * 0.5f : 640.0f - g_ntf.innerw * 0.5f + (g_ntf.banner ? 0.0f : NTF_ICON_PX + NTF_GAP);   // right of the icon (centred under it for NTF_LAST)
+    float left = g_ntf.up ? 640.0f - g_ntf.tbw * 0.5f : 640.0f - g_ntf.innerw * 0.5f + (g_ntf.banner ? 0.0f : g_ntf_icw);   // right of the icon (centred under it for NTF_LAST)
     float y0 = g_ntf.tcy - (float)(g_ntf.nl - 1) * NTF_PITCH * 0.5f - g_ntf.th * 0.5f;
     for (int i = 0; i < g_ntf.nl; i++) {
         if (g_ntf.lw[i] <= 0.0f) continue;
