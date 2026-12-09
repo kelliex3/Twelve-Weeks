@@ -39,12 +39,14 @@ namespace gameplay::barrelcheck {
     bool  g_headRay   = false;  // 12-09: off, the collarbone ray (g_clavRay) decides alone   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
                                 // a shot is stopped only when BOTH the gun end and the head are blocked
     float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
-    // 12-09 (user: "shoots out a ray from the barrel BUT at an offset relative to the shoulder so you have to stick out one of your collar
-    // bones to shoot"; A+B test: a shot past a door jamb went through with only the elbow showing): the barrel ray starts at the collarbone
-    // on the gun hand's side (x/z of r_clavicle / l_clavicle, whichever is nearer the hand), moved g_clavSlack metres towards the hand, at
-    // the barrel ray's height. It alone decides (g_headRay off). g_clavRay false = the old pull towards the head.
+    // 12-09 (user, after the collarbone try: "rig it to the gun barrel like it was in qntms system, but literally move that barrel point
+    // offset to either the left or the right depending if youve switched shoulders or not, enough so you have to stick out your gun barrel,
+    // and 30% of your body"): the ray starts at the barrel point (right hand + lift, as qntm's) moved sideways only, across the aim line,
+    // towards the body: it sits g_sideKeep metres from the spine on the gun's side (which side = where the hand is, so a shoulder swap
+    // flips it). About 0.45 m of shoulders: 0.09 m from the spine leaves ~30% of the body on the gun's side to stick out. g_clavRay false =
+    // the old pull towards the head.
     bool  g_clavRay   = true;
-    float g_clavSlack = 0.10f;
+    float g_sideKeep  = 0.09f;
 
     namespace {
 
@@ -447,7 +449,7 @@ namespace gameplay::barrelcheck {
             return on;
         }
 
-        uint64_t RightHandLocator(Vector3& outPos, Vector3& rawHand)
+        uint64_t RightHandLocator(Vector3& outPos, Vector3& rawHand, const Vector3* aim)
         {
             Vector3 rootPos{};
             const uint64_t rootLoc = DC::Call<"get-object-locator">(SID("player"));
@@ -461,19 +463,20 @@ namespace gameplay::barrelcheck {
             const float pull = PeekRuleOn() ? g_bodyPull : 0.0f;
             Vector3 pulled = outPos;
             bool clavDone = false;
-            if (PeekRuleOn() && g_clavRay) {
-                Vector3 cr{}, cl{}, c{};
-                const uint64_t rl = DC::Call<"get-joint-locator">(SID("player"), SID("r_clavicle"));
-                const uint64_t ll = DC::Call<"get-joint-locator">(SID("player"), SID("l_clavicle"));
-                const bool hr = rl && ReadLocatorPos(rl, cr), hl = ll && ReadLocatorPos(ll, cl);
-                const auto d2 = [&](const Vector3& a) { const float x = a.x - outPos.x, z = a.z - outPos.z; return x * x + z * z; };
-                if (hr || hl) {
-                    c = (hr && (!hl || d2(cr) <= d2(cl))) ? cr : cl;
-                    const float dx = outPos.x - c.x, dz = outPos.z - c.z, dd = dx * dx + dz * dz;
-                    if (dd < 1.0f) {                                 // a sane joint (under 1 m from the hand)
-                        const float len = __builtin_sqrtf(dd), k = len > g_clavSlack ? g_clavSlack / len : 1.0f;
-                        pulled.x = c.x + dx * k;
-                        pulled.z = c.z + dz * k;
+            if (PeekRuleOn() && g_clavRay && aim) {
+                Vector3 sp{};
+                const uint64_t sl = DC::Call<"get-joint-locator">(SID("player"), SID("spineb"));
+                float ax = aim->x - outPos.x, az = aim->z - outPos.z;
+                const float al = __builtin_sqrtf(ax * ax + az * az);
+                if (sl && ReadLocatorPos(sl, sp) && al > 0.05f) {
+                    ax /= al; az /= al;
+                    const float rx = az, rz = -ax;                     // across the aim line (sign does not matter: side comes from the hand)
+                    const float lat = (outPos.x - sp.x) * rx + (outPos.z - sp.z) * rz;
+                    const float hx = outPos.x - sp.x, hz = outPos.z - sp.z;
+                    if (hx * hx + hz * hz < 1.0f) {                    // a sane joint pair (under 1 m apart)
+                        const float want = (lat >= 0.0f ? 1.0f : -1.0f) * g_sideKeep;
+                        pulled.x += rx * (want - lat);
+                        pulled.z += rz * (want - lat);
                         clavDone = true;
                     }
                 }
@@ -581,7 +584,7 @@ namespace gameplay::barrelcheck {
             DebugDrawCommon::DrawTextPrintV(600.0f, 420.0f, 0.8f, blocked ? kColBlocked : kColClear, "%s", blocked ? "BARREL BLOCKED" : "BARREL CLEAR");
             DebugDrawCommon::DrawTextPrintV(600.0f, 440.0f, 0.7f, kColTarget, "ray: %s, %.2f m from start (cover counts within %.1f m)",
                 kWhy[s_vizWhy < 0 || s_vizWhy > 4 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
-            DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "collarbone" : "hand",
+            DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "barrel, moved in to the body" : "hand",
                 a.x, a.y, a.z);
         }
 
@@ -898,7 +901,7 @@ namespace gameplay::barrelcheck {
         s_headPending = false;
         if (camHitValid && camHitLoc) {
             Vector3 castFromPos{}, rawHand{};
-            const uint64_t castFrom = RightHandLocator(castFromPos, rawHand);
+            const uint64_t castFrom = RightHandLocator(castFromPos, rawHand, &camHit);
             if (castFrom) {
                 s_barrelRayId = DC::Call<"kick-raycast">(castFrom, camHitLoc,
                     SID("player"), kRaycastMask);
