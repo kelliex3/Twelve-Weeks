@@ -159,8 +159,19 @@ impl Region {
 /// the link thread of one region. py: dedicated.py:108 Region.run: connect, auth, read events, ping every 2 s; reconnect after a loss.
 fn run_link(d: Arc<Dedicated>, r: Arc<Region>) {
     let secret = d.secret.clone();
+    let (etx, erx) = std::sync::mpsc::channel::<Value>();
+    {
+        let (d, r) = (d.clone(), r.clone());
+        let _ = std::thread::Builder::new().name(format!("matchd-ev-{}", r.name)).stack_size(1 << 20).spawn(move || {
+            for ev in erx {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| d.event(&r, &ev))).is_err() {
+                    dlog!("DEDICATED", r.name, "event handler panicked:", ev.get("ev").and_then(|v| v.as_str()).unwrap_or(""));
+                }
+            }
+        });
+    }
     while !d.stop.load(Ordering::SeqCst) {
-        let res = link_once(&d, &r, &secret);
+        let res = link_once(&d, &r, &secret, &etx);
         if let Err(e) = res {
             dlog!("DEDICATED link", r.name, "down:", crate::pyfmt::os_error_repr(&e));
         }
@@ -176,7 +187,7 @@ fn run_link(d: Arc<Dedicated>, r: Arc<Region>) {
     }
 }
 
-fn link_once(d: &Arc<Dedicated>, r: &Arc<Region>, secret: &str) -> std::io::Result<()> {
+fn link_once(d: &Arc<Dedicated>, r: &Arc<Region>, secret: &str, etx: &std::sync::mpsc::Sender<Value>) -> std::io::Result<()> {
     let addr = (r.ctl_host.as_str(), r.ctl as u16)
         .to_socket_addrs()?
         .next()
@@ -224,7 +235,7 @@ fn link_once(d: &Arc<Dedicated>, r: &Arc<Region>, secret: &str) -> std::io::Resu
                 if let Some(t) = ev.get("t").and_then(|v| v.as_f64()) {
                     *r.rtt_ms.lock() = Some((now - t) * 1000.0);
                 }
-            } else {
+            } else if let Err(std::sync::mpsc::SendError(ev)) = etx.send(ev) {
                 d.event(r, &ev);
             }
         }
