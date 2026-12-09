@@ -46,4 +46,8 @@ namespace net::ui::customize::stage {
     [[nodiscard]] const core::SwapFrame& Swap();
     [[nodiscard]] int FrontFaction();
 
+    // The spawned stage model's entity id (0 when not spawned). The lipsync
+    // phoneme test measures the jaw of these faces.
+    [[nodiscard]] uint64_t ModelId(int f);
+
 } // namespace net::ui::customize::stage

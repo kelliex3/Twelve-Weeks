@@ -58,6 +58,12 @@
 #include "gameplay/rsdiag.hpp"
 #include "gameplay/settings-probe.hpp"
 #include "gameplay/pairtest.hpp"
+#include "gameplay/sub-diag.hpp"
+#include "gameplay/stall-diag.hpp"
+#include "gameplay/throwtest.hpp"
+#include "gameplay/visdiag.hpp"
+#include "gameplay/uidump.hpp"
+#include "gameplay/crashguard.hpp"
 #include "gameplay/ldcwatch.hpp"
 #include "gameplay/fallprobe.hpp"
 #include "net/anim/paired.hpp"
@@ -130,6 +136,7 @@
 #include "net/audio/voipspike.hpp"
 #include "net/audio/vintage.hpp"
 #include "net/audio/voxchar.hpp"
+#include "net/audio/lipsync.hpp"
 #include "net/audio/vox-effort.hpp"
 #include "net/audio/bomb-roll.hpp"
 #include "net/audio/death-theme.hpp"
@@ -435,6 +442,13 @@ namespace boot {
 			gameplay::settings_probe::Install();   // settings pool fail-soft (idempotent)
 			gameplay::settings_probe::Tick();      // 5 s pool report
 			gameplay::pairtest::Tick(now);         // the paired-move test harness (target side; 2 s file poll)
+			gameplay::sub_diag::Install();          // subtitle diagnostics (opt-in sidecar)
+			gameplay::sub_diag::Tick();             // the subtitle slot dump
+			gameplay::throwtest::Tick(now);         // the throwable test harness (file poll / target wait)
+			gameplay::visdiag::Tick();              // body-visibility diagnostics
+			gameplay::uidump::Tick();               // dev-only menu page dump (t2r-ui-dump.txt)
+			gameplay::crashguard::Install();        // arm the engine fault sites (VEH)
+			gameplay::crashguard::Tick();           // summed recoveries
 			gameplay::bot::Tick(now);
 			gameplay::wpnbreak::Tick(now);
 			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state
@@ -555,6 +569,7 @@ namespace boot {
 			net::audio::sp_parity::Tick(now); // SP foley / Agility quiet / sound census / reload vox (before footsteps)
 			net::audio::voipspike::Tick(now); // VOIP stage-2 spike: runtime PCM through the game audio engine (dev, t2r-voip-spike.txt)
 			net::audio::voxchar::Tick(now); // missing head voice -> faction group (safetyhook, ext yields)
+			net::audio::lipsync::Tick();    // voice chat moves the talker's mouth (VoxController vtable slots)
 			net::audio::vintage::Tick(); // Vintage Rifle shot from Part I PCM or the stock hunting rifle event
 			net::audio::shivsting::Tick();  // shiv victim shock sting + drums (ported from tools/ext/shiv_sting.c)
 			net::audio::near_miss::Tick();  // immersion shot-ray whizz -> alert sting (before the sting's delayed play)
@@ -694,6 +709,7 @@ namespace boot {
 	static void FrameTick(SafetyHookContext&)
 	{
 		engine::perf::FrameBegin();   // the frame gap (stall_diag): stats, histogram, pacing
+		gameplay::stall_diag::TickBegin();   // the > 200 ms gap line + watchdog
 		engine::perf::TickBegin();
 		uint64_t now = 0;
 		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Begin")); now = tick::Begin(); }
@@ -705,6 +721,7 @@ namespace boot {
 		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Late")); tick::Late(); }
 		{ engine::perf::Scope sc(engine::perf::PfReg("tick::DeferredStartup")); tick::DeferredStartup(); }
 		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Finalize")); tick::Finalize(); }
+		gameplay::stall_diag::TickEnd();
 		engine::perf::TickEnd();
 		engine::perf::ReportTick();   // the 30 s "perf30:" line
 		engine::perf::ProfileTick();  // the dev 10 s "profile:" top-10 line

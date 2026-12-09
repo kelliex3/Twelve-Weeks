@@ -80,6 +80,19 @@ namespace engine::armor_rig {
     bool OwnBodyOk(int k);                               // ext g_rig[kUs].body_ok[k]
     const int* OwnBodyOkArr();
 
+    // ---- coat props (ext ARMOR_COAT / coat_set_disp / coat_find / coat_mesh_state) --------
+    // The torso IS a separate coat process; when it disappears the body meshes above never
+    // saw it. The pushed armour copy of the coat is named from the original.
+    struct CoatProp { uint8_t* proc = nullptr; uint8_t* dc = nullptr; uint32_t id = 0; uint64_t sid = 0; };
+    const char* CoatName(int look_i);                     // ARMOR_COAT[look_i], nullptr = none
+    bool CoatCopyName(const char* orig, char* out, size_t cap);
+    int  CoatSetDisp(uintptr_t chr);                      // prop-set field displacement, -1 unknown
+    int  CoatFind(uintptr_t chr, int disp, const char* name, CoatProp* out);  // 1 live, -1 listed/no process, 0 none
+    int  CoatMeshState(const uint8_t* dc, uint64_t sid, int* nvis);          // instances, *nvis visible
+    // visdiag vd_coat: visible meshes of both coat props and the nearest coat-prop distance
+    // from the body (-1 = not applicable / unknown).
+    void CoatDiag(uint64_t handle, uintptr_t proc, const float body[3], int* vis, float* dist);
+
     // ---- unported producers (honest gates) ------------------------------------------------
     void SetPupBagOff(int idx, bool off);                // ext g_bpPupOff (backpack.c puppet bag-off)
     bool PupBagOff(int idx);

@@ -1720,6 +1720,11 @@ namespace net::ui::customize::stage {
     }
     const core::Derived& Derived() { return g.derived; }
     const SwapFrame& Swap() { return g.swap; }
+    uint64_t ModelId(int f)
+    {
+        return f >= 0 && f < 2 ? g.m[f].id : 0;
+    }
+
     int FrontFaction() { return g.front; }
 
 } // namespace net::ui::customize::stage

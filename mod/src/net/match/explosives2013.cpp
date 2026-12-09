@@ -11,6 +11,7 @@
 #include "engine/ptr.hpp"
 #include "engine/raycast.hpp"
 #include "engine/script.hpp"
+#include "gameplay/throwtest.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/hit-rel.hpp"
@@ -205,6 +206,20 @@ namespace net::match::explosives2013 {
             return ::engine::local_player::Health();
         }
 
+        // Throwtest fire verdict session (ext ex13_burn's ticks / total / start).
+        int      g_ttFireTicks = 0;
+        float    g_ttFireTotal = 0.0f;
+        uint64_t g_ttFireStart = 0, g_ttFireLast = 0;
+
+        void FireSessionEnd() noexcept
+        {
+            if (!g_ttFireTicks) return;
+            gameplay::throwtest::VerdictFire(g_ttFireTicks, g_ttFireTotal,
+                static_cast<float>(g_ttFireLast - g_ttFireStart) / 1000.0f);
+            g_ttFireTicks = 0;
+            g_ttFireTotal = 0.0f;
+        }
+
         float SkillScale(int slot, bool molotov) noexcept
         {
             // Conservative default: no skill scaling unless we can prove teammate/self relationship.
@@ -217,6 +232,18 @@ namespace net::match::explosives2013 {
             const int me = net::session::MySlot();
             return me >= 0 && slot == static_cast<uint8_t>(me);
         }
+
+        // The probe / damage notes the target-side result line reads (ext g_tt_res).
+        struct TtResultGuard {
+            int kind, slot;
+            const float* pos;
+            const float* feet;
+            float hp0;
+            ~TtResultGuard()
+            {
+                gameplay::throwtest::VerdictResult(kind, slot, pos, feet, hp0, LocalHp(), -1.0f, -1.0f);
+            }
+        };
 
         bool IsTeammateThrower(uint8_t slot) noexcept
         {
@@ -344,6 +371,7 @@ namespace net::match::explosives2013 {
 
             // Friendly fire: ignore teammate bursts except self? ext ignored teammate.
             if (!IsSelfThrower(b.thrower) && b.thrower < kMaxNetPlayers && IsTeammateThrower(b.thrower)) {
+                gameplay::throwtest::VerdictFriendly(b.kind, b.thrower);
                 return;
             }
 
@@ -351,7 +379,11 @@ namespace net::match::explosives2013 {
             const core::Ring& ring = core::RingFor(b.kind, b.launcher);
             const float reach = ring.r3 * scale + 1.0f;
             const float dist = core::DistanceWithLag(burst, body, core::Point{0,0,0});
+            gameplay::throwtest::VerdictBurst(b.kind, b.thrower, b.pos, pos, dist, reach, scale);
             if (dist > reach) return;
+
+            // From here the ext's ex13_finish always logs the result line (hp / vest after).
+            const TtResultGuard ttResult{ b.kind, b.thrower, b.pos, pos, hp };
 
             core::Point origins[core::kOrigins];
             core::OriginPoints(burst, body, b.kind, origins);
@@ -374,6 +406,7 @@ namespace net::match::explosives2013 {
             }
 
             float ratio = core::RatioFor(reached, bestBand);
+            gameplay::throwtest::VerdictNoteProbes(reached, bestBand, ratio);
             if (bestBand == core::kOut || ratio < core::kMinRatio) {
                 core::BlastResult r;
                 r.kind = b.kind; r.reached = reached; r.band = bestBand; r.damage = 0; r.absorbed = 0;
@@ -390,6 +423,7 @@ namespace net::match::explosives2013 {
             // Armour is engine-managed; we cannot safely mutate vest/helm internals here.
             // Report absorbed as 0 and let engine absorb through FireAttack where applicable.
             const float rawDmg = core::DamageFor(bestBand, ring, hp, b.launcher, ratio, hp, 100.0f);
+            gameplay::throwtest::VerdictNoteDmg(rawDmg);
             if (rawDmg < 1.0f) return;
             ApplyLocalBlastDamage(b, reached, bestBand, rawDmg, 0.0f);
         }
@@ -430,11 +464,15 @@ namespace net::match::explosives2013 {
             const uint64_t now = NowMs();
             PruneFires(now);
 
+            if (g_ttFireTicks && now - g_ttFireLast > 1500) FireSessionEnd();
+
             float pos[3] = {};
             if (!LocalPos(pos)) return;
             const float hp = LocalHp();
             if (!(hp > 0.0f)) {
                 g_lastLocalHp = -1.0f;
+                g_ttFireTicks = 0;     // died burning: the ext drops the session without a fire line
+                g_ttFireTotal = 0.0f;
                 return;
             }
 
@@ -466,6 +504,10 @@ namespace net::match::explosives2013 {
 
             float due = core::FireTick(gap);
             if (!(due > 0.0f)) return;
+            if (!g_ttFireTicks) g_ttFireStart = now;
+            g_ttFireTicks++;
+            g_ttFireTotal += due;
+            g_ttFireLast = now;
             const float want = hp - due;
             if (want <= 0.0f) {
                 // Lethal fire: apply large damage through engine seam.
@@ -514,6 +556,7 @@ namespace net::match::explosives2013 {
             PruneBursts(NowMs());
             PruneFires(NowMs());
             g_lastLocalHp = -1.0f;
+            FireSessionEnd();
             return;
         }
         ProcessQueues();

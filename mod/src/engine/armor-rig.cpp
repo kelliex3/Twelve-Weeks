@@ -10,6 +10,7 @@
 #include "exe_side.hpp"
 #include "frame.hpp"
 #include "object.hpp"
+#include "transform.hpp"
 #include "ptr.hpp"
 
 #include "log.hpp"
@@ -737,6 +738,164 @@ namespace engine::armor_rig {
     bool HoodUp(int idx)
     {
         return (idx >= 0 && idx < kBodies) ? g_hoodUp[idx] != 0 : false;
+    }
+
+    // ---- coat props (ext ARMOR_COAT / coat_set_disp / coat_find / coat_mesh_state) --------
+
+    namespace {
+
+        // ext ARMOR_COAT, per kBase: the look's cloth coat prop (nullptr = none).
+        const char* const kCoat[kRigN] = {
+            "scar-male-a-jacket-cloth", "scar-male-b-jacket-cloth", "scar-male-a-jacket-cloth", "scar-male-c-jacket-cloth",
+            "scar-male-b-jacket-cloth", "scar-male-a-jacket-cloth", nullptr, nullptr, nullptr, "militia-male-05-jacket-cloth", nullptr, nullptr,
+            "scar-female-a-jacket-cloth", "scar-female-a-jacket-cloth", nullptr, nullptr,
+        };
+
+        bool IsCode(const uint8_t* p)
+        {
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (!p || !VirtualQuery(p, &mbi, sizeof mbi))
+                return false;
+            if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+                return false;
+            const DWORD prot = mbi.Protect & 0xff;
+            return prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ
+                || prot == PAGE_EXECUTE_READWRITE || prot == PAGE_EXECUTE_WRITECOPY;
+        }
+
+    }
+
+    const char* CoatName(int look_i)
+    {
+        return look_i >= 0 && look_i < kRigN ? kCoat[look_i] : nullptr;
+    }
+
+    bool CoatCopyName(const char* orig, char* out, size_t cap)
+    {
+        // '-male-' -> '-arm1-', '-female-' -> '-farm01-'
+        if (!orig || !out || !cap)
+            return false;
+        const char* m = std::strstr(orig, "-female-");
+        const char* tag = "-farm01-";
+        size_t ol = 8;
+        if (!m) { m = std::strstr(orig, "-male-"); tag = "-arm1-"; ol = 6; }
+        if (!m)
+            return false;
+        std::snprintf(out, cap, "%.*s%s%s", static_cast<int>(m - orig), orig, tag, m + ol);
+        return true;
+    }
+
+    int CoatSetDisp(uintptr_t chr)
+    {
+        static uintptr_t fns[4];
+        static int disps[4], n;
+        if (!chr || !engine::ptr::Readable(chr, 8))
+            return -1;
+        uintptr_t* vt = *reinterpret_cast<uintptr_t**>(chr);
+        if (!vt || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + 0x620, 8))
+            return -1;
+        const uintptr_t fn = vt[0x620 / 8];
+        for (int i = 0; i < n; i++)
+            if (fns[i] == fn)
+                return disps[i];
+        const uint8_t* b = reinterpret_cast<const uint8_t*>(fn);
+        int d = -1;
+        if (fn && IsCode(b) && engine::ptr::Readable(fn, 8)
+            && b[0] == 0x48 && b[1] == 0x8b && b[2] == 0x81 && b[7] == 0xc3) {
+            d = *reinterpret_cast<const int32_t*>(b + 3);
+            if (d < 0x100 || d > 0x10000)
+                d = -1;
+        }
+        const uintptr_t exe = ExeBase();
+        AR_LOG("armour coat: prop-set getter exe+%llx (vtable exe+%llx slot 0x620) -> %s+0x%x",
+            static_cast<unsigned long long>(fn - exe),
+            static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(vt) - exe),
+            d < 0 ? "NOT 'mov rax,[rcx+d]; ret' - no switch for this class " : "field ", d < 0 ? 0 : d);
+        if (n < 4) { fns[n] = fn; disps[n] = d; n++; }
+        return d;
+    }
+
+    int CoatFind(uintptr_t chr, int disp, const char* name, CoatProp* out)
+    {
+        if (out)
+            *out = CoatProp{};
+        if (!chr || !name || disp < 0 || !engine::ptr::Readable(chr + static_cast<uintptr_t>(disp), 8))
+            return 0;
+        uint8_t* ps = *reinterpret_cast<uint8_t**>(chr + static_cast<uintptr_t>(disp));
+        if (!ps || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ps) + 0xa0, 16))
+            return 0;
+        const uint32_t n = *reinterpret_cast<uint32_t*>(ps + 0xa0);
+        uint8_t* e = *reinterpret_cast<uint8_t**>(ps + 0xa8);
+        if (!n || n > 64 || !e || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(e), static_cast<size_t>(n) * 0x28))
+            return 0;
+        const size_t nl = std::strlen(name) + 1;
+        for (uint32_t i = 0; i < n; i++, e += 0x28) {
+            uint8_t* rec = *reinterpret_cast<uint8_t**>(e + 0x20);
+            if (!rec || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(rec) + 0x20, 0x18))
+                continue;
+            const char* nm = *reinterpret_cast<const char**>(rec + 0x20);
+            if (!nm || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(nm), nl) || std::memcmp(nm, name, nl))
+                continue;
+            uint8_t* slot = *reinterpret_cast<uint8_t**>(e + 8);
+            const uint32_t id = *reinterpret_cast<uint32_t*>(e + 0x10);
+            if (!slot || !id || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), 16))
+                return -1;
+            uint8_t* p = *reinterpret_cast<uint8_t**>(slot + 8);
+            if (!p || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(p), 0x1b8)
+                || *reinterpret_cast<uint32_t*>(p + 0x94) != id)
+                return -1;
+            uint8_t* dc = *reinterpret_cast<uint8_t**>(p + 0x1b0);
+            if (!dc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(dc), 0x18))
+                return -1;
+            p[0x32] = 1;   // as the engine's own handle resolve does
+            if (out) {
+                const char* sk = *reinterpret_cast<const char**>(rec + 0x30);
+                out->proc = p;
+                out->dc = dc;
+                out->id = id;
+                out->sid = sk && engine::ptr::Readable(reinterpret_cast<uintptr_t>(sk), 2) && *sk ? SID(sk) : SID(nm);
+            }
+            return 1;
+        }
+        return 0;
+    }
+
+    int CoatMeshState(const uint8_t* dc, uint64_t sid, int* nvis)
+    {
+        return engine::object::MeshTableState(const_cast<uint8_t*>(dc), sid, nvis);
+    }
+
+    void CoatDiag(uint64_t handle, uintptr_t proc, const float body[3], int* vis, float* dist)
+    {
+        if (vis) *vis = -1;
+        if (dist) *dist = -1.0f;
+        if (!proc || !handle || !body || !On())
+            return;
+        const int look = TwinIdx(engine::object::Look(handle));
+        if (look < 0 || look >= kRigN || !kCoat[look])
+            return;
+        const int disp = CoatSetDisp(proc);
+        char cp[64];
+        if (disp < 0 || !CoatCopyName(kCoat[look], cp, sizeof cp))
+            return;
+        const char* nm[2] = { kCoat[look], cp };
+        if (vis) *vis = 0;
+        for (int k = 0; k < 2; k++) {
+            CoatProp p;
+            if (CoatFind(proc, disp, nm[k], &p) != 1)
+                continue;
+            int v = 0;
+            if (CoatMeshState(p.dc, p.sid, &v) <= 0)
+                CoatMeshState(p.dc, 0, &v);
+            if (vis) *vis += v;
+            float q[8];
+            if (v && dist && engine::transform::ProcessWorld(reinterpret_cast<uintptr_t>(p.proc), q)) {
+                const float dx = q[0] - body[0], dy = q[1] - body[1], dz = q[2] - body[2];
+                const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (*dist < 0.0f || d < *dist)
+                    *dist = d;
+            }
+        }
     }
 
     void Reset()

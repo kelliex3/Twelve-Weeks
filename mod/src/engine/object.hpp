@@ -14,6 +14,9 @@
 
 namespace engine::object {
 
+    // handle -> process (the ext's kFnEntityFromHandle route). 0 = none.
+    uintptr_t ProcessOf(StringId64 handle);
+
     // World position (out[0..2]) and rotation (out[4..7], xyzw) of a body / prop process.
     // `handle` is a StringId64 (the local player is SID("player")). false = no process or
     // the engine returned nothing.
@@ -45,6 +48,14 @@ namespace engine::object {
     bool MeshHidden(uint8_t* dc, int idx);
     void HideMesh(uint8_t* dc, StringId64 sid);
     void ShowMesh(uint8_t* dc, StringId64 sid);
+
+    // ext coat_mesh_state: mesh instances of a draw control (sid 0 = every one),
+    // written to *nvis as the number with a visible script mask (entry +0x384).
+    // Returns the instance count, -1 = no draw control / unreadable table.
+    int  MeshTableState(uint8_t* dc, StringId64 sid, int* nvis);
+    // ext coat_mesh_state(dc, 0) as a pair: visible count (return) and table size
+    // (*total). -1 = no draw control / unreadable table. Diagnostic, read-only.
+    int  MeshVisibleCount(uint8_t* dc, int* total);
 
     // ext ObjLook: get-object-look(o, 0) -- the look sid a process wears. 0 / ~0 = none.
     uint64_t Look(StringId64 object);

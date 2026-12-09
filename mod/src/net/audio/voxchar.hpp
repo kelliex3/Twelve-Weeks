@@ -15,4 +15,9 @@ namespace net::audio::voxchar {
     void Tick(uint64_t nowMs);
     void Reset();
 
+    // The owner process of a VoxController (the ext's vch_owner: the handle at
+    // +0x50 -> [+8] with the generation check at +0x58 / process +0x94).
+    // 0 = unreadable / stale. Shared with the lipsync owner.
+    uintptr_t OwnerOf(uintptr_t ctl);
+
 } // namespace net::audio::voxchar

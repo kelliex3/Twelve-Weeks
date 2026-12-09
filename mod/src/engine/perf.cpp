@@ -520,6 +520,10 @@ namespace engine::perf {
     void DcCost(uint64_t sid, int64_t qpc)
     {
         if (qpc <= 0) return;
+        // a native that loads / streams something shows here (stall_diag's 30 ms rule)
+        if (static_cast<double>(qpc) * MsPerTick() > 30.0)
+            TO1_LOG("stall: dc_call %016llx took %.1f ms", static_cast<unsigned long long>(sid),
+                static_cast<double>(qpc) * MsPerTick());
         InterlockedIncrement64(&g_dcN);
         InterlockedExchangeAdd64(&g_dcQ, qpc);
         // the 6 costliest sids of the window

@@ -320,6 +320,11 @@ namespace net::audio::voxchar {
 
     } // namespace
 
+    uintptr_t OwnerOf(uintptr_t ctl)
+    {
+        return ctl ? OwnerProcess(ctl) : 0;
+    }
+
     void Tick(uint64_t nowMs)
     {
         if (boot::ExtLoaded()) return;

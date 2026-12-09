@@ -30,6 +30,11 @@ namespace engine::object {
 
     }
 
+    uintptr_t ProcessOf(StringId64 handle)
+    {
+        return ProcOf(handle);
+    }
+
     bool EntityWorld(StringId64 handle, float out[8])
     {
         return engine::transform::ProcessWorld(ProcOf(handle), out);
@@ -139,6 +144,47 @@ namespace engine::object {
             return;
         using Fn = void(__fastcall*)(void*, uint64_t, int, uint64_t);
         reinterpret_cast<Fn>(ExeBase() + 0x1488380)(dc, sid, -1, 0);
+    }
+
+    int MeshTableState(uint8_t* dc, StringId64 sid, int* nvis)
+    {
+        if (nvis)
+            *nvis = 0;
+        if (!dc)
+            return -1;
+        // dc + 0x14 = entry count, dc + 8 = entry array, stride 0x390, visible at +0x384
+        // (the layout armor-rig's GvisRead already relies on).
+        const uint32_t n = *reinterpret_cast<const uint32_t*>(dc + 0x14);
+        if (n > 256)
+            return -1;
+        const uint8_t* a = *reinterpret_cast<uint8_t* const*>(dc + 8);
+        if (n && (!a || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(a), static_cast<size_t>(n) * 0x390)))
+            return -1;
+        int m = 0, vis = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            const uint8_t* in = a + static_cast<size_t>(i) * 0x390;
+            if (sid && *reinterpret_cast<const uint64_t*>(in + 0x28) != sid)
+                continue;
+            m++;
+            if (in[0x384])
+                vis++;
+        }
+        if (nvis)
+            *nvis = vis;
+        return m;
+    }
+
+    int MeshVisibleCount(uint8_t* dc, int* total)
+    {
+        if (total)
+            *total = 0;
+        int nvis = 0;
+        const int m = MeshTableState(dc, 0, &nvis);
+        if (m < 0)
+            return -1;
+        if (total)
+            *total = m;
+        return nvis;
     }
 
     uint64_t Look(StringId64 object)
