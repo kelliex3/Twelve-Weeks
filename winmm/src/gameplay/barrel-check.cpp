@@ -36,7 +36,8 @@ namespace gameplay::barrelcheck {
     // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
     // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
     // t2r-no-peek-rule.txt switches both the pull and the head ray off.
-    bool  g_headRay   = false;  // 204 test clip: the head behind a window jamb blocked every shot out of that window - off
+    bool  g_headRay   = true;   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
+                                // a shot is stopped only when BOTH the gun end and the head are blocked
     float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
 
     namespace {
@@ -48,7 +49,8 @@ namespace gameplay::barrelcheck {
         // target, a far corner the camera already sees past) no longer counts. Corner peeking is cover at the shooter's own corner, inside this.
         // 1 m (was 2 m: a door or door frame 1.5 to 2 m in front of the shooter blocked shots): only a corner the shooter hugs, where the
         // barrel itself would be inside the cover, still blocks.
-        constexpr float    kNearBlock      = 1.0f;
+        constexpr float    kNearBlock      = 2.0f;   // 204.3: back to 2 m (1 m let a player 1-2 m off a wall corner-shoot); the door that blocked at
+                                                     // 2 m is handled by the head ray (the head sees past it)
 
         constexpr uint32_t kColBlocked = _rgb(255, 64, 64);
         constexpr uint32_t kColClear   = _rgb(96, 255, 128);
@@ -658,16 +660,14 @@ namespace gameplay::barrelcheck {
                 blockFrom = s_barrelFrom;
             }
         }
-        if (!blocked && s_headRayId && s_headPending) {
+        // Both must be blocked (204.3): the gun end AND the head. A corner the player hides behind stops both; a door or jamb next to the gun
+        // only (the head sees the target: aiming past an open door, out of a window) stops the barrel ray alone and the shot goes. The X stays
+        // at the barrel's block point. No head ray this tick (joints not sane) = the barrel ray alone decides.
+        if (blocked && s_headRayId && s_headPending) {
             Vector3 q{};
             float miss = 0.0f;
-            if (EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss)) {
-                blocked = true;
-                headBlocked = true;
-                blockPos = q;
-                blockMiss = miss;
-                blockFrom = s_headFrom;
-            }
+            headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
+            if (!headBlocked) blocked = false;
         }
         if (blocked) {
             const Vector3 back = blockFrom - blockPos;
