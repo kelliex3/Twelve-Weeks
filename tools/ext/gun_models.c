@@ -3,8 +3,9 @@
 //
 // The model: the engine's own override. Every weapon process is set up by exe 0x141164a00 (this, ret, spawner); spawner+0x28 = the spawn
 // info: +0x40 / +0x48 the owner's process handle, +0x50 the model override (0 = the art def's model), +0xb0 the weapon id. The hook sets
-// +0x50 to the owner's pick and puts it back after. Only the exact weapon ids of GM_GUN: a suppressed clone has its own can, the Dragon's
-// Buckshot its own look - they keep theirs. A model the level has not loaded is not used (exe 0x141a51e10), the standard one stays.
+// +0x50 to the owner's pick and puts it back after. The exact weapon ids of GM_GUN, and their suppressed copies (<weapon>-supp) for the
+// models with the can in their pak (GMF_CAN: else a suppressed gun shows the standard model); other copies (the Dragon's
+// Buckshot, a model without the can) keep their own look. A model the level has not loaded is not used (exe 0x141a51e10), the standard one stays.
 // Muzzle point and reload magazine belong to the weapon in the game data, not to the model: exe 0x1411619f0(weapon process) gives the
 // firearm art record every user of those reads, so for a picked model it gives a copy with that model's muzzle (+0x108) and magazine (+0x38).
 // The others: MSG_GUN_MODELS (fl_send, about once a second) carries our picks, the newest per slot is kept with the sender's name; it shows
@@ -26,6 +27,18 @@ static int gm_off(void) {
 static int gm_gun_sid(uint64_t w) {
     static uint64_t id[GM_NGUN_C];
     if (!id[GM_NGUN_C - 1]) for (int g = 0; g < GM_NGUN; g++) id[g] = fnv64(GM_GUN[g].weapon);
+    for (int g = 0; g < GM_NGUN; g++) if (id[g] == w) return g;
+    return -1;
+}
+// the suppressed copy of a gun of GM_GUN (dc_data_patches SUPP_WEAPONS: "<weapon>-supp"); -1 = not one
+static int gm_supp_sid(uint64_t w) {
+    static uint64_t id[GM_NGUN_C];
+    static int done;
+    if (!done) {
+        char nm[64];
+        for (int g = 0; g < GM_NGUN; g++) { snprintf(nm, sizeof nm, "%s-supp", GM_GUN[g].weapon); id[g] = fnv64(nm); }
+        done = 1;
+    }
     for (int g = 0; g < GM_NGUN; g++) if (id[g] == w) return g;
     return -1;
 }
@@ -88,15 +101,19 @@ static void *gm_init_hook(uint8_t *self, void *ret, uint8_t *sp) {
     uint64_t old = 0; int set = 0;
     if (info && !IsBadWritePtr(info, 0xb8)) {
         const uint64_t w = *(uint64_t *)(info + 0xb0);
-        const int g = gm_gun_sid(w);
+        int g = gm_gun_sid(w);
+        const int supp = g < 0 && (g = gm_supp_sid(w)) >= 0;
         if (g >= 0 && !*(uint64_t *)(info + 0x50)) {
             uint64_t sid = 0; int who = -3, m = 0;
             if (g_gm_force.w == w && GetTickCount64() < g_gm_force.until && g_gm_force.tid == GetCurrentThreadId()) { sid = g_gm_force.sid; g_gm_force.w = 0; }
-            else if (gm_n(g) > 1 && (who = gm_owner(info)) >= -1) { m = gm_pick(who, g); sid = gm_sid(g, m); }
+            else if (gm_n(g) > 1 && (who = gm_owner(info)) >= -1) {
+                m = gm_pick(who, g);
+                sid = supp && !(GM_GUN[g].m[m].flags & GMF_CAN) ? 0 : gm_sid(g, m);      // (a model without the can: the copy's own look)
+            }
             if (sid) {
                 const int there = gm_loaded(sid);
                 if (there) { old = *(uint64_t *)(info + 0x50); *(uint64_t *)(info + 0x50) = sid; set = 1; }
-                static int nl; if (LOGCAP(nl, 60)) xlog("gun models: %s of %s %d = %s%s", GM_GUN[g].weapon, who == -3 ? "the bench" : who < 0 ? "ours" : "slot", who, who == -3 ? "(page)" : GM_GUN[g].m[m].key, there ? "" : " - NOT loaded in this level, standard model");
+                static int nl; if (LOGCAP(nl, 60)) xlog("gun models: %s%s of %s %d = %s%s", GM_GUN[g].weapon, supp ? " (suppressed)" : "", who == -3 ? "the bench" : who < 0 ? "ours" : "slot", who, who == -3 ? "(page)" : GM_GUN[g].m[m].key, there ? "" : " - NOT loaded in this level, standard model");
             }
         }
     }
@@ -145,7 +162,8 @@ static uint8_t *gm_fa_hook(uint8_t *self) {                // = exe 0x1411619f0
     uint8_t *fa = art ? *(uint8_t **)(art + 0x128) : NULL;
     const uint64_t sid = *(uint64_t *)(self + 0x550);
     if (!fa || !sid) return fa;
-    const int g = gm_gun_sid(w);
+    int g = gm_gun_sid(w);
+    if (g < 0) g = gm_supp_sid(w);          // (the suppressed copy's record: its muzzle is already at the can's end, the model's offset adds)
     if (g < 0) return fa;
     for (int m = 1; m < GM_GUN[g].n; m++)
         if (sid == gm_sid(g, m)) return GM_GUN[g].m[m].my != 0.0f || GM_GUN[g].m[m].mz != 0.0f || GM_GUN[g].m[m].mag ? gm_fa_copy(g, m, fa) : fa;

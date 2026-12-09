@@ -20,6 +20,7 @@
 #endif
 #define GMF_SHORT 1                     // the standard actor without its free long barrel part (the revolver)
 #define GMF_BOW 2                       // lies with its limbs along the bench; len = its height
+#define GMF_CAN 4                       // its pak has the suppressor can (tools/features/gun_models.py CANS): the gun's suppressed copy shows it too
 // a model's own frame: z forward (muzzle), y up, x thin. yc / zc = its middle, len = its length, half / half2 = how far it reaches to
 // +x / -x (it lies on the +x side, flipped on the other), hy = half its height, for a bow half its depth z (LOD 0 meshes without the parts the
 // gun hides). my / mz = metres its muzzle is above / before the standard model's. mag = the magazine prop in the hand
@@ -34,21 +35,21 @@ typedef struct { const char *weapon, *name, *icon; int n; gm_model_t m[GM_NMODEL
 static const gm_gun_t GM_GUN[] = {
     {"pistol-beretta", "9MM PISTOL", GM_IC "colt.png", 3, {
         {"standard", "STANDARD", "pistol-beretta", 0.016f, 0.060f, 0.216f, 0.019f, 0.019f, 0.081f, 0, 0, NULL, 0},
-        {"beretta", "BERETTA", "t2r-wm-beretta", 0.020f, 0.076f, 0.215f, 0.018f, 0.018f, 0.070f, 0.001f, 0.018f, NULL, 0},
-        {"cz75", "CZ75", "pistol-cz75-dina", 0.012f, 0.054f, 0.203f, 0.016f, 0.016f, 0.069f, -0.008f, -0.009f, NULL, 0}}},
+        {"beretta", "BERETTA", "t2r-wm-beretta", 0.020f, 0.076f, 0.215f, 0.018f, 0.018f, 0.070f, 0.001f, 0.018f, NULL, GMF_CAN},
+        {"cz75", "CZ75", "pistol-cz75-dina", 0.012f, 0.054f, 0.203f, 0.016f, 0.016f, 0.069f, -0.008f, -0.009f, NULL, GMF_CAN}}},
     {"pistol-revolver-taurus", "REVOLVER", GM_HUD "pistol-revolver-taurus/revolver-brl.png", 3, {
         {"standard", "STANDARD", "pistol-revolver-taurus", 0.030f, 0.088f, 0.253f, 0.019f, 0.019f, 0.076f, 0, 0, NULL, 0},
         {"short", "SHORT BARREL", "pistol-revolver-taurus", 0.030f, 0.065f, 0.207f, 0.019f, 0.019f, 0.076f, 0, 0, NULL, GMF_SHORT},
         {"scar", "SERAPHITE", "pistol-revolver-scar", 0.026f, 0.094f, 0.249f, 0.020f, 0.020f, 0.079f, 0.005f, 0.045f, NULL, 0}}},
     {"pistol-cz75-enforcer", "ENFORCER", GM_IC "cz75.png", 3, {
         {"standard", "STANDARD", "pistol-deagle-mp", 0.018f, 0.085f, 0.297f, 0.023f, 0.023f, 0.085f, 0, 0, NULL, 0},
-        {"1911-silver", "1911 SILVER", "pistol-colt-1911-silver", 0.019f, 0.076f, 0.232f, 0.017f, 0.015f, 0.074f, 0.001f, -0.036f, NULL, 0},
-        {"1911-dark", "1911 DARK", "pistol-colt-1911-dark", 0.019f, 0.076f, 0.232f, 0.017f, 0.015f, 0.074f, 0.001f, -0.036f, NULL, 0}}},
+        {"1911-silver", "1911 SILVER", "pistol-colt-1911-silver", 0.019f, 0.076f, 0.232f, 0.017f, 0.015f, 0.074f, 0.001f, -0.036f, NULL, GMF_CAN},
+        {"1911-dark", "1911 DARK", "pistol-colt-1911-dark", 0.019f, 0.076f, 0.232f, 0.017f, 0.015f, 0.074f, 0.001f, -0.036f, NULL, GMF_CAN}}},
     {"rifle-m14-semi", "SEMI-AUTO RIFLE", GM_IC "m14.png", 4, {
         {"standard", "STANDARD", "rifle-m14-dark", 0.021f, 0.233f, 1.051f, 0.026f, 0.028f, 0.100f, 0, 0, NULL, 0},
-        {"model-81", "MODEL 81", "rifle-remington-81", 0.006f, 0.199f, 0.964f, 0.025f, 0.028f, 0.091f, 0.004f, -0.078f, "rifle-remington-81-mag", 0},
-        {"mini-14", "MINI-14", "rifle-mini-14-wood", 0.025f, 0.207f, 1.004f, 0.027f, 0.028f, 0.102f, 0.030f, -0.051f, "rifle-mini-14-mag", 0, 0.55f},
-        {"marksman", "MARKSMAN", "t2r-m14-no-scope", 0.021f, 0.233f, 1.051f, 0.030f, 0.030f, 0.100f, 0, 0, NULL, 0}}},
+        {"model-81", "MODEL 81", "rifle-remington-81", 0.006f, 0.199f, 0.964f, 0.025f, 0.028f, 0.091f, 0.004f, -0.078f, "rifle-remington-81-mag", GMF_CAN},
+        {"mini-14", "MINI-14", "rifle-mini-14-wood", 0.025f, 0.207f, 1.004f, 0.027f, 0.028f, 0.102f, 0.030f, -0.051f, "rifle-mini-14-mag", GMF_CAN, 0.55f},
+        {"marksman", "MARKSMAN", "t2r-m14-no-scope", 0.021f, 0.233f, 1.051f, 0.030f, 0.030f, 0.100f, 0, 0, NULL, GMF_CAN}}},
     {"rifle-mpx5", "FULL-AUTO RIFLE", GM_HUD "rifle-mpx5/mpx5.png", 1, {
         {"standard", "STANDARD", "rifle-mpx5", -0.002f, 0.197f, 0.632f, 0.034f, 0.035f, 0.151f, 0, 0, NULL, 0}}},
     {"rifle-burst", "BURST RIFLE", GM_IC "burst-rifle.png", 1, {
@@ -57,7 +58,7 @@ static const gm_gun_t GM_GUN[] = {
         {"standard", "STANDARD", "rifle-remington-bolt", 0.047f, 0.243f, 1.092f, 0.049f, 0.031f, 0.129f, 0, 0, NULL, 0}}},
     {"rifle-frontier", "FRONTIER RIFLE", GM_IC "frontier.png", 2, {
         {"standard", "STANDARD", "rifle-marlin-lever", 0.000f, 0.217f, 1.036f, 0.026f, 0.023f, 0.103f, 0, 0, NULL, 0},
-        {"long", "LONG BARREL", "rifle-winchester-lever", 0.002f, 0.319f, 1.201f, 0.026f, 0.023f, 0.101f, 0.011f, 0.185f, NULL, 0, 0.65f}}},
+        {"long", "LONG BARREL", "rifle-winchester-lever", 0.002f, 0.319f, 1.201f, 0.026f, 0.023f, 0.101f, 0.011f, 0.185f, NULL, GMF_CAN, 0.65f}}},
     {"rifle-vintage", "VINTAGE RIFLE", GM_IC "vintage-rifle.png", 2, {
         {"standard", "STANDARD", "rifle-bolt-scar", 0.031f, 0.229f, 1.030f, 0.025f, 0.020f, 0.117f, 0, 0, NULL, 0},
         {"m24", "M24", "rifle-bolt-m24", 0.030f, 0.249f, 1.082f, 0.026f, 0.026f, 0.111f, 0.003f, 0.047f, NULL, 0, 0.5f}}},

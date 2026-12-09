@@ -27,11 +27,11 @@ DBL_RIG = {31: 36, 33: 37, 32: 39, 34: 40}          # = dbl_barrel.SHELL_REMAP
 # plain = the game's pak from sp-common (mounted in MP) unchanged: nothing is shipped
 PAKS = {
     "t2r-wm-beretta": dict(pak="pistol-a-semi-auto", old="pistol-beretta"),                  # (the game's pak carries the Colt in the mod)
-    "pistol-cz75-dina": dict(plain=1),
-    "pistol-colt-1911-silver": dict(plain=1),
-    "pistol-colt-1911-dark": dict(plain=1),
+    "pistol-cz75-dina": dict(pak="pistol-c-semi-auto-dina"),                  # (shipped for its suppressor can, CANS)
+    "pistol-colt-1911-silver": dict(pak="pistol-b-semi-auto-1911-silver"),
+    "pistol-colt-1911-dark": dict(pak="pistol-b-semi-auto-1911-dark"),
     "pistol-revolver-scar": dict(plain=1),
-    "rifle-winchester-lever": dict(plain=1),
+    "rifle-winchester-lever": dict(pak="rifle-caravaggio-lever"),
     "rifle-remington-81": dict(pak="rifle-rembrandt-81", remap=MAG_RIG),
     "rifle-mini-14-wood": dict(pak="rifle-mini-14-wood", archive="world-patrol-departure.psarc", remap=MAG_RIG, textures=1),
     "t2r-m14-no-scope": dict(pak="rifle-m14-sniper", old="rifle-m14-sniper", remap={1: 2, 24: 23}, drop=r"scope|crosshair"),
@@ -47,6 +47,25 @@ PAKS = {
     "t2r-rsassv": dict(prebuilt=1),
     "t2r-rsassc": dict(prebuilt=1),
 }
+# The suppressor can on the models of the guns that have a suppressed copy (without it a suppressed gun showed the standard model). The same can as the guns' own (dc_data_patches CAN_GRAFTS: rifle-autorifle4's,
+# CAN_SELECT) on the "silencer" joint, which the gun's default joint list hides and its suppressed copy's shows; tools/ext/gun_models.c
+# puts the picked model on the suppressed copy for the models listed here (GMF_CAN). Placement measured from each model's own barrel
+# (bore axis: the rings of the muzzle face; tip: its front), the fit of the base guns kept: pistols at 0.8 with the rear 4 mm behind the
+# tip (the Beretta's, user-tuned, kept as it is), rifles 3 cm over the tip, lever guns 5 mm, the Mini-14 3 mm (its front sight stands at
+# the muzzle). actor -> (joint, scale, translate, ref point, [(into, from) per LOD]).
+CAN_FROM = [0, 1, 2, 4, 5, 7]                       # the can's submeshes: LOD 0 x3, LOD 1 x2, LOD 2
+P3 = [0, 0, 0, 1, 1, 2]
+CANS = {
+    "t2r-wm-beretta": (59, 0.8, (0.0, 0.0102, -0.2066), (0.0047, 0.07, 0.175), [1, 1, 1, 4, 4, 7]),
+    "pistol-cz75-dina": (59, 0.8, (0.0, 0.0051, -0.2341), (-0.0065, 0.0651, 0.1476), P3),
+    "pistol-colt-1911-silver": (59, 0.8, (0.0, -0.0033, -0.1973), (-0.0075, 0.0567, 0.1844), P3),
+    "pistol-colt-1911-dark": (59, 0.8, (0.0, -0.0031, -0.1973), (-0.0075, 0.0569, 0.1844), P3),
+    "rifle-remington-81": (16, 1.0, (0.0, -0.004, 0.1691), (-0.006, 0.071, 0.6611), P3),
+    "rifle-mini-14-wood": (16, 1.0, (0.0, 0.0131, 0.2235), (-0.0085, 0.0881, 0.6885), [1, 1, 1, 2, 2, 3]),
+    "t2r-m14-no-scope": (16, 1.0, (0.0, -0.0077, 0.247), (-0.007, 0.0673, 0.739), [1, 1, 1, 9, 9, 16]),
+    "rifle-winchester-lever": (16, 1.0, (0.0, 0.0004, 0.4328), (-0.009, 0.0754, 0.8998), [1, 1, 1, 4, 4, 7]),
+}
+CANS_ON = os.environ.get("T2R_GUN_CANS", "1") != "0"
 MAGS = ["rifle-remington-81-mag", "rifle-mini-14-mag"]        # the magazine in the hand while reloading (plain sp-common actors)
 PREBUILT_MAGS = ["t2r-rsassv-mag"]                            # ... and ours, from PREBUILT
 MAGS += PREBUILT_MAGS
@@ -178,6 +197,34 @@ def build_one(actor, source=None):
     return name, data, ", ".join(done)
 
 
+def add_can(actor, data):
+    """the suppressor can grafted onto a model's pak (CANS) by the pak editor; -> new bytes"""
+    import subprocess
+    root = os.path.dirname(TOOLS)
+    cli = os.path.join(root, "tlou2_pak_editor", "build", "gcc", "pak_editor_cli.exe")
+    env = dict(os.environ, PATH=os.path.join(TOOLS, "win", "ext", "msys64", "ucrt64", "bin") + os.pathsep + os.environ["PATH"])
+    sys.path.insert(0, HERE)
+    import dc_data_patches as dp
+    joint, scale, t, ref, into = CANS[actor]
+    canpak = os.path.join(root, "re", "models", dp.CAN_SOURCE)
+    work = tempfile.mkdtemp(prefix="gmcan-")
+    cur = os.path.join(work, "src.pak")
+    open(cur, "wb").write(data)
+    for k, (i, f) in enumerate(zip(into, CAN_FROM)):
+        out = os.path.join(work, "g%d.pak" % k)
+        r = subprocess.run([cli, "graft", cur, canpak, out, "--into", str(i), "--from", str(f), *dp.CAN_SELECT,
+                            "--translate", *map(str, t), "--joint", str(joint), "--ref", *map(str, ref), "--scale", str(scale)],
+                           env=env, capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit("gun model can %s %d<-%d: %s" % (actor, i, f, r.stderr.strip()))
+        os.remove(cur)
+        cur = out
+    data = open(cur, "rb").read()
+    os.remove(cur)
+    os.rmdir(work)
+    return data
+
+
 def stage(stage_dir, paths, order):
     """build_dll: writes the shipped model paks to the stage and lists them"""
     if not ON:
@@ -190,6 +237,9 @@ def stage(stage_dir, paths, order):
         if data is None:
             print("gun model: %s NOT shipped (%s missing: run tools/models/qntm_rsass.py build)" % (actor, done))
             continue
+        if CANS_ON and actor in CANS:
+            data = add_can(actor, data)
+            done = (done + ", " if done else "") + "suppressor can"
         p = "actor97/" + name + ".pak"
         assert p not in paths, "%s is already shipped: a second build of it would replace that one" % p
         open(os.path.join(stage_dir, p), "wb").write(data)

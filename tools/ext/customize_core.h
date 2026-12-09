@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "customize_items.h"
+#include "cz_new204.h"
 #include "gun_models.h"           // the picked gun models (CUSTOMIZE | WEAPONS): "gun <weapon> <model>" lines
 
 #define CZ_VER 4                        // (2: + the MASK category, one more index per faction; 3: + GLOVES; 4: + ARMOR)
@@ -60,10 +61,16 @@ typedef struct {
     uint32_t flags;                             // CZF_*: saved UI state (the file's "flag <name> 1" lines)
     uint8_t gun[GM_NGUN_C];                     // the picked model per gun (gun_models.h GM_GUN), 0 = STANDARD
     const char *grant[CZ_NGRANT];               // the file's "grant <label>" lines: labels of the lists (NULL = free place)
+    // 204 fresh start (cz_new204.h): progress made since this file's 204 start, for the items new in 204 ("n4 <fac> <kind> <key> <n>").
+    // Set up once (flag n4) after the server restore; from then every counter that grows grows here too. l4 = the last value seen of a
+    // latched clan kind (rank / weeks / survivors), so only a rise after the start counts ("l4 <fac> <key> <n>").
+    cz_fstat_t n4[CZ_NFAC];
+    uint32_t l4[CZ_NFAC][CZK_N];
 } cz_profile_t;
 #define CZF_CHTIP 1u                            // the first-visit CHALLENGES tip on CUSTOMIZE was shown
 #define CZF_UONLY 2u                            // CUSTOMIZE lists the unlocked items only (the UNLOCKED ONLY toggle, customize.c)
-static const char *const CZF_KEY[] = {"chtip", "uonly"};
+#define CZF_N4 4u                               // the 204 fresh start is set up (n4 / l4 count)
+static const char *const CZF_KEY[] = {"chtip", "uonly", "n4"};
 #define CZF_N ((int)(sizeof CZF_KEY / sizeof CZF_KEY[0]))
 static int cz_scalar(int k) { return k > 0 && k < CZK_N && k != CZK_MAPWINS && k != CZK_COUNT && k != CZK_BEST; }
 
@@ -105,14 +112,38 @@ CZ_API int cz_in_lists(const cz_item_t *it) {
             }
     return 0;
 }
+// an item new in 204 (cz_new204.h): its progress is the fresh one (p->n4). Every gun model is new in 204.
+CZ_API int cz_new204_item(const cz_item_t *it) {
+    static const cz_item_t *hit[160];
+    static int nhit = -1;
+    if (!it) return 0;
+    if (!cz_in_lists(it)) return 1;
+    if (nhit < 0) {
+        nhit = 0;
+        for (int f = 0; f < CZ_NFAC; f++)
+            for (int s = 0; s < CZ_NSEX; s++)
+                for (int c = 0; c < CZ_NCAT; c++) {
+                    const cz_list_t *L = &CZ_LISTS[f][s][c];
+                    for (int i = 0; i < L->n; i++)
+                        for (int k = 0; k < CZ_NNEW204; k++)
+                            if (!strcmp(L->items[i].label, CZ_NEW204[k])) { if (nhit < (int)(sizeof hit / sizeof hit[0])) hit[nhit++] = &L->items[i]; break; }
+                }
+    }
+    for (int i = 0; i < nhit; i++) if (hit[i] == it) return 1;
+    return 0;
+}
 CZ_API uint32_t cz_progress(const cz_profile_t *p, const cz_item_t *it) {
     if (!it || !it->uk || it->uk >= CZ_NCHAL) return 0;
     const cz_chal_t *c = &CZ_CHAL[it->uk];
+    const int k = c->kind;
+    // the 204 fresh start: counted kinds only (OG / KELLIE / QNTM / achievements are not progress); before its set-up nothing counts
+    const cz_fstat_t *fs = cz_new204_item(it) && k != CZK_OG && k != CZK_KELLIE && k != CZK_QNTM && k != CZK_ACH ? p->n4 : p->fs;
+    if (fs == p->n4 && !(p->flags & CZF_N4)) return 0;
     if (!cz_in_lists(it)) {            // a gun model (customize.c cz_pitem): shared by both factions, so both factions' play counts
-        uint32_t a = cz_fprogress(&p->fs[0], c, it), b = cz_fprogress(&p->fs[1], c, it);
+        uint32_t a = cz_fprogress(&fs[0], c, it), b = cz_fprogress(&fs[1], c, it);
         return c->kind == CZK_BEST ? (a > b ? a : b) : (a + b < a ? 0xFFFFFFFFu : a + b);
     }
-    return cz_fprogress(&p->fs[cz_item_fac(it)], c, it);
+    return cz_fprogress(&fs[cz_item_fac(it)], c, it);
 }
 static int cz_granted(const cz_profile_t *p, const cz_item_t *it) {
     if (it->uk < CZ_NCHAL && (CZ_CHAL[it->uk].kind == CZK_OG || CZ_CHAL[it->uk].kind == CZK_KELLIE || CZ_CHAL[it->uk].kind == CZK_QNTM)) return 0;
@@ -234,6 +265,33 @@ CZ_API int cz_parse(cz_profile_t *p, const char *txt) {
             }
             continue;
         }
+        // the 204 fresh start: "n4 <progress line>" (into p->n4), "l4 <wlf|scar> <kind key> <n>" (p->l4)
+        if (!strncmp(line, "n4 ", 3)) {
+            unsigned long u4 = 0;
+            if (sscanf(line + 3, "%7s %7s %23s %lu", kw, fa, fs, &u4) == 4) {
+                int f = cz_key(fa, CZ_FAC_KEY, CZ_NFAC);
+                if (u4 > 1000000UL) u4 = 1000000UL;
+                if (f >= 0) {
+                    cz_fstat_t *q = &p->n4[f];
+                    if (!strcmp(kw, "stat")) { int i = cz_key(fs, CZK_KEY, CZK_N); if (cz_scalar(i)) q->st[i] = (uint32_t)u4; }
+                    else if (!strcmp(kw, "mapwin")) { int m = cz_key(fs, CZ_UMAP_KEY, CZ_NUMAP); if (m >= 0) q->mw[m] = (uint32_t)u4; }
+                    else if (!strcmp(kw, "count") || !strcmp(kw, "best")) {
+                        int i = 0;
+                        while (i < CZ_NLBL && !(CZ_LBL_KEY[i] && !strcmp(fs, CZ_LBL_KEY[i]))) i++;
+                        if (i < CZ_NLBL) (kw[0] == 'c' ? q->cnt : q->best)[i] = (uint32_t)u4;
+                    }
+                }
+            }
+            continue;
+        }
+        if (!strncmp(line, "l4 ", 3)) {
+            unsigned long u4 = 0;
+            if (sscanf(line + 3, "%7s %23s %lu", fa, fs, &u4) == 3) {
+                int f = cz_key(fa, CZ_FAC_KEY, CZ_NFAC), i = cz_key(fs, CZK_KEY, CZK_N);
+                if (f >= 0 && cz_scalar(i)) p->l4[f][i] = (uint32_t)(u4 > 1000000UL ? 1000000UL : u4);
+            }
+            continue;
+        }
         // progress lines: "<stat|mapwin|count|best> <wlf|scar> <key> <n>"; without the faction (an older file) the
         // number counts for both
         int f0 = -1, f1 = -1, got = 0;
@@ -301,6 +359,16 @@ CZ_API int cz_format(const cz_profile_t *p, char *out, int cap) {
         for (int i = 0; i < CZ_NLBL && n < cap; i++) if (CZ_LBL_KEY[i] && q->cnt[i]) n += snprintf(out + n, (size_t)(cap - n), "count %s %s %u\n", fk, CZ_LBL_KEY[i], (unsigned)q->cnt[i]);
         for (int i = 0; i < CZ_NLBL && n < cap; i++) if (CZ_LBL_KEY[i] && q->best[i]) n += snprintf(out + n, (size_t)(cap - n), "best %s %s %u\n", fk, CZ_LBL_KEY[i], (unsigned)q->best[i]);
     }
+    if (p->flags & CZF_N4)
+        for (int f = 0; f < CZ_NFAC; f++) {
+            const cz_fstat_t *q = &p->n4[f];
+            const char *fk = CZ_FAC_KEY[f];
+            for (int i = 1; i < CZK_N && n < cap; i++) if (cz_scalar(i) && q->st[i]) n += snprintf(out + n, (size_t)(cap - n), "n4 stat %s %s %u\n", fk, CZK_KEY[i], (unsigned)q->st[i]);
+            for (int m = 0; m < CZ_NUMAP && n < cap; m++) if (q->mw[m]) n += snprintf(out + n, (size_t)(cap - n), "n4 mapwin %s %s %u\n", fk, CZ_UMAP_KEY[m], (unsigned)q->mw[m]);
+            for (int i = 0; i < CZ_NLBL && n < cap; i++) if (CZ_LBL_KEY[i] && q->cnt[i]) n += snprintf(out + n, (size_t)(cap - n), "n4 count %s %s %u\n", fk, CZ_LBL_KEY[i], (unsigned)q->cnt[i]);
+            for (int i = 0; i < CZ_NLBL && n < cap; i++) if (CZ_LBL_KEY[i] && q->best[i]) n += snprintf(out + n, (size_t)(cap - n), "n4 best %s %s %u\n", fk, CZ_LBL_KEY[i], (unsigned)q->best[i]);
+            for (int i = 1; i < CZK_N && n < cap; i++) if (cz_scalar(i) && p->l4[f][i]) n += snprintf(out + n, (size_t)(cap - n), "l4 %s %s %u\n", fk, CZK_KEY[i], (unsigned)p->l4[f][i]);
+        }
     for (int i = 0; i < CZF_N && n < cap; i++) if (p->flags & (1u << i)) n += snprintf(out + n, (size_t)(cap - n), "flag %s 1\n", CZF_KEY[i]);
     for (int i = 0; i < CZ_NGRANT && n < cap; i++) if (p->grant[i]) n += snprintf(out + n, (size_t)(cap - n), "grant %s\n", p->grant[i]);
     if (n < cap) n += gm_format(p->gun, out + n, cap - n);

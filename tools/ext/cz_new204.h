@@ -1,0 +1,63 @@
+// cz_new204.h - the CUSTOMIZE items new in build 204 that a challenge unlocks (players whose career stats from before 204
+// already met a challenge got these items at once; they are meant to be earned). Such an item counts only the progress made since the
+// 204 fresh start (cz_profile_t n4, customize_core.h cz_progress). The labels: items of the 204 table whose label and card picture are
+// not in the build 203 ext; free, OG / KELLIE / QNTM and achievement items left out. Every gun model (CUSTOMIZE > WEAPONS) is
+// new in 204 too and counts the same way (cz_new204_item).
+#ifndef CZ_NEW204_H
+#define CZ_NEW204_H
+static const char *const CZ_NEW204[] = {
+    "ASSAULT PACK",
+    "BELTED WORK PANTS",
+    "BERET",
+    "BLACK FINGERLESS GLOVES",
+    "BLOODY HAND WRAPS",
+    "BOMBER JACKET",
+    "BROWN FINGERLESS GLOVES",
+    "BROWN ROBE",
+    "BUCK HEAD PACK",
+    "BURLAP MASK",
+    "CAMO CAP",
+    "CARGO PANTS, THIGH HOLSTER",
+    "CHORE COAT",
+    "COMBAT GLOVES",
+    "CORD BELTED COAT",
+    "DARK BELTED COAT",
+    "DENIM JACKET",
+    "FACE 18",
+    "FIELD PARKA",
+    "GREY ROBE",
+    "GREY TROUSERS",
+    "HAND WRAPS",
+    "HOODED PARKA",
+    "ISLANDER NOMAD PONCHO",
+    "ISLANDER PONCHO",
+    "LONG LEATHER GLOVES",
+    "NOMAD GAS MASK",
+    "OLIVE BELTED COAT",
+    "OLIVE NOMAD PONCHO",
+    "PADDED GLOVES",
+    "PALE LEATHER GLOVES",
+    "PATCH BEANIE",
+    "PATCHED CARGO PANTS",
+    "PUFFER VEST AND JACKET",
+    "PULLOVER HOODIE",
+    "RANCHER JEANS",
+    "RED LEATHER GLOVES",
+    "SERAPHITE ARMOR",
+    "SHEARLING JACKET",
+    "SLIM CARGO PANTS",
+    "STONE CARGO PANTS",
+    "TACTICAL ARMOR",
+    "TAN LEATHER GLOVES",
+    "TAN PUFFER VEST",
+    "TWO-TONE JACKET",
+    "WAXED RAINCOAT",
+    "WORK GLOVES",
+    "WORN BUCK HEAD PACK",
+    "WORN CARGO PANTS",
+    "WORN LEATHER GLOVES",
+    "WRAPPED FINGERLESS GLOVES",
+    "YELLOW WORK GLOVES",
+};
+#define CZ_NNEW204 ((int)(sizeof CZ_NEW204 / sizeof CZ_NEW204[0]))
+#endif

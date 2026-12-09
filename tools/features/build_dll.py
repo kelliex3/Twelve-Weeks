@@ -923,6 +923,14 @@ def stage_modfs(salt=0):
                                    "rifle-tommy", {dc_data_patches.CAN_JOINT: 0})
     weapon_clone.add_bundles_entry(os.path.join(STAGE, "bin", "dc1", "weapon-upgrades.bin"), dc_data_patches.ENFORCER,
                                    "rifle-tommy", {dc_data_patches.CAN_JOINT: 0})
+    if dc_data_patches.FRONTIER_ON and gun_models.ON and gun_models.CANS_ON and "rifle-winchester-lever" in gun_models.CANS:
+        # the LONG BARREL model carries a suppressor can (gun_models.CANS): the Frontier hides it; its suppressed copy (made below
+        # without upgrade data) has no joint list, so the can shows there
+        _up = os.path.join(STAGE, "bin", "dc1", "weapon-upgrades.bin")
+        try:
+            weapon_clone.add_bundles_entry(_up, dc_data_patches.FRONTIER, "rifle-tommy", {dc_data_patches.CAN_JOINT: 0})
+        except AssertionError:
+            weapon_clone.set_default_joints(_up, dc_data_patches.FRONTIER, {dc_data_patches.CAN_JOINT: 0})
     # 9mm = the Colt 1911's shot (its suppressed clone below inherits it); after the Enforcer clone, which took the Beretta's names
     weapon_clone.set_art_sfx(wa, "pistol-beretta", dc_data_patches.COLT_SFX, dc_data_patches.COLT_AUDIO)
     for base, sfx, audio, mode in dc_data_patches.SUPP_WEAPONS:

@@ -24,6 +24,7 @@ __declspec(dllexport) const char *gt_key(int g, int m) { return GM_GUN[g].m[m].k
 __declspec(dllexport) const char *gt_actor(int g, int m) { return GM_GUN[g].m[m].actor; }
 __declspec(dllexport) const char *gt_mag(int g, int m) { return GM_GUN[g].m[m].mag; }
 __declspec(dllexport) int gt_msglen(void) { return GM_MSG_LEN; }
+__declspec(dllexport) int gt_flags(int g, int m) { return GM_GUN[g].m[m].flags; }
 '''
 
 
@@ -107,3 +108,13 @@ if __name__ == "__main__":
     test_data()
     test_cards()
     print("gun models: OK")
+
+
+def test_cans():
+    """the models flagged GMF_CAN (the suppressed copy shows them) = the models whose pak gets the can (gun_models.CANS)"""
+    import gun_models as G
+    L = lib()
+    flagged = {L.gt_actor(g, m).decode() for g in range(L.gt_ngun()) for m in range(1, L.gt_n(g)) if L.gt_flags(g, m) & 4}
+    assert flagged == set(G.CANS), "GMF_CAN %s vs CANS %s" % (sorted(flagged), sorted(G.CANS))
+    for a, (joint, scale, t, ref, into) in G.CANS.items():
+        assert len(into) == len(G.CAN_FROM) and joint in (16, 59) and 0 < scale <= 1, a
