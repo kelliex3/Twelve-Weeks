@@ -79,5 +79,7 @@ CONTENT = {
         ("b", "Overtime never ended when the other team left before the buzzer."),
         ("b", "Late stats showed as 0 on the post-match scoreboard."),
         ("b", "Crashes: lip sync, respawn, physics, animation (vaults, spawns), map loading and many more."),
+        ("sec", "THANK YOU"),
+        ("p", "Thanks to Sylvanas, Qntm, KyeXVIII, Des, Freaky Kojima, Bubber, Popi, Natalie, Blue, dak12, Falco, Kawso, Shreff and Swizsy for helping out test the update before release and find any last-minute bugs I missed myself."),
     ],
 }
