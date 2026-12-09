@@ -568,11 +568,11 @@ def choose_side(c, tid, faction):
 
 # One-use boosters (2013 Factions, Factions_MP.wiki "One-Time boosters"): one is picked on the match flow's
 # booster page and is used up when the match starts. Ids 1..7 = the page's rows (t2r-ext MF_BOOSTER);
-# 0 = Nothing. LIVE ones have an effect in t2r-ext (feature_boosters); the two firearm-upgrade ones don't
-# yet, so they are never handed out.
+# 0 = Nothing. LIVE ones have an effect in t2r-ext (feature_boosters) and are handed out; all seven are live (the two
+# firearm-upgrade ones start the loadout's small / large firearm at upgrade level 1, as 2013's).
 BOOSTERS = {1: "Starting Ammo Multiplier", 2: "Cheaper Ammo", 3: "Cheaper Armor", 4: "Cheaper Purchased Weapons",
             5: "Starting Small Firearm Upgrade", 6: "Starting Large Firearm Upgrade", 7: "Increased Part Earnings"}
-LIVE_BOOSTERS = (1, 2, 3, 4, 7)
+LIVE_BOOSTERS = (1, 2, 3, 4, 5, 6, 7)
 BOOSTER_EVERY = 5                 # a booster for every 5 survivors the clan grows to ("+5 NEXT ONE-USE BOOSTER"), the clan-vars +0xc0 table
 BOOSTER_MAX = 99
 
