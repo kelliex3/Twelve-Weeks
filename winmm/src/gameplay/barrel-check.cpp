@@ -36,9 +36,15 @@ namespace gameplay::barrelcheck {
     // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
     // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
     // t2r-no-peek-rule.txt switches both the pull and the head ray off.
-    bool  g_headRay   = true;   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
+    bool  g_headRay   = false;  // 12-09: off, the collarbone ray (g_clavRay) decides alone   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
                                 // a shot is stopped only when BOTH the gun end and the head are blocked
     float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
+    // 12-09 (user: "shoots out a ray from the barrel BUT at an offset relative to the shoulder so you have to stick out one of your collar
+    // bones to shoot"; A+B test: a shot past a door jamb went through with only the elbow showing): the barrel ray starts at the collarbone
+    // on the gun hand's side (x/z of r_clavicle / l_clavicle, whichever is nearer the hand), moved g_clavSlack metres towards the hand, at
+    // the barrel ray's height. It alone decides (g_headRay off). g_clavRay false = the old pull towards the head.
+    bool  g_clavRay   = true;
+    float g_clavSlack = 0.10f;
 
     namespace {
 
@@ -454,7 +460,25 @@ namespace gameplay::barrelcheck {
 
             const float pull = PeekRuleOn() ? g_bodyPull : 0.0f;
             Vector3 pulled = outPos;
-            if (pull > 0.0f) {
+            bool clavDone = false;
+            if (PeekRuleOn() && g_clavRay) {
+                Vector3 cr{}, cl{}, c{};
+                const uint64_t rl = DC::Call<"get-joint-locator">(SID("player"), SID("r_clavicle"));
+                const uint64_t ll = DC::Call<"get-joint-locator">(SID("player"), SID("l_clavicle"));
+                const bool hr = rl && ReadLocatorPos(rl, cr), hl = ll && ReadLocatorPos(ll, cl);
+                const auto d2 = [&](const Vector3& a) { const float x = a.x - outPos.x, z = a.z - outPos.z; return x * x + z * z; };
+                if (hr || hl) {
+                    c = (hr && (!hl || d2(cr) <= d2(cl))) ? cr : cl;
+                    const float dx = outPos.x - c.x, dz = outPos.z - c.z, dd = dx * dx + dz * dz;
+                    if (dd < 1.0f) {                                 // a sane joint (under 1 m from the hand)
+                        const float len = __builtin_sqrtf(dd), k = len > g_clavSlack ? g_clavSlack / len : 1.0f;
+                        pulled.x = c.x + dx * k;
+                        pulled.z = c.z + dz * k;
+                        clavDone = true;
+                    }
+                }
+            }
+            if (pull > 0.0f && !clavDone) {
                 Vector3 head{};
                 const uint64_t hl = DC::Call<"get-joint-locator">(SID("player"), SID("headb"));
                 if (hl && ReadLocatorPos(hl, head)) {
