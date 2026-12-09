@@ -1031,10 +1031,19 @@ static int mdu_fw_begin(int s, uint64_t h, const mdu_row_t *m, uint64_t now) {
     // "would-kill blow sent as a DOWN hit" + the damage 0 ms into a 341 ms swing; the engine's own contact 15 frames later was the kill - no pair, no reaction).
     // A swing whose intro the gate did not let start is the FINISHER PUNCH below (the swing itself at its SP time, at ITS contact the -sync pair / the fallbacks).
     // t2r-fin-gate-plain-press-old.txt = the ps41 behaviour (contact at the press).
+    // ps58 (user 12-09, many times: a lethal swing must play the WHOLE finisher, never "a regular punch and then the 2nd half"; live log [111554] the attacker's
+    // ellie-2h-blunt-attack-2 had no fresh gate YES, played as a plain swing, and its finisher started at [111585] from phase 0.950 of the intro): a missing /
+    // stale / NO background answer no longer turns the lethal swing into the FINISHER PUNCH. The SP intro starts; its gate is asked 90 ms before the intro's
+    // end (mdu_fw_probe), and a refusal there goes to the same-intro rows, the ps57 wide pass and the other fallbacks. mfg_pick still switches to a row with a
+    // fresh YES first. t2r-fin-gate-first-punch-old.txt = the ps41/ps42 punch path on no YES.
+    static int fif_old = -1; static uint64_t fif_at; if (fif_old < 0 || now - fif_at > 2000) { fif_at = now; fif_old = GetFileAttributesA("t2r-fin-gate-first-punch-old.txt") != INVALID_FILE_ATTRIBUTES; }
     int gfp = 0;
     if (!mfg_off() && g_mdu_fw_move == fnv64_rt(m->move) && !(mdu_fwpunch_on() && !(g_p31.force_intro_until > now) && !mdu_fw_weapon_intro(m)) && !mfg_intro_ok(s, fin, m)) {
         if (GetFileAttributesA("t2r-fin-gate-plain-press-old.txt") != INVALID_FILE_ATTRIBUTES) return 0;
-        gfp = 1;
+        if (!fif_old) DULOG("DUEL: u%04x ps58 full finisher: %s has no fresh gate YES - its SP intro starts anyway (gate asked before the intro's end, fallbacks after it), never the plain swing + the 2nd half (t2r-fin-gate-first-punch-old.txt = old)", g_mdu.uid, CD_PAIRS[fin].name + 3);
+        else gfp = 1;
+    }
+    if (gfp) {
         DULOG("DUEL: u%04x fin gate first: no intro for %s - the swing %s keeps its own contact time (%d ms): the finisher / the fallbacks / the blow are decided there, not on the press (ps42; t2r-fin-gate-plain-press-old.txt = old)",
               g_mdu.uid, CD_PAIRS[fin].name + 3, m->move, m->tc_ms + g_mdu_sw_xtra);
     }
