@@ -10331,10 +10331,12 @@ static void feature_puppet_no_burn(void) {
 static int g_keep_corpses;
 #define CORPSE_N 16
 static struct { uint64_t h, due; uint32_t slot; int force; } g_corpse[CORPSE_N];
+static uint64_t g_rpl_corpse_fast_until;   // replay.c rpl_reset_puppets: until then (3 s after a replay seek) an old body is due at once, not after 10 s
 static void corpse_schedule(uint32_t slot, uint64_t h) {
     if (g_keep_corpses || !h) return;
+    uint64_t wait = GetTickCount64() < g_rpl_corpse_fast_until ? 0 : 10000;
     for (int i = 0; i < CORPSE_N; i++)
-        if (!g_corpse[i].h) { g_corpse[i].h = h; g_corpse[i].slot = slot; g_corpse[i].due = GetTickCount64() + 10000; g_corpse[i].force = 0; return; }
+        if (!g_corpse[i].h) { g_corpse[i].h = h; g_corpse[i].slot = slot; g_corpse[i].due = GetTickCount64() + wait; g_corpse[i].force = 0; return; }
     int o = 0;                                           // full: the oldest is killed at the next tick whatever the window says; this one is dropped (logged)
     for (int i = 1; i < CORPSE_N; i++) if (g_corpse[i].due < g_corpse[o].due) o = i;
     g_corpse[o].force = 1; g_corpse[o].due = 0;
@@ -18274,6 +18276,15 @@ static void own_bomb_deliver(float dmg) {
         xlog("bomb: own nail bomb ring damage %.0f applied (hp %.1f -> %.1f)", dmg, before, local_hp());
     }
 }
+static void rpl_cap_ext(const char *what, const char *text);   // replay_local.c: a fact kept with this PC's match recording
+// Our own burst point goes to the peers only, so the recording never had it and a replay held our bomb's copy ~1.2 s waiting for it (then
+// the fallback burst). It is kept as a fact "burst <msg> <slot> <hex>"; the replay hands it to bomb_burst_recv / stun_burst_recv at its
+// recorded time (replay_world.c rwd_burst_tick).
+static void rpl_cap_burst(uint8_t type, const uint8_t *m, int n) {
+    char t[96]; int k = snprintf(t, sizeof t, "%02x %u ", type, *(uint32_t *)VMA(0x180138090));
+    for (int i = 0; i < n && k > 0 && k + 3 < (int)sizeof t; i++) k += snprintf(t + k, sizeof t - k, "%02x", m[i]);
+    rpl_cap_ext("burst", t);
+}
 static void own_stun_check(void) {          // 2013: your own stun bomb stuns you too (unless Bomb Expert III: sk_stun_immune in stun_local)
     typedef uint8_t *(*fn_me)(void);
     typedef const float *(*fn_loc)(void *, float *);
@@ -18286,6 +18297,7 @@ static void own_stun_check(void) {          // 2013: your own stun bomb stuns yo
         uint64_t sid = g_own_stun_sid ? g_own_stun_sid : 0xa2aa922866d0479dULL; memcpy(m + 12, &sid, 8);            // [pos][sid]: an older peer reads the first 12 bytes only
         if (g_send_tramp) g_send_tramp(MSG_STUN_BURST, m, sizeof m, 0xff);
         xlog("bombfuse: own stun / smoke bomb (sid %llx) burst at %.2f %.2f %.2f - MSG_STUN_BURST sent", (unsigned long long)sid, *(float *)m, *(float *)(m + 4), *(float *)(m + 8));
+        rpl_cap_burst(MSG_STUN_BURST, m, sizeof m);
     }
     uint8_t *mep = ((fn_me)VMA(0x180050390))();
     float lb[16], at[3];
@@ -18309,6 +18321,7 @@ static void feature_own_bomb(void) {
         if (match_substate() != 6) continue;
         if (g_send_tramp) hr_send_burst(m, sizeof m);        // reliable (x3) to capable peers: a lost burst message = the victim takes no blast
         xlog("bombfuse: own %s burst at %.2f %.2f %.2f - MSG_BOMB_BURST sent", g_ob_send[q].sid == 0x2a3164cb4a1c95d9ULL ? "molotov" : "nail bomb", *(float *)m, *(float *)(m + 4), *(float *)(m + 8));
+        rpl_cap_burst(MSG_BOMB_BURST, m, sizeof m);
     }
     if (!g_old_expl) { g_own_burst.ms = 0; return; }       // explosives2013.c handles our own nail bomb
     if (!g_own_burst.ms) return;
