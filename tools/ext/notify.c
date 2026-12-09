@@ -94,6 +94,7 @@ static ntf_item_t g_ntfq[NTF_QN];
 static int g_ntfqn;
 static volatile LONG g_ntf_lock;
 static uint64_t g_ntfw[7];                      // t2rNtL, t2rNtM, t2rNtR, t2rNtIc, t2rNtBd, t2rNtBdU, t2rNtBdD
+static int du_dead_now(void);                   // death_ui.c: the death screen runs
 static int g_ntf_bd;                            // the backdrop widgets are in this pak (else the blobs)
 static float g_ntf_icw = NTF_ICON_PX + NTF_GAP;  // the text's x offset right of the group's left edge (ntf_start)
 static int ntf_hud_n(void) { return g_ntf_bd ? 7 : 4; }
@@ -466,10 +467,14 @@ static void feature_notify(void) {
     if (a <= 0.0f) { for (int i = 0; i < nw; i++) { feed_alpha(w[i], 0.0f); w_visible(w[i], 0); } g_ntf.st = 0; g_ntf.a = 0.0f; return; }
     if (hud_menu_up()) a = 0.0f;                       // a menu over the HUD (hud_menu_up): the toast keeps ageing, drawn again when it closes
     g_ntf.a = a;
-    if (__builtin_fabsf(a - g_ntf.la) > 0.01f) {
+    // the death screen (a player report): the raw toast text is drawn under the death screen's full-screen blur, so the backdrop box stood there
+    // empty / smeared ('confirm purchase', 'being healed', Last One Standing...). While it runs the box is off; the icon and the text stay.
+    static int was_dead = -1;
+    int dead = du_dead_now() ? 1 : 0;
+    if (__builtin_fabsf(a - g_ntf.la) > 0.01f || dead != was_dead) {
         int bd = w == g_ntfw && g_ntf_bd;
-        for (int i = 0; i < nw; i++) feed_alpha(w[i], i < 3 ? (bd ? 0.0f : a * (g_ntf.banner ? NTF_BAN_BLOBS[i][6] : NTF_BLOBS[i][6])) : (g_ntf.banner && i == 3) ? 0.0f : a);
-        g_ntf.la = a;
+        for (int i = 0; i < nw; i++) feed_alpha(w[i], i < 3 ? (bd ? 0.0f : a * (g_ntf.banner ? NTF_BAN_BLOBS[i][6] : NTF_BLOBS[i][6])) : (g_ntf.banner && i == 3) ? 0.0f : (i >= 4 && dead) ? 0.0f : a);
+        g_ntf.la = a; was_dead = dead;
     }
 }
 static void feature_notify_draw(void) {
