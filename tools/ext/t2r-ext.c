@@ -32851,8 +32851,10 @@ static uint64_t xr_draw(uint64_t w) { return dc_call(fnv64("player-instant-draw-
 static uint64_t xr_melee_weapon(uint64_t cur) {       // the melee weapon this life carries (0 = unknown / none)
     uint64_t n = 0, has = dc_call(0x79763b864843c645ULL /* player-has-non-basic-melee-weapon? */, 0, &n);
     if (has == ~0ULL || !(has & 0xff)) return 0;
-    if (cur && cur != ~0ULL && !base_weapon_is_gun(base_weapon(cur)) && cur != fnv64("abby-unarmed") && !weapon_is_throwable(cur)) return cur;     // the melee weapon IN the hand (a table id or any other melee pickup)
-    if (g_last_melee && melee_class_of(g_last_melee, NULL) >= 0) return g_last_melee;
+    // the knife / switchblade (the female empty hands, fem_unarmed_id) held at the E press counted as the melee weapon and picked the PIPE
+    // execution (a pipe head smash with a knife in the hand). Those are the unarmed hands: the carried melee weapon (drawn for the move) or the unarmed pick.
+    if (cur && cur != ~0ULL && !base_weapon_is_gun(base_weapon(cur)) && cur != fnv64("abby-unarmed") && !weapon_is_throwable(cur) && !fem_unarmed_id(base_weapon(cur)) && !fem_unarmed_id(cur)) return cur;     // the melee weapon IN the hand (a table id or any other melee pickup)
+    if (g_last_melee && melee_class_of(g_last_melee, NULL) >= 0 && !fem_unarmed_id(base_weapon(g_last_melee)) && !fem_unarmed_id(g_last_melee)) return g_last_melee;
     if (g_machete_owned) return fnv64("machete");
     return 0;
 }
