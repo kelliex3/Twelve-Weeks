@@ -6,9 +6,9 @@
 #include "search-rows.hpp"
 #include "search-rows-core.hpp"
 
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/script/widget.hpp"
 
 #include <cstdio>
 #include <cstring>

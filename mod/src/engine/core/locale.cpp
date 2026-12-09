@@ -1,6 +1,6 @@
-#include "locale.hpp"
-#include "loc_table_pl.hpp"
-#include "exe_side.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/core/loc_table_pl.hpp"
+#include "engine/core/exe_side.hpp"
 
 #include <windows.h>
 

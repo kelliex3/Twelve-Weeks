@@ -12,7 +12,7 @@
 
 #include "mem-probe.hpp"
 
-#include "engine/frame.hpp"
+#include "engine/core/frame.hpp"
 #include "log.hpp"
 #include "net/match/match-liveness.hpp"
 

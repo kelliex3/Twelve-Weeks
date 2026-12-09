@@ -1,5 +1,5 @@
-#include "script.hpp"
-#include "engine/patterns.hpp"
+#include "engine/script/script.hpp"
+#include "engine/core/patterns.hpp"
 #include "loader/config.hpp"
 #include "sid/sidbase.hpp"
 #include "log.hpp"
@@ -661,6 +661,16 @@ namespace PLAYER
     {
         uint64_t raw = DC::Call<"player-get-heal-progress">();
         return *reinterpret_cast<float*>(&raw);
+    }
+
+    uint64_t ITEM_QTY(StringId64 item)
+    {
+        return DC::Call_V2<"player-inventory-get-item-quantity">(item);
+    }
+
+    void GIVE_ITEM(StringId64 item, uint64_t count)
+    {
+        DC::Call_V2<"player-inventory-add-item-quantity">(item, count, 0);
     }
 }
 

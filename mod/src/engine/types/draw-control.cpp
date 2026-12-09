@@ -1,8 +1,8 @@
 // Validated draw-control / mesh-table access (the typed layout is engine/process.hpp).
 
-#include "draw-control.hpp"
+#include "engine/types/draw-control.hpp"
 
-#include "engine/ptr.hpp"
+#include "engine/core/ptr.hpp"
 
 namespace engine::draw_control {
 

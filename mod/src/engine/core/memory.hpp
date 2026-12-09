@@ -11,7 +11,7 @@
 
 #include <safetyhook.hpp>
 
-#include "engine/patterns.hpp"
+#include "engine/core/patterns.hpp"
 
 #if NDEBUG
 #define BREAK()\

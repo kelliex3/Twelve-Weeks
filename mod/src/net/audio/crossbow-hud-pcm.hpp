@@ -26,7 +26,7 @@
 
 #include "crossbow-hud-core.hpp"
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::crossbow_hud::pcm {
 

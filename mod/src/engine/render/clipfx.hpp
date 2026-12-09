@@ -1,6 +1,6 @@
 #pragma once
 
-#include "clipfx-core.hpp"
+#include "engine/render/clipfx-core.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdint>

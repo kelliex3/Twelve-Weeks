@@ -20,10 +20,10 @@
 
 #include "settings-probe.hpp"
 
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/memory.hpp"
-#include "engine/ptr.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/memory.hpp"
+#include "engine/core/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

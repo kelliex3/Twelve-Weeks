@@ -9,8 +9,8 @@
 
 #include "boot.hpp"
 #include "downed-vox.hpp"
-#include "engine/flag.hpp"
-#include "engine/script.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/script.hpp"
 #include "exec-music.hpp"
 #include "gameplay/melee2013.hpp"
 #include "log.hpp"

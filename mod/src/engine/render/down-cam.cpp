@@ -3,16 +3,17 @@
 // cutover rules. Every rule number here comes from the ext; no private track
 // data or ext source is required to compile this file.
 
-#include "down-cam.hpp"
+#include "engine/render/down-cam.hpp"
 
-#include "down-cam-core.hpp"
-#include "down-cam-tracks.hpp"
+#include "engine/render/down-cam-core.hpp"
+#include "engine/render/down-cam-tracks.hpp"
 
-#include "engine/flag.hpp"
-#include "engine/object.hpp"
-#include "engine/raycast.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/object.hpp"
+#include "engine/script/raycast.hpp"
 #include "log.hpp"
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "loader/boot.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/downed-state.hpp"
@@ -35,10 +36,10 @@ namespace {
     namespace core = engine::down_cam::core;
 
     // Pinned to the ext's verified build (t2r-ext.c install_intro_cam_hook).
-    constexpr uintptr_t kRvaRenderSet = 0x1477750;   // FUN_141477750(RenderCamera*, CameraLocation*, ...)
-    constexpr uintptr_t kRvaCallSite  = 0x1B26D10;   // lea rcx,[rdi+130h]; call FUN_141477750
-    constexpr uintptr_t kManagerSlot  = 0x92B6C10;
-    constexpr uintptr_t kManagerGen   = 0x92B6C18;
+    constexpr uintptr_t kRvaRenderSet = addresses::kRenderCameraSet;   // FUN_141477750(RenderCamera*, CameraLocation*, ...)
+    constexpr uintptr_t kRvaCallSite  = addresses::kRenderCameraCallSite;   // lea rcx,[rdi+130h]; call FUN_141477750
+    constexpr uintptr_t kManagerSlot  = addresses::kRenderCameraManagerSlot;
+    constexpr uintptr_t kManagerGen   = addresses::kRenderCameraManagerGen;
     constexpr uintptr_t kMainCamera   = 0x130;       // main view dst offset in the manager
     constexpr uintptr_t kManagerSize  = 0x1300;
     constexpr float     kDownCutS     = 0.7f;        // ext's default g_down_cut

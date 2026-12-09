@@ -8,7 +8,7 @@
 #include "vox-effort-data.hpp"
 
 #include "boot.hpp"
-#include "engine/armor-rig.hpp"
+#include "engine/character/armor-rig.hpp"
 #include "net/match/net-player.hpp"
 #include "net/ui/customize-compose.hpp"
 

@@ -4,11 +4,11 @@
 
 #include "nrui.hpp"
 
-#include "engine/flag.hpp"
-#include "engine/locale.hpp"
-#include "engine/menu-input.hpp"
-#include "engine/widget.hpp"
-#include "engine/window.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/input/menu-input.hpp"
+#include "engine/script/widget.hpp"
+#include "engine/core/window.hpp"
 
 #include <cstdio>
 #include <cstring>

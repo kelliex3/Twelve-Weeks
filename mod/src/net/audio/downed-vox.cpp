@@ -6,9 +6,9 @@
 #include "downed-vox-data.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
+#include "engine/core/flag.hpp"
 #include "log.hpp"
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"

@@ -5,9 +5,9 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp"
-#include "engine/draw.hpp"
-#include "engine/flag.hpp"
-#include "engine/widget.hpp"
+#include "engine/render/draw.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/widget.hpp"
 #include "net/interrogation/interrogation.hpp"
 #include "net/match/nametag.hpp"
 

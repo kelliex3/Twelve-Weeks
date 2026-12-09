@@ -5,9 +5,9 @@
 
 #include "dedicated-core.hpp"
 #include "loader/boot.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
 #include "log.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/match.hpp"

@@ -2,11 +2,11 @@
 // UiSelectIsMouse, wheel_notches, pad_state and ui_input_mode_tick). One shared
 // per-frame sampler; no system-wide keyboard / mouse hook is installed.
 
-#include "menu-input.hpp"
+#include "engine/input/menu-input.hpp"
 
-#include "window.hpp"
+#include "engine/core/window.hpp"
 #include "log.hpp"             // TO1_LOG must precede script.hpp
-#include "script.hpp"
+#include "engine/script/script.hpp"
 
 #include <windows.h>
 

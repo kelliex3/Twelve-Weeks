@@ -9,12 +9,12 @@
 #include "vintage-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/backpack-prop.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/pcm.hpp"
-#include "engine/ptr.hpp"
+#include "engine/character/backpack-prop.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/audio/pcm.hpp"
+#include "engine/core/ptr.hpp"
 #include "log.hpp"
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 
 #include "net/game/player-status.hpp"
 #include "net/match/net-player.hpp"

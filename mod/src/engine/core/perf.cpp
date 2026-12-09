@@ -10,9 +10,9 @@
 //
 // Log "perf30:". Not runtime-verified.
 
-#include "perf.hpp"
+#include "engine/core/perf.hpp"
 
-#include "engine/flag.hpp"
+#include "engine/core/flag.hpp"
 #include "log.hpp"
 #include "net/match/match-liveness.hpp"
 

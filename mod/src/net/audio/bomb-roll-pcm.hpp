@@ -33,8 +33,8 @@
 
 #include "bomb-roll-core.hpp"
 
-#include "engine/exe_side.hpp"
-#include "engine/pcm.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <windows.h>
 

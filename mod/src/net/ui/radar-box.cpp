@@ -8,10 +8,10 @@
 #include "radar-box.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/script/widget.hpp"
 #include "log.hpp"
 #include "net/ui/net-gui2.hpp"
 

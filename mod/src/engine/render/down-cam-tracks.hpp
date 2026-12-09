@@ -1,6 +1,6 @@
 #pragma once
 
-#include "down-cam-core.hpp"
+#include "engine/render/down-cam-core.hpp"
 
 namespace engine::down_cam::data {
 

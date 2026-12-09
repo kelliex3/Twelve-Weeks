@@ -1,0 +1,30 @@
+#pragma once
+
+// Umbrella header for net/ui — all public UI page / widget owners.
+// Include this instead of every net/ui/*.hpp individually.
+
+#include "net/ui/achieve.hpp"
+#include "net/ui/choose.hpp"
+#include "net/ui/customize-challenges.hpp"
+#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize-stage.hpp"
+#include "net/ui/customize.hpp"
+#include "net/ui/death-ui.hpp"
+#include "net/ui/denynote.hpp"
+#include "net/ui/gearup13.hpp"
+#include "net/ui/kick-note.hpp"
+#include "net/ui/kill-feed-icons.hpp"
+#include "net/ui/launch-notice.hpp"
+#include "net/ui/mfnr.hpp"
+#include "net/ui/modepick.hpp"
+#include "net/ui/notice.hpp"
+#include "net/ui/nrui.hpp"
+#include "net/ui/pmunlock.hpp"
+#include "net/ui/postmatch-screens.hpp"
+#include "net/ui/privlobby.hpp"
+#include "net/ui/prompt-anim.hpp"
+#include "net/ui/radar-box.hpp"
+#include "net/ui/sbteam.hpp"
+#include "net/ui/scopeglint.hpp"
+#include "net/ui/settext-core.hpp"
+#include "net/ui/settext-hook.hpp"

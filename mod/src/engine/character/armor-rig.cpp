@@ -3,15 +3,15 @@
 // GvisSet / ArmorBodyAt / ArmorRigBody / ArmorRigFailed / ArmorRigApply / WtwinInit /
 // ArmorWinterTwinRow / ArmorWinterWlfK / ArmorWinterTwinName)
 
-#include "armor-rig.hpp"
+#include "engine/character/armor-rig.hpp"
 
-#include "backpack-prop.hpp"
+#include "engine/character/backpack-prop.hpp"
 #include "net/ui/customize-compose.hpp"
-#include "exe_side.hpp"
-#include "frame.hpp"
-#include "object.hpp"
-#include "transform.hpp"
-#include "ptr.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/object.hpp"
+#include "engine/script/transform.hpp"
+#include "engine/core/ptr.hpp"
 
 #include "log.hpp"
 

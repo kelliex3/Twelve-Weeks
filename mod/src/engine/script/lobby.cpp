@@ -1,9 +1,9 @@
 // ported from tools/ext/t2r-ext.c (MatchSubstate / LobbyObj / the lobby offsets
 // used by FeatureJoinInProgress and requeue). READ-ONLY.
 
-#include "lobby.hpp"
+#include "engine/script/lobby.hpp"
 
-#include "engine/ptr.hpp"
+#include "engine/core/ptr.hpp"
 
 #include <windows.h>
 

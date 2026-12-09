@@ -2,7 +2,7 @@
 
 #include "melee-v2.hpp"
 
-#include "engine/flag.hpp"
+#include "engine/core/flag.hpp"
 
 namespace gameplay::melee_v2 {
 

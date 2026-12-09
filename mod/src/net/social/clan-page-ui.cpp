@@ -12,11 +12,11 @@
 
 #include "log.hpp"              // TO1_LOG must precede engine/script.hpp
 #include "boot.hpp"
-#include "engine/locale.hpp"
-#include "engine/menu-input.hpp"
-#include "engine/script.hpp"    // MENU2 / DC / MenuStack / AUDIO
-#include "engine/widget.hpp"
-#include "engine/window.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/input/menu-input.hpp"
+#include "engine/script/script.hpp"    // MENU2 / DC / MenuStack / AUDIO
+#include "engine/script/widget.hpp"
+#include "engine/core/window.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/denynote.hpp"
 #include "net/ui/nrui.hpp"

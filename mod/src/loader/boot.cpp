@@ -1,214 +1,42 @@
 #include "boot.hpp"
-#include "engine/highlight.hpp"
-#include "engine/keybind.hpp"
-#include "engine/padinject.hpp"
-#include "net/match/nametag.hpp"
-#include "net/match/itemspots.hpp"
-#include "net/match/lms.hpp"
-#include "net/match/medkits.hpp"
-#include "net/match/nrbox.hpp"
-#include "net/match/placed-bomb.hpp"
-#include "net/match/revive2013.hpp"
-#include "net/match/skills.hpp"
-#include "net/match/hwid.hpp"
-#include "net/rpcstate.hpp"
-#include "net/match/supplybox.hpp"
-#include "net/match/stockpickup.hpp"
-#include "net/ui/privlobby.hpp"
-#include "net/match/overtime.hpp"
-#include "net/ui/modepick.hpp"
-#include "config.hpp"
 
-#include "engine/patterns.hpp"
-#include "engine/memory.hpp"
-#include "engine/pad.hpp"
-#include "engine/free-camera.hpp"
-#include "engine/gameinfo.hpp"
-#include "engine/archive.hpp"
-#include "log.hpp"            // TO1_LOG must precede engine/script.hpp
-#include "engine/script.hpp"
-#include "engine/draw.hpp"
-#include "engine/debugdraw.hpp"
-#include "engine/framecap.hpp"
-#include "engine/frame.hpp"
-#include "engine/text-input.hpp"
-#include "engine/menu-input.hpp"
-#include "engine/render-camera.hpp"
-#include "engine/clipfx.hpp"
-#include "engine/down-cam.hpp"
-#include "engine/vfx.hpp"
-#include "sid/sidbase.hpp"
-#include "menu/net-menu.hpp"
+// -----------------------------------------------------------------------------
+// Umbrella headers — one per domain folder, replacing the long list of
+// individual net/**/*.hpp includes. Each umbrella pulls in every public
+// header in its folder so boot.cpp stays short and dependency-explicit.
+// -----------------------------------------------------------------------------
+#include "engine/engine.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/ptr.hpp"
+#include "gameplay/gameplay.hpp"
 #include "menu/loadseq.hpp"
+#include "menu/net-menu.hpp"
 #include "menu/sendoff.hpp"
 #include "menu/titlebg.hpp"
-#include "gameplay/barrel-check.hpp"
-#include "engine/render-camera.hpp"
-#include "engine/local-player.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/anti-cheat.hpp"
-#include "engine/edge-probe.hpp"
-#include "engine/perf.hpp"
-#include "gameplay/dpadlog.hpp"
-#include "gameplay/levelcull.hpp"
-#include "gameplay/holster-trace.hpp"
-#include "gameplay/loadheap.hpp"
-#include "gameplay/memmap.hpp"
-#include "gameplay/mem-probe.hpp"
-#include "gameplay/rsdiag.hpp"
-#include "gameplay/settings-probe.hpp"
-#include "gameplay/pairtest.hpp"
-#include "gameplay/sub-diag.hpp"
-#include "gameplay/stall-diag.hpp"
-#include "gameplay/throwtest.hpp"
-#include "gameplay/visdiag.hpp"
-#include "gameplay/uidump.hpp"
-#include "gameplay/crashguard.hpp"
-#include "gameplay/ldcwatch.hpp"
-#include "gameplay/fallprobe.hpp"
-#include "net/anim/paired.hpp"
-#include "gameplay/melee-v2.hpp"
-#include "gameplay/melee-camcont.hpp"
-#include "gameplay/melee-drop.hpp"
-#include "gameplay/melee-beat.hpp"
-#include "gameplay/melee-autodraw.hpp"
-#include "gameplay/melee-hitfx.hpp"
-#include "gameplay/melee-pace.hpp"
-#include "gameplay/melee-stagger.hpp"
-#include "gameplay/melee-duel-contact.hpp"
-#include "gameplay/melee-duel-parry.hpp"
-#include "gameplay/melee-duel-pin.hpp"
-#include "gameplay/melee-duel-stance.hpp"
-#include "gameplay/melee-duel-tl.hpp"
-#include "gameplay/melee-feel.hpp"
-#include "gameplay/melee-npcwind.hpp"
-#include "gameplay/melee-qte.hpp"
-#include "gameplay/melee-seq.hpp"
-#include "gameplay/melee-spcam.hpp"
-#include "gameplay/melee-duel.hpp"
-#include "gameplay/meleeenv.hpp"
-#include "gameplay/meleefov.hpp"
-#include "gameplay/world-prompt.hpp"
-#include "gameplay/motion.hpp"
-#include "gameplay/melee-aimkeep.hpp"
-#include "gameplay/mv3-anim.hpp"
-#include "gameplay/mv3-glue.hpp"
-#include "gameplay/bot.hpp"
-#include "gameplay/wpnbreak.hpp"
-#include "gameplay/melee-duel-sptl.hpp"
-#include "gameplay/bodyshield.hpp"
-#include "gameplay/dcounter.hpp"
+#include "net/net.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
-#include "gameplay/slowdown.hpp"
-#include "gameplay/stun-lock.hpp"
-#include "net/ui/notice.hpp"
-#include "net/ui/kick-note.hpp"
-#include "net/ui/launch-notice.hpp"
-#include "net/ui/kill-feed-icons.hpp"
-#include "net/ui/prompt-anim.hpp"
-#include "net/ui/nrui.hpp"
-#include "net/ui/settext-hook.hpp"
-#include "net/ui/mfnr.hpp"
-#include "net/ui/pmunlock.hpp"
-#include "net/ui/sbteam.hpp"
-#include "net/ui/scopeglint.hpp"
-#include "net/ui/notify.hpp"
-#include "net/ui/denynote.hpp"
-#include "net/ui/death-ui.hpp"
-#include "net/game/glass.hpp"
-#include "engine/pcm.hpp"
-#include "net/audio/shivsting.hpp"
-#include "net/audio/music-hold-bridge.hpp"
-#include "net/audio/alertsting.hpp"
-#include "net/audio/voice.hpp"
-#include "net/audio/stun-tone.hpp"
-#include "net/audio/crossbow-hud.hpp"
-#include "net/audio/stun-cough.hpp"
-#include "net/audio/downed-vox.hpp"
-#include "net/audio/exec-beg.hpp"
-#include "net/audio/exec-sp.hpp"
-#include "net/audio/explus.hpp"
-#include "net/audio/intfoley.hpp"
-#include "net/audio/intvox.hpp"
-#include "net/audio/footsteps.hpp"
-#include "net/audio/sp-parity.hpp"
-#include "net/audio/voipspike.hpp"
-#include "net/audio/vintage.hpp"
-#include "net/audio/voxchar.hpp"
-#include "net/audio/lipsync.hpp"
-#include "net/audio/vox-effort.hpp"
-#include "net/audio/bomb-roll.hpp"
-#include "net/audio/death-theme.hpp"
-#include "net/audio/downed-music.hpp"
-#include "net/audio/music-tier.hpp"
-#include "net/audio/music-sight.hpp"
-#include "net/audio/near-miss.hpp"
-#include "net/audio/immersion.hpp"
-#include "net/audio/exec-music.hpp"
-#include "net/audio/xcam-bridge.hpp"
-#include "net/audio/bladesfx.hpp"
-#include "net/game/player-status.hpp"
-#include "net/match/net-player.hpp"
-#include "net/match/afk.hpp"
-#include "net/match/kick-state.hpp"
-#include "net/match/melee-bridge.hpp"
-#include "net/match/melee-pullout-bridge.hpp"
-#include "net/match/downed-bridge.hpp"
-#include "net/match/exec-gore.hpp"
-#include "net/match/paired-hooks.hpp"
-#include "net/match/skill-sync.hpp"
-#include "net/match/joelmm.hpp"
-#include "net/match/mp-snow.hpp"
-#include "net/match/weather.hpp"
-#include "net/match/containers.hpp"
-#include "net/match/dragon2013.hpp"
-#include "net/match/expbow2013.hpp"
-#include "net/match/explosives2013.hpp"
-#include "net/match/flame2013.hpp"
-#include "net/match/flashlight.hpp"
-#include "net/gunlimit/gunlimit.hpp"
-#include "net/helpcall/helpcall.hpp"
-#include "net/interrogation/interrogation.hpp"
-#include "net/report/report.hpp"
-#include "net/gift/gift.hpp"
-#include "net/match/match-liveness.hpp"
-#include "net/social/friends13.hpp"
-#include "net/chat/chat.hpp"
-#include "net/social/rank-badge.hpp"
-#include "net/social/name-rim.hpp"
-#include "net/social/search-rows.hpp"
-#include "net/social/clan-page-data.hpp"
-#include "net/social/clan-page-ui.hpp"
-#include "net/social/mission.hpp"
-#include "net/social/clancard.hpp"
-#include "net/social/clanend.hpp"
-#include "net/social/clanperk.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/ui/postmatch-screens.hpp"
-#include "net/ui/gearup13.hpp"
-#include "net/ui/achieve.hpp"
-#include "net/ui/choose.hpp"
-#include "net/ui/customize.hpp"
-#include "net/ui/customize-challenges.hpp"
-#include "net/ui/customize-compose.hpp"
-#include "net/ui/customize-stage.hpp"
-#include "net/game/net-direct.hpp"
-#include "net/online/jip-report.hpp"
-#include "net/online/requeue.hpp"
-#include "net/match/backpack.hpp"
-#include "net/match/bloodbuild.hpp"
-#include "net/match/death-react.hpp"
-#include "net/match/feel.hpp"
-#include "hwid.hpp"
+#include "sid/sid.hpp"
+#include "sid/sidbase.hpp"
+#include "loader/config.hpp"
+#include "loader/hwid.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>
 #include <cstdio>
 #include <cstring>
-#include <net-common.hpp>
 
 void NetTick();
+
+// Forward declarations for feature registration (defined in feature_registration.cpp).
+namespace boot::feature_reg {
+    void RegisterPreNet();
+    void RegisterNet();
+    void RegisterHudAndStun();
+    void RegisterAudio();
+    void RegisterSession();
+    void RegisterLate();
+}
 
 bool s_debugMenuOpen = false;
 int  g_forcePlayerSkel = 0; // 0 default, 1 force ellie anims, 2 force abby anims
@@ -368,114 +196,9 @@ namespace boot {
 			return now;
 		}
 
-		static void InstallNoticeHooksOnce()
-		{
-			static bool hooksInstalled = false;
-			if (hooksInstalled)
-				return;
-			net::match::kick::InstallNoticeHooks();  // native g_kickMs: notice kick dedupe
-			net::ui::kick_note::InstallNoticeHooks();  // the kick box takes over the toast line
-			net::friends13::InstallNoticeHooks();  // route kind 'p' notice lines to friends13
-			hooksInstalled = true;
-		}
-
 		static void PreNet(uint64_t now)
 		{
-			net::match::melee_bridge::Install();  // installs the wire / hit / dodge sinks (kEnabled == true)
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_bridge")); net::match::melee_bridge::Tick(); }   // hitrel / dodge / hitreact / exchange cores + local dodge press
-			// ---- melee_* feature layer (native, ext wins when loaded) ----
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_autodraw")); gameplay::melee_autodraw::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_stagger")); gameplay::melee_stagger::Tick(net::match::liveness::Live(), net::match::downed::IsDown(), false, engine::local_player::Health(), false, false, net::anim::paired::Active()||net::anim::psync::Active(), false, false); }
-			// a paired move / psync / down / match end is a HARD reset of the cadence lock;
-			// brief busy states (stun, kick, early finisher) only pause it.
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_pace")); gameplay::melee_pace::Tick(now, false, false,
-				net::anim::paired::Active() || net::anim::psync::Active()
-				|| net::match::downed::IsDown() || !net::match::liveness::Live()); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_hitfx")); gameplay::melee_hitfx::Tick(net::match::liveness::Live(), false); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_beat")); gameplay::melee_beat::Tick(now); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_drop")); gameplay::melee_drop::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_contact")); gameplay::melee_duel_contact::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_parry")); gameplay::melee_duel_parry::Tick(now); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_pin")); gameplay::melee_duel_pin::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_stance")); gameplay::melee_duel_stance::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_tl")); gameplay::melee_duel_tl::Tick(); }
-			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_sptl")); gameplay::melee_duel_sptl::Tick(now); }
-			gameplay::melee_feel::Tick(1.0f / 60.0f);
-			gameplay::melee_npcwind::Tick();
-			gameplay::melee_qte::Tick(now);
-			gameplay::melee_seq::Tick(now);
-			engine::free_camera::Tick(1.0f / 60.0f);   // debug free camera (t2r-freecam.txt)
-			{
-				// melee camera framing: the duel partner's puppet (or the running pair's two bodies)
-				uint64_t att = 0, vic = 0;
-				if (gameplay::melee_duel::Active() && gameplay::melee_duel::State().slot >= 0) {
-					att = SID("player");
-					vic = NetPlayers::BySlot(gameplay::melee_duel::State().slot).npcSid;
-				} else if (net::anim::paired::Active()) {
-					att = net::anim::paired::Get().entAtt;
-					vic = net::anim::paired::Get().entVic;
-				}
-				if (att && vic) gameplay::melee_spcam::Apply(att, vic, 1.0f / 60.0f);
-			}
-			gameplay::meleeenv::Tick();
-			{
-				bool meleeActive = net::anim::paired::Active() || net::anim::psync::Active();
-				gameplay::meleefov::Apply(meleeActive, false, 1.0f / 60.0f);
-			}
-			gameplay::world_prompt::Tick();
-			gameplay::motion::Tick(1.0f / 60.0f);
-			gameplay::melee_aimkeep::Tick();
-			gameplay::mv3_anim::Tick();
-			{ engine::perf::Scope sc(engine::perf::PfReg("mv3_glue")); gameplay::mv3_glue::Tick(now); }
-			net::anti_cheat::Tick(now);   // TO1_ANTICHEAT builds only; inert otherwise
-			engine::edge_probe::Install();   // dev only: no-op in release, hooks once
-			gameplay::fallprobe::Install();  // the fall-kill thresholds (idempotent)
-			gameplay::fallprobe::Tick();     // the game rewrites G: re-set it
-			gameplay::dpadlog::Tick(now);    // weapon cross / d-pad logger
-			gameplay::levelcull::Tick(net::match::liveness::Live());   // per-map level hides
-			gameplay::ldcwatch::Tick();      // LevelDefCollection capacity watch
-			gameplay::holster_trace::Tick(now);   // holster tracer ring / pair-window dump
-			gameplay::loadheap::Tick();      // level / PSO / render-buffer heap figures
-			gameplay::memmap::Tick();        // opt-in process memory map summary
-			gameplay::mem_probe::Tick();     // "mem:" line + own-resource summary
-			gameplay::rsdiag::Tick();        // render-settings region scan (once a second)
-			gameplay::settings_probe::Install();   // settings pool fail-soft (idempotent)
-			gameplay::settings_probe::Tick();      // 5 s pool report
-			gameplay::pairtest::Tick(now);         // the paired-move test harness (target side; 2 s file poll)
-			gameplay::sub_diag::Install();          // subtitle diagnostics (opt-in sidecar)
-			gameplay::sub_diag::Tick();             // the subtitle slot dump
-			gameplay::throwtest::Tick(now);         // the throwable test harness (file poll / target wait)
-			gameplay::visdiag::Tick();              // body-visibility diagnostics
-			gameplay::uidump::Tick();               // dev-only menu page dump (t2r-ui-dump.txt)
-			gameplay::crashguard::Install();        // arm the engine fault sites (VEH)
-			gameplay::crashguard::Tick();           // summed recoveries
-			gameplay::bot::Tick(now);
-			gameplay::wpnbreak::Tick(now);
-			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state
-			net::audio::xcam_bridge::Init();      // gated dispatch sink for xcam -> exec / shiv audio
-			net::audio::music_sight::Install();   // gated native MusicSlotSeen / Cos samplers
-			engine::pad::Tick();      // virtual pad: learned input bits + injection heartbeat (ported from tools/ext/padinject.c)
-			net::ui::prompt_anim::Tick(now);    // one shared pad / key snapshot for self-drawn prompts
-			net::match::liveness::Tick();  // one shared match-end latch (ext g_wasLive), before all consumers
-			net::clan::mission::Tick(now); // per-match daily-mission counters (cleared on the live edge, before the page asks)
-			net::ui::pmunlock::Tick(now);  // match-start unlock snapshot (before the achievement reply)
-			net::match::downed_bridge::Install(); // native sink; yields entirely while the ext is loaded
-			net::match::downed_bridge::Tick();    // downed state + revive reach, after shared input is settled
-			net::anim::pairshift::Install(); // paired-move anti-wall shift (ext wins when loaded)
-			net::anim::pairshift::Tick(engine::frame::Count());
-			net::anim::psync::Tick();                       // paired-move psync wire resends + watchdog
-			net::match::melee_pullout_bridge::Install(); // native family-5 pull-out owner (ext wins when loaded)
-			net::match::melee_pullout_bridge::Tick();    // shared F / melee latch + counter edge + wire
-			gameplay::bodyshield::Install();             // native body-shield owner (ext wins when loaded)
-			gameplay::bodyshield::Tick();                // grab / escape QTE / aim shield / MSG_BS wire
-			gameplay::dcounter::Install();                 // native dodge-counter owner (ext wins when loaded)
-			gameplay::dcounter::Tick();
-			net::gift::Install();             // native gift stock / hand-out owner (ext wins when loaded)
-			net::gift::Tick();                // stock broadcast, ACK, inventory and prompt feeds
-			net::audio::bomb_roll::Install(); // one-shot throw-projectile hook for bomb impact / roll audio
-			net::match::joelmm::Tick(now, engine::frame::Count()); // Joel pose-database rewrites (inert without the paks)
-			net::match::mp_snow::Tick(now, engine::frame::Count()); // winter garment snow (inert without the tables)
-			InstallNoticeHooksOnce();
+			engine::feature::RunPhase(engine::feature::Phase::kPreNet, now);
 		}
 
 		static void Net()
@@ -484,20 +207,9 @@ namespace boot {
 			NetMenuTick();            // net debug menu (toggle/input/render)
 #endif
 			{ engine::perf::Scope sc(engine::perf::PfReg("net::NetTick")); NetTick(); }   // the entire MP driver (also ticks t2r-ext via UpdateMenu)
-			// Hook installs that need the settled ExtLoaded() answer go AFTER NetTick:
-			// UpdateMenu ticks t2r-ext inside it, so PreNet is one frame too early here.
-			// Each owner is idempotent and yields completely when the ext is loaded.
-			engine::text_input::Install();   // second keyboard hook + raw-input gate when ext absent
-			net::ui::settext_hook::Install(); // menu / HUD settext twins when ext absent
-			engine::clipfx::Install();       // FireEffect watch (Tick calls this too; first frame only)
-			engine::down_cam::Install();     // new write-capable render-camera filter
-			net::match::death_react::Install(); // Health::ApplyDamage watch (opcode 0x72)
-			net::match::feel::Install();     // walk-key watches + hit-reaction owner (opcode 0x73)
-			net::match::flame2013::Install(); // gated npc-fire guard (prologue-checked, inert without assets)
-			net::match::flashlight::Install(); // gated winmm / define / pool seams (opt-in sidecar)
-			net::anim::paired::hold::Install(); // death-anim / clear-all / held-hp / peer-dead gates (ext paired.c)
-			net::match::skill_sync::Tick(); // MSG_SK_SYNC 0x50 keep-alive (after replication settles slots)
-			{ engine::perf::Scope sc(engine::perf::PfReg("pullout::PostNetTick")); net::match::melee_pullout_bridge::PostNetTick(); }   // SP camera / pair placement after replication
+			// Owners that need the settled ExtLoaded() answer run here, after NetTick
+			// (UpdateMenu ticks t2r-ext inside it, so PreNet is one frame too early).
+			engine::feature::RunPhase(engine::feature::Phase::kNet, ::GetTickCount64());
 			// melee camera continuity filter on the final render camera
 			{
 				float pos[3], fwd[3];
@@ -536,141 +248,27 @@ namespace boot {
 					}
 				}
 			}
-			gameplay::bodyshield::PostNetTick();             // deterministic pair placement after replication
-			net::audio::xcam_bridge::Tick(); // paired-move victim edge -> exec music / shiv sting (ext xcam_start routing)
 		}
 
 		static void HudAndStun(uint64_t now)
 		{
-			// Native menu / HUD owners. Each yields while the legacy ext is loaded so
-			// the ext cannot push the same page or sample the same click twice.
-			net::ui::launch_notice::Tick(now);  // once-per-run notice under the entry title
-			net::ui::kick_note::Tick(now);      // admin / AFK / packet-loss kick box
-			menu::loadseq::Tick(now);           // TWELVE WEEKS entry sequence (connecting page)
-			net::ui::death_ui::Tick(now);       // victim death screen (ported from tools/ext/death_ui.c)
-			net::audio::death_theme::Tick(now, net::ui::death_ui::Phase(), net::ui::death_ui::Final()); // death drone (cut on respawn / final)
-			net::ui::killfeed::Tick(now);       // icon kill feed (hud-root widgets)
-			net::ui::sbteam::Tick(now);         // place-coloured scoreboard bands (no block swap)
-			net::direct::Tick();      // direct melee path via the Steam helper (ported from tools/ext/netdirect.c)
-			net::voice::Tick();         // in-game voice chat (ported from tools/ext/voice.c)
-			net::notice::Tick();      // server notices (ported from tools/ext/notice.c)
-			net::scopeglint::Tick();  // scope glint (ported from tools/ext/scopeglint.c)
-			net::notify::Tick();      // styled HUD notification (ported from tools/ext/notify.c)
-			net::denynote::Tick();    // picker refusal panel (ported from tools/ext/denynote.c)
-			net::glass::Tick();       // synced breakable glass (ported from tools/ext/glass.c)
-			net::audio::music_sight::Tick(); // gated native sight / cone samplers (before the tier consumes them)
-			net::audio::music_tier::Tick(); // combat music tier STATE (ported from tools/ext/t2r-ext.c)
-			gameplay::stun_lock::Tick(::GetTickCount64(), net::player_status::MatchLive()); // stun end / grace
+			engine::feature::RunPhase(engine::feature::Phase::kHudAndStun, now);
 			BridgeLocalStunAudio();  // native stun start -> confirmation tone + own cough cadence
 		}
 
 		static void Audio(uint64_t now)
 		{
-			net::audio::sp_parity::Tick(now); // SP foley / Agility quiet / sound census / reload vox (before footsteps)
-			net::audio::voipspike::Tick(now); // VOIP stage-2 spike: runtime PCM through the game audio engine (dev, t2r-voip-spike.txt)
-			net::audio::voxchar::Tick(now); // missing head voice -> faction group (safetyhook, ext yields)
-			net::audio::lipsync::Tick();    // voice chat moves the talker's mouth (VoxController vtable slots)
-			net::audio::vintage::Tick(); // Vintage Rifle shot from Part I PCM or the stock hunting rifle event
-			net::audio::shivsting::Tick();  // shiv victim shock sting + drums (ported from tools/ext/shiv_sting.c)
-			net::audio::near_miss::Tick();  // immersion shot-ray whizz -> alert sting (before the sting's delayed play)
-			net::audio::immersion::Tick(now); // immersion breath / health screen / stun blur / end duck (ext immersion.c)
-			net::audio::alertsting::Tick(); // alert sting (ported from tools/ext/alert_sting.c)
-			net::audio::stun_tone::Tick();  // stun concussion bed / unconfirmed fade (alert_sting.c siblings)
-			net::audio::bomb_roll::Tick();  // watched bomb positions -> impact / roll waves
-			net::audio::crossbow_hud::Tick(); // bolt impact / pulse / pulled-out HUD sounds
-			net::audio::stun_cough::Tick(); // our stun cough cadence + peer puppet coughs
-			net::audio::downed_vox::Tick(); // downed groans / breaths + headshot gargles (after downed state)
-			net::audio::exec_beg::Tick(); // victim pleas / shot cuts (ducks exec music before its tick)
-			net::audio::exec_sp::Tick(); // authored SP execution rows / contact timeline (after plea windows)
-			net::audio::exec_music::Tick(::GetTickCount64(), net::player_status::MatchLive()); // victim cue timing
-			net::audio::intvox::Tick(); // interrogation voices (feeds the intfoley line / voice-yield seam)
-			net::audio::intfoley::Tick(); // interrogation shaking (feeds the shared explus recipes)
-			net::audio::explus::Tick(); // layered execution foley timeline + shared recipes
-			net::audio::footsteps::Tick(); // remote players' authored footstep tiers
-			net::audio::downed_music::Tick(now); // adaptive downed layers / death tail / sting duck
-			net::audio::bladesfx::PendingTick();  // blade cue post-delay (ported from tools/ext/blade_sfx.h)
+			engine::feature::RunPhase(engine::feature::Phase::kAudio, now);
 		}
 
 		static void Session(uint64_t now)
 		{
-			net::afk::Tick();         // anti-AFK watchdog (ported from tools/ext/afk.c)
-			net::jip::Tick();         // JIP 0xE3 clock report (after afk: carries this frame's idle trailer)
-			net::friends13::Tick();   // in-game FRIENDS / PARTY panel + party gate (after liveness, before requeue)
-			net::chat::Tick(::GetTickCount64()); // in-game chat (0xC7 peer lines + 0xD8 chat subs)
-			net::social::search_rows::Tick(); // g_srchTab / g_srchName mirror (read-only, observer on mod text writes)
-			net::rank_badge::Tick(::GetTickCount64());  // async 0xBF rank table poll (only while a screen draws a badge)
-			net::name_rim::Tick(::GetTickCount64());    // lead-dev pink name rim (role 4, 150 ms poll)
-			net::clan::Tick();        // 2013 CLAN state (0xE0/0xE1) + g_pm.pending / g_ev.pending producers
-			net::clan::page::Tick();  // 2013 CLAN page data (0xB6/0xB7 sections 1..6)
-			net::clan::pageui::Tick(now); // to1/clan13 native page owner (C++ push/render/pick-lock; yields to ext)
-			net::clan::perk::Tick(now);  // clan surplus voice gate (PCM assets absent, inert)
-			net::clan::card::Tick(now);  // spawn-only perk pop + ESC CLAN NEWS rows
-			net::ui::postmatch::Tick();  // post-match screen latches (ext clan13x / clan-postmatch / clan event / GEAR UP nav / g_mmBack)
-			net::ui::achieve::Tick(now);     // 0xA9/0xAA/0xAB client half + clanach/cards (yields to ext)
-			net::ui::choose::Tick(now);      // CHOOSE YOUR SIDE widget owner (camera/mixer seams inert)
-			net::clan::end::Tick(now);       // clan end screens (side_tick stage 10; yields to ext / absent GUI pak)
-			// The stage samples the settled page state first so its freecam can
-			// suppress this frame's CUSTOMIZE / CHALLENGES input (ext czs_tick order).
-			net::ui::customize::stage::Tick(now, net::ui::customize::Active()
-				|| net::ui::customize::challenges::Active(),
-				net::ui::customize::EditingFaction(), net::ui::customize::CurrentSide());
-			net::ui::customize::Tick(now);   // CUSTOMIZE page owner (shared profile, atomic save + NEVT_CUSTOM_LOOK)
-			net::ui::customize::challenges::Tick(now); // CUSTOMIZE CHALLENGES page owner (shared save/net/sfx)
-			net::ui::customize::compose::Tick(now); // 0x59 outfit cache + composed look2 registry (yields to ext)
-			net::ui::gearup13::Tick(now); // 2013 GEAR UP page owner (list / edit / names / lobby writes; yields to ext)
-			net::ui::mfnr::Tick(now); // match flow: map vote / boosters / engine LOADING screen
-			menu::sendoff::Tick(now);  // menu send-off: shared horn t=0, birds, fades and clips
-			menu::titlebg::Tick(now);  // title background: Hillcrest camera, FOV and boot cover
-			net::ui::nrui::Tick(now); // shared No Return frame glides (after page writers)
-			net::interrogation::Tick(now);       // 2013 Interrogation mode (0xDC/0xDD); before requeue + bloodbuild
-			net::requeue::Tick();     // post-match requeue 0xBC poll / WAITING FOR PLAYERS label
-			net::anim::paired::hold::Tick(); // limp / deferred clear / held lethal hp at the pair's end
-			net::match::exec_gore::Tick();  // gun-exec shot wound / pool producer (before bloodbuild drains them)
-			net::match::backpack::Tick();  // TAB backpack puppet state (ported from tools/ext/backpack.c)
-			net::match::bloodbuild::Tick();  // per-life blood / dirt build-up (ported from tools/ext/bloodbuild.c)
-			engine::clipfx::Tick();          // part-effect verdict + sidearm sound replay (ext clipfx.c)
-			engine::down_cam::Tick();        // authored down-cam hold / springs / lens (ext downcam.c)
-			net::match::death_react::Tick(); // directional death clips / camera / ragdoll gates (ext deathreact.c)
-			net::match::feel::Tick();        // blood trails / pools, wounded gait, walk key, hit reactions (ext feel.c)
-			net::match::weather::Tick(now);  // host blizzard 0xAC, doorway fog, wind pin, storm beds (ext weather.c)
-			// 2013 gameplay owners. All are native sole owners while t2r-ext.dll is absent;
-			// all validate their own data/assets and stay inert without generated map data.
-			net::match::containers::Tick();      // opt-in drawer / cabinet loot (0x66)
-			net::match::dragon2013::Tick();      // Dragon shells, 0xB7 ignite + burn ticks
-			net::match::expbow2013::Tick();      // explosive arrow detonation + 0x7B burst
-			net::match::explosives2013::Tick();  // 0x93 blast judging + molotov fire fields
-			net::match::flame2013::Tick();       // 0x90 flame state / cone damage ticks
-			net::match::flashlight::Tick();      // opt-in 0xAB aim sync / puppet lights
-			net::gunlimit::Tick(now);            // per-team gun limit (0xDE/0xDF daemon)
-			net::helpcall::Tick();               // downed-teammate ping / call (0x9D)
-			net::report::Tick(now);              // REPORT PLAYER (0xD6/0xD7 + 0xD4/0xD5)
-			engine::keybind::Tick(now);   // keybind + MARK flashlight-toggle
-			engine::padinject::Tick(now);
-			net::match::nametag::Tick(now);
-			net::match::itemspots::Tick(now);
-			net::match::lms::Tick(now);
-			net::match::medkits::Tick(now);
-			net::match::nrbox::Tick(now);
-			net::match::placed_bomb::Tick(now);
-			net::match::revive2013::Tick(now);
-			net::match::skills::Tick();
-			net::match::hwid::Tick(now);
-			net::rpcstate::Tick(now);
-			net::match::supplybox::Tick();
-			net::match::stockpickup::Tick();
-			net::ui::privlobby::Tick(now);
-			net::match::overtime::Tick(now);
-			net::ui::modepick::Tick(now);
+			engine::feature::RunPhase(engine::feature::Phase::kSession, now);
 		}
 
 		static void Late()
 		{
-			engine::vfx::RetryTick();     // queued compute-stream particle retries (ported from tools/ext/t2r-ext.c)
-			engine::pcm::VoicesUpdate();  // live 3D voice follow (ported from tools/ext/t2r-ext.c)
-#ifdef TO1_DEBUG
-			engine::debugdraw::Tick();
-#endif
-			gameplay::barrelcheck::Tick();
+			engine::feature::RunPhase(engine::feature::Phase::kLate, engine::frame::Count());
 		}
 
 		static void DeferredStartup()
@@ -830,6 +428,17 @@ namespace boot {
 		init::LevelCleanupHooks(gameModule);
 		if (!init::GameData(gameModule))
 			return false;
-		return init::FrameHook(gameModule);
+		if (!init::FrameHook(gameModule))
+			return false;
+
+		// Fill the feature registry before the first frame runs. boot.cpp itself
+		// no longer names individual features; feature_registration.cpp does.
+		boot::feature_reg::RegisterPreNet();
+		boot::feature_reg::RegisterNet();
+		boot::feature_reg::RegisterHudAndStun();
+		boot::feature_reg::RegisterAudio();
+		boot::feature_reg::RegisterSession();
+		boot::feature_reg::RegisterLate();
+		return true;
 	}
 }

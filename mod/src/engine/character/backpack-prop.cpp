@@ -2,15 +2,15 @@
 // BpWornSnapshot / BpWornOff / BpWornOn / BpEnterHook / BpLeaveHook / BpLeaveRunPending /
 // InstallBpEngineHooks)
 
-#include "backpack-prop.hpp"
+#include "engine/character/backpack-prop.hpp"
 
-#include "armor-rig.hpp"
-#include "exe_side.hpp"
-#include "frame.hpp"
-#include "local-player.hpp"
-#include "object.hpp"
-#include "ptr.hpp"
-#include "script.hpp"
+#include "engine/character/armor-rig.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/object.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 
 #include "log.hpp"
 

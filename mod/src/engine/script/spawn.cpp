@@ -1,9 +1,9 @@
 // The engine's real throwable spawn chain (addresses in engine/addresses.hpp).
 
-#include "spawn.hpp"
+#include "engine/script/spawn.hpp"
 
-#include "addresses.hpp"
-#include "ptr.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/ptr.hpp"
 
 #include <windows.h>
 

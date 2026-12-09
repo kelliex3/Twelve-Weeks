@@ -1,11 +1,11 @@
-#include "highlight.hpp"
+#include "engine/render/highlight.hpp"
 #include "log.hpp"
 #include <safetyhook.hpp>
 #include <windows.h>
 #include <cstring>
-#include "engine/ptr.hpp"
-#include "engine/lobby.hpp"
-#include "engine/flag.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/core/flag.hpp"
 #include "net/helpcall/helpcall.hpp"
 #include "net/match/net-player.hpp"
 namespace engine::highlight {

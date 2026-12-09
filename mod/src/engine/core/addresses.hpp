@@ -27,4 +27,75 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kCastThrowable        = 0x11c7070;  // spawned object -> projectile
     inline constexpr std::uintptr_t kSetThrowableVelocity = 0x11c8b00;  // (projectile, velocity)
 
+    // ---- world transform reader (engine/transform.cpp) --------------------------------
+    inline constexpr std::uintptr_t kProcessWorld = 0x133DB30;  // (process+0x100, out[8]) -> world pos+rot
+
+    // ---- render camera / down-cam (engine/render-camera.cpp, engine/down-cam.cpp) -----
+    inline constexpr std::uintptr_t kRenderCameraSet = 0x1477750;  // FUN_141477750
+    inline constexpr std::uintptr_t kRenderCameraCallSite = 0x1B26D10;  // lea rcx,[rdi+130h]; call kRenderCameraSet
+    inline constexpr std::uintptr_t kRenderCameraManagerSlot = 0x92B6C10;  // FUN_141b207b0(0) slot
+    inline constexpr std::uintptr_t kRenderCameraManagerGen = 0x92B6C18;
+
+    // ---- debug draw (engine/debugdraw.cpp) --------------------------------------------
+    inline constexpr std::uintptr_t kDcDebugDrawSuppress = 0x82476C4;  // g_dcDebugDrawSuppress
+    inline constexpr std::uintptr_t kPrimServerInitialized = 0x8248270;  // g_primServerInitialized
+
+    // ---- GUI2 low (engine/gui2-low.cpp) -----------------------------------------------
+    inline constexpr std::uintptr_t kGui2GetSystem = 0x1270A80;  // FUN_141270a80(23)
+    inline constexpr std::uintptr_t kGui2Find = 0x1E8F190;    // (system, path) -> widget
+    inline constexpr std::uintptr_t kGui2Child = 0x1E8F5E0;   // (u64* out, path)
+    inline constexpr std::uintptr_t kGui2Sibling = 0x1E8F700; // (u64* out, path)
+    inline constexpr std::uintptr_t kGui2SetAlpha = 0x1E5B4D0; // (widget*, float)
+
+    // ---- widget corner reader (engine/widget.cpp) -------------------------------------
+    inline constexpr std::uintptr_t kWidgetCorners = 0x20029c0;  // 4-corner reader
+
+    // ---- lobby (engine/lobby.cpp) -----------------------------------------------------
+    inline constexpr std::uintptr_t kLobbyNetPlayers = 0x4BF70;   // kFnNetPlayersCtx
+    inline constexpr std::uintptr_t kLobbyBySlot = 0x50FD0;       // kFnBySlot
+    inline constexpr std::uintptr_t kLobbyTeamOf = 0x4C030;       // kFnTeamOf
+    inline constexpr std::uintptr_t kLobbyNetCtx = 0x135388;      // kNetCtx 0x180135388
+    inline constexpr std::uintptr_t kLobbyPartyStatus = 0x167968; // kPartyStatus 0x180167968
+
+    // ---- mesh ray (engine/meshray.cpp) ------------------------------------------------
+    inline constexpr std::uintptr_t kMeshRayCasterPtr = 0x8E04A10;   // g_meshRayCaster
+    inline constexpr std::uintptr_t kMeshRayCastRayJob = 0x15B20C0;  // MeshRayCaster_CastRayJob
+    inline constexpr std::uintptr_t kMeshRayGameFrameNumber = 0x12D5660; // GameFrameNumber
+
+    // ---- edge probe (engine/edge-probe.cpp) -------------------------------------------
+    inline constexpr std::uintptr_t kEdgeProbeSite = 0xa8682d;  // exit mov eax, r15d; vzeroupper
+
+    // ---- VFX (engine/vfx.cpp) ---------------------------------------------------------
+    inline constexpr std::uintptr_t kVfxKillPro = 0x1b59010;   // kill function
+    inline constexpr std::uintptr_t kVfxCallCce = 0x1b60d30;   // call cce
+    inline constexpr std::uintptr_t kVfxKillFn = 0x37dee90;    // kill function ptr
+    inline constexpr std::uintptr_t kVfxGetMgr = 0x92d9720;    // get mgr
+    inline constexpr std::uintptr_t kVfxLeaInuse = 0x1b44933;  // lea instruction check
+    inline constexpr std::uintptr_t kVfxCmpN = 0x1b44951;      // cmp instruction check
+
+    // ---- clipfx (engine/clipfx.cpp) ---------------------------------------------------
+    inline constexpr std::uintptr_t kClipfxFireEffect = 0x38a260;     // EffectControl::FireEffect
+    inline constexpr std::uintptr_t kClipfxEffectControlVt = 0x2b274d8; // EffectControl vtable +0x48
+    inline constexpr std::uintptr_t kClipfxEffectAnimInfoCtor = 0x1c2ec30; // EffectAnimInfo ctor
+    inline constexpr std::uintptr_t kClipfxHandleEventDefault = 0x1b04824; // HandleEvent default case
+    inline constexpr std::uintptr_t kClipfxBaseEffectInfo = 0x1b0c160; // Character base effect-info builder
+    inline constexpr std::uintptr_t kClipfxSjfOwner = 0x1ddc32f;
+    inline constexpr std::uintptr_t kClipfxSjfMode = 0x1ddc539;
+    inline constexpr std::uintptr_t kClipfxSjfMode2 = 0x1ddc557;
+    inline constexpr std::uintptr_t kClipfxCullLogger = 0x1a92110; // cull logger mid-hook
+    inline constexpr std::uintptr_t kClipfxOptionsTable = 0x1270a80; // options table getter (0xb, 0)
+    inline constexpr std::uintptr_t kClipfxMixerGroup = 0x1a8fa70;   // mixer group volume getter
+
+    // ---- pad (engine/pad.cpp) ---------------------------------------------------------
+    inline constexpr std::uintptr_t kPadNoFocus = 0x08E03F65;  // "Enable Joypad w/o Focus"
+    inline constexpr std::uintptr_t kPadUpdate = 0x1593350;    // Joypad::Update
+    inline constexpr std::uintptr_t kPadReader = 0x158EB70;    // command reader
+    inline constexpr std::uintptr_t kPadSteam = 0x1591190;     // Steam helper
+
+    // ---- PCM (engine/pcm.cpp) ---------------------------------------------------------
+    // Options table / mixer / voice group offsets (inferred from ext disassembly,
+    // re-derive against the mod's build when one is available).
+    inline constexpr std::uintptr_t kPcmOptionsTable = 0x1270a80;
+    inline constexpr std::uintptr_t kPcmMixerGroupVolume = 0x2639350;
+
 } // namespace engine::addresses

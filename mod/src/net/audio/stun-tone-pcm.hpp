@@ -26,7 +26,7 @@
 
 #include "stun-tone-core.hpp"
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <cstddef>
 #include <vector>

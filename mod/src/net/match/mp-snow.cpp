@@ -11,12 +11,12 @@
 #endif
 
 #include "log.hpp"
-#include "engine/armor-rig.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/lobby.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"     // log.hpp must precede script.hpp
+#include "engine/character/armor-rig.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"     // log.hpp must precede script.hpp
 #include "net/online/net-config.hpp"
 
 #include <windows.h>

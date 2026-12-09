@@ -18,7 +18,7 @@
 
 #include "pmsfx-core.hpp"
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::pmsfx::data {
 

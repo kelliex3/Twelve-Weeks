@@ -5,7 +5,7 @@
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "log.hpp"
-#include "engine/exe_side.hpp"
+#include "engine/core/exe_side.hpp"
 #include "net/online/clan-state.hpp"
 
 #include <windows.h>

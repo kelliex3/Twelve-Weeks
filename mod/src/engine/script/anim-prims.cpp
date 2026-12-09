@@ -1,10 +1,10 @@
 // ported from tools/ext/t2r-ext.c (AnimateFrom / AnimateAt / AnimLen / AllocEntryBad)
 
-#include "anim-prims.hpp"
+#include "engine/script/anim-prims.hpp"
 
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
-#include "ptr.hpp"
-#include "script.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 
 #include <windows.h>
 

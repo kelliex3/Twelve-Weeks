@@ -1,11 +1,12 @@
-#include "engine/debugdraw.hpp"
+#include "engine/render/debugdraw.hpp"
 
 #ifdef TO1_DEBUG
 
-#include "engine/gameinfo.hpp"
-#include "engine/memory.hpp"
-#include "engine/patterns.hpp"
-#include "engine/script.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/gameinfo.hpp"
+#include "engine/core/memory.hpp"
+#include "engine/core/patterns.hpp"
+#include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 #include "log.hpp"
 
@@ -18,8 +19,8 @@ namespace engine::debugdraw {
 
 	namespace {
 
-		constexpr uintptr_t kDcDebugDrawSuppressRva   = 0x82476C4; // g_dcDebugDrawSuppress_1482476C4
-		constexpr uintptr_t kPrimServerInitializedRva = 0x8248270; // g_primServerInitialized_148248270
+		constexpr uintptr_t kDcDebugDrawSuppressRva   = addresses::kDcDebugDrawSuppress; // g_dcDebugDrawSuppress_1482476C4
+		constexpr uintptr_t kPrimServerInitializedRva = addresses::kPrimServerInitialized; // g_primServerInitialized_148248270
 
 		constexpr uint64_t kDcColorCustom = 10;
 

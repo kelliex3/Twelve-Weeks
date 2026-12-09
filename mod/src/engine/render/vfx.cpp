@@ -1,12 +1,13 @@
 // ported from tools/ext/t2r-ext.c's particle helpers
 
-#include "vfx.hpp"
+#include "engine/render/vfx.hpp"
 
+#include "engine/core/addresses.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/object.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/script.hpp"
-#include "engine/ptr.hpp"
-#include "engine/object.hpp"
-#include "engine/frame.hpp"
 
 #include <windows.h>
 
@@ -201,15 +202,15 @@ namespace engine::vfx {
             static const uint8_t cmp_n[4]     = { 0x48, 0x83, 0xfe, 0x17 };                     // 141b44951
             static const uint8_t kill_pro[8]  = { 0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x08, 0x48 }; // 141b59010
             static const uint8_t call_cce[5]  = { 0xe8, 0xab, 0x3b, 0xfe, 0xff };               // 141b60d30
-            ok = (!std::memcmp(exe + 0x1b44933, lea_inuse, sizeof lea_inuse)
-                  && !std::memcmp(exe + 0x1b44951, cmp_n, sizeof cmp_n)
-                  && !std::memcmp(exe + 0x1b59010, kill_pro, sizeof kill_pro)
-                  && !std::memcmp(exe + 0x1b60d30, call_cce, sizeof call_cce)) ? 1 : 0;
+            ok = (!std::memcmp(exe + addresses::kVfxLeaInuse, lea_inuse, sizeof lea_inuse)
+                  && !std::memcmp(exe + addresses::kVfxCmpN, cmp_n, sizeof cmp_n)
+                  && !std::memcmp(exe + addresses::kVfxKillPro, kill_pro, sizeof kill_pro)
+                  && !std::memcmp(exe + addresses::kVfxCallCce, call_cce, sizeof call_cce)) ? 1 : 0;
             if (!ok)
                 TO1_LOG("[VFX] particle compute entries: exe code differs - table not read, "
                     "streams keep the slash-ribbon fallback\n");
         }
-        return ok ? exe + 0x37dee90 : nullptr;
+        return ok ? exe + addresses::kVfxKillFn : nullptr;
     }
 
     int Used(const uint8_t* m)
@@ -234,7 +235,7 @@ namespace engine::vfx {
                 continue;
             uint8_t h[16];
             std::memcpy(h, m + 0x5840 + static_cast<size_t>(i) * 0x240, 16);
-            reinterpret_cast<KillFn>(exe + 0x1b59010)(exe + 0x92d9720, h, 1);
+            reinterpret_cast<KillFn>(exe + addresses::kVfxKillPro)(exe + addresses::kVfxGetMgr, h, 1);
             TO1_LOG("[VFX] particle compute entries: ended %s (entry %d) to free an entry for "
                 "the blood stream\n", GroupName(s), i);
             return true;

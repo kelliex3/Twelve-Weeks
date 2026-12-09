@@ -13,15 +13,15 @@
 #include "prompt-anim.hpp"
 
 #include "boot.hpp"
-#include "engine/backpack-prop.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/pad.hpp"
-#include "engine/raycast.hpp"
-#include "engine/window.hpp"
+#include "engine/character/backpack-prop.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/input/pad.hpp"
+#include "engine/script/raycast.hpp"
+#include "engine/core/window.hpp"
 #include "log.hpp"                 // before engine/script.hpp (TO1_LOG template helper)
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee-dodge.hpp"

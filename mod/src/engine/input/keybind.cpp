@@ -1,12 +1,12 @@
-#include "keybind.hpp"
+#include "engine/input/keybind.hpp"
 
 #include "log.hpp"
 
-#include "engine/lobby.hpp"
-#include "engine/padinject.hpp"
-#include "engine/script.hpp"
-#include "engine/text-input.hpp"
-#include "engine/window.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/input/padinject.hpp"
+#include "engine/script/script.hpp"
+#include "engine/input/text-input.hpp"
+#include "engine/core/window.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdio>

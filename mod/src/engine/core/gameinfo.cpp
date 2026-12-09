@@ -1,6 +1,6 @@
-#include "engine/gameinfo.hpp"
-#include "engine/patterns.hpp"
-#include "engine/memory.hpp"
+#include "engine/core/gameinfo.hpp"
+#include "engine/core/patterns.hpp"
+#include "engine/core/memory.hpp"
 #include "loader/config.hpp"
 #include "log.hpp"
 

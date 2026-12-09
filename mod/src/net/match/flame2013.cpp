@@ -4,12 +4,12 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/hit-rel.hpp"

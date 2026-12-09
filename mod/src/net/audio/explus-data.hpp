@@ -28,7 +28,7 @@
 // core::TablesOk() refuses to arm a timeline. The pure rules and the owner API
 // stay live; no invented data is played.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 #include "explus-core.hpp"
 #include "footsteps-data.hpp"
 

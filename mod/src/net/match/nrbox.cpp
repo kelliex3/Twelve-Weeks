@@ -1,10 +1,10 @@
 #include "nrbox.hpp"
 
 #include "log.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
-#include "engine/script.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>

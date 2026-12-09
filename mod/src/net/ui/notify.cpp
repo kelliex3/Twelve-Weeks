@@ -7,12 +7,12 @@
 
 #include "log.hpp"
 #include "boot.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/draw.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/locale.hpp"
-#include "engine/script.hpp"
-#include "engine/widget.hpp"
+#include "engine/render/draw.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/widget.hpp"
 #include "net-common.hpp"
 #include "net-gui2.hpp"
 

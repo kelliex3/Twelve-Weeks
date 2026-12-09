@@ -9,13 +9,13 @@
 #include "throwtest.hpp"
 
 #include "log.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/object.hpp"
-#include "engine/raycast.hpp"
-#include "engine/script.hpp"
-#include "engine/spawn.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/object.hpp"
+#include "engine/script/raycast.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/spawn.hpp"
 #include "gameplay/armor.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
@@ -134,7 +134,7 @@ namespace gameplay::throwtest {
                 return;
             g_tgt.healMs = now;
             if (hp < g_tgt.maxHp - 0.5f)
-                DC::Call<"set-object-health">(SID("player"), g_tgt.maxHp);
+                ENTITY::SET_HEALTH(SID("player"), g_tgt.maxHp);
             if (needVest)
                 gameplay::armor::SetLocal(gameplay::armor::LocalHelm(), static_cast<float>(g_tgt.vest));
             TO1_LOG("throwtest: target healed to %.0f%s", static_cast<double>(g_tgt.maxHp),
@@ -275,10 +275,10 @@ namespace gameplay::throwtest {
             return false;
         // the ext gives the item when the pack is empty (dc_direct add), then
         // commits the bomb at the chosen point.
-        uint64_t carried = DC::Call_V2<"player-inventory-get-item-quantity">(SID("pipe-bomb"));
+        uint64_t carried = PLAYER::ITEM_QTY(SID("pipe-bomb"));
         if (!carried) {
-            DC::Call_V2<"player-inventory-add-item-quantity">(SID("pipe-bomb"), 1, 0);
-            carried = DC::Call_V2<"player-inventory-get-item-quantity">(SID("pipe-bomb"));
+            PLAYER::GIVE_ITEM(SID("pipe-bomb"), 1);
+            carried = PLAYER::ITEM_QTY(SID("pipe-bomb"));
         }
         const int self = net::session::MySlot();
         const int mine = net::match::placed_bomb::Count();

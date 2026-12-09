@@ -18,7 +18,7 @@
 // immersion-feel-core.hpp still run and are covered by the standalone test, but no
 // voice is produced and no tinnitus cooldown is armed by an inaudible tone.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::immersion::pcm {
 

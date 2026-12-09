@@ -1,0 +1,30 @@
+#pragma once
+
+// Umbrella header for net — all public networking / multiplayer feature owners.
+// Include net/net.hpp instead of every net/**/*.hpp individually.
+
+#include "net/base/net-common.hpp"
+#include "net/audio/net_audio.hpp"
+#include "net/anim/paired.hpp"
+#include "net/anim/pairshift.hpp"
+#include "net/anim/psync.hpp"
+#include "net/anti-cheat.hpp"
+#include "net/chat/chat.hpp"
+#include "net/game/net_game.hpp"
+#include "net/gift/gift.hpp"
+#include "net/gunlimit/gunlimit.hpp"
+#include "net/helpcall/helpcall.hpp"
+#include "net/interrogation/interrogation.hpp"
+#include "net/interrogation_hud/interrogation-hud.hpp"
+#include "net/match/net_match.hpp"
+#include "net/online/clan-state.hpp"
+#include "net/online/daemon-rpc.hpp"
+#include "net/online/jip-report.hpp"
+#include "net/online/net-session.hpp"
+#include "net/online/net-transport.hpp"
+#include "net/online/requeue.hpp"
+#include "net/protocol/net-protocol.hpp"
+#include "net/report/report.hpp"
+#include "net/rpcstate.hpp"
+#include "net/social/net_social.hpp"
+#include "net/ui/net_ui.hpp"

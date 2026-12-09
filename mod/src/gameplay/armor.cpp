@@ -4,9 +4,9 @@
 #include "armor.hpp"
 
 #include "log.hpp"
-#include "engine/frame.hpp"
-#include "engine/vfx.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/render/vfx.hpp"
+#include "engine/script/widget.hpp"
 #include "net/match/hit-rel.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/bloodbuild-core.hpp"

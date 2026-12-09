@@ -1,5 +1,5 @@
-#include "engine/psarc-verify.hpp"
-#include "engine/psarc-cipher.hpp"
+#include "engine/core/psarc-verify.hpp"
+#include "engine/core/psarc-cipher.hpp"
 #include "log.hpp"
 
 #include <Windows.h>

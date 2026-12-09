@@ -1,10 +1,10 @@
-#include "text-input.hpp"
+#include "engine/input/text-input.hpp"
 
-#include "window.hpp"
+#include "engine/core/window.hpp"
 #include "log.hpp"
-#include "engine/ptr.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/ktdedupe-core.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/input/ktdedupe-core.hpp"
 #include "loader/boot.hpp"
 
 #include <windows.h>

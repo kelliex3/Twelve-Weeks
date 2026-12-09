@@ -9,12 +9,12 @@
 
 #include "uidump.hpp"
 
-#include "engine/exe_side.hpp"
-#include "engine/gui2-low.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
-#include "engine/widget.hpp"
-#include "engine/window.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/script/gui2-low.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/widget.hpp"
+#include "engine/core/window.hpp"
 #include "log.hpp"
 
 #include <windows.h>

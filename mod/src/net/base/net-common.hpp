@@ -1,6 +1,6 @@
 #pragma once
-#include "engine/script.hpp"
-#include "engine/draw.hpp"
+#include "engine/script/script.hpp"
+#include "engine/render/draw.hpp"
 #include "sid/sid.hpp"
 #include "sid/sidbase.hpp"
 #include "menu/debug-menu.hpp"

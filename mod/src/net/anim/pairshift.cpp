@@ -7,9 +7,9 @@
 #include "pairshift.hpp"
 #include "pairshift-core.hpp"
 #include "boot.hpp"
-#include "engine/anim-prims.hpp"
-#include "engine/flag.hpp"
-#include "engine/raycast.hpp"
+#include "engine/script/anim-prims.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/raycast.hpp"
 #include "log.hpp"
 #include "sid/sid.hpp"
 #include <cmath>

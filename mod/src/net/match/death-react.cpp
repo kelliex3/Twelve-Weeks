@@ -11,12 +11,12 @@
 
 #include "log.hpp"             // TO1_LOG before engine/script.hpp
 #include "loader/boot.hpp"
-#include "engine/anim-prims.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/object.hpp"
-#include "engine/script.hpp"
+#include "engine/script/anim-prims.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/object.hpp"
+#include "engine/script/script.hpp"
 #include "net/base/net-common.hpp"
 #include "net/game/net-hooks.hpp"
 #include "net/game/player-status.hpp"

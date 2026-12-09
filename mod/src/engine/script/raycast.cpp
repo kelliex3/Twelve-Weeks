@@ -1,9 +1,9 @@
 // ported from tools/ext/t2r-ext.c (WorldRayKick / RayT / LocAt / SglCam)
 
-#include "raycast.hpp"
+#include "engine/script/raycast.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 
 #include <bit>
 #include <cmath>

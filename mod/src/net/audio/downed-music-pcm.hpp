@@ -27,7 +27,7 @@
 // pointer helper is null and every frame count is 0, RmsDb() is 0 and no voice
 // is ever started. The rules in downed-music-core.hpp remain live.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::downed_music::pcm {
 

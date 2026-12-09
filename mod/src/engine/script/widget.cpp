@@ -1,14 +1,14 @@
 // ported from the widget helpers in tools/ext/t2r-ext.c
 
-#include "widget.hpp"
+#include "engine/script/widget.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
-#include "engine/window.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
+#include "engine/core/window.hpp"
 
 #include <windows.h>
 
@@ -331,7 +331,7 @@ namespace engine::widget {
         // moved RVA (the ext pins tlou-ii.exe 1.6.10721).
         static const uint8_t kPrologue[7] =
             { 0x48, 0x89, 0x5C, 0x24, 0x18, 0x57, 0x48 };
-        constexpr uintptr_t kRva = 0x20029c0;
+        constexpr uintptr_t kRva = addresses::kWidgetCorners;
         uint8_t* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
         if (!exe || std::memcmp(exe + kRva, kPrologue, sizeof kPrologue) != 0)
             return false;

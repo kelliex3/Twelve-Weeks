@@ -27,8 +27,8 @@
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/exec-gore.hpp"
 #include "net/match/melee-bridge.hpp"
-#include "engine/ptr.hpp"
-#include "engine/frame.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/core/frame.hpp"
 #include "music-tier.hpp"
 #include "downed-vox.hpp"
 

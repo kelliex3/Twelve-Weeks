@@ -19,7 +19,7 @@
 // Without the macro the sink is inert: the state machine, wire path and logs
 // stay live, but no voice starts and no gap clock is consumed.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::alertsting::pcm {
 

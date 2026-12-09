@@ -10,8 +10,8 @@
 
 #include "memmap.hpp"
 
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
 #include "log.hpp"
 #include "net/match/match-liveness.hpp"
 

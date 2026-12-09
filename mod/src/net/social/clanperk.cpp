@@ -14,12 +14,12 @@
 
 #include "log.hpp"          // TO1_LOG / SID / AUDIO must precede engine/script.hpp
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
-#include "engine/locale.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 #include "gameplay/loadout/purchase.hpp"
 #include "gameplay/loadout/weapons.hpp"
 #include "net/base/net-common.hpp"

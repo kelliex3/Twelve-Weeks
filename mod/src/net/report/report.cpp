@@ -5,8 +5,8 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp"
-#include "engine/flag.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/widget.hpp"
 #include "net/base/net-account.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"

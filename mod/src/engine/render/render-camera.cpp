@@ -1,9 +1,10 @@
 // ported from tools/ext/t2r-ext.c (InstallIntroCamHook / t2r_icam_thunk / icam_filter /
 // rcam_capture / RcamGet / CamPosDir / SfxSpatial listener)
 
-#include "render-camera.hpp"
+#include "engine/render/render-camera.hpp"
 
-#include "engine/flag.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/flag.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>
@@ -19,10 +20,10 @@ namespace engine::render_camera {
     namespace {
 
         // Pinned to the ext's exact RVAs (image base 0x140000000).
-        constexpr uintptr_t kRvaRcamSet   = 0x1477750;   // FUN_141477750
-        constexpr uintptr_t kRvaCallSite  = 0x1B26D10;   // lea rcx,[rdi+130h]; call FUN_141477750
-        constexpr uintptr_t kManagerSlot  = 0x92B6C10;   // FUN_141b207b0(0) slot
-        constexpr uintptr_t kManagerGen   = 0x92B6C18;
+        constexpr uintptr_t kRvaRcamSet   = addresses::kRenderCameraSet;   // FUN_141477750
+        constexpr uintptr_t kRvaCallSite  = addresses::kRenderCameraCallSite;   // lea rcx,[rdi+130h]; call FUN_141477750
+        constexpr uintptr_t kManagerSlot  = addresses::kRenderCameraManagerSlot;   // FUN_141b207b0(0) slot
+        constexpr uintptr_t kManagerGen   = addresses::kRenderCameraManagerGen;
         constexpr uintptr_t kMainCamera   = 0x130;       // main view dst offset in the manager
         constexpr uintptr_t kManagerSize  = 0x1300;
 

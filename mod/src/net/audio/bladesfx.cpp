@@ -2,9 +2,9 @@
 
 #include "bladesfx.hpp"
 
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/pcm.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include "log.hpp"
 

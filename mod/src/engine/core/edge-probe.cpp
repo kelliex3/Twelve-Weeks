@@ -9,11 +9,11 @@
 //
 // Dev only (`T2R_RELEASE` installs nothing), gated on `t2r-edgeprobe.txt`.
 
-#include "edge-probe.hpp"
+#include "engine/core/edge-probe.hpp"
 
-#include "flag.hpp"
-#include "memory.hpp"
-#include "ptr.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/memory.hpp"
+#include "engine/core/ptr.hpp"
 #include "log.hpp"
 
 #ifndef T2R_RELEASE

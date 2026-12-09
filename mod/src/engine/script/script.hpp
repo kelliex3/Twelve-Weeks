@@ -1,10 +1,10 @@
 #pragma once
 
-#include "perf.hpp"
+#include "engine/core/perf.hpp"
 
-#include "engine/memory.hpp"
+#include "engine/core/memory.hpp"
 #include "sid/sid.hpp"
-#include "structs.hpp"
+#include "engine/types/structs.hpp"
 
 #include <bit>
 #include <cstdint>
@@ -463,6 +463,10 @@ namespace PLAYER
 	int GET_MAX_HEALTH();
 	void SET_HEALTH(int health);
 	float GET_HEAL_PROGRESS(); // 0..1 while a health kit is being used, 0 otherwise
+	// player-inventory-* (the v2 typed bindings): how many of an item we carry,
+	// and add through the engine's own inventory.
+	uint64_t ITEM_QTY(StringId64 item);
+	void GIVE_ITEM(StringId64 item, uint64_t count);
 }
 
 namespace CAMERA

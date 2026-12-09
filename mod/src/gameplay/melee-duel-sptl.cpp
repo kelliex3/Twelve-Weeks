@@ -10,8 +10,8 @@
 
 #include "melee-duel-sptl.hpp"
 
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"

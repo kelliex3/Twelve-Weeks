@@ -3,7 +3,7 @@
 //     mod/tests/clipfx_core_test.cpp -o /tmp/opencode/clipfx_core_test
 //     && /tmp/opencode/clipfx_core_test
 
-#include "clipfx-core.hpp"
+#include "engine/render/clipfx-core.hpp"
 
 #include <cassert>
 #include <cmath>

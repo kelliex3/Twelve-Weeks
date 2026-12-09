@@ -19,7 +19,7 @@
 // LOS and alert-sting handoff stay live; no RNG is consumed and no cooldown is
 // armed by a whizz that cannot be heard.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::near_miss::pcm {
 

@@ -15,15 +15,15 @@
 #include <windows.h>
 
 #include "boot.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/locale.hpp"
-#include "engine/menu-input.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/input/menu-input.hpp"
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
-#include "engine/script.hpp"
-#include "engine/widget.hpp"
-#include "engine/window.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/widget.hpp"
+#include "engine/core/window.hpp"
 #include "net/base/net-account.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/daemon-rpc.hpp"

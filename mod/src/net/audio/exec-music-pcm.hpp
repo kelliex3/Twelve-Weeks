@@ -23,7 +23,7 @@
 // frame count and rate are 0 and kHave is false, so no voice starts. The pure
 // rules and the owner API stay live. This feature has no sidecar flag.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <cstddef>
 

@@ -1,6 +1,6 @@
 #include "match-liveness.hpp"
 
-#include "engine/lobby.hpp"
+#include "engine/script/lobby.hpp"
 #include "net-gui2.hpp"
 
 namespace net::match::liveness {

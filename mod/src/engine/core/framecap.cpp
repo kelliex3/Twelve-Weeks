@@ -1,5 +1,5 @@
-#include "engine/framecap.hpp"
-#include "engine/gameinfo.hpp"
+#include "engine/core/framecap.hpp"
+#include "engine/core/gameinfo.hpp"
 
 #include "log.hpp"
 

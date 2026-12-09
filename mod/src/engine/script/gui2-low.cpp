@@ -1,9 +1,10 @@
 // ported from tools/ext/t2r-ext.c (G2Ok / G2Find / G2Name) and death_ui.c's
 // HUD-under-black child walk. READ/WRITE against engine-owned GUI2 widgets.
 
-#include "gui2-low.hpp"
+#include "engine/script/gui2-low.hpp"
 
-#include "engine/ptr.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/ptr.hpp"
 
 #include <windows.h>
 
@@ -13,11 +14,11 @@ namespace engine::gui2_low {
 
     namespace {
 
-        constexpr uintptr_t kRvaGetSystem = 0x1270A80;    // FUN_141270a80(23)
-        constexpr uintptr_t kRvaFind      = 0x1E8F190;    // FUN_141e8f190(system, path)
-        constexpr uintptr_t kRvaChild     = 0x1E8F5E0;    // (u64* out, path)
-        constexpr uintptr_t kRvaSibling   = 0x1E8F700;    // (u64* out, path)
-        constexpr uintptr_t kRvaSetAlpha  = 0x1E5B4D0;    // (widget*, float)
+        constexpr uintptr_t kRvaGetSystem = addresses::kGui2GetSystem;    // FUN_141270a80(23)
+        constexpr uintptr_t kRvaFind      = addresses::kGui2Find;    // FUN_141e8f190(system, path)
+        constexpr uintptr_t kRvaChild     = addresses::kGui2Child;    // (u64* out, path)
+        constexpr uintptr_t kRvaSibling   = addresses::kGui2Sibling;    // (u64* out, path)
+        constexpr uintptr_t kRvaSetAlpha  = addresses::kGui2SetAlpha;    // (widget*, float)
         constexpr uintptr_t kImageBase    = 0x140000000;  // T2R_IMAGE_BASE
         constexpr int       kGui2SystemId = 23;
         constexpr size_t    kWidgetBytes  = 0x3C0;

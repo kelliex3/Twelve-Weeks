@@ -18,11 +18,11 @@
 
 #include "mv3-fx.hpp"
 
-#include "engine/backpack-prop.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/script.hpp"
+#include "engine/character/backpack-prop.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/script.hpp"
 #include "log.hpp"
 #include "melee-dodge.hpp"
 #include "melee-duel-parry.hpp"

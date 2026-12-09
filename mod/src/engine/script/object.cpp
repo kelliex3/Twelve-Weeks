@@ -1,14 +1,14 @@
 // ported from tools/ext/t2r-ext.c (XbxLoc / GvisDc / ObjLook / LookName / SetObjLoc)
 
-#include "object.hpp"
+#include "engine/script/object.hpp"
 
-#include "addresses.hpp"
-#include "draw-control.hpp"
-#include "process.hpp"
-#include "ptr.hpp"
-#include "script.hpp"
-#include "transform.hpp"
-#include "local-player.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/types/draw-control.hpp"
+#include "engine/types/process.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/transform.hpp"
+#include "engine/script/local-player.hpp"
 
 #include "log.hpp"
 

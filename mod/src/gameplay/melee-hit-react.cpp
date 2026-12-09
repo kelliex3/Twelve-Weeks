@@ -2,7 +2,7 @@
 
 #include "melee-hit-react.hpp"
 
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 
 #include <algorithm>
 #include <cstring>

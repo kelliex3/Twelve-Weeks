@@ -1,5 +1,5 @@
-#include "padinject.hpp"
-#include "engine/script.hpp"
+#include "engine/input/padinject.hpp"
+#include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 #include <cstring>
 #include <cstdio>

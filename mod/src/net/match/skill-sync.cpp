@@ -5,8 +5,8 @@
 #include "skill-sync.hpp"
 
 #include "boot.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/object.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/script/object.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

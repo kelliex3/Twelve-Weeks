@@ -22,7 +22,7 @@
 // Without the macro the sink is inert: Data() returns an empty view, Have() is
 // false and no mixer voice starts. The pure rules and the owner API stay live.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 #include "footsteps-core.hpp"
 
 #include <cstddef>

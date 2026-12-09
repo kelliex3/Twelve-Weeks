@@ -1,15 +1,15 @@
 // ported from tools/ext/t2r-ext.c (the PCM mixer block) and loadseq.c's raw-PCM player
 
-#include "pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
-#include "ptr.hpp"
+#include "engine/core/ptr.hpp"
 
 #include "log.hpp"          // must precede script.hpp (it uses TO1_LOG in a template)
 
-#include "script.hpp"       // DC::Call (camera direction)
-#include "object.hpp"       // engine::object::LocalPlayerWorld / EntityWorld (source bodies)
-#include "raycast.hpp"      // engine::raycast::CameraPosition (listener fallback)
-#include "render-camera.hpp" // engine::render_camera::Get (ext's primary listener source)
+#include "engine/script/script.hpp"       // DC::Call (camera direction)
+#include "engine/script/object.hpp"       // engine::object::LocalPlayerWorld / EntityWorld (source bodies)
+#include "engine/script/raycast.hpp"      // engine::raycast::CameraPosition (listener fallback)
+#include "engine/render/render-camera.hpp" // engine::render_camera::Get (ext's primary listener source)
 
 #include <windows.h>
 #include <mmsystem.h>

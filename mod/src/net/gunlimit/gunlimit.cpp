@@ -2,10 +2,10 @@
 #include "gunlimit-core.hpp"
 
 #include "loader/boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/lobby.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/lobby.hpp"
 #include "log.hpp"                  // TO1_LOG / AUDIO::PLAY_SOUND before engine/script.hpp
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/online/daemon-rpc.hpp"

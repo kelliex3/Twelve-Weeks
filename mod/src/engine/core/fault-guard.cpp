@@ -1,8 +1,8 @@
 // The one vectored exception handler for registered engine fault sites.
 
-#include "fault-guard.hpp"
+#include "engine/core/fault-guard.hpp"
 
-#include "engine/ptr.hpp"
+#include "engine/core/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

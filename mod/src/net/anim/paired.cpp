@@ -3,8 +3,8 @@
 
 #include "paired.hpp"
 
-#include "engine/frame.hpp"
-#include "engine/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/flag.hpp"
 #include "net/match/net-player.hpp"
 #include "net/anim/psync.hpp"
 #include <cstring>

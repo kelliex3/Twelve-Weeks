@@ -1,6 +1,6 @@
 #include "debug-menu.hpp"
-#include "engine/script.hpp"
-#include "engine/draw.hpp"
+#include "engine/script/script.hpp"
+#include "engine/render/draw.hpp"
 #include <sstream>
 #include <algorithm>
 

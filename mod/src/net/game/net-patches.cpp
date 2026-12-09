@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <safetyhook.hpp>
-#include "engine/memory.hpp"
+#include "engine/core/memory.hpp"
 
 uintptr_t g_base = reinterpret_cast<uintptr_t>(GetModuleHandle(nullptr));
 

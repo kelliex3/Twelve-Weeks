@@ -6,8 +6,8 @@
 #include "alertsting-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/pcm.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include "music-tier.hpp"
 #include "net/game/player-status.hpp"

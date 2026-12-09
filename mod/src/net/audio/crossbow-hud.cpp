@@ -6,7 +6,7 @@
 #include "crossbow-hud-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 #include "log.hpp"
 #include "net/game/player-status.hpp"
 

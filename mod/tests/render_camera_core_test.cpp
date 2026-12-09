@@ -3,7 +3,7 @@
 //       mod/tests/render_camera_core_test.cpp -o /tmp/render_camera_core_test
 //       && /tmp/render_camera_core_test
 
-#include "render-camera.hpp"
+#include "engine/render/render-camera.hpp"
 
 #include <cassert>
 #include <cmath>

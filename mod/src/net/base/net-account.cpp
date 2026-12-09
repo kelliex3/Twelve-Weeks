@@ -2,8 +2,8 @@
 #include "net-debug.hpp"
 #include "net-common.hpp" // TO1_LOCAL_MATCHMAKER
 
-#include "engine/psarc-cipher.hpp"
-#include "engine/psarc-verify.hpp"
+#include "engine/core/psarc-cipher.hpp"
+#include "engine/core/psarc-verify.hpp"
 
 #include <windows.h>
 #include <cstdint>

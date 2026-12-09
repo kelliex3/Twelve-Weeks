@@ -9,10 +9,10 @@
 
 #include "log.hpp"
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/locale.hpp"
-#include "engine/ptr.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/widget.hpp"
 #include "net/online/requeue.hpp"
 
 #include <safetyhook.hpp>

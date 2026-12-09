@@ -1,21 +1,21 @@
 // Native owner of tools/ext/clipfx.c: fire path, sidearm foley and the
 // safetyhook FireEffect watch. Pure decisions live in clipfx-core.hpp.
 
-#include "clipfx.hpp"
+#include "engine/render/clipfx.hpp"
 
-#include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/script.hpp"
-#include "engine/ptr.hpp"
-#include "engine/local-player.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 #include "loader/boot.hpp"
 #include "net/audio/voipspike.hpp"
+#include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 
 #include <windows.h>
-
-#include <safetyhook.hpp>
 
 #include <atomic>
 #include <climits>
@@ -26,17 +26,19 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <safetyhook.hpp>
+
 namespace engine::clipfx {
 
     namespace {
 
         namespace core = engine::clipfx::core;
 
-        constexpr uintptr_t kFireRva = 0x38a260;    // EffectControl::FireEffect
-        constexpr uintptr_t kSlotRva = 0x2b274d8;   // game EffectControl vtable +0x48
-        constexpr uintptr_t kCtorRva = 0x1c2ec30;   // EffectAnimInfo ctor
-        constexpr uintptr_t kDfltRva = 0x1b04824;   // HandleEvent default case
-        constexpr uintptr_t kBaseRva = 0x1b0c160;   // Character base effect-info builder
+        constexpr uintptr_t kFireRva = addresses::kClipfxFireEffect;    // EffectControl::FireEffect
+        constexpr uintptr_t kSlotRva = addresses::kClipfxEffectControlVt;   // game EffectControl vtable +0x48
+        constexpr uintptr_t kCtorRva = addresses::kClipfxEffectAnimInfoCtor;   // EffectAnimInfo ctor
+        constexpr uintptr_t kDfltRva = addresses::kClipfxHandleEventDefault;   // HandleEvent default case
+        constexpr uintptr_t kBaseRva = addresses::kClipfxBaseEffectInfo;   // Character base effect-info builder
 
         using Ctor = void(__fastcall*)(void*);
         using Builder = void(__fastcall*)(void*, void*, void*);

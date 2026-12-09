@@ -1,12 +1,12 @@
 // One body's engine-level identity / pose snapshot.
 
-#include "body.hpp"
+#include "engine/types/body.hpp"
 
-#include "draw-control.hpp"
-#include "joints.hpp"
-#include "object.hpp"
-#include "ptr.hpp"
-#include "transform.hpp"
+#include "engine/types/draw-control.hpp"
+#include "engine/script/joints.hpp"
+#include "engine/script/object.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/transform.hpp"
 
 #include <cmath>
 

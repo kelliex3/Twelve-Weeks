@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <cstdint>
 

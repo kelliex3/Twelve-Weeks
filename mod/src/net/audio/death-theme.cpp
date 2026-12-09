@@ -6,8 +6,8 @@
 #include "death-theme-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/pcm.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/audio/pcm.hpp"
 #include "log.hpp"
 #include "net/match/match-liveness.hpp"
 

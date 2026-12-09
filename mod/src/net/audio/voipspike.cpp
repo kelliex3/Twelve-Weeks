@@ -2,11 +2,11 @@
 
 #include "voipspike-core.hpp"
 
-#include "engine/exe_side.hpp"
-#include "engine/object.hpp"
-#include "engine/pcm.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/script/object.hpp"
+#include "engine/audio/pcm.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
 #include "loader/boot.hpp"
 #include "log.hpp"
 #include "net/match/match.hpp"

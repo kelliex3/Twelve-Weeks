@@ -5,10 +5,10 @@
 #include "exec-sp.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
+#include "engine/core/flag.hpp"
 #include "exec-beg.hpp"
 #include "log.hpp"
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
 #include "vox-effort.hpp"
 

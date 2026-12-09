@@ -3,7 +3,7 @@
 //     mod/tests/downcam_core_test.cpp -o /tmp/opencode/downcam_core_test
 //     && /tmp/opencode/downcam_core_test
 
-#include "down-cam-core.hpp"
+#include "engine/render/down-cam-core.hpp"
 
 #include <cassert>
 #include <cmath>

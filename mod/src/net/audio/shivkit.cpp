@@ -8,9 +8,9 @@
 
 #include <windows.h>
 
-#include "engine/clipfx.hpp"
-#include "engine/flag.hpp"
-#include "engine/script.hpp"
+#include "engine/render/clipfx.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/script.hpp"
 #include "net/audio/bladesfx.hpp"
 #include "log.hpp"
 

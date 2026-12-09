@@ -7,8 +7,8 @@
 #include "stun-tone-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/object.hpp"
-#include "engine/pcm.hpp"
+#include "engine/script/object.hpp"
+#include "engine/audio/pcm.hpp"
 #include "gameplay/stun-lock.hpp"
 #include "log.hpp"
 #include "net/game/player-status.hpp"

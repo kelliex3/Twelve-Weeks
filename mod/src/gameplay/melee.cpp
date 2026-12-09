@@ -1,5 +1,5 @@
 #include "melee.hpp"
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "net-player.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"

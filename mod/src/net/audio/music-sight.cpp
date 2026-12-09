@@ -4,13 +4,13 @@
 
 #include "music-tier.hpp"
 
-#include "engine/flag.hpp"
+#include "engine/core/flag.hpp"
 #include "log.hpp"                 // TO1_LOG must precede engine/script.hpp (template helper)
-#include "engine/object.hpp"
-#include "engine/ptr.hpp"
-#include "engine/raycast.hpp"
-#include "engine/render-camera.hpp" // ext's primary camera source (final render camera)
-#include "engine/script.hpp"
+#include "engine/script/object.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/raycast.hpp"
+#include "engine/render/render-camera.hpp" // ext's primary camera source (final render camera)
+#include "engine/script/script.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/match.hpp"
 #include "net/match/net-player.hpp"

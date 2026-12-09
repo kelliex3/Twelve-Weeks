@@ -17,13 +17,13 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (MENU2 uses it)
 #include "boot.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/locale.hpp"
-#include "engine/menu-input.hpp"
-#include "engine/script.hpp" // MENU2 / MenuStack
-#include "engine/widget.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/locale.hpp"
+#include "engine/input/menu-input.hpp"
+#include "engine/script/script.hpp" // MENU2 / MenuStack
+#include "engine/script/widget.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/social/clan-page-core.hpp"  // T_JR
 #include "net/social/clan-page-data.hpp"

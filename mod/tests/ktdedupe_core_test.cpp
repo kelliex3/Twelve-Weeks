@@ -1,5 +1,5 @@
 // Standalone C++17 test for engine::ktdedupe::KtDedupe (build-202 ktdedupe.h).
-#include "engine/ktdedupe-core.hpp"
+#include "engine/input/ktdedupe-core.hpp"
 
 #include <cstdio>
 

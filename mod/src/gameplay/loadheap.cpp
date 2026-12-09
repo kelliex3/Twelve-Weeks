@@ -10,8 +10,8 @@
 
 #include "loadheap.hpp"
 
-#include "engine/frame.hpp"
-#include "engine/ptr.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/core/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

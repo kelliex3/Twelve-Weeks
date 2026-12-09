@@ -20,14 +20,14 @@
 
 #include "log.hpp"              // TO1_LOG before engine/script.hpp (it uses it in a template)
 #include "loader/boot.hpp"
-#include "engine/anim-prims.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/object.hpp"
-#include "engine/pad.hpp"
-#include "engine/script.hpp"
-#include "engine/vfx.hpp"
+#include "engine/script/anim-prims.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/object.hpp"
+#include "engine/input/pad.hpp"
+#include "engine/script/script.hpp"
+#include "engine/render/vfx.hpp"
 
 #include "net/base/net-common.hpp"
 #include "net/game/player-status.hpp"

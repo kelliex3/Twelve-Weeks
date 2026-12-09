@@ -6,7 +6,7 @@
 #include "exec-music-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 #include "log.hpp"
 #include "music-hold.hpp"
 

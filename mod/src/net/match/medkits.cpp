@@ -3,8 +3,8 @@
 #include "medkits-table.hpp"
 
 #include "log.hpp"
-#include "engine/flag.hpp"
-#include "engine/lobby.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/lobby.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 

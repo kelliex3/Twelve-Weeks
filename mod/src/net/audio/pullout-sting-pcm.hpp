@@ -28,7 +28,7 @@
 // With the macro off the sink is inert: no voice starts and no private header is
 // needed at build or run time.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 namespace net::audio::pullout_sting::data {
 

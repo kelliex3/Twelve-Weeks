@@ -7,11 +7,11 @@
 #include "loadseq-sting.hpp"
 
 #include "boot.hpp"
-#include "engine/flag.hpp"
-#include "engine/lobby.hpp"
-#include "engine/pcm.hpp"
-#include "engine/script.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/audio/pcm.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/widget.hpp"
 #include "net/ui/launch-notice.hpp"
 #include "log.hpp"
 

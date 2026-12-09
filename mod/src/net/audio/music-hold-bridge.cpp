@@ -3,7 +3,7 @@
 #include "music-hold-bridge.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "music-hold.hpp"
 
 namespace net::audio::music_hold_bridge {

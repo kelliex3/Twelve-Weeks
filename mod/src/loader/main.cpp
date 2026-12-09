@@ -2,7 +2,7 @@
 #include "boot.hpp"
 #include "winmm-proxy.hpp"
 
-#include "engine/memory.hpp"
+#include "engine/core/memory.hpp"
 #include "net-patches.hpp"
 #include "log.hpp"
 

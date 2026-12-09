@@ -3,8 +3,8 @@
 #include "psync.hpp"
 
 #include "boot.hpp"
-#include "engine/frame.hpp"
-#include "engine/anim-prims.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/anim-prims.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

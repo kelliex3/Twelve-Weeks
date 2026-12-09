@@ -26,7 +26,7 @@
 
 #include "stun-cough-core.hpp"
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <array>
 

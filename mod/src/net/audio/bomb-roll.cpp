@@ -9,9 +9,9 @@
 
 #include "boot.hpp"
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
-#include "engine/flag.hpp"
-#include "engine/object.hpp"
-#include "engine/script.hpp"     // DcValue, DC::GetFunctionAddress / DC::Call
+#include "engine/core/flag.hpp"
+#include "engine/script/object.hpp"
+#include "engine/script/script.hpp"     // DcValue, DC::GetFunctionAddress / DC::Call
 
 #include <safetyhook.hpp>
 

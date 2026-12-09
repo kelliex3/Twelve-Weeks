@@ -7,17 +7,17 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 
-#include "engine/anim-prims.hpp"
-#include "engine/armor-rig.hpp"
-#include "engine/backpack-prop.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/local-player.hpp"
-#include "engine/object.hpp"
-#include "engine/ptr.hpp"
-#include "engine/script.hpp"
-#include "engine/transform.hpp"
+#include "engine/script/anim-prims.hpp"
+#include "engine/character/armor-rig.hpp"
+#include "engine/character/backpack-prop.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/local-player.hpp"
+#include "engine/script/object.hpp"
+#include "engine/core/ptr.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/transform.hpp"
 
 #include "match.hpp"
 #include "net-common.hpp"

@@ -1,6 +1,6 @@
 #include "headhunter.hpp"
 
-#include "engine/script.hpp"
+#include "engine/script/script.hpp"
 #include "net-debug.hpp"
 
 #include <algorithm>

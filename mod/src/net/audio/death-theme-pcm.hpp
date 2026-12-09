@@ -24,7 +24,7 @@
 // pointers are null, there are no waves), so Arm() never arms a death drone.
 // The pure rules and the owner API stay live.
 
-#include "engine/pcm.hpp"
+#include "engine/audio/pcm.hpp"
 
 #include <cstddef>
 

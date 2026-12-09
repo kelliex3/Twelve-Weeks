@@ -1,7 +1,7 @@
 // ported from tools/ext/t2r-ext.c (GameFocused) and tools/ext/afk.c (GetLastInputInfo)
 
-#include "window.hpp"
-#include "perf.hpp"
+#include "engine/core/window.hpp"
+#include "engine/core/perf.hpp"
 
 #include <windows.h>
 

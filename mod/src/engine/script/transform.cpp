@@ -1,9 +1,9 @@
 // ported from tools/ext/t2r-ext.c (ProcWorld)
 
-#include "transform.hpp"
+#include "engine/script/transform.hpp"
 
 #include "log.hpp"
-#include "engine/ptr.hpp"
+#include "engine/core/ptr.hpp"
 
 #include <windows.h>
 
@@ -28,7 +28,7 @@ namespace engine::transform {
             return false;
 
         using FnLoc = const float* (__fastcall*)(void*, float*);
-        const auto fn = reinterpret_cast<FnLoc>(Base() + 0x133DB30);
+        const auto fn = reinterpret_cast<FnLoc>(Base() + addresses::kProcessWorld);
         float b[16];
         const float* l = fn(reinterpret_cast<void*>(process + 0x100), b);
         if (!l)

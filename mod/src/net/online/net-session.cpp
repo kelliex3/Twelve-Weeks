@@ -4,7 +4,7 @@
 #include <intrin.h>
 
 #include "net-session.hpp"
-#include "engine/perf.hpp"
+#include "engine/core/perf.hpp"
 #include "anim.hpp"
 #include "net-transport.hpp"
 #include "net-events.hpp"

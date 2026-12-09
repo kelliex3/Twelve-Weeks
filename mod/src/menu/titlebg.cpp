@@ -6,14 +6,14 @@
 #include "titlebg-core.hpp"
 
 #include "boot.hpp"
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/frame.hpp"
-#include "engine/lobby.hpp"
-#include "engine/pcm.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/core/frame.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/audio/pcm.hpp"
 #include "log.hpp"          // TO1_LOG before script.hpp
-#include "engine/script.hpp"
-#include "engine/widget.hpp"
+#include "engine/script/script.hpp"
+#include "engine/script/widget.hpp"
 
 #include <algorithm>
 #include <array>

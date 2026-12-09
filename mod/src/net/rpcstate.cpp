@@ -1,9 +1,9 @@
 #include "rpcstate.hpp"
 
-#include "engine/exe_side.hpp"
-#include "engine/flag.hpp"
-#include "engine/lobby.hpp"
-#include "engine/widget.hpp"
+#include "engine/core/exe_side.hpp"
+#include "engine/core/flag.hpp"
+#include "engine/script/lobby.hpp"
+#include "engine/script/widget.hpp"
 #include "net/interrogation/interrogation.hpp"
 #include "net/match/match.hpp"
 #include "net/match/match-liveness.hpp"

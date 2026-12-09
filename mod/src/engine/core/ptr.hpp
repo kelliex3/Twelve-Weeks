@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "perf.hpp"
+#include "engine/core/perf.hpp"
 
 // Ported from tools/ext/t2r-ext.c's IsBadReadPtr guards, which every feature used before
 // touching an engine pointer it did not own. VirtualQuery answers the same question

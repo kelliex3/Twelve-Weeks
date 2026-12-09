@@ -4,7 +4,7 @@
 #include "exec-gore.hpp"
 
 #include "boot.hpp"
-#include "engine/ptr.hpp"
+#include "engine/core/ptr.hpp"
 #include "net/anim/paired.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
