@@ -677,7 +677,10 @@ namespace gameplay::barrelcheck {
             }
         }
 
-        const bool wasBlocked = s_blocked.exchange(blocked, std::memory_order_relaxed);
+        // (s_blocked - what stops the shot and denies the hit - is set at the end of the tick: blocked AND its mark on screen)
+        static bool s_rawBlocked = false;
+        const bool wasBlocked = s_rawBlocked;
+        s_rawBlocked = blocked;
         if (wasBlocked != blocked) {
             if (blocked) {
                 TO1_LOG("[BARREL] BLOCKED  ray origin=%s (%.2f %.2f %.2f) stopped at "
@@ -711,21 +714,28 @@ namespace gameplay::barrelcheck {
 
         bool    wantOverride = false;
         Vector2 overrideS{};
+        // The shot is held back only while the player SEES the block (no mark on screen = the gun fires): the X drawn (MarkerWidget), the reticle moved onto it (MovingReticle,
+        // its hook in) or greyed (GreyReticle) - each only for a block point on screen within kMinBlockDistanceDrawMarker. No mark = no block.
+        bool    shown = false;
+        bool    onScreen = false;
+        const net::gui2::ReticleMode mode = net::gui2::GetReticleMode();
         if (s_xActive) {
             Vector2 s;
             if (WorldToScreen(s_xSmoothed, s) &&
                 s_xBlockDist <= kMinBlockDistanceDrawMarker) {
-                const net::gui2::ReticleMode mode = net::gui2::GetReticleMode();
+                onScreen = true;
                 if (mode == net::gui2::ReticleMode::MovingReticle) {
                     EnsureReticleHook();
                     EnsureReticleNodeHooks();
                     if (s_hkReticlePos) {
                         wantOverride = true;
                         overrideS = s;
+                        shown = true;
                     }
                 }
 #ifdef TO1_DEBUG
                 if (g_drawDebug) {
+                    shown = true;
                     constexpr float kXScale = 1.2f;
                     const vec2 sz = DebugDrawCommon::GetTextWidthHeight("X", kXScale);
                     DebugDrawCommon::DrawTextPrintV(s.x - sz.x * 0.5f, s.y - sz.y * 0.5f,
@@ -734,6 +744,7 @@ namespace gameplay::barrelcheck {
                 else
 #endif
                 if (mode == net::gui2::ReticleMode::MarkerWidget) {
+                    shown = true;
                     constexpr float kXScale = 1.2f;
                     const vec2 sz = DebugDrawCommon::GetTextWidthHeight("X", kXScale);
                     DebugDrawCommon::DrawTextPrintV(s.x - sz.x * 0.5f, s.y - sz.y * 0.5f,
@@ -742,8 +753,10 @@ namespace gameplay::barrelcheck {
             }
         }
         UpdateReticleBlend(dt, wantOverride, overrideS);
-        UpdateReticleGrey(s_xActive &&
-            net::gui2::GetReticleMode() == net::gui2::ReticleMode::GreyReticle);
+        const bool grey = onScreen && mode == net::gui2::ReticleMode::GreyReticle;
+        UpdateReticleGrey(grey);
+        if (grey) shown = true;
+        s_blocked.store(blocked && shown, std::memory_order_relaxed);
 
 #ifdef TO1_DEBUG
         if (g_drawDebug) {
