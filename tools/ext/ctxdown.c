@@ -4472,7 +4472,7 @@ static uint64_t dc_weapon(void);                   // dcounter.c
 static uint64_t mhr_punch_at(uint64_t ent, int str, const char *who);   // melee_hitreact.c
 static int g_mhr_punch_thud;                       // (tentative: melee_hitreact.c)
 #define CDL_TRIES 12
-static struct { int on, slot, pair, first, tries, alt; uint64_t w, frame; float dmg; const char *sw; } g_cdl;
+static struct { int on, slot, pair, first, tries, alt, full; uint64_t w, frame; float dmg; const char *sw; } g_cdl;   // full = ps58 lethal dodge counter: the row plays its SP intro from frame 0
 static int cdl_off(void) {
     static int v = -1; static uint64_t at; uint64_t n = GetTickCount64();
     if (v < 0 || n - at > 2000) { at = n; int o = GetFileAttributesA("t2r-no-contact-finisher.txt") != INVALID_FILE_ATTRIBUTES;
@@ -4506,7 +4506,7 @@ static int cdl_step(void) {
     uint64_t dw = dc_weapon(), mel = dw == fnv64("abby-unarmed") ? 0 : dw;
     char why[240];
     for (;;) {
-        g_cd_fin_skip_intro = 1;
+        g_cd_fin_skip_intro = !g_cdl.full;
         int r = cd_upg_go((uint32_t)g_cdl.slot, mel, 0, g_cdl.pair);
         g_cd_fin_skip_intro = 0;
         if (r == 1) {
@@ -4543,6 +4543,24 @@ static int cd_contact_fin(uint32_t ks, uint64_t weapon, float dmg) {
     xlog("ctxdown: contact finisher - slot %u: lethal contact (%.0f) that no surface takedown took -> open-ground SP finisher %s", ks, dmg, why);
     memset(&g_cdl, 0, sizeof g_cdl);
     g_cdl.on = 1; g_cdl.slot = (int)ks; g_cdl.pair = g_cdl.first = pair; g_cdl.w = weapon; g_cdl.dmg = dmg; g_cdl.frame = g_frame; g_cdl.sw = sw;
+    return cdl_step();
+}
+// ps58 (user clip 12-09 Houses, [37884] 'dcounter: the counter would down slot 4 - the SP finisher instead of the counter': psync 'FINISHER start (role 1):
+// attacker half ... from phase 0.950', skip 467 ms, our body 1.34 m off its spot, the finisher's authored camera on the pair while our body was pulled in - "counter?
+// kick, camera leaving body, very buggy and messy"): a lethal dodge COUNTER is no landed blow - cd_contact_fin's skip of the intro made it the second half only.
+// The counter's finisher now plays its SP intro from frame 0 (the intro is the counter swing), and the fists prefer fist-right-haymaker-kill: its intro is the
+// haymaker counter's own clip (dc-fist-haymaker = abby-fist-kill-right-haymaker-intro--abby). 1 = started / held for its gate. t2r-dc-fin-skip-intro-old.txt = old.
+static int cd_counter_fin(uint32_t ks, uint64_t weapon, float dmg) {
+    if (GetFileAttributesA("t2r-dc-fin-skip-intro-old.txt") != INVALID_FILE_ATTRIBUTES) return cd_contact_fin(ks, weapon, dmg);
+    if (ks >= T2R_MAX_PEERS || g_cdl.on || cdl_off() || !cd_enabled() || g_ps.role || g_downed || g_down_dying) return 0;
+    char why[240];
+    int pair = cd_fin_pick(ks, NULL, 0, why, sizeof why);
+    if (pair < 0) { xlog("dcounter: lethal counter on slot %u: no open-ground SP finisher (%s)", ks, why); return 0; }
+    int hm = cd_pair_of_move(fnv64("mf-fist-right-haymaker-kill"));
+    if (hm >= 0 && hm != pair && !strncmp(CD_PAIRS[pair].name, "mf-fist-", 8)) { xlog("dcounter: lethal counter on slot %u: %s -> mf-fist-right-haymaker-kill (its intro is the haymaker counter's own swing)", ks, CD_PAIRS[pair].name + 3); pair = hm; }
+    xlog("dcounter: lethal counter on slot %u (%.0f): SP finisher %s with its WHOLE intro from frame 0 (ps58; %s)", ks, (double)dmg, CD_PAIRS[pair].name + 3, why);
+    memset(&g_cdl, 0, sizeof g_cdl);
+    g_cdl.on = 1; g_cdl.full = 1; g_cdl.slot = (int)ks; g_cdl.pair = g_cdl.first = pair; g_cdl.w = weapon; g_cdl.dmg = dmg; g_cdl.frame = g_frame; g_cdl.sw = NULL;
     return cdl_step();
 }
 // cd_tick: the held contact's next gate try; given up = the plain down hit now (a few frames late at most)

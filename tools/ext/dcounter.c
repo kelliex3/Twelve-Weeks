@@ -418,7 +418,7 @@ static int dc_resolve(void) {
         uint8_t *vp = mdg_peer((uint32_t)slot); uint64_t hk = puppet_handle((uint32_t)slot);
         float nh = vp && !IsBadReadPtr(vp + 0xa5, 4) ? *(float *)(vp + 0xa5) : -1.0f, vhp = nh > 0.0f ? nh : (hk ? puppet_hp((uint32_t)slot, hk) : -1.0f);
         if (vhp > 0.0f && vhp - dc_dmg() <= 1.0f) {
-            if (cd_contact_fin((uint32_t)slot, g_dcm.pend_w, dc_dmg())) { xlog("dcounter: the counter would down slot %d (hp %.0f) - the SP finisher instead of the counter", slot, (double)vhp); return 1; }
+            if (cd_counter_fin((uint32_t)slot, g_dcm.pend_w, dc_dmg())) { xlog("dcounter: the counter would down slot %d (hp %.0f) - the SP finisher instead of the counter", slot, (double)vhp); return 1; }
             xlog("dcounter: the counter would down slot %d (hp %.0f) but no SP finisher fits - the counter plays", slot, (double)vhp);
         }
     }
