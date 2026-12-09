@@ -104,6 +104,18 @@ def parked(key):
     return {}
 
 
+def parked_features(key):
+    """the map's own "park_features" (sp_maps.json): [{"level", "box" [x0, x1, y0, y1, z0, z1], "kinds" ["edges" / "posts" /
+    "outlines"], "why"}] - FEATURE_DB_2 records of a stock level whose P0 and P1 both lie in the box are parked like the LOD levels'
+    (e.g. the climb edges of a vehicle roof that leads over the map bound) -> {level: [(box, kinds)]}"""
+    out = {}
+    for m in json.load(open(level_edit.SPEC, encoding="utf-8"))["maps"]:
+        if m["key"] == key:
+            for p in m.get("park_features", []):
+                out.setdefault(p["level"], []).append((tuple(p["box"]), tuple(p.get("kinds", ("edges", "posts", "outlines")))))
+    return out
+
+
 LOD_SUFFIX = re.compile(r"-(low|mid)$")
 
 
@@ -302,13 +314,14 @@ def lod_feature_levels(key):
     return out
 
 
-def park_features(raw, src_path):
+def park_features(raw, src_path, boxes=None):
     """In-place: every edge (64 B records), post (56 B) and outline (40 B) of the pak's FEATURE_DB_2 (climb / vault / ledge edges,
     low-cover posts, cover outlines) moved to y - 3000 (P0 / P1; normals and the Prev / Next links stay).  The spatial trees stay
     as they are: they only prune, the edge geometry decides.  Into the City: the LOD level flo-into-the-city-low carries 460
     edges of its coarse proxy geometry (362 in the play area, 341 of them > 0.3 m from any real ledge, median 2.5 m): in SP the
     LOD level is swapped out when the base level loads, in a PvP map every level stays loaded, so those edges are phantom ledges
-    over the real ones.  -> (bytes, (edges, posts, outlines))"""
+    over the real ones.  boxes: [(box [x0, x1, y0, y1, z0, z1], kinds)] = only the records of those kinds with P0 and P1 inside a box
+    (spec "park_features"); None = all.  -> (bytes, (edges, posts, outlines))"""
     import ndpak
     pak = ndpak.Pak(src_path)                      # same layout as raw (the spawner patch is in place)
     b = bytearray(raw)
@@ -324,11 +337,18 @@ def park_features(raw, src_path):
             arr = pak.ptr(base + off)
             if not arr:
                 raise SystemExit("collectibles: FEATURE_DB_2 array %d has a count but no pointer" % j)
+            kind = ("edges", "posts", "outlines")[j]
             for i in range(n):
+                if boxes is not None:
+                    p0 = struct.unpack_from("<3f", b, arr + i * stride)
+                    p1 = struct.unpack_from("<3f", b, arr + i * stride + 12)
+                    if not any(kind in ks and all(bx[0] <= p[0] <= bx[1] and bx[2] <= p[1] <= bx[3] and bx[4] <= p[2] <= bx[5] for p in (p0, p1))
+                               for bx, ks in boxes):
+                        continue
                 for o in (4, 16):                      # P0.y, P1.y
                     y = struct.unpack_from("<f", b, arr + i * stride + o)[0]
                     struct.pack_into("<f", b, arr + i * stride + o, y + PARK[1])
-            cnt[j] = int(n)
+                cnt[j] += 1
     return bytes(b), tuple(cnt)
 
 
@@ -347,6 +367,14 @@ def build_key(key, log=print):
         todo += [(lv, pk[lv], []) for lv in sorted({m["level"] for m in mv} - have) if lv in pk]
         have = {lv for lv, _, _ in todo}
     todo += [(lv, p, []) for lv, p in sorted(feats.items()) if lv not in have]
+    have = {lv for lv, _, _ in todo}
+    pfeat = parked_features(key)           # spec "park_features": FEATURE_DB records in a box (a van roof climb over the map bound)
+    if any(lv not in have for lv in pfeat):
+        pk = {lv: p for lv, p, _sp in fetch_dump(key)}
+        miss = sorted(lv for lv in pfeat if lv not in pk)
+        if miss:
+            raise SystemExit("collectibles: %s: park_features levels not loaded by the map: %s" % (key, miss))
+        todo += [(lv, pk[lv], []) for lv in sorted(set(pfeat) - have)]
     for lv, p, hit in todo:
         raw = open(p, "rb").read()
         data, done = patch_pak(raw, hit) if hit else (raw, [])
@@ -354,6 +382,11 @@ def build_key(key, log=print):
         if lv in feats:
             data, fc = park_features(data, p)
             log("collectibles %s: %s - FEATURE_DB of the LOD level parked at y=%d (%d edges, %d posts, %d outlines)" % (key, lv, PARK[1], *fc))
+        elif lv in pfeat:
+            data, fc = park_features(data, p, pfeat[lv])
+            if not sum(fc):
+                raise SystemExit("collectibles: %s: %s park_features boxes hold no FEATURE_DB record" % (key, lv))
+            log("collectibles %s: %s - park_features: %d edges, %d posts, %d outlines parked at y=%d" % (key, lv, *fc, PARK[1]))
         dst = os.path.join(out_dir, lv + "-ingame.pak")
         if not os.path.exists(dst) or open(dst, "rb").read() != data:
             open(dst, "wb").write(data)

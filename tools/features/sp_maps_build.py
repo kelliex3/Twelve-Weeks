@@ -1308,7 +1308,7 @@ def ensure_layouts(maps):
 CACHE_PARTS = None      # build_dll sets the step-cache parts every cached step shares (its _env()); None = no caching (standalone use / tests)
 
 
-_STRIP_SPEC_KEYS = ("key", "pak", "level", "levels", "edits", "park_spawners", "part1", "prefabs", "auto_vis", "auto_vis_grow_rule", "retired", "always")
+_STRIP_SPEC_KEYS = ("key", "pak", "level", "levels", "edits", "park_spawners", "park_features", "part1", "prefabs", "auto_vis", "auto_vis_grow_rule", "retired", "always")
 
 
 def _strip_spec(key):

@@ -30739,7 +30739,25 @@
      "why": "yard seen through the 3 openings we made must look outdoor from inside. (1) post office door that was covered by snow (alley snow flatten at -509..-506, 285.8..286.3): side-blds-1; (2) boarded supermarket -> courtyard door (wood-boards at -518.5..-517.0, z 282.6): main-bld-low-1; (3) supermarket garage / loading door (dock roll-up, x -541..-531, z 278.6..282.6): dock room main-bld-4 (+ truck-1/2 dock strip, same symbols as the store). Hunting store (A south door) and every other door keep pure SP lighting."
     }
    },
+   "park_features": [
+    {
+     "level": "pat-jackson-alley",
+     "kinds": ["edges"],
+     "box": [-531.0, -526.0, 20.3, 20.8, 286.3, 292.3],
+     "why": "SP climb edges along the roof of the postal delivery van by the west fence (van-delivery-postal-body, -528.5 17.9 289.5, roof y 20.57): players climbed the van from its side and jumped over the map bound behind it. Edges parked, the van is cover only"
+    }
+   ],
    "park_spawners": [
+    {
+     "level": "pat-jackson-alley",
+     "name": "tap-jump-up-down-28247",
+     "why": "SP jump-up / jump-down marker on the roof of the postal delivery van by the west fence (-529.63 20.58 289.09): with the van roof climb edges it let players onto the van and over the map bound: parked"
+    },
+    {
+     "level": "pat-jackson-alley",
+     "name": "tap-jump-up-down-accessibility-1",
+     "why": "accessibility twin of tap-jump-up-down-28247 on the postal van roof (-529.63 20.58 289.09): parked with it"
+    },
     {
      "level": "pat-jackson-supermarket",
      "name": "obj-17570",
