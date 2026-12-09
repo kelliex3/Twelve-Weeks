@@ -1,6 +1,6 @@
 // Patch notes: the update's notes once per update, closed at any time, scrollable, with pictures: to1/patch-notes (tools/features/notice_widgets2.py from
 // tools/features/patch_notes.py; look = the message box, mbox.c), after the UNFINISHED notice and the RULES box.
-//   - once per update: CLOSE / back / a click writes t2r-patch-notes.txt ("seen <PN_VER>"); PN_VER = patch_notes.VERSION (tests check it).
+//   - every launch (PN_EVERY_LAUNCH; was once per update): CLOSE / back / a click writes t2r-patch-notes.txt ("seen <PN_VER>"); PN_VER = patch_notes.VERSION (tests check it).
 //   - no lock, no timer (a held button from the box before does not close it: edges only, plus PN_LOCK_MS).
 //   - scrolling: the wheel, up / down (keys, d-pad), Page Up / Page Down, either stick; held arrow keys scroll on. The column pnCont moves inside
 //     pnView (clip group pnClip). The blocks' places are read from the engine once the page is up (ui_rect_ss at scroll 0); blocks that cross
@@ -9,6 +9,7 @@
 // t2r-test-autofind.txt: scrolls to the end and closes by itself.   Logs: 'patch notes: ...'.   Included from t2r-ext.c after rulesnote.c.
 #define PN_VER 204                     // = tools/features/patch_notes.py VERSION
 #define PN_LOCK_MS 400
+#define PN_EVERY_LAUNCH 1             // 1 = the box every game launch, 0 = once per update (t2r-patch-notes.txt "seen <PN_VER>")
 #define PN_VIEW_H 1188.0f              // = notice_widgets2.VIEW_H
 #define PN_SB_X (MB_FW + 44.0f)        // = notice_widgets2.SB_X
 #define PN_THUMB_H0 100.0f
@@ -26,8 +27,10 @@ static void pn_init(void) {
     int v = 0;
     FILE *f = exe_side_open("t2r-patch-notes.txt", "r");
     if (f) { if (fscanf(f, "seen %d", &v) != 1) v = 0; fclose(f); }
-    if (v >= PN_VER) { g_pn.st = 4; xlog("patch notes: not shown (t2r-patch-notes.txt: seen %d)", v); }
-    else { g_pn.st = 1; xlog("patch notes: due this launch (update %d, seen %d)", PN_VER, v); }
+    // Every game launch (once per launch: st 4 after CLOSE). PN_EVERY_LAUNCH 0 or t2r-patch-notes-once.txt = once per update.
+    int once = !PN_EVERY_LAUNCH || GetFileAttributesA("t2r-patch-notes-once.txt") != INVALID_FILE_ATTRIBUTES;
+    if (once && v >= PN_VER) { g_pn.st = 4; xlog("patch notes: not shown (t2r-patch-notes.txt: seen %d)", v); }
+    else { g_pn.st = 1; xlog("patch notes: due this launch (update %d, seen %d%s)", PN_VER, v, once ? "" : ", shown every launch"); }
 }
 static int pn_busy(void) { pn_init(); return g_pn.st >= 1 && g_pn.st <= 3; }
 static void pn_page(int entered) {

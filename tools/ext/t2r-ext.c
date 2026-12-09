@@ -2752,8 +2752,36 @@ static void feature_suppressor(void) {
         if (nh < 50) dc_direct(0x7258db3b9e03e625ULL, hp, 100 - nh, 0);
     }
 }
+// One-use boosters 5 / 6, Starting Small / Large Firearm Upgrade (2013 Factions_MP.wiki: "Revolver, 9MM, Enforcer, and Shorty all
+// begin at upgrade level 1" / "Hunting Rifle, Burst Rifle, Full Auto, Semi-Auto, and Bow start at upgrade level 1"): the loadout's
+// small firearm (lobby weapon slot 1) / large firearm (slot 0) starts the match at upgrade level 1 instead of 0.
+// Run at every spawn before the bought levels are applied: a gun at level 0 gets a level-1 row in g_upg, so the bundles, the HUD arrows,
+// the store's next level (II), the spawn reserve (per_level) and upgsync all see a bought level I. A class switch to another gun of that
+// category gets it too; a gun already at I or II is left alone. t2r-no-boost-upg.txt: off.
+static const char *const MF_BOOSTER[8][2];         // (match flow section below)
+static void boost_upgrade_start(void) {
+    typedef uint8_t (*fn_b8)(uint32_t);
+    typedef void *(*fn_info)(void *, uint32_t);
+    static int off = -1;
+    if (g_boost_active != 5 && g_boost_active != 6) return;
+    if (off < 0) off = GetFileAttributesA("t2r-no-boost-upg.txt") != INVALID_FILE_ATTRIBUTES;
+    if (off) return;
+    uint32_t slot = g_boost_active == 5 ? 1 : 0;           // lobby weapon slots: 0 large, 1 small (gearup13.c gu_ws)
+    if (!((fn_b8)VMA(0x180018B00))(slot)) return;
+    wpn_info w = {0};
+    ((fn_info)VMA(0x1800189A0))(&w, slot);
+    if (!w.id || !*w.id) return;
+    uint64_t wid = fnv64(w.id);
+    if (upgrade_row_of(wid) < 0 || upgrade_level(wid) >= 1) return;
+    int k = 0;
+    while (k < g_nupg && base_weapon(g_upg[k].weapon) != base_weapon(wid)) k++;
+    if (k == g_nupg) { if (g_nupg >= 8) return; g_upg[g_nupg].weapon = wid; g_nupg++; }
+    g_upg[k].level = 1;
+    xlog("booster: %s - %s (%s) starts at upgrade level 1", MF_BOOSTER[g_boost_active][0], w.name ? w.name : "?", w.id);
+}
 static void upgrades_after_spawn(void) {
     suppressor_after_spawn();
+    boost_upgrade_start();
     g_down_count = 0; g_revive_count = 0;
     if (g_downed) downed_set(0);
     g_down_at = 0; g_exec_until = 0; g_exec_kill_until = 0;
@@ -60042,8 +60070,8 @@ static const char *const MF_BOOSTER[8][2] = {
     {"Cheaper Ammo", "Ammo costs 25% fewer parts for the whole match. Used up when the match starts."},
     {"Cheaper Armor", "Armor costs 25% fewer parts for the whole match. Used up when the match starts."},
     {"Cheaper Purchased Weapons", "Purchased weapons cost 25% fewer parts for the whole match. Used up when the match starts."},
-    {"Starting Small Firearm Upgrade", "Your handgun starts the match upgraded. Not available yet."},
-    {"Starting Large Firearm Upgrade", "Your primary starts the match upgraded. Not available yet."},
+    {"Starting Small Firearm Upgrade", "Your small firearm starts the match at upgrade level 1. Used up when the match starts."},
+    {"Starting Large Firearm Upgrade", "Your large firearm starts the match at upgrade level 1. Used up when the match starts."},
     {"Increased Part Earnings", "Earn 10% more parts from everything you do. Used up when the match starts."}};
 static const char *const MF_BOOSTER_ICON[8] = {   // streaming/t2r/icons/booster-<slug>.png (tools/models/booster_icons.py)
     "nothing", "ammo-start", "ammo-cost", "armor-cost", "power-cost", "short-upgrade", "long-upgrade", "parts-multiplier"};
