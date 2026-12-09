@@ -27,15 +27,47 @@ use matchd::server::{Server, TICK_HZ};
 use matchd::voicerec::VoiceRec;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 enum Ctl {
     Link(u64, TcpStream),
     Req(u64, Result<Json, String>),
     Gone(u64),
+}
+
+struct LinkOut {
+    tx: mpsc::Sender<Vec<u8>>,
+    queued: Arc<AtomicUsize>,
+    sock: TcpStream,
+}
+
+fn link_out(id: u64, sock: TcpStream) -> Option<LinkOut> {
+    let Ok(mut w) = sock.try_clone() else {
+        let _ = sock.shutdown(Shutdown::Both);
+        return None;
+    };
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    let queued = Arc::new(AtomicUsize::new(0));
+    let q = queued.clone();
+    let spawned = std::thread::Builder::new().name(format!("link-out-{}", id)).spawn(move || {
+        for blob in rx {
+            let ok = w.write_all(&blob).is_ok();
+            q.fetch_sub(blob.len(), Ordering::Relaxed);
+            if !ok {
+                let _ = w.shutdown(Shutdown::Both);
+                break;
+            }
+        }
+    });
+    if spawned.is_err() {
+        let _ = sock.shutdown(Shutdown::Both);
+        return None;
+    }
+    Some(LinkOut { tx, queued, sock })
 }
 
 fn env(k: &str, d: &str) -> String {
@@ -183,7 +215,8 @@ fn main() {
 
     let t0 = Instant::now();
     let clock = || 1000.0 + t0.elapsed().as_secs_f64();
-    let mut links: HashMap<u64, TcpStream> = HashMap::new();
+    let mut links: HashMap<u64, LinkOut> = HashMap::new();
+    let link_cap: usize = env("T2R_MATCHD_LINK_QUEUE_MB", "64").parse::<usize>().unwrap_or(64).max(1) << 20;
     let mut buf = vec![0u8; 65536];
     let period = 1.0 / TICK_HZ;
     let mut next_tick = clock();
@@ -212,13 +245,16 @@ fn main() {
         // control link
         while let Ok(c) = rx.try_recv() {
             match c {
-                Ctl::Link(id, s) => {
-                    links.insert(id, s);
-                    srv.linked = true;
-                    srv.rec.relink(); // a recording being sent starts again on the new link (the old one may have swallowed parts)
-                    let lines: Vec<String> = srv.outbox.drain(..).collect();
-                    write_lines(&mut links, Some(id), &lines);
-                }
+                Ctl::Link(id, s) => match link_out(id, s) {
+                    Some(l) => {
+                        links.insert(id, l);
+                        srv.linked = true;
+                        srv.rec.relink(); // a recording being sent starts again on the new link (the old one may have swallowed parts)
+                        let lines: Vec<String> = srv.outbox.drain(..).collect();
+                        write_lines(&mut links, Some(id), &lines, link_cap, &srv.log);
+                    }
+                    None => srv.log.line(&format!("control: link {} dropped (no writer thread)", id)),
+                },
                 Ctl::Req(id, r) => {
                     let now = clock();
                     let mut rep = None;
@@ -227,11 +263,13 @@ fn main() {
                         Err(e) => rep = Some(Json::obj(vec![("ev", Json::str("error")), ("why", Json::Str(e))])),
                     }
                     if let Some(r) = rep {
-                        write_lines(&mut links, Some(id), &[r.dump()]);
+                        write_lines(&mut links, Some(id), &[r.dump()], link_cap, &srv.log);
                     }
                 }
                 Ctl::Gone(id) => {
-                    links.remove(&id);
+                    if let Some(l) = links.remove(&id) {
+                        let _ = l.sock.shutdown(Shutdown::Both);
+                    }
                 }
             }
             srv.linked = !links.is_empty();
@@ -251,7 +289,7 @@ fn main() {
             if links.is_empty() {
                 srv.outbox.extend(lines);
             } else {
-                write_lines(&mut links, None, &lines);
+                write_lines(&mut links, None, &lines, link_cap, &srv.log);
             }
             srv.linked = !links.is_empty();
         }
@@ -264,24 +302,34 @@ fn send_all(sock: &UdpSocket, srv: &mut Server) {
     }
 }
 
-/// Write lines to one link (Some(id)) or to every link; a link that fails is dropped.
-fn write_lines(links: &mut HashMap<u64, TcpStream>, only: Option<u64>, lines: &[String]) {
+/// Queue lines for one link (Some(id)) or for every link; a link that fails or falls more than `cap` bytes behind is dropped.
+fn write_lines(links: &mut HashMap<u64, LinkOut>, only: Option<u64>, lines: &[String], cap: usize, log: &Log) {
+    if lines.is_empty() {
+        return;
+    }
     let mut dead = Vec::new();
-    for (id, s) in links.iter_mut() {
+    for (id, l) in links.iter_mut() {
         if only.map(|o| o != *id).unwrap_or(false) {
             continue;
         }
         let mut blob = String::new();
-        for l in lines {
-            blob.push_str(l);
+        for s in lines {
+            blob.push_str(s);
             blob.push('\n');
         }
-        if s.write_all(blob.as_bytes()).is_err() {
+        let n = blob.len();
+        let behind = l.queued.fetch_add(n, Ordering::Relaxed) + n;
+        if l.tx.send(blob.into_bytes()).is_err() {
+            dead.push(*id);
+        } else if behind > cap {
+            log.line(&format!("control: link {} dropped, {} KB unread by the daemon", id, behind >> 10));
             dead.push(*id);
         }
     }
     for id in dead {
-        links.remove(&id);
+        if let Some(l) = links.remove(&id) {
+            let _ = l.sock.shutdown(Shutdown::Both);
+        }
     }
 }
 
