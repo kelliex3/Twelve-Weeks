@@ -45,7 +45,7 @@ CONTENT = {
         ("img", "adrenaline.png"),
         ("h", "HIT MARKERS"),
         ("img", "down-tick.png"),
-        ("p", "The marker now tells you what your hit did: white = a hit, light red = you downed them, red = a kill. Headshots get the round marker. Every hit has a subtle sound, headshots an extra layer, kills a soft thud. Let me know how it feels!"),
+        ("p", "The marker now tells you what your hit did: white = a hit, light red = you downed them, red = a kill. Headshots get the round marker."),
         ("h", "MATCH REPLAYS"),
         ("p", "Every match you play on a server is saved on your PC. CLAN > RAIDS > WATCH REPLAY."),
         ("img", "replay.png"),
