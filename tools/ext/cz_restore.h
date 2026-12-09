@@ -22,6 +22,7 @@ typedef struct {
     uint32_t cnt[CZ_NLBL];
     uint32_t best[CZ_NLBL];
     uint32_t mw[CZ_NUMAP];
+    int og;                     // "og 1": the server saw this account before the public release (customize.c cz_og_tick)
 } cz_srv_t;
 
 static uint32_t czr_num(const char *s) {
@@ -52,7 +53,8 @@ static int cz_srv_parse(cz_srv_t *s, const char *t) {
             if (!strcmp(ln, "v=1")) s->ok = 1;
             else if (f1 && !f2) {
                 uint32_t v = czr_num(f1);
-                if (!strcmp(ln, "matches")) { s->matches = v; s->lines++; }
+                if (!strcmp(ln, "og")) s->og = v != 0;        // (not a counter: not in s->lines)
+                else if (!strcmp(ln, "matches")) { s->matches = v; s->lines++; }
                 else if (!strcmp(ln, "wins")) { s->wins = v; s->lines++; }
                 else if (!strcmp(ln, "flawless")) { s->flawless = v; s->lines++; }
                 else if (!strcmp(ln, "streak")) { s->streak = v; s->lines++; }

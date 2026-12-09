@@ -474,7 +474,8 @@ static void cz_bump(int kind, uint32_t v, int latch, const char *why) {      // 
 // OG (the bong mask is exclusive to the og role: anyone who played before the public release has it unlocked): the
 // profile's stat og is set once, when this PC shows play before the public release - the clock is before CZ_OG_UNTIL, or one of the
 // mod's own files next to the exe (written on a first run / first settings change) was created before it. CZ_OG_UNTIL = the release
-// moment in UTC (the number below, confirmed). A later release moves it.
+// moment in UTC (the number below, confirmed). A later release moves it. The server opens it too, by account
+// (restore reply line "og 1", daemon-rs d/restore.rs OG_UNTIL = the same moment): see cz_restore_tick.
 #define CZ_OG_UNTIL 1795089600LL
 static void cz_og_tick(void) {
     static int done;
@@ -614,6 +615,9 @@ static void cz_restore_tick(uint64_t now) {         // from cz_stats_tick (every
         InterlockedExchange(&g_czr_done, 1);
         if (!ok) { xlog("customize: restore reply not understood (%.60s)", g_czr_txt); return; }
         if (n || nc) { g_cz_gen++; cz_save(); }
+        // OG by account: the server saw this account before the public release. cz_og_tick only reads this PC's clock and file
+        // dates, which a reinstall or a new PC makes new.
+        if (s.og) cz_bump_f(-1, CZK_OG, 1, 1, "the server saw this account before the public release");
         xlog("customize: restore from the server: %d saved cop%s (%d not accepted), %d value(s) raised from them; %s: %d line(s), %d counter(s) raised%s",
              ncopy, ncopy == 1 ? "y" : "ies", nbad, nc, CZ_FAC_NAME[fac], s.lines, n, n ? log : "");
         return;

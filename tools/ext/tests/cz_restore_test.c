@@ -48,6 +48,9 @@ int main(void) {
     CHECK(s.mw[umap("wilds-houses")] == 1);      // HILLSIDE
     int sum = 0; for (int m = 0; m < CZ_NUMAP; m++) sum += (int)s.mw[m];
     CHECK(sum == 7);
+    CHECK(s.og == 0);                            // no og line: OG by account stays off
+    CHECK(cz_srv_parse(&s, "v=1\nwins\t4\nog\t1\ncopy\t1\t1795000000\t10\nstat wlf og 0") == 1 && s.og == 1 && s.lines == 1);   // og counts no line
+    CHECK(cz_srv_parse(&s, "v=1\nog\t0") == 1 && s.og == 0);
     CHECK(cz_srv_parse(&s, "matches\t5\n") == 0); // no v=1: not ok
     CHECK(cz_srv_parse(&s, "") == 0);
     CHECK(cz_srv_parse(&s, "v=1\r\nwins\t4\r\n") == 1 && s.wins == 4);   // CRLF
