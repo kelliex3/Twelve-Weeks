@@ -36973,6 +36973,63 @@ static void feature_supply_counter(void) {
     ((void (*)(uint64_t, const char *))VMA(0x18000DE90))(w, num);
     last = sup;
 }
+// PARTS / SUPPLIES backdrops fitted to their numbers: a long number ("8/12 x1.1" late-join supplies, "31/63") ran out of the box
+// built for three digits. partsBd / supplyBd (clan_widgets.add_hud_counters, hud_backdrop.rect, centre pivot) are built for
+// COUNTER_CONTENT x 3..186 + PAD_X 20 a side (223 wide, centre 94.5, 37 in row space). Every 10 frames the row's number is read back
+// (gui2-get-widget-text) and the box spans the icon's left ink (3) to the number's right ink + PAD_X each side. Ink model of style
+// ingame-number-large (pointSize ignored), measured on in-game shots: the text ink starts at 70.5, advances digit 31.5, '/' 28,
+// 'x' 31, ' ' 17, '.' 20, the last glyph's ink ends 6 before its advance. Height and hairline thickness unchanged (x scale only).
+static void w_scale(uint64_t w, float sx, float sy);
+#define CBD_ICON_L_ 3.0f
+#define CBD_TXT_L_ 70.5f
+#define CBD_PAD_ 20.0f
+#define CBD_W_ 223.0f
+#define CBD_CY_ 37.0f
+static float cbd_adv(unsigned char c) { return c >= '0' && c <= '9' ? 31.5f : c == '/' ? 28.0f : c == 'x' || c == 'X' ? 31.0f : c == ' ' ? 17.0f : c == '.' || c == ',' ? 20.0f : 31.5f; }
+static float cbd_ink_r(const char *s) {          // the number's right ink edge in its row's space (CBD_TXT_L_ for an empty text)
+    float x = CBD_TXT_L_, last = 0.0f;
+    int tag = 0;
+    for (const unsigned char *q = (const unsigned char *)s; *q; q++) {
+        if (*q == '<') tag = 1;
+        if (tag) { if (*q == '>') tag = 0; continue; }
+        if ((*q & 0xC0) == 0x80) continue;
+        last = cbd_adv(*q);
+        x += last;
+    }
+    return last > 0.0f ? x - 6.0f : CBD_TXT_L_;
+}
+static int cbd_text(uint64_t w, char *t, int tn) {    // a text widget's text (markup kept, cbd_ink_r skips it); 0 = none
+    if (!w) return 0;
+    uint64_t a[2] = {w, 0};
+    uint64_t v = dc_call(fnv64("gui2-get-widget-text"), 1, a);
+    const char *s = (const char *)(uintptr_t)v;
+    if (v == ~0ULL || v < 0x10000 || v >= 0x7fffffffffffULL || IsBadReadPtr(s, 1)) return 0;
+    int n = 0;
+    while (n < tn - 1 && !IsBadReadPtr(s + n, 1) && s[n]) { t[n] = s[n]; n++; }
+    t[n] = 0;
+    return 1;
+}
+static void feature_counter_bd_fit(void) {
+    static uint64_t pg, hw[2];
+    static float last_r[2] = {-1.0f, -1.0f};
+    static int nlog;
+    uint64_t page = *(uint64_t *)VMA(0x180189BA0);
+    if (page != pg) { pg = page; hw[0] = hw[1] = 0; last_r[0] = last_r[1] = -1.0f; }
+    if (!page || g_frame % 10) return;
+    static const char *ROW[2] = {"partsRow", "supplyRow"}, *AM[2] = {"partsAmount", "supplyAmount"}, *BD[2] = {"partsBd", "supplyBd"};
+    for (int k = 0; k < 2; k++) {
+        uint64_t bd = hud_widget("currencyGroup", ROW[k], BD[k]);
+        if (!bd) continue;                                  // an old pak without the backdrops
+        char t[64];
+        if (!cbd_text(hud_widget("currencyGroup", ROW[k], AM[k]), t, sizeof t)) continue;
+        float r = cbd_ink_r(t);
+        if (bd == hw[k] && r == last_r[k]) continue;
+        hw[k] = bd; last_r[k] = r;
+        w_pivot(bd, (CBD_ICON_L_ + r) * 0.5f, CBD_CY_);
+        w_scale(bd, (r - CBD_ICON_L_ + 2.0f * CBD_PAD_) / CBD_W_, 1.0f);
+        if (LOGCAP(nlog, 30)) xlog("hud counters: %s \"%s\" -> ink x 3..%.0f, backdrop scale %.2f", BD[k], t, r, (r - CBD_ICON_L_ + 2.0f * CBD_PAD_) / CBD_W_);
+    }
+}
 // ---------------------------------------------------------------- buy suggestion (2013, buysuggestion.png)
 // 2013: with enough parts for armour (or the loadout's purchasable weapon, not held yet) a hint shows the price + parts cog, the item's
 // icon and "<button> TO BUY" on a dark soft strip. Widgets buyHint/buyHintRow of to1/currency-hud (clan_widgets.add_buy_hint; the key is
@@ -59030,7 +59087,7 @@ static void marker_draw_hook(void) {
     hud_geom();
     g_marker_tramp();
     LARGE_INTEGER dq0_, dq1_; QueryPerformanceCounter(&dq0_);      // perf30: our HUD draw work (not the engine marker draw above)
-    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); hud_style_tick(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
+    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_counter_bd_fit(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); hud_style_tick(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
     QueryPerformanceCounter(&dq1_);
     if (g_pl_counting) { int64_t dd_ = dq1_.QuadPart - dq0_.QuadPart; g_pl_dr_sum += dd_; g_pl_dr_n++; if (dd_ > g_pl_dr_max) g_pl_dr_max = dd_; }
 }
