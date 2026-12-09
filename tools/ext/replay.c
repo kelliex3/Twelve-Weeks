@@ -149,7 +149,12 @@ static void rpl_reset_puppets(const char *why) {
     }
     g_kf_mute_until = GetTickCount64() + 1500;
     rpl_purge_throws(why);
-    xlog("replay: puppets reset (%s)", why);
+    // ragdolls stayed after a rewind: the old bodies waiting in the corpse queue are due now, and the bodies this seek leaves
+    // behind (the hub's respawn grants make new puppets) are due at once for 3 s; corpse_tick still kills each in its quiet window
+    int nb = 0;
+    for (int i = 0; i < CORPSE_N; i++) if (g_corpse[i].h) { g_corpse[i].due = 0; nb++; }
+    g_rpl_corpse_fast_until = GetTickCount64() + 3000;
+    xlog("replay: puppets reset (%s)%s", why, nb ? " - old bodies due now" : "");
 }
 
 // "T2RR t=12.34 dur=900.00 paused=0 speed=1 slot=3 map=19 mode=- players=0:0:Name,1:1:Name"
@@ -243,13 +248,64 @@ static int rpl_peer_cam(int slot, float *pos, float *q) {
     return qn > 0.8f && qn < 1.2f;
 }
 
+// the first person view took the followed player's camera
+// record as it came in, a new value per State (30 Hz, plus the hub's send jitter), so the whole view stepped while the puppets (netsmooth)
+// moved smoothly. The records are now kept with their arrival time and played RPC_DELAY_MS late, interpolated (position lerp, rotation
+// nlerp). A jump over 4 m (seek, respawn) starts over; no new record (pause) holds the last one.
+#define RPC_N 16
+#define RPC_DELAY_MS 70.0
+static struct { int slot, n; double t[RPC_N]; float p[RPC_N][3], q[RPC_N][4], raw[7]; } g_rpcam = {.slot = -1};
+static double rpc_now(void) {
+    LARGE_INTEGER c, f;
+    QueryPerformanceCounter(&c); QueryPerformanceFrequency(&f);
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+static int rpl_peer_cam_smooth(int slot, float *pos, float *q) {
+    float cp[3], cq[4];
+    if (!rpl_peer_cam(slot, cp, cq)) { g_rpcam.n = 0; return 0; }
+    double now = rpc_now();
+    if (slot != g_rpcam.slot) { g_rpcam.slot = slot; g_rpcam.n = 0; }
+    float raw[7] = {cp[0], cp[1], cp[2], cq[0], cq[1], cq[2], cq[3]};
+    if (!g_rpcam.n || memcmp(raw, g_rpcam.raw, sizeof raw)) {
+        if (g_rpcam.n) {
+            const float *lp = g_rpcam.p[(g_rpcam.n - 1) % RPC_N];
+            float d2 = 0; for (int i = 0; i < 3; i++) d2 += (cp[i] - lp[i]) * (cp[i] - lp[i]);
+            if (d2 > 16.0f) g_rpcam.n = 0;
+        }
+        int i = g_rpcam.n % RPC_N;
+        g_rpcam.t[i] = now; memcpy(g_rpcam.p[i], cp, 12); memcpy(g_rpcam.q[i], cq, 16);
+        g_rpcam.n++;
+        memcpy(g_rpcam.raw, raw, sizeof raw);
+    }
+    int cnt = g_rpcam.n < RPC_N ? g_rpcam.n : RPC_N, a = -1, b = -1;
+    double rt = now - RPC_DELAY_MS;
+    for (int k = 0; k < cnt; k++) {                            // newest first: a = the newest record at or before rt, b = the one after it
+        int idx = (g_rpcam.n - 1 - k) % RPC_N;
+        if (g_rpcam.t[idx] <= rt) { a = idx; break; }
+        b = idx;
+    }
+    if (a < 0) a = (g_rpcam.n - cnt) % RPC_N, b = -1;            // all newer than rt (just started): the oldest, held
+    float al = 0.0f;
+    if (b >= 0 && g_rpcam.t[b] > g_rpcam.t[a]) al = (float)((rt - g_rpcam.t[a]) / (g_rpcam.t[b] - g_rpcam.t[a]));
+    if (b < 0 || !(al > 0.0f)) al = 0.0f, b = a;
+    if (al > 1.0f) al = 1.0f;
+    float dot = 0; for (int i = 0; i < 4; i++) dot += g_rpcam.q[a][i] * g_rpcam.q[b][i];
+    float sg = dot < 0 ? -1.0f : 1.0f, qn = 0;
+    for (int i = 0; i < 3; i++) pos[i] = g_rpcam.p[a][i] + (g_rpcam.p[b][i] - g_rpcam.p[a][i]) * al;
+    for (int i = 0; i < 4; i++) { q[i] = g_rpcam.q[a][i] * (1.0f - al) + g_rpcam.q[b][i] * sg * al; qn += q[i] * q[i]; }
+    if (!(qn > 1e-6f)) { memcpy(q, g_rpcam.q[a], 16); return 1; }
+    qn = 1.0f / __builtin_sqrtf(qn);
+    for (int i = 0; i < 4; i++) q[i] *= qn;
+    return 1;
+}
+
 // feature_freecam asks: camera position (and in first person the look) for this frame. fw = the free camera's own look (mouse).
 // Returns 0 = free flight, 1 = position set (look stays the mouse's), 2 = position and look set.
 static int rpl_cam_override(float *p, float *look, const float *fw) {
     if (!rpl_live() || g_rpl_view == 0 || g_rpl_target < 0) return 0;
     if (g_rpl_view == 2) {
         float cp[3], q[4];
-        if (!rpl_peer_cam(g_rpl_target, cp, q)) return 0;
+        if (!rpl_peer_cam_smooth(g_rpl_target, cp, q)) return 0;
         static const float Z[3] = {0, 0, 1};
         float fz[3];
         q_rot(q, Z, fz);
