@@ -51,13 +51,19 @@ import level_edit as le  # noqa: E402
 import ndpak  # noqa: E402
 
 VERSION = 2                                                       # 2: every draw entry of a placement at its own matrix
-PLAN_VERSION = 2                                                  # 2: gap beams
+PLAN_VERSION = 4                                                  # 2: gap beams  3: free eyes (floors the campaign never stood on) + camera volume
 SHADOW = re.compile(r"shadow", re.I)
 VEG = re.compile(r"veg|(?<!s)tree|leaf|leaves|branch|bush|plant|grass|ivy|foliage", re.I)
 SKIP = re.compile(r"^(to1-|sky-|part-|audio-)|-audio$|-const(-|$)")
 PAGE_MAX = 0xFFFE0
 DEFAULTS = {"reach": 45.0, "dirs": 6000, "grid": 2.0, "inherit": 2.0, "widen_max": 16, "cam_r": 2.4, "cam_up": 0.6,
-            "beam_rays": 400, "beam_deg": 10.0, "beam_vox": 1.0, "beam_bins": 642}
+            "beam_rays": 400, "beam_deg": 10.0, "beam_vox": 1.0, "beam_bins": 642,
+            # free eyes: walkable floors of the EDITED world the campaign navmesh never covered (garage, new lanes, behind deleted shelves),
+            # flood-filled from the navmesh (step <= free_step m between free_cell m cells, at most free_far m from it).  What a free eye sees
+            # is opened whole (not only what the edit changed): the campaign PVS was never built for a camera there.
+            "free_cell": 1.5, "free_step": 1.3, "free_far": 15.0, "free_nav": 2.0,
+            # the third-person camera orbits the player (a small turn moves it across cells): eyes over its whole volume, voxel-deduped
+            "cam_h": [1.0, 1.7, 2.4], "cam_rings": [1.2, 2.4], "cam_n": 8, "cam_vox": 1.5}
 
 
 # ============================================================================================== geometry
@@ -275,6 +281,111 @@ def nav_eyes(path, bounds, step):
     return np.concatenate([F + np.array([0, h, 0], np.float32) for h in (0.9, 1.6, 2.3)]).astype(np.float64)
 
 
+def floor_cells(worlds_T, F, bounds, rem, cfg):
+    """walkable floor cells of the edited world reachable from the navmesh floor points F -> (cells (n,3), free (n,) = farther than free_nav from F)"""
+    x0, x1, z0, z1 = bounds
+    cs, step = float(cfg["free_cell"]), float(cfg["free_step"])
+    P = []
+    rng = np.random.default_rng(0)
+    for T, fol in worlds_T:
+        if not len(T):
+            continue
+        T = T.astype(np.float64)
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        ln = np.linalg.norm(n, axis=1)
+        c = T.mean(1)
+        up = (n[:, 1] > 0.7 * np.maximum(ln, 1e-12)) & ~fol
+        up &= (c[:, 0] >= x0 - 5) & (c[:, 0] <= x1 + 5) & (c[:, 2] >= z0 - 5) & (c[:, 2] <= z1 + 5)
+        if len(rem):
+            dd = np.full(len(c), np.inf)
+            for bx in rem:
+                dd = np.minimum(dd, np.linalg.norm(np.maximum(0, np.maximum(bx[:3] - c, c - bx[3:])), axis=1))
+            up &= dd <= cfg["reach"] + 10
+        T, area = T[up], 0.5 * ln[up]
+        if not len(T):
+            continue
+        k = np.clip(np.ceil(area / (0.5 * cs * cs)), 1, 400).astype(int)
+        ti = np.repeat(np.arange(len(T)), k)
+        u, v = rng.random(len(ti)), rng.random(len(ti))
+        f = u + v > 1
+        u[f], v[f] = 1 - u[f], 1 - v[f]
+        A = T[ti]
+        P.append(A[:, 0] + (A[:, 1] - A[:, 0]) * u[:, None] + (A[:, 2] - A[:, 0]) * v[:, None])
+    if not P:
+        return np.zeros((0, 3)), np.zeros(0, bool)
+    P = np.concatenate(P)
+    key = np.stack([np.floor(P[:, 0] / cs), np.floor(P[:, 2] / cs), np.floor(P[:, 1] / 0.5)], 1).astype(np.int64)
+    key, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.ravel()
+    Y = np.full(len(key), -1e9)
+    np.maximum.at(Y, inv, P[:, 1])                                # the cell's highest floor sample in its 0.5 m band
+    cells = np.stack([(key[:, 0] + 0.5) * cs, Y, (key[:, 1] + 0.5) * cs], 1)
+    col = {}
+    for i, (a, b) in enumerate(key[:, :2].tolist()):
+        col.setdefault((a, b), []).append(i)
+    ok = np.ones(len(cells), bool)                                # no headroom (a floor band 0.5..1.8 m above: under tables / shelves / stairs)
+    for idx in col.values():
+        if len(idx) < 2:
+            continue
+        ys = Y[idx]
+        for q, i in enumerate(idx):
+            d = ys - ys[q]
+            if ((d > 0.5) & (d < 1.8)).any():
+                ok[i] = False
+    from scipy.spatial import cKDTree
+    if not len(F):
+        return np.zeros((0, 3)), np.zeros(0, bool)
+    tf = cKDTree(F[:, [0, 2]])
+    dnav = tf.query(cells[:, [0, 2]])[0]
+    seen = np.zeros(len(cells), bool)
+    for i in np.nonzero(ok & (dnav <= cs))[0]:
+        if any(abs(F[j, 1] - cells[i, 1]) <= step for j in tf.query_ball_point(cells[i, [0, 2]], cs)):
+            seen[i] = True
+    stack = list(np.nonzero(seen)[0])
+    while stack:                                                  # flood fill: 8 neighbours, step up / down <= free_step
+        i = stack.pop()
+        a, b = key[i, 0], key[i, 1]
+        for da in (-1, 0, 1):
+            for db in (-1, 0, 1):
+                for j in col.get((a + da, b + db), ()):
+                    if not seen[j] and ok[j] and abs(Y[j] - Y[i]) <= step and dnav[j] <= cfg["free_far"]:
+                        seen[j] = True
+                        stack.append(j)
+    return cells[seen], dnav[seen] > float(cfg["free_nav"])
+
+
+def cam_volume(floor, cfg):
+    """camera eyes around standing floor points: cam_h above the floor x (the head + rings cam_rings of cam_n directions), voxel-deduped"""
+    if not len(floor):
+        return np.zeros((0, 3)), np.zeros(0, int)
+    off = []
+    for h in cfg["cam_h"]:
+        off.append((0.0, h, 0.0))
+        for r in cfg["cam_rings"]:
+            for a in np.linspace(0, 2 * np.pi, int(cfg["cam_n"]), endpoint=False):
+                off.append((np.cos(a) * r, h, np.sin(a) * r))
+    off = np.array(off)
+    C = (floor[:, None, :] + off[None]).reshape(-1, 3)
+    src = np.repeat(np.arange(len(floor)), len(off))
+    _, idx = np.unique(np.floor(C / float(cfg["cam_vox"])).astype(np.int64), axis=0, return_index=True)
+    idx = np.sort(idx)
+    return C[idx], src[idx]
+
+
+def logged_cams(key):
+    """camera positions logged in matches (vistrace / holemark lines kept in re/maps/seeds/<key>-cams.txt): real viewers, free eyes"""
+    f = os.path.join(le.MAIN, "re", "maps", "seeds", key + "-cams.txt")
+    if not os.path.exists(f):
+        return np.zeros((0, 3))
+    rx = re.compile(r"cam=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)")
+    P = [[float(x) for x in m.groups()] for m in (rx.search(ln) for ln in open(f, encoding="latin1")) if m]
+    if not P:
+        return np.zeros((0, 3))
+    P = np.array(P)
+    _, idx = np.unique(np.round(P / 0.5).astype(np.int64), axis=0, return_index=True)
+    return P[np.sort(idx)]
+
+
 def eyes(seed, bounds, rem, cfg):
     E = nav_eyes(seed, bounds, cfg["grid"])
     H = E[len(E) // 3:2 * len(E) // 3]                        # the +1.6 copies
@@ -354,7 +465,7 @@ def cone(n, half_deg):
     return np.stack([np.cos(th) * s, np.sin(th) * s, c], 1)
 
 
-def cast(worlds, E, e2l, voids, cfg, log):
+def cast(worlds, E, e2l, voids, cfg, log, free=frozenset()):
     """worlds {"edited": [(level, T, own, fol)], "original": [...]}; e2l {level: [leaves per eye]}; voids {level: set of eye ids outside every record}
     -> {pass: ({level: {leaf: set(placements)}}, {level: {eye: set(placements)}})} for "edited", "original" and "beam".
 
@@ -366,6 +477,9 @@ def cast(worlds, E, e2l, voids, cfg, log):
     dirs = int(cfg["dirs"])
     sc = {t: scene_of(w) for t, w in worlds.items()}
     out = {t: ({lv: {} for lv in e2l}, {lv: {} for lv in e2l}) for t in worlds}
+    fh = {lv: {} for lv in e2l}                                   # leaf -> everything a FREE eye in it sees (edited world)
+    fa = np.zeros(len(E), bool)
+    fa[list(free)] = True
     gaps = {}                                                     # (voxel, direction bin) -> (point, dir, eyes)
     D0 = fib_sphere(dirs)
     BINS = fib_sphere(int(cfg["beam_bins"]))
@@ -383,6 +497,8 @@ def cast(worlds, E, e2l, voids, cfg, log):
             for e_, j in np.unique(np.stack([eye[rid], js], 1), axis=0):
                 for nd in e2l[lv][e_]:
                     hits[lv].setdefault(nd, set()).add(int(j))
+                    if t == "edited" and fa[e_]:
+                        fh[lv].setdefault(nd, set()).add(int(j))
                 if e_ in voids[lv]:
                     vh[lv].setdefault(int(e_), set()).add(int(j))
         return f
@@ -409,6 +525,7 @@ def cast(worlds, E, e2l, voids, cfg, log):
                     gaps[tuple(key[first[u]])][2].add(e_)
     log("    vis rays: %d eyes x %d rays, %d gap beams, %.0f s" % (len(want), dirs, len(gaps), time.time() - t0))
     out["beam"] = ({lv: {} for lv in e2l}, {lv: {} for lv in e2l})
+    out["free"] = (fh, {})
     if gaps:
         t1 = time.time()
         C = cone(int(cfg["beam_rays"]), float(cfg["beam_deg"]))
@@ -458,6 +575,30 @@ def mask_of(bits, js):
 
 
 # ============================================================================================== plan
+def drawn_placements(path, E, cache_dir):
+    """placements of a level its own PVS draws from at least one eye (None: the level has no PVS -> all of them).  A pass-through level's
+    far-view proxies (pat-jackson-library-path-wide: pat-jackson-wide-warehouse-complex-a, a hull over the whole Supermarket block) are in
+    no record at any play spot, so the game never draws them there; as occluders they stopped every ray (12-09 user: the dumpster at the
+    end of the new hall stayed culled)."""
+    try:
+        v = le.VisInfo(ndpak.Pak(path))
+    except Exception:
+        return None
+    if not v.cnt:
+        return None
+    recs = [(k, v.rec(k)[1]) for k in range(v.cnt)]
+    bits = geom_cached(path, cache_dir)[3]
+    pv, seen = 0, set()
+    for pt in E:
+        for nd in leaves_at(v, pt, recs):
+            if nd in seen:
+                continue
+            seen.add(nd)
+            r = v.decode(v.p.q(nd + 0x10), v.base_of(nd))
+            pv |= int.from_bytes(r[0], "little") if r else 0
+    return {j for j in range(len(bits)) if pv & mask_of(bits, [j])}
+
+
 def plan(key, cfg, finals, srcs, cache_dir, log=print):
     """finals / srcs: {level: pak path} for every geometry level (edited world / original world).
     -> {level: {"res": {leaf: (own, add)}, "grown": {record: box}}} for the vis levels, and a report"""
@@ -469,7 +610,27 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
     if not os.path.exists(seed):
         raise SystemExit("vis_rays %s: no navmesh seed %s (eyes)" % (key, seed))
     E = eyes(seed, m["bounds"], rem, cfg)
-    log("  vis rays %s: %d eyes within %.0f m of %d removals" % (key, len(E), cfg["reach"], len(rem)))
+    nE = len(E)
+    # floors the campaign navmesh never covered (opened lanes, the garage, behind deleted shelves) + the camera volume around every floor +
+    # cameras logged in matches.  Free eyes (off the navmesh, logged cameras) open EVERYTHING they see; navmesh eyes only what the edit changed.
+    Fn = nav_eyes(seed, m["bounds"], cfg["grid"])
+    Fn = Fn[:len(Fn) // 3] - np.array([0, 0.9, 0])
+    cells, cfree = floor_cells([geom_cached(f, cache_dir)[0:3:2] for f in finals.values()], Fn, m["bounds"], rem, cfg)
+    Cn, _ = cam_volume(cells[~cfree], cfg)
+    Cf, _ = cam_volume(cells[cfree], cfg)
+    Lc = logged_cams(key)
+    def near(X):
+        if not len(X):
+            return X
+        dd = np.full(len(X), np.inf)
+        for bx in rem:
+            dd = np.minimum(dd, np.linalg.norm(np.maximum(0, np.maximum(bx[:3] - X, X - bx[3:])), axis=1))
+        return X[dd <= cfg["reach"] + 10]
+    Cn, Cf, Lc = near(Cn), near(Cf), near(Lc)
+    E = np.concatenate([E, Cn, Cf, Lc]) if len(Cn) + len(Cf) + len(Lc) else E
+    free = set(range(nE + len(Cn), len(E)))
+    log("  vis rays %s: %d eyes within %.0f m of %d removals (navmesh %d, camera volume %d, free floors %d cells -> %d, logged cameras %d)" % (
+        key, len(E), cfg["reach"], len(rem), nE, len(Cn), int(cfree.sum()), len(Cf), len(Lc)))
     vis, e2l, voids = {}, {}, {}
     for lv in cfg["levels"]:
         v = le.VisInfo(ndpak.Pak(srcs[lv]))
@@ -493,13 +654,25 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
         e2l[lv], voids[lv] = el, vo
         vis[lv]["recs"] = recs
         log("    %-34s %d leaves, %d opened, %d eyes outside every record" % (lv, len(L), len(opened), len(vo)))
+    drawn = {}                                  # pass-through levels: only what their own PVS draws from some eye occludes
+    for lv, pth in srcs.items():
+        if lv in vis:
+            continue
+        d = drawn_placements(pth, E, cache_dir)
+        if d is not None:
+            drawn[lv] = d
+            n = len(geom_cached(pth, cache_dir)[3])
+            log("    %-34s pass-through: %d of %d placements drawn from some eye occlude, the rest never" % (lv, len(d), n))
     worlds = {}
     for tag, paths in (("edited", finals), ("original", srcs)):
         worlds[tag] = []
         for lv, pth in paths.items():
             T, own, fol, bits = geom_cached(pth, cache_dir)
+            if lv in drawn:
+                k = np.isin(own, sorted(drawn[lv]))
+                T, own, fol = T[k], own[k], fol[k]
             worlds[tag].append((lv, T, own, fol))
-    passes = cast(worlds, E, e2l, voids, cfg, log)
+    passes = cast(worlds, E, e2l, voids, cfg, log, free)
     del worlds
     for lv in vis:                                              # beams: behind a gap, never in front in the original world
         for nd, js in passes["beam"][0][lv].items():
@@ -535,7 +708,7 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
         _, _, _, bits0 = geom_cached(srcs[lv], cache_dir)
         if not np.array_equal(bits, bits0):
             raise SystemExit("vis_rays %s: the edited pak's placement bit ranges differ from the source (placements added / removed?)" % lv)
-        hE, hO, hB = passes["edited"][0][lv], passes["original"][0][lv], passes["beam"][0][lv]
+        hE, hO, hB, hF = passes["edited"][0][lv], passes["original"][0][lv], passes["beam"][0][lv], passes["free"][0][lv]
         res = {}
         eyed = set(nd for x in e2l[lv] for nd in x) | set(vadd[lv])
         box = {}
@@ -545,7 +718,7 @@ def plan(key, cfg, finals, srcs, cache_dir, log=print):
                 continue
             r = v.decode(off, base)
             own = int.from_bytes(r[0], "little") if r else 0
-            add = mask_of(bits, (hE.get(nd, set()) - hO.get(nd, set())) | hB.get(nd, set()) | vadd[lv].get(nd, set())) & ~own
+            add = mask_of(bits, (hE.get(nd, set()) - hO.get(nd, set())) | hB.get(nd, set()) | hF.get(nd, set()) | vadd[lv].get(nd, set())) & ~own
             res[nd] = (own, add)
         src_eyed = [nd for nd in res if nd in eyed and res[nd][1]]
         ni = 0
@@ -654,7 +827,7 @@ def fit_encode(v, mask, slot, max_extra=None):
     return None
 
 
-def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=print):
+def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=print, force_append=frozenset()):
     """the plan of one level into a copy of its shipped pak -> stats dict (raises on any verify failure)"""
     src = open(src_path, "rb").read()
     d = bytearray(open(shipped_path, "rb").read())
@@ -699,6 +872,7 @@ def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=
     gpage = starts[sp[0]]
     gsize = pa[gpage][1]
     app = bytearray()
+    shared = {}                                       # identical new streams share one appended copy
     st = {"in_place": 0, "widened": 0, "appended": 0, "extra_bits": 0, "grown_records": len(grown)}
     expect = {}
     for nd, (own, add) in res.items():
@@ -710,25 +884,35 @@ def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=
         r = vs.decode(off, base)
         sl = (r[1] + 7) // 8
         enc = vs.encode(new.to_bytes(max((new.bit_length() + 7) // 8, 1), "little"))
+        if nd in force_append:
+            sl = -1                                   # a leaf the verify caught in place: its own appended stream
         if len(enc) <= sl:
             d[base + off:base + off + len(enc)] = enc
             st["in_place"] += 1
             continue
-        ft = fit_encode(vs, new, sl, widen_max) if widen_max > 0 else None
+        ft = fit_encode(vs, new, sl, widen_max) if widen_max > 0 and sl >= 0 else None
         if ft is not None and bin(ft[1] & ~new).count("1") <= widen_max:
             d[base + off:base + off + len(ft[0])] = ft[0]
             st["extra_bits"] += bin(ft[1] & ~new).count("1")
             expect[nd] = ft[1]
             st["widened"] += 1
             continue
-        rel = gsize + len(app)
-        app += enc
+        rel = shared.get(enc)
+        if rel is None:
+            rel = shared[enc] = gsize + len(app)
+            app += enc
+        else:
+            st["shared"] = st.get("shared", 0) + 1
         struct.pack_into("<Q", d, nd + 0x10, rel)
         struct.pack_into("<H", d, vs.vfix[nd + 0x10][1] + 2, gpage)
         st["appended"] += 1
     while len(app) % 16:
         app.append(0)
     if gsize + len(app) > PAGE_MAX:
+        if widen_max < 256:                           # widen more leaves in place (a few more visible cells each) instead of appending
+            log("    vis rays: %s: stream page %d would grow to %#x > %#x: widening up to %d bits in place" % (
+                os.path.basename(out_path), gpage, gsize + len(app), PAGE_MAX, max(widen_max, 8) * 2))
+            return write_level(src_path, shipped_path, out_path, res, grown, max(widen_max, 8) * 2, log, force_append)
         raise SystemExit("vis_rays: stream page %d would grow to %#x > %#x" % (gpage, gsize + len(app), PAGE_MAX))
     if app:
         gst = pa[gpage][0]
@@ -746,17 +930,24 @@ def write_level(src_path, shipped_path, out_path, res, grown, widen_max=16, log=
     p2 = ndpak.Pak(tmp)
     v2 = le.VisInfo(p2)
     L2 = v2.leaves()
-    bad = 0
+    bad, bad_nd = 0, set()
     for (k, nd, off, clo, chi, base), (k2, nd2, off2, clo2, chi2, base2) in zip(L, L2):
         r1, r2 = vs.decode(off, base), v2.decode(off2, base2)
         want = expect.get(nd, int.from_bytes(r1[0], "little") if r1 else None)
         got = int.from_bytes(r2[0], "little") if r2 else None
-        bad += want != got
+        # a byte value the level's Huffman table has no code for is widened to a coded superset (level_edit.encode): more visible, never less
+        wrong = want != got and (want is None or got is None or (got & want) != want or bin(got & ~want).count("1") > 8 * 4)
+        bad += wrong
+        if wrong:
+            bad_nd.add(nd)
     ok = len(L) == len(L2) and not bad and len(p2.items) == len(vs.p.items) and len(p2.submeshes) == len(vs.p.submeshes)
     raw = max(s + z for s, z, f in pa)
     ok &= len(d) == len(open(shipped_path, "rb").read()) + len(app) and d[raw + len(app):] == open(shipped_path, "rb").read()[raw:]     # VRAM trailer intact
     if not ok:
         os.remove(tmp)
+        if bad_nd and not (bad_nd <= set(force_append)) and len(L) == len(L2):
+            log("    vis rays: %s: %d leaves wrong after the in-place write: they get their own appended streams" % (os.path.basename(out_path), bad))
+            return write_level(src_path, shipped_path, out_path, res, grown, widen_max, log, frozenset(force_append) | bad_nd)
         raise SystemExit("vis_rays: verify failed on %s (%d leaves wrong)" % (os.path.basename(out_path), bad))
     os.replace(tmp, out_path)
     return st
@@ -837,7 +1028,8 @@ def apply_to(written, e, work_dir, out_dir, game=None, log=print):
     os.makedirs(rdir, exist_ok=True)
     import codesig
     code = codesig.code_sig(os.path.abspath(__file__), 12)          # code, not text (comments / docstrings do not re-run the rays)
-    sig = hashlib.sha1(json.dumps({"cfg": cfg, "code": code, "v": VERSION, "pv": PLAN_VERSION, "rem": [x.get("box") for x in m["edits"] if x.get("action") == "remove"],
+    camf = os.path.join(le.MAIN, "re", "maps", "seeds", key + "-cams.txt")
+    sig = hashlib.sha1(json.dumps({"cfg": cfg, "code": code, "v": VERSION, "pv": PLAN_VERSION, "cams": file_digest(camf) if os.path.exists(camf) else None, "rem": [x.get("box") for x in m["edits"] if x.get("action") == "remove"],
                                    "in": {lv: file_digest(p) for lv, p in sorted(finals.items())},
                                    "src": {lv: file_digest(p) for lv, p in sorted(srcs.items())}}, sort_keys=True).encode()).hexdigest()[:16]
     stamp = os.path.join(rdir, key + ".stamp")
