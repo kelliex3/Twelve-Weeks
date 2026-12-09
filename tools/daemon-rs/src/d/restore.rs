@@ -19,6 +19,8 @@ const CZCOPY_MAX: usize = 16 * 1024;
 const CZCOPY_EVERY_S: f64 = 240.0;
 const CZCOPY_STALE_S: f64 = 600.0;
 const CZCOPY_KEEP: i64 = 20;
+/// the public release, 2026-11-19 12:00 UTC (= the ext's CZ_OG_UNTIL): an account seen before it is OG
+const OG_UNTIL: f64 = 1795089600.0;
 
 /// account key (steam id or install id) -> (time, reply text)
 static RESTORE_CACHE: LazyLock<Mutex<HashMap<String, (f64, String)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -230,6 +232,11 @@ pub fn restore_op(pl: &[u8]) -> Option<Vec<u8>> {
             }
         }
         let (mut txt, k) = restore_text(c, &toks, &keys)?;
+        // OG (bong mask): an account first seen before the public release opens it, whatever the PC's own file dates say (a
+        // reinstall or a new PC makes them new). The ext's cz_og_tick keeps the same moment (CZ_OG_UNTIL).
+        if crate::private::ident_first_seen(c, sid, &toks)?.is_some_and(|t| t > 0.0 && t < OG_UNTIL) {
+            txt.push_str("\nog\t1");
+        }
         if ver >= 2 {
             let (cp, nc) = copies_text(c, sid, &toks)?;
             if nc > 0 {

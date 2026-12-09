@@ -130,6 +130,10 @@ pub fn steam_own_op(_pl: &[u8], _ip: &str) -> Vec<u8> {
 pub fn steam_restore_id(_c: &rusqlite::Connection, _token: &str, sid: i64) -> i64 {
     sid
 }
+/// unlock restore: when the server first saw an account (private build only; here unknown, so no OG by account)
+pub fn ident_first_seen(_c: &rusqlite::Connection, _sid: i64, _toks: &[String]) -> rusqlite::Result<Option<f64>> {
+    Ok(None)
+}
 /// a finding of the match server about one player of a dedicated match (private build only)
 #[allow(clippy::too_many_arguments)]
 pub fn matchd_finding(_token: &str, _mid: &str, _sid: &str, _slot: i64, _kind: &str, _n: i64, _v1: f64, _v2: f64, _w: &str, _act: &str, _detail: &str) {}
