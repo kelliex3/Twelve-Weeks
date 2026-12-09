@@ -578,7 +578,7 @@ def mask_of(bits, js):
 def drawn_placements(path, E, cache_dir):
     """placements of a level its own PVS draws from at least one eye (None: the level has no PVS -> all of them).  A pass-through level's
     far-view proxies (pat-jackson-library-path-wide: pat-jackson-wide-warehouse-complex-a, a hull over the whole Supermarket block) are in
-    no record at any play spot, so the game never draws them there; as occluders they stopped every ray (12-09 user: the dumpster at the
+    no record at any play spot, so the game never draws them there; as occluders they stopped every ray (user report: the dumpster at the
     end of the new hall stayed culled)."""
     try:
         v = le.VisInfo(ndpak.Pak(path))
