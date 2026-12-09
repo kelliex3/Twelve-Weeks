@@ -2377,8 +2377,10 @@ static int g_mdg_whiff;   // the current mdg_start is a free duel dodge with no 
 static int g_mdg_heavy;   // ps36: the current mdg_start is the heavy dodge (see MDG_HEAVY_RATE)
 static struct { uint32_t slot; uint64_t ms; } g_mdg_qpress;   // A dodge press refused by the running -hit pair (mdu_dodge_press 0), fired when the pair lets us go
 static int mdu_dodge_press(uint32_t slot);   // melee_duel.c
+static int mdu_fing_on_us(uint32_t s);       // melee_duel.c ps59: the partner's finisher windup is on us (guaranteed: no dodge)
 static int mdu_vic_dodge_exit(uint64_t now);   // melee_duel.c: past the -hit reaction's exit point with a follow-up swing in flight
 static void mdg_start(uint32_t slot, uint64_t now) {
+    if (mdu_fing_on_us(slot)) { static int nf; if (LOGCAP(nf, 40)) xlog("dodge: ps59 press refused - slot %u's finisher windup is on us (a started finisher is guaranteed; t2r-fin-guaranteed-old.txt = old)", slot); return; }
     if (!mdu_dodge_press(slot)) { g_mdg_qpress.slot = slot; g_mdg_qpress.ms = now; return; }   // The -hit pair on us keeps the body (no follow-up swing to dodge); queued
     // (the press message goes out at the end of this function, once the into-the-blow ruling is known)
     uint64_t prev = g_mdg.last_dodge_ms;
@@ -2622,6 +2624,7 @@ static void mdg_tick(void) {
     if (slot >= 0 && !md56_time_only() && md56_counter_from((uint32_t)slot, now)) {   // ps56: a dodge counter's swing opens no window / prompt (it cannot be dodged)
         static uint64_t lsw; if (lsw != g_md56_ctrsw_ms[slot]) { lsw = g_md56_ctrsw_ms[slot]; xlog("dodge: ps56 no window for slot %d's swing - its dodge counter (SWING %llu ms ago, it dodged our blow %llu ms ago)", slot, (unsigned long long)(now - g_md56_ctrsw_ms[slot]), (unsigned long long)(now - g_md56_dodged_ms[slot])); }
         slot = -1; }
+    if (slot >= 0 && mdu_fing_on_us((uint32_t)slot)) slot = -1;   // ps59: a started finisher windup on us opens no dodge window / prompt
     int open = slot >= 0;
     static int win_slot = -1; static uint64_t win_ms;              // the last window's attacker (an engine dodge that missed our press edge still dodges its blow)
     if (open) { win_slot = slot; win_ms = now; }

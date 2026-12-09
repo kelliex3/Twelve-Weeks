@@ -312,6 +312,15 @@ static int mdu_fw_weapon_intro(const mdu_row_t *m) {
 }
 static int mdu_fwpunch_on(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; int o = GetFileAttributesA("t2r-fin-intro-windup.txt") == INVALID_FILE_ATTRIBUTES; if (o != v) xlog("DUEL: finisher windup mode %s", o ? "PUNCH: the lethal swing lands at its own SP time, the finisher's -sync pair starts at its contact (t2r-fin-intro-windup.txt = the SP intro windup)" : "SP INTRO (t2r-fin-intro-windup.txt): the lethal swing is replaced by the finisher's SP intro"); v = o; } return v; }
 static int g_mdu_fw_ptc[T2R_MAX_PEERS]; static uint64_t g_mdu_fw_rsid[T2R_MAX_PEERS], g_mdu_fw_rend[T2R_MAX_PEERS];   // victim side: the partner's finisher windup (its contact ms on its clock, the replica clip, its end here)
+// ps59 GUARANTEED FINISHER (user 12-09 on the Houses clip, our finisher intro cut at +188 ms by the victim's switchblade clash: "just make the finishers guaranteed
+// kills ... it means youre on low enough health to die anyways and otherwise it just poses visual issues all around"): a finisher windup that has started can no
+// longer be clashed, parried, traded or dodged. Victim side (its SWING names the finisher row): no dodge window, our running swing is stopped (engine move
+// cancelled, no contact), no melee move starts on us until its contact, no clash pend. Attacker side: the target's SWING during our windup starts no clash and
+// plays no replica. A third player can still break it (a hit on the attacker). t2r-fin-guaranteed-old.txt = old (clash / dodge / trade as before).
+static int mdu_fing_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-fin-guaranteed-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
+static int g_mdu_fing_rx;   // mdp_note_swing: the SWING being noted is a finisher windup (no clash on it)
+static int mdu_fing_on_us(uint32_t s) { return s < T2R_MAX_PEERS && !mdu_fing_off() && g_mdu_fw_rsid[s] && GetTickCount64() < g_mdu_fw_rend[s]; }
+static void mdp_fing_drop(uint32_t slot);   // melee_duel_parry.c
 // v5-dis2 (the wall finisher played with the axe missing; A log 43985-44020): the windup's cancel-melee-action makes the engine's melee script
 // (exe+2c4c8d, the same frame) run player-begin-holster on our armed body -> the PlayerHolsterWeaponAnimAction put-away (43986) -> 31 frames later its finish
 // (PlayerHolsterFinishWeaponAnimAction -> HolsterItemFromAnimActionPhase1 -> PutWeaponInHolster, own-held 2bb2c011 -> 0 at 44017): the 570 ms windup ran to its
@@ -1722,6 +1731,11 @@ static void mdu_swing_note(int started, uint64_t move) {
     int r = mdu_row_of(move), kill_sub = 0;
     // (a swing was DODGED - 'melee locked 650 ms' - and 90 ms later a LETHAL swing started with no wind-up and its finisher
     // killed the dodger mid dodge step, through a crate): a melee move that starts on us inside the MISS recovery is cancelled on its first frame.
+    if (g_mdu.on && g_mdu.slot >= 0 && mdu_fing_on_us((uint32_t)g_mdu.slot) && !pul_drag_move(move)) {   // ps59: the partner's finisher windup is on us
+        uint64_t me0 = SID_PLAYER, cr = dc_call(0x394888944e949d5fULL /* cancel-melee-action */, 1, &me0);
+        DULOG("DUEL: u%04x ps59 melee move %016llx started while slot %d's finisher windup is on us (%lld ms to its contact) - cancelled (-> %llx): a started finisher is guaranteed", g_mdu.uid, (unsigned long long)move, g_mdu.slot, (long long)(g_mdu_fw_rend[g_mdu.slot] - 150 - GetTickCount64()), (unsigned long long)cr);
+        g_mdu.sw_on = 0; return;
+    }
     if (g_mdu.on && g_mdg.atk_lock_until > GetTickCount64() && !pul_drag_move(move) && GetFileAttributesA("t2r-duel-miss-lock-soft.txt") == INVALID_FILE_ATTRIBUTES) {
         uint64_t me0 = SID_PLAYER, cr = dc_call(0x394888944e949d5fULL /* cancel-melee-action */, 1, &me0);
         DULOG("DUEL: u%04x melee move %016llx started inside the MISS recovery (%d ms left) - cancelled (-> %llx), no swing", g_mdu.uid, (unsigned long long)move, (int)(g_mdg.atk_lock_until - GetTickCount64()), (unsigned long long)cr);
@@ -3434,7 +3448,9 @@ static void mdu_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
             if (fin >= 0) { fim = (int)(cd_seg_len(fin, 0) * 1000.0f + 0.5f); if (fim < 100) { DULOG("DUEL: slot %u's finisher windup %s: its SP intro is not loaded here (%d ms) - a normal swing", slot, CD_PAIRS[fin].name + 3, fim); fin = -1; } }
             if (fin >= 0 && (tce_w < fim || tce_w > fim + 150)) tce_w = fim;
             g_mdu_fw_ptc[slot] = fin >= 0 ? tce_w : 0;
+            g_mdu_fing_rx = fin >= 0 && !mdu_fing_off();
             mdp_note_swing(slot, buf[4], fin >= 0 ? tce_w : m->tc_ms, now);   // melee_duel_parry.c
+            g_mdu_fing_rx = 0;
             md56_note_swing(slot, fin >= 0 ? NULL : m->move, now);           // melee_dodge.c ps56: only a dodge-attack row is an undodgeable counter
             uint64_t t0 = now - (uint64_t)psync_oneway((int)slot), ph = puppet_handle(slot); uint64_t pw = 0;
             if (ph) mdl_begin_row(buf[4], ph, (int)slot, m->tc_ms);               // measure the row on the replica too (melee_dodge.c)
@@ -3463,6 +3479,14 @@ static void mdu_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
                       g_mdu.uid, slot, m->move, CD_PAIRS[fin].name + 3, CD_PAIRS[fin].seg[0].att, fim, tce_w, tce_w - (int)psync_oneway((int)slot), (long long)(g_mdu.vsw_end[slot] - now));
                 if (!mdp_nosw44(slot, "finisher windup")) {   // (a windup that lost the first-wins ruling: no intro replica, no gasp, no early draw, no latch)
                 g_mdu_fw_rsid[slot] = fnv64(CD_PAIRS[fin].seg[0].att); g_mdu_fw_rend[slot] = now + (uint64_t)tce_w + 150;
+                if (!mdu_fing_off()) {   // ps59: guaranteed - no dodge window, our swing stopped, no clash pend
+                    int had = g_mdu.on && g_mdu.sw_on && !g_mdu.sw_done && g_mdu.slot == (int)slot;
+                    if (had) { uint64_t me0 = SID_PLAYER; dc_call(0x394888944e949d5fULL /* cancel-melee-action */, 1, &me0); mdu_swing_stop("ps59: the partner's finisher windup is on us - a started finisher is guaranteed (no clash / parry / trade)"); }
+                    mdp_fing_drop(slot);
+                    g_mdu.vsw_end[slot] = now;
+                    DULOG("DUEL: u%04x ps59 GUARANTEED finisher from slot %u (%s): no dodge window, our swing %s, our melee locked to its contact in ~%d ms (t2r-fin-guaranteed-old.txt = old)",
+                          g_mdu.uid, slot, CD_PAIRS[fin].name + 3, had ? "stopped" : "none", tce_w - (int)psync_oneway((int)slot));
+                }
                 eb_fin_gasp(SID_PLAYER, slot, g_mdu.uid, "the finisher intro's first frame, victim's screen");   // ps31 D
                 mdu_fw_vic_hold(slot, tce_w);                                                   // ps47: our cut -hit reaction plays on through the intro
                 cd_dis_early_draw(fin);                                                          // v5-disfix: a disarm windup - the weapon we carry is in our hand from the intro's first frame
@@ -3477,6 +3501,9 @@ static void mdu_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
                 g_md50_pri_until = e50; g_md50_pri_slot = (int)slot;
                 if (e50 > g_mdg.atk_lock_until) { DULOG("DUEL: u%04x ps50 DODGER PRIORITY: slot %u countered inside our MISS lock (%lld ms left) - we stay locked to its contact, +%d ms", g_mdu.uid, slot, (long long)(g_mdg.atk_lock_until - now), tc50 + 100); g_mdg.atk_lock_until = e50; }
             }
+            if (g_mdfwu.on && !g_mdfwu.punch && !mdu_fing_off() && (int)slot == g_mdu.slot) {
+                static int nfg; if (LOGCAP(nfg, 40)) DULOG("DUEL: u%04x ps59 slot %u's swing %s during our finisher windup - void (a started finisher is guaranteed): no replica, no clash", g_mdu.uid, slot, m->move);
+            } else
             if (!mdp_nosw44(slot, m->move)) {   // (a swing that lost the first-wins ruling plays no replica)
             dtl_pred_swing(slot, buf[4], buf[6] | (buf[7] << 8), psync_oneway((int)slot));   // duel timeline: the swing clip on its puppet from this message (prediction)
             mct_arm_swing(slot, buf[4], buf[6] | (buf[7] << 8), psync_oneway((int)slot), len >= 9 ? buf[8] : 0);    // melee_duel_contact.c: its puppet is carried onto the pair's contact spot over the windup

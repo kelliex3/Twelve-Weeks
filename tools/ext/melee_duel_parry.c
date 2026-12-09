@@ -291,6 +291,11 @@ static void mdp_expect(int s, uint64_t now, const char *why) {
     g_mdp.exp_until = now + (uint64_t)ms;
     MDLOG("DUEL: PARRY CLASH expected from the lower slot %d (%s) - our contact is held up to %d ms for its pair", s, why, ms);
 }
+// ps59 (melee_duel.c): the partner's finisher windup is on us - no clash / parry of ours is pending or expected on it
+static void mdp_fing_drop(uint32_t slot) {
+    if (g_mdp.pend || (g_mdp.exp_until && g_mdp.p_slot == (int)slot)) MDLOG("DUEL: ps59 clash / parry dropped - slot %u's finisher windup is guaranteed", slot);
+    g_mdp.pend = 0; g_mdp.exp_until = 0;
+}
 // called from mdu_recv when the partner's SWING arrives: remember it; a swing of ours that started within the clash rule of theirs is a clash (lower slot starts it)
 static void mdp_note_swing(uint32_t slot, int row, int tc_ms, uint64_t now) {
     if (row < 0 || row >= (int)MDU_MOVES_N || slot >= T2R_MAX_PEERS) return;
@@ -305,7 +310,7 @@ static void mdp_note_swing(uint32_t slot, int row, int tc_ms, uint64_t now) {
         g_mdp.par_end = 0; g_mdp.par_slot = -1;
     }
     if (bq_ready()) return;   // melee_beat.c: no local clash detection
-    if (g_mdu.on && g_mdu.sw_on && g_mdp.my_t0 && g_mdu.slot == (int)slot && !g_mdp.pend && !g_mdu.pair_on) {
+    if (g_mdu.on && g_mdu.sw_on && g_mdp.my_t0 && g_mdu.slot == (int)slot && !g_mdp.pend && !g_mdu.pair_on && !g_mdu_fing_rx && !(g_mdfwu.on && !g_mdfwu.punch && !mdu_fing_off())) {   // (ps59: no clash with a finisher windup either way)
         int64_t dt = (int64_t)g_mdp.p_t0 - (int64_t)g_mdp.my_t0;
         int ow = (int)psync_oneway((int)slot);
         // the FIRST swing's contact left now: ours (they started after us) or theirs (they started first: their contact = their start + tc on our clock)
