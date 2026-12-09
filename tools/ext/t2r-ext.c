@@ -7713,7 +7713,11 @@ static int pup_swing_hide(uint32_t slot, uint64_t h) {      // 1 = the puppet's 
     uint8_t *pn = h ? pst_npc(h) : NULL, *w = pn ? pst_current(pn) : NULL;
     if (!w || IsBadReadPtr(w + 0x80, 0x18)) return 1;
     uint64_t sid = base_weapon(pst_sid_of(w));
-    if (melee_class_of(sid, NULL) >= 0 || knife_weapon_id(sid)) return 1;      // a melee item (the right one for the swing): shown
+    // A melee item (the right one for the swing) is shown, and the hold must not keep the paired-move restore off it (player report: the attacker's bat was
+    // invisible through two swings and its finisher on us; live log [111461] our pin hid the pinned victim's bat, [111473] it dodged out (ABORT), its swings
+    // and dodge replica kept this hold on, so pup_hide_restore was 'busy' until [111704] 'move over - hidden item shown again'). Now a melee item in the hand
+    // ends the hold for the restore. t2r-pup-swing-melee-busy-old.txt = old (the hold stays on).
+    if (melee_class_of(sid, NULL) >= 0 || knife_weapon_id(sid)) return GetFileAttributesA("t2r-pup-swing-melee-busy-old.txt") != INVALID_FILE_ATTRIBUTES;
     static uint64_t last_w[T2R_MAX_PEERS]; static uint64_t last_f[T2R_MAX_PEERS];
     if (pup_hide_held(h, (int)slot, "swing")) { if (last_w[slot] != sid || g_frame - last_f[slot] > 600) { xlog("puppet swing hide: slot %u swings with %llx in its hand (not a melee item) - hidden while its swings play, shown again after", slot, (unsigned long long)sid); last_w[slot] = sid; } last_f[slot] = g_frame; }
     return 1;
