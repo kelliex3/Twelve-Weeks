@@ -45,8 +45,8 @@ namespace gameplay::throwtest {
 
     // ---- target-side verdicts (the explosives / damage owner calls these on B) ----
     // Logged only on the target instance (t2r-throwtest-target.txt), in the ext's
-    // line shapes. throwtest_log.h is the ext's private table and is gated with
-    // `__has_include` (never fabricated): when it is absent the native format is used.
+    // line shapes. The ext's private throwtest_log.h is reimplemented here natively,
+    // so no private header is required to build or read these lines.
     void VerdictBurst(int kind, int slot, const float pos[3], const float feet[3],
                       float dist, float reach, float scale) noexcept;
     void VerdictFriendly(int kind, int slot) noexcept;

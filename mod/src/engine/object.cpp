@@ -2,6 +2,9 @@
 
 #include "object.hpp"
 
+#include "addresses.hpp"
+#include "draw-control.hpp"
+#include "process.hpp"
 #include "ptr.hpp"
 #include "script.hpp"
 #include "transform.hpp"
@@ -94,12 +97,13 @@ namespace engine::object {
 
     uint8_t* DrawControlOfProc(uintptr_t p)
     {
-        if (!p || !engine::ptr::Readable(p, 0x1b8))
+        if (!p || !engine::ptr::Readable(p, sizeof(types::Process)))
             return nullptr;
         const uint64_t vt = *reinterpret_cast<const uint64_t*>(p);
         if (vt < 0x100000000ULL || !engine::ptr::Readable(static_cast<uintptr_t>(vt), 8))
             return nullptr;     // released block (the ext's dead-puppet guard)
-        uint8_t* dc = *reinterpret_cast<uint8_t**>(p + 0x1b0);
+        const auto* proc = reinterpret_cast<const types::Process*>(p);
+        uint8_t* dc = reinterpret_cast<uint8_t*>(proc->drawControl);
         return dc && engine::ptr::Readable(reinterpret_cast<uintptr_t>(dc), 0x18) ? dc : nullptr;
     }
 
@@ -119,7 +123,7 @@ namespace engine::object {
         if (!dc || !sid)
             return -1;
         using Fn = int(__fastcall*)(void*, uint64_t);
-        return reinterpret_cast<Fn>(ExeBase() + 0x1482160)(dc, sid);
+        return reinterpret_cast<Fn>(ExeBase() + addresses::kDrawControlMeshIndex)(dc, sid);
     }
 
     bool MeshHidden(uint8_t* dc, int idx)
@@ -127,7 +131,7 @@ namespace engine::object {
         if (!dc || idx < 0)
             return false;
         using Fn = char(__fastcall*)(void*, int, int);
-        return reinterpret_cast<Fn>(ExeBase() + 0x1483960)(dc, idx, -1) != 0;
+        return reinterpret_cast<Fn>(ExeBase() + addresses::kDrawControlMeshHidden)(dc, idx, -1) != 0;
     }
 
     void HideMesh(uint8_t* dc, StringId64 sid)
@@ -135,7 +139,7 @@ namespace engine::object {
         if (!dc || !sid)
             return;
         using Fn = void(__fastcall*)(void*, uint64_t, int, uint64_t);
-        reinterpret_cast<Fn>(ExeBase() + 0x1482a30)(dc, sid, -1, 0);
+        reinterpret_cast<Fn>(ExeBase() + addresses::kDrawControlHideMesh)(dc, sid, -1, 0);
     }
 
     void ShowMesh(uint8_t* dc, StringId64 sid)
@@ -143,48 +147,23 @@ namespace engine::object {
         if (!dc || !sid)
             return;
         using Fn = void(__fastcall*)(void*, uint64_t, int, uint64_t);
-        reinterpret_cast<Fn>(ExeBase() + 0x1488380)(dc, sid, -1, 0);
+        reinterpret_cast<Fn>(ExeBase() + addresses::kDrawControlShowMesh)(dc, sid, -1, 0);
     }
 
     int MeshTableState(uint8_t* dc, StringId64 sid, int* nvis)
     {
-        if (nvis)
-            *nvis = 0;
-        if (!dc)
-            return -1;
-        // dc + 0x14 = entry count, dc + 8 = entry array, stride 0x390, visible at +0x384
-        // (the layout armor-rig's GvisRead already relies on).
-        const uint32_t n = *reinterpret_cast<const uint32_t*>(dc + 0x14);
-        if (n > 256)
-            return -1;
-        const uint8_t* a = *reinterpret_cast<uint8_t* const*>(dc + 8);
-        if (n && (!a || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(a), static_cast<size_t>(n) * 0x390)))
-            return -1;
-        int m = 0, vis = 0;
-        for (uint32_t i = 0; i < n; i++) {
-            const uint8_t* in = a + static_cast<size_t>(i) * 0x390;
-            if (sid && *reinterpret_cast<const uint64_t*>(in + 0x28) != sid)
-                continue;
-            m++;
-            if (in[0x384])
-                vis++;
-        }
-        if (nvis)
-            *nvis = vis;
-        return m;
+        return engine::draw_control::CountInstances(
+            reinterpret_cast<types::DrawControl*>(dc), nvis, sid);
     }
 
     int MeshVisibleCount(uint8_t* dc, int* total)
     {
+        int vis = 0;
+        const int m = engine::draw_control::CountInstances(
+            reinterpret_cast<types::DrawControl*>(dc), &vis, 0);
         if (total)
-            *total = 0;
-        int nvis = 0;
-        const int m = MeshTableState(dc, 0, &nvis);
-        if (m < 0)
-            return -1;
-        if (total)
-            *total = m;
-        return nvis;
+            *total = m < 0 ? 0 : m;
+        return m < 0 ? -1 : vis;
     }
 
     uint64_t Look(StringId64 object)

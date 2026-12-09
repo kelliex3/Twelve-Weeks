@@ -1,43 +1,35 @@
 // crashguard.cpp - fail-soft recovery for engine crash sites that read a freed
 // object (port of tools/ext/crashguard.c, same game build).
 //
-// A vectored exception handler recovers only at the exact fault instructions of
-// the armed sites. Every site is found by its bytes (the 201 RVA first, else a
-// unique .text search). Recovery is counted per site; the first 6 per site are
-// logged with registers, the rest summed by Tick. Opt-out t2r-no-crash-guard.txt.
+// The site table below is the whole feature: each row names a faulting
+// instruction (201 RVA first, else a unique byte signature) and what the
+// engine would have answered for a missing object. The vectored exception
+// handler, the context edits and the recovery counters live in
+// engine/fault-guard.*, so adding or removing a row never touches low-level
+// exception machinery.
 //
-// Log "crashguard:". Not runtime-verified.
+// Opt-out t2r-no-crash-guard.txt. Log "crashguard:".
 
 #include "crashguard.hpp"
 
+#include "engine/fault-guard.hpp"
 #include "engine/flag.hpp"
-#include "engine/ptr.hpp"
 #include "log.hpp"
 
-#include <windows.h>
-
-#include <cstdio>
-#include <cstring>
+#include <cstdint>
 
 namespace gameplay::crashguard {
 
     namespace {
 
-        enum Mode { kRet = 1, kSkip = 2, kInt3 = 3, kSkipZ = 4 };
-        struct Fault { int off, adj; };
-        struct Site {
-            const char* name;
-            uint32_t rva;
-            const uint8_t* sig;
-            int siglen;
-            Fault f[4];
-            int nf;
-            int mode;
-            int resume;
-            int cret;
-            uint64_t ret;
-            const char* what;
-        };
+        using Recovery = engine::fault_guard::Recovery;
+        using Site = engine::fault_guard::Site;
+        using CallSite = engine::fault_guard::CallSite;
+
+        constexpr Recovery kRet   = Recovery::kReturnValue;   // pop the return address, rax = value
+        constexpr Recovery kSkip  = Recovery::kSkipTo;        // continue at resume
+        constexpr Recovery kInt3  = Recovery::kStepOver;      // step over the int3
+        constexpr Recovery kSkipZ = Recovery::kSkipWithValue; // skip + rax = value
 
         const uint8_t sigReloc[] = { 0x49,0x8b,0x0c,0x24, 0x49,0x03,0xcf, 0x48,0x8b,0x01, 0x4c,0x8b,0xcf, 0x4c,0x8b,0xc6, 0x49,0x8b,0xd6, 0xff,0x50,0x60, 0x48,0xff,0xc3, 0x4c,0x03,0xfd };
         const uint8_t sigReloc48[] = { 0x48,0x8b,0x41,0x48, 0x48,0x83,0xc1,0x48, 0x48,0xff,0x60,0x08, 0xcc };
@@ -94,27 +86,6 @@ namespace gameplay::crashguard {
             { "anim key query", 0x15fda3a, sigAnimKey, S(sigAnimKey), {{5,0},{0xd,0}}, 2, kSkipZ, 0x33, 0x17, 0, "anim layer binding with a zeroed object: taken as the null result, flag = 0 (was exe+15fda47, rcx 0)" },
             { "vcall valid read", 0x129f80d, sigVRead, S(sigVRead), {{0xd,0},{0x10,0}}, 2, kSkipZ, 0x13, 0, 0, "validity check of a freed object (vtable 0 / -1) reads false, list walk goes on (was exe+129f81d, LCSF / KZCX / UYDP)" },
         };
-#undef S
-
-        uint64_t g_at[kSiteN];
-        volatile LONG64 g_n[kSiteN];
-        int g_logged[kSiteN];
-        int g_armed = 0;
-
-        // ---- null / garbage virtual calls (non-unique crash sites) ----
-        // A virtual call through a freed object's vtable jumped to rip 0 / garbage; the crash is at the
-        // target, so no engine instruction faults there. The return address on the stack names the guarded
-        // call, and the faulting rip is outside every module (no callee code ran). The guard pops the
-        // return address and returns rax = 0, xmm0 = 0 as if the call did nothing.
-        struct CallSite {
-            const char* name;
-            uint32_t rva;
-            const uint8_t* sig;
-            int siglen;
-            int ret[2];   // offsets of the guarded call's return addresses in sig
-            int nr;
-            const char* what;
-        };
 
         const uint8_t sigVc662[] = { 0x48,0x8b,0x01, 0x4c,0x8b,0xcf, 0x4c,0x8b,0xc6, 0x48,0x8b,0xd5, 0xff,0x50,0x38, 0x48,0x8b,0x4b,0x18, 0x48,0x85,0xc9, 0x74,0x12 };
         const uint8_t sigVc16b[] = { 0x48,0x8b,0x01, 0xff,0x50,0x28, 0x48,0x8b,0x07, 0x48,0x8b,0xcf, 0xff,0x50,0x28, 0x48,0x8b,0x4f,0x50 };
@@ -124,7 +95,6 @@ namespace gameplay::crashguard {
         const uint8_t sigVc129[] = { 0x48,0x8b,0x4d,0x08, 0x48,0x85,0xc9, 0x0f,0x84,0x11,0x04,0x00,0x00, 0x48,0x8b,0x01, 0xff,0x50,0x18, 0x84,0xc0 };
 
         constexpr int kCallN = 6;
-#define S(a) static_cast<int>(sizeof a)
         const CallSite kCalls[kCallN] = {
             { "vcall reloc ptrs", 0x662cde, sigVc662, S(sigVc662), {0xf}, 1, "pointer relocate of a freed sub-object skipped (was rip 0, return exe+662ced)" },
             { "vcall anim layer", 0x16b3f16, sigVc16b, S(sigVc16b), {6}, 1, "anim layer update of a freed child skipped (was rip 0, return exe+16b3f1c, 2 players)" },
@@ -135,166 +105,32 @@ namespace gameplay::crashguard {
         };
 #undef S
 
-        uint64_t g_atv[kCallN];
-        volatile LONG64 g_nv[kCallN];
-        int g_armedCalls = 0;
-
     } // namespace
 
     void Install()
     {
         static bool done = false;
-        if (done) return;
+        if (done)
+            return;
         done = true;
-        if (engine::flag::Present("t2r-no-crash-guard.txt")) { TO1_LOG("crashguard: off (t2r-no-crash-guard.txt)"); return; }
-        uint8_t* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
-        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(exe);
-        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(exe + dos->e_lfanew);
-        auto* sec = IMAGE_FIRST_SECTION(nt);
-        const uint8_t* t0 = nullptr;
-        size_t tn = 0;
-        for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i)
-            if (!std::memcmp(sec[i].Name, ".text", 5)) { t0 = exe + sec[i].VirtualAddress; tn = sec[i].Misc.VirtualSize; break; }
-        if (!t0) { TO1_LOG("crashguard: no .text"); return; }
-        for (int i = 0; i < kSiteN; ++i) {
-            const Site& st = kSites[i];
-            const uint8_t* at = nullptr;
-            const uint8_t* cand = exe + st.rva;
-            if (engine::ptr::Readable(reinterpret_cast<uintptr_t>(cand), static_cast<size_t>(st.siglen))
-                && !std::memcmp(cand, st.sig, static_cast<size_t>(st.siglen))) at = cand;
-            else {
-                const uint8_t* p = t0;
-                const uint8_t* end = t0 + tn - st.siglen;
-                while (p < end) {
-                    const void* hit = std::memchr(p, st.sig[0], static_cast<size_t>(end - p));
-                    if (!hit) break;
-                    const uint8_t* q = static_cast<const uint8_t*>(hit);
-                    if (!std::memcmp(q, st.sig, static_cast<size_t>(st.siglen))) {
-                        if (at) { at = nullptr; break; }   // not unique
-                        at = q;
-                    }
-                    p = q + 1;
-                }
-            }
-            if (!at) { TO1_LOG("crashguard: %s not armed (bytes missing / not unique)", st.name); continue; }
-            g_at[i] = reinterpret_cast<uint64_t>(at);
-            ++g_armed;
+        if (engine::flag::Present("t2r-no-crash-guard.txt")) {
+            TO1_LOG("crashguard: off (t2r-no-crash-guard.txt)");
+            return;
         }
-        for (int i = 0; i < kCallN; ++i) {
-            const CallSite& cv = kCalls[i];
-            const uint8_t* at = nullptr;
-            const uint8_t* cand = exe + cv.rva;
-            if (engine::ptr::Readable(reinterpret_cast<uintptr_t>(cand), static_cast<size_t>(cv.siglen))
-                && !std::memcmp(cand, cv.sig, static_cast<size_t>(cv.siglen))) at = cand;
-            else {
-                const uint8_t* p = t0;
-                const uint8_t* end = t0 + tn - cv.siglen;
-                while (p < end) {
-                    const void* hit = std::memchr(p, cv.sig[0], static_cast<size_t>(end - p));
-                    if (!hit) break;
-                    const uint8_t* q = static_cast<const uint8_t*>(hit);
-                    if (!std::memcmp(q, cv.sig, static_cast<size_t>(cv.siglen))) {
-                        if (at) { at = nullptr; break; }
-                        at = q;
-                    }
-                    p = q + 1;
-                }
-            }
-            if (!at) { TO1_LOG("crashguard: %s not armed (bytes missing / not unique)", cv.name); continue; }
-            g_atv[i] = reinterpret_cast<uint64_t>(at);
-            ++g_armedCalls;
-        }
-        AddVectoredExceptionHandler(1, +[](EXCEPTION_POINTERS* ep) -> LONG {
-            const DWORD code = ep->ExceptionRecord->ExceptionCode;
-            if (code != 0xc0000005 && code != 0x80000003) return EXCEPTION_CONTINUE_SEARCH;
-            const uint64_t rip = ep->ContextRecord->Rip;
-            CONTEXT* c = ep->ContextRecord;
-            for (int i = 0; i < kSiteN; ++i) {
-                if (!g_at[i]) continue;
-                const Site& st = kSites[i];
-                for (int k = 0; k < st.nf; ++k) {
-                    if (rip != g_at[i] + static_cast<uint64_t>(st.f[k].off)) continue;
-                    const LONG n = static_cast<LONG>(InterlockedIncrement64(&g_n[i]));
-                    if (n <= 6) {
-                        TO1_LOG("crashguard: %s recovered #%ld (%s): rip %llx rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx r8 %llx r9 %llx mode %d",
-                            st.name, static_cast<long>(n), st.what, static_cast<unsigned long long>(rip),
-                            static_cast<unsigned long long>(c->Rax), static_cast<unsigned long long>(c->Rbx),
-                            static_cast<unsigned long long>(c->Rcx), static_cast<unsigned long long>(c->Rdx),
-                            static_cast<unsigned long long>(c->Rsi), static_cast<unsigned long long>(c->Rdi),
-                            static_cast<unsigned long long>(c->R8), static_cast<unsigned long long>(c->R9), st.mode);
-                    }
-                    if (st.mode == kRet) {
-                        c->Rax = st.ret;
-                        c->Rip = *reinterpret_cast<uint64_t*>(c->Rsp);
-                        c->Rsp += 8 + static_cast<uint64_t>(st.f[k].adj);
-                    } else if (st.mode == kInt3) {
-                        c->Rip = g_at[i] + static_cast<uint64_t>(st.f[k].off) + 1;
-                    } else {   // kSkip / kSkipZ
-                        if (st.cret && *reinterpret_cast<uint64_t*>(c->Rsp) == g_at[i] + static_cast<uint64_t>(st.cret))
-                            c->Rsp += 8;
-                        c->Rip = g_at[i] + static_cast<uint64_t>(st.resume);
-                        if (st.mode == kSkipZ) c->Rax = st.ret;
-                    }
-                    return EXCEPTION_CONTINUE_EXECUTION;
-                }
-            }
-            // ---- null / garbage virtual calls (crash at rip 0 / garbage, seen via return address) ----
-            const DWORD code2 = ep->ExceptionRecord->ExceptionCode;
-            if (code2 == 0xc0000005 && ep->ExceptionRecord->NumberParameters >= 2
-                && ep->ExceptionRecord->ExceptionInformation[0] == 8   // execute fault
-                && ep->ExceptionRecord->ExceptionInformation[1] == rip   // fault at rip itself
-                && !engine::ptr::Readable(c->Rsp, 8)) return EXCEPTION_CONTINUE_SEARCH;
-            const uint64_t ra = *reinterpret_cast<uint64_t*>(c->Rsp);
-            for (int i = 0; i < kCallN; ++i) {
-                if (!g_atv[i]) continue;
-                const CallSite& cv = kCalls[i];
-                int k = 0;
-                while (k < cv.nr && ra != g_atv[i] + static_cast<uint64_t>(cv.ret[k])) k++;
-                if (k == cv.nr) continue;
-                // the call's target must be outside every module (no callee code ran)
-                bool outside = (rip < 0x10000) || (rip >> 47) != 0;
-                if (!outside) {
-                    HMODULE m = nullptr;
-                    outside = !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                        reinterpret_cast<LPCSTR>(rip), &m);
-                }
-                if (!outside) return EXCEPTION_CONTINUE_SEARCH;
-                const LONG64 n = InterlockedIncrement64(&g_nv[i]);
-                if (n <= 6) {
-                    TO1_LOG("crashguard: %s recovered #%lld (%s): call to %llx returned 0 at +%x, rax %llx rcx %llx rbx %llx rsi %llx rdi %llx",
-                        cv.name, static_cast<long long>(n), cv.what,
-                        static_cast<unsigned long long>(rip), cv.ret[k],
-                        static_cast<unsigned long long>(c->Rax), static_cast<unsigned long long>(c->Rcx),
-                        static_cast<unsigned long long>(c->Rbx), static_cast<unsigned long long>(c->Rsi),
-                        static_cast<unsigned long long>(c->Rdi));
-                }
-                c->Rip = ra;
-                c->Rsp += 8;
-                c->Rax = 0;
-                std::memset(reinterpret_cast<void*>(&c->Xmm0), 0, sizeof c->Xmm0);
-                return EXCEPTION_CONTINUE_EXECUTION;
-            }
-            return EXCEPTION_CONTINUE_SEARCH;
-        });
-        TO1_LOG("crashguard: %d of %d fault sites + %d of %d null-call sites armed", g_armed, kSiteN, g_armedCalls, kCallN);
+        engine::fault_guard::Install({ "crashguard" });
+        int armed = 0;
+        for (int i = 0; i < kSiteN; ++i)
+            armed += engine::fault_guard::Arm(kSites[i]);
+        int armedCalls = 0;
+        for (int i = 0; i < kCallN; ++i)
+            armedCalls += engine::fault_guard::Arm(kCalls[i]);
+        TO1_LOG("crashguard: %d of %d fault sites + %d of %d null-call sites armed",
+            armed, kSiteN, armedCalls, kCallN);
     }
 
     void Tick()
     {
-        static LONG64 seen[kSiteN];
-        for (int i = 0; i < kSiteN; ++i) {
-            const LONG64 n = g_n[i];
-            if (n <= 6 || n == seen[i]) continue;
-            TO1_LOG("crashguard: %s %lld recoveries total", kSites[i].name, static_cast<long long>(n));
-            seen[i] = n;
-        }
-        static LONG64 vseen[kCallN];
-        for (int i = 0; i < kCallN; ++i) {
-            const LONG64 n = g_nv[i];
-            if (n <= 6 || n == vseen[i]) continue;
-            TO1_LOG("crashguard: %s %lld recoveries total", kCalls[i].name, static_cast<long long>(n));
-            vseen[i] = n;
-        }
+        engine::fault_guard::Tick();
     }
 
     void Reset() {}
