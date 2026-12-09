@@ -443,6 +443,17 @@ static float ps_take_blend40(int k, int own, float bl) {
             g_ps_take_bl40 = PS_PIN_BYST_BLEND;
             return PS_PIN_BYST_BLEND;
         } else if (cur < PS_TAKE_SWING_BL && oth < PS_TAKE_SWING_BL) {
+            // ps59 (popi 204.3 report R-J4TC, Capitol [32929] 'the drawn body stands 144 deg off the half's first frame' -> 'starts over 0.20 s', [44118] 126 deg: the
+            // body whips round between hit reactions): past 90 deg the entry blend grows with the pose gap, 0.20 s at 90 deg -> 0.35 s at 150 deg and more.
+            // t2r-pair-pose-blend-ps42.txt = the flat 0.20 s.
+            float bl59 = PS_TAKE_SWING_BL;
+            if (d42 > 90.0f && GetFileAttributesA("t2r-pair-pose-blend-ps42.txt") == INVALID_FILE_ATTRIBUTES) { float f = (d42 - 90.0f) / 60.0f; bl59 += 0.15f * (f > 1.0f ? 1.0f : f); }
+            if (bl59 > PS_TAKE_SWING_BL) {
+                static int nl59; if (LOGCAP(nl59, 200)) xlog("psync: u%08x %s half on %s starts over %.2f s, not %.3f s - the drawn body stands %.0f deg off the half's first frame (ps59: the blend grows past 90 deg; t2r-pair-pose-blend-ps42.txt = 0.20 s)",
+                                                             g_ps.uid, k ? "victim" : "attacker", own ? "US" : "the puppet", (double)bl59, (double)(cur > oth ? cur : oth), (double)d42);
+                g_ps_take_bl40 = bl59;
+                return bl59;
+            }
             static int nl42; if (LOGCAP(nl42, 300)) xlog("psync: u%08x %s half on %s starts over %.2f s, not %.3f s - the drawn body stands %.0f deg off the half's first frame (hips %+.0f vs %+.0f, shoulders %+.0f vs %+.0f deg from the root; melee_pose0.h) (ps42; t2r-pair-pose-blend-off.txt = off)",
                                                          g_ps.uid, k ? "victim" : "attacker", own ? "US" : "the puppet", (double)PS_TAKE_SWING_BL, (double)(cur > oth ? cur : oth), (double)d42, (double)mh42, (double)th42, (double)ms42, (double)ts42);
             g_ps_take_bl40 = PS_TAKE_SWING_BL;
