@@ -8,6 +8,7 @@
 #include "engine/frame.hpp"
 #include "engine/local-player.hpp"
 #include "engine/joints.hpp"
+#include "engine/flag.hpp"
 #include "engine/object.hpp"
 #include "engine/pad.hpp"
 #include "engine/ptr.hpp"
@@ -289,8 +290,8 @@ namespace net::match::melee_pullout_bridge {
             }
             // the joint path: the real shoulder joints when the body exposes them
             // (the no-joints root-right fallback is the side audit's fix).
-            ci.haveJoints = engine::joints::Position(me, "r_shoulder", ci.rShoulder)
-                         && engine::joints::Position(me, "l_shoulder", ci.lShoulder);
+            ci.haveJoints = engine::joints::Position(SID("player"), "r_shoulder", ci.rShoulder)
+                         && engine::joints::Position(SID("player"), "l_shoulder", ci.lShoulder);
             ci.sideOld = engine::flag::Present("t2r-pullout-cam-side-old.txt");
             ci.victimShotOld = engine::flag::Present("t2r-pullout-vcam-old.txt");
             const core::SpPose pose = core::SpCamera(ci);

@@ -19,6 +19,7 @@
 #include "net/game/net-engine.hpp"
 #include "net/game/net-hooks.hpp"
 #include "net/anim/paired.hpp"
+#include "net/anim/psync.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "gameplay/ctxdown.hpp"
@@ -77,9 +78,12 @@ namespace gameplay::melee_duel_pin {
             uint64_t wallAt = 0;
         };
         PinState g;
+        struct Fin { int ok = 0, pair = -1, slot = -1; uint64_t endMs = 0; float ap[7] = {}; };
+        Fin g_fin;
 
         // ---- the pin row table (mduel_pins.h) -----------------------------------------
-        #include "gameplay/ctxdown-rows/mduel_pins.h"
+        #include "gameplay/ctxdown-rows/mduel_moves.h"
+#include "gameplay/ctxdown-rows/mduel_pins.h"
         int g_rowCd[MPN_ROWS_N];
         int g_rowInit = 0;
 
@@ -165,7 +169,7 @@ namespace gameplay::melee_duel_pin {
             const int cd = g_rowCd[row];
             if (cd < 0 || gameplay::ctxdown::At(cd).nseg <= 0) return false;
             const uint64_t w = Weapon(), mel = w == SID("abby-unarmed") ? 0 : w;
-            const float vlDur = engine::anim::Dur(static_cast<StringId64>(h), gameplay::ctxdown::At(cd).seg[0].vic);
+            const float vlDur = engine::anim::Len(static_cast<StringId64>(h), gameplay::ctxdown::At(cd).seg[0].vic);
             float endS = vlDur > 0.3f ? vlDur - 0.15f : 1.2f;
             if (endS > 1.5f) endS = 1.5f;
             if (endS < 0.7f) endS = 0.7f;
@@ -241,7 +245,7 @@ namespace gameplay::melee_duel_pin {
 
         void VicSwing(uint32_t slot, const MpnRowT* r, int win, uint64_t sentClip)
         {
-            const uint64_t ent = PuppetHandle(static_cast<int>(slot));
+            const uint64_t ent = melee_duel_parry::PuppetHandle(static_cast<int>(slot));
             const uint64_t clip = sentClip ? sentClip : SwingClip(r, r && r->move[0] ? SID(r->move) : 0);
             if (!ent || !clip || NetPlayers::BySlot(static_cast<int>(slot)).dead) {
                 TO1_LOG("mpn: swing %s on slot %u's puppet: %s", r ? r->move : "?", slot,
@@ -340,8 +344,6 @@ namespace gameplay::melee_duel_pin {
         // The pin's last blow is the surface's own takedown. The ext re-plays the ctxdown
         // plan the pin started from; natively the takedown is picked fresh over the same
         // surface frame and started through ctxdown::Start.
-        struct Fin { int ok = 0, pair = -1, slot = -1; uint64_t endMs = 0; float ap[7] = {}; };
-        Fin g_fin;
         bool MyLoc8(float o8[8]);
 
         int PickTakedown(int slot, uint64_t vh, uint64_t apIn, float ap[7], int surf)

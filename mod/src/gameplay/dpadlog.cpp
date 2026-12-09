@@ -20,7 +20,7 @@
 #include "engine/script.hpp"
 #include "engine/window.hpp"
 #include "log.hpp"
-#include "net/match/liveness.hpp"
+#include "net/match/match-liveness.hpp"
 #include "net/match/net-player.hpp"
 #include "sid/sid.hpp"
 

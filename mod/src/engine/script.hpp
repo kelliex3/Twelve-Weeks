@@ -1,5 +1,7 @@
 #pragma once
 
+#include "perf.hpp"
+
 #include "engine/memory.hpp"
 #include "sid/sid.hpp"
 #include "structs.hpp"
@@ -225,7 +227,11 @@ namespace DC
 
 			uintptr_t FuncAddr = funcLookupPtr->val[SCRIPT_FUNC_INDEX];
 			FUNCTION_PTR(DcValue, DcCallFunc, FuncAddr, int argc, DcValue* argv_first, uint64_t argv_sec);
+			LARGE_INTEGER a_, b_;
+			QueryPerformanceCounter(&a_);
 			DcValue ret = DcCallFunc(argCount, &args, 0);
+			QueryPerformanceCounter(&b_);
+			engine::perf::DcCost(static_cast<uint64_t>(funcHash), b_.QuadPart - a_.QuadPart);
 			return ret.val[0];
 		}
 
@@ -260,6 +266,8 @@ namespace DC
 				return std::bit_cast<uint32_t>(value);
 			else if constexpr (std::is_same_v<T, double>)
 				return std::bit_cast<uint32_t>(static_cast<float>(value));
+			else if constexpr (std::is_pointer_v<T>)
+				return reinterpret_cast<uint64_t>(value);   // argv-style pointer args ride a slot
 			else
 				return static_cast<uint64_t>(value);
 		}

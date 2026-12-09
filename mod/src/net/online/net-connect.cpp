@@ -6,6 +6,8 @@
 #include "net-config.hpp"
 #include "net-transport.hpp"
 #include "relay-protocol.h"
+#include "net/netdiag.hpp"
+#include "engine/flag.hpp"
 #include <cstring>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -98,7 +100,7 @@ namespace net::connect {
     {
         g_started = false;
         g_sub = Sub::Probe;
-        if (++g_check >= CHK_COUNT) { g_phase = Phase::Complete; g_status = "COMPLETE"; }
+        if (++g_check >= CHK_COUNT) { g_phase = Phase::Complete; g_status = "COMPLETE"; netdiag::Report(true); }
     }
 
     static void stepProbe(const char* ip, uint16_t port, const char* running, const char* failMsg)
@@ -182,6 +184,8 @@ namespace net::connect {
         Reset();
         g_netstackOk = (net::EnsureWinsock() == 0);
         g_phase = Phase::Running;
+        netdiag::Install();
+        netdiag::Mark();
         g_check = 0;
         g_sub = Sub::Probe;
         g_started = false;
@@ -195,7 +199,7 @@ namespace net::connect {
         if (g_sub == Sub::Dwell) {
             if (GetTickCount64() - g_resolveMs < kStepDwellMs) return;
             if (g_pass) nextCheck();
-            else        g_phase = Phase::Failed;
+            else        { g_phase = Phase::Failed; netdiag::Report(false); }
             return;
         }
 
@@ -203,10 +207,16 @@ namespace net::connect {
         case CHK_NETSTACK:
             resolve(g_netstackOk, g_netstackOk ? "CHECKING NETWORK" : "NETWORK ERROR");
             break;
-        case CHK_INTERNET:
-            stepProbe(kInternetHost, kInternetPort,
+        case CHK_INTERNET: {
+            // the unified build: the check proves we reach OUR server, not Cloudflare
+            // (the ext's redirect; t2r-no-inet-redirect.txt = the stock 1.1.1.1 check)
+            const bool stock = engine::flag::Present("t2r-no-inet-redirect.txt");
+            const char* host = stock ? kInternetHost : net::matchmaking::ServerHost();
+            const uint16_t port = stock ? kInternetPort : net::matchmaking::ServerPort();
+            if (!host || !*host) { host = kInternetHost; }
+            stepProbe(host, port,
                 "CHECKING INTERNET CONNECTION", "NO INTERNET CONNECTION");
-            break;
+            break; }
         case CHK_MATCHMAKER:
             if (!g_started) {
                 g_status = "CONNECTING TO SERVER";

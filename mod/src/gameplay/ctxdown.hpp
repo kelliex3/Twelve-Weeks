@@ -69,7 +69,8 @@ namespace gameplay::ctxdown {
 
     // ---- pure pick / classify / anchor -------------------------------------------------
     // ext `cd_kind`: 1 wall, 2 low cover / ledge, 3+ dodge counters, 7 duel, 8 prone pull-out.
-    // `kind==0` = open ground (no contextual down).    enum class CtxKind : int {
+    // `kind==0` = open ground (no contextual down).
+    enum class CtxKind : int {
         kOpen = 0, kWall = 1, kLowCover = 2, kDodgeCounter = 3,
         kWallCounter = 4, kLowCounter = 5, kDuel = 7, kPronePullOut = 8,
     };

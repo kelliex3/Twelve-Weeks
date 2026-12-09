@@ -347,6 +347,7 @@ namespace gameplay::melee_pullout::core {
     inline SpPose SpCamera(int role, float seconds, const float me[3],
                            const float other[3], float lift = 0.0f) noexcept
     {
+        if (!me || !other) return SpPose{};   // no body: the live camera stays (never NaN)
         SpCamIn in;
         in.role = role;
         in.seconds = seconds;

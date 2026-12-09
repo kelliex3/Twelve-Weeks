@@ -7,6 +7,7 @@
 
 #include "engine/flag.hpp"
 #include "engine/frame.hpp"
+#include "engine/script.hpp"
 #include "log.hpp"
 #include "sid/sid.hpp"
 

@@ -675,7 +675,7 @@ namespace gameplay::mv3_glue {
     float PeerHp(uint8_t slot) noexcept
     {
         if (slot >= kMaxPeers) return -1.0f;
-        return NetPlayers::BySlot(static_cast<int>(slot)).lastReportedHp;
+        return NetPlayers::BySlot(static_cast<int>(slot)).ledger.lastReportedHp;
     }
     int PingMs(uint8_t slot) noexcept
     {

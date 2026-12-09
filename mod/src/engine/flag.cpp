@@ -1,4 +1,5 @@
 #include "flag.hpp"
+#include "perf.hpp"
 #include "exe_side.hpp"
 
 #include "log.hpp"
@@ -34,6 +35,7 @@ namespace engine::flag {
 
     bool Present(const char* file, int everyFrames)
     {
+        engine::perf::CostScope cost(engine::perf::kCostFile);
         if (!file || !*file)
             return false;
         if (everyFrames < 1)
@@ -46,10 +48,13 @@ namespace engine::flag {
         {
             std::lock_guard<std::mutex> lock(cacheLock());
             auto it = cache().find(file);
-            if (it != cache().end() && now - it->second.at < ttlMs)
+            if (it != cache().end() && now - it->second.at < ttlMs) {
+                engine::perf::NoteFilePoll(false);   // served from the cache
                 return it->second.present;
+            }
         }
 
+        engine::perf::NoteFilePoll(true);   // a real filesystem check (no background re-poll here)
         const bool present = engine::exe_side::Exists(file);
 
         {

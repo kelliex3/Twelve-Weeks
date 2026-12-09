@@ -219,7 +219,7 @@ namespace gameplay::melee_feel {
         return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
     }
 
-    bool On()
+    bool On() noexcept
     {
         return !engine::flag::Present("t2r-no-melee-shake.txt");
     }
@@ -279,7 +279,7 @@ namespace gameplay::melee_feel {
         int wpn = MeleeClassOf(weapon, nullptr) >= 0;
         int two = 0, hcls = MeleeHitfxClass(weapon, &two, nullptr);
         float amp = (wpn ? 1.1f : 0.8f) * 1.7f * (hcls == 1 ? (two ? 1.6f : 1.35f) : hcls == 2 ? 0.6f : 1.0f);
-        MhfxNote(slot, weapon, dmg);
+        melee_hitfx::Note(slot, weapon, dmg);
         float side = 0.0f, front = 0.0f;
         {
             Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
@@ -296,7 +296,7 @@ namespace gameplay::melee_feel {
             }
         }
         float sd = side > 0.0f ? 1.0f : -1.0f;
-        float yaw = -sd * (0.5f + 0.5f * std::fabsf(side)) * amp;
+        float yaw = -sd * (0.5f + 0.5f * std::fabs(side)) * amp;
         if (ShakeNative()) {
             amp = 1.75f;
             MfkAdd(amp, 1.0f, 1.0f, 0.0f);

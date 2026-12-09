@@ -52,7 +52,7 @@ namespace gameplay::melee_duel_contact {
     // native seams
     bool On();     // mct_on
     bool GxJointPos(uint64_t ent, const char* joint, float out3[3]); // gx_joint_pos
-    bool MeleeClassOf(uint64_t w); bool BaseWeapon(uint64_t w);      // melee_class_of/base_weapon
+    bool MeleeClassOf(uint64_t w); uint64_t BaseWeapon(uint64_t w);     // melee_class_of/base_weapon
     void AnimateFrom(uint64_t ent, uint64_t sid, float phase, float blend); // animate_
     void SetAnimationSpeed(uint64_t sid, float speed);                       // set-animation-speed
     uint64_t PuppetHandle(uint32_t slot); uint64_t PsyncPuppet(int slot);    // puppet_handle/psync_puppet

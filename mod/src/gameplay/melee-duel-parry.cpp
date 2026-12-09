@@ -5,6 +5,9 @@
 // No raw VA, no fabricated bytes. Not runtime-verified.
 
 #include "melee-duel-parry.hpp"
+#include "engine/perf.hpp"
+#include "melee-hit-react.hpp"
+#include "net/match/melee-pullout-bridge.hpp"
 
 #include "engine/flag.hpp"
 #include "engine/frame.hpp"
@@ -1065,7 +1068,7 @@ namespace gameplay::melee_duel_parry {
     float PsyncDur(uint64_t ent, uint64_t sid) noexcept
     {
         if (!ent || !sid) return 0.0f;
-        return engine::anim::Dur(static_cast<StringId64>(ent), "");
+        return net::anim::psync::Dur(ent, sid);
     }
     bool PsyncStart(int kind, uint32_t vicSlot, const char* attClip, const char* vicClip,
                     const float ap7[7], float killS, int flags, int pair, uint64_t weapon,
@@ -1088,7 +1091,7 @@ namespace gameplay::melee_duel_parry {
                gameplay::melee_duel::State().md50PriUntil > NowMs();
     }   // g_md50_narrow (dodger's priority)
     int Md50ParryWMs() noexcept { return 90; }      // MD50_PARRY_W_MS
-    bool BqReady() noexcept { return gameplay::melee_beat::Ready(); }
+    bool BqReady() noexcept { return gameplay::melee_beat::DuelActive(); }   // the beat is running for this duel
     bool SkSteady() noexcept { return net::match::skills::Skl(net::match::skill_sync::core::kSteady) > 0; }
     bool SkCounterLate() noexcept { return net::match::skills::Skl(net::match::skill_sync::core::kRiposte) >= 2; }
     bool Md56CounterFrom(uint32_t slot, uint64_t now) noexcept { return gameplay::melee_dodge::Md56CounterFrom(static_cast<int>(slot), now); }
@@ -1151,8 +1154,11 @@ namespace gameplay::melee_duel_parry {
         // tools/ext/dcounter.c dc_anchor, on native cd_offset_at + ps_* math.
         if (pr < 0 || pr >= ctxdown::Count() || !vl || !me || !ap7) return false;
         float cv[8], ca[8], a8[8], sv[8], sa[8];
+        const int subOff = engine::perf::SubReg("anchor.offset");
+        const int64_t qOff = engine::perf::Qpc();
         if (!ctxdown::OffsetAt(h, CdVic0(pr), p0, cv)) return false;
         if (!ctxdown::OffsetAt(SID("player"), CdAtt0(pr), p0, ca)) return false;
+        engine::perf::SubCost(subOff, engine::perf::Qpc() - qOff);
         const float dx = me[0] - vl[0], dz = me[2] - vl[2];
         if (dx*dx + dz*dz < 0.0025f) return false;
         const float want = ::atan2f(dx, dz);

@@ -10,6 +10,7 @@
 #include "engine/exe_side.hpp"
 #include "engine/flag.hpp"
 #include "engine/frame.hpp"
+#include "engine/perf.hpp"
 #include "net-transport.hpp"
 #include "net-session.hpp"
 #include "net-gui2.hpp"
@@ -288,6 +289,7 @@ namespace net::direct {
             }
             if (b[0] != kData || n < 4)
                 return;
+            engine::perf::CostScope cost5(engine::perf::kCostApply5);   // msg 5 (direct payload) apply
 
             const int src = b[1];
             const uint8_t kind = b[2];
@@ -401,6 +403,7 @@ namespace net::direct {
 
     void OnSend(uint8_t type, const void* data, uint8_t size, uint8_t targetSlot)
     {
+        engine::perf::CostScope cost(engine::perf::kCostLowSend);
         if (!g_nd.up || g_nd.voiceOnly || g_nd.delivering || !data)   // voice-only match: no melee copies
             return;
         if (!Eligible(type, static_cast<const uint8_t*>(data), size))

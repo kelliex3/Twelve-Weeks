@@ -84,7 +84,7 @@ struct RosterPayload {
     uint8_t     count;              // entries used
     RosterEntry players[kMaxNetPlayers];
 };
-static_assert(sizeof(RosterPayload) == 270, "RosterPayload layout (grows with kMaxNetPlayers)");
+static_assert(sizeof(RosterPayload) == 2 + sizeof(RosterEntry) * kMaxNetPlayers, "RosterPayload layout (grows with kMaxNetPlayers)");
 
 struct RejectPayload {
     uint8_t  reason;                // NetRejectReason

@@ -4,6 +4,7 @@
 #include <intrin.h>
 
 #include "net-session.hpp"
+#include "engine/perf.hpp"
 #include "anim.hpp"
 #include "net-transport.hpp"
 #include "net-events.hpp"
@@ -981,6 +982,8 @@ namespace net::session {
 
     void SendEventRaw(uint8_t type, const void* data, uint8_t size, uint8_t targetSlot)
     {
+        engine::perf::CostScope cost(engine::perf::kCostSendGate);
+        engine::perf::NoteTxBytes(size);   // the one-way detector's tx total
         if (g_role == NetRole::None) return;
 
         if (size > kMaxEventPayload)

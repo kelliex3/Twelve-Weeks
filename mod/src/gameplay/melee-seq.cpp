@@ -47,9 +47,6 @@ namespace gameplay::melee_seq {
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
-        int FistHandMs()  { return g.hand[0]; }
-        int WpnHandMs()   { return g.hand[1]; }
-
         struct State {
             bool     on = false;
             int      role = 0;        // 1 attacker, 2 victim
@@ -89,6 +86,9 @@ namespace gameplay::melee_seq {
 
         // file-scope state (single instance).
         State g;
+
+        int FistHandMs()  { return g.hand[0]; }
+        int WpnHandMs()   { return g.hand[1]; }
 
         void Cfg(uint64_t now)
         {

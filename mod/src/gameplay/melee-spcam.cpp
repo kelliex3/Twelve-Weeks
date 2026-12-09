@@ -77,7 +77,7 @@ namespace gameplay::melee_spcam {
 
     } // namespace
 
-    bool On() { return Cfg(); }
+    bool On() noexcept { return Cfg(); }
 
     void NoteShake(float amp, float dur, float hz) noexcept
     {

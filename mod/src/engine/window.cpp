@@ -1,6 +1,7 @@
 // ported from tools/ext/t2r-ext.c (GameFocused) and tools/ext/afk.c (GetLastInputInfo)
 
 #include "window.hpp"
+#include "perf.hpp"
 
 #include <windows.h>
 
@@ -29,6 +30,8 @@ namespace engine::window {
 
     bool KeyDown(int virtualKey)
     {
+        engine::perf::CostScope cost(engine::perf::kCostKeys);
+        engine::perf::NoteKeyCall(true);   // no key cache here: every read is a real call
         if (!Focused())
             return false;
         return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;

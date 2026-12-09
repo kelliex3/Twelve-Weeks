@@ -70,7 +70,10 @@
 #include "gameplay/melee-aimkeep.hpp"
 #include "gameplay/mv3-anim.hpp"
 #include "gameplay/mv3-glue.hpp"
+#include "engine/perf.hpp"
 #include "gameplay/dpadlog.hpp"
+#include "gameplay/levelcull.hpp"
+#include "gameplay/holster-trace.hpp"
 #include "gameplay/fallprobe.hpp"
 #include "gameplay/bot.hpp"
 #include "gameplay/wpnbreak.hpp"
@@ -1890,6 +1893,8 @@ namespace net::replication {
 
     void HandleNetEvent(uint8_t senderSlot, uint8_t type, const uint8_t* data, uint8_t size)
     {
+        ::engine::perf::CostScope cost(::engine::perf::kCostRecv);
+        ::engine::perf::NoteRxPkt();   // the one-way detector's rx total
         if (senderSlot >= kMaxNetPlayers) return;
         NetPlayer& sender = NetPlayers::BySlot(senderSlot);
 
@@ -2601,7 +2606,7 @@ namespace net::replication {
             gameplay::melee_autodraw::Reset();
             gameplay::melee_beat::Reset();
             gameplay::melee_camcont::Reset();
-            engine::free_camera::Reset();
+            ::engine::free_camera::Reset();
             gameplay::melee_drop::Reset();
             gameplay::melee_duel_contact::Reset();
             gameplay::melee_duel_parry::Reset();
@@ -2622,6 +2627,8 @@ namespace net::replication {
             gameplay::mv3_anim::Reset();
             gameplay::mv3_glue::Reset();
             gameplay::dpadlog::Reset();
+            gameplay::levelcull::Reset();
+            gameplay::holster_trace::Reset();
             gameplay::fallprobe::Reset();
             gameplay::bot::Reset();
             gameplay::wpnbreak::Reset();

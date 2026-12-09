@@ -17,6 +17,7 @@
 #include "melee-duel.hpp"
 #include "melee-duel-pin.hpp"
 #include "melee-hit-react.hpp"
+#include "melee-duel-parry.hpp"
 
 #include "engine/anim-prims.hpp"
 #include "engine/backpack-prop.hpp"
@@ -27,6 +28,9 @@
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
+#include "net/match/bloodbuild-core.hpp"
+#include "net/match/match-liveness.hpp"
+#include "engine/local-player.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
@@ -57,6 +61,13 @@ namespace gameplay::wpnbreak {
         constexpr int kWbDropMs = 340;           // gesture start -> drop event
         constexpr int kWbDeferMaxMs = 4000;      // a paired move too long defers the gesture
         constexpr int kWbDropFbMs = 1500;        // no gesture message -> hide anyway
+
+        // ext wb_gdelay: SP's 410 ms before the gesture, or 0 (default: the gesture
+        // starts at the break, the drop frame follows at +340 ms).
+        int GestureDelay()
+        {
+            return engine::flag::Present("t2r-wbreak-delay-old.txt") ? kWbGestureDelayMs : 0;
+        }
 
         // ext MC_MACHETE: machetes never break.
         constexpr int kClassMachete = 4;   // bloodbuild-core kMachete
@@ -104,7 +115,7 @@ namespace gameplay::wpnbreak {
         int64_t WeaponHealth2Get() noexcept
         {
             uint64_t none = 0;
-            const uint64_t r = DC::Call<"get-weapon-health2">(0, &none);
+            const uint64_t r = DC::Call<"get-weapon-health2">();
             int64_t v = 0;
             std::memcpy(&v, &r, sizeof v);
             return v;
@@ -112,7 +123,7 @@ namespace gameplay::wpnbreak {
         void WeaponHealth2Set(int64_t hp) noexcept
         {
             uint64_t z = static_cast<uint64_t>(hp);
-            DC::Call<"set-weapon-health2">(1, &z);
+            DC::Call<"set-weapon-health2">(z);
         }
 
         // ext esfx_play(ev, ent, "r_hand_prop"): the event at the body's right hand.
@@ -156,6 +167,8 @@ namespace gameplay::wpnbreak {
             return r && r != ~0ULL ? 1 : 2;
         }
 
+        uint64_t PstSidOf(uint64_t w) noexcept;
+
         // ext wb_hide: hide the broken item via the draw-control visibility byte.
         int HideItem(uint64_t w, uint64_t item)
         {
@@ -165,10 +178,10 @@ namespace gameplay::wpnbreak {
             if (!engine::ptr::Readable(wp + 0x80, 0x18) || !engine::ptr::Readable(wp + 0x840, 8) ||
                 !engine::ptr::Readable(wp + 0x1b0, 8))
                 return 0;
-            uint64_t sid = base_weapon(PstSidOf(w));
-            if (!melee_drop::MeleeDurW(sid) || (item && sid != base_weapon(item))) return 0;
+            uint64_t sid = BaseWeaponOf(PstSidOf(w));
+            if (!melee_drop::MeleeDurW(sid) || (item && sid != BaseWeaponOf(item))) return 0;
             uint8_t* dc = *reinterpret_cast<uint8_t**>(wp + 0x1b0);
-            if (!dc || !engine::ptr::Writable(dc + 0x48, 4)) return 0;
+            if (!dc || !engine::ptr::Writable(reinterpret_cast<uintptr_t>(dc + 0x48), 4)) return 0;
             dc[0x48] = 0x00;
             return 1;
         }
@@ -227,7 +240,7 @@ namespace gameplay::wpnbreak {
         void NaeTick(uint64_t nowMs)
         {
             const int off = engine::flag::Present("t2r-auto-equip-old.txt") != 0;
-            const bool live = net::match::liveness::Live() && !downed::IsDown()
+            const bool live = net::match::liveness::Live() && !net::match::downed::IsDown()
                 && engine::local_player::Health() > 0.0f;
             const int duel = net::anim::paired::Active() && net::anim::paired::Get().att >= 0;
             const int want = !off && live && (duel || g_nae.latch);
@@ -327,14 +340,14 @@ namespace gameplay::wpnbreak {
         int held = cw != ~0ULL && cw && BaseWeaponOf(cw) == BaseWeaponOf(w);
         if (held) {
             uint64_t z[2] = { 0, 0 };
-            r0 = DC::Call<"holster-player-weapon-instantly">(2, z);
+            r0 = DC::Call<"holster-player-weapon-instantly">(0, 0);
         }
         uint64_t cw2 = engine::backpack_prop::CurrentWeapon();
-        uint64_t has = DC::Call<"has-weapon?">(1, &w);
+        uint64_t has = DC::Call<"has-weapon?">(w);
         uint64_t r1 = ~0ULL;
-        if (has != ~0ULL && (has & 0xff)) r1 = DC::Call<"remove-player-weapon">(1, &w);
-        uint64_t has2 = DC::Call<"has-weapon?">(1, &w);
-        uint64_t hm = DC::Call<"has-melee-weapon?">(0, &none);
+        if (has != ~0ULL && (has & 0xff)) r1 = DC::Call<"remove-player-weapon">(w);
+        uint64_t has2 = DC::Call<"has-weapon?">(w);
+        uint64_t hm = DC::Call<"has-melee-weapon?">();
         (void)g_keepMelee; (void)g_lastMelee;   // forget kept / last melee (no native keeper here yet)
         TO1_LOG("wpnbreak: %s - broken %llx out of the hand (%s: holster-player-weapon-instantly %llx, held %llx -> %llx) and the inventory (has-weapon? %llx -> remove-player-weapon %llx -> has-weapon? %llx%s); any melee item left %llx - the fists are up",
             why, static_cast<unsigned long long>(w), held ? "it was held" : "not in the hand",
@@ -502,7 +515,7 @@ namespace gameplay::wpnbreak {
                 TO1_LOG("wpnbreak: gesture dropped (a paired move kept us busy too long)");
                 g_own.pend = 0;
                 wbZero("no gesture");
-                if (!downed::IsDown() && engine::local_player::Health() > 0.0f)
+                if (!net::match::downed::IsDown() && engine::local_player::Health() > 0.0f)
                     wbTakeOut(g_own.w, "no gesture");
             } else if (g_own.pend == 1 && now - g_own.t0Ms >= static_cast<uint64_t>(GestureDelay()) && !busy) {
                 const int gr = Gesture(SID("player"), g_own.two, "own body");
@@ -569,7 +582,7 @@ namespace gameplay::wpnbreak {
             net::session::SendEventRaw(static_cast<uint8_t>(NEVT_WPNBREAK), b, 9, kBroadcast);
     }
 
-    void wbHideOwn()
+    void wbHideOwn() noexcept
     {
         // hide our own broken item via the draw-control visibility byte
         const uint64_t cw = engine::backpack_prop::CurrentWeapon();

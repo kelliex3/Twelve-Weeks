@@ -25,6 +25,12 @@
 #include "net/match/bloodbuild-core.hpp"
 #include "net/online/net-session.hpp"
 #include "meleeenv.hpp"
+#include "engine/perf.hpp"
+#include "gameplay/ctxdown.hpp"
+#include "gameplay/motion.hpp"
+#include "gameplay/melee-duel-pin.hpp"
+#include "net/game/net-hooks.hpp"
+#include "net/game/net-engine.hpp"
 #include "sid/sid.hpp"
 
 #include "melee-duel-sptl.hpp"
@@ -162,15 +168,15 @@ namespace gameplay::melee_duel_contact {
     return gameplay::melee_duel::IsMduMove(move);
     } // mdu_move
     uint64_t MduVicMelee(int slot) {
-    if (slot < 0 || slot >= kMaxPeers) return 0;
+    if (slot < 0 || slot >= kMaxNetPlayers) return 0;
     return NetPlayers::BySlot(slot).puppetWeapon;
     } // mdu_vic_melee
     uint64_t PuppetHandle(uint32_t slot) {
-    if (slot >= kMaxPeers) return 0;
+    if (slot >= kMaxNetPlayers) return 0;
     return NetPlayers::BySlot(static_cast<int>(slot)).npcSid;
     } // puppet_handle
     uint64_t PsyncPuppet(int slot) {
-    if (slot < 0 || slot >= kMaxPeers) return 0;
+    if (slot < 0 || slot >= kMaxNetPlayers) return 0;
     const auto& ps = net::anim::paired::Get();
     if (ps.role == 1) return ps.entVic;   // attacker -> victim puppet
     if (ps.role == 2) return ps.entAtt;   // victim -> attacker puppet
@@ -221,7 +227,7 @@ namespace gameplay::melee_duel_contact {
     if (!ent || !clipSid) return 0;
     const char * n = ClipNameOf(clipSid);
     if (!n) return 0;
-    return static_cast<uint64_t>(engine::anim::Dur(static_cast<StringId64>(ent), n) * 1000.0f);
+    return static_cast<uint64_t>(engine::anim::Len(static_cast<StringId64>(ent), n) * 1000.0f);
     } // psync_dur
     uint64_t PsyncOffset(uint64_t ent, uint64_t clipSid, float * buf) {
     if (!ent || !clipSid || !buf) return 0;
@@ -407,7 +413,7 @@ namespace gameplay::melee_duel_contact {
     if (i < 0 || i >= gameplay::ctxdown::Count()) return 0;
     const auto& p = gameplay::ctxdown::At(i);
     // A row is loaded if both halves' clips have a readable duration.
-    for (int s = 0; s < p.nseg && s < gameplay::kMaxSeg; ++s) {
+    for (int s = 0; s < p.nseg && s < gameplay::ctxdown::kMaxSeg; ++s) {
         if (engine::anim::Len(SID(p.seg[s].att), "") <= 0.0f) return 0;
         if (engine::anim::Len(SID(p.seg[s].vic), "") <= 0.0f) return 0;
     }
@@ -798,7 +804,10 @@ namespace gameplay::melee_duel_contact {
         m.ct[k] = ct;
         if (k == 0 && ct <= static_cast<float>(kWinMs)) {
             const char * jn = "?";
+            const int subReach = engine::perf::SubReg("contact.reach");
+            const int64_t qReach = engine::perf::Qpc();
             const float hd = ReachDist(PsyncEntAtt(), PsyncEntVic(), net::anim::paired::Get().weapon, & jn);
+            engine::perf::SubCost(subReach, engine::perf::Qpc() - qReach);
             float a[16], v[16];
             const bool pa = PsyncLoc(PsyncEntAtt(), a) != 0, pv = PsyncLoc(PsyncEntVic(), v) != 0;
             const float rd0 = pa && pv ? std::sqrt((a[0]-v[0])*(a[0]-v[0]) + (a[2]-v[2])*(a[2]-v[2])) : -1.0f;

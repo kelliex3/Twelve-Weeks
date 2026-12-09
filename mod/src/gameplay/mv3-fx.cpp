@@ -45,7 +45,7 @@ namespace gameplay::mv3_fx {
         using namespace melee::mv3;
 
         enum CueKind : uint8_t { kSwish = 1, kEffort, kWhoosh, kImpact, kPain, kKickAtk, kKickVic, kWhiff, kDodgeVox, kDodgeSwish, kCtrVox };
-        enum CueState : uint8_t { kPend = 0, kPlayed, kCancelled, kStale, kFiltered };
+        enum CueState : uint8_t { kPend = 0, kPlayed, kCancelled, kExpired, kFiltered };
 
         const char* const kCueName[] = { "-", "swish", "effort", "whoosh", "impact", "pain", "attacker kick", "victim jolt", "whiff follow-through", "dodge grunt", "dodge swish", "counter grunt" };
         const char* const kEvName[] = { "SWING", "HIT", "WHIFF", "DODGE", "DODGED", "REACT", "COUNTER", "DOWN" };
@@ -401,12 +401,12 @@ namespace gameplay::mv3_fx {
                 Cue* c = &r->c[k];
                 if (!c->kind || c->st != kPend) continue;
                 if (static_cast<int>(now - c->at) < 0 || !ripe) { pend = 1; continue; }
-                int stale = kStale;
+                int stale = kExpired;
                 if (c->kind == kSwish || c->kind == kWhoosh) stale = 100;
                 else if (c->kind == kEffort || c->kind == kCtrVox) stale = 120;
                 else if (c->kind == kKickAtk || c->kind == kKickVic || c->kind == kWhiff) stale = 120;
                 else if (c->kind == kDodgeVox || c->kind == kDodgeSwish) stale = 150;
-                if (static_cast<int>(now - c->at) > stale) { c->st = kStale; g.s.stale++; continue; }
+                if (static_cast<int>(now - c->at) > stale) { c->st = kExpired; g.s.stale++; continue; }
                 Play(r, c, pred);
             }
             if (!pend && static_cast<int>(now - r->evMs) > 2000) r->used = 0;

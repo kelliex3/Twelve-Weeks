@@ -48,7 +48,14 @@
 #include "net/match/downed-state.hpp"
 #include "net/anti-cheat.hpp"
 #include "engine/edge-probe.hpp"
+#include "engine/perf.hpp"
 #include "gameplay/dpadlog.hpp"
+#include "gameplay/levelcull.hpp"
+#include "gameplay/holster-trace.hpp"
+#include "gameplay/loadheap.hpp"
+#include "gameplay/memmap.hpp"
+#include "gameplay/mem-probe.hpp"
+#include "gameplay/ldcwatch.hpp"
 #include "gameplay/fallprobe.hpp"
 #include "net/anim/paired.hpp"
 #include "gameplay/melee-v2.hpp"
@@ -365,24 +372,24 @@ namespace boot {
 		static void PreNet(uint64_t now)
 		{
 			net::match::melee_bridge::Install();  // installs the wire / hit / dodge sinks (kEnabled == true)
-			net::match::melee_bridge::Tick();     // hitrel / dodge / hitreact / exchange cores + local dodge press
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_bridge")); net::match::melee_bridge::Tick(); }   // hitrel / dodge / hitreact / exchange cores + local dodge press
 			// ---- melee_* feature layer (native, ext wins when loaded) ----
-			gameplay::melee_autodraw::Tick();
-			gameplay::melee_stagger::Tick(net::match::liveness::Live(), net::match::downed::IsDown(), false, engine::local_player::Health(), false, false, net::anim::paired::Active()||net::anim::psync::Active(), false, false);
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_autodraw")); gameplay::melee_autodraw::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_stagger")); gameplay::melee_stagger::Tick(net::match::liveness::Live(), net::match::downed::IsDown(), false, engine::local_player::Health(), false, false, net::anim::paired::Active()||net::anim::psync::Active(), false, false); }
 			// a paired move / psync / down / match end is a HARD reset of the cadence lock;
 			// brief busy states (stun, kick, early finisher) only pause it.
-			gameplay::melee_pace::Tick(now, false, false,
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_pace")); gameplay::melee_pace::Tick(now, false, false,
 				net::anim::paired::Active() || net::anim::psync::Active()
-				|| net::match::downed::IsDown() || !net::match::liveness::Live());
-			gameplay::melee_hitfx::Tick(net::match::liveness::Live(), false);
-			gameplay::melee_beat::Tick(now);
-			gameplay::melee_drop::Tick();
-			gameplay::melee_duel_contact::Tick();
-			gameplay::melee_duel_parry::Tick(now);
-			gameplay::melee_duel_pin::Tick();
-			gameplay::melee_duel_stance::Tick();
-			gameplay::melee_duel_tl::Tick();
-			gameplay::melee_duel_sptl::Tick(now);
+				|| net::match::downed::IsDown() || !net::match::liveness::Live()); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_hitfx")); gameplay::melee_hitfx::Tick(net::match::liveness::Live(), false); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_beat")); gameplay::melee_beat::Tick(now); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_drop")); gameplay::melee_drop::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_contact")); gameplay::melee_duel_contact::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_parry")); gameplay::melee_duel_parry::Tick(now); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_pin")); gameplay::melee_duel_pin::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_stance")); gameplay::melee_duel_stance::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_tl")); gameplay::melee_duel_tl::Tick(); }
+			{ engine::perf::Scope sc(engine::perf::PfReg("melee_duel_sptl")); gameplay::melee_duel_sptl::Tick(now); }
 			gameplay::melee_feel::Tick(1.0f / 60.0f);
 			gameplay::melee_npcwind::Tick();
 			gameplay::melee_qte::Tick(now);
@@ -409,12 +416,18 @@ namespace boot {
 			gameplay::motion::Tick(1.0f / 60.0f);
 			gameplay::melee_aimkeep::Tick();
 			gameplay::mv3_anim::Tick();
-			gameplay::mv3_glue::Tick(now);
+			{ engine::perf::Scope sc(engine::perf::PfReg("mv3_glue")); gameplay::mv3_glue::Tick(now); }
 			net::anti_cheat::Tick(now);   // TO1_ANTICHEAT builds only; inert otherwise
 			engine::edge_probe::Install();   // dev only: no-op in release, hooks once
 			gameplay::fallprobe::Install();  // the fall-kill thresholds (idempotent)
 			gameplay::fallprobe::Tick();     // the game rewrites G: re-set it
 			gameplay::dpadlog::Tick(now);    // weapon cross / d-pad logger
+			gameplay::levelcull::Tick(net::match::liveness::Live());   // per-map level hides
+			gameplay::ldcwatch::Tick();      // LevelDefCollection capacity watch
+			gameplay::holster_trace::Tick(now);   // holster tracer ring / pair-window dump
+			gameplay::loadheap::Tick();      // level / PSO / render-buffer heap figures
+			gameplay::memmap::Tick();        // opt-in process memory map summary
+			gameplay::mem_probe::Tick();     // "mem:" line + own-resource summary
 			gameplay::bot::Tick(now);
 			gameplay::wpnbreak::Tick(now);
 			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state
@@ -449,7 +462,7 @@ namespace boot {
 #ifdef TO1_DEBUG
 			NetMenuTick();            // net debug menu (toggle/input/render)
 #endif
-			NetTick();                // the entire MP driver (also ticks t2r-ext via UpdateMenu)
+			{ engine::perf::Scope sc(engine::perf::PfReg("net::NetTick")); NetTick(); }   // the entire MP driver (also ticks t2r-ext via UpdateMenu)
 			// Hook installs that need the settled ExtLoaded() answer go AFTER NetTick:
 			// UpdateMenu ticks t2r-ext inside it, so PreNet is one frame too early here.
 			// Each owner is idempotent and yields completely when the ext is loaded.
@@ -463,7 +476,7 @@ namespace boot {
 			net::match::flashlight::Install(); // gated winmm / define / pool seams (opt-in sidecar)
 			net::anim::paired::hold::Install(); // death-anim / clear-all / held-hp / peer-dead gates (ext paired.c)
 			net::match::skill_sync::Tick(); // MSG_SK_SYNC 0x50 keep-alive (after replication settles slots)
-			net::match::melee_pullout_bridge::PostNetTick(); // SP camera / pair placement after replication
+			{ engine::perf::Scope sc(engine::perf::PfReg("pullout::PostNetTick")); net::match::melee_pullout_bridge::PostNetTick(); }   // SP camera / pair placement after replication
 			// melee camera continuity filter on the final render camera
 			{
 				float pos[3], fwd[3];
@@ -673,15 +686,21 @@ namespace boot {
 
 	static void FrameTick(SafetyHookContext&)
 	{
-		const uint64_t now = tick::Begin();
-		tick::PreNet(now);
-		tick::Net();
-		tick::HudAndStun(now);
-		tick::Audio(now);
-		tick::Session(now);
-		tick::Late();
-		tick::DeferredStartup();
-		tick::Finalize();
+		engine::perf::FrameBegin();   // the frame gap (stall_diag): stats, histogram, pacing
+		engine::perf::TickBegin();
+		uint64_t now = 0;
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Begin")); now = tick::Begin(); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::PreNet")); tick::PreNet(now); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Net")); tick::Net(); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::HudAndStun")); tick::HudAndStun(now); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Audio")); tick::Audio(now); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Session")); tick::Session(now); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Late")); tick::Late(); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::DeferredStartup")); tick::DeferredStartup(); }
+		{ engine::perf::Scope sc(engine::perf::PfReg("tick::Finalize")); tick::Finalize(); }
+		engine::perf::TickEnd();
+		engine::perf::ReportTick();   // the 30 s "perf30:" line
+		engine::perf::ProfileTick();  // the dev 10 s "profile:" top-10 line
 	}
 
 	// InitCore reads as a short checklist; fatal gates stay in init::Engine so the

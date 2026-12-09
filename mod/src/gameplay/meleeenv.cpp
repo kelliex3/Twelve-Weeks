@@ -63,7 +63,7 @@ namespace gameplay::meleeenv {
         inline constexpr uint64_t kEnderMs  = 2500;    // P31_ENDER_MS
 
         // P31_OPEN: the set's step-1 opener, its -far twin and its left jab
-        struct OpenRow { const char* open; const char* far; const char* left; };
+        struct OpenRow { const char* open; const char* farRow; const char* leftRow; };
         const OpenRow kOpen[] = {
             { "fist-light-attack-1", "fist-light-attack-1-far", "fist-light-attack-left-1" },
             { "abby-1h-blunt-light-1", "ellie-1h-blunt-light-1-far", nullptr },
@@ -371,7 +371,7 @@ namespace gameplay::meleeenv {
         const char* why = nullptr;
 
         if (d >= kFarMinM) {
-            if (RowOkName(kOpen[oi].far)) { want = kOpen[oi].far; why = "SP: the -far opener at 3-5 m"; }
+            if (RowOkName(kOpen[oi].farRow)) { want = kOpen[oi].farRow; why = "SP: the -far opener at 3-5 m"; }
         } else if ((oi == 1 || oi == 2) && g_p33EnderMs && now - g_p33EnderMs < kEnderMs && !g_p33Done
                    && d < kLeftEnderM) {
             // ps33: after a landed 1h blunt light-4, SP's backhand to the head (in turn)
@@ -386,10 +386,10 @@ namespace gameplay::meleeenv {
             want = "fists-stun-combo-1";
             why = e == 2 ? "blow 5 after the 4-kick ender: SP's left backhand stun-combo strike (ps32)"
                          : "blow 5 after the 4-punch ender: SP's left backhand stun-combo strike (ps32)";
-        } else if (kOpen[oi].left && RowOkName(kOpen[oi].left)) {
+        } else if (kOpen[oi].leftRow && RowOkName(kOpen[oi].leftRow)) {
             if (e == 2) why = "kept: SP opens with light-1 after a 4-kick ender";
-            else if (e == 1 && d < kLeftEnderM) { want = kOpen[oi].left; why = "SP: left-1 after a 4-punch ender (6 of 6)"; }
-            else if (d < kLeftM) { want = kOpen[oi].left; why = "SP: the left jab from neutral inside 2.0 m"; }
+            else if (e == 1 && d < kLeftEnderM) { want = kOpen[oi].leftRow; why = "SP: left-1 after a 4-punch ender (6 of 6)"; }
+            else if (d < kLeftM) { want = kOpen[oi].leftRow; why = "SP: the left jab from neutral inside 2.0 m"; }
             else why = "kept: SP opens with light-1 from 2.0-3.0 m";
         }
 

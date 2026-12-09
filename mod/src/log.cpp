@@ -1,5 +1,7 @@
 #include "log.hpp"
 
+#include "engine/perf.hpp"
+
 #ifdef TO1_DEBUG
 
 #include <Windows.h>
@@ -37,6 +39,9 @@ namespace to1log {
 	}
 
 	void Printf(const char* fmt, ...) {
+		LARGE_INTEGER a_, b_;
+		QueryPerformanceCounter(&a_);
+		struct Done { LARGE_INTEGER* a; ~Done() { LARGE_INTEGER b; QueryPerformanceCounter(&b); engine::perf::CostAdd(engine::perf::kCostXlog, b.QuadPart - a->QuadPart); } } done{ &a_ };
 		char buf[4096];
 		va_list ap;
 		va_start(ap, fmt);

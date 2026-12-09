@@ -17,6 +17,7 @@
 #include "gameplay/melee-autodraw.hpp"
 #include "gameplay/armor.hpp"
 #include "gameplay/melee-hitfx.hpp"
+#include "gameplay/melee-npcwind.hpp"
 #include "gameplay/melee-pace.hpp"
 #include "gameplay/melee-stagger.hpp"
 #include "net/game/net-engine.hpp"
