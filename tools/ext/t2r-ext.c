@@ -9859,6 +9859,7 @@ static volatile uint32_t g_aimctl_updates;          // hook calls (rule "update 
 static int psync_ctx_window(int *att, int *vic);              // paired.c: our role (1 / 2 / 3) while a ctxdown pair runs, else 0
 static volatile uint64_t g_ctx_aim_ms;                         // GetTickCount64 of the last frame the reticle was on a shielded body
 static uint32_t g_ctx_partner_hit_frame;                       // g_frame of the last damage message from the move's other half
+static uint64_t g_fin_lock_hit_frame;                          // g_frame of the last third player's hit on our finisher-locked attacker half (ctxdown: early input release)
 // Players could not shoot people in a melee fight (paired anims, parrying, pins): the
 // ctx shield lowered a third player's gun on either body of a contextual / duel pair. Now both bodies are normal targets and a third player's hit
 // breaks the pair for everyone (the damage message filter below). t2r-ctx-shield.txt next to the exe = the old shield (aim blocked, participants untouchable).
@@ -19451,6 +19452,7 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
             if ((uint8_t)slot == partner) g_ctx_partner_hit_frame = (uint32_t)g_frame;
             else if (!ctx_shield_old() && (uint8_t)slot < T2R_MAX_PEERS && ps_fin_lock()) {      // finisher lock: no break - the attacker takes the hit (held at 1 hp when it would down it: recv_hit_hook), the victim half keeps its shield
                 if (cr == 2) { static int nflv; if (LOGCAP(nflv, 40)) xlog("finisher lock: damage message from slot %u on our victim half dropped - the finisher plays to its end (pair slots %d / %d)", (unsigned)(uint8_t)slot, ca, cv); return 0; }
+                if (cr == 1) g_fin_lock_hit_frame = g_frame;
                 static int nfla; if (LOGCAP(nfla, 40)) xlog("finisher lock: damage message from third player slot %u during our attacker half - the hit lands, the finisher goes on (pair slots %d / %d)", (unsigned)(uint8_t)slot, ca, cv);
             }
             else if (!ctx_shield_old() && (uint8_t)slot < T2R_MAX_PEERS) {      // a third player's hit lands on either half and breaks the pair (both screens: psync ABORT)

@@ -3038,6 +3038,8 @@ static struct { uint32_t uid; int pair; size_t i, n; struct { uint16_t ms; uint8
                 size_t ni, nn; struct { uint16_t ms; uint8_t role; uint64_t name, joint; } nat[24]; size_t fi, fn; struct { uint16_t ms; uint8_t role, done, tries; int row; } fx[64];
                 int native; float att_free_ms; int att_freed;
                 float att_input_ms;     // finrel-1123: a finisher that plays its attacker clip to the end gives control back on input from this move time (the old early release time)
+                float att_input_early;  // the old point (final blow + 0.45 s): the input release point once a third player hits us during our attacker half
+                uint64_t start_frame;   // g_frame of the move's start (a finisher-lock hit at or after it counts for this move)
                 int att_rel;            // the attacker half really went back to locomotion (psync_att_out, not t2r-cd-att-hold.txt): our move is over for the stuck guard
                 uint64_t t60_0; int fx_ours, fx_engine, fx_fail; } g_cd_sfx;
 static int mdg_stick_dir(float *sx, float *sy);   // melee_dodge.c
@@ -3092,6 +3094,9 @@ static const char *cd_att_press(uint32_t uid) {
     unsigned ms = padinj_mel_presses();
     if (u != uid) {     // the window's first frame: what is held now was pressed before the release point
         u = uid; memcpy(prev, now, sizeof prev); mseq = ms; pbt = bt; pkb = kb;
+        // A move held through the release point = the player wants out (a held W used to wait for a new press). A held MOVE releases at once; held
+        // buttons (a mashed melee / fire) still need a new press.
+        if (now[NC]) return "the move stick held through the release point";
         static int nh; int held = 0; for (int i = 0; i < NC + NR; i++) held += now[i];
         if (held && LOGCAP(nh, 40)) { char b[200]; int w = 0; b[0] = 0; for (int i = 0; i < NC + NR; i++) if (now[i]) w += snprintf(b + w, SNLEFT(b, w), "%s%s", w ? ", " : "", i < NC ? CMD[i] : RAW[i - NC]);
                                       xlog("ctxdown: finrel window opens with %s already held - pressed before the release point, not counted until pressed again", b); }
@@ -3660,6 +3665,7 @@ static void cd_sfx_arm(int pair) {
     memcpy(g_cd_sfx.ev, t, sizeof t); g_cd_sfx.n = (size_t)n;
     g_cd_sfx.att_free_ms = frel ? sf + frel : h2 + 450.0f; g_cd_sfx.att_freed = 0; g_cd_sfx.att_rel = 0;
     g_cd_sfx.att_input_ms = g_cd_sfx.att_free_ms;   // finrel-1123 (kept when the rules below hold the attacker to the clip's end)
+    g_cd_sfx.att_input_early = g_cd_sfx.att_free_ms; g_cd_sfx.start_frame = g_frame;
     // v5-finend (the disarm ended a bit too early): the 0.45 s release after the final blow (a takedown's attacker escapes gunfire) cut a
     // duel finisher's attacker clip ~0.7 s before SP's end (iron-rhino: released 2.07 s, its clip runs on). A finisher ends the life - its attacker plays SP's
     // clip to the end (psync's own blend-out). t2r-fin-early-release.txt = the old release.
@@ -4215,7 +4221,16 @@ static void cd_tick(void) {
         // move stick / aim / fire / melee / dodge input from the old release time (final blow + 0.45 s) on gives control back the same way (psync_att_out, camera end),
         // as SP lets input cut a kill's recovery. t2r-fin-input-release-off.txt = held to the end as before.
         const char *inrel = NULL;
-        int inwin = !g_cd_sfx.att_freed && g_cd_sfx.att_free_ms <= 0.0f && g_cd_sfx.att_input_ms > 0.0f && g_ps.role == 1 && t * 1000.0 >= g_cd_sfx.att_input_ms
+        // A wall finisher (wpn-2h-wall-head-bonk) held the attacker 2.52 s while a third player shot them; the shot was held at 1 hp and downed them at the
+        // release. Under fire the input point is the old one (final blow + 0.45 s), not the arms' idle point, so a move / any input gets them out as soon as
+        // the blow has landed. t2r-fin-underfire-old.txt = the idle point even under fire.
+        float inpt = g_cd_sfx.att_input_ms;
+        if (g_fin_lock_hit_frame && g_fin_lock_hit_frame >= g_cd_sfx.start_frame && g_cd_sfx.att_input_early > 0.0f && g_cd_sfx.att_input_early < inpt
+            && GetFileAttributesA("t2r-fin-underfire-old.txt") == INVALID_FILE_ATTRIBUTES) {
+            static uint32_t nuid; if (nuid != g_ps.uid) { nuid = g_ps.uid; xlog("ctxdown: finrel under fire - a third player hit us in this finisher: input release from %.0f ms (not %.0f ms)", (double)g_cd_sfx.att_input_early, (double)inpt); }
+            inpt = g_cd_sfx.att_input_early;
+        }
+        int inwin = !g_cd_sfx.att_freed && g_cd_sfx.att_free_ms <= 0.0f && g_cd_sfx.att_input_ms > 0.0f && g_ps.role == 1 && t * 1000.0 >= inpt
             && t < g_ps.kill_s - 0.2 && g_ps.cur_seg >= g_ps.nseg - 1 && !mpn_hold_att() && !cd_fin_input_rel_off();
         if (inwin) inrel = cd_fin_press_old() ? cd_att_input() : cd_att_press(g_ps.uid);
         cd_fin_probe(inwin, g_ps.uid, t, inrel);
