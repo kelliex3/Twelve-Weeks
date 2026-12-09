@@ -531,6 +531,7 @@ static const char *const DU_TABBAR_HIDE[] = {"tabbed.tabBar.left", "tabbed.tabBa
 static uint64_t g_du_lock_path;            // the container the tabs were disabled on (0 = none)
 static uint64_t g_du_lock_bar[DU_TABBAR_N];
 static int g_du_lock_n;
+static int g_du_bar_hid;                  // du_store_bar_early hid the tab bar items (raw, before / without the lock)
 static uint64_t du_menu_path(void);
 static void *du_native(const char *name);
 static uint64_t du_page_w(uint64_t page, const char *rel) {   // a widget of the player menu page (path relative to the page's root)
@@ -538,8 +539,9 @@ static uint64_t du_page_w(uint64_t page, const char *rel) {   // a widget of the
     uint64_t w = dc_call(fnv64("gui2-build-widget-path"), 9, pa);
     return w == ~0ULL ? 0 : w;
 }
+static void du_store_bar_show(const char *why);
 static void du_store_unlock(const char *why) {
-    if (!g_du_lock_path) return;
+    if (!g_du_lock_path) { du_store_bar_show(why); return; }
     for (int i = 0; i < DU_STORE_TABS; i++) {
         if (i == g_du_lock_n || i == 2) continue;                    // (2 = the journal tab: hidden for good by tabs_widgets.py)
         uint64_t a[2] = {g_du_lock_path, (uint64_t)i};
@@ -548,6 +550,7 @@ static void du_store_unlock(const char *why) {
     for (int k = 0; k < DU_TABBAR_N; k++)
         if (g_du_lock_bar[k] && strcmp(DU_TABBAR_HIDE[k], "tabbed.tabBar.button3")) w_visible(g_du_lock_bar[k], 1);
     memset(g_du_lock_bar, 0, sizeof g_du_lock_bar);
+    g_du_bar_hid = 0;
     xlog("dead store: other tabs enabled again (%s)", why);
     g_du_lock_path = 0;
 }
@@ -586,7 +589,27 @@ static void du_store_bar_early(void) {
         if (!w) continue;
         uint64_t a[2] = {w, 0};
         dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a);   // (not w_visible: its once-per-value gate)
+        g_du_bar_hid = 1;
     }
+}
+// The store page popped before the lock ran (TAB pressed again within ~150 ms, 6 times in a row in one report): the early hide had no restore,
+// and the living backpack reuses the page instance - its tab row and Q / E stayed hidden, so the upgrades tab could not be reached.
+// Every store close / unlock without a lock shows the items again (button3 = the journal tab stays hidden for good).
+static void du_store_bar_show(const char *why) {
+    if (!g_du_bar_hid) return;
+    g_du_bar_hid = 0;
+    uint64_t page = du_menu_path();
+    if (!page || page == ~0ULL) { xlog("dead store: tab bar hidden early, no player menu page to show it again on (%s)", why); return; }
+    int n = 0;
+    for (int k = 0; k < DU_TABBAR_N; k++) {
+        if (!strcmp(DU_TABBAR_HIDE[k], "tabbed.tabBar.button3")) continue;
+        uint64_t w = du_page_w(page, DU_TABBAR_HIDE[k]);
+        if (!w) continue;
+        uint64_t a[2] = {w, 1};
+        dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a);
+        n++;
+    }
+    xlog("dead store: closed before the tab lock - %d tab bar item(s) shown again (%s)", n, why);
 }
 // a switch away from the store (a key / click the tab bar still took) goes back to it
 static void du_store_hold_tab(void) {
@@ -666,7 +689,7 @@ static void du_store_tick(uint64_t now, int avail) {
     if (g_du_store_open) {
         if (!avail) { du_store_close("respawn near / death screen leaving"); return; }
         int act = player_menu_active();
-        if (!g_du_lock_path) du_store_bar_early();
+        if (!g_du_lock_path && act == 1) du_store_bar_early();
         if (act == 1) {
             g_du_store_gone = 0;
             // the page has no tab container that menu2-disable-tab takes here (0 tabs found), so the tab keys are off for the frame (frame-scoped, every frame)
