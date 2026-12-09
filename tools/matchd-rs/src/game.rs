@@ -144,6 +144,9 @@ pub fn roster_from_json(v: Option<&Json>) -> Roster {
     r
 }
 
+/// how often a slot's ping goes to the daemon (12-09)
+pub const PING_REPORT_S: f64 = 5.0;
+
 pub struct Peer {
     pub slot: u8,
     pub chan: EventChannel,
@@ -170,6 +173,10 @@ pub struct Peer {
     fwd_at: f64,
     fwd_pending: bool,
     fwd_actions: [u8; 33],
+    /// 12-09 (a 1528 ms player stayed in a dedicated match: the daemon's in-match ping limit skips dedicated matches, it has no
+    /// ping of theirs): the ping this player's winmm measured to us (hostPingMs of its ping requests) and when it last went to the daemon
+    host_ping: u16,
+    ping_sent: f64,
     // downs / own totals
     down: u8,
     down_at: f64,
@@ -300,6 +307,8 @@ pub struct Match {
     /// the event guard (src/guard_stub.rs: passes everything) and its notes for the daemon, drained by the server
     pub guard: crate::guard::Guard,
     pub notes: Vec<crate::guard::Note>,
+    /// (slot, ms) ping reports for the daemon (its in-match ping limit), at most one per slot every PING_REPORT_S; drained by the server
+    pub pings: Vec<(u8, u16)>,
     /// the match recording (rec.rs; on unless T2R_MATCHD_REC=0), None when off or the file could not be made
     pub rec: Option<crate::rec::Recorder>,
 }
@@ -370,6 +379,7 @@ impl Match {
             results: Vec::new(),
             guard: crate::guard::Guard::new(),
             notes: Vec::new(),
+            pings: Vec::new(),
             rec: None,
         }
     }
@@ -641,6 +651,8 @@ impl Match {
             fwd_at: f64::NEG_INFINITY,
             fwd_pending: false,
             fwd_actions: [0; 33],
+            host_ping: 0,
+            ping_sent: 0.0,
             down: 0,
             down_at: 0.0,
             downer: None,
@@ -836,6 +848,13 @@ impl Match {
                 let (ms, host_ping, reply) = (W::rd_u32(data, 0), W::rd_u16(data, 4), data[6]);
                 if reply == 0 {
                     self.send_event(W::EV_PING, &W::ping(ms, host_ping, 1), s, now);
+                    if let Some(p) = self.peers.get_mut(&s) {
+                        p.host_ping = host_ping;
+                        if host_ping > 0 && now - p.ping_sent >= PING_REPORT_S {
+                            p.ping_sent = now;
+                            self.pings.push((s, host_ping));
+                        }
+                    }
                 }
             }
             MSG_SRVSPN => self.spawn_report(s, data, now),
