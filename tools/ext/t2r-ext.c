@@ -9586,17 +9586,19 @@ static int mq_dup_contact(uint32_t slot);        // melee_qte.c: an engine conta
 static volatile int g_mq_cam;          // melee_qte.c: the running execution-camera instance is the melee exchange's own ("ctxdown-mqte"): dodge / feel / whiff / glide code that treats an exec camera as busy ignores it
 static volatile int g_nofade_ps, g_nofade_off;           // paired move running (set by the tick) / off-switch file present
 static volatile int g_nofade_dn;                         // ps40: the window is open only because WE lie downed - our own body alone keeps the no-hide answer
+static volatile int g_nofade_spec;                       // the spectate / kill camera pose is on the render camera (speccam.c scm_live)
+static int scm_live(void);                               // speccam.c
 static volatile uint64_t g_s40_nofade_until;             // ps40 (melee_spcam.c spm_tick): a rig cut - no near-camera hide for a second (the engine judges it from its own camera)
 static uint8_t (*g_nofade_tramp)(void *, uint32_t, float *);
 static struct { void *chr; uintptr_t vt; volatile LONG calls, hides; } g_nofade_obj[12];
 static volatile LONG g_nofade_all, g_nofade_hid_all;
 static uint8_t nofade_hook(void *chr, uint32_t dl, float *out) {
-    if (g_nofade_off || !(g_xcam_on || g_nofade_ps)) return g_nofade_tramp(chr, dl, out);
+    if (g_nofade_off || !(g_xcam_on || g_nofade_ps || g_nofade_spec)) return g_nofade_tramp(chr, dl, out);
     // ps40 E2 (rec39a B 12463 'xcam fade: window closed ...: 3469 camera-obscured checks, 182 of them would have hidden the body (suppressed)' = the
     // window stayed open for the 15 s we lay downed (R-TORSO below: our downed body is never camera-hidden) and answered 'not obscured' for EVERY
     // character - the attacker standing at the downed camera's lens stayed solid over the frame (clip B 22.2-23.0, 23.9-24.6, 29.5-30.3). While the window
     // is open only for our downed state, only our own body (the Player class, vtable exe+0x2cfc988 in these logs) keeps that answer.
-    if (g_nofade_dn && !g_xcam_on && chr && !IsBadReadPtr(chr, 8)) { static uintptr_t exe0; if (!exe0) exe0 = (uintptr_t)GetModuleHandleW(NULL); if (*(uintptr_t *)chr - exe0 != 0x2cfc988) return g_nofade_tramp(chr, dl, out); }
+    if (g_nofade_dn && !g_xcam_on && !g_nofade_spec && chr && !IsBadReadPtr(chr, 8)) { static uintptr_t exe0; if (!exe0) exe0 = (uintptr_t)GetModuleHandleW(NULL); if (*(uintptr_t *)chr - exe0 != 0x2cfc988) return g_nofade_tramp(chr, dl, out); }
     uint8_t r = g_nofade_tramp(chr, dl, NULL);           // what the engine would have answered (no side effects; the Player's caller passes out = NULL too)
     InterlockedIncrement(&g_nofade_all);
     if (r) InterlockedIncrement(&g_nofade_hid_all);
@@ -9645,10 +9647,17 @@ static void coat_nearfade_tick(void) {
     {   int dn = match_substate() == 6 && g_downed && !psync_active() && now >= g_s40_nofade_until && GetFileAttributesA("t2r-ps41-cam-downfade.txt") != INVALID_FILE_ATTRIBUTES;      /* ps41 G8 (rec40a A 13071, clip A 69.57-69.77: the attacker vanished at the moment of the down): taken back - OFF unless this file is present */
         if (dn && !g_nofade_dn) { static int nld; if (nld++ < 40) xlog("xcam fade: ps40 - downed, no paired move: only our own body keeps the no-hide answer, another character at the lens is hidden as the engine decides (t2r-ps40-cam-downfade-old.txt = every character, as before)"); }
         g_nofade_dn = dn; }
-    int on = !g_nofade_off && g_nofade_tramp && match_substate() == 6 && (g_xcam_on || g_nofade_ps);
+// Spectate (204: winmm's spectate / kill camera is the RENDER camera now, speccam.c): that camera is the watched teammate's own camera record, which
+// sits tight on their body when they aim, crouch or hug a wall. CameraObscured builds its near volume from the render camera, so the teammate's puppet
+// (NPC class, wider radii than their own Player body) was hidden mesh by mesh on our screen - clothing gone, body partly invisible. On their own
+// screen nothing is hidden. While the spectate pose is live the window is open for every character. t2r-no-spec-nofade.txt = off.
+    {   static int spec_off; static uint64_t spec_chk;
+        if (now >= spec_chk) { spec_chk = now + 2000; spec_off = GetFileAttributesA("t2r-no-spec-nofade.txt") != INVALID_FILE_ATTRIBUTES; }
+        g_nofade_spec = !spec_off && match_substate() == 6 && scm_live(); }
+    int on = !g_nofade_off && g_nofade_tramp && match_substate() == 6 && (g_xcam_on || g_nofade_ps || g_nofade_spec);
     if (on && !on_prev) {
         memset((void *)g_nofade_obj, 0, sizeof g_nofade_obj); g_nofade_all = g_nofade_hid_all = 0;
-        if (nlog < 60) xlog("xcam fade: window open (xcam %d, psync %d, frame %llu)", g_xcam_on, g_nofade_ps, (unsigned long long)g_frame);
+        if (nlog < 60) xlog("xcam fade: window open (xcam %d, psync %d, spectate %d, frame %llu)", g_xcam_on, g_nofade_ps, g_nofade_spec, (unsigned long long)g_frame);
     } else if (!on && on_prev && nlog++ < 60) {
         uintptr_t exe = (uintptr_t)GetModuleHandleW(NULL);
         xlog("xcam fade: window closed (frame %llu): %ld camera-obscured checks, %ld of them would have hidden the body (suppressed)",
