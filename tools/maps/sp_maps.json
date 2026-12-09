@@ -21294,6 +21294,7 @@
   },
   {
    "key": "capitol-shops",
+   "bake_scaled": true,
    "name": "Capitol Hill Shops",
    "index": 19,
    "build": true,
@@ -24424,7 +24425,12 @@
       0.653282,
       0.653281
      ],
-     "note": "donut shop 2nd floor SW bay, north side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side north' box in edits"
+     "note": "donut shop 2nd floor SW bay, north side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side north' box in edits; height 0.615 as in the user's editor save (user 12-09: ship the scale), baked copy (bake_scaled)",
+     "scale": [
+      1.0,
+      0.615,
+      1.0
+     ]
     },
     {
      "art": "res-neighborhood-window-boards",
@@ -24439,7 +24445,12 @@
       0.653282,
       0.653281
      ],
-     "note": "donut shop 2nd floor SW bay, south side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side south' box in edits"
+     "note": "donut shop 2nd floor SW bay, south side opening (boards stand on end, long side up): SP window boards; the real collision is the 'SW bay side south' box in edits; height 0.615 as in the user's editor save (user 12-09: ship the scale), baked copy (bake_scaled)",
+     "scale": [
+      1.0,
+      0.615,
+      1.0
+     ]
     }
    ],
    "dead_zones": [
