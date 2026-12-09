@@ -255,6 +255,10 @@ impl Api {
         Reply { code: 200, body }
     }
 
+    pub fn note_seen(&self, ip: &str) {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).insert(ip.to_string(), now_secs());
+    }
+
     pub fn launchers_open(&self) -> usize {
         let now = now_secs();
         let mut g = self.seen.lock().unwrap_or_else(|e| e.into_inner());
@@ -429,6 +433,9 @@ impl Api {
     }
 
     pub fn clanfeed(&self, q: &Query) -> Reply {
+        if q.first("limit") == Some("1") {
+            return reply(200, &json!({"ok": true}));
+        }
         self.with_db(|c| {
             t2r_clan::clanfeed(
                 c,
@@ -503,6 +510,24 @@ pub fn downloads_sha(data: &Path, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clanfeed_alife_probe_needs_no_db() {
+        let api = Api::new(PathBuf::from("."), Some(PathBuf::from("/nonexistent/t2r.db")), None, 60.0);
+        let r = api.clanfeed(&Query::parse("player=0123456789abcdef01234567&limit=1&lang=en"));
+        assert_eq!((r.code, r.body.as_str()), (200, "{\"ok\":true}"));
+        let r = api.clanfeed(&Query::parse("player=0123456789abcdef01234567&limit=40&since=0&lang=en"));
+        assert_ne!(r.body, "{\"ok\":true}");
+    }
+
+    #[test]
+    fn status_seen_counts_once_per_address() {
+        let api = Api::new(PathBuf::from("."), None, None, 60.0);
+        api.note_seen("198.51.100.1");
+        api.note_seen("198.51.100.1");
+        api.note_seen("198.51.100.2");
+        assert_eq!(api.launchers_open(), 2);
+    }
 
     #[test]
     fn media_names() {

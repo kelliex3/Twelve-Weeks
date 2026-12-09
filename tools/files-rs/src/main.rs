@@ -109,10 +109,27 @@ fn encode(r: Reply) -> Encoded {
 /// (11-24 bandwidth, live server.py _json) JSON goes out gzipped when the caller accepts it: Cloudflare and Caddy always do. Every reply
 /// says Vary: Accept-Encoding so a cache in between keeps the two forms apart.
 fn send_encoded(s: &mut TcpStream, req: &Request, e: &Encoded, head: bool) -> io::Result<()> {
+    send_edge(s, req, e, head, 0)
+}
+
+fn cache_control(code: u16, edge_s: u64) -> String {
+    if code == 200 && edge_s > 0 {
+        format!("public, max-age=0, s-maxage={}", edge_s)
+    } else {
+        "no-cache".to_string()
+    }
+}
+
+fn send_edge(s: &mut TcpStream, req: &Request, e: &Encoded, head: bool, edge_s: u64) -> io::Result<()> {
     let gz = e.gz.is_some() && req.header("accept-encoding").map_or(false, |v| v.to_ascii_lowercase().contains("gzip"));
     let body: &[u8] = if gz { e.gz.as_deref().unwrap_or(&[]) } else { &e.plain };
-    let extra = if gz { "Cache-Control: no-cache\r\nVary: Accept-Encoding\r\nContent-Encoding: gzip\r\n" } else { "Cache-Control: no-cache\r\nVary: Accept-Encoding\r\n" };
-    http::send_body(s, e.code, "application/json", extra, body, head)
+    let extra = format!("Cache-Control: {}\r\nVary: Accept-Encoding\r\n{}", cache_control(e.code, edge_s), if gz { "Content-Encoding: gzip\r\n" } else { "" });
+    http::send_body(s, e.code, "application/json", &extra, body, head)
+}
+
+fn slot_left(now: f64) -> (i64, u64) {
+    let slot = (now / 60.0).floor();
+    (slot as i64, ((slot + 1.0) * 60.0 - now).ceil().max(1.0) as u64)
 }
 
 /// (11-25 live server.py reply cache) the polled replies every open launcher asks for again and again, encoded once per TTL. Key = the
@@ -352,24 +369,39 @@ fn get(sh: &Shared, s: &mut TcpStream, req: &Request, peer: &SocketAddr) -> io::
         let r = guarded(sh, || sh.api.part1_maps(&base, &sid));
         return send_reply(s, &r, head);
     }
+    let mut edge_s = 0u64;
     let e = match path {
         "/manifest.json" => {
+            edge_s = 10;
             let base = base_url(sh, req, peer);
             cached(sh, format!("{} {}", req.target, base), 10.0, || sh.api.manifest(&q, &base))
         }
-        "/news.json" => cached(sh, "/news.json".into(), 10.0, || sh.api.news()),
-        "/clanfeed.json" => cached(sh, req.target.clone(), 20.0, || sh.api.clanfeed(&q)),
+        "/news.json" => {
+            edge_s = 10;
+            cached(sh, "/news.json".into(), 10.0, || sh.api.news())
+        }
+        "/clanfeed.json" => {
+            let (slot, left) = slot_left(http::now_secs());
+            edge_s = left;
+            cached(sh, format!("{} #{}", req.target, slot), 60.0, || sh.api.clanfeed(&q))
+        }
         "/status.json" => {
             let (ip, real) = client_ip(req, peer);
-            Arc::new(encode(guarded(sh, || sh.api.status(if real { Some(&ip) } else { None }))))
+            if real {
+                sh.api.note_seen(&ip);
+            }
+            cached(sh, "/status.json".into(), 3.0, || sh.api.status(None))
         }
         "/versions.json" => Arc::new(encode(guarded(sh, || sh.api.versions(&q)))),
         // (polled by every launcher: a few seconds old is fine, and one build per player and window instead of one per poll)
-        "/clan.json" => cached(sh, req.target.clone(), 8.0, || sh.api.clan(&q)),
+        "/clan.json" => {
+            edge_s = 8;
+            cached(sh, req.target.clone(), 8.0, || sh.api.clan(&q))
+        }
         "/ban-check" => cached(sh, req.target.clone(), 15.0, || sh.api.ban_check(&q, &req.target)),
         _ => Arc::new(encode(api::reply(404, &json!({"error": "not found"})))),
     };
-    send_encoded(s, req, &e, head)
+    send_edge(s, req, &e, head, edge_s)
 }
 
 /// Last-resort copy of the slim game data: /files/<prefix>/<sha256> -> blobs/<prefix>/<sha256> (src/mirror.rs for the limits).
@@ -635,5 +667,26 @@ fn main() {
         if r.is_err() {
             sh.stats.active.fetch_sub(1, Ordering::Relaxed);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edge_cache_header() {
+        assert_eq!(cache_control(200, 10), "public, max-age=0, s-maxage=10");
+        assert_eq!(cache_control(200, 0), "no-cache");
+        assert_eq!(cache_control(503, 10), "no-cache");
+        assert_eq!(cache_control(404, 10), "no-cache");
+    }
+
+    #[test]
+    fn clanfeed_slot() {
+        assert_eq!(slot_left(120.0), (2, 60));
+        assert_eq!(slot_left(150.4), (2, 30));
+        assert_eq!(slot_left(179.9), (2, 1));
+        assert_eq!(slot_left(180.0), (3, 60));
     }
 }
