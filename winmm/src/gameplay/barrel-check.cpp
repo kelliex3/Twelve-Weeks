@@ -30,12 +30,12 @@ namespace gameplay::barrelcheck {
     // could still shoot past it. The barrel ray now starts this share of the way from the right hand towards the head (x/z only; the height
     // stays the hand + lift): the target has to be in sight of a point near the head, i.e. some of the body must show. 0 = the right hand as
     // before. t2r-no-peek-rule.txt next to the exe = 0.
-    float g_bodyPull = 0.35f;   // 204 test: 0.70 clicked with the body in the open; half of it now
+    float g_bodyPull = 0.25f;   // 204 test: 0.70 clicked with the body in the open (aiming out of a window, head behind its jamb)
     // Second ray, from the head itself (x/z of the headb joint, not interpolated towards the hand), same height as the barrel ray. Both
     // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
     // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
     // t2r-no-peek-rule.txt switches both the pull and the head ray off.
-    bool  g_headRay   = true;
+    bool  g_headRay   = false;  // 204 test clip: the head behind a window jamb blocked every shot out of that window - off
     float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
 
     namespace {
