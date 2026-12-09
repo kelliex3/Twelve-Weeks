@@ -8,7 +8,7 @@
 //   main level heap  row 0x55 (context 6) +1408 MB: 896 MB from row 0x59 (the PSO pre-loading heap, same context, which
 //                    stays empty: 0 of 512 pages in every player log) and 512 MB with row 0x02 (the context-6 budget, a
 //                    context-2 row) +512 MB. Both heaps are committed whole at boot, so the 896 MB that move cost nothing;
-//   render buffer    row 0xcb (context 8) +2048 MB (was 1024 until 12-09), with row 0x05 (the context-8 budget, a context-2 row) +2048 MB;
+//   render buffer    row 0xcb (context 8) +1024 MB, with row 0x05 (the context-8 budget, a context-2 row) +1024 MB;
 //   the context-2 budget (imm64 of `mov rax, 13894 MB` at exe+0x8b54dd) grows by both.
 // Any byte that is not the expected original leaves everything as it is (status 2) and the game runs stock.
 
@@ -45,9 +45,7 @@ namespace levelheap {
 
 	constexpr uint64_t kMove = 512ull << 20;       // new memory for the main level heap, whole 2 MB pages
 	constexpr uint64_t kPsoMove = 896ull << 20;    // and what the PSO pre-loading heap gives it
-	// 12-09 (204: players crash after ~2 h with exe+1383b09 "Allocation failed ... ngen/vertex-stream": render buffer use starts
-	// ~600 MB higher than 203 and climbs, 2154 of 2240 MB at the crash): +2048 MB. Context 8 is system RAM committed on use.
-	constexpr uint64_t kRbMove = 2048ull << 20;    // whole 64 MB render buffer chunks
+	constexpr uint64_t kRbMove = 1024ull << 20;    // whole 64 MB render buffer chunks
 	constexpr uint32_t kBudgetRva = 0x8B54DF;
 	constexpr uint64_t kBudget = 0x364600000ull;
 	constexpr uint32_t kTabLo = 0x2C3EAA0, kTabHiRow = 0x2C401C0;   // tlou-ii.exe RVAs (T2R_RVA at use)
