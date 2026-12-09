@@ -40,6 +40,9 @@ pub const MSG_FACTION_LOOK: u8 = 0x58;
 pub const FRAME_HZ: f64 = 30.0;
 /// frame mode: scrub rates are clamped to this (recording seconds per wall second, either direction)
 pub const SCRUB_MAX: f64 = 16.0;
+/// normal playback at this speed or faster runs as frame mode at that rate: the recorded poses at the cursor, no time-squeezed packet feed
+/// (which arrives in bursts the client cannot animate: the 4x / 8x stutter). Events (shots, sounds) are not sent there, as in any frame mode.
+pub const FAST_FRAMES: f64 = 4.0;
 
 /// One slot's life state at a point of the recording: its last respawn grant, its death since then, its downed state since then.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -59,6 +62,8 @@ pub struct FrameMode {
     /// per slot: the life timeline entry the reviewer's client shows (None = before the first, the default state)
     shown: [Option<usize>; W::MAX_SLOTS],
     kid: [u8; W::MAX_SLOTS],
+    /// entered by playback at FAST_FRAMES or faster (not by the reviewer's scrub / pause): follows the speed setting
+    pub fast: bool,
 }
 
 /// The replay switches a `Match` carries (game.rs reads them).
@@ -590,6 +595,12 @@ impl Replay {
 
     /// Advance the playback by `dt` wall seconds and feed what is due.
     pub fn step(&mut self, dt: f64, now: f64) {
+        if self.fm.is_none() && !self.paused && self.speed >= FAST_FRAMES && self.frames.is_some() && self.cursor < self.dur {
+            self.frame_enter(self.speed, true, now);
+            if let Some(f) = self.fm.as_mut() {
+                f.fast = true;
+            }
+        }
         if self.fm.is_some() {
             self.frame_step(dt, now);
             self.resync_send(now);
@@ -671,7 +682,7 @@ impl Replay {
         for (s, v) in shown.iter_mut().enumerate() {
             *v = self.life_at(s as u8, t_ms);
         }
-        self.fm = Some(FrameMode { rate: rate.clamp(-SCRUB_MAX, SCRUB_MAX), resume, next_emit: now, shown, kid: [0; W::MAX_SLOTS] });
+        self.fm = Some(FrameMode { rate: rate.clamp(-SCRUB_MAX, SCRUB_MAX), resume, next_emit: now, shown, kid: [0; W::MAX_SLOTS], fast: false });
         self.paused = true;
     }
 
@@ -812,7 +823,12 @@ impl Replay {
         let i = frames.by_rec(r.slot, idx)?;
         let s = r.slot as usize;
         let kid = (self.live_kid[s] + 1) & 15;
-        let body = frames.body_live(&self.recs, r.slot, i, kid, r.t_ms.wrapping_add(1000))?;
+        // the list's own sender clock (Frame::ms), so the client interpolates by capture time; arrival time only when it is unknown
+        let ms = match frames.slots[s][i].ms {
+            0 => r.t_ms.wrapping_add(1000),
+            m => m,
+        };
+        let body = frames.body_live(&self.recs, r.slot, i, kid, ms)?;
         let mut d = r.data[..W::HDR_LEN].to_vec();
         d.extend_from_slice(&body);
         self.live_kid[s] = kid;
@@ -948,7 +964,7 @@ impl Replay {
             .map(|p| format!("{}:{}:{}", p.slot, self.m.team_of(p.slot), p.name.replace([' ', ',', ':'], "_")))
             .collect();
         format!(
-            "T2RR t={:.2} dur={:.2} paused={} speed={} scrub={} slot={} map={} mode={} seek={} players={}",
+            "T2RR t={:.3} dur={:.2} paused={} speed={} scrub={} slot={} map={} mode={} seek={} players={}",
             self.cursor,
             self.dur,
             self.fm.as_ref().map_or(self.paused, |f| !f.resume || f.rate == 0.0) as u8,
@@ -985,6 +1001,7 @@ impl Replay {
                 } else if let Some(f) = self.fm.as_mut() {
                     f.rate = 0.0;
                     f.resume = false;
+                    f.fast = false;
                 }
                 self.paused = true;
             }
@@ -1016,7 +1033,10 @@ impl Replay {
                     }
                 } else if let Some(r) = arg {
                     match self.fm.as_mut() {
-                        Some(f) => f.rate = r.clamp(-SCRUB_MAX, SCRUB_MAX),
+                        Some(f) => {
+                            f.rate = r.clamp(-SCRUB_MAX, SCRUB_MAX);
+                            f.fast = false;
+                        }
                         None => {
                             let resume = !self.paused;
                             self.frame_enter(r, resume, now);
@@ -1038,6 +1058,13 @@ impl Replay {
             "speed" => {
                 if let Some(x) = arg {
                     self.speed = x.clamp(0.1, 8.0);
+                    let fast = self.fm.as_ref().is_some_and(|f| f.fast);
+                    if fast && self.speed >= FAST_FRAMES {
+                        self.fm.as_mut().unwrap().rate = self.speed;
+                    } else if fast {
+                        self.frame_leave(now);
+                        self.paused = false;
+                    }
                 }
             }
             _ => {}

@@ -27,6 +27,10 @@ pub struct Frame {
     anim: u8,
     /// the frame whose list the receiver shows at this frame (itself, or the last one it took); u32::MAX = none yet
     list_from: u32,
+    /// the sender's anim clock (sendMs) of the list shown at this frame: the time base of the client's pose interpolation. Normal
+    /// playback stamps every self-contained list with it, so the client blends poses by when they were made, not by when they reached
+    /// the recorder (arrival jitter bunched lists in pairs and the puppet moved in ~15 Hz steps). 0 = unknown.
+    pub ms: u32,
     weapon: u64,
     melee: u64,
 }
@@ -75,6 +79,8 @@ struct SlotRx {
     melee: u64,
     k: Option<u32>,
     good: Option<u32>,
+    /// the full sendMs of the last list taken (a delta's low 16 bits unwrap against it)
+    ms: Option<u32>,
 }
 
 impl Frames {
@@ -132,6 +138,14 @@ impl Frames {
                     (Some(h), Ok(l)) => {
                         f.stats.dw_max = f.stats.dw_max.max(l.len());
                         f.stats.dw_sum += l.len() as u64;
+                        s.ms = Some(if h.is_k {
+                            h.ms
+                        } else {
+                            match s.ms {
+                                Some(last) => last.wrapping_add((h.ms_lo.wrapping_sub(last as u16) as i16) as i32 as u32),
+                                None => h.ms_lo as u32,
+                            }
+                        });
                         if h.is_k {
                             let (kl, step, hoisted) = s.rx.k.parts();
                             f.ks.push(KSnap { l: kl, step, hoisted, kid: h.kid, ms_lo: h.ms_lo, skel: h.skel, epoch: h.epoch, dict: s.dict.unwrap_or(0) });
@@ -164,6 +178,7 @@ impl Frames {
                 k: s.k.unwrap_or(u32::MAX),
                 anim,
                 list_from: s.good.unwrap_or(u32::MAX),
+                ms: if s.good.is_some() { s.ms.unwrap_or(0) } else { 0 },
                 weapon: s.weapon,
                 melee: s.melee,
             });

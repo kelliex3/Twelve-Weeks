@@ -116,6 +116,54 @@ fn frames_check(bytes: &[u8]) {
     for (s, v) in f.slots.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
         println!("  slot {}: {} frames, {:.1}..{:.1} s", s, v.len(), v[0].t_ms as f64 / 1000.0, v[v.len() - 1].t_ms as f64 / 1000.0);
     }
+    // spacing of the lists each slot showed: by arrival at the recorder (what playback used to stamp) and by the sender's own clock
+    // (what it stamps now); a puppet looks stepped when arrival gaps bunch (many < 8 ms next to many > 50 ms)
+    for (s, v) in f.slots.iter().enumerate().filter(|(_, v)| v.len() > 2) {
+        let (mut arr, mut snd) = (Vec::new(), Vec::new());
+        let mut last: Option<(u32, u32)> = None;
+        for fr in v.iter().filter(|fr| fr.ms != 0) {
+            if let Some((lt, lm)) = last {
+                if fr.ms != lm {
+                    arr.push(fr.t_ms.wrapping_sub(lt) as i32);
+                    snd.push(fr.ms.wrapping_sub(lm) as i32);
+                }
+            }
+            if last.map_or(true, |(_, lm)| fr.ms != lm) {
+                last = Some((fr.t_ms, fr.ms));
+            }
+        }
+        let desc = |g: &mut Vec<i32>| {
+            if g.is_empty() {
+                return String::from("-");
+            }
+            g.sort_unstable();
+            let q = |p: f64| g[((g.len() - 1) as f64 * p) as usize];
+            let short = g.iter().filter(|&&x| x < 8).count() as f64 * 100.0 / g.len() as f64;
+            let long = g.iter().filter(|&&x| x > 50).count() as f64 * 100.0 / g.len() as f64;
+            format!("p10 {} p50 {} p90 {} max {} ms, <8 ms {:.0}%, >50 ms {:.0}%", q(0.1), q(0.5), q(0.9), g[g.len() - 1], short, long)
+        };
+        println!("  slot {} new lists {}: arrival {} | sender clock {}", s, arr.len(), desc(&mut arr), desc(&mut snd));
+    }
+    // how often a new list is the same as the one before (a sender whose pose changed only every other State steps at half rate)
+    for (s, v) in f.slots.iter().enumerate().filter(|(_, v)| v.len() > 2) {
+        let (mut same, mut tot, mut run, mut runs2) = (0u64, 0u64, 0u32, 0u64);
+        let mut prev: Option<Vec<u32>> = None;
+        for i in 0..v.len() {
+            let Some((l, _, _)) = f.list(&recs, s as u8, i) else { continue };
+            tot += 1;
+            if prev.as_ref() == Some(&l) {
+                same += 1;
+                run += 1;
+            } else {
+                if run >= 1 {
+                    runs2 += 1;
+                }
+                run = 0;
+            }
+            prev = Some(l);
+        }
+        println!("  slot {} lists {}: same as the one before {} ({:.0}%), held runs {}", s, tot, same, same as f64 * 100.0 / tot.max(1) as f64, runs2);
+    }
     let (n, bad, bb, big) = f.verify(&recs);
     println!("verify: {} frames, {} list mismatches, {} bad bodies, largest body {} B  ({:.2} s)", n, bad, bb, big, t0.elapsed().as_secs_f64() - built);
     if bad > 0 || bb > 0 {
@@ -174,8 +222,25 @@ fn control_thread(listener: TcpListener, secret: String, tx: mpsc::Sender<Ctl>) 
     }
 }
 
+/// 1 ms system timer while the hub plays: its socket read times out after 1 ms, which Windows rounds up to the 15.6 ms default tick,
+/// so packets went out on a 15.6 ms grid (two lists in one tick, none in the next). ntdll, not winmm: the hub runs from the game
+/// folder, where winmm.dll is the mod itself.
+#[cfg(windows)]
+fn fine_timer() {
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn NtSetTimerResolution(want: u32, set: u8, cur: *mut u32) -> i32;
+    }
+    let mut cur = 0u32;
+    unsafe { NtSetTimerResolution(10_000, 1, &mut cur) };
+}
+
+#[cfg(not(windows))]
+fn fine_timer() {}
+
 fn play(bytes: &[u8], args: &[String]) {
     let log = Log::Stdout;
+    fine_timer();
     let bind = arg_val(args, "--bind").unwrap_or_else(|| "0.0.0.0".into());
     let udp: u16 = arg_val(args, "--udp").and_then(|v| v.parse().ok()).unwrap_or(7001);
     let ctl: u16 = arg_val(args, "--ctl").and_then(|v| v.parse().ok()).unwrap_or(7003);
