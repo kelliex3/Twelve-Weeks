@@ -307,6 +307,19 @@ namespace engine::perf {
         g_bwCn = 0;
     }
 
+    // perf_cost.c has no runtime of its own: it is the "perf30b:" line emitted with
+    // each 30 s window. Field mapping (ext -> here):
+    //   bad-write cache calls/fresh/stale/revalidated  -> engine::ptr's bw counters
+    //     (BwNote) reported in the "bw:" block, sync VirtualQuery count/avg/worst/
+    //     ms-per-frame from BwQuery, misses by caller RVA from the caller table
+    //   dc_call per frame + the 6 costliest sids           -> DcCost (script.hpp Invoke)
+    //   keys calls / real syscalls                        -> NoteKeyCall (window.cpp)
+    //   paths recv / send gate / msg 5 apply / low send /
+    //     sq tick / xlog                                 -> CostAdd at their owners
+    //   file-poll calls / real checks / background        -> NoteFilePoll (flag.cpp;
+    //     background re-checks are 0: this cache re-polls synchronously)
+    // The sq-tick bucket stays 0: the unified send path drains its ring inside the
+    // send gate, which is counted there.
     void ReportTick()
     {
         Init();
@@ -429,13 +442,14 @@ namespace engine::perf {
                 static_cast<long long>(g_keyCalls), static_cast<long long>(g_keyReal),
                 static_cast<long long>(g_fileCalls), static_cast<long long>(g_fileReal));
             o += std::snprintf(b + o, sizeof b - static_cast<size_t>(o),
-                " | bw: fresh %lld stale %lld cold %lld aged %lld revalidated %lld proactive %lld, sync VirtualQuery %lld (avg %.0f us, worst %.2f ms)",
+                " | bw: fresh %lld stale %lld cold %lld aged %lld revalidated %lld proactive %lld, sync VirtualQuery %lld (avg %.0f us, worst %.2f ms, %.4f ms/frame)",
                 static_cast<long long>(g_bwN[kBwFresh]), static_cast<long long>(g_bwN[kBwStale]),
                 static_cast<long long>(g_bwN[kBwCold]), static_cast<long long>(g_bwN[kBwAged]),
                 static_cast<long long>(g_bwN[kBwReval]), static_cast<long long>(g_bwN[kBwPro]),
                 static_cast<long long>(g_bwVq),
                 g_bwVq ? static_cast<double>(g_bwVqQ) * k * 1000.0 / static_cast<double>(g_bwVq) : 0.0,
-                static_cast<double>(g_bwVqMax) * k);
+                static_cast<double>(g_bwVqMax) * k,
+                fn > 0.0 ? static_cast<double>(g_bwVqQ) * k / fn : 0.0);
             o += std::snprintf(b + o, sizeof b - static_cast<size_t>(o), " | by caller (rva n/ms):");
             for (int i = 0; i < g_bwCn; ++i)
                 o += std::snprintf(b + o, sizeof b - static_cast<size_t>(o), " %llx %lld/%.2f",

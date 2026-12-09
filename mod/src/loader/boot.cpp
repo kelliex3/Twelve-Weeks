@@ -55,6 +55,9 @@
 #include "gameplay/loadheap.hpp"
 #include "gameplay/memmap.hpp"
 #include "gameplay/mem-probe.hpp"
+#include "gameplay/rsdiag.hpp"
+#include "gameplay/settings-probe.hpp"
+#include "gameplay/pairtest.hpp"
 #include "gameplay/ldcwatch.hpp"
 #include "gameplay/fallprobe.hpp"
 #include "net/anim/paired.hpp"
@@ -428,6 +431,10 @@ namespace boot {
 			gameplay::loadheap::Tick();      // level / PSO / render-buffer heap figures
 			gameplay::memmap::Tick();        // opt-in process memory map summary
 			gameplay::mem_probe::Tick();     // "mem:" line + own-resource summary
+			gameplay::rsdiag::Tick();        // render-settings region scan (once a second)
+			gameplay::settings_probe::Install();   // settings pool fail-soft (idempotent)
+			gameplay::settings_probe::Tick();      // 5 s pool report
+			gameplay::pairtest::Tick(now);         // the paired-move test harness (target side; 2 s file poll)
 			gameplay::bot::Tick(now);
 			gameplay::wpnbreak::Tick(now);
 			net::audio::music_hold_bridge::Init(); // DC sink for the pure music_hold state

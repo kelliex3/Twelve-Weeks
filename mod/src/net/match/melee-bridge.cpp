@@ -18,6 +18,7 @@
 #include "gameplay/armor.hpp"
 #include "gameplay/melee-hitfx.hpp"
 #include "gameplay/melee-npcwind.hpp"
+#include "gameplay/pairtest.hpp"
 #include "gameplay/melee-pace.hpp"
 #include "gameplay/melee-stagger.hpp"
 #include "net/game/net-engine.hpp"
@@ -532,6 +533,9 @@ namespace net::match::melee_bridge {
         case NEVT_ARMOR:
             // MSG_ARMOR 0x42: [f32 total][f32 helmet][f32 vest]
             gameplay::armor::ArmorRecv(sender, data, size);
+            break;
+        case 0x92:   // MSG_PAIRTEST: the dev paired-move test harness
+            gameplay::pairtest::Recv(sender, data, size);
             break;
         case NEVT_MV3:
             // MSG_MV3: the rollback netcore's own packets (inputs / snapshots / control).

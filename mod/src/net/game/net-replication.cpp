@@ -72,6 +72,7 @@
 #include "gameplay/mv3-glue.hpp"
 #include "engine/perf.hpp"
 #include "gameplay/dpadlog.hpp"
+#include "gameplay/pairtest.hpp"
 #include "gameplay/levelcull.hpp"
 #include "gameplay/holster-trace.hpp"
 #include "gameplay/fallprobe.hpp"
@@ -2630,6 +2631,7 @@ namespace net::replication {
             gameplay::levelcull::Reset();
             gameplay::holster_trace::Reset();
             gameplay::fallprobe::Reset();
+            gameplay::pairtest::Reset();
             gameplay::bot::Reset();
             gameplay::wpnbreak::Reset();
             gameplay::armor::Reset();
