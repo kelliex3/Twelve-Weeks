@@ -516,19 +516,73 @@ namespace gameplay::barrelcheck {
 
         // The ray from `from` to `target` (read one tick after it was kicked) stopped more than kAlignTolerance short, on something that is not
         // the object the camera ray hit.
+        // 12-09 test visualizer (test builds only, t2r-barrel-draw.txt next to the exe): what the barrel ray hit last tick and why it
+        // did or did not count. 0 = reached the aimed point, 1 = hit the aimed object, 2 = stopped within kAlignTolerance of the aimed
+        // point, 3 = stopped further than kNearBlock from its start, 4 = counts (blocks).
+        Vector3 s_vizHit{};
+        int     s_vizWhy = 0;
+        float   s_vizDist = 0.0f;
+
         bool EvalRay(uint64_t rayId, const Vector3& from, const Vector3& target, Vector3& hitPos, float& miss)
         {
+            const bool barrel = &from == &s_barrelFrom;
+            if (barrel) s_vizWhy = 0;
             if (!RayHit(rayId)) return false;
             const uint64_t loc = DC::Call<"wait-raycast">(rayId);
             Vector3 q;
             if (!loc || !ReadLocatorPos(loc, q)) return false;
             const uint64_t hitObj = DC::Call<"wait-raycast-get-object">(rayId);
             miss = Dist(q, target);
-            if (hitObj && hitObj == s_targetObj) return false;
-            if (miss <= kAlignTolerance) return false;
-            if (Dist(from, q) > kNearBlock) return false;
+            if (barrel) { s_vizHit = q; s_vizDist = Dist(from, q); }
+            if (hitObj && hitObj == s_targetObj) { if (barrel) s_vizWhy = 1; return false; }
+            if (miss <= kAlignTolerance) { if (barrel) s_vizWhy = 2; return false; }
+            if (Dist(from, q) > kNearBlock) { if (barrel) s_vizWhy = 3; return false; }
+            if (barrel) s_vizWhy = 4;
             hitPos = q;
             return true;
+        }
+
+        bool VizOn()
+        {
+#if defined(T2R_MM_PORT) && T2R_MM_PORT != 7001
+            static bool on = false;
+            static ULONGLONG at = 0;
+            if (const ULONGLONG now = GetTickCount64(); now - at > 1000) {
+                at = now;
+                on = GetFileAttributesA("t2r-barrel-draw.txt") != INVALID_FILE_ATTRIBUTES;
+            }
+            return on;
+#else
+            return false;
+#endif
+        }
+
+        // Dotted ray on screen: green dots up to where the ray stopped, red after it; a white square at the start, yellow at the aimed point.
+        void DrawViz(bool blocked)
+        {
+            const Vector3 a = s_barrelFrom, b = s_barrelTarget;
+            const bool stopped = s_vizWhy != 0;
+            const float total = Dist(a, b);
+            if (total < 0.05f) return;
+            constexpr int kDots = 48;
+            for (int i = 0; i <= kDots; i++) {
+                const float t = static_cast<float>(i) / kDots;
+                const Vector3 p = a + (b - a) * t;
+                Vector2 sp;
+                if (!WorldToScreen(p, sp)) continue;
+                const bool past = stopped && t * total > s_vizDist;
+                DrawMarker2D(sp, i == 0 ? 3.0f : 1.5f, i == 0 ? _rgb(255, 255, 255) : past ? kColBlocked : kColClear);
+            }
+            Vector2 sp;
+            if (stopped && WorldToScreen(s_vizHit, sp)) DrawMarker2D(sp, 3.0f, s_vizWhy == 4 ? kColBlocked : _rgb(255, 160, 0));
+            if (WorldToScreen(b, sp)) DrawMarker2D(sp, 2.5f, kColTarget);
+            static const char* const kWhy[] = { "reached the aimed point", "hit the aimed object (ok)", "stopped next to the aimed point (ok)",
+                                                "stopped too far away to count", "stopped by cover - BLOCKS" };
+            DebugDrawCommon::DrawTextPrintV(600.0f, 420.0f, 0.8f, blocked ? kColBlocked : kColClear, "%s", blocked ? "BARREL BLOCKED" : "BARREL CLEAR");
+            DebugDrawCommon::DrawTextPrintV(600.0f, 440.0f, 0.7f, kColTarget, "ray: %s, %.2f m from start (cover counts within %.1f m)",
+                kWhy[s_vizWhy < 0 || s_vizWhy > 4 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
+            DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "collarbone" : "hand",
+                a.x, a.y, a.z);
         }
 
         // Start of the head ray: the headb joint's x/z (moved g_headSlack towards the hand), height = the barrel ray's height (it already
@@ -783,6 +837,7 @@ namespace gameplay::barrelcheck {
         UpdateReticleGrey(grey);
         if (grey) shown = true;
         s_blocked.store(blocked && shown, std::memory_order_relaxed);
+        if (VizOn()) DrawViz(blocked);
 
 #ifdef TO1_DEBUG
         if (g_drawDebug) {
