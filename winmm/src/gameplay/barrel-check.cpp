@@ -30,19 +30,23 @@ namespace gameplay::barrelcheck {
     // could still shoot past it. The barrel ray now starts this share of the way from the right hand towards the head (x/z only; the height
     // stays the hand + lift): the target has to be in sight of a point near the head, i.e. some of the body must show. 0 = the right hand as
     // before. t2r-no-peek-rule.txt next to the exe = 0.
-    float g_bodyPull = 0.70f;
+    float g_bodyPull = 0.35f;   // 204 test: 0.70 clicked with the body in the open; half of it now
     // Second ray, from the head itself (x/z of the headb joint, not interpolated towards the hand), same height as the barrel ray. Both
     // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
     // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
     // t2r-no-peek-rule.txt switches both the pull and the head ray off.
     bool  g_headRay   = true;
-    float g_headSlack = 0.08f;
+    float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
 
     namespace {
 
         constexpr uint64_t kRaycastMask    = 6919;
         constexpr float    kCamRayLength   = 1000.0f;
         constexpr float    kAlignTolerance = 0.5f;
+        // Only cover close to the shooter stops a shot: a ray stopped further than this from its own start (a railing, a crate or a lip by the
+        // target, a far corner the camera already sees past) no longer counts. Corner peeking is cover at the shooter's own corner, inside this.
+        // Every block is now inside the X marker's 5 m, so a denied shot always shows its X.
+        constexpr float    kNearBlock      = 2.0f;
 
         constexpr uint32_t kColBlocked = _rgb(255, 64, 64);
         constexpr uint32_t kColClear   = _rgb(96, 255, 128);
@@ -484,7 +488,7 @@ namespace gameplay::barrelcheck {
 
         // The ray from `from` to `target` (read one tick after it was kicked) stopped more than kAlignTolerance short, on something that is not
         // the object the camera ray hit.
-        bool EvalRay(uint64_t rayId, const Vector3& target, Vector3& hitPos, float& miss)
+        bool EvalRay(uint64_t rayId, const Vector3& from, const Vector3& target, Vector3& hitPos, float& miss)
         {
             if (!RayHit(rayId)) return false;
             const uint64_t loc = DC::Call<"wait-raycast">(rayId);
@@ -494,6 +498,7 @@ namespace gameplay::barrelcheck {
             miss = Dist(q, target);
             if (hitObj && hitObj == s_targetObj) return false;
             if (miss <= kAlignTolerance) return false;
+            if (Dist(from, q) > kNearBlock) return false;
             hitPos = q;
             return true;
         }
@@ -644,7 +649,7 @@ namespace gameplay::barrelcheck {
         if (s_barrelRayId && s_barrelPending) {
             Vector3 q{};
             float miss = 0.0f;
-            if (EvalRay(s_barrelRayId, s_barrelTarget, q, miss)) {
+            if (EvalRay(s_barrelRayId, s_barrelFrom, s_barrelTarget, q, miss)) {
                 blocked = true;
                 blockPos = q;
                 blockMiss = miss;
@@ -654,7 +659,7 @@ namespace gameplay::barrelcheck {
         if (!blocked && s_headRayId && s_headPending) {
             Vector3 q{};
             float miss = 0.0f;
-            if (EvalRay(s_headRayId, s_barrelTarget, q, miss)) {
+            if (EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss)) {
                 blocked = true;
                 headBlocked = true;
                 blockPos = q;
