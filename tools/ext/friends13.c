@@ -1423,6 +1423,9 @@ static void fr_enter(void) {
     if (from_pause && fr13_unread_total() > 0 && fm_avail()) F13.col = 2;     // P on the ESC menu with an unread message: straight to MESSAGES
     N13.next_poll = 0; N13.msg_until = 0;
     gu_fade_reset(); memset(g_gu_fit, 0, sizeof g_gu_fit);
+    // the row pivots are written only on a change of (handle, y), but a page pushed again hands out the same widget handles with every row back at
+    // its built place: reset, else the rows keep their built y under the headers / banners after a close and reopen
+    memset(g_fr_lw, 0, sizeof g_fr_lw); memset(g_fr_lyw, 0, sizeof g_fr_lyw); memset(g_fr_rw2, 0, sizeof g_fr_rw2); memset(g_fr_ryw, 0, sizeof g_fr_ryw);
     w_alpha(ui_w("anim-group"), 0.0f);
     if (restore) {                                         // pushed again after the engine's pop on Backspace: same text, caret, focus; no entrance
         F13.typing = K13.typing; F13.blen = K13.blen; F13.caret = K13.caret; F13.col = K13.col;
