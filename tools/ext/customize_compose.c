@@ -349,6 +349,9 @@ static int cz_row_of_look(uint64_t look, int which) {
     if (b < 0) return -1;
     return which == 0 ? g_czb[b].row_torso : which == 1 ? g_czb[b].row_lower : g_czb[b].row_bag;
 }
+static int cz_body_bag_row(int idx) {
+    return idx >= 0 && idx < CZB_N && g_czb[idx].on ? g_czb[idx].row_bag : -1;
+}
 static int cz_row_of_name(const char *look, int which) {
     if (!look || strncmp(look, "t2r-cz-", 7)) return -1;
     return cz_row_of_look(fnv64(look), which);

@@ -785,6 +785,15 @@ static void bp_pup_bag_off(int s, uint64_t h, double now, int go) {
     if (!loc) return;
     int pool = 0, idx = 0, row = bp_pup_row(s, &pool, &idx);
     const char *plook = row ? bp_prop_look_of(pool, idx) : NULL;
+    {   // a composed CUSTOMIZE outfit wears the bag of its BAG row, not the pool look's: the prop must be that bag too (own player: bp_look_prop
+        // maps the composed look the same way), else the opened bag turns into the pool look's bag
+        int br = cz_body_bag_row(s);
+        if (br >= 0 && br < ARMOR_RIG_N) {
+            bp_tables();
+            for (int i = 0; i < BP_NPROP; i++)
+                if (!strcmp(BP_PROP_LOOKS[i][0], ARMOR_RIG_BASES[br])) { if (g_bp_always[i] || g_bp_fl_on) plook = BP_PROP_LOOKS[i][1]; break; }
+        }
+    }
     uint64_t o = 0; int mode = 0;
     if (abad < 3) {
         if (!g_bpp[s].clip) return;                       // the craft clip has not started here yet: the prop would stand in its bind pose

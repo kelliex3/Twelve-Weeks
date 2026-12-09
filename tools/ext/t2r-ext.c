@@ -4114,7 +4114,8 @@ static const char *cz_body_hair(int idx, int k);            // customize_compose
 static int cz_body_coat(int idx, const char **orig, const char **copy);   // customize_compose.c: a composed body's coat prop + its armour-fitted copy, -1 = not composed
 static int cz_body_voice(int idx, int vfac);                // customize_compose.c: the voice of a composed body's face (KELLIE: female voice C, both sides), -1 = the look's
 static int cz_body_head_swap(int idx, const char **fit, const char **stock);   // customize_compose.c: helmet on = stock head instead of the hat-fitted one
-static int cz_row_of_look(uint64_t look, int which);        // customize_compose.c: the pool row a composed look answers (0 torso, 1 lower, 2 bag), -1 = not one
+static int cz_row_of_look(uint64_t look, int which);
+static int cz_body_bag_row(int idx);                       // customize_compose.c: the bag row (ARMOR_RIG_BASES) a body's composed outfit wears, -1 = not composed        // customize_compose.c: the pool row a composed look answers (0 torso, 1 lower, 2 bag), -1 = not one
 static int cz_row_of_name(const char *look, int which);
 static uint64_t cz_bag_look_sid(uint64_t look);
 static int cz_spawn_field(char *fld, char saved[0x28], int body);
@@ -38915,8 +38916,9 @@ static void feature_melee_full_condition(void) {
         int64_t pk = g_preup_hp > 0 && g_preup_w && base_weapon(g_preup_w) == base_weapon(w) ? g_preup_hp : 0;
         int64_t lk = g_last_melee_hp > 0 && g_last_melee && base_weapon(g_last_melee) == base_weapon(w) ? g_last_melee_hp : 0;
         if ((g_preup_hp > 0 && !pk) || (g_last_melee_hp > 0 && !lk)) xlog("melee upgrade: dropped a stale durability record (preup %llx/%lld, last %llx/%d) - the upgraded item is %llx", (unsigned long long)g_preup_w, (long long)g_preup_hp, (unsigned long long)g_last_melee, (int)g_last_melee_hp, (unsigned long long)w);
-        int64_t keep = pk > 0 ? pk : lk > 0 ? lk : d13;
-        if (keep > d13 && d13 > 0) keep = d13;
+        // The upgrade also REPAIRS the weapon: full durability (the table max). The earlier complaint was the reset going DOWN (to the pickup's 5 when
+        // the weapon was away at the craft); the table max of the item the inventory says we carry never goes below what it had.
+        int64_t keep = d13 > 0 ? d13 : pk > 0 ? pk : lk;
         uint64_t cur = dc_call(SID_GET_WEAPON_HEALTH, 0, &none);
         if (d13) {                                  // the def's max = the 2013 durability, so the HUD keeps the same dash count
             uint64_t args[2] = {w, 0};
@@ -38928,7 +38930,7 @@ static void feature_melee_full_condition(void) {
         // no one-shots - the upgrade is 1 hit less to down (melee_dmg_now reads was_up_g); t2r-upg-oneshot.txt = the 2013 free one-taps
         g_upgrade_armed = upg_oneshot_on() ? (skl(SK_BRAWLER) >= 2 ? MELEE_FREE_ONETAPS : 1) : 0; g_upgrade_used = 0;
         { int uc = melee_class_of(w, NULL); if (uc < 0) uc = MC_STD;
-        xlog("melee upgrade crafted on %llx: durability kept at %lld (engine had %lld, table max %d), %s %d -> %d hits to down (%.0f -> %.0f per blow)%s", (unsigned long long)w,
+        xlog("melee upgrade crafted on %llx: durability repaired to %lld (engine had %lld, table max %d), %s %d -> %d hits to down (%.0f -> %.0f per blow)%s", (unsigned long long)w,
              (long long)keep, (long long)(cur == ~0ULL ? -1 : (int64_t)cur), d13, MELEE_CLS[uc].n, melee_hits(uc, 0), melee_hits(uc, 1), (double)melee_dmg_cls(uc, 0), (double)melee_dmg_cls(uc, 1),
              g_upgrade_armed ? " + one-shot(s) (t2r-upg-oneshot.txt)" : ", no one-shot"); }
     }
