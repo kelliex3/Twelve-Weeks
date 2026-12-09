@@ -279,7 +279,7 @@ static void ntf_start(const ntf_item_t *it, uint64_t now) {
     ((fn_settext_t)VMA(0x180068260))(w[3], ntf_icon_of(it->kind));
     if (up) { w_scale(w[3], NTF_LAST_PX / NTF_ICON_PX, NTF_LAST_PX / NTF_ICON_PX); w_pivot(w[3], -NTF_LAST_PX * 1.5f, (cy - innerh * 0.5f) * 3.0f); }   // top-left pivot: scaled about it
     else { w_scale(w[3], 1.0f, 1.0f); w_pivot(w[3], -innerw * 1.5f, (cy - NTF_ICON_PX * 0.5f) * 3.0f); }
-    float bdw = 0.0f, bdh = 0.0f, bdy = 0.0f;
+    float bdw = 0.0f, bdh = 0.0f, bdy = 0.0f, bdx = 0.0f;   // bdx = the box's left edge (text px from the screen centre)
     if (g_ntf_bd) {                                            // the HUD backdrop box (text px; x centred on the screen centre)
         float px = NTF_BD_PADX, py = it->banner ? NTF_BAN_BD_PADY : NTF_BD_PADY;
         if (up) {                                              // only the text is boxed; the figure stands free above it
@@ -288,13 +288,15 @@ static void ntf_start(const ntf_item_t *it, uint64_t now) {
             bdy = top + NTF_LAST_PX + NTF_FIG_GAP;
             g_ntf.tcy = bdy + bdh * 0.5f - NTF_INK_DY;
             w_pivot(w[3], -NTF_LAST_PX * 1.5f, top * 3.0f);
-        } else {
-            bdw = innerw + 2.0f * px; bdh = innerh + 2.0f * py;
-            bdy = cy + NTF_INK_DY - bdh * 0.5f;
+            bdx = -bdw * 0.5f;
+        } else {                                               // only the text is boxed, the icon stands free on its left: the backdrop's blur /
+            bdw = mx + 2.0f * px; bdh = texth + 2.0f * py;     // dark layer hid an icon inside the box once it ramped in (~0.5 s) and showed it
+            bdy = cy + NTF_INK_DY - bdh * 0.5f;                // again only while the box faded out
+            bdx = -innerw * 0.5f + icw - px;                   // (the text starts at -innerw/2 + icw, feature_notify_draw)
         }
-        w_scale(w[4], bdw * 3.0f / NTF_BD_W0, bdh * 3.0f / NTF_BD_H0); w_pivot(w[4], -bdw * 1.5f, bdy * 3.0f);
-        w_scale(w[5], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[5], -bdw * 1.5f, bdy * 3.0f);
-        w_scale(w[6], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[6], -bdw * 1.5f, (bdy + bdh) * 3.0f - NTF_BD_LINE);
+        w_scale(w[4], bdw * 3.0f / NTF_BD_W0, bdh * 3.0f / NTF_BD_H0); w_pivot(w[4], bdx * 3.0f, bdy * 3.0f);
+        w_scale(w[5], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[5], bdx * 3.0f, bdy * 3.0f);
+        w_scale(w[6], bdw * 3.0f / NTF_BD_W0, 1.0f); w_pivot(w[6], bdx * 3.0f, (bdy + bdh) * 3.0f - NTF_BD_LINE);
     }
     g_ntf.st = 1; g_ntf.set_frame = g_frame; g_ntf.la = -1.0f; g_ntf.a = 0.0f;
     float secs = it->secs;

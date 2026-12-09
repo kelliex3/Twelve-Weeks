@@ -4367,7 +4367,7 @@ static void armor_rig_body(int idx, uint64_t chr, int look_i, int want, const in
         const armor_body_t *b = armor_body_at(idx, look_i, k);
         if (!b->orig || !ok[k]) continue;
         int on = (want & b->mask) != 0;
-        if (((g_bp_worn_hidden && chr == SID_PLAYER) || (idx >= 0 && idx < T2R_MAX_PEERS && g_bp_pup_off[idx])) && (strstr(b->copy, "backpack") || strstr(b->copy, "bp-") || strstr(b->copy, "-owenb"))) {
+        if (((g_bp_worn_hidden && chr == SID_PLAYER) || (idx >= 0 && idx < T2R_MAX_PEERS && g_bp_pup_off[idx])) && !strstr(b->copy, "nobackpack") && (strstr(b->copy, "backpack") || strstr(b->copy, "bp-") || strstr(b->copy, "-owenb"))) {   // ("abby-nobackpack-jacket" is a jacket, not a bag)
             gvis_set(idx, chr, b->copy, 0, "the TAB backpack prop (worn bag off)");
             gvis_set(idx, chr, b->orig, 0, "the TAB backpack prop (worn bag off)");
             continue;
@@ -6006,6 +6006,7 @@ static const char *const BP_PARTS[] = {"scar-male-backpack", "scar-t2r-bp-rigged
     "militia-t2r-bp-armour-11", "militia-t2r-bp-armour-12", "militia-arm1-backpack-05", "militia-arm1-backpack-08",
     "militia-arm1-backpack-13", "militia-arm1-backpack-14",
     "scar-female-backpack", "scar-farm01-backpack", "militia-female-backpack-12", "militia-female-backpack-13",
+    "militia-female-backpack-04", "militia-female-backpack-10",   // (CUSTOMIZE female PATCHED RUCKSACK / TACTICAL PACK: off while the prop is out, else two bags)
     "militia-farm01-backpack-12", "militia-farm01-backpack-13",
     "scar-t2r-bp-deerm1", "scar-t2r-bp-deerm2", "scar-t2r-bp-deerfem1", "scar-t2r-bp-deerfem2",
     "t2rot-m-owenb-body", "t2rot-m-owenb-backpack-chains-cloth"};
