@@ -282,47 +282,7 @@ static void rwd_play_tick(void) {
         if (LOGCAP(nl, 30)) xlog("replay world: ghost %s of slot %u at %.1f s (track %u, %.2f %.2f %.2f)", rwd_name(tr->code), tr->slot, t, tr->id, w[0], w[1], w[2]);
     }
 }
-// Normal playback: the recorder's own burst points (facts "burst <msg hex> <slot> <hex>", t2r-ext.c rpl_cap_burst) handed to the receive
-// path at their recorded time, as if the thrower had sent them to us. A jump of the cursor (seek, frame mode, > 2 s) skips the facts it
-// passed: those bombs were purged with the seek.
-static int rwd_hex(const char *h, uint8_t *out, int max) {
-    int n = 0;
-    while (n < max && h[0] && h[1]) {
-        int v = 0;
-        for (int k = 0; k < 2; k++) { char c = h[k]; v = v * 16 + (c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -100); }
-        if (v < 0) break;
-        out[n++] = (uint8_t)v; h += 2;
-    }
-    return n;
-}
-static void rwd_burst_tick(void) {
-    static uint32_t last_ms; static int have, sess_was;
-    int on = RW.sess && g_rpl_local_on && rpl_live() && !g_rpl_st.fm && !g_rpl_st.paused && g_rpl_st.have && match_substate() == 6 && RW.ext_n;
-    if (!RW.sess) sess_was = 0;
-    if (!on) { have = 0; return; }
-    if (!sess_was) { sess_was = 1; have = 0; }
-    double t = g_rpl_st.t + g_rpl_st.speed * (double)(GetTickCount64() - g_rpl_st.at) / 1000.0;
-    if (t < 0) t = 0;
-    uint32_t ms = (uint32_t)(t * 1000.0);
-    if (!have || ms < last_ms || ms - last_ms > 2000) { have = 1; last_ms = ms; return; }
-    if (ms == last_ms) return;
-    int lo = 0, hi = RW.ext_n;                                 // first fact after last_ms (facts are in time order)
-    while (lo < hi) { int m = (lo + hi) / 2; if (RW.ext_t[m] <= last_ms) lo = m + 1; else hi = m; }
-    for (int i = lo; i < RW.ext_n && RW.ext_t[i] <= ms; i++) {
-        const char *f = RW.ext_s[i];
-        if (strncmp(f, "burst ", 6)) continue;
-        unsigned type = 0, slot = 0; int off = 0;
-        if (sscanf(f + 6, "%x %u %n", &type, &slot, &off) < 2 || !off || slot >= T2R_MAX_PEERS) continue;
-        uint8_t m[32]; int n = rwd_hex(f + 6 + off, m, (int)sizeof m);
-        static int nl;
-        if (LOGCAP(nl, 60)) xlog("replay world: slot %u's recorded burst point (msg %02x, %d B) at %.2f s", slot, type, n, RW.ext_t[i] / 1000.0);
-        if (type == MSG_BOMB_BURST && n >= 20) bomb_burst_recv(slot, m, (uint64_t)n);
-        else if (type == MSG_STUN_BURST && n >= 12) stun_burst_recv(slot, m, (uint64_t)n);
-    }
-    last_ms = ms;
-}
 static void rwd_tick(void) {
-    rwd_burst_tick();                                          // not a world-track feature: runs with t2r-no-replay-world.txt too
     if (rwd_opt_out()) return;
     rwd_record_tick();
     rwd_play_tick();
