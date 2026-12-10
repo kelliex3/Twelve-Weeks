@@ -393,8 +393,12 @@ static const uint8_t *spp_mac_cfg(const char *mesh) {     // the DC map *mesh-au
     static LONG nl;
     if (st == 2) return NULL;
     if (!st) {
-        uint64_t a[1] = {0x1a1434933d069956ULL};           // fnv64("*mesh-audio-config*"), always in the global dc1 data
-        uint64_t p = dc_call(fnv64_rt("lookup-symbol"), 1, a);
+        // 12-09 (A test of 204.3: int3 at exe+d51097 loading Supermarket, "LookupSymbolValue: Symbol ... is type ..., expected type ..."):
+        // the lookup-symbol native asserts on a map symbol. The engine's own untyped lookup exe 0x141357770 (sid, default) is used, as the
+        // damage / map lookups in t2r-ext.c do.
+        typedef uint8_t *(*fn_map)(uint64_t, uint64_t);
+        uint64_t p = (uint64_t)(uintptr_t)((fn_map)((uint8_t *)GetModuleHandleW(NULL) + 0x1357770))(0x1a1434933d069956ULL, 0);   // fnv64("*mesh-audio-config*")
+        if (!p) p = ~0ULL;
         st = 2;
         if (p != ~0ULL && p > 0x10000 && !IsBadReadPtr((const void *)(uintptr_t)p, 24)) {
             const uint8_t *m = (const uint8_t *)(uintptr_t)p;
