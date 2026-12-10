@@ -98,6 +98,67 @@ static struct { LONG64 spawn, kill, arrow, bf, part, lines, supp; } g_mp_base;
 // (10-19b, re/tick-cost-1019b.md: the CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD) below walks EVERY thread of the machine - 3450 of them = 20 ms here - and ran on the tick
 // thread at each match start and end. The whole summary now runs on a short-lived worker thread: it only reads counters / tables, writes one log line, and the worker
 // is one of the counted threads, so it takes itself off the figure.)
+// Handle census (fleet pass over the 204 reports: the process gains 600-750 handles per match for weeks, ~60 per 100 s in a match and
+// ~180 between matches, threads flat; an audit of every t2r-ext open found nothing at that rate - engine / driver / another DLL). One line per
+// match start / end: our handles by kernel object TYPE (File, Event, Key, Section, ALPC Port, ...), the delta since the previous match start
+// and since this match's start. The type names the owner. NtQuerySystemInformation(64 = SystemExtendedHandleInformation) copies the whole
+// machine's table (a few MB, ~10 ms) - this runs on mem_own_summary's worker thread, never on the tick. NtQueryObject(ObjectTypeInformation)
+// on one of our own handles per new type index (type info never blocks; only name queries can). t2r-no-handle-census.txt next to the exe: off.
+typedef struct { void *obj; ULONG_PTR pid, h; ULONG acc; USHORT bt, ti; ULONG attr, res; } mp_hent;
+static uint32_t g_ht_start[256], g_ht_prev[256];
+static char g_ht_name[256][24];
+static void mem_handle_census(int at_start) {
+    static int off = -1;
+    if (off < 0) { FILE *f = exe_side_open("t2r-no-handle-census.txt", "r"); off = f != NULL; if (f) fclose(f); if (off) xlog("mem: handle census off (t2r-no-handle-census.txt)"); }
+    if (off) return;
+    typedef LONG (NTAPI *fn_nqsi)(ULONG, PVOID, ULONG, PULONG);
+    typedef LONG (NTAPI *fn_nqo)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+    HMODULE nt = GetModuleHandleA("ntdll.dll");
+    fn_nqsi qsi = nt ? (fn_nqsi)GetProcAddress(nt, "NtQuerySystemInformation") : NULL;
+    fn_nqo qo = nt ? (fn_nqo)GetProcAddress(nt, "NtQueryObject") : NULL;
+    if (!qsi || !qo) return;
+    ULONG sz = 4u << 20, need = 0; uint8_t *b = NULL; LONG st = -1;
+    for (int tries = 0; tries < 6; tries++) {
+        b = (uint8_t *)VirtualAlloc(NULL, sz, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!b) return;
+        st = qsi(64, b, sz, &need);
+        if (st != (LONG)0xC0000004) break;                     // STATUS_INFO_LENGTH_MISMATCH: grow and retry
+        VirtualFree(b, 0, MEM_RELEASE); b = NULL;
+        sz = (need > sz ? need : sz * 2) + (1u << 20);
+        if (sz > (256u << 20)) return;
+    }
+    if (!b) return;
+    if (st < 0) { VirtualFree(b, 0, MEM_RELEASE); static int n; if (n++ < 2) xlog("mem: handle census failed (status %lx)", (unsigned long)st); return; }
+    ULONG_PTR cnt = *(ULONG_PTR *)b; const mp_hent *e = (const mp_hent *)(b + 2 * sizeof(ULONG_PTR));
+    if ((uint64_t)cnt * sizeof(mp_hent) + 2 * sizeof(ULONG_PTR) > sz) cnt = (sz - 2 * sizeof(ULONG_PTR)) / sizeof(mp_hent);
+    const ULONG_PTR pid = GetCurrentProcessId();
+    uint32_t c[256] = {0}; uint32_t tot = 0;
+    for (ULONG_PTR i = 0; i < cnt; i++) {
+        if (e[i].pid != pid) continue;
+        uint8_t t = (uint8_t)e[i].ti; c[t]++; tot++;
+        if (!g_ht_name[t][0]) {
+            union { uint8_t raw[1024]; struct { USHORT len, max; WCHAR *buf; } us; } ti;
+            ULONG rl = 0;
+            if (qo((HANDLE)e[i].h, 2 /* ObjectTypeInformation */, &ti, sizeof ti, &rl) >= 0 && ti.us.buf && ti.us.len)
+                WideCharToMultiByte(CP_UTF8, 0, ti.us.buf, ti.us.len / 2, g_ht_name[t], sizeof g_ht_name[t] - 1, NULL, NULL);
+            if (!g_ht_name[t][0]) snprintf(g_ht_name[t], sizeof g_ht_name[t], "type%u", (unsigned)t);
+        }
+    }
+    VirtualFree(b, 0, MEM_RELEASE);
+    char line[1400]; int o = snprintf(line, sizeof line, "mem: %s handle types (%u of ours, %s):", at_start ? "[match start]" : "[match end]", tot,
+                                      at_start ? "d = since the previous match start" : "d = since this match's start");
+    uint8_t used[256] = {0};
+    for (int r = 0; r < 14; r++) {
+        int best = -1;
+        for (int t = 0; t < 256; t++) if (!used[t] && c[t] && (best < 0 || c[t] > c[best])) best = t;
+        if (best < 0) break;
+        used[best] = 1;
+        const uint32_t base = at_start ? g_ht_prev[best] : g_ht_start[best];
+        o += snprintf(line + o, SNLEFT(line, o), " %s %u (d %+d);", g_ht_name[best], c[best], base ? (int)c[best] - (int)base : 0);
+    }
+    xlog("%s", line);
+    if (at_start) { memcpy(g_ht_prev, c, sizeof c); memcpy(g_ht_start, c, sizeof c); }
+}
 static void mem_own_summary_run(int at_start, int self_thread) {
     DWORD hc = 0; GetProcessHandleCount(GetCurrentProcess(), &hc);
     DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS), usr = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
@@ -120,6 +181,7 @@ static void mem_own_summary_run(int at_start, int self_thread) {
          (long long)bf, (long long)(bf - g_mp_base.bf), (long long)pa, (long long)(pa - g_mp_base.part), g_drops_n, pbu, fa, FA_N,
          g_shiv_prop.obj ? "ALIVE" : "none", g_arrow_prop.obj ? "ALIVE" : "none", (long long)ln, (long long)sp, (long long)(ln - g_mp_base.lines), (long long)(sp - g_mp_base.supp),
          g_xl_pn, (unsigned)g_xl_lost);
+    mem_handle_census(at_start);
     if (at_start) { g_mp_base.spawn = so; g_mp_base.kill = ke; g_mp_base.arrow = sa; g_mp_base.bf = bf; g_mp_base.part = pa; g_mp_base.lines = ln; g_mp_base.supp = sp; }
 }
 static volatile LONG g_mos_busy;

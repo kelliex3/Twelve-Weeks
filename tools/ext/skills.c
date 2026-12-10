@@ -683,6 +683,10 @@ static void sk_aim_values(int in_match) {
     if (last != lv + (in_match ? 4 : 0)) { last = lv + (in_match ? 4 : 0); xlog("skills: Sharpshooter %d: damage wobble x%g (engine factor, no skill = x%g), sway x%g/%g (%s)", lv, w ? (double)*w : -1.0, (double)SK_WOB_BASE, s ? (double)s[0] : -1.0, s ? (double)s[1] : -1.0, ok ? "ok" : "not all written"); }
     touched = in_match;
 }
+// Fleet pass over the 204 reports ( "skills: alone + upgrades (1/30)" peaked >= 20 ms in 191 perf30 windows): a new life re-granted every
+// engine upgrade in ONE frame (each give / remove stalls 15-95 ms, see sk_upg_wanted). The 1/30 pass now does at most ONE give / remove; the rest
+// follow on the next passes (0.2-0.5 s apart). Match end (taking all back) and Brawler's craft switch still do all at once.
+static int g_sk_upg_max = 99;
 static void sk_upgrades(int in_match) {
     sk_kit_speed();
     sk_aim_values(in_match);
@@ -696,16 +700,17 @@ static void sk_upgrades(int in_match) {
         life = g_spawned_frame;
     }
     if (!in_match) life = 0;
-    for (int i = 0; i < SK_NUPG; i++) {
+    int ops = 0;
+    for (int i = 0; i < SK_NUPG && ops < g_sk_upg_max; i++) {
         uint64_t id = fnv64(SK_UPG(i));
         int want = in_match && sk_upg_wanted(i);
         if (want && !g_sk_granted[i]) {
             sk_upg_do("give-player-upgrade-by-id", id);
-            g_sk_granted[i] = 1;
+            g_sk_granted[i] = 1; ops++;
             xlog("skills: %s %d: engine upgrade %s granted", SK[SK_UPG_T[i].skill].name, skl(SK_UPG_T[i].skill), SK_UPG(i));
         } else if (!want && g_sk_granted[i]) {
             sk_upg_do("remove-player-upgrade-by-id", id);
-            g_sk_granted[i] = 0;
+            g_sk_granted[i] = 0; ops++;
             xlog("skills: %s: engine upgrade %s taken back", SK[SK_UPG_T[i].skill].name, SK_UPG(i));
         }
     }
@@ -2706,7 +2711,7 @@ static void skills_tick(void) {
         return;
     }
     if (!was_match) { was_match = 1; gift_match_reset("match start"); g_sk_death_streak = 0; if (sd_off()) xlog("slowdown: off (t2r-no-slowdown.txt)"); else xlog("slowdown: move x%.2f, %d systems calmed", (double)SD_MOVE, SD_SYSTEMS + 1); }
-    if (!(g_frame % 30)) SUBP("skills: alone + upgrades (1/30)", sk_alone(); sk_upgrades(1); sk_bomb_fuse(1));
+    if (!(g_frame % 30)) SUBP("skills: alone + upgrades (1/30)", sk_alone(); g_sk_upg_max = 1; sk_upgrades(1); g_sk_upg_max = 99; sk_bomb_fuse(1));
     if (!(g_frame % 120)) { static uint64_t sk_last; if (bw_every_ms(&sk_last, GetTickCount64(), 1900)) sk_sync_send(); }   // wall clock (bwpolicy.h): every 120 frames was 0.83 s at 144 fps
     SUBP("skills: aware", sk_aware());
     SUBP("skills: marks", sk_marks());

@@ -1008,7 +1008,7 @@ static volatile LONG g_perf_dead;                 // mem_probe.c perf_report_tic
 // perf30: the release build's own cost accounting, one "perf30:" log line every 30 s in a match (mem_probe.c perf_line_tick). Cumulative
 // since the last line: per PF feature (time / calls / worst call), our whole tick, the HUD draw hook, and the engine-event hooks that run on every
 // sound request / every breakable event (count + time, job threads: interlocked). Frame times come from stall_diag.c perf_note_gap().
-#define T2R_PF_MAX 256
+#define T2R_PF_MAX 512                              // (353 PF sites; at 256 the extra ones shared the last slot)
 static const char *g_pf_name[T2R_PF_MAX];
 static int g_pf_n;
 static int64_t g_pl_acc[T2R_PF_MAX], g_pl_max[T2R_PF_MAX], g_pl_calls[T2R_PF_MAX];
@@ -1019,7 +1019,7 @@ static double g_pl_h_ours_ms, g_pl_h_eng_ms;        // their summed frame time (
 static uint32_t g_pl_hist[202];                    // perf30 pacing: frame-time histogram, 0.25 ms bins up to 50 ms (+ overflow)
 static double g_pl_abs_d, g_pl_prev_d; static uint64_t g_pl_abs_n, g_pl_run, g_pl_runmax, g_pl_jit;   // mean |frame-to-frame delta|, uneven-frame runs
 static int g_pl_counting;                          // this tick's frame gap was counted (in a match, 15 s in)
-#define T2R_SUB_MAX 64                              // perf30 "subs": named sub-steps of the big features (time per frame + worst call)
+#define T2R_SUB_MAX 96                              // perf30 "subs": named sub-steps of the big features (time per frame + worst call)
 static const char *g_sub_name[T2R_SUB_MAX]; static int g_sub_n;
 static int64_t g_sub_acc[T2R_SUB_MAX], g_sub_max[T2R_SUB_MAX];
 // spike line (re/spikes-armor-downed-1019.md): which PF() call of this tick it was (g_spk_seq, bumped by every PF) and what each sub-step took inside it
@@ -77123,11 +77123,11 @@ __declspec(dllexport) void t2r_tick(void) {
     g_tick_tid = GetCurrentThreadId();
     g_t60 = GetTickCount64() * 60 / 1000;
     hang_watch_tick();
-    rgq_tick();
-    sk_tick();
-    flrq_drain(1);
-    sq_tick();
-    nd_tick();
+    PF(rgq_tick());
+    PF(sk_tick());
+    PF(flrq_drain(1));
+    PF(sq_tick());
+    PF(nd_tick());
     // attach_census_tick(): OFF (both clients crashed at exe+1cd488c called from t2r-ext.dll - the census reads the attach
     // point of weapon processes it saw earlier, which can be freed / reused by then)
     {   // smoothed frame time for secs_frames()
@@ -77138,20 +77138,20 @@ __declspec(dllexport) void t2r_tick(void) {
         if (ql.QuadPart) { float ms = (float)((double)(qc.QuadPart - ql.QuadPart) * 1000.0 / (double)qf.QuadPart); if (ms > 0.0f && ms < 200.0f) g_frame_ms += ((ms > 50.0f ? 50.0f : ms) - g_frame_ms) * 0.05f;   /* a load / alt-tab hitch counts as one 50 ms frame: secs_frames() set right after must not come out short */ }
         ql = qc;
     }
-    hpw_tick();
-    linux_alive_tick();
-    ragctl_tick();
-    slot_guard_tick();
-    level_find_guard_tick();
-    comp_owner_check("frame start");
-    ownh_tick();
-    kfg_tick();
-    ldc_tick();
-    fse_tick();
-    wpw_tick();
-    htr_tick();
-    glass_tick();
-    lh_tick();
+    PF(hpw_tick());
+    PF(linux_alive_tick());
+    PF(ragctl_tick());
+    PF(slot_guard_tick());
+    PF(level_find_guard_tick());
+    PF(comp_owner_check("frame start"));
+    PF(ownh_tick());
+    PF(kfg_tick());
+    PF(ldc_tick());
+    PF(fse_tick());
+    PF(wpw_tick());
+    PF(htr_tick());
+    PF(glass_tick());
+    PF(lh_tick());
     if (!g_winmm) {
         // the caller (our cave) lives inside winmm.dll: resolve its module from the return address
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -77457,7 +77457,7 @@ __declspec(dllexport) void t2r_tick(void) {
         patch_countdown_blink();
         install_match_horn_hook();
         install_native_loadscreen_hook();
-    patch_respawn_tick();
+    PF(patch_respawn_tick());
         install_wave_respawn();
         patch_box_medkit();
         if (!g_free_scope) install_always_scope_hook();
@@ -77534,10 +77534,10 @@ __declspec(dllexport) void t2r_tick(void) {
     if (g_log && (psync_active() || g_exhold_comp || g_xds[0].on || g_xds[1].on || g_xds[2].on || g_xds[3].on)) xlog_flush_now();
 #endif
     PROF(12, feature_puppet_hp_guard());
-    feature_phantom_fix();
-    camrec_tick();
+    PF(feature_phantom_fix());
+    PF(camrec_tick());
     silence_script_prints();
-    devpage_tick();
+    PF(devpage_tick());
     if (g_debug_mode) feature_blackbox();
     PROF(13, feature_melee_lock());
     PROF(14, feature_friendly_fire());
@@ -77623,7 +77623,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PROF(19, feature_hawkeye());
     PROF(20, feature_mp_entry());
     PROF(21, feature_inf_ingredients());
-    ml_tick();
+    PF(ml_tick());
     PF(rpl_local_tick());                          // replay_local.c: the match recording's facts / save, a local replay's flow
     PF(rwd_tick());                                 // replay_world.c: record the live bombs / show them in a replay's frame mode
     PF(rpc_tick());
@@ -77658,7 +77658,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_pad_sens_range());
     PROF(28, feature_unused_box_slots());
     PF(nrbox_tick());
-    fh_g_tick();                 // fallprobe.c: lethal fall height G 5.9 -> 8.0 m
+    PF(fh_g_tick());                 // fallprobe.c: lethal fall height G 5.9 -> 8.0 m
     PF(feature_shot_radar());
     PF(feature_menu_music_log());
     PF(ch_amb_release_tick());
@@ -77704,7 +77704,7 @@ __declspec(dllexport) void t2r_tick(void) {
     {
         static int mark_installed;
         if (!mark_installed) { mark_installed = 1; install_mark_assist(); }
-        feature_mark_candidate();
+        PF(feature_mark_candidate());
     }
     PF(feature_aa_targets());                      // aim assist on enemies, off on teammates
     PF(feature_remote_deaths());
@@ -77747,13 +77747,13 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(ded_tick());                                 // dedicated.c
     PF(own_spawn_report_tick());
     PF(feature_stun_lock());
-    stunvox_tick();                         // 2013 stun voice lines (scheduled by stun_local / MSG_STUNNED)
-    hs_tick();
-    dv_tick();                              // downed_vox.c: groans while lying, struggle efforts while crawling
-    hc_tick();                              // helpcall.c: the downed "call for help" button, expiry of the markers
-    thx_tick();                             // thanks.c: the THANK YOU prompt after a teammate's help
-    fls_tick();                             // flashlight.c: own light toggle, keep-alive, puppet lights
-    weather_tick();                         // weather.c: random winter blizzard
+    PF(stunvox_tick());                         // 2013 stun voice lines (scheduled by stun_local / MSG_STUNNED)
+    PF(hs_tick());
+    PF(dv_tick());                              // downed_vox.c: groans while lying, struggle efforts while crawling
+    PF(hc_tick());                              // helpcall.c: the downed "call for help" button, expiry of the markers
+    PF(thx_tick());                             // thanks.c: the THANK YOU prompt after a teammate's help
+    PF(fls_tick());                             // flashlight.c: own light toggle, keep-alive, puppet lights
+    PF(weather_tick());                         // weather.c: random winter blizzard
 #ifndef T2R_RELEASE
     PF(test_same_team_roster());
 #endif
@@ -77832,7 +77832,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_grass_prone_tag());                 // Prone enemy in grass: nametag
     PF(slow30_tick());                             // every 30th frame: weapon stats / tune file / reserve trim / overlay debug (perf30 named it: it ran outside any PF)
 #ifndef T2R_RELEASE
-    hudtrace_tick();                               // dev: t2r-hud-trace.txt = log the visible gui2 widgets (scope reticle hunt)
+    PF(hudtrace_tick());                               // dev: t2r-hud-trace.txt = log the visible gui2 widgets (scope reticle hunt)
 #endif
     PF(weapon_reload_rate_tick());                 // bolt guns: 2013 reload rate while reloading, the def's bolt-cycle speed otherwise
     {   // dev PageUp/PageDown: audition shot sounds ON the Full Auto Rifle - its shot sound id in the
@@ -77911,8 +77911,8 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(feature_floor_bake());               // measure the real floor under the box / spawn spawners -> t2r-floor-bake.txt
 #endif                                 // (dev measurement: a release build must not fire 30+ rays and write t2r-floor-bake.txt into a tester's game folder)
     wh_tick_end();
-    cdiag_tick();                           // crashdiag.h: Havok world header sample every 30 frames (release too), frame stamp
-    hk_tick();                              // crash triage: Havok body scan (non-finite / huge positions), every 300 frames in a match
+    PF(cdiag_tick());                           // crashdiag.h: Havok world header sample every 30 frames (release too), frame stamp
+    PF(hk_tick());                              // crash triage: Havok body scan (non-finite / huge positions), every 300 frames in a match
     pw_check("the end of our tick");
     prof_report();
     perf_cost_tick();                       // perf_cost.c: the 30 s "perf30b:" line (before perf30 resets g_pl_counting windows)

@@ -2089,7 +2089,7 @@ static void fr_button_tick(uint64_t now) {
 // ------------------------------------------------------------------ the driver
 static void feature_friends13(void) {
     g_fr13_up = 0;
-    rkb_tick(GetTickCount64());                          // the rank table poll + the scoreboard badges (rankbadge.c), menu or match
+    SUBP("friends: rank table + badges", rkb_tick(GetTickCount64()));                          // the rank table poll + the scoreboard badges (rankbadge.c), menu or match
     if (!fr13_enabled()) return;
     static uint64_t P_MAIN, P_FM, P_PAUSE;
     if (!P_MAIN) { P_MAIN = page_id("main-menu"); P_FM = page_id("find-match-menu"); P_PAUSE = page_id("pause-menu"); }
@@ -2097,8 +2097,8 @@ static void feature_friends13(void) {
     int in_match = match_substate() == 6;
     int panel = top == fr_page_id();
     if (panel) fm_tw_tick();                             // (the typing line's twins swap every frame the page is up)
-    fr_net_tick(now, panel, !in_match && ms_on_menu());
-    ft_tick(now, panel, !in_match && (top == P_MAIN || top == P_FM), in_match && !panel && !hud_hidden() && !g_veil_on);
+    SUBP("friends: net", fr_net_tick(now, panel, !in_match && ms_on_menu()));
+    SUBP("friends: toasts", ft_tick(now, panel, !in_match && (top == P_MAIN || top == P_FM), in_match && !panel && !hud_hidden() && !g_veil_on));
     if (!panel) {
         g_fr2_prev_top = top;                            // (v2: fr_enter opens BLOCKED PLAYERS when the page was pushed from OPTIONS > MULTIPLAYER)
         if (M13.ed.on) fm_type_stop();                   // (the key catcher never outlives the page)
