@@ -158,6 +158,10 @@ class Bake:
             log("editor bake %s: not used, the bake removed / moved level pieces but the build has no geometry edits of the map" % self.key)
             return False
         have = self.job.get("geoedits")
+        if have != want and (self.job.get("add") or not (self.job.get("hide") or self.job.get("move"))):
+            log("editor bake %s: not used, made for other geometry edits (bake %s, build %s) and it places prefab copies or changes no level piece the build can check: bake light again in the editor"
+                % (self.key, (have or "none")[:12], want[:12]))
+            return False
         if have != want:
             # the files differ (line ends, edits added by a script, edits far from anything the bake changed): the bake is still right when every
             # piece it removed / moved is a removal / move being built and every edit it does not know is out of its reach (apply() checks both)
