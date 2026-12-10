@@ -935,3 +935,4 @@ be3fc9	be4c29	high	1	same instructions checked; crash guards, fourth pass
 3e04cd8	3e072d8	high	1	data-ref x10 bytes-equal (exe_l_map s-e); setter pattern agrees
 18f78f0	18f84a0	high	1	same 28-byte leaf (record check: [rdx+0xe] count, [[rdx]+0x68] & 0x1400) unique in both exes; crash guard, load crash
 c24431	c25091	high	1	code: the REMEMBER SHOULDER SWAP moved-away side reset (mov [rdi+0x4820],r12d), the first of the two such writes in both exes
+1674a40	16755f0	high	1	same 42-byte table walk prologue, empty-table exit at +0x130 in both; crash guard

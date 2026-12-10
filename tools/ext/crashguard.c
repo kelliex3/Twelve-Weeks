@@ -112,6 +112,10 @@ static const uint8_t cg_sig_hkaabb[] = {0x66,0x0f,0x70,0x12,0xfe, 0x4c,0x8b,0xc9
                                         0x48,0x83,0xea,0x01, 0x75,0xe0};
 // an entity update (exe+1b0d1e0) calls a virtual function of its sub-object at +0x4a8 and does not use the result.
 // One frame after `corpse: slot N old body ... removed` the sub-object was freed (vtable -2: read of 0x1e at exe+1b0d231). Skip the call.
+// exe+1674a46: a table walk (count at +0x10, entries at +8) handed a pointer from a stale owner (a non-canonical value) on the
+// first frame after the clan menu scene finished loading. The function's own empty-table branch returns r9.
+static const uint8_t cg_sig_tblwalk[] = {0x40,0x55, 0x48,0x83,0xec,0x20, 0x0f,0xb7,0x41,0x10, 0x48,0x8b,0xea, 0x66,0x85,0xc0, 0x0f,0x84,0x1a,0x01,0x00,0x00,
+                                         0x48,0x89,0x5c,0x24,0x30, 0x48,0x8d,0x50,0xff, 0x48,0x89,0x74,0x24,0x38, 0x48,0x8b,0x71,0x08, 0x33,0xc9};
 static const uint8_t cg_sig_entsub[] = {0x48,0x8b,0xb9,0xb0,0x01,0x00,0x00, 0x48,0x89,0x4d,0xe0, 0x48,0x8b,0x89,0xa8,0x04,0x00,0x00, 0x4d,0x89,0x63,0xf0,
                                         0x4d,0x89,0x73,0xe0, 0x48,0x85,0xc9, 0x74,0x06, 0x48,0x8b,0x01, 0xff,0x50,0x20};
 // A corpse's Havok record read by a job after the body was freed. exe+1c912a0 reads [obj+0x10] (fault exe+1c912de,
@@ -301,7 +305,7 @@ static const uint8_t cg_sig_lyrvc[] = {0x49,0x8b,0x06,0x49,0x8b,0xce,0xff,0x50,0
                                        0x49,0x8b,0x06,0x49,0x8b,0xce,0xc5,0xf8,0x28,0xf0,0xff,0x50,0x30,0xc5};
 static const uint8_t cg_lyrvc_exit[] = {0xc5,0xf8,0x28,0xbc,0x24,0xe0,0x00,0x00,0x00,0x4c,0x8d,0x9c,0x24};
 
-#define CG_N 71
+#define CG_N 72
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -453,6 +457,8 @@ static const cg_site g_cg_sites[CG_N] = {
      "record of a stale handle: the function's early exit (was exe+1f2f264, after a special execution)"},
     {"layer vcall", 0x15f8b97, cg_sig_lyrvc, sizeof cg_sig_lyrvc, {{6, 0}, {0x18, 0}, {0x25, 0}}, 3, CG_SKIP, 0x1cc, 9, 0,
      "anim layer that was freed: blend update ends (was exe+15f8b9d, puppet respawn)"},
+    {"table walk", 0x1674a40, cg_sig_tblwalk, sizeof cg_sig_tblwalk, {{6, 0}}, 1, CG_SKIP, 0x130, 0, 0,
+     "table pointer from a stale owner: the function's empty-table exit, rax = r9 (was exe+1674a46, clan menu scene load end)"},
 };
 // bytes outside a signature that must be there too (an exit or a fault instruction the signature does not hold); else the site is not armed
 typedef struct { const uint8_t *sig; int off; const uint8_t *b; int n; } cg_chk;
