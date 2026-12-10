@@ -193,7 +193,7 @@ static void rl_rotate(void);
 static DWORD WINAPI rl_writer(LPVOID arg) {
     (void)arg;
     wchar_t part[MAX_PATH];
-    swprintf(part, MAX_PATH, L"%lscapture-%08x.part", g_rl_dir, RL.sid);
+    swprintf(part, MAX_PATH, L"%lscapture-%08x-%lu.part", g_rl_dir, RL.sid, GetCurrentProcessId());   // 12-09: + pid - two clients on one PC in the same match (A+B) shared one name, the second got error 32 and recorded nothing
     HANDLE f = CreateFileW(part, GENERIC_WRITE | GENERIC_READ, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     rl_pl_t pl[9]; memset(pl, 0, sizeof pl);
     int me = -1, failed = f == INVALID_HANDLE_VALUE;
