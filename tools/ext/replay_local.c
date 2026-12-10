@@ -461,6 +461,10 @@ static struct {
     // ext facts by time (RL_K_EXT), from the capture
     uint32_t *ext_t; char **ext_s; int ext_n;
 } RW;
+// 12-09: packets per sender in the capture (rw_load_ext), and the recorded slot the viewer takes when the recording fills every slot
+// (a 4v4: winmm has 8 slots, the hub hides that player and puts us there; -1 = a free slot was left)
+static int g_rw_pres[9];
+static int g_rw_hide = -1;
 static CRITICAL_SECTION g_rw_cs;
 static int g_rw_cs_ok;
 
@@ -488,11 +492,13 @@ static void rw_queue_match(uint64_t due) {
     p[0x16] = (uint8_t)RW.map_idx;
     p[0x17] = (uint8_t)RW.spect;
     int n = 0;
-    for (int i = 0; i < RW.info.np && n < RPL_MAXP; i++, n++) {
+    for (int i = 0; i < RW.info.np && n < RPL_MAXP; i++) {
+        if (RW.info.p[i].slot == g_rw_hide) continue;              // the hidden player's slot is ours
         uint8_t *e = p + 0x1b + n * 0x32;
         e[0] = (uint8_t)RW.info.p[i].slot;
         memcpy(e + 1, RW.info.p[i].name, strnlen(RW.info.p[i].name, 23));
         e[0x31] = (uint8_t)RW.teams[i];
+        n++;
     }
     p[0x18] = (uint8_t)(n ? n : 1);
     p[0x19] = 0;
@@ -574,6 +580,7 @@ static void rw_free_ext(void) {
 // the RL_K_EXT records of a capture (unpacked here: a few MB, once per watch)
 static void rw_load_ext(const wchar_t *path) {
     rw_free_ext();
+    memset(g_rw_pres, 0, sizeof g_rw_pres);
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return;
     uint8_t hd[12]; DWORD got;
@@ -595,6 +602,7 @@ static void rw_load_ext(const wchar_t *path) {
         while (o + 8 <= tot) {
             uint32_t len = raw[o + 2] | raw[o + 3] << 8;
             if (o + 8 + len > tot) break;
+            if (raw[o] == RL_K_DOWN && len >= 12 && !memcmp(raw + o + 8, "T2RO", 4) && raw[o + 8 + 7] < 9) g_rw_pres[raw[o + 8 + 7]]++;
             if (raw[o] == 10 /* RL_K_WORLD */) rwd_take(raw[o + 4] | raw[o + 5] << 8 | raw[o + 6] << 16 | (uint32_t)raw[o + 7] << 24, raw + o + 8, len);
             else if (raw[o] == RL_K_EXT) {
                 if (RW.ext_n >= cap) { cap = cap ? cap * 2 : 256; RW.ext_t = (uint32_t *)realloc(RW.ext_t, cap * sizeof(uint32_t)); RW.ext_s = (char **)realloc(RW.ext_s, cap * sizeof(char *)); }
@@ -645,9 +653,23 @@ int rpl_local_watch(const rpl_info_t *r) {
     if (!found && !rl_read_head(path, &RW.info, RW.teams, &RW.fac)) { xlog("replays: watch refused - %s unreadable", r->path); return 0; }
     int used = 0, me_team = 0;
     for (int i = 0; i < RW.info.np; i++) { used |= 1 << RW.info.p[i].slot; if (RW.info.p[i].is_me) me_team = RW.teams[i]; }
-    RW.spect = -1;
-    for (int s = 0; s < 9; s++) if (!(used & (1 << s))) { RW.spect = s; break; }
-    if (RW.spect < 0) { xlog("replays: watch refused - every slot is in the recording"); return 0; }
+    RW.spect = -1; g_rw_hide = -1;
+    rw_load_ext(path);                                                 // also counts each sender's packets (g_rw_pres)
+    for (int s = 0; s < 8; s++) if (!(used & (1 << s))) { RW.spect = s; break; }   // winmm has 8 slots: "slot 8 is past the 8 slots" (live 204)
+    if (RW.spect < 0) {
+        // 12-09 (live 204: a full 4v4 never started, the hub exited at once): every slot is a recorded player, so one is hidden and the
+        // viewer takes that slot. Not the recording player; the one with the fewest packets (left early / joined late), an enemy on a tie.
+        int best = -1, bp = 0, bi = -1;
+        for (int i = 0; i < RW.info.np; i++) {
+            int s = RW.info.p[i].slot;
+            if (RW.info.p[i].is_me || s < 0 || s > 7) continue;
+            int pk = g_rw_pres[s], enemy = RW.teams[i] != me_team;
+            if (best < 0 || pk < bp || (pk == bp && enemy && RW.teams[bi] == me_team)) { best = s; bp = pk; bi = i; }
+        }
+        if (best < 0) { rw_free_ext(); xlog("replays: watch refused - every slot is in the recording and none can be hidden"); return 0; }
+        RW.spect = g_rw_hide = best;
+        xlog("replays: every slot is in the recording - %s (slot %d, %d packets) is not shown, the viewer takes that slot", RW.info.p[bi].name, best, bp);
+    }
     RW.my_team = me_team;
     char hb[4096]; int hl = 0;
     {   // map index + sid from the head
@@ -673,10 +695,9 @@ int rpl_local_watch(const rpl_info_t *r) {
     if (lf != INVALID_HANDLE_VALUE) { si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = lf; si.hStdError = lf; si.hStdInput = NULL; }
     BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, lf != INVALID_HANDLE_VALUE, CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS, NULL, NULL, &si, &pi);     // below normal starved the hub next to the game (puppet jitter of hundreds of ms)
     if (lf != INVALID_HANDLE_VALUE) CloseHandle(lf);
-    if (!ok) { xlog("replays: watch - matchd-replay.exe did not start (error %lu)", GetLastError()); return 0; }
+    if (!ok) { xlog("replays: watch - matchd-replay.exe did not start (error %lu)", GetLastError()); rw_free_ext(); return 0; }
     CloseHandle(pi.hThread);
     RW.proc = pi.hProcess;
-    rw_load_ext(path);
     if (!g_rw_cs_ok) { InitializeCriticalSection(&g_rw_cs); g_rw_cs_ok = 1; }
     RW.qn = 0; RW.q_off = 0; RW.rx_need = 0; RW.rx_hdr = 0;
     RW.t0 = RW.phase_at = GetTickCount64(); RW.live_at = 0; RW.left_at = 0;
