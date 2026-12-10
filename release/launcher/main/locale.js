@@ -17,7 +17,7 @@ function discoverLanguages(rootDir) {
   const langs = new Set(SUPPORTED_LANGS);
   try {
     for (const f of fs.readdirSync(path.join(rootDir, 'src', 'i18n'))) {
-      const m = /^(?:game-)?([a-z]{2,3})\.json$/.exec(f);
+      const m = /^(?:game-)?([a-z]{2,3}(?:-[A-Za-z0-9]{2,4})?)\.json$/.exec(f);
       if (m) langs.add(m[1]);
     }
   } catch {
@@ -51,7 +51,7 @@ function createLocale({ app, config, rootDir }) {
     const strings = { langs: {}, available: discoverLanguages(rootDir) };
     for (const code of strings.available) {
       if (code === 'en') continue;
-      strings.langs[code] = Object.assign({}, read('game-' + code + '.json'), read(code + '.json'));
+      strings.langs[code] = Object.assign({}, read('ticker-' + code + '.json'), read('game-' + code + '.json'), read(code + '.json'));   // ticker-<code>.json: the camp ticker templates
       I18N.load(strings.langs[code], code);
     }
     I18N.setLang(langNow());

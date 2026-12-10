@@ -15,18 +15,27 @@
   // core.tables: language code -> dictionary; '*' = entries without a language; core.dict = '*' + the table of the current language
   const core = { lang: 'en', dict: {}, pats: null, tables: {} };
   const esc = (s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
-  // plural form index per language (templates are {n|one|few|many}; en / es: one|other)
-  const pluralRules = {
+  // plural form index per rule (templates are {n|one|other} / {n|one|few|many}; the rule of each language: src/i18n/languages.js pluralRule, = tools/loc/langs.py)
+  const slav = (n) => {
+    const a = n % 10,
+      b = n % 100;
+    return a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2;
+  };
+  const rules = {
     en: (n) => (n === 1 ? 0 : 1),
-    es: (n) => (n === 1 ? 0 : 1),
+    fr: (n) => (n <= 1 ? 0 : 1),
     pl: (n) => {
       if (n === 1) return 0;
       const a = n % 10,
         b = n % 100;
       return a >= 2 && a <= 4 && (b < 12 || b > 14) ? 1 : 2;
     },
+    ru: slav,
+    cs: (n) => (n === 1 ? 0 : n >= 2 && n <= 4 ? 1 : 2),
+    none: () => 0,
   };
-  const plural = (n, lang) => (pluralRules[lang] || pluralRules.en)(Math.abs(n));
+  const RULE_OF = { fr: 'fr', 'pt-BR': 'fr', pl: 'pl', ru: 'ru', hr: 'ru', cs: 'cs', ja: 'none', ko: 'none', 'zh-Hans': 'none', 'zh-Hant': 'none', th: 'none' };
+  const plural = (n, lang) => rules[RULE_OF[lang] || 'en'](Math.abs(n));
   const rebuild = () => {
     core.dict = Object.assign({}, core.tables['*'], core.tables[core.lang]);
     core.pats = null;
@@ -65,12 +74,10 @@
     core.tables[k] = Object.assign({}, core.tables[k], dict);
     rebuild();
   };
-  // 'pl', 'pl-PL', 'es_ES' -> the base code; a language nobody loaded a table for simply stays English text
+  // 'pt-BR', 'zh-Hans': a loaded table of that exact code; else 'pl-PL', 'es_ES' -> the base code; a language nobody loaded a table for simply stays English text
   core.setLang = (l) => {
-    core.lang =
-      String(l || '')
-        .toLowerCase()
-        .split(/[-_]/)[0] || 'en';
+    const low = String(l || '').replace('_', '-').toLowerCase();
+    core.lang = Object.keys(core.tables).find((k) => k.toLowerCase() === low) || low.split('-')[0] || 'en';
     rebuild();
   };
   core.T = (s, vars) => {

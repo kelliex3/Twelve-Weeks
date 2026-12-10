@@ -26,7 +26,7 @@ const L10N = (() => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) =>
         n.parentNode.closest(
-          'script,style,textarea,#clan-body,#lo-body,#news-list,#rp-files,#thumbs',
+          'script,style,textarea,#clan-body,#lo-body,#news-list,#rp-files,#thumbs,#lang-dd',
         ) || !n.nodeValue.trim()
           ? NodeFilter.FILTER_REJECT
           : NodeFilter.FILTER_ACCEPT,

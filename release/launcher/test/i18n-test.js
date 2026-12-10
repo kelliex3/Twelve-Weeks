@@ -111,7 +111,8 @@ I18N.setLang('en'); assert.strictEqual(I18N.T('PLAY'), 'PLAY'); assert.strictEqu
 {
   const es = JSON.parse(fs.readFileSync(path.join(dir, 'i18n', 'es.json'), 'utf8')), ges = JSON.parse(fs.readFileSync(path.join(dir, 'i18n', 'game-es.json'), 'utf8'));
   const LANGS = require('../src/i18n/languages');
-  assert.deepStrictEqual(LANGS.SUPPORTED_LANGS, ['en', 'pl', 'es']);
+  assert.deepStrictEqual(LANGS.SUPPORTED_LANGS.slice(0, 3), ['en', 'pl', 'es']);
+  assert.strictEqual(LANGS.SUPPORTED_LANGS.length, 25, 'every game language (tools/loc/langs.py, UK English = English)');
   const stale = Object.keys(es).filter((k) => !(k in en));
   assert.deepStrictEqual(stale, [], 'es.json keys that en.json does not have: ' + stale.join(' | '));
   const uniq = (s) => vars(s).split(',').filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(',');
@@ -119,7 +120,13 @@ I18N.setLang('en'); assert.strictEqual(I18N.T('PLAY'), 'PLAY'); assert.strictEqu
   assert.deepStrictEqual(Object.keys(gpl).filter((k) => !(k in ges)), [], 'game-es.json misses game-pl.json keys');
   for (const v of Object.values(es).concat(Object.values(ges))) assert.ok(!/factions ii/i.test(v), 'Factions II in Spanish text: ' + v);
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  for (const l of LANGS.SUPPORTED_LANGS) assert.ok(html.includes('data-lang="' + l + '"'), 'no language button for ' + l);
+  assert.ok(html.includes('id="lang-pick"') && html.includes('src="flags.js"') && html.includes('src="i18n/languages.js"'), 'language drop-down missing');
+  const flags = fs.readFileSync(path.join(dir, 'flags.js'), 'utf8');
+  for (const l of LANGS.LANGUAGES) {
+    assert.ok(new RegExp('^  ' + l.flag + ": '", 'm').test(flags), 'no flag for ' + l.code);
+    if (l.code === 'en') continue;
+    for (const f of [l.code + '.json', 'game-' + l.code + '.json']) assert.ok(fs.existsSync(path.join(dir, 'i18n', f)), 'no ' + f);
+  }
   const C = require('../src/i18n-core');
   C.load(pl, 'pl'); C.load(es, 'es');
   C.setLang('es'); assert.strictEqual(C.T('PLAY'), es.PLAY || 'PLAY'); assert.notStrictEqual(C.T('PLAY'), pl.PLAY);

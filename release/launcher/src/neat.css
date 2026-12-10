@@ -273,3 +273,16 @@ body.sp-mode .rowbar.st:has(#srv-state) { display: none !important; }
 /* controller / arrow-key navigation (padnav.js): a clear focus ring while the pad drives the menus */
 body.pad-nav :focus:not(#app):not(.view), body.pad-nav .pad-focus { outline: 2px solid #fff !important; outline-offset: 3px; }
 body.pad-nav .mi:focus, body.pad-nav .mi.pad-focus { color: #fff; }
+
+/* language drop-down (settings > LOOK): the current language opens the list of all of them */
+.langdd { position: relative; width: 340px; }
+.langdd-cur { width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 34px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line2); color: #fff; font: 600 16px var(--sans); letter-spacing: .14em; text-transform: uppercase; position: relative; cursor: pointer; }
+.langdd-cur:hover, .langdd-cur[aria-expanded="true"] { border-color: var(--accent); background: rgba(255, 255, 255, .07); }
+.langdd-caret { position: absolute; right: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
+.langdd-cur[aria-expanded="true"] .langdd-caret { transform: translateY(-30%) rotate(-135deg); }
+.langdd-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); max-height: 330px; overflow-y: auto; background: rgba(10, 11, 11, .97); border: 1px solid var(--line2); box-shadow: 0 12px 30px rgba(0, 0, 0, .6); display: flex; flex-direction: column; }
+.langdd-list[hidden] { display: none; }
+.langdd-list .fopt { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; font-size: 15px; text-transform: uppercase; }
+.langdd-list .fopt::after { display: none; }
+.langdd-list .fopt:hover, .langdd-list .fopt:focus-visible { background: rgba(255, 255, 255, .07); color: #fff; }
+.langdd-list .fopt.active { color: #fff; background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--accent); }

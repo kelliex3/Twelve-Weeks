@@ -34,7 +34,7 @@ const Feed = (() => {
     people = null,
     last = null,
     rng = Math.random,
-    lang = 'en'; // launcher language code; only Polish has its own ticker pool (TICKER_PL), every other language uses the English pool (the server renders en / pl)
+    lang = 'en'; // launcher language code; only Polish has its own ticker pool (TICKER_PL, with gendered names); every other language uses the English pool, each line through its ticker-<code>.json translation
   const seenIds = new Set();
 
   function shown(m) {
@@ -146,7 +146,7 @@ const Feed = (() => {
     const p = people[Math.floor(rng() * people.length)],
       sera = last.faction === 2,
       gender = isPl ? P.gender[p.n] || 'n' : 'n';
-    const fill = (t) => tickerFill(t, p.n, gender);
+    const fill = (t) => tickerFill(isPl || typeof I18N === 'undefined' ? t : I18N.T(t), p.n, gender); // other languages: the template's machine translation (src/i18n/ticker-<code>.json)
     let tpl = p.s === 's' ? P.sick : p.s === 'u' ? P.hungry : P.healthy;
     if (p.s === 'h')
       tpl = tpl.filter((t) => !/^\{A\} (is healthy|jest zdrow\{A\?y\|a\})\.$/.test(t)); // never a bare "X is healthy." (offline fallback only; the real lines come from the daemon / server menu)

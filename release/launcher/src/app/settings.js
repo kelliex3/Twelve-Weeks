@@ -37,8 +37,10 @@ function bindSettings() {
   };
   fx('fx-grain', 'grain');
   fx('fx-motion', 'motion');
+  buildLangPick();
   $$('#lang-pick .fopt').forEach((b) =>
     b.addEventListener('click', () => {
+      langOpen(false);
       if (b.dataset.lang !== I18N.lang) setLang(b.dataset.lang);
     }),
   );
@@ -267,7 +269,39 @@ async function syncLoadout() {
   } catch (_) {}
 }
 
-// ---------------------------------------------------------------- language (English / Polish / Spanish: src/i18n/languages.js), live
+// ---------------------------------------------------------------- language (every language of the game: src/i18n/languages.js), live
+/**
+ * The language drop-down: the current language (flag + its own name) opens a list of all of them.
+ */
+function buildLangPick() {
+  const list = $('lang-pick');
+  list.innerHTML = I18N_LANGS.LANGUAGES.map(
+    (l) => '<button class="fopt flagbtn" role="option" data-lang="' + l.code + '" data-snd="click">' + flagSvg(l.flag) + '<span>' + l.name + '</span></button>',
+  ).join('');
+  $('lang-cur').onclick = (e) => {
+    e.stopPropagation();
+    langOpen(list.hidden);
+  };
+  document.addEventListener('click', (e) => {
+    if (!list.hidden && !e.target.closest('#lang-dd')) langOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !list.hidden) langOpen(false);
+  });
+}
+/** @param {boolean} on open (true) or close the language list */
+function langOpen(on) {
+  const list = $('lang-pick');
+  list.hidden = !on;
+  $('lang-cur').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) (list.querySelector('.fopt.active') || list.firstElementChild).scrollIntoView({ block: 'nearest' });
+}
+/** @param {string} code show this language on the drop-down's button */
+function langShow(code) {
+  const l = I18N_LANGS.getLanguage(code);
+  $('lang-cur').innerHTML = flagSvg(l.flag) + '<span>' + l.name + '</span><i class="langdd-caret"></i>';
+}
+
 let STR = null;
 /**
  * Load translations and apply the saved language.
@@ -293,6 +327,7 @@ function setLang(l, silent) {
   cfg.resolved.lang = l;
   L10N.apply();
   $$('#lang-pick .fopt').forEach((b) => b.classList.toggle('active', b.dataset.lang === l));
+  langShow(l);
   if (!silent) {
     save({ lang: l });
   }
