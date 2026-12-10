@@ -9,6 +9,7 @@
 #include "throwtest.hpp"
 
 #include "log.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/exe_side.hpp"
 #include "engine/core/frame.hpp"
 #include "engine/script/local-player.hpp"
@@ -359,9 +360,9 @@ namespace gameplay::throwtest {
     {
         if (!ThrowTarget() || !pos || !feet) return;
         g_vresTms = NowMs();
-        const float dx = pos[0] - feet[0], dy = pos[1] - (feet[1] + 0.9f), dz = pos[2] - feet[2];
+        const float body[3] = { feet[0], feet[1] + 0.9f, feet[2] };
         TO1_LOG("throwtest: result kind=%s slot=%d dist=%.2f probes=%d/6 best=%d ratio=%.2f dmg_calc=%.0f hp_before=%.1f hp_after=%.1f vest_before=%.0f vest_after=%.0f downed=%d killed=%d tms=%llu",
-            KindName(kind), slot, static_cast<double>(std::sqrt(dx * dx + dy * dy + dz * dz)),
+            KindName(kind), slot, static_cast<double>(engine::math::Distance(pos, body)),
             g_vres.reached, g_vres.best, static_cast<double>(g_vres.ratio), static_cast<double>(g_vres.dmg),
             static_cast<double>(hpBefore), static_cast<double>(hpAfter),
             static_cast<double>(vestBefore), static_cast<double>(vestAfter),
@@ -372,11 +373,10 @@ namespace gameplay::throwtest {
     void VerdictCopy(const float pos[3], const float burst[3]) noexcept
     {
         if (!ThrowTarget() || !pos || !burst) return;
-        const float dx = pos[0] - burst[0], dy = pos[1] - burst[1], dz = pos[2] - burst[2];
         TO1_LOG("throwtest: copy nearest %.2f %.2f %.2f vs burst %.2f %.2f %.2f (%.2f m)",
             static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]),
             static_cast<double>(burst[0]), static_cast<double>(burst[1]), static_cast<double>(burst[2]),
-            static_cast<double>(std::sqrt(dx * dx + dy * dy + dz * dz)));
+            static_cast<double>(engine::math::Distance(pos, burst)));
     }
 
     void VerdictStunned() noexcept { if (ThrowTarget()) TO1_LOG("throwtest: stunned"); }
@@ -437,9 +437,7 @@ namespace gameplay::throwtest {
             float target[3] = {};
             const char* why = NotReady(j, &slot, target);
             if (!why) {
-                const float dx = target[0] - g.stablePos[0], dy = target[1] - g.stablePos[1],
-                            dz = target[2] - g.stablePos[2];
-                if (std::sqrt(dx * dx + dy * dy + dz * dz) > 0.3f || !g.stableMs) {
+                if (engine::math::Distance(target, g.stablePos) > 0.3f || !g.stableMs) {
                     std::memcpy(g.stablePos, target, sizeof g.stablePos);
                     g.stableMs = now;
                 }

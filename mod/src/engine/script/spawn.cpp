@@ -3,9 +3,8 @@
 #include "engine/script/spawn.hpp"
 
 #include "engine/core/addresses.hpp"
+#include "engine/core/exe.hpp"
 #include "engine/core/ptr.hpp"
-
-#include <windows.h>
 
 #include <cmath>
 
@@ -21,19 +20,6 @@ namespace engine::spawn {
         // The process type the throw wrapper registers the projectile under
         // (ext: 0xed417f0ec4a41b7eULL /* ProjectileThrowable */).
         constexpr StringId64 kProjectileThrowable = SID("ProjectileThrowable");
-
-        std::uintptr_t Base() noexcept
-        {
-            static const std::uintptr_t base =
-                reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-            return base;
-        }
-
-        template <typename Fn>
-        Fn Function(std::uintptr_t rva) noexcept
-        {
-            return reinterpret_cast<Fn>(Base() + rva);
-        }
 
         bool Sane(const float v[4]) noexcept
         {
@@ -53,7 +39,7 @@ namespace engine::spawn {
             return out;
         if (!Sane(from) || !Sane(to) || !Sane(velocity))
             return out;
-        const std::uintptr_t spawnAt = Base() + addresses::kSpawnThrowable;
+        const std::uintptr_t spawnAt = engine::exe::Base() + addresses::kSpawnThrowable;
         if (!engine::ptr::Readable(spawnAt, 1))
             return out;
 
@@ -63,13 +49,13 @@ namespace engine::spawn {
         float target[4] = { to[0], to[1], to[2], to[3] };
         float vel[4] = { velocity[0], velocity[1], velocity[2], velocity[3] };
 
-        out.object = Function<SpawnFn>(addresses::kSpawnThrowable)(
+        out.object = engine::exe::Function<SpawnFn>(addresses::kSpawnThrowable)(
             start, target, throwable, kProjectileThrowable, -1.0f, nullptr);
         if (!out.object)
             return out;
-        out.projectile = Function<CastFn>(addresses::kCastThrowable)(out.object);
+        out.projectile = engine::exe::Function<CastFn>(addresses::kCastThrowable)(out.object);
         if (out.projectile)
-            Function<VelFn>(addresses::kSetThrowableVelocity)(out.projectile, vel);
+            engine::exe::Function<VelFn>(addresses::kSetThrowableVelocity)(out.projectile, vel);
         return out;
     }
 

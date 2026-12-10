@@ -1,4 +1,5 @@
 #include "engine/input/text-input.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/window.hpp"
 #include "log.hpp"
@@ -309,7 +310,7 @@ namespace engine::text_input {
 
         void InstallRawGate()
         {
-            uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+            uint8_t* base = engine::exe::Bytes();
             if (!base || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(base),
                     sizeof(IMAGE_DOS_HEADER)))
                 return;

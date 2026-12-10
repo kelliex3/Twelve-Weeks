@@ -4,6 +4,7 @@
 // data or ext source is required to compile this file.
 
 #include "engine/render/down-cam.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/render/down-cam-core.hpp"
 #include "engine/render/down-cam-tracks.hpp"
@@ -265,7 +266,7 @@ namespace {
     {
         if (!g_outReady.load(std::memory_order_acquire) || boot::ExtLoaded())
             return;
-        uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+        uint8_t* base = engine::exe::Bytes();
         if (!base) return;
         uint8_t* m = IcamManager(base);
         if (!m || reinterpret_cast<uint8_t*>(ctx.rcx) != m + kMainCamera)
@@ -636,7 +637,7 @@ void Install()
         TO1_LOG("[DCAM] ext loaded; native down camera yields\n");
         return;
     }
-    uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+    uint8_t* base = engine::exe::Bytes();
     if (!base)
         return;
     if (IsBadReadPtr(base + kRvaRenderSet, sizeof kPrologue)

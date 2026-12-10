@@ -1,6 +1,7 @@
 // ported from tools/ext/t2r-ext.c's particle helpers
 
 #include "engine/render/vfx.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/addresses.hpp"
 #include "engine/core/frame.hpp"
@@ -42,11 +43,6 @@ namespace engine::vfx {
 
     namespace {
 
-        uint8_t* ExeBase()
-        {
-            static uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
-            return base;
-        }
 
         // The short-lived "dressing" groups whose compute entry may be ended to make room.
         // ext CFX_DRESSING.
@@ -196,7 +192,7 @@ namespace engine::vfx {
     uint8_t* Rtmgr()
     {
         static int ok = -1;
-        uint8_t* exe = ExeBase();
+        uint8_t* exe = engine::exe::Bytes();
         if (ok < 0) {
             static const uint8_t lea_inuse[7] = { 0x49, 0x8d, 0x87, 0x70, 0x58, 0x00, 0x00 };   // 141b44933
             static const uint8_t cmp_n[4]     = { 0x48, 0x83, 0xfe, 0x17 };                     // 141b44951
@@ -228,7 +224,7 @@ namespace engine::vfx {
         if (!m)
             return false;
         using KillFn = void(__fastcall*)(void*, const void*, char);
-        uint8_t* exe = ExeBase();
+        uint8_t* exe = engine::exe::Bytes();
         for (int i = kComputeEntries - 1; i >= 0; i--) {
             const uint64_t s = Owner(m, i);
             if (!s || !IsDressing(s))

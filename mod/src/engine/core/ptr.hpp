@@ -182,4 +182,33 @@ namespace engine::ptr {
         return res;
     }
 
+    // Is [p, p+bytes) committed executable memory? The one "is this code?" answer
+    // the mod uses before calling through a discovered pointer. Not cached: code
+    // pages do not come and go the way heap blocks do.
+    inline bool Executable(uintptr_t p, size_t bytes = 1)
+    {
+        if (!p) return false;
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
+            return false;
+        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+            return false;
+        const DWORD prot = mbi.Protect & 0xff;
+        if (prot != PAGE_EXECUTE && prot != PAGE_EXECUTE_READ
+            && prot != PAGE_EXECUTE_READWRITE && prot != PAGE_EXECUTE_WRITECOPY)
+            return false;
+        return p + bytes <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    }
+
+    // Executable AND part of a mapped image (a code page of a module, not a JIT or
+    // heap stub). For stack addresses that must be attributed to a module.
+    inline bool ExecutableImage(uintptr_t p, size_t bytes = 1)
+    {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!Executable(p, bytes)
+            || !VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
+            return false;
+        return mbi.Type == MEM_IMAGE;
+    }
+
 }

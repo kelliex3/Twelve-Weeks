@@ -1,0 +1,84 @@
+#pragma once
+
+#include "engine/types/process.hpp"
+#include "sid/sid.hpp"
+
+#include <cstddef>
+#include <cstdint>
+
+// Binary views of a character's prop-set table (the coat props of the armour
+// rig hang off it). Modelled prefixes only: sizeof is what the mod reads, not
+// the engine's real object size. Validate every pointer before dereferencing.
+namespace engine::types {
+
+    // The look2 record prefix the prop names live in.
+    struct PropRecord {
+        std::uint8_t reserved00[0x20];
+        const char*  name;         // +0x20
+        std::uint8_t reserved28[8];
+        const char*  skeleton;     // +0x30
+    };
+    static_assert(sizeof(PropRecord) == 0x38);
+    static_assert(offsetof(PropRecord, name) == 0x20);
+    static_assert(offsetof(PropRecord, skeleton) == 0x30);
+
+    // One prop-set entry (stride 0x28).
+    struct PropEntry {
+        std::uint8_t  reserved00[8];
+        std::uint8_t* slot;        // +0x08  handle slot, +8 = the process
+        std::uint32_t id;          // +0x10
+        std::uint8_t  reserved14[0x20 - 0x14];
+        std::uint8_t* record;      // +0x20
+    };
+    static_assert(sizeof(PropEntry) == 0x28);
+    static_assert(offsetof(PropEntry, slot) == 0x08);
+    static_assert(offsetof(PropEntry, id) == 0x10);
+    static_assert(offsetof(PropEntry, record) == 0x20);
+
+    // The prop-set object: a bounded entry array.
+    struct PropSet {
+        std::uint8_t  reserved000[0xa0];
+        std::uint32_t count;       // +0xa0
+        std::uint32_t reserved0A4;
+        std::uint8_t* entries;     // +0xa8
+    };
+    static_assert(offsetof(PropSet, count) == 0xa0);
+    static_assert(offsetof(PropSet, entries) == 0xa8);
+
+    // A {table pointer, process id} reference; the process lives at table+8.
+    struct ProcessRef {
+        std::uint8_t* table;       // +0x00
+        std::uint32_t id;          // +0x08
+        std::uint32_t reserved0C;
+    };
+    static_assert(sizeof(ProcessRef) == 0x10);
+    static_assert(offsetof(ProcessRef, id) == 0x08);
+
+    // One attach point of a prop (stride 0x40).
+    struct AttachEntry {
+        float         local[8];    // +0x00  {position xyz + pad, quaternion xyzw}
+        StringId64    sid;        // +0x20
+        std::uint32_t tail[4];    // +0x28
+        std::uint8_t  reserved38[8];
+    };
+    static_assert(sizeof(AttachEntry) == 0x40);
+    static_assert(offsetof(AttachEntry, sid) == 0x20);
+
+    // The attach system hanging off a prop: a bounded entry array.
+    struct AttachSystem {
+        std::uint32_t reserved0;
+        std::uint32_t count;       // +0x04
+        AttachEntry*  entries;     // +0x08
+    };
+    static_assert(offsetof(AttachSystem, count) == 0x04);
+    static_assert(offsetof(AttachSystem, entries) == 0x08);
+
+    // A prop process prefix with its attach system appended.
+    struct PropProcess {
+        Process       process;    // +0x000
+        std::uint8_t  reserved1B8[0x1f0 - 0x1b8];
+        AttachSystem* attach;     // +0x1f0
+    };
+    static_assert(offsetof(PropProcess, attach) == 0x1f0);
+
+} // namespace engine::types

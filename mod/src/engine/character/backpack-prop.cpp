@@ -3,6 +3,8 @@
 // InstallBpEngineHooks)
 
 #include "engine/character/backpack-prop.hpp"
+#include "engine/core/addresses.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/character/armor-rig.hpp"
 #include "engine/core/exe_side.hpp"
@@ -10,7 +12,12 @@
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
 #include "engine/core/ptr.hpp"
+#include "engine/core/math.hpp"
+#include "engine/core/vtable.hpp"
 #include "engine/script/script.hpp"
+#include "engine/types/process.hpp"
+#include "engine/types/prop.hpp"
+#include "engine/types/vtables.hpp"
 
 #include "log.hpp"
 
@@ -27,14 +34,18 @@ namespace engine::backpack_prop {
 
     namespace {
 
-        // The engine's PlayerBackpackAnimCtrl (exe 0x140aff010 = EnterBackpack, 0x140aff400 =
-        // LeaveBackpack), reached through Player+0x2f58. Its vtable at exe+0x2c99d98 has the
-        // two swap moments at slots +0xb8 / +0xc0.
-        constexpr uintptr_t kCtrlVtRva = 0x2c99d98;
-        constexpr uintptr_t kVtEnter    = 0xb8;
-        constexpr uintptr_t kVtLeave    = 0xc0;
-        constexpr uintptr_t kRvaEnter   = 0xaff010;
-        constexpr uintptr_t kRvaLeave   = 0xaff400;
+        // The engine's PlayerBackpackAnimCtrl (addresses::kBackpackEnter / Leave),
+        // reached through Player::backpackAnimCtrl. Its vtable has the two swap
+        // moments at slots +0xb8 / +0xc0.
+        constexpr uintptr_t kCtrlVtRva = addresses::kBackpackCtrlVt;
+        constexpr uintptr_t kRvaEnter   = addresses::kBackpackEnter;
+        constexpr uintptr_t kRvaLeave   = addresses::kBackpackLeave;
+
+        // The engine's bag-off flag ([ctrl+0x190]).
+        bool BagOff(uint8_t* ctrl) noexcept
+        {
+            return ctrl && reinterpret_cast<types::BackpackAnimCtrl*>(ctrl)->active != 0;
+        }
 
         // Every worn bag part of every pool look (originals, player-style rigged copies,
         // armour twins' pulled copies). The engine's enter / leave hide / show only the look's
@@ -86,10 +97,6 @@ namespace engine::backpack_prop {
         fn_enter g_enterOrig = nullptr;
         fn_leave g_leaveOrig = nullptr;
 
-        uintptr_t ExeBase()
-        {
-            return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-        }
 
         void Lock()
         {
@@ -113,7 +120,7 @@ namespace engine::backpack_prop {
         {
             uint8_t* c = static_cast<uint8_t*>(ctrl);
             uint8_t* me = nullptr;
-            const int was = c[0x190];
+            const int was = BagOff(c) ? 1 : 0;
             const int own = !was && CtrlIsOwn(c, &me);
             if (own) {
                 Lock();
@@ -124,7 +131,7 @@ namespace engine::backpack_prop {
             g_inEnter = own;
             g_enterOrig(ctrl, a, b);
             g_inEnter = 0;
-            if (own && c[0x190]) {
+            if (own && BagOff(c)) {
                 Lock();
                 WornOff(me, 1);
                 Unlock();
@@ -135,7 +142,7 @@ namespace engine::backpack_prop {
         {
             uint8_t* c = static_cast<uint8_t*>(ctrl);
             uint8_t* me = nullptr;
-            const int was = c[0x190];
+            const int was = BagOff(c) ? 1 : 0;
             const int own = was && CtrlIsOwn(c, &me);
             const int hold = own ? LeaveHoldMs() : 0;
             if (hold > 0) {
@@ -149,7 +156,7 @@ namespace engine::backpack_prop {
                 return;     // (a repeat event while held is swallowed)
             }
             g_leaveOrig(ctrl, a);
-            if (own && !c[0x190]) {
+            if (own && !BagOff(c)) {
                 Lock();
                 WornOn(me, 1);
                 Unlock();
@@ -171,49 +178,22 @@ namespace engine::backpack_prop {
         // `ours` gate keeps every other call a pass-through. t2r-bp-weapons-body.txt = opt-in old
         // behaviour (the weapons stay on the body).
 
-        constexpr uintptr_t kRvaReparent    = 0xafc740;
-        constexpr uintptr_t kRvaAttach      = 0x1cd2140;
-        constexpr uintptr_t kRvaAttachBlend = 0x1cd2210;
+        constexpr uintptr_t kRvaReparent    = addresses::kWeaponReparent;
+        constexpr uintptr_t kRvaAttach      = addresses::kWeaponAttach;
+        constexpr uintptr_t kRvaAttachBlend = addresses::kWeaponAttachBlend;
         constexpr float     kBlend          = 0.2f;
 
         // [0] melee (one_hand_attach), [1] targRifle, [2] targRifle2: the worn stow's spot on the
         // prop point (offset' = L^-1 * C_k * the engine's offset; L identity on the shipped props).
+        enum StowRow { kStowMelee = 0, kStowRifle = 1, kStowRifle2 = 2 };
         const float kPropC[3][8] = {
             { -0.00218f, +0.01072f, -0.00196f, 1.0f, +0.00308f, +0.00065f, +0.00020f, +1.00000f },
             { +0.00668f, +0.01261f, +0.00756f, 1.0f, +0.02310f, +0.00635f, -0.02769f, +0.99933f },
             { +0.01664f, +0.12143f, +0.07954f, 1.0f, +0.31141f, -0.00968f, -0.03306f, +0.94965f },
         };
 
-        void Qrotv(const float* q, const float* v, float* o)
-        {                               // o = q * v * q^-1 (q = x y z w)
-            const float x = q[0], y = q[1], z = q[2], w = q[3];
-            const float tx = 2 * (y * v[2] - z * v[1]);
-            const float ty = 2 * (z * v[0] - x * v[2]);
-            const float tz = 2 * (x * v[1] - y * v[0]);
-            o[0] = v[0] + w * tx + (y * tz - z * ty);
-            o[1] = v[1] + w * ty + (z * tx - x * tz);
-            o[2] = v[2] + w * tz + (x * ty - y * tx);
-        }
 
-        void Qmul(const float* a, const float* b, float* o)
-        {
-            o[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
-            o[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
-            o[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
-            o[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
-        }
 
-        void XfMul(const float* a, const float* b, float* o)
-        {                               // {pos4, quat4}: o = a * b
-            float t[3], q[4];
-            Qrotv(a + 4, b, t);
-            Qmul(a + 4, b + 4, q);
-            o[0] = a[0] + t[0];
-            o[1] = a[1] + t[1];
-            o[2] = a[2] + t[2];
-            o[3] = 1.0f;
-            std::memcpy(o + 4, q, 16);
-        }
 
         int IsMeleeAp(uint64_t ap)
         {
@@ -242,42 +222,60 @@ namespace engine::backpack_prop {
             return "?";
         }
 
-        // {ptr, u32 id} handle pair -> process (ext TacHandleProc).
+        // {table, id} reference -> process (ext TacHandleProc).
         uint8_t* TacHandleProc(uint8_t* hp)
         {
-            if (!hp || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(hp), 12))
+            const auto* ref = reinterpret_cast<const types::ProcessRef*>(hp);
+            if (!ref || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ref), sizeof(types::ProcessRef)))
                 return nullptr;
-            const uint64_t p = *reinterpret_cast<uint64_t*>(hp);
-            const uint32_t id = *reinterpret_cast<uint32_t*>(hp + 8);
-            if (!p || !id || !engine::ptr::Readable(static_cast<uintptr_t>(p), 16))
+            if (!ref->table || !ref->id
+                || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ref->table), sizeof(types::HandleSlot)))
                 return nullptr;
-            uint8_t* proc = *reinterpret_cast<uint8_t**>(p + 8);
-            if (!proc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(proc) + 0x94, 4)
-                || *reinterpret_cast<uint32_t*>(proc + 0x94) != id)
+            auto* proc = reinterpret_cast<types::HandleSlot*>(ref->table)->process;
+            if (!proc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(proc), sizeof(types::Process))
+                || proc->id != ref->id)
                 return nullptr;
-            return proc;
+            return reinterpret_cast<uint8_t*>(proc);
         }
 
-        // The prop's attach point def (attach system [proc+0x1f0]: +4 count, +8 entries of 0x40 =
-        // {local pos4 quat4, +0x20 sid, ...}).
-        const uint8_t* ApEntry(void* owner, uint64_t ap)
+        // One attach point of the prop, validated.
+        struct ApPoint {
+            const types::AttachEntry* entry = nullptr;
+            uint32_t count = 0;
+            uint32_t index = 0;
+            bool tableOk = false;   // the entry array itself was readable
+            explicit operator bool() const { return entry != nullptr; }
+        };
+
+        ApPoint FindAp(void* owner, uint64_t ap)
         {
-            uint8_t* prop = owner ? TacHandleProc(static_cast<uint8_t*>(owner)) : nullptr;
-            uint8_t* sys = (prop
-                && engine::ptr::Readable(reinterpret_cast<uintptr_t>(prop) + 0x1f0, 8))
-                ? *reinterpret_cast<uint8_t**>(prop + 0x1f0) : nullptr;
-            if (!sys || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(sys), 16))
-                return nullptr;
-            const uint32_t n = *reinterpret_cast<uint32_t*>(sys + 4);
-            uint8_t* e = *reinterpret_cast<uint8_t**>(sys + 8);
-            if (!e || n > 512
-                || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(e),
-                    static_cast<size_t>(n) * 0x40))
-                return nullptr;
-            for (uint32_t i = 0; i < n; i++, e += 0x40)
-                if (*reinterpret_cast<uint64_t*>(e + 0x20) == ap)
-                    return e;
-            return nullptr;
+            ApPoint r;
+            uint8_t* raw = owner ? TacHandleProc(static_cast<uint8_t*>(owner)) : nullptr;
+            auto* prop = reinterpret_cast<types::PropProcess*>(raw);
+            if (!prop || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(prop), sizeof(types::PropProcess)))
+                return r;
+            const auto* sys = prop->attach;
+            if (!sys || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(sys), sizeof(types::AttachSystem)))
+                return r;
+            r.count = sys->count;
+            const auto* entries = sys->entries;
+            if (!entries || r.count > 512
+                || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(entries),
+                    static_cast<size_t>(r.count) * sizeof(types::AttachEntry)))
+                return r;
+            r.tableOk = true;
+            for (uint32_t i = 0; i < r.count; ++i)
+                if (entries[i].sid == ap) {
+                    r.entry = &entries[i];
+                    r.index = i;
+                    break;
+                }
+            return r;
+        }
+
+        const types::AttachEntry* ApEntry(void* owner, uint64_t ap)
+        {
+            return FindAp(owner, ap).entry;
         }
 
         // Once per attach point: where the gun sits on the bag (log only).
@@ -292,39 +290,47 @@ namespace engine::backpack_prop {
                     break;
                 }
             }
-            uint8_t* prop = owner ? TacHandleProc(static_cast<uint8_t*>(owner)) : nullptr;
-            uint8_t* sys = (prop
-                && engine::ptr::Readable(reinterpret_cast<uintptr_t>(prop) + 0x1f0, 8))
-                ? *reinterpret_cast<uint8_t**>(prop + 0x1f0) : nullptr;
-            if (!sys || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(sys), 16))
+            const ApPoint r = FindAp(owner, ap);
+            if (!r.tableOk)
                 return;
-            const uint32_t n = *reinterpret_cast<uint32_t*>(sys + 4);
-            uint8_t* e = *reinterpret_cast<uint8_t**>(sys + 8);
-            if (!e || n > 512
-                || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(e),
-                    static_cast<size_t>(n) * 0x40))
-                return;
-            for (uint32_t i = 0; i < n; i++, e += 0x40) {
-                if (*reinterpret_cast<uint64_t*>(e + 0x20) != ap)
-                    continue;
-                const float* l = reinterpret_cast<const float*>(e);
+            if (r) {
+                const float* l = r.entry->local;
                 TO1_LOG("bp: prop attach point %llx (#%u of %u): local pos %.3f %.3f %.3f quat %.3f %.3f %.3f %.3f, +0x28 %08x %08x %08x %08x\n",
-                    static_cast<unsigned long long>(ap), i, n, l[0], l[1], l[2], l[4], l[5], l[6], l[7],
-                    *reinterpret_cast<const uint32_t*>(e + 0x28),
-                    *reinterpret_cast<const uint32_t*>(e + 0x2c),
-                    *reinterpret_cast<const uint32_t*>(e + 0x30),
-                    *reinterpret_cast<const uint32_t*>(e + 0x34));
+                    static_cast<unsigned long long>(ap), r.index, r.count,
+                    l[0], l[1], l[2], l[4], l[5], l[6], l[7],
+                    r.entry->tail[0], r.entry->tail[1], r.entry->tail[2], r.entry->tail[3]);
                 return;
             }
             TO1_LOG("bp: prop attach point %llx is not among the prop's %u attach points - the engine's attach fails there\n",
-                static_cast<unsigned long long>(ap), n);
+                static_cast<unsigned long long>(ap), r.count);
+        }
+
+        // The prop point carries its own locator on the joint; undo it so the weapon
+        // sits exactly on the worn stow's spot (identity on the shipped props).
+        bool WornStowOffset(void* owner, uint64_t ap, const float base[8], float out[8])
+        {
+            const ApPoint r = FindAp(owner, ap);
+            if (!r)
+                return false;
+            const float* l = r.entry->local;
+            if (!engine::math::UnitQuat(l + 4))
+                return false;
+            if (!(std::fabs(l[0]) + std::fabs(l[1]) + std::fabs(l[2]) > 1e-5f
+                    || std::fabs(l[7]) < 0.99999f))
+                return false;
+            const float conj[4] = { -l[4], -l[5], -l[6], l[7] };
+            float ip[3], inv[8];
+            engine::math::QRotate(conj, l, ip);
+            inv[0] = -ip[0]; inv[1] = -ip[1]; inv[2] = -ip[2]; inv[3] = 1.0f;
+            inv[4] = conj[0]; inv[5] = conj[1]; inv[6] = conj[2]; inv[7] = conj[3];
+            engine::math::XfMul(inv, base, out);
+            return true;
         }
 
         typedef void     (*fn_reparent)(void*, void*, uint64_t, void*, uint64_t, uint64_t);
         typedef uint64_t (*fn_attach)(void*, const char*, int, const char*, void*, uint64_t, void*);
         typedef uint64_t (*fn_attach_bl)(void*, const char*, int, const char*, void*, uint64_t, void*, float, uint64_t);
 
-        volatile int  g_perLook = 1;        // ext g_bpPerLook (default on)
         volatile int  g_wpnBody = 0;        // t2r-bp-weapons-body.txt: the weapons stay on the body
         volatile int  g_attachBlend = 0;    // inside our own toBag 1 reparent: instant attaches -> blended
         volatile int  g_inAttach = 0;       // re-entry guard: the blend path may reach the instant attach
@@ -351,30 +357,14 @@ namespace engine::backpack_prop {
                 return g_attachHook.fastcall<uint64_t>(w, file, line, func, owner, ap, offset);
             float off[8];
             void* useOffset = offset;
-            const int k = ap == SID("targRifle") ? 1 : ap == SID("targRifle2") ? 2
-                : (ap != SID("targBow") && IsMeleeAp(ap)) ? 0 : -1;
+            const int k = ap == SID("targRifle") ? kStowRifle : ap == SID("targRifle2") ? kStowRifle2
+                : (ap != SID("targBow") && IsMeleeAp(ap)) ? kStowMelee : -1;
             if (k >= 0 && offset
                 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(offset), 32)) {
-                XfMul(kPropC[k], static_cast<const float*>(offset), off);
-                const uint8_t* e = ApEntry(owner, ap);
-                if (e) {    // the point's own locator on its joint: undo it (identity on the shipped props)
-                    const float* l = reinterpret_cast<const float*>(e);
-                    const float nq = l[4] * l[4] + l[5] * l[5] + l[6] * l[6] + l[7] * l[7];
-                    if (nq > 0.98f && nq < 1.02f
-                        && (std::fabs(l[0]) + std::fabs(l[1]) + std::fabs(l[2]) > 1e-5f
-                            || std::fabs(l[7]) < 0.99999f)) {
-                        float li[8], ip[3], t[8];
-                        float qc[4] = { -l[4], -l[5], -l[6], l[7] };
-                        Qrotv(qc, l, ip);
-                        li[0] = -ip[0];
-                        li[1] = -ip[1];
-                        li[2] = -ip[2];
-                        li[3] = 1.0f;
-                        std::memcpy(li + 4, qc, 16);
-                        XfMul(li, off, t);
-                        std::memcpy(off, t, 32);
-                    }
-                }
+                engine::math::XfMul(kPropC[k], static_cast<const float*>(offset), off);
+                float worn[8];
+                if (WornStowOffset(owner, ap, off, worn))
+                    std::memcpy(off, worn, sizeof worn);
                 static volatile LONG nl;
                 if (InterlockedIncrement(&nl) <= 30)
                     TO1_LOG("bp: prop %s ap %s: weapon on the worn stow's spot (offset %.3f %.3f %.3f -> %.3f %.3f %.3f)\n",
@@ -383,7 +373,7 @@ namespace engine::backpack_prop {
                         static_cast<const float*>(offset)[2], off[0], off[1], off[2]);
                 useOffset = off;
             }
-            auto blend = reinterpret_cast<fn_attach_bl>(ExeBase() + kRvaAttachBlend);
+            auto blend = reinterpret_cast<fn_attach_bl>(engine::exe::Base() + kRvaAttachBlend);
             g_inAttach = 1;
             const uint64_t r = blend(w, file, line, func, owner, ap, useOffset, kBlend, 0);
             g_inAttach = 0;
@@ -403,22 +393,22 @@ namespace engine::backpack_prop {
             const int own = CtrlIsOwn(static_cast<uint8_t*>(ctrl), &me);
             // ours = OUR look has a per-look prop (read from our player; the ext read the last
             // spawn's player, which could be a puppet's)
-            int ours = own && g_perLook && LookProp(PlayerLook(me)) >= 0;
+            int ours = own && PerLook() && LookProp(PlayerLook(me)) >= 0;
             // ours only while the bag is really coming off: inside our EnterBackpack call (the
             // single-weapon path: the engine's IsInBackpack gate + [c+0x190]); anything else is
             // the engine's own and passes through untouched
             if (ours && static_cast<uint8_t>(toBag) && !g_inEnter
-                && !static_cast<uint8_t*>(ctrl)[0x190])
+                && !BagOff(static_cast<uint8_t*>(ctrl)))
                 ours = 0;
             if (InterlockedIncrement(&g_wlog) <= 300
                 || (static_cast<uint8_t>(toBag) && ours))
                 TO1_LOG("bp: wpn reparent from exe+%llx toBag %d weapon %p flags %d %d own %d ours %d in-enter %d bag-off %d%s\n",
                     static_cast<unsigned long long>(
-                        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - ExeBase()),
+                        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - engine::exe::Base()),
                     static_cast<int>(static_cast<uint8_t>(toBag)), wpn,
                     static_cast<int>(static_cast<uint8_t>(f5)),
                     static_cast<int>(static_cast<uint8_t>(f6)), own, ours, g_inEnter,
-                    static_cast<int>(static_cast<uint8_t*>(ctrl)[0x190]),
+                    BagOff(static_cast<uint8_t*>(ctrl)) ? 1 : 0,
                     static_cast<uint8_t>(toBag) && ours && !g_wpnBody
                         ? " -> blended attaches onto the bag" : " -> engine as is");
             if (g_wpnBody) {
@@ -447,78 +437,11 @@ namespace engine::backpack_prop {
         }
 
         // ==================================================================================
-        //  The per-look TAB prop table (ext BP_PROP_LOOKS / BpTables / BpLookProp)
-        // ==================================================================================
-
-        constexpr int kPropN = 16;
-        const char* const kPropLooks[kPropN][2] = {   // look -> prop look (dc_data_patches.BACKPACK_PROPS)
-            { "scar-male-13", "scar-t2r-tab-bprop" },
-            { "scar-male-01", "scar-t2r-tab-bprop" },
-            { "scar-male-12", "scar-t2r-tab-bprop" },
-            { "scar-male-06", "scar-t2r-tab-bprop" },
-            { "scar-male-09", "scar-t2r-tab-bprop" },
-            { "scar-male-02", "scar-t2r-tab-bprop" },
-            { "militia-male-11-backpack", "militia-t2r-tab-bprop-11" },
-            { "militia-male-08-backpack", "militia-t2r-tab-bprop-08" },
-            { "militia-male-12-backpack", "militia-t2r-tab-bprop-12" },
-            { "militia-male-05-backpack", "militia-t2r-tab-bprop-05" },
-            { "militia-male-13-backpack", "militia-t2r-tab-bprop-13" },
-            { "militia-male-14-backpack", "militia-t2r-tab-bprop-14" },
-            { "scar-female-11", "scar-t2r-tab-bprop-f" },
-            { "scar-female-09", "scar-t2r-tab-bprop-f" },
-            { "militia-female-13-backpack", "militia-t2r-tab-bprop-f-13" },
-            { "militia-female-12-backpack", "militia-t2r-tab-bprop-f-12" },
-        };
-
-        // [0] the look sid, [1] its armoured twin, [2] the winter twin of the look, [3] the winter
-        // look's armoured twin.
-        uint64_t g_lookSid[kPropN][4];
-        uint64_t g_propSid[kPropN];
-        uint8_t  g_always[kPropN];
-        int      g_tablesDone = 0;
-
-        void Tables()
-        {
-            if (g_tablesDone)
-                return;
-            for (int i = 0; i < kPropN; i++) {
-                char twin[64];
-                std::snprintf(twin, sizeof twin, "%s-t2r-arm", kPropLooks[i][0]);
-                g_lookSid[i][0] = SID(kPropLooks[i][0]);
-                g_lookSid[i][1] = SID(twin);
-                g_propSid[i] = SID(kPropLooks[i][1]);
-                g_lookSid[i][2] = 0;
-                g_lookSid[i][3] = 0;
-                for (int t = 0; t < 2; t++)
-                    for (int k = 0; k < armor_rig::kFlN; k++)
-                        if (armor_rig::FactionLook(t, k) && armor_rig::FactionWinter(t, k)
-                            && std::strcmp(armor_rig::FactionLook(t, k), kPropLooks[i][0]) == 0) {
-                            g_lookSid[i][2] = SID(armor_rig::FactionWinter(t, k));
-                            std::snprintf(twin, sizeof twin, "%s-t2r-arm",
-                                armor_rig::FactionWinter(t, k));
-                            g_lookSid[i][3] = SID(twin);
-                        }
-                g_always[i] = std::strcmp(kPropLooks[i][1], "scar-t2r-tab-bprop") == 0
-                    || std::strcmp(kPropLooks[i][1], "militia-t2r-tab-bprop-11") == 0;
-            }
-            g_tablesDone = 1;
-        }
-
-        // ==================================================================================
         //  ps57 put-away refusal (ext g_bp57RefuseF / CurrentWeapon / IsCode)
         // ==================================================================================
 
         uint64_t g_refuseF = 0;     // ps57: last frame a duel keep / melee hold refused our put-away
 
-        int IsCode(const void* p)
-        {
-            if (!p)
-                return 0;
-            MEMORY_BASIC_INFORMATION mi{};
-            return (VirtualQuery(p, &mi, sizeof mi) && mi.State == MEM_COMMIT
-                && (mi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE
-                    | PAGE_EXECUTE_WRITECOPY))) ? 1 : 0;
-        }
 
     }
 
@@ -531,15 +454,19 @@ namespace engine::backpack_prop {
 
     uint8_t* CtrlOf(uint8_t* me)
     {
-        if (!me || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(me) + 0x2f58, 8))
+        using types::BackpackAnimCtrl;
+        using types::Player;
+        if (!me || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(me), sizeof(Player)))
             return nullptr;
-        uint8_t* c = *reinterpret_cast<uint8_t**>(me + 0x2f58);
-        if (!c || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(c), 0x1f0))
+        auto* ctrl = reinterpret_cast<BackpackAnimCtrl*>(
+            reinterpret_cast<Player*>(me)->backpackAnimCtrl);
+        if (!ctrl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ctrl), sizeof(BackpackAnimCtrl)))
             return nullptr;
-        if (*reinterpret_cast<uintptr_t*>(c) != ExeBase() + kCtrlVtRva
-            || *reinterpret_cast<uint8_t**>(c + 0x118) != me)
+        if (engine::vtable::Of(ctrl) != reinterpret_cast<void* const*>(
+                engine::exe::Base() + addresses::kBackpackCtrlVt)
+            || ctrl->owner != me)
             return nullptr;
-        return c;
+        return reinterpret_cast<uint8_t*>(ctrl);
     }
 
     uint8_t* CtrlOwn()
@@ -549,20 +476,23 @@ namespace engine::backpack_prop {
 
     State Query()
     {
+        using types::BackpackAnimCtrl;
+        using types::BackpackPropProcess;
+        using types::HandleSlot;
         State s{ 0, 0, -1, nullptr };
-        uint8_t* c = CtrlOwn();
-        if (!c || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(c) + 0x190, 0x20))
+        auto* ctrl = reinterpret_cast<BackpackAnimCtrl*>(CtrlOwn());
+        if (!ctrl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ctrl), sizeof(BackpackAnimCtrl)))
             return s;
         s.have = 1;
-        s.ctrl = c;
-        s.active = c[0x190] != 0;
-        uint8_t* h = *reinterpret_cast<uint8_t**>(c + 0x198);
-        const uint32_t id = *reinterpret_cast<uint32_t*>(c + 0x1a0);
-        if (h && id && engine::ptr::Readable(reinterpret_cast<uintptr_t>(h), 16)) {
-            uint8_t* p = *reinterpret_cast<uint8_t**>(h + 8);
-            if (p && engine::ptr::Readable(reinterpret_cast<uintptr_t>(p), 0x618)
-                && *reinterpret_cast<uint32_t*>(p + 0x94) == id)
-                s.vis = p[0x611] != 0;
+        s.ctrl = reinterpret_cast<uint8_t*>(ctrl);
+        s.active = ctrl->active ? 1 : 0;
+        auto* slot = reinterpret_cast<HandleSlot*>(ctrl->handleSlot);
+        if (slot && ctrl->handleId
+            && engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), sizeof(HandleSlot))) {
+            auto* prop = reinterpret_cast<BackpackPropProcess*>(slot->process);
+            if (prop && engine::ptr::Readable(reinterpret_cast<uintptr_t>(prop), 0x618)
+                && prop->process.id == ctrl->handleId)
+                s.vis = prop->visible != 0;
         }
         return s;
     }
@@ -716,113 +646,6 @@ namespace engine::backpack_prop {
             armor_rig::OwnBodyOkArr());
     }
 
-    // ---- build 191: composed CUSTOMIZE bag look -> base look sid (ext cz_bag_look_sid) -------
-    // The ext's g_czb[b] records a composed body's look sid and the armour-pool row its bag
-    // came from. cz_bag_look_sid(look) finds the body wearing `look` and returns
-    // fnv64(ARMOR_RIG_BASES[row_bag]) so the TAB prop table still recognises the bag. There is no
-    // composer in mod/ (customize_compose.c is not ported), so this registry stays empty unless a
-    // producer registers a body through SetComposedBagLook(). It mirrors ext's lookup exactly;
-    // with no registration LookProp() is byte-for-byte the old behaviour.
-    struct ComposedBag {
-        uint64_t look = 0;   // composed look sid; 0 = slot free (ext g_czb[b].on == 0)
-        uint64_t base = 0;   // SID(armor_rig::Base(row_bag)) = ext fnv64(ARMOR_RIG_BASES[row])
-    };
-    ComposedBag g_composed[kComposedBodies];
-
-    bool SetComposedBagLook(int body, uint64_t composedLook, int bagRow)
-    {
-        if (body < 0 || body >= kComposedBodies || !composedLook)
-            return false;
-        const char* baseName = armor_rig::Base(bagRow);   // null for an invalid pool row
-        if (!baseName)
-            return false;
-        const uint64_t base = SID(baseName);
-        Lock();
-        g_composed[body].look = composedLook;
-        g_composed[body].base = base;
-        Unlock();
-        return true;
-    }
-
-    void ClearComposedBagLook(int body)
-    {
-        if (body < 0 || body >= kComposedBodies)
-            return;
-        Lock();
-        g_composed[body] = ComposedBag{};
-        Unlock();
-    }
-
-    uint64_t ComposedBagLook(uint64_t look)
-    {
-        if (!look)
-            return 0;
-        Lock();
-        uint64_t base = 0;
-        for (int i = 0; i < kComposedBodies; i++)
-            if (g_composed[i].look == look && g_composed[i].base) {
-                base = g_composed[i].base;
-                break;
-            }
-        Unlock();
-        return base;
-    }
-
-    // ---- the TAB prop per-look table (ext BP_PROP_LOOKS / BpTables / BpLookProp) -----------
-
-    int PropLookCount() { return kPropN; }
-
-    const char* PropLookName(int i)
-    {
-        return (i >= 0 && i < kPropN) ? kPropLooks[i][1] : nullptr;
-    }
-
-    StringId64 PropArtSid(int i)
-    {
-        if (i < 0 || i >= kPropN)
-            return 0;
-        Tables();
-        return g_propSid[i];
-    }
-
-    int LookProp(uint64_t look)
-    {
-        Tables();
-        // build 191 (t2r-ext.c bp_look_prop): resolve a composed CUSTOMIZE bag to the base look
-        // of its armour-pool row before the table scan. No registration -> z == 0 -> unchanged.
-        {
-            const uint64_t z = ComposedBagLook(look);
-            if (z)
-                look = z;
-        }
-        for (int i = 0; look && i < kPropN; i++)
-            if ((look == g_lookSid[i][0] || look == g_lookSid[i][1]
-                 || (g_lookSid[i][2] && look == g_lookSid[i][2])
-                 || (g_lookSid[i][3] && look == g_lookSid[i][3]))
-                && (g_always[i] || armor_rig::FactionLooksOn()))
-                return i;
-        return -1;
-    }
-
-    uint64_t PlayerLook(uint8_t* player)
-    {
-        typedef uint64_t* (*fn_look)(void*, void*);
-        uint8_t buf[128];
-        if (!player || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(player), 8))
-            return 0;
-        uint8_t* vt = *reinterpret_cast<uint8_t**>(player);
-        if (!vt || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + 0x390, 8))
-            return 0;
-        fn_look f = *reinterpret_cast<fn_look*>(vt + 0x390);
-        if (!f)
-            return 0;
-        uint64_t* ls = f(player, buf);
-        return ls ? *ls : 0;
-    }
-
-    bool PerLook() { return g_perLook != 0; }
-    void SetPerLook(bool on) { g_perLook = on ? 1 : 0; }
-
     // ---- the weapon reparent / attach (ext BpReparentHook / BpAttachHook) ------------------
 
     bool WpnBody() { return g_wpnBody != 0; }
@@ -835,20 +658,23 @@ namespace engine::backpack_prop {
 
     uint64_t CurrentWeapon()
     {
-        typedef uint64_t (*fn_w)(void*);
-        typedef uint8_t* (*fn_me)();
-        static const DcValue* rec;
-        if (!rec)
+        using FnWeapon = uint64_t (*)(void*);
+        static const DcValue* rec = nullptr;
+        static bool looked = false;
+        if (!looked) {
+            looked = true;
             rec = DcManager::Lookup(SID("get-player-desired-or-current-weapon-id"));
+        }
         if (!rec)
             return ~0ULL;
-        if (IsCode(reinterpret_cast<const void*>(rec->val[1]))) {
+        // The record may expose the interpreter descriptor, the direct implementation, or both.
+        if (engine::ptr::Executable(DC::InterpreterEntry(rec)))
             return DC::Call<"get-player-desired-or-current-weapon-id">();
-        }
-        if (!IsCode(reinterpret_cast<const void*>(rec->val[2])))
+        const uintptr_t direct = DC::DirectEntry(rec);
+        if (!engine::ptr::Executable(direct))
             return ~0ULL;
         uint8_t* me = reinterpret_cast<uint8_t*>(engine::local_player::Ptr());
-        return me ? reinterpret_cast<fn_w>(rec->val[2])(me) : ~0ULL;
+        return me ? reinterpret_cast<FnWeapon>(direct)(me) : ~0ULL;
     }
 
     int LeaveHoldMs()
@@ -891,9 +717,9 @@ namespace engine::backpack_prop {
         if (!menu && engine::frame::NowMs() < g_leaveDue)
             return;
         g_leavePend = 0;
-        const int was = c[0x190];
+        const int was = BagOff(c) ? 1 : 0;
         g_leaveOrig(c, g_leaveArg);
-        if (was && !c[0x190]) {
+        if (was && !BagOff(c)) {
             Lock();
             WornOn(me, 1);
             Unlock();
@@ -903,30 +729,30 @@ namespace engine::backpack_prop {
 
     void Install()
     {
-        uint8_t* exe = reinterpret_cast<uint8_t*>(ExeBase());
+        uint8_t* exe = reinterpret_cast<uint8_t*>(engine::exe::Base());
         // The controller vtable's enter / leave slots (idempotent, retried while it fails).
         if (!(g_hooks & 1)) {
             void** vt = reinterpret_cast<void**>(exe + kCtrlVtRva);
-            if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + kVtLeave, 8)) {
+            if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + vtable_slots::backpack::kLeave, 8)) {
                 TO1_LOG("bp: backpack controller vtable unreadable - hooks NOT installed, per-frame poll only\n");
-            } else if (vt[kVtEnter / 8] != exe + kRvaEnter
-                || vt[kVtLeave / 8] != exe + kRvaLeave) {
+            } else if (vt[vtable_slots::backpack::kEnter / 8] != exe + kRvaEnter
+                || vt[vtable_slots::backpack::kLeave / 8] != exe + kRvaLeave) {
                 TO1_LOG("bp: backpack controller vtable +0x%x / +0x%x = exe+%llx / exe+%llx, not enter / leave - hooks NOT installed, per-frame poll only\n",
-                    static_cast<unsigned>(kVtEnter), static_cast<unsigned>(kVtLeave),
-                    static_cast<unsigned long long>(reinterpret_cast<uint8_t*>(vt[kVtEnter / 8]) - exe),
-                    static_cast<unsigned long long>(reinterpret_cast<uint8_t*>(vt[kVtLeave / 8]) - exe));
+                    static_cast<unsigned>(vtable_slots::backpack::kEnter), static_cast<unsigned>(vtable_slots::backpack::kLeave),
+                    static_cast<unsigned long long>(reinterpret_cast<uint8_t*>(vt[vtable_slots::backpack::kEnter / 8]) - exe),
+                    static_cast<unsigned long long>(reinterpret_cast<uint8_t*>(vt[vtable_slots::backpack::kLeave / 8]) - exe));
             } else {
                 g_enterOrig = reinterpret_cast<fn_enter>(exe + kRvaEnter);
                 g_leaveOrig = reinterpret_cast<fn_leave>(exe + kRvaLeave);
                 DWORD old = 0;
-                VirtualProtect(&vt[kVtEnter / 8], 16, PAGE_READWRITE, &old);
-                vt[kVtEnter / 8] = reinterpret_cast<void*>(&EnterHook);
-                vt[kVtLeave / 8] = reinterpret_cast<void*>(&LeaveHook);
-                VirtualProtect(&vt[kVtEnter / 8], 16, old, &old);
-                FlushInstructionCache(GetCurrentProcess(), &vt[kVtEnter / 8], 16);
+                VirtualProtect(&vt[vtable_slots::backpack::kEnter / 8], 16, PAGE_READWRITE, &old);
+                vt[vtable_slots::backpack::kEnter / 8] = reinterpret_cast<void*>(&EnterHook);
+                vt[vtable_slots::backpack::kLeave / 8] = reinterpret_cast<void*>(&LeaveHook);
+                VirtualProtect(&vt[vtable_slots::backpack::kEnter / 8], 16, old, &old);
+                FlushInstructionCache(GetCurrentProcess(), &vt[vtable_slots::backpack::kEnter / 8], 16);
                 g_hooks |= 1;
                 TO1_LOG("bp: backpack controller vtable +0x%x / +0x%x hooked (enter / leave)\n",
-                    static_cast<unsigned>(kVtEnter), static_cast<unsigned>(kVtLeave));
+                    static_cast<unsigned>(vtable_slots::backpack::kEnter), static_cast<unsigned>(vtable_slots::backpack::kLeave));
             }
         }
         // The weapon reparent / attach FUNCTION BODIES (ext InstallBpEngineHooks weapon sites).

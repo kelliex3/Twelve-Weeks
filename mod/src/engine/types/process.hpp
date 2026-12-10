@@ -138,10 +138,68 @@ namespace engine::types {
 
     // ---- Process: the prefix every body / prop object shares ---------------------------
     struct Process {
-        std::uint8_t reserved000[0x1b0];
-        DrawControl* drawControl;               // +0x1b0
+        std::uint8_t  reserved000[0x32];
+        std::uint8_t  handleResolved;           // +0x32  set by the engine's handle resolve
+        std::uint8_t  reserved033[0x94 - 0x33];
+        std::uint32_t id;                      // +0x94  process id
+        std::uint8_t  reserved098[0x1b0 - 0x98];
+        DrawControl*  drawControl;             // +0x1b0
     };
     static_assert(sizeof(Process) == 0x1b8);    // modelled prefix only
+    static_assert(offsetof(Process, handleResolved) == 0x32);
+    static_assert(offsetof(Process, id) == 0x94);
     static_assert(offsetof(Process, drawControl) == 0x1b0);
+
+    // ---- Player: the local / remote body prefix features read --------------------------
+    struct Player {
+        Process       process;                 // +0x000
+        std::uint8_t  reserved1B8[0x2f58 - 0x1b8];
+        std::uintptr_t backpackAnimCtrl;        // +0x2f58  PlayerBackpackAnimCtrl
+        std::uintptr_t itemController;         // +0x2f60  item / weapon controller
+        std::uintptr_t aimController;          // +0x2f68  PlayerAimController
+    };
+    static_assert(offsetof(Player, backpackAnimCtrl) == 0x2f58);
+    static_assert(offsetof(Player, itemController) == 0x2f60);
+    static_assert(offsetof(Player, aimController) == 0x2f68);
+
+    // The aim controller's scoped-in byte.
+    struct AimController {
+        std::uint8_t reserved000[0x698];
+        std::uint8_t scopeZoomedIn;             // +0x698
+    };
+    static_assert(offsetof(AimController, scopeZoomedIn) == 0x698);
+
+    // The engine's TAB backpack controller prefix.
+    struct BackpackAnimCtrl {
+        std::uint8_t  reserved000[0x118];
+        void*         owner;                   // +0x118  the Player it belongs to
+        std::uint8_t  reserved120[0x190 - 0x120];
+        std::uint32_t active;                  // +0x190  the bag is off, the prop is out
+        std::uint8_t  reserved194[0x198 - 0x194];
+        void*         handleSlot;              // +0x198
+        std::uint32_t handleId;                // +0x1a0
+        std::uint8_t  reserved1A4[0x1f0 - 0x1a4];
+    };
+    static_assert(sizeof(BackpackAnimCtrl) == 0x1f0);
+    static_assert(offsetof(BackpackAnimCtrl, owner) == 0x118);
+    static_assert(offsetof(BackpackAnimCtrl, active) == 0x190);
+    static_assert(offsetof(BackpackAnimCtrl, handleSlot) == 0x198);
+    static_assert(offsetof(BackpackAnimCtrl, handleId) == 0x1a0);
+
+    // A process handle slot: the process pointer at +8, an id alongside.
+    struct HandleSlot {
+        std::uint8_t reserved00[8];
+        Process*     process;      // +0x08
+    };
+    static_assert(offsetof(HandleSlot, process) == 0x08);
+
+    // The prop process the TAB backpack shows: its visible byte sits past the
+    // Process prefix.
+    struct BackpackPropProcess {
+        Process      process;          // +0x000
+        std::uint8_t reserved1B8[0x611 - 0x1b8];
+        std::uint8_t visible;           // +0x611
+    };
+    static_assert(offsetof(BackpackPropProcess, visible) == 0x611);
 
 } // namespace engine::types

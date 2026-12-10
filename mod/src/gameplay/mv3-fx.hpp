@@ -23,7 +23,7 @@ namespace gameplay::mv3_fx {
     inline constexpr int kGrace      = 16;    // ms
     inline constexpr int kStale      = 250;   // ms
 
-    void Events(const melee::mv3::Mv3Evbuf* ev, int resim);   // mv3_fx_events
+    void Events(const ::melee::mv3::Mv3Evbuf* ev, int resim);   // mv3_fx_events
     void RolledBack(uint32_t toFrame);                        // mv3_fx_rolled_back
     void Tick(uint64_t nowMs);                                // mv3_fx_tick
     void Reset();

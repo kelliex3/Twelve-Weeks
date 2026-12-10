@@ -40,7 +40,7 @@ namespace gameplay::mv3_glue {
     void Recv(uint8_t from, const uint8_t* buf, uint64_t len);
 
     // The per-frame input the sim consumes (built once per game frame).
-    void Input(melee::mv3::Mv3In* out);
+    void Input(::melee::mv3::Mv3In* out);
 
     bool BubbleActive() noexcept;
     bool Owns(uint32_t slot) noexcept;
@@ -51,14 +51,14 @@ namespace gameplay::mv3_glue {
     bool StandBlow(const char* layer, uint32_t att, uint64_t weapon) noexcept;
 
     // ---- netcore callbacks (Mv3nIo) ------------------------------------
-    void OnEvents(const melee::mv3::Mv3Evbuf* ev, int resim);
+    void OnEvents(const ::melee::mv3::Mv3Evbuf* ev, int resim);
     void OnRolledBack(uint32_t toFrame);
-    void OnFrame(const melee::mv3::Mv3World* w);
+    void OnFrame(const ::melee::mv3::Mv3World* w);
     uint64_t NetSend(uint8_t dest, const uint8_t* b, int len);
 
     // ---- the netcore state the FX/anim layers read (mv3_fx.c's mv3_net_*) ----
     bool NetActive() noexcept;
-    const melee::mv3::Mv3World* World() noexcept;
+    const ::melee::mv3::Mv3World* World() noexcept;
     int LocalIdx() noexcept;
     uint32_t Confirmed() noexcept;
     uint8_t SlotOfIdx(int idx) noexcept;

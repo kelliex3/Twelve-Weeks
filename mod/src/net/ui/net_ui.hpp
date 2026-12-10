@@ -18,6 +18,7 @@
 #include "net/ui/mfnr.hpp"
 #include "net/ui/modepick.hpp"
 #include "net/ui/notice.hpp"
+#include "net/ui/notify.hpp"
 #include "net/ui/nrui.hpp"
 #include "net/ui/pmunlock.hpp"
 #include "net/ui/postmatch-screens.hpp"

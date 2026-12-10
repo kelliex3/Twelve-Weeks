@@ -9,6 +9,7 @@
 // patch state. Log "loading heap (...)" / "render buffer (...)". Not runtime-verified.
 
 #include "loadheap.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/frame.hpp"
 #include "engine/core/ptr.hpp"
@@ -28,7 +29,6 @@ namespace gameplay::loadheap {
         constexpr uintptr_t kRbObj = 0x45280b0;  // RB_OBJ
         constexpr uintptr_t kRbBase = 0x45284e8; // RB_BASE
 
-        uint8_t* Exe() { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)); }
         uint8_t* Self()
         {
             static HMODULE m = nullptr;
@@ -73,7 +73,7 @@ namespace gameplay::loadheap {
 
         bool ReadHeap(uintptr_t at, int64_t* used, int* maxPages, uint32_t* peak)
         {
-            const uint8_t* h = Exe() + at;
+            const uint8_t* h = engine::exe::Bytes() + at;
             if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(h), 0x130) || *reinterpret_cast<const uint64_t*>(h + 0x40) != 0x200000) return false;
             *used = *reinterpret_cast<const int64_t*>(h + 0x48);
             *maxPages = *reinterpret_cast<const int32_t*>(h + 0x124);
@@ -83,7 +83,7 @@ namespace gameplay::loadheap {
 
         bool ReadRb(uint64_t* tot, uint64_t* a, uint64_t* b, uint64_t* c)
         {
-            const uint8_t* o = Exe() + kRbObj;
+            const uint8_t* o = engine::exe::Bytes() + kRbObj;
             if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(o), 0xe8)) return false;
             *tot = *reinterpret_cast<volatile const uint64_t*>(o + 0xc8);
             *a = *reinterpret_cast<volatile const uint64_t*>(o + 0xd0);
@@ -100,7 +100,7 @@ namespace gameplay::loadheap {
             char mem[160] = "";
             if (!memSaid) {
                 memSaid = 1;
-                void* base = *reinterpret_cast<void* const*>(Exe() + kRbBase);
+                void* base = *reinterpret_cast<void* const*>(engine::exe::Bytes() + kRbBase);
                 MEMORY_BASIC_INFORMATION mi{};
                 if (base && VirtualQuery(base, &mi, sizeof mi))
                     std::snprintf(mem, sizeof mem, " | base %p: region %llu MB from %p, state %lx protect %lx type %lx",

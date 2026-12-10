@@ -1,4 +1,5 @@
 #include "engine/render/highlight.hpp"
+#include "engine/core/exe.hpp"
 #include "log.hpp"
 #include <safetyhook.hpp>
 #include <windows.h>
@@ -48,7 +49,7 @@ namespace {
 }
 void Install() {
     if (g_installed) return;
-    uint8_t* base=reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+    uint8_t* base=engine::exe::Bytes();
     if (!base) return;
     uint8_t* f=base+kRvaCharacterHighlight;
     if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(f), sizeof kExpect)) return;

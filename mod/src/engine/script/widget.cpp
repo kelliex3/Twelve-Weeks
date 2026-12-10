@@ -1,8 +1,10 @@
 // ported from the widget helpers in tools/ext/t2r-ext.c
 
 #include "engine/script/widget.hpp"
+#include "engine/core/exe.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
+#include "engine/core/addresses.hpp"
 #include "engine/core/exe_side.hpp"
 #include "engine/core/flag.hpp"
 #include "engine/core/frame.hpp"
@@ -332,7 +334,7 @@ namespace engine::widget {
         static const uint8_t kPrologue[7] =
             { 0x48, 0x89, 0x5C, 0x24, 0x18, 0x57, 0x48 };
         constexpr uintptr_t kRva = addresses::kWidgetCorners;
-        uint8_t* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        uint8_t* exe = engine::exe::Bytes();
         if (!exe || std::memcmp(exe + kRva, kPrologue, sizeof kPrologue) != 0)
             return false;
 

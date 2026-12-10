@@ -14,6 +14,9 @@
 #include "engine/script/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/core/ptr.hpp"
+#include "engine/core/vtable.hpp"
+#include "engine/types/process.hpp"
+#include "engine/types/vtables.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
@@ -96,14 +99,6 @@ namespace net::audio::near_miss {
             return n < cap ? (++n, true) : false;
         }
 
-        bool IsCodePtr(const void* p) noexcept
-        {
-            if (!p) return false;
-            MEMORY_BASIC_INFORMATION mi{};
-            return VirtualQuery(p, &mi, sizeof mi) && mi.State == MEM_COMMIT
-                && (mi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ
-                                  | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
-        }
 
         // ext base_weapon(): "<base>-supp" clones map back to their base, and Dragon's
         // Buckshot maps to the Double Barrel. SID() computes the same FNV-1a at compile time.
@@ -167,27 +162,24 @@ namespace net::audio::near_miss {
         }
 
         // ext held_weapon()/player_weapon(): character vtable +0xD38, with the controller
-        // fallback (player+0x2F60 -> exe+0xBDC1F0) the ext uses for the local player.
+        // fallback (Player::itemController -> exe+0xBDC1F0) the ext uses for the local player.
         uint8_t* HeldWeapon(uint8_t* chr) noexcept
         {
-            const uintptr_t p = reinterpret_cast<uintptr_t>(chr);
-            if (!p || !engine::ptr::Readable(p, 8)) return nullptr;
-            void** vt = *reinterpret_cast<void***>(p);
-            if (!vt || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + 0xD38 / 8, 8))
-                return nullptr;
-            const void* fn = vt[0xD38 / 8];
-            if (!IsCodePtr(fn)) return nullptr;
-            return reinterpret_cast<uint8_t* (*)(void*)>(fn)(chr);
+            using FnHeld = uint8_t* (*)(void*);
+            const auto fn = engine::vtable::Function<FnHeld>(chr, engine::vtable_slots::character::kHeldWeapon);
+            return fn ? fn(chr) : nullptr;
         }
 
         uint8_t* PlayerWeapon(uint8_t* player) noexcept
         {
-            const uintptr_t p = reinterpret_cast<uintptr_t>(player);
-            if (!p || !engine::ptr::Readable(p + 0x2F60, 8)) return nullptr;
-            uint8_t* v3 = *reinterpret_cast<uint8_t**>(p + 0x2F60);
-            if (!v3 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(v3), 8))
+            if (!player || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(player),
+                    sizeof(engine::types::Player)))
                 return nullptr;
-            return GameFn<uint8_t* (*)(void*)>(0xBDC1F0)(v3);
+            uint8_t* ctrl = reinterpret_cast<uint8_t*>(
+                reinterpret_cast<engine::types::Player*>(player)->itemController);
+            if (!ctrl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ctrl), 8))
+                return nullptr;
+            return GameFn<uint8_t* (*)(void*)>(0xBDC1F0)(ctrl);
         }
 
         // ext cant_gun_empty()'s raw ammo read (uses-ammo? vfunc +0xBF8, exe+0x1185160 /
@@ -200,12 +192,9 @@ namespace net::audio::near_miss {
             if (!w) return;
             uint8_t* fw = GameFn<uint8_t* (*)(void*)>(0x1184B60)(w);
             if (!fw || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(fw), 0xB30)) return;
-            void** vt = *reinterpret_cast<void***>(fw);
-            if (!vt || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + 0xBF8 / 8, 8))
-                return;
-            const void* usesAmmo = vt[0xBF8 / 8];
-            if (!IsCodePtr(usesAmmo)) return;
-            if ((reinterpret_cast<int (*)(void*)>(usesAmmo)(fw) & 0xff) <= 0) return;
+            const auto usesAmmo = engine::vtable::Function<int (*)(void*)>(
+                fw, engine::vtable_slots::character::kUsesAmmo);
+            if (!usesAmmo || (usesAmmo(fw) & 0xff) <= 0) return;
             uint64_t ammo = 0;
             GameFn<uint64_t* (*)(void*, uint64_t*)>(0x1185160)(fw, &ammo);
             void* inv = GameFn<void* (*)(void*)>(0xDAA1C0)(player);

@@ -2,6 +2,7 @@
 // HUD-under-black child walk. READ/WRITE against engine-owned GUI2 widgets.
 
 #include "engine/script/gui2-low.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/addresses.hpp"
 #include "engine/core/ptr.hpp"
@@ -24,10 +25,6 @@ namespace engine::gui2_low {
         constexpr size_t    kWidgetBytes  = 0x3C0;
         constexpr size_t    kAlphaOffset  = 0x3BC;
 
-        uintptr_t Base()
-        {
-            return reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
-        }
 
         // The prologue bytes the ext pinned (HOOK_MISS on mismatch). All six live
         // in the same exe build as the rest of the mod's RVA surface.
@@ -47,7 +44,7 @@ namespace engine::gui2_low {
     bool Available()
     {
         if (g_ok < 0) {
-            const uintptr_t base = Base();
+            const uintptr_t base = engine::exe::Base();
             g_ok = 1;
             for (const Sig& s : kSigs)
                 if (!engine::ptr::Readable(base + s.rva, s.n) ||
@@ -64,7 +61,7 @@ namespace engine::gui2_low {
         if (!Available() || !path) return 0;
         using SystemFn = uintptr_t(__fastcall*)(int);
         using FindFn   = uintptr_t(__fastcall*)(uintptr_t, uint64_t);
-        const uintptr_t base = Base();
+        const uintptr_t base = engine::exe::Base();
         const uintptr_t sys = reinterpret_cast<SystemFn>(base + kRvaGetSystem)(kGui2SystemId);
         if (!sys) return 0;
         const uintptr_t w = reinterpret_cast<FindFn>(base + kRvaFind)(sys, path);
@@ -95,7 +92,7 @@ namespace engine::gui2_low {
     {
         if (!Available() || !widget) return;
         using SetAlphaFn = void(__fastcall*)(uintptr_t, float);
-        reinterpret_cast<SetAlphaFn>(Base() + kRvaSetAlpha)(widget, alpha);
+        reinterpret_cast<SetAlphaFn>(engine::exe::Base() + kRvaSetAlpha)(widget, alpha);
     }
 
     void FirstChild(uint64_t parentPath, uint64_t* out)
@@ -104,7 +101,7 @@ namespace engine::gui2_low {
         *out = 0;
         if (!Available()) return;
         using WalkFn = void(__fastcall*)(uint64_t*, uint64_t);
-        reinterpret_cast<WalkFn>(Base() + kRvaChild)(out, parentPath);
+        reinterpret_cast<WalkFn>(engine::exe::Base() + kRvaChild)(out, parentPath);
     }
 
     void NextSibling(uint64_t path, uint64_t* out)
@@ -113,12 +110,12 @@ namespace engine::gui2_low {
         *out = 0;
         if (!Available()) return;
         using WalkFn = void(__fastcall*)(uint64_t*, uint64_t);
-        reinterpret_cast<WalkFn>(Base() + kRvaSibling)(out, path);
+        reinterpret_cast<WalkFn>(engine::exe::Base() + kRvaSibling)(out, path);
     }
 
     uint64_t LegacyHandle(uintptr_t imageVa)
     {
-        const uintptr_t p = Base() + (imageVa >= kImageBase ? imageVa - kImageBase : imageVa);
+        const uintptr_t p = engine::exe::Base() + (imageVa >= kImageBase ? imageVa - kImageBase : imageVa);
         return engine::ptr::Readable(p, sizeof(uint64_t))
             ? *reinterpret_cast<const uint64_t*>(p) : 0;
     }

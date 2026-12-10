@@ -19,6 +19,7 @@
 // Log "settings probe:" / "settings fail-soft:". Not runtime-verified.
 
 #include "settings-probe.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/flag.hpp"
 #include "engine/core/frame.hpp"
@@ -45,7 +46,6 @@ namespace gameplay::settings_probe {
         volatile LONG*   g_cnt = nullptr;
         volatile uint64_t* g_last = nullptr;   // [0] slot index, [1] bucket
 
-        uint8_t* Exe() { return reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)); }
 
         uint8_t* AllocNear(uint8_t* base, size_t size)
         {
@@ -76,7 +76,7 @@ namespace gameplay::settings_probe {
                 TO1_LOG("settings fail-soft: off (t2r-no-settings-failsoft.txt)");
                 return;
             }
-            uint8_t* base = Exe();
+            uint8_t* base = engine::exe::Bytes();
             uint8_t* c = base + kSite;
             static const uint8_t wantPre[9] = { 0x48, 0x3b, 0xf8, 0x0f, 0x82, 0xf5, 0x00, 0x00, 0x00 };   // cmp rdi, rax ; jb (slot under the limit)
             static const uint8_t want[7] = { 0x33, 0xd2, 0x48, 0x89, 0x5c, 0x24, 0x50 };                    // xor edx, edx ; mov [rsp+50h], rbx
@@ -124,11 +124,11 @@ namespace gameplay::settings_probe {
             const ULONGLONG t = GetTickCount64();
             if (seen >= 3 && t - last < 5000) return;   // the first 3 at once, then one line per 5 s
             last = t;
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             const uint64_t bucket = g_last[1];
             const uint32_t mx = *reinterpret_cast<volatile uint32_t*>(exe + kObj + 0x9990);
             const uint32_t prio = bucket < 0x4b ? *reinterpret_cast<volatile uint32_t*>(exe + kObj + 0x9860 + bucket * 4) : 0;
-            uint8_t* exe2 = Exe();
+            uint8_t* exe2 = engine::exe::Bytes();
             TO1_LOG("settings fail-soft: %ld setting(s) not applied, the settings pool was full (total %ld; bucket %llu priority %u, slot index %llu, max %u; last empty NewSetting: caller exe+%llx, value at exe+%llx, priority %llu, %ld empty so far) - was the exe+1552b4d crash",
                 static_cast<long>(n - seen), static_cast<long>(n), static_cast<unsigned long long>(bucket), prio,
                 static_cast<unsigned long long>(g_last[0]), mx,
@@ -152,7 +152,7 @@ namespace gameplay::settings_probe {
                             uint64_t a11, uint64_t a12)
         {
             uint8_t* o = reinterpret_cast<uint8_t*>(obj);
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             if (engine::ptr::Readable(obj + 0x998c, 4) && engine::ptr::Readable(obj + 0x9860, 4 * 0x4b)) {
                 const uint32_t n = *reinterpret_cast<volatile uint32_t*>(o + 0x998c);
                 if (n > 40 && n <= 0x4b) {
@@ -221,7 +221,7 @@ namespace gameplay::settings_probe {
             // mov [rsp+10h], rbx; push rbp; push rsi; push rdi; push r12; push r13; push r14; push r15
             static const uint8_t P[16] = { 0x48, 0x89, 0x5C, 0x24, 0x10, 0x55, 0x56, 0x57,
                                            0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
-            uint8_t* site = Exe() + 0x15534F0;
+            uint8_t* site = engine::exe::Bytes() + 0x15534F0;
             if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(site), 16)
                 || std::memcmp(site, P, 16) != 0) {
                 TO1_LOG("settings guard: NewSetting prologue mismatch, NOT installed");
@@ -246,7 +246,7 @@ namespace gameplay::settings_probe {
             if (now - at < 5000) return;
             at = now;
             if (!engine::flag::Present("t2r-settings-probe.txt")) return;
-            uint8_t* obj = Exe() + kObj;
+            uint8_t* obj = engine::exe::Bytes() + kObj;
             if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(obj) + 0x9608, 0x390)) return;
             const uint32_t mx = *reinterpret_cast<volatile uint32_t*>(obj + 0x9990);
             uint16_t cur[kPools];

@@ -1,4 +1,5 @@
 #include "engine/script/meshray.hpp"
+#include "engine/core/exe.hpp"
 
 #ifdef TO1_DEBUG
 
@@ -48,12 +49,6 @@ namespace engine::meshray {
 		uint64_t s_lastKickMs = 0;
 		uint64_t s_pendingSinceMs = 0;
 
-		uintptr_t Base()
-		{
-			static const uintptr_t base =
-				reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
-			return base;
-		}
 
 		uint64_t PickSurface(uint64_t sidA, uint64_t sidB, float blendA)
 		{
@@ -97,7 +92,7 @@ namespace engine::meshray {
 	{
 		if (!g_enabled)
 			return false;
-		const uintptr_t base = Base();
+		const uintptr_t base = engine::exe::Base();
 		void* caster = *reinterpret_cast<void**>(base + kMeshRayCasterPtrRva);
 		if (!caster)
 			return false;

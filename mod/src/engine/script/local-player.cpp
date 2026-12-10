@@ -5,21 +5,12 @@
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/ptr.hpp"
 #include "engine/script/script.hpp"
+#include "engine/types/process.hpp"
 
 #include <bit>
 #include <cmath>
 
 namespace engine::local_player {
-
-    namespace {
-
-        // Player -> PlayerAimController. The same offset net-hooks.cpp's shoulder namespace
-        // uses (OFF_AIM_CTRL), duplicated here so this engine module does not depend on net code.
-        constexpr uintptr_t kOffAimCtrl    = 0x2F68;
-        constexpr uintptr_t kOffCtrl       = 0x2F60;   // Player -> item / weapon controller
-        constexpr uintptr_t kOffScopeZoom  = 0x0698;   // PlayerAimController::m_scopeZoomedIn
-
-    }
 
     uintptr_t Ptr()
     {
@@ -29,14 +20,15 @@ namespace engine::local_player {
     bool ScopedIn()
     {
         const uintptr_t me = Ptr();
-        if (!me || !engine::ptr::Readable(me + kOffAimCtrl, 8))
+        if (!me || !engine::ptr::Readable(me, sizeof(types::Player)))
             return false;
 
-        const uintptr_t fa = *reinterpret_cast<const uintptr_t*>(me + kOffAimCtrl);
-        if (!fa || !engine::ptr::Readable(fa, kOffScopeZoom + 1))
+        const auto* player = reinterpret_cast<const types::Player*>(me);
+        const auto* aim = reinterpret_cast<const types::AimController*>(player->aimController);
+        if (!aim || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(aim), sizeof(types::AimController)))
             return false;
 
-        const uint8_t zoom = *reinterpret_cast<const uint8_t*>(fa + kOffScopeZoom);
+        const uint8_t zoom = aim->scopeZoomedIn;
         return zoom <= 1 && zoom != 0;
     }
 
@@ -62,9 +54,9 @@ namespace engine::local_player {
     uintptr_t Controller()
     {
         const uintptr_t me = Ptr();
-        if (!me || !engine::ptr::Readable(me + kOffCtrl, 8))
+        if (!me || !engine::ptr::Readable(me, sizeof(types::Player)))
             return 0;
-        return *reinterpret_cast<const uintptr_t*>(me + kOffCtrl);
+        return reinterpret_cast<const types::Player*>(me)->itemController;
     }
 
 }

@@ -11,6 +11,7 @@
 // Log "fall-die distance:" / "fall G site:". Not runtime-verified.
 
 #include "fallprobe.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/flag.hpp"
 #include "engine/core/memory.hpp"
@@ -245,7 +246,7 @@ namespace gameplay::fallprobe {
         // the probe / health half installs whatever the fix switch says
         HpScanInstall();
         {
-            uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+            uint8_t* base = engine::exe::Bytes();
             const auto hp = Utility::MakeMidHook(base + 0xb56500, DieProbeHook, L"fallprobe", L"DieProbe");
             const auto ctl = Utility::MakeMidHook(base + 0xb8acb0, CtlHook, L"fallprobe", L"FallCtl");
             const auto fd = Utility::MakeMidHook(base + 0xb55d40, FallDownHook, L"fallprobe", L"FallDown");
@@ -332,7 +333,7 @@ namespace gameplay::fallprobe {
             return;
         }
         g_gState = 1;
-        float* g = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr)) + 0x4103e9c);
+        float* g = engine::exe::At<float>(0x4103e9c);
         if (!engine::ptr::Writable(reinterpret_cast<uintptr_t>(g), 4)) return;
         // the game writes 5.9 again after our set: watched every frame
         if (*g > 5.85f && *g < 5.95f) {

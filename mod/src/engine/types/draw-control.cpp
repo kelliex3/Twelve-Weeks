@@ -15,10 +15,12 @@ namespace engine::draw_control {
 
     View Open(const types::Process* process) noexcept
     {
+        return process ? Open(process->drawControl) : View{};
+    }
+
+    View Open(DrawControl* dc) noexcept
+    {
         View v;
-        if (!process)
-            return v;
-        DrawControl* dc = process->drawControl;
         if (!dc || !engine::ptr::Readable(reinterpret_cast<std::uintptr_t>(dc), sizeof(DrawControl)))
             return v;
         v.dc = dc;

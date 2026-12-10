@@ -1,6 +1,7 @@
 // The one vectored exception handler for registered engine fault sites.
 
 #include "engine/core/fault-guard.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/ptr.hpp"
 #include "log.hpp"
@@ -44,7 +45,7 @@ namespace engine::fault_guard {
         {
             static const TextSection text = [] {
                 TextSection t;
-                auto* exe = reinterpret_cast<std::uint8_t*>(GetModuleHandleW(nullptr));
+                auto* exe = engine::exe::Bytes();
                 if (!exe)
                     return t;
                 auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(exe);
@@ -68,7 +69,7 @@ namespace engine::fault_guard {
         {
             if (!sig || len <= 0)
                 return 0;
-            auto* exe = reinterpret_cast<std::uint8_t*>(GetModuleHandleW(nullptr));
+            auto* exe = engine::exe::Bytes();
             if (!exe)
                 return 0;
             const auto n = static_cast<std::size_t>(len);

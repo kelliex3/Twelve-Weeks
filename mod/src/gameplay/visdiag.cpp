@@ -10,6 +10,7 @@
 #include "visdiag.hpp"
 
 #include "log.hpp"
+#include "engine/core/math.hpp"
 #include "engine/character/armor-rig.hpp"
 #include "engine/types/body.hpp"
 #include "engine/types/draw-control.hpp"
@@ -677,9 +678,7 @@ namespace gameplay::visdiag {
             if (b.snap.handle != p.h) why = "PROCESS CHANGED (the body was replaced)";
             else if (b.snap.process != p.proc) why = "PROCESS RE-INSTANCED";
             else {
-                const float dx = b.snap.world[0] - p.pos[0], dy = b.snap.world[1] - p.pos[1],
-                            dz = b.snap.world[2] - p.pos[2];
-                if (std::sqrt(dx * dx + dy * dy + dz * dz) > 0.75f) why = "ROOT JUMPED";
+                if (engine::math::Distance(b.snap.world, p.pos) > 0.75f) why = "ROOT JUMPED";
                 else if (b.snap.world[0] == 0.0f && b.snap.world[1] == 0.0f && b.snap.world[2] == 0.0f) why = "ROOT AT THE ORIGIN";
                 else if (p.pel >= 0.0f && b.snap.pelvisOverRoot >= 0.0f && std::fabs(b.snap.pelvisOverRoot - p.pel) > 0.5f) why = "PELVIS COLLAPSED / EXPLODED";
                 else if (p.dc48 >= 0 && b.snap.drawControlByte >= 0 && b.snap.drawControlByte != p.dc48) why = "DRAW CONTROL +0x48 CHANGED";

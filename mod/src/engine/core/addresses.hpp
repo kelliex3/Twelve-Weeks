@@ -27,6 +27,15 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kCastThrowable        = 0x11c7070;  // spawned object -> projectile
     inline constexpr std::uintptr_t kSetThrowableVelocity = 0x11c8b00;  // (projectile, velocity)
 
+    // ---- character / rig (engine/character/*) ------------------------------------------
+    inline constexpr std::uintptr_t kLook2Lookup      = 0x13578a0;  // (sid, "look2", 0) -> look2 record
+    inline constexpr std::uintptr_t kBackpackCtrlVt   = 0x2c99d98;  // PlayerBackpackAnimCtrl vtable
+    inline constexpr std::uintptr_t kBackpackEnter    = 0xaff010;   // EnterBackpack
+    inline constexpr std::uintptr_t kBackpackLeave    = 0xaff400;   // LeaveBackpack
+    inline constexpr std::uintptr_t kWeaponReparent   = 0xafc740;   // ReparentWeapons
+    inline constexpr std::uintptr_t kWeaponAttach     = 0x1cd2140;  // instant attach
+    inline constexpr std::uintptr_t kWeaponAttachBlend = 0x1cd2210; // blended attach (0.2 s)
+
     // ---- world transform reader (engine/transform.cpp) --------------------------------
     inline constexpr std::uintptr_t kProcessWorld = 0x133DB30;  // (process+0x100, out[8]) -> world pos+rot
 
@@ -92,10 +101,11 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kPadReader = 0x158EB70;    // command reader
     inline constexpr std::uintptr_t kPadSteam = 0x1591190;     // Steam helper
 
-    // ---- PCM (engine/pcm.cpp) ---------------------------------------------------------
-    // Options table / mixer / voice group offsets (inferred from ext disassembly,
-    // re-derive against the mod's build when one is available).
-    inline constexpr std::uintptr_t kPcmOptionsTable = 0x1270a80;
-    inline constexpr std::uintptr_t kPcmMixerGroupVolume = 0x2639350;
+    // ---- PCM (engine/audio/pcm.cpp) ----------------------------------------------------
+    // Options table / option getter / mixer group volume (inferred from the ext's
+    // disassembly; re-derive against the mod's build when one is available).
+    inline constexpr std::uintptr_t kPcmOptionsTable = 0x1270a80;      // (0xb, 0) -> options object
+    inline constexpr std::uintptr_t kPcmOptionGetter = 0x1a8bcb0;      // (options, index) -> float
+    inline constexpr std::uintptr_t kPcmMixerGroupVolume = 0x2639350;  // (group) -> float volume
 
 } // namespace engine::addresses

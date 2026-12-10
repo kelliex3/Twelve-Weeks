@@ -2,6 +2,7 @@
 // safetyhook FireEffect watch. Pure decisions live in clipfx-core.hpp.
 
 #include "engine/render/clipfx.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/addresses.hpp"
 #include "engine/core/exe_side.hpp"
@@ -95,11 +96,6 @@ namespace engine::clipfx {
         constexpr uintptr_t kSjfModeRva  = 0x1ddc539;
         constexpr uintptr_t kSjfMode2Rva = 0x1ddc557;
 
-        uint8_t* Exe() noexcept
-        {
-            static uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
-            return base;
-        }
 
         uint64_t Load64(const uint8_t* p) noexcept
         {
@@ -545,7 +541,7 @@ namespace engine::clipfx {
             pi.voice = *reinterpret_cast<const uint32_t*>(o + 0x1d0);
             pi.started = (*reinterpret_cast<const uint64_t*>(o + 0x180) & 1) != 0;
             std::memcpy(pi.pos, o + 0x100, sizeof pi.pos);
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + 0x1270a80, 16)
                 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + 0x1a8fa70, 16))
                 return true;
@@ -705,7 +701,7 @@ namespace engine::clipfx {
         const int cached = g_ok.load(std::memory_order_acquire);
         if (cached >= 0)
             return cached != 0;
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kFireRva, 17))
             return false;
         const uint64_t slot = Load64(exe + kSlotRva);
@@ -726,7 +722,7 @@ namespace engine::clipfx {
 
     bool SjfBytes(uintptr_t rva, const uint8_t* bytes, size_t n) noexcept
     {
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         return exe && engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + rva, n)
             && !std::memcmp(exe + rva, bytes, n);
     }
@@ -773,14 +769,14 @@ namespace engine::clipfx {
             return;
         *reinterpret_cast<uint32_t*>(proc + core::kSjfModeOffset) = core::kSjfModeOwner;
         ctx.rdi = *reinterpret_cast<const uintptr_t*>(ownerHandle + core::kSjfOwnerObjectOffset);
-        ctx.rip = reinterpret_cast<uintptr_t>(Exe()) + core::kSjfLocatorRva;
+        ctx.rip = reinterpret_cast<uintptr_t>(engine::exe::Bytes()) + core::kSjfLocatorRva;
     }
 
     void InstallSjf()
     {
         if (g_sjfTried.exchange(true, std::memory_order_acq_rel))
             return;
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         if (!exe || !SjfBuildOk()) {
             TO1_LOG("[CLIPFX] SfxProcess joint-lookup bytes differ - fallback not installed\n");
             return;
@@ -820,7 +816,7 @@ namespace engine::clipfx {
         static bool tried = false;
         if (tried) return;
         tried = true;
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         if (!exe) return;
         try {
             g_cullHook = safetyhook::create_inline(exe + 0x1a92110,
@@ -847,7 +843,7 @@ namespace engine::clipfx {
         }
         InstallSjf();                            // independent SfxProcess position-update gate
         InstallCullLogger();                     // engine spawn-cull logger -> voipspike cull tap
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         g_ok.store(-1, std::memory_order_release);
         if (!exe || !Check()
             || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kFireRva,
@@ -997,7 +993,7 @@ namespace engine::clipfx {
     {
         if (!obj || !e || !Check())
             return 0;
-        uint8_t* exe = Exe();
+        uint8_t* exe = engine::exe::Bytes();
         const uint8_t* me = reinterpret_cast<const uint8_t*>(engine::local_player::Ptr());
 
         const uint64_t name = core::EntryName(e);

@@ -75,13 +75,6 @@ namespace gameplay::stall_diag {
                 static_cast<unsigned long long>(a - static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m))));
         }
 
-        bool IsCode(uint64_t a)
-        {
-            MEMORY_BASIC_INFORMATION mi{};
-            if (a < 0x10000 || !VirtualQuery(reinterpret_cast<void*>(static_cast<uintptr_t>(a)), &mi, sizeof mi)) return false;
-            return mi.State == MEM_COMMIT && mi.Type == MEM_IMAGE
-                && (mi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY));
-        }
 
         DWORD WINAPI Watchdog(LPVOID)
         {
@@ -125,7 +118,7 @@ namespace gameplay::stall_diag {
                 n += std::snprintf(t + n, sizeof t - static_cast<size_t>(n), " stack");
                 int shown = 0;
                 for (SIZE_T i = 0; i < got / 8 && shown < 9 && n < static_cast<int>(sizeof t) - 60; ++i) {
-                    if (!IsCode(stk[i])) continue;
+                    if (stk[i] < 0x10000 || !engine::ptr::ExecutableImage(static_cast<uintptr_t>(stk[i]))) continue;
                     n += std::snprintf(t + n, sizeof t - static_cast<size_t>(n), " ");
                     n += Sym(t + n, static_cast<int>(sizeof t) - n, stk[i]);
                     ++shown;

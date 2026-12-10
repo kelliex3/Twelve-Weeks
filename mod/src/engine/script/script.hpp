@@ -3,6 +3,7 @@
 #include "engine/core/perf.hpp"
 
 #include "engine/core/memory.hpp"
+#include "log.hpp"          // TO1_LOG is used below in templates
 #include "sid/sid.hpp"
 #include "engine/types/structs.hpp"
 
@@ -341,6 +342,14 @@ namespace DC
 		TO1_LOG("ERROR: This DC function does not exist.\n");
 		return -1;
 	}
+	// A native record's two entry points: val[1] is the interpreter descriptor
+	// DC::Call jumps into; val[2] is the direct C++ implementation typed
+	// bindings expose (0 when there is none).
+	inline uintptr_t InterpreterEntry(const DcValue* rec) { return rec ? rec->val[1] : 0; }
+	inline uintptr_t DirectEntry(const DcValue* rec) { return rec ? rec->val[2] : 0; }
+	inline bool HasInterpreter(const DcValue* rec) { return InterpreterEntry(rec) != 0; }
+	inline bool HasDirect(const DcValue* rec) { return DirectEntry(rec) != 0; }
+
 	bool JOYPAD_COMMAND_ACTIVE(StringId64 command);
 
 }

@@ -15,6 +15,7 @@
 #include "net/audio/exec-sp.hpp"
 #include "net/audio/explus.hpp"
 #include "net/audio/footsteps.hpp"
+#include "net/audio/immersion.hpp"
 #include "net/audio/intfoley.hpp"
 #include "net/audio/intvox.hpp"
 #include "net/audio/lipsync.hpp"

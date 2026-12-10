@@ -1,6 +1,7 @@
 // ported from tools/ext/backpack.c
 
 #include "backpack.hpp"
+#include "engine/core/exe.hpp"
 
 #include "backpack-core.hpp"
 #include "backpack-track-data.hpp"
@@ -1132,7 +1133,6 @@ namespace net::match::backpack {
         SafetyHookMid     g_pickHook;
         int               g_pickState = 0;         // 0 untried, 1 installed, -1 failed
 
-        uintptr_t ExeBase() { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)); }
 
         // ext BpPick: the detour answers the spawn art. Per-look (the faction-look tables) is
         // gated: without it the engine's own pick is returned unchanged, but a forced art
@@ -1208,7 +1208,7 @@ namespace net::match::backpack {
             std::memcpy(lc, loc8, 32);
             g_spawnArt = art ? art : SID("backpack-abby");
             using Fn = void(__fastcall*)(void*, const float*);
-            reinterpret_cast<Fn>(ExeBase() + kRvaRealSpawn)(cc, lc);
+            reinterpret_cast<Fn>(engine::exe::Base() + kRvaRealSpawn)(cc, lc);
             g_spawnArt = 0;
             uint8_t* slot = *reinterpret_cast<uint8_t**>(cc + 0x198);
             if (!slot || !::engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), 16))
@@ -1248,7 +1248,7 @@ namespace net::match::backpack {
             *reinterpret_cast<uint32_t*>(tgt + 8) = *reinterpret_cast<uint32_t*>(proc + 0x94);
             *reinterpret_cast<uint32_t*>(tgt + 12) = 0;
             using Fn = void*(__fastcall*)(void*, void*, uint64_t, void*, void*, void*, void*, void*);
-            reinterpret_cast<Fn>(ExeBase() + kRvaSendMsg)(
+            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSendMsg)(
                 out, z[0], msg, tgt, arg ? arg : z[1], z[2], z[3], z[4]);
         }
 
@@ -1265,7 +1265,7 @@ namespace net::match::backpack {
             alignas(16) uint8_t nul[16] = {};
             alignas(16) uint8_t arg[0x20] = {};
             using Fn = void*(__fastcall*)(void*, void*);
-            reinterpret_cast<Fn>(ExeBase() + kRvaSetParent)(arg, nul);
+            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSetParent)(arg, nul);
             SendMsg2(proc, kMsgSetParent, arg);
         }
 
@@ -1284,7 +1284,7 @@ namespace net::match::backpack {
             *reinterpret_cast<uint64_t*>(tgt) = *reinterpret_cast<uint64_t*>(pp + 0x80);
             *reinterpret_cast<uint32_t*>(tgt + 8) = *reinterpret_cast<uint32_t*>(pp + 0x94);
             using Fn = void*(__fastcall*)(void*, void*);
-            reinterpret_cast<Fn>(ExeBase() + kRvaSetParent)(arg, tgt);
+            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSetParent)(arg, tgt);
             SendMsg2(proc, kMsgSetParent, arg);
             return 1;
         }

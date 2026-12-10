@@ -3,6 +3,7 @@
 #include <winsock2.h>       // keep before windows.h (pulled in by engine/memory.hpp et al.)
 
 #include "engine/input/pad.hpp"
+#include "engine/core/exe.hpp"
 #include "engine/input/pad-act.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
@@ -605,7 +606,7 @@ namespace engine::pad {
             return false;
         }
 
-        g_exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        g_exe = engine::exe::Bytes();
         if (!g_exe)
             return false;
 

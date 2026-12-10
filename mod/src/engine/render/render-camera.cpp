@@ -2,6 +2,7 @@
 // rcam_capture / RcamGet / CamPosDir / SfxSpatial listener)
 
 #include "engine/render/render-camera.hpp"
+#include "engine/core/exe.hpp"
 
 #include "engine/core/addresses.hpp"
 #include "engine/core/flag.hpp"
@@ -57,7 +58,7 @@ namespace engine::render_camera {
         // Render thread. Read-only: never modify dst or the camera block.
         void OnRenderCameraSet(SafetyHookContext& ctx)
         {
-            uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+            uint8_t* base = engine::exe::Bytes();
             if (!base)
                 return;
             uint8_t* mgr = IcamManager(base);
@@ -95,7 +96,7 @@ namespace engine::render_camera {
     {
         if (g_installed)
             return true;
-        uint8_t* base = reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+        uint8_t* base = engine::exe::Bytes();
         if (!base)
             return false;
 

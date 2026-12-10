@@ -30,6 +30,8 @@ namespace engine::draw_control {
     };
     View Open(std::uintptr_t process) noexcept;
     View Open(const types::Process* process) noexcept;
+    // A draw control in hand (already resolved by the engine).
+    View Open(DrawControl* dc) noexcept;
 
     // ext coat_mesh_state: matching instances (return) and how many of them are
     // visible (*visible). `filter` 0 = every instance, else only that sid.

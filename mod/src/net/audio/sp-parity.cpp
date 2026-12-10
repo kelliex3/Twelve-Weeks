@@ -3,6 +3,7 @@
 // seams. No ext / wire changes.
 
 #include "sp-parity.hpp"
+#include "engine/core/exe.hpp"
 
 #include "sp-parity-core.hpp"
 
@@ -61,10 +62,6 @@ namespace net::audio::sp_parity {
         // engine-side vtable watcher is deliberately not ported.
         std::atomic<int> g_clipSeam{ 0 };
 
-        uint8_t* Exe() noexcept
-        {
-            return reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
-        }
 
         uint64_t Now() noexcept { return ::GetTickCount64(); }
 
@@ -222,7 +219,7 @@ namespace net::audio::sp_parity {
             if (!ec || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ec), core::kEcCount + 4))
                 return nullptr;
             const uintptr_t vt = *reinterpret_cast<uintptr_t*>(ec);
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             if (!exe || vt != reinterpret_cast<uintptr_t>(exe) + kEcVtableRva) {
                 if (!g_warnedEc) {
                     g_warnedEc = true;
@@ -482,7 +479,7 @@ namespace net::audio::sp_parity {
                 TO1_LOG("[SPPAR] bag foley gate NOT patched (%s)\n", kBagGateOff);
                 return;
             }
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kGateRva, 9)) {
                 TO1_LOG("[SPPAR] bag gate bytes unreadable - not patched\n");
                 return;
@@ -801,7 +798,7 @@ namespace net::audio::sp_parity {
             if (g_sndTried)
                 return;
             g_sndTried = -1;
-            uint8_t* exe = Exe();
+            uint8_t* exe = engine::exe::Bytes();
             if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kSndHookRva, 5)) {
                 TO1_LOG("[SPPAR] sound request prologue unreadable - hook not installed\n");
                 return;
