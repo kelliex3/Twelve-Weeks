@@ -154,7 +154,7 @@ static const sk_def_t SK[SK_COUNT] = {
     // ---- melee skills (this mod's own, re/melee-skills-1102.md; modelled on the 2013 skills named in each note)
     [SK_RIPOSTE] = {"COUNTER FIGHTER", SK_ICON("counter"), 2, {2, 3}, 3,
         {"After a dodge, you have 40% more time to counter attack.",
-         "After a dodge, you have 40% more time to counter attack. A late dodge also lets you counter, and you can counter again after 1.5 s instead of 2.2 s."},
+         "After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s."},
         "Modelled on Agility. I: the dodge counter's melee-press window 600 -> 850 ms (dcounter.c DC_WINDOW_MS). II: the counter also arms from a late (not perfect, > 200 ms before the contact) dodge of a melee weapon swing, and the counter cooldown is 2.2 -> 1.5 s. Decided on the dodger's own machine."},
     [SK_GRIP] = {"IRON GRIP", SK_ICON("grip"), 2, {2, 3}, 3,
         {"You have 50% more time to break out of a pin or a pull-out.",   // (the body shield grab line went with BODYSHIELD, skills.h)
