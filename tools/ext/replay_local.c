@@ -631,8 +631,12 @@ int rpl_local_watch(const rpl_info_t *r) {
     rl_wide(r->path, path, MAX_PATH);
     GetModuleFileNameW(NULL, exe, MAX_PATH);
     wchar_t *sl = wcsrchr(exe, L'\\'); if (!sl) return 0;
+    // 12-09 (live 204: WATCH REPLAY said "could not be started" for every player): the launcher keeps matchd-replay.exe in its own client
+    // folder and copies only the dlls, tlou-ii-mp/ and t2r-maps/ into the game folder, so the client ships it as t2r-maps/replay/matchd-replay.exe.
+    // Next to the game first (A/B, manual installs), then there.
     wcscpy(sl + 1, L"matchd-replay.exe");
-    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) { xlog("replays: watch refused - matchd-replay.exe is not next to the game"); return 0; }
+    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) wcscpy(sl + 1, L"t2r-maps\\replay\\matchd-replay.exe");
+    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) { xlog("replays: watch refused - matchd-replay.exe is neither next to the game nor in t2r-maps\\replay"); return 0; }
     // the recording's own row (teams of the 0x04 record), our slot = the lowest the recording does not use
     memset(&RW.info, 0, sizeof RW.info);
     int found = 0;
