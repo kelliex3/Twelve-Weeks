@@ -374,6 +374,17 @@ static int padinj_press(const char *name, int ms) {
     if (s->hard_until > g_padi.act_until) g_padi.act_until = s->hard_until;
     return 1;
 }
+// 12-09 (Jay: MARK key set to E still needed the Flashlight key T; a mouse MARK key worked): keep a pending press of `name` down for ms more (a caller that holds a key calls it every frame). While a keyboard key is held the engine may read the keyboard joypad, not the pad one, for that whole short press; a press that lasts until the key is up is then still seen once the key is released.
+static void padinj_extend(const char *name, int ms) {
+    struct padinj_w *w = padinj_watch(name);
+    if (!w) return;
+    uint64_t u = GetTickCount64() + (uint64_t)(ms < 20 ? 20 : ms);
+    for (int i = 0; i < PADINJ_NS; i++) if (g_pads[i].mask && g_pads[i].w == (int)(w - g_padw)) {
+        if (u > g_pads[i].until) g_pads[i].until = u;
+        if (u + 600 > g_pads[i].hard_until) g_pads[i].hard_until = u + 600;
+        if (u + 600 > g_padi.act_until) g_padi.act_until = u + 600;
+    }
+}
 // sticks (-1..1) for ms, refreshed by the caller every frame while it steers; swap = the engine's pad order is right-then-left
 static void padinj_stick(float lx, float ly, float rx, float ry, int ms, int swap) {
     if (!g_padi.ok) return;

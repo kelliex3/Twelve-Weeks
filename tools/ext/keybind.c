@@ -340,7 +340,7 @@ static void keybind_mark_tick(void) {
         int ok = padinj_press("flashlight-toggle", 120);
         static int logged;
         if (logged < 6) { logged++; xlog("keybind: MARK key press -> flashlight-toggle %s", ok ? "injected" : "NOT injected (command bit not learned yet)"); }
-    }
+    } else if (d) padinj_extend("flashlight-toggle", 120);   // 12-09: held key = held press, let go 120 ms after the key (a keyboard MARK key, e.g. E)
     was = d;
 }
 // SHOULDER SWAP key in a match: a press = the engine command shoulder-switch for ~120 ms, the command the game's own shoulder swap
