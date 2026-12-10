@@ -597,7 +597,7 @@ function snapshot() {
 function undoCaps() {
   const sn = undo.pop();
   if (!sn) return;
-  st.clips.forEach((c, i) => { if (sn[i]) c.words = sn[i]; });
+  st.clips.forEach((c, i) => { if (i < sn.length) c.words = sn[i] || null; });
   changed(false); renderSubs();
 }
 // Once captions are edited by hand the automatic grouping and timing stop: every caption keeps its words, its start and its end.
@@ -628,7 +628,7 @@ function spans() {
 
 function drawCap() {
   const box = $('#capBox');
-  const has = capWords().length > 0 && st.template !== 'notes';
+  const has = (capWords().length > 0 || st.clips.some((c) => c.ready)) && st.template !== 'notes';
   if (box.hidden === has) { box.hidden = !has; document.body.classList.toggle('has-caps', has); }
   if (!has) return;
   const dpr = window.devicePixelRatio || 1, W = capW(), H = 104;
@@ -854,7 +854,8 @@ cap.addEventListener('pointerup', () => {
   renderSubs();
 });
 cap.addEventListener('dblclick', (e) => {
-  const r = cap.getBoundingClientRect(), h = capHit(e.clientX - r.left, e.clientY - r.top);
+  const r = cap.getBoundingClientRect(), y = e.clientY - r.top, h = capHit(e.clientX - r.left, y);
+  if (h.g && !h.s && y <= CAP.g[0] + CAP.g[1] + 2) { editCaption(h.g); return; }
   if (h.kind === 'brk') { snapshot(); freezeGroups(); setBreak(capWords(), h.k, false); changed(false); renderSubs(); return; }
   if (!h.s || (h.s.first && h.s.gi === 0)) return;
   snapshot(); freezeGroups();
@@ -944,6 +945,93 @@ $('#tap').addEventListener('click', (e) => {
   if (tapOn) tapStart(); else tapMsgSet();
 });
 $('#capUndo').addEventListener('click', undoCaps);
+
+// ---------- caption text: Add caption, double-click a caption to type its words ----------
+const capEd = $('#capEdit');
+let capJob = null; // { mode: 'add', seg, a, b } or { mode: 'edit', ws (the caption's words), t1 }
+const capMsg = (m) => { $('#tapMsg').textContent = m; setTimeout(() => { if ($('#tapMsg').textContent === m) tapMsgSet(); }, 4000); };
+function openCapEdit(job, a, b, text) {
+  if (playing) pause();
+  capJob = job;
+  const W = capW(), w = Math.min(W, Math.max(220, cX(b) - cX(a)));
+  const x = Math.min(Math.max(0, cX(a)), W - w);
+  capEd.style.left = cap.offsetLeft + x + 'px';
+  capEd.style.top = cap.offsetTop + CAP.g[0] - 2 + 'px';
+  capEd.style.width = w + 'px';
+  capEd.value = text; capEd.hidden = false; capEd.focus(); capEd.select();
+}
+// the list a word lives in: a clip's words or the voiceover's
+const ownerOf = (w) => (st.vo && st.vo.words && st.vo.words.includes(w) ? st.vo.words : (st.clips.find((c) => c.words && c.words.includes(w)) || {}).words);
+// new words spread evenly from a to b (output time), stored in source time (output - off)
+// (br false: the typed words stay one caption, no automatic 3-word split)
+const spread = (texts, a, b, off) => texts.map((text, i) => ({ text, t0: a + (i * (b - a)) / texts.length - off, t1: a + ((i + 1) * (b - a)) / texts.length - off, br: false }));
+function addCaption() {
+  const seg = segAt(plan, t);
+  if (!seg || seg.kind !== 'clip' || !seg.clip || t >= seg.t1) { capMsg('Move the playhead over a clip first.'); return; }
+  const groups = st.subGroups || [];
+  let a = t;
+  const over = groups.find((g) => a >= g.t0 && a < g.t1);
+  if (over) a = over.t1; // on a caption: the new one goes right after it
+  const nx = groups.find((g) => g.t0 > a + 0.001);
+  const b = Math.min(a + 1.5, nx ? nx.t0 : Infinity, seg.t1);
+  if (b - a < 0.3) { capMsg('No room here: move the playhead to a gap between captions.'); return; }
+  CAP.view = Math.max(0, Math.min(CAP.view, a - 0.2)); if (b > CAP.view + CAP.span) CAP.view = Math.max(0, b + 0.2 - CAP.span);
+  drawCap();
+  openCapEdit({ mode: 'add', seg, a, b }, a, b, '');
+}
+function editCaption(g) {
+  openCapEdit({ mode: 'edit', ws: g.words.slice(), t1: g.t1 }, g.t0, g.t1, g.words.map((w) => w.text).join(' '));
+}
+function commitCapEdit() {
+  const job = capJob;
+  capJob = null; capEd.hidden = true;
+  if (!job) return;
+  const texts = capEd.value.split(/\s+/).filter(Boolean);
+  if (job.mode === 'add') {
+    if (!texts.length) return;
+    snapshot(); freezeGroups();
+    const { seg, a, b } = job, c = seg.clip, off = seg.t0 - seg.src0;
+    const nw = spread(texts, a, b, off);
+    nw[0].br = true; nw[0].gs = a - off; nw[nw.length - 1].ge = b - off;
+    // the caption after it starts its own (the very first caption has no break mark of its own)
+    const nf = (st.subGroups || []).find((g) => g.t0 >= b - 0.001);
+    if (nf) nf.words[0].ref.br = true;
+    c.words = (c.words || []).concat(nw).sort((x, y) => x.t0 - y.t0);
+    capSel = { kind: 'g', ref: nw[0] };
+    if (!st.subsOn) { st.subsOn = true; sync(); }
+    changed(false); renderSubs(); seekTo(a);
+    return;
+  }
+  const ws = job.ws, refs = ws.map((w) => w.ref);
+  if (texts.join(' ') === refs.map((w) => w.text).join(' ')) return;
+  snapshot(); freezeGroups();
+  const arr = ownerOf(refs[0]);
+  if (!texts.length) {
+    // empty = the caption goes
+    for (const w of refs) { const l = ownerOf(w); if (l) l.splice(l.indexOf(w), 1); }
+    capSel = null;
+  } else if (texts.length === refs.length) {
+    refs.forEach((w, i) => { w.text = texts[i]; }); // same words count: every word keeps its timing
+  } else if (arr && refs.every((w) => ownerOf(w) === arr)) {
+    // other words count: spread them over the caption, which keeps its start and end
+    const f = refs[0], l = refs[refs.length - 1];
+    const nw = spread(texts, ws[0].t0, job.t1, ws[0].off);
+    nw[0].br = f.br; nw[0].gs = f.gs; nw[nw.length - 1].ge = l.ge;
+    for (const w of refs) arr.splice(arr.indexOf(w), 1);
+    arr.push(...nw); arr.sort((x, y) => x.t0 - y.t0);
+    capSel = { kind: 'g', ref: nw[0] };
+  } else {
+    // caption over two clips: keep its words, put the new text on them in order (the last one takes the rest)
+    refs.forEach((w, i) => { w.text = i < refs.length - 1 ? texts[i] || '' : texts.slice(i).join(' '); });
+  }
+  changed(false); renderSubs();
+}
+capEd.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); commitCapEdit(); }
+  if (e.key === 'Escape') { e.preventDefault(); capJob = null; capEd.hidden = true; }
+});
+capEd.addEventListener('blur', commitCapEdit);
+$('#capAdd').addEventListener('click', (e) => { e.currentTarget.blur(); addCaption(); });
 $('#capIn').addEventListener('click', () => { CAP.span = Math.max(2, CAP.span / 1.5); });
 $('#capOut').addEventListener('click', () => { CAP.span = Math.min(30, CAP.span * 1.5); });
 cap.addEventListener('wheel', (e) => { e.preventDefault(); CAP.span = Math.min(30, Math.max(2, CAP.span * (e.deltaY > 0 ? 1.15 : 1 / 1.15))); }, { passive: false });

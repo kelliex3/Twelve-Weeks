@@ -48,13 +48,15 @@
       <div class="cap-bar">
         <b>Captions</b>
         <button id="tap" title="Play, then press K on each word as it is said">Tap timing</button>
+        <button id="capAdd" title="Add a caption at the playhead">Add caption</button>
         <span id="tapMsg" class="tap-msg"></span>
         <span class="sp"></span>
         <button id="capUndo" title="Ctrl+Z">Undo</button>
         <button id="capOut" title="Show more time">−</button><button id="capIn" title="Show less time">+</button>
       </div>
       <canvas id="cap" height="104"></canvas>
-      <p class="hint">Top row = captions (when each is on screen), bottom row = words (when each lights up). Click one to select it, then drag it or its white edges; edges push the caption next to it. [ and ] = selected item starts / ends at the playhead. Gold arrows = where a caption ends and the next starts: drag one between words to move words to the other caption, click between two words to add one, double-click to remove.</p>
+      <input id="capEdit" class="cap-edit" spellcheck="true" hidden>
+      <p class="hint">Top row = captions (when each is on screen), bottom row = words (when each lights up). Double-click a caption to type its words (empty = delete it); Add caption puts a new one at the playhead. Click one to select it, then drag it or its white edges; edges push the caption next to it. [ and ] = selected item starts / ends at the playhead. Gold arrows = where a caption ends and the next starts: drag one between words to move words to the other caption, click between two words to add one, double-click to remove.</p>
     </div>
     <p class="hint">Space = play / pause, arrows = step a frame (Shift = 1 s). Drag the gold edges of a clip to trim it. In Crop, drag the picture to move it.</p>
   </section>

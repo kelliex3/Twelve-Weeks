@@ -47,6 +47,8 @@
 .cap-bar button:hover { border-color: var(--text); }
 .cap-bar button.on { background: var(--accent); color: #111; border-color: var(--accent); }
 .tap-msg { font-size: 13px; color: var(--dim); }
+.cap-box { position: relative; }
+.cap-edit { position: absolute; z-index: 2; height: 30px; box-sizing: border-box; background: #14130f; color: #e6dfcf; border: 2px solid var(--accent); font: 600 13px "Archivo Narrow", var(--ui); padding: 2px 6px; outline: none; }
 #cap { width: 100%; height: 104px; display: block; cursor: default; touch-action: none; }
 .has-caps .stage { height: calc(100vh - 600px); min-height: 300px; }
 .has-caps .stage[data-format='16x9'] { max-height: calc(100vh - 600px); }
