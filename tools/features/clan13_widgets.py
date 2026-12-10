@@ -161,7 +161,14 @@ JR_L1, JR_R0 = 2260, 2400
 JR_RY0, JR_RDY, JR_TW, JR_TH, JR_TDX, JR_TOP = 464, 476, 280, 352, 304, 52
 JR_SB_X = 2288
 NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 1064, 33, 57, 44, 30, 1880
-JT_BTN_W, JT_BTN_H, JT_BTN_CY = 1240, 180, 1146                # the JOURNAL tab's only widget: READ THE JOURNAL, centred on the content area (452 .. 1840)
+# JOURNAL tab: ONE card = the newest written page of the clan's
+# book, a little blurred + faded, two paper sheets fanned out behind it, the open-book pictogram on it, READ THE JOURNAL + glyph at the bottom.
+# jtBImg's path follows the newest page (see re/journal-mp-plan-1208.md "JOURNAL tab card"); until the book renders pages, c13-jt-page = a blurred crop of the
+# SP journal screenshot (clan13_jt_art.py).
+JRC_X, JRC_Y, JRC_W, JRC_H = 1440, 496, 960, 1300                  # centred on the content area (452 .. 1840)
+JRC_LBL = 1170                                                   # label row centre, in the card
+JRC_ICON = (230, 420, 500, 375)                                  # the open-book pictogram, in the card (x, y, w, h)
+JRC_SHEETS = (-5.0, 3.0)                                         # the sheets behind, rotation in degrees
 # MISSIONS: the ladder (3 tiers) + the mission column; the pick list (CHOOSE A MISSION)
 NMS = 8
 MS_LX, MS_LY0, MS_LDY, MS_PW, MS_PH = 148, 580, 300, 256, 164
@@ -175,6 +182,22 @@ MS_LAD_PICK_DX, MS_LAD_PICK_DY = 1872, 380          # the ladder's offset while 
 def _sec(b, g, name, x0, x1, y, title, right=""):
     return nr.section(b, g, name, x0, x1, y, title, right)
 
+
+
+def _jt_build(b, jr):
+    """The JOURNAL tab's one control: the newest page as a card on a little stack of sheets, READ THE JOURNAL on it."""
+    x, y, w, h = JRC_X, JRC_Y, JRC_W, JRC_H
+    for k, rot in enumerate(JRC_SHEETS):                          # paper sheets fanned out behind the card (hairline = a lighter sheet 4 px bigger)
+        b.rect(f"jtS{k}F", jr, b.ctr(x + w / 2, y + h / 2, w + 8, h + 8, rot), 0xFF5A554C, 255)
+        b.rect(f"jtS{k}", jr, b.ctr(x + w / 2, y + h / 2, w, h, rot), 0xFF22201D, 255)
+    bj = b.group("jtB", jr, b.tl(x, y, w, h))["guid"]
+    b.image("jtBImg", bj, b.fill(), "streaming/t2r/icons/c13-jt-page.png", nr.WHITE, 255)      # the newest page (clan13.c swaps the path)
+    b.image("jtBIc", bj, b.tl(*JRC_ICON), "streaming/t2r/icons/c13-jt-book.png", nr.WHITE, 235, scaleMode="StretchAspect")
+    for sd, bx in (("T", b.tl(0, 0, w, 4)), ("B", b.tl(0, h - 4, w, 4)), ("L", b.tl(0, 0, 4, h)), ("R", b.tl(w - 4, 0, 4, h))):
+        b.rect("jtB" + sd, bj, bx, nr.WHITE, 110)
+    b.image("jtBKg", bj, b.tl(0, JRC_LBL - 40, 80, 80), "menu:select", 0xFFFFFFFF)
+    b.text("jtBTx", bj, nr.lm(110, JRC_LBL - 40, 1000, 80), "READ THE JOURNAL", nr.pt(36), nr.WHITE, tracking=4)
+    nr.dot(b, bj, "jtBNew", w - 40, 40, visible=0)                    # unread entries in the book
 
 def build_page(main):
     t, root0, anim0 = _templates(main)
@@ -326,13 +349,7 @@ def build_page(main):
 
     # ---------------------------------------------------------------- JOURNAL: the tab is ONE button. The 3D book (re/journal-mp-plan-1208.md) holds the contents (the days, drawn), the entries, the stories.
     jr = b.group("jrn", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
-    bj = b.group("jtB", jr, b.tl((3840 - JT_BTN_W) / 2, JT_BTN_CY - JT_BTN_H / 2, JT_BTN_W, JT_BTN_H))["guid"]   # a boxed key prompt, big: glyph + label centred as one block
-    b.rect("jtBBg", bj, b.fill(), 0xFF141414, 220)
-    for sd, bx in (("T", b.tl(0, 0, JT_BTN_W, 4)), ("B", b.tl(0, JT_BTN_H - 4, JT_BTN_W, 4)), ("L", b.tl(0, 0, 4, JT_BTN_H)), ("R", b.tl(JT_BTN_W - 4, 0, 4, JT_BTN_H))):
-        b.rect("jtB" + sd, bj, bx, nr.WHITE, 70)
-    b.image("jtBKg", bj, b.tl(0, (JT_BTN_H - 80) / 2, 80, 80), "menu:select", 0xFFFFFFFF)
-    b.text("jtBTx", bj, nr.lm(110, JT_BTN_H / 2 - 40, 1000, 80), "READ THE JOURNAL", nr.pt(36), nr.WHITE, tracking=4)
-    nr.dot(b, bj, "jtBNew", JT_BTN_W - 40, 40, visible=0)              # unread entries in the book
+    _jt_build(b, jr)
 
     # ---------------------------------------------------------------- MISSIONS
     ms = b.group("ms", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
@@ -893,11 +910,13 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
         D = _lines(secs.get(6, ""), "D")
         from chat_widgets import twf
         bt = twf("READ THE JOURNAL", by["jtBTx"]["pointSize"]) + 15 * by["jtBTx"].get("tracking.x", 0.0) * 0.25     # (clan13_profile.tw)
-        bx = (JT_BTN_W - (80 + 30 + bt)) / 2.0 + 11                                     # glyph + label centred in the box (+11: the ring glyph's own margin, ink-measured)
+        bx = (JRC_W - (80 + 30 + bt)) / 2.0 + 11                                     # glyph + label centred in the box (+11: the ring glyph's own margin, ink-measured)
         by["jtBKg"]["pivotAs.x"] = bx; by["jtBTx"]["pivotAs.x"] = bx + 110
         vis("jtBNew", any(d[15] == "1" for d in D))
         if not D:
             vis("jtB", False); vis("ldTx", True); txt("ldTx", "NOTHING IS WRITTEN IN THE JOURNAL YET")
+            for n in ("jtS0", "jtS0F", "jtS1", "jtS1F"):
+                if n in by: vis(n, False)
     nr.demo_prompts(by, [(k, l, on, gl) for k, l, on, gl in prompts])
     return w
 
