@@ -3520,6 +3520,12 @@ static void mdu_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
 }
 // ---- every frame (after mex_tick)
 static void mdu_tick(void) {
+    {   // user 12-10 R-E4EH ("why did the finisher get interrupted"): DULOG's 1500-line cap ran out ~4 matches into the session, so the reported match had no
+        // duel decision line at all (lethal blow, finisher chain, surface takedown, plain down blow). The cap now counts per match.
+        static int was_in; int in = match_substate() == 6;
+        if (in && !was_in) { if (g_mdu.nlog > 1500) xlog("DUEL: log cap reset for this match (%d duel lines asked last match, %d past the cap)", g_mdu.nlog, g_mdu.nlog - 1500); g_mdu.nlog = 0; }
+        was_in = in;
+    }
     mdu_fw_vic_hold_tick();   // ps47
     mdu_sep_note();                                                        // ps40 D4: both roots for the engine-delta spacing rule (mdu_sep_adelta)
     if (!(g_mdu.sw_on && !g_mdu.sw_done)) mdu_yaw_track();                 // ps23: our facing while no duel swing places it (the next swing's turn starts from it)
