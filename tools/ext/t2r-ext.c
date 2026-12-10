@@ -2823,6 +2823,12 @@ static uint64_t inv_qty(uint64_t item);
 static int machete_replace_old(void);
 static void machete_give(void);
 static int shop_dead(void) { return match_substate() == 6 && local_hp() <= 0.0f; }
+static int pac_total_now(uint64_t gun, const char *an);
+static int pac_set_total(uint64_t gun, const char *an, int want);
+// user 12-10: "the assault rifle getting 5x ammo on ammo purchase is wrong, do 10". Its row says 10 per buy (winmm BuyAmmo adds the row's
+// ammoAmount to get-total-ammo, capped at the pool's inventory cap 50) but the rounds that arrive are 5 (live 12-09 dead-store buy: +5).
+// The buy is measured: fewer than AR_AMMO_PER_BUY rounds added = topped up to that (the 2013 reserve cap 30 still trims the reserve).
+#define AR_AMMO_PER_BUY 10
 static int dead_ammo_mag(const char *gun) {          // fallback amount for one ammo buy: one magazine at the bought level
     uint64_t b = base_weapon(fnv64(gun));
     for (size_t q = 0; q < sizeof WEAPON_STATS / sizeof *WEAPON_STATS; q++)
@@ -3137,13 +3143,29 @@ static uint64_t bridge_call(uint32_t op, uint32_t i) {
             if (dammo) dq0 = (int)inv_qty(fnv64(dammo));
             else xlog("dead store: no ammo pool known for slot %d (%s) - the buy goes to the dead inventory", g_shop[i].slot, dgun ? dgun : "?");
         }
+        uint64_t ar_gun = 0; int ar_t0 = -1;                               // Assault Rifle ammo bought alive: rounds before the buy (AR_AMMO_PER_BUY)
+        if (!g_shop[i].weapon && g_shop[i].slot == 2 && !shop_dead()) {
+            wpn_info wi = {0}; ((void *(*)(void *, uint32_t))VMA(0x1800189A0))(&wi, 2);
+            if (wi.id && base_weapon(fnv64(wi.id)) == fnv64(ASSAULT_ID)) { ar_gun = fnv64(wi.id); ar_t0 = pac_total_now(ar_gun, ASSAULT_AMMO); }
+        }
         uint8_t r = g_shop[i].weapon ? ((fn_v8)VMA(0x180018FD0))()
                                      : ((fn_b8)VMA(0x1800196D0))(g_shop[i].slot);
+        if (r && ar_gun && ar_t0 >= 0) {
+            int t1 = pac_total_now(ar_gun, ASSAULT_AMMO);
+            if (t1 >= 0 && t1 - ar_t0 < AR_AMMO_PER_BUY) {
+                int t2 = pac_set_total(ar_gun, ASSAULT_AMMO, ar_t0 + AR_AMMO_PER_BUY);
+                xlog("shop: Assault Rifle ammo buy added %d rounds (%d -> %d) - topped up to +%d: now %d", t1 - ar_t0, ar_t0, t1, AR_AMMO_PER_BUY, t2);
+            } else xlog("shop: Assault Rifle ammo buy added %d rounds (%d -> %d)", t1 - ar_t0, ar_t0, t1);
+        }
         if (!r) *spent += disc;
         else {
             if (disc) xlog("shop: price adjustment %d applied (paid %d, game price %d, list %d)", disc, g_shop[i].cost, g_shop[i].gcost, g_shop[i].full);
             if (!g_shop[i].weapon && g_shop[i].slot == 2) { wpn_info wi = {0}; ((void *(*)(void *, uint32_t))VMA(0x1800189A0))(&wi, 2); if (wi.id) ammo_buys_add(fnv64(wi.id)); }
-            if (dammo) { int got = (int)inv_qty(fnv64(dammo)) - dq0; dead_ammo_queue(dgun, dammo, got > 0 ? got : dead_ammo_mag(dgun)); }
+            if (dammo) {
+                int got = (int)inv_qty(fnv64(dammo)) - dq0;
+                if (base_weapon(fnv64(dgun)) == fnv64(ASSAULT_ID) && got < AR_AMMO_PER_BUY) got = AR_AMMO_PER_BUY;   // (the dead-store buy gave 5, user 12-10)
+                dead_ammo_queue(dgun, dammo, got > 0 ? got : dead_ammo_mag(dgun));
+            }
         }
         xlog("shop buy %s -> %u", g_shop[i].name, r);
         if (r) store_sfx(g_shop[i].weapon ? STORE_SFX_WEAPON : STORE_SFX_AMMO);
