@@ -2481,7 +2481,16 @@ def plan_edits(level_edits, src_render, src_phys):
                     T = Ta_[[pos_[int(x)] for x in kl]]
                 elif obb is not None:
                     keys, T = _tri_sel_obb(it.mesh, obb, float(cc.get("margin", 0.1)), cc.get("tags"))
-                    if len(keys) and e["action"] in ("move", "rotate", "transform") and cc.get("close", True):
+                    nt_ = cc.get("editor_tris")
+                    by_box_ = False
+                    if nt_ is not None and cc.get("editor_box") and len(keys) > 3 * int(nt_) + 30:
+                        # the instance's box takes far more than the Scene Editor moved with it (Resort pool olive 12-10: box 887, editor 10,
+                        # the box overlapped the planter wall and the ground): take the editor's own rule, triangles wholly inside its box
+                        print("  edit %r: collision item %d: instance box takes %d triangles, the editor moved %d: editor box rule instead" % (
+                            e.get("name"), k, len(keys), int(nt_)))
+                        keys, T = _tri_sel(it.mesh, cc["editor_box"], None, "inside")
+                        by_box_ = True
+                    if len(keys) and not by_box_ and e["action"] in ("move", "rotate", "transform") and cc.get("close", True):
                         # whole primitives + the slivers that share vertices with the prop (inside a looser box): they move
                         # with it, and the move can then stay in place (no shared vertex with an unselected primitive)
                         lm = float(cc.get("close_margin", 0.6))
@@ -2654,6 +2663,22 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
         it = items[k]
         m = it.mesh
         for keys_i, T_i, fnc in d.get("inplace", []):
+            dmin_, dmax_ = m.domain()
+            P_ = fnc(np.asarray(T_i, float).reshape(-1, 3)).reshape(-1, 3, 3)
+            out_ = ((P_ < dmin_ - 1e-4) | (P_ > dmax_ + 1e-4)).any(2).any(1)
+            if out_.all():
+                # every moved triangle lands outside this item's quantisation domain (Scene Editor: a prop dumped tens of metres away,
+                # out of the play area, Resort barricade): no collision can exist there, so it goes with the move instead of failing
+                d["drop"].extend(int(x) for x in keys_i)
+                log("  item %d: WARNING %d collision triangles moved wholly outside the item's domain %s .. %s: dropped (the prop has no "
+                    "collision at its new spot)" % (k, len(keys_i), np.round(dmin_, 2).tolist(), np.round(dmax_, 2).tolist()))
+                continue
+            if out_.any():
+                # part of it crosses the domain edge (Resort pool bush moved to the map's edge): those triangles go, the rest moves
+                d["drop"].extend(int(x) for x in np.asarray(keys_i)[out_])
+                log("  item %d: WARNING %d of %d moved collision triangles leave the item's domain %s .. %s: dropped, the rest moves" % (
+                    k, int(out_.sum()), len(keys_i), np.round(dmin_, 2).tolist(), np.round(dmax_, 2).tolist()))
+                keys_i, T_i = np.asarray(keys_i)[~out_], np.asarray(T_i)[~out_]
             m, done, rest = move_in_place(m, keys_i, fnc)
             log("  item %d: %d triangles moved in place, %d by remove + add (shared vertices / packed section)" % (k, len(done), len(rest)))
             if rest:
@@ -2719,8 +2744,15 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
             log("  item %d: %d of %d kept triangles shrunk" % (k, nshr, len(kept_secs)))
         blob = remap_key_table(it.blob, it.nbits, keymap, set(keys_all), changed)
         nkeys = []
+        cap_ = len(it.blob) * 8 // 3                    # shape keys the item's 3-bit key table holds (write_item keeps its size)
         for new, attr, bv in adds:
-            m2, blob, nk = add_triangles(m2, new, attr, bv, blob)
+            m3, blob3, nk = add_triangles(m2, new, attr, bv, blob)
+            if nk and max(nk) >= cap_:
+                # the new sections' keys would lie past the key table (a tight table: Resort pool item 0, 3 bits x (maxkey + 1)):
+                # the game would read their material bits from the bytes after it.  Never shipped; those triangles go instead.
+                log("  item %d: WARNING %d re-added collision triangles would get keys past the key table (%d keys): dropped" % (k, len(new), cap_))
+                continue
+            m2, blob = m3, blob3
             nkeys += nk
         pbuf, n_new = write_item(pbuf, it, m2, blob)
         report["items"][k] = {"dropped": len(keys_all), "added": len(nkeys), "tag bytes": (it.tsz, n_new)}

@@ -107,6 +107,9 @@ def to_level_edit(g):
         e = {"name": g.get("name") or "editor move " + str(g.get("record")), "level": g["level"], "box": g["box"], "action": "transform",
              "angle": ang, "pivot": pv, "delta": d, "render": {"offsets": [g["record"]]},
              "collision": False if mode == "none" else {"obb_of": [g["record"]], "margin": instance_margin(g)}}
+        if e["collision"] is not False and g.get("collision_triangles") is not None:    # level_edit: guard against a box that takes far more
+            e["collision"]["editor_tris"] = int(g["collision_triangles"])                 # than the editor moved with the prop
+            e["collision"]["editor_box"] = list(g["box"])
         if rot is not None:
             e["rot"] = rot
         return e
