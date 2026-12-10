@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => เสื้
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => ยิงอัตโนมัติ ให้ความเสียหายคงที่ในระยะกลาง
-A reliable mid-range killer. Three body shots to down. => ปืนที่เชื่อถือได้ในระยะกลาง ยิงโดนลำตัวสามนัดให้ศัตรูล้ม
+A reliable mid-range killer. Four body shots to down. => ปืนที่เชื่อถือได้ในระยะกลาง ยิงโดนลำตัวสี่นัดให้ศัตรูล้ม
 Tight spread, long reach. Two shots to down. => การกระจายกระสุนแคบ ยิงไกล ยิงสองนัดให้ศัตรูล้ม
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => ปืนไรเฟิลแบบคันโยก การทำงานช้า แม่นยำมาก ให้ความเสียหายเต็มที่ในทุกระยะ ยิงโดนลำตัวสองนัดให้ล้ม
 A short range monster. Three shots per burst. => อสูรระยะใกล้ ยิงชุดละสามนัด

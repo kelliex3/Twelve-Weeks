@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Colete blind
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Totalmente automática. Dano constante a média distância.
-A reliable mid-range killer. Three body shots to down. => Uma arma fiável de média distância. Três tiros no corpo para abater.
+A reliable mid-range killer. Four body shots to down. => Uma arma fiável de média distância. Quatro tiros no corpo para abater.
 Tight spread, long reach. Two shots to down. => Dispersão reduzida, longo alcance. Dois tiros para abater.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Espingarda de alavanca. Ciclo lento, muito precisa, dano total a qualquer distância. Dois tiros no corpo para abater.
 A short range monster. Three shots per burst. => Um monstro de curto alcance. Três tiros por rajada.

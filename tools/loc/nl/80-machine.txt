@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Een pantserv
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Volautomatisch. Constante schade op middellange afstand.
-A reliable mid-range killer. Three body shots to down. => Een betrouwbare killer op middellange afstand. Drie bodyshots om uit te schakelen.
+A reliable mid-range killer. Four body shots to down. => Een betrouwbare killer op middellange afstand. Vier bodyshots om uit te schakelen.
 Tight spread, long reach. Two shots to down. => Strakke spreiding, groot bereik. Twee schoten om uit te schakelen.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Een hendelgeweer. Traag tussen de schoten, zeer nauwkeurig, volle schade op elke afstand. Twee bodyshots om uit te schakelen.
 A short range monster. Three shots per burst. => Een monster op korte afstand. Drie schoten per vuurstoot.

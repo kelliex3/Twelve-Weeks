@@ -223,7 +223,7 @@ static const loc_ent_t LOC_ZH_HANT[] = {
     {"SHOP", "商店"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "防彈背心與頭盔。承受過多傷害時會損壞。"},
     {"Full-auto. Steady damage at mid range.", "全自動。中距離傷害穩定。"},
-    {"A reliable mid-range killer. Three body shots to down.", "可靠的中距離殺手。射擊軀幹三發即可擊倒。"},
+    {"A reliable mid-range killer. Four body shots to down.", "可靠的中距離殺手。射擊軀幹四發即可擊倒。"},
     {"Tight spread, long reach. Two shots to down.", "散布集中，射程長。兩發即可擊倒。"},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "槓桿式步槍。射擊循環慢，非常精準，任何距離都能造成完整傷害。射擊軀幹兩發即可擊倒。"},
     {"A short range monster. Three shots per burst.", "近距離的猛獸。每次連發射出三發。"},

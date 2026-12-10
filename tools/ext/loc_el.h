@@ -223,7 +223,7 @@ static const loc_ent_t LOC_EL[] = {
     {"SHOP", "ΚΑΤΑΣΤΗΜΑ"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Ένα θωρακικό γιλέκο και κράνος. Σπάει όταν δέχεται πολλή ζημιά."},
     {"Full-auto. Steady damage at mid range.", "Αυτόματη βολή. Σταθερή ζημιά σε μεσαία απόσταση."},
-    {"A reliable mid-range killer. Three body shots to down.", "Αξιόπιστο όπλο μεσαίας εμβέλειας. Τρεις βολές στο σώμα για να πέσει."},
+    {"A reliable mid-range killer. Four body shots to down.", "Αξιόπιστο όπλο μεσαίας εμβέλειας. Τέσσερις βολές στο σώμα για να πέσει."},
     {"Tight spread, long reach. Two shots to down.", "Στενή διασπορά, μεγάλη εμβέλεια. Δύο βολές για να πέσει."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Τουφέκι με μοχλό. Αργός ρυθμός βολής, πολύ ακριβές, πλήρης ζημιά σε κάθε απόσταση. Δύο βολές στο σώμα για να πέσει."},
     {"A short range monster. Three shots per burst.", "Τέρας μικρής εμβέλειας. Τρεις βολές ανά ριπή."},

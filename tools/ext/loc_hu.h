@@ -223,7 +223,7 @@ static const loc_ent_t LOC_HU[] = {
     {"SHOP", "BOLT"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Páncélmellény és sisak. Akkor törik el, ha túl nagy sebzést kap."},
     {"Full-auto. Steady damage at mid range.", "Teljesen automata. Állandó sebzés közepes távolságon."},
-    {"A reliable mid-range killer. Three body shots to down.", "Megbízható közepes távolságú gyilkos. Három törzslövés kell a leterítéshez."},
+    {"A reliable mid-range killer. Four body shots to down.", "Megbízható közepes távolságú gyilkos. Négy törzslövés kell a leterítéshez."},
     {"Tight spread, long reach. Two shots to down.", "Szoros szórás, nagy hatótáv. Két lövés kell a leterítéshez."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Karos zárszerkezetű puska. Lassú ciklus, nagyon pontos, bármilyen távolságon teljes sebzés. Két törzslövés kell a leterítéshez."},
     {"A short range monster. Three shots per burst.", "Rövid távolságú szörnyeteg. Sorozatonként három lövés."},

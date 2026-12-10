@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Rustningsves
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Helautomatisk. Jevn skade på mellomlang avstand.
-A reliable mid-range killer. Three body shots to down. => Et pålitelig drapsvåpen på mellomlang avstand. Tre skudd i kroppen for å slå ned.
+A reliable mid-range killer. Four body shots to down. => Et pålitelig drapsvåpen på mellomlang avstand. Fire skudd i kroppen for å slå ned.
 Tight spread, long reach. Two shots to down. => Trang spredning, lang rekkevidde. To skudd for å slå ned.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Spakrifle. Treg ladesyklus, svært presis, full skade uansett avstand. To skudd i kroppen for å slå ned.
 A short range monster. Three shots per burst. => Et monster på kort avstand. Tre skudd per skuddsalve.

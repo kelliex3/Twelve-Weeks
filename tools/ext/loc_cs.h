@@ -223,7 +223,7 @@ static const loc_ent_t LOC_CS[] = {
     {"SHOP", "OBCHOD"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Pancéřová vesta a helma. Rozbije se při příliš velkém utrženém poškození."},
     {"Full-auto. Steady damage at mid range.", "Plně automatická. Stálé poškození na střední vzdálenosti."},
-    {"A reliable mid-range killer. Three body shots to down.", "Spolehlivý zabiják na střední vzdálenost. Tři zásahy do trupu k vyřazení."},
+    {"A reliable mid-range killer. Four body shots to down.", "Spolehlivý zabiják na střední vzdálenost. Čtyři zásahy do trupu k vyřazení."},
     {"Tight spread, long reach. Two shots to down.", "Těsný rozptyl, velký dosah. Dva zásahy k vyřazení."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Puška s pákovým závěrem. Pomalé přebíjení, velmi přesná, plné poškození na jakoukoli vzdálenost. K vyřazení stačí dva zásahy do trupu."},
     {"A short range monster. Three shots per burst.", "Zabiják na krátkou vzdálenost. Tři výstřely v dávce."},

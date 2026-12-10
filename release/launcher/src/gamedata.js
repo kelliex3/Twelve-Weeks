@@ -545,12 +545,12 @@ const GAMEDATA = {
     "icon": "m14",
     "supIcon": "m14-supp",
     "supp": 2,
-    "desc": "A reliable mid-range killer. Three body shots to down.",
+    "desc": "A reliable mid-range killer. Four body shots to down.",
     "stats": [
      5,
      5,
-     5,
-     8
+     4,
+     7
     ]
    },
    {

@@ -223,7 +223,7 @@ static const loc_ent_t LOC_TR[] = {
     {"SHOP", "MAĞAZA"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Zırhlı bir yelek ve kask. Çok fazla hasar alırsa kırılır."},
     {"Full-auto. Steady damage at mid range.", "Tam otomatik. Orta menzilde sabit hasar verir."},
-    {"A reliable mid-range killer. Three body shots to down.", "Güvenilir bir orta menzil öldürücüsü. Düşürmek için üç gövde isabeti gerekir."},
+    {"A reliable mid-range killer. Four body shots to down.", "Güvenilir bir orta menzil öldürücüsü. Düşürmek için dört gövde isabeti gerekir."},
     {"Tight spread, long reach. Two shots to down.", "Dar saçılım, uzun menzil. Düşürmek için iki atış."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Kollu bir tüfek. Yavaş çevrim, çok isabetli, her menzilde tam hasar. Düşürmek için iki gövde isabeti."},
     {"A short range monster. Three shots per burst.", "Kısa menzilli bir canavar. Her seride üç atış."},

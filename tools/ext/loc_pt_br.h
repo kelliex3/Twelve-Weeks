@@ -223,7 +223,7 @@ static const loc_ent_t LOC_PT_BR[] = {
     {"SHOP", "LOJA"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Um colete blindado e um capacete. Quebra quando sofre dano excessivo."},
     {"Full-auto. Steady damage at mid range.", "Disparo totalmente automático. Dano constante em médio alcance."},
-    {"A reliable mid-range killer. Three body shots to down.", "Eficaz em médio alcance. Três tiros no corpo para derrubar."},
+    {"A reliable mid-range killer. Four body shots to down.", "Eficaz em médio alcance. Quatro tiros no corpo para derrubar."},
     {"Tight spread, long reach. Two shots to down.", "Dispersão baixa, longo alcance. Dois tiros para derrubar."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Rifle de alavanca. Ciclo lento, muito preciso, dano total em qualquer distância. Dois tiros no corpo para derrubar."},
     {"A short range monster. Three shots per burst.", "Um monstro de curta distância. Três tiros por rajada."},

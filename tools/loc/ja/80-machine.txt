@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => 防弾ベス
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => フルオート。中距離でも安定したダメージを与える。
-A reliable mid-range killer. Three body shots to down. => 中距離で頼れる武器。胴体に3発当てるとダウンさせられる。
+A reliable mid-range killer. Four body shots to down. => 中距離で頼れる武器。胴体に4発当てるとダウンさせられる。
 Tight spread, long reach. Two shots to down. => 拡散が少なく射程が長い。2発でダウンさせられる。
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => レバーアクション式ライフル。連射は遅いが非常に精度が高く、どの距離でも全ダメージを与える。胴体に2発当てるとダウンさせられる。
 A short range monster. Three shots per burst. => 近距離の怪物。バースト射撃で1回に3発撃つ。

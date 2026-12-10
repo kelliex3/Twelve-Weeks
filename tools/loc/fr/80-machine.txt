@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Un gilet bli
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Tir automatique. Dégâts constants à moyenne portée.
-A reliable mid-range killer. Three body shots to down. => Un tueur fiable à moyenne portée. Trois tirs au corps pour abattre.
+A reliable mid-range killer. Four body shots to down. => Un tueur fiable à moyenne portée. Quatre tirs au corps pour abattre.
 Tight spread, long reach. Two shots to down. => Dispersion serrée, longue portée. Deux tirs pour abattre.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Un fusil à levier d'action. Cadence lente, très précis, dégâts pleins à toute distance. Deux tirs au corps pour abattre.
 A short range monster. Three shots per burst. => Un monstre à courte portée. Trois coups par rafale.

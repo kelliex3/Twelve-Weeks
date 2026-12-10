@@ -223,7 +223,7 @@ static const loc_ent_t LOC_KO[] = {
     {"SHOP", "상점"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "방탄 조끼와 헬멧. 대미지를 너무 많이 입으면 부서집니다."},
     {"Full-auto. Steady damage at mid range.", "완전 자동. 중거리에서 꾸준한 대미지."},
-    {"A reliable mid-range killer. Three body shots to down.", "믿음직한 중거리 무기. 몸통에 세 발을 맞히면 쓰러뜨립니다."},
+    {"A reliable mid-range killer. Four body shots to down.", "믿음직한 중거리 무기. 몸통에 네 발을 맞히면 쓰러뜨립니다."},
     {"Tight spread, long reach. Two shots to down.", "좁은 탄 퍼짐, 긴 사거리. 두 발이면 쓰러뜨립니다."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "레버 액션 소총. 연사 속도는 느리지만 매우 정확하며, 거리에 상관없이 최대 대미지를 줍니다. 몸통에 두 발을 맞히면 쓰러뜨립니다."},
     {"A short range monster. Three shots per burst.", "근거리의 괴물. 점사당 세 발을 발사합니다."},

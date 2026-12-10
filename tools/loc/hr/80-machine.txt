@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Oklopni prsl
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Automatska paljba. Stalna šteta na srednjoj udaljenosti.
-A reliable mid-range killer. Three body shots to down. => Pouzdan ubojica na srednjoj udaljenosti. Tri pogotka u tijelo za onesposobljavanje.
+A reliable mid-range killer. Four body shots to down. => Pouzdan ubojica na srednjoj udaljenosti. Četiri pogotka u tijelo za onesposobljavanje.
 Tight spread, long reach. Two shots to down. => Uski raspršaj, veliki domet. Dva pogotka za onesposobljavanje.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Puška s polugom. Sporo se puni, vrlo je precizna, puna šteta na bilo kojoj udaljenosti. Dva pogotka u tijelo za onesposobljavanje.
 A short range monster. Three shots per burst. => Čudovište na kratkoj udaljenosti. Tri hica po rafalu.

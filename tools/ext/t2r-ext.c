@@ -1857,7 +1857,7 @@ static const struct { const char *weapon, *bundle; } FREE_BUNDLES[] = {
 #define WS_MAX 24          // weapon_stats_apply's per-row state (applied[]): at least the row count below
 static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; float iv[3], rl[3], kp0[3], kp1[3], ky[3]; int rcap; } WEAPON_STATS[] = {
     {"rifle-mpx5", 0x14408, 0, {12, 15, 18}, {0.214f, 0.205f, 0.201f}, {1, 1.25f, 1.5f}, {40, 35, 30}, {55, 45, 35}, {18, 15, 12}, 30},    // Full-Auto Rifle
-    {"rifle-m14-semi", 0, 0, {8, 11, 14}, {0.4f, 0.35f, 0.325f}, {1, 1.25f, 1.5f}, {100, 80, 70}, {100, 80, 70}, {20, 17, 15}, 30},       // Semi-Auto Rifle
+    {"rifle-m14-semi", 0, 0, {8, 11, 14}, {0.4f, 0.35f, 0.325f}, {1, 1.25f, 1.5f}, {130, 104, 91}, {130, 104, 91}, {26, 22, 20}, 30},       // Semi-Auto Rifle (12-10: kick x1.3, was 100 / 80 / 70, yaw 20 / 17 / 15)
     // Burst Rifle (net10 rifle-improvised-assault d78936b6, tools/re/t1_upgrades.py): .11 s inside the burst (.1 / .09 upgraded), the gap after a
     // burst is the build's burst-fire-settings (0.5 s, dc_data_patches.BURST_GAP); clip 9 / 12 / 15, kick 20-30 / 17-25 / 15-20, yaw 15 / 13 / 10
     // Tier 0 recoil is much more unforgiving: base kick x2.25 (45-65 / yaw 30), level 1 30-42 / 20, level 2 = the old
@@ -10972,7 +10972,7 @@ static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[]
     {EXPBOW_ID, 1, 1, 60},         // Explosive Bow: the arrow itself does nothing but a 1 hp tick (2013 Launcher: the blast is the damage, expbow2013.c); never the bow's 55 / 110
     {ASSAULT_ID, 20, 60, 1e6f},    // 2013 Assault Rifle (net10 assault-rifle-automatic d065a364 'player' 22): 5 body shots, head by zone like the FAR
     {"rifle-galil", 17, 52, 1e6f},      // 2013 Specter (net10 galil fd5f87e5 'player' 17), head 52 = x3 (2 headshots must down like every 2013 auto rifle; 40 left 2 heads = 80 hp, no down; 2 head or 1 head + 3 body = 102 / 103)
-    {"rifle-m14-semi", 34, 68, 35},     // 2013 Semi-Auto Rifle: 3 body, 2 head / 1 head + 1 body
+    {"rifle-m14-semi", 30, 70, 35},     // Semi-Auto Rifle (12-10 user: "the skill is nonexistent to use it compared to its ttk"; was 2013 34 / 68): 4 body, 2 head / 1 head + 1 body
     {VZ58_ID, 34, 68, 35},              // vz58 (re/vburst-1128.md): the Semi-Auto Rifle's 34 / 68 - 3 body or 1 head + 1 body
     {"rifle-burst", 20, 60, 35},        // 2013 Burst Rifle = the 9mm per bullet (wiki: 5 body, 2 head, or 1 head + 2 body - one burst can down); was 17 / 40 (6 body, 3 head)
     {"pistol-cz75-enforcer", 25, 50, 20},   // 2013 Enforcer: 4 body; 2 head / 1 head + 2 body
@@ -41152,7 +41152,7 @@ static void install_weapon_tables(void) {
     *(uint32_t *)(m14 + 0x18) = 2;
     *(uint32_t *)(m14 + 0x20) = 220;                       // ammo cost (wiki: Semi-Auto Rifle ammo 4 rounds [220])
     *(uint32_t *)(m14 + 0x24) = 4;                         // rounds per purchase (2013)
-    *(const char **)(m14 + 0x28) = "A reliable mid-range killer. Three body shots to down.";
+    *(const char **)(m14 + 0x28) = "A reliable mid-range killer. Four body shots to down.";
     // 2013 Tactical Shotgun (dc_data_patches.TAC: the pump on the long black NPC model), from the
     // double barrel's row (shells), 3 LP (2013)
     uint8_t *tac = nl + 6 * 0x38;
@@ -55818,7 +55818,7 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
-    {"rifle-m14-semi", 5, 5, 5, 8}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 8}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
+    {"rifle-m14-semi", 5, 5, 4, 7}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 8}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
     {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 1.0 s (nerfed)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)

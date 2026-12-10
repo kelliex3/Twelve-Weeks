@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Eine Panzerw
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Vollautomatisch. Gleichmäßiger Schaden auf mittlerer Distanz.
-A reliable mid-range killer. Three body shots to down. => Ein zuverlässiger Killer auf mittlerer Distanz. Drei Körpertreffer zum Niederstrecken.
+A reliable mid-range killer. Four body shots to down. => Ein zuverlässiger Killer auf mittlerer Distanz. Vier Körpertreffer zum Niederstrecken.
 Tight spread, long reach. Two shots to down. => Enge Streuung, große Reichweite. Zwei Schüsse zum Niederstrecken.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Ein Unterhebelgewehr mit langsamer Schussfolge, sehr präzise, voller Schaden auf jede Distanz. Zwei Körpertreffer zum Niederstrecken.
 A short range monster. Three shots per burst. => Ein Monster auf kurze Distanz. Drei Schüsse pro Feuerstoß.

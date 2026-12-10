@@ -223,7 +223,7 @@ static const loc_ent_t LOC_FI[] = {
     {"SHOP", "KAUPPA"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "Panssariliivi ja kypärä. Hajoaa, kun kärsii liikaa vahinkoa."},
     {"Full-auto. Steady damage at mid range.", "Täysautomaattinen. Tasainen vahinko keskietäisyydellä."},
-    {"A reliable mid-range killer. Three body shots to down.", "Luotettava keskietäisyyden tappaja. Kolme osumaa vartaloon tyrmää."},
+    {"A reliable mid-range killer. Four body shots to down.", "Luotettava keskietäisyyden tappaja. Neljä osumaa vartaloon tyrmää."},
     {"Tight spread, long reach. Two shots to down.", "Kapea hajonta, pitkä kantama. Kaksi laukausta tyrmää."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Vipuvivutteinen kivääri. Hidas toiminta, erittäin tarkka, täysi vahinko kaikilla etäisyyksillä. Kaksi osumaa vartaloon tyrmää."},
     {"A short range monster. Three shots per burst.", "Lyhyen matkan hirviö. Kolme laukausta purskeessa."},

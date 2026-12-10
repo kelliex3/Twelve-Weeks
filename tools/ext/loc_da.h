@@ -223,7 +223,7 @@ static const loc_ent_t LOC_DA[] = {
     {"SHOP", "BUTIK"},
     {"An armoured vest & helmet. Breaks when it takes too much damage.", "En pansret vest og en hjelm. Går i stykker, når den får for meget skade."},
     {"Full-auto. Steady damage at mid range.", "Fuldautomatisk. Jævn skade på mellemdistance."},
-    {"A reliable mid-range killer. Three body shots to down.", "En pålidelig dræber på mellemdistance. Tre skud i kroppen for at slå ned."},
+    {"A reliable mid-range killer. Four body shots to down.", "En pålidelig dræber på mellemdistance. Fire skud i kroppen for at slå ned."},
     {"Tight spread, long reach. Two shots to down.", "Snæver spredning, lang rækkevidde. To skud for at slå ned."},
     {"A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down.", "Et hævegevær. Langsom genladning, meget præcis, fuld skade på alle afstande. To skud i kroppen for at slå ned."},
     {"A short range monster. Three shots per burst.", "Et monster på kort afstand. Tre skud pr. skudsalve."},
