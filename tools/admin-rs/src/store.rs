@@ -54,6 +54,10 @@ fn token_embedded_name(token: &str) -> String {
     if b.len() % 2 != 0 {
         return String::new();
     }
+    let hex = |ch: &[u8]| std::str::from_utf8(ch).ok().and_then(|s| u8::from_str_radix(s, 16).ok());
+    if b.len() < 8 || !b[..8].chunks(2).map(hex).eq(b"T2N:".iter().map(|&c| Some(c))) {
+        return String::new();
+    }
     let mut bytes = Vec::with_capacity(b.len() / 2);
     for ch in b.chunks(2) {
         let Ok(s) = std::str::from_utf8(ch) else {
@@ -73,7 +77,15 @@ fn token_embedded_name(token: &str) -> String {
 }
 
 fn norm(n: &str) -> String {
-    n.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
+    let l = n.to_lowercase();
+    let mut out = String::with_capacity(l.len());
+    for w in l.split_whitespace() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(w);
+    }
+    out
 }
 
 fn redact(line: &str) -> String {
@@ -143,6 +155,12 @@ fn build_once(m: &Mutex<()>) -> Option<MutexGuard<'_, ()>> {
         Err(TryLockError::Poisoned(e)) => Some(e.into_inner()),
         Err(TryLockError::WouldBlock) => None,
     }
+}
+
+fn groups_ttl() -> f64 {
+    use std::sync::OnceLock;
+    static T: OnceLock<f64> = OnceLock::new();
+    *T.get_or_init(|| std::env::var("T2R_GROUPS_TTL").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|t| t.is_finite() && *t >= 0.0).unwrap_or(60.0))
 }
 
 /// A report's state for the REPORTS page: "fixed" (meta handled), "investigating" (meta status, not handled yet) or "new".
@@ -276,6 +294,9 @@ struct State {
     acct_index: Option<(Instant, Arc<HashMap<String, (String, String)>>)>,
     metas: HashMap<PathBuf, (Sig, Option<Arc<Map<String, Value>>>)>,
     preports_new: Option<(Instant, usize)>,
+    versions: Option<(Sig, Arc<Map<String, Value>>)>,
+    linux: Option<(Sig, Arc<HashSet<String>>)>,
+    groups_gen: u64,
 }
 
 pub struct Admin {
@@ -348,6 +369,9 @@ impl Admin {
                 acct_index: None,
                 metas: HashMap::new(),
                 preports_new: None,
+                versions: None,
+                linux: None,
+                groups_gen: 0,
             }),
             file_lock: Mutex::new(()),
             audit_lock: Mutex::new(()),
@@ -370,6 +394,36 @@ impl Admin {
     fn read_json(&self, name: &str) -> Option<Value> {
         let b = std::fs::read(self.dbdir.join(name)).ok()?;
         serde_json::from_slice(&b).ok()
+    }
+
+    fn client_versions(&self) -> Arc<Map<String, Value>> {
+        let s = sig(&self.dbdir.join("client_versions.json"));
+        if let Some((k, v)) = &self.state().versions {
+            if *k == s {
+                return v.clone();
+            }
+        }
+        let v = Arc::new(match self.read_json("client_versions.json") {
+            Some(Value::Object(m)) => m,
+            _ => Map::new(),
+        });
+        self.state().versions = Some((s, v.clone()));
+        v
+    }
+
+    fn linux_clients(&self) -> Arc<HashSet<String>> {
+        let s = sig(&self.dbdir.join("linux_clients.json"));
+        if let Some((k, v)) = &self.state().linux {
+            if *k == s {
+                return v.clone();
+            }
+        }
+        let v: Arc<HashSet<String>> = Arc::new(match self.read_json("linux_clients.json") {
+            Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+            _ => HashSet::new(),
+        });
+        self.state().linux = Some((s, v.clone()));
+        v
     }
 
     fn secret(&self) -> String {
@@ -632,11 +686,15 @@ impl Admin {
         if let Some(v) = self.groups_cached() {
             return Ok(v);
         }
+        let g0 = self.state().groups_gen;
         let key = self.db_sigs();
         match self.build_groups() {
             Ok(g) => {
                 let g = Arc::new(g);
-                self.state().players = Some(Cached { at: Instant::now(), key, val: g.clone() });
+                let mut st = self.state();
+                if st.groups_gen == g0 {
+                    st.players = Some(Cached { at: Instant::now(), key, val: g.clone() });
+                }
                 Ok(g)
             }
             Err(e) => match &self.state().players {
@@ -649,7 +707,7 @@ impl Admin {
     /// The cached player list when it is under 4 s old or the database has not changed since it was built.
     fn groups_cached(&self) -> Option<Arc<Groups>> {
         if let Some(c) = &self.state().players {
-            if c.at.elapsed().as_secs_f64() < 4.0 {
+            if c.at.elapsed().as_secs_f64() < groups_ttl() {
                 return Some(c.val.clone());
             }
         }
@@ -675,8 +733,12 @@ impl Admin {
             let mut it = q.query([]).map_err(err)?;
             while let Some(r) = it.next().map_err(err)? {
                 let g = |i: usize| r.get::<_, S>(i).unwrap_or(S::Null);
-                let tok = py::sql_text(&g(0)).unwrap_or_default();
-                let name = py::sql_text(&g(1)).unwrap_or_default();
+                let text = |v: S| match v {
+                    S::Text(t) => t,
+                    v => py::sql_text(&v).unwrap_or_default(),
+                };
+                let tok = text(g(0));
+                let name = text(g(1));
                 let nums = [py::sql_int(&g(2)), py::sql_int(&g(3)), py::sql_int(&g(4)), py::sql_int(&g(5)), py::sql_int(&g(8)), py::sql_int(&g(9)), py::sql_int(&g(10))];
                 rows.push((tok, name, nums, py::sql_int(&g(6)), py::sql_f64(&g(7))));
             }
@@ -694,22 +756,16 @@ impl Admin {
         if let Ok(mut q) = c.prepare("SELECT token_id,faction,status,day,healthy,hungry,sick,weeks_total,runs_won,runs_lost,last_result,meta,updated FROM clans") {
             if let Ok(mut it) = q.query([]) {
                 while let Ok(Some(r)) = it.next() {
-                    let v: Vec<S> = (0..13).map(|i| r.get::<_, S>(i).unwrap_or(S::Null)).collect();
+                    let v: Vec<S> = (0..13).map(|i| if i == 11 { S::Null } else { r.get::<_, S>(i).unwrap_or(S::Null) }).collect();
                     let k = py::sql_text(&v[0]).unwrap_or_default();
                     clans.insert(k, v);
                 }
             }
         }
         drop(c);
-        let versions = match self.read_json("client_versions.json") {
-            Some(Value::Object(m)) => m,
-            _ => Map::new(),
-        };
-        let linux: HashSet<String> = match self.read_json("linux_clients.json") {
-            Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-            _ => HashSet::new(),
-        };
-        let mut steam_of_name: HashMap<String, BTreeSet<i64>> = HashMap::new();
+        let versions = self.client_versions();
+        let linux = self.linux_clients();
+        let mut steam_of_name: HashMap<String, BTreeSet<i64>> = HashMap::with_capacity(rows.len());
         let embedded: Vec<String> = rows.iter().map(|r| token_embedded_name(&r.0)).collect();
         for (i, (_, name, _, sid, _)) in rows.iter().enumerate() {
             if *sid > 0 {
@@ -720,8 +776,8 @@ impl Admin {
                 }
             }
         }
-        let mut groups: Vec<Group> = Vec::new();
-        let mut gidx: HashMap<String, usize> = HashMap::new();
+        let mut groups: Vec<Group> = Vec::with_capacity(rows.len());
+        let mut gidx: HashMap<String, usize> = HashMap::with_capacity(rows.len());
         for (i, (tok, name, nums, sid0, ls)) in rows.iter().enumerate() {
             let key = if *sid0 > 0 {
                 format!("s{}", sid0)
@@ -744,9 +800,9 @@ impl Admin {
             if key.starts_with('s') && !sid_orig {
                 sid = key[1..].parse().unwrap_or(0);
             }
-            let gi = *gidx.entry(key.clone()).or_insert_with(|| {
+            let gi = *gidx.entry(key).or_insert_with_key(|key| {
                 groups.push(Group {
-                    id: pid_of(&key),
+                    id: pid_of(key),
                     steamid: sid,
                     tokens: Vec::new(),
                     names: BTreeSet::new(),
@@ -809,7 +865,7 @@ impl Admin {
             }
         }
         let mut list = Vec::with_capacity(groups.len());
-        let mut by_id = HashMap::new();
+        let mut by_id = HashMap::with_capacity(groups.len());
         for mut g in groups {
             let mut tids: Vec<String> = Vec::new();
             if g.steamid != 0 {
@@ -853,7 +909,7 @@ impl Admin {
             by_id.entry(g.id.clone()).or_insert(list.len());
             list.push(g);
         }
-        let mut by_tok = HashMap::new();
+        let mut by_tok = HashMap::with_capacity(rows.len());
         for (i, g) in list.iter().enumerate() {
             for t in &g.tokens {
                 by_tok.entry(t.clone()).or_insert(i);
@@ -1325,6 +1381,7 @@ impl Admin {
     }
 
     pub fn clans(&self) -> Result<Value, String> {
+        let g0 = self.state().groups_gen;
         let pg = self.player_groups()?;
         if let Some(v) = self.clans_cached() {
             return Ok((*v).clone());
@@ -1346,7 +1403,11 @@ impl Admin {
         }
         let key = self.db_sigs();
         let v = Arc::new(self.build_clans(&pg));
-        self.state().clans = Some(Cached { at: Instant::now(), key, val: v.clone() });
+        let mut st = self.state();
+        if st.groups_gen == g0 {
+            st.clans = Some(Cached { at: Instant::now(), key, val: v.clone() });
+        }
+        drop(st);
         Ok((*v).clone())
     }
 
@@ -2517,6 +2578,7 @@ impl Admin {
         let mut st = self.state();
         st.players = None;
         st.clans = None;
+        st.groups_gen = st.groups_gen.wrapping_add(1);
     }
 
     pub fn clan_reset(&self, pid: &str, confirm: &str, names: bool) -> Result<Value, String> {

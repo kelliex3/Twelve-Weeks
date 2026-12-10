@@ -3,7 +3,11 @@
 //! (player list, clans, JSON answers) mapped after they were freed: RSS climbed by ~13 MB a minute while the live data stayed flat.
 //! Once a minute a "MEM" line (live heap, RSS, trim result) goes to stderr (admin.out), which tells a growing data set apart from
 //! memory the allocator keeps.
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
+#[cfg(not(feature = "mimalloc"))]
+use std::alloc::System;
+#[cfg(feature = "mimalloc")]
+use mimalloc::MiMalloc as System;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 pub struct Counting;

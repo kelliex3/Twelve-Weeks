@@ -1,7 +1,11 @@
 // Test-only heap profiler (cargo feature "heapprof"): tracks every Rust allocation of at least MIN bytes with its call stack and, every
 // 20 s, writes the stacks holding the most live bytes to $T2R_HEAPPROF (default heapprof.txt). Stack entries are offsets into the
 // executable (subtract the load base) so `addr2line -f -C -e <unstripped t2r-admin>` names them. Also counts all live Rust bytes.
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
+#[cfg(not(feature = "mimalloc"))]
+use std::alloc::System;
+#[cfg(feature = "mimalloc")]
+use mimalloc::MiMalloc as System;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::c_void;

@@ -12,6 +12,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 libc = "0.2"
+mimalloc = { version = "0.1", default-features = false, optional = true }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = "1"
@@ -23,6 +24,7 @@ ureq = { version = "2", default-features = false, features = ["tls"] }
 
 [features]
 heapprof = []
+mimalloc = ["dep:mimalloc"]
 # The private parts (player reports from the anti-cheat database) live in ./private (never on GitHub).
 # Without this feature the admin site builds with neutral stubs (src/privstub.rs).
 private = []
