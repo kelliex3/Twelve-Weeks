@@ -856,6 +856,10 @@ static float stun_radius(uint32_t thrower);
 static void dcam_on_up(void);
 static float sk_fort_mul(void);
 static int sk_fort_hp(int base);
+static void thx_offer(uint32_t slot, const char *why, int auto_ms);   // thanks.c: a teammate helped us - the THANK YOU prompt (auto_ms >= 0: the old automatic line with t2r-no-thanks-prompt.txt)
+static void thx_helped(uint32_t slot);                                 // thanks.c: we helped this teammate (their thanks line shows a notice)
+static void thx_heard(uint32_t slot);                                  // thanks.c: a teammate's thanks line reached us
+static void thx_saved(uint32_t killer, uint32_t victim, const char *what);   // thanks.c: a kill / down - a teammate took out an enemy hurting us
 static void revived_recv(uint32_t from, int low);    // low: the reviver was crouched / prone (MSG_REVIVE byte 1 bit 0) - we get up into a crouch
 // the 2013 revive as a psync pair (revive2013.c, included after paired.c)
 static int rv_off(void);                                    // t2r-old-revive.txt next to the exe = the old gesture hand-out
@@ -24853,7 +24857,7 @@ static void revived_recv(uint32_t from, int low) {
     g_revive_count++;
     int pre = g_getup_pre;             // the get-up already plays (started GETUP_LEN before the revive's end)
     downed_set(0);
-    vx_respond(VX_THANKS, 400, -1);         // 2013 revive-ally-end-rspns: thanks, once up
+    thx_offer(from, "revive", 400);         // the THANK YOU prompt (thanks.c); was the automatic 2013 revive-ally-end-rspns line, 400 ms after getting up
     g_down_end[T2R_US] = 0;                 // not a death
     award_revive(from);
     uint64_t hp = REVIVE_HP;
@@ -27457,6 +27461,7 @@ static void feature_downed(void) {
             if (g_uc4_reach_on) { g_uc4_reach_on = 0; if (!rv_ps_complete(who)) reach_own(0); }   // MSG_REVIVE ends it for the others (the 2013 pair: its FINISH, everywhere)
             g_rv_rs.b[0] = who; g_rv_rs.b[1] = (uint8_t)(g_rv_low ? 1 : 0);   // byte 1 bit 0: the revived gets up into a crouch (an old receiver reads byte 0 only)
             if (g_send_tramp) g_send_tramp(MSG_REVIVE, g_rv_rs.b, 2, 0xff);   // everyone: books the revive
+            thx_helped(nslot);                                                   // (thanks.c: their thanks line shows "<name>: Thank you!")
             g_rv_rs.n = 3; g_rv_rs.next = GetTickCount64() + 150;   // single-shot UDP: the revived never got up when it was lost (repeats are ignored by the receiver)
             g_peer_downed[nslot] = 0;
             g_revived_at[nslot] = g_t60 ? g_t60 : 1;
@@ -38259,6 +38264,11 @@ static void vox_recv_hook(uint8_t slot, int64_t line) {
         }
     }
     if (slot < T2R_MAX_PEERS && slot != me && !enemy) vx_note_line(line, "teammate");   // the voice is busy until it ends
+    if (slot < T2R_MAX_PEERS && slot != me && !enemy) {   // thanks.c: a teammate's thanks line after our help -> "<name>: Thank you!"
+        int tf, tk = -1, ti, tv;
+        if (!vx_find(line, &tf, &tk, &ti, &tv) && !vx_find_f(line, &tf, &tk, &ti, &tv)) tk = vox_tab_kind(line);
+        if (tk == VX_THANKS) thx_heard(slot);
+    }
     if (slot < T2R_MAX_PEERS && slot != me && (vx_find(line, &vf, &vk, &vi, &vv) || (vfem = vx_find_f(line, &vf, &vk, &vi, &vv)))) {   // one of the more team lines (vox_lines.h / the female tables)
         int fac = vx_recv_fac(slot, vf);   // the faction this speaker wears HERE (a teammate: ours)
         int team2, idx = fl_core_shown(&g_fl, slot, &team2);
@@ -40588,6 +40598,7 @@ static void xdrop_one(void) {
 }
 static void sd_bottles_originate(uint32_t victim, const float *pos);   // itemspots.c
 static void kill_drop_gate(uint32_t killer, uint32_t victim, uint64_t weapon) {
+    thx_saved(killer, victim, "a kill of an enemy hurting us");     // thanks.c
     if (victim == *(uint32_t *)VMA(0x180138090) && r13_int_mode() && int_lockbox_phase()) sd_bottles_originate(victim, kill_body_locator(victim));      // a killed player drops 2 supply bottles once the lockbox phase started
     int down = victim < T2R_MAX_PEERS && (g_peer_downed[victim] || (g_down_end[victim] && g_t60 - g_down_end[victim] < 240));
     static int n;
@@ -76292,6 +76303,7 @@ static void death_view_diag(void) {
 #include "downed_vox.c"        // downed players groan / struggle (engine effort events, every client for every downed body)
 #include "helpcall.c"          // ping a downed teammate with the mark button, "call for help" button while downed (MSG_HELPCALL 0x9D; t2r-no-downed-ping.txt, t2r-no-help-call.txt)
 #include "gift.c"               // Crafter II / III gifts: HUD slot, held box, E to give a teammate (MSG_SK_GIFT 0x53 / GIFTSTOCK 0x56 / GIFTACK 0x57; t2r-no-crafter-gift.txt)
+#include "thanks.c"             // THANK YOU prompt after a teammate's revive / heal / gift / save (t2r-no-thanks-prompt.txt = the old automatic thanks)
 #include "dpadlog.c"            // weapon cross / d-pad / hover wheel logger ('dpad:'; dev default on, t2r-no-dpad-log.txt)
 #include "edgeprobe.c"          // nearby climb / vault edge probe ('edgeprobe:'; dev only, t2r-edgeprobe.txt)
 #include "fallprobe.c"          // lethal-fall decision probe ('fallprobe:'; dev only, t2r-fallprobe.txt)
@@ -77596,6 +77608,7 @@ __declspec(dllexport) void t2r_tick(void) {
     hs_tick();
     dv_tick();                              // downed_vox.c: groans while lying, struggle efforts while crawling
     hc_tick();                              // helpcall.c: the downed "call for help" button, expiry of the markers
+    thx_tick();                             // thanks.c: the THANK YOU prompt after a teammate's help
     fls_tick();                             // flashlight.c: own light toggle, keep-alive, puppet lights
     weather_tick();                         // weather.c: random winter blizzard
 #ifndef T2R_RELEASE

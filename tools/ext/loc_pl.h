@@ -1069,6 +1069,8 @@ static const loc_ent_t LOC_PL[] = {
     {"%s is calling for help - %d m", "{1} wzywa pomocy - {2} m"},
     {"CALLING FOR HELP", "WZYWA POMOCY"},
     {"Call for help", "Wezwij pomoc"},
+    {"Thank you", "Dziękuję"},
+    {"%s: Thank you!", "{1}: Dziękuję!"},
     {"REVIVE NEEDED", "POTRZEBNE OŻYWIENIE"},
     {"CALL FOR HELP", "WEZWIJ POMOC"},
     {"OVERTIME", "DOGRYWKA"},
@@ -2304,7 +2306,7 @@ static const loc_ent_t LOC_PL[] = {
     {"Your dodge is ready again 15% sooner.", "Twój unik jest gotowy o 15% szybciej."},
     {"Your dodge is ready again 20% sooner.", "Twój unik jest gotowy o 20% szybciej."},
 };
-#define LOC_PL_N 2296
+#define LOC_PL_N 2298
 static const loc_probe_t LOC_PL_PROBES[] = {
     {0x0023d491ee35c696ULL, "CONTINUE", "KONTYNUUJ"},
     {0x002b6346c1218c0cULL, "Cast Shadows", "Cienie"},

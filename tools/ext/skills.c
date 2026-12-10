@@ -1478,8 +1478,8 @@ static void fat_healed_poll(void) {                          // every frame: a r
     uint64_t now = GetTickCount64();
     if (!fat_voice_on() || g_downed || from >= T2R_MAX_PEERS || (g_fat_thx[from] && now - g_fat_thx[from] < FAT_LINE_CD_MS)) return;
     g_fat_thx[from] = now;
-    vx_respond(VX_THANKS, 300, -1);
-    if (LOGCAP(nl, 20)) xlog("fat: heal from slot %u done (%d ticks) - thanks queued", from, ticks);
+    thx_offer(from, "a First Aid heal", 300);     // thanks.c: the THANK YOU prompt; the automatic line only with t2r-no-thanks-prompt.txt
+    if (LOGCAP(nl, 20)) xlog("fat: heal from slot %u done (%d ticks) - thanks offered", from, ticks);
 }
 static int skills_recv(uint32_t slot, uint32_t type, const uint8_t *buf, uint64_t len) {
     static uint64_t marked_at;
@@ -1762,6 +1762,7 @@ static void sk_fat_heal(void) {                 // First-Aid Training II/III: ho
     g_fat_last_tick = now;
     uint8_t hp = lv >= 3 ? 20 : 10;             // every FAT_TICK_MS
     if (g_send_tramp) g_send_tramp(MSG_SK_HEAL, &hp, 1, nbr);
+    thx_helped(nbr);                            // thanks.c
     fat_sound("healer", sk_peer_body(nbr), sk_me());
     if (g_send_tramp) { uint8_t t = (uint8_t)nbr; g_send_tramp(MSG_SK_HEALFX, &t, 1, 0xff); }     // everyone else hears it too (3D, on us)
     if (held_t0 && now - held_t0 < 600) fat_healer_line(nbr);       // the first tick of a hold (0.3 s in)

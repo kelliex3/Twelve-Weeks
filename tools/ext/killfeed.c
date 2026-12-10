@@ -181,6 +181,7 @@ static void kf_down_note(uint32_t victim, uint32_t downer) {
     uint64_t now = GetTickCount64();
     if (g_kf_dn_ms[victim] && now - g_kf_dn_ms[victim] < 3000) return;                // a re-down desync resend
     g_kf_dn_ms[victim] = now;
+    thx_saved(downer, victim, "a down of an enemy hurting us");     // thanks.c
     kf_down_push((int)victim, (int)downer, 0, 1);
 }
 // We went down (downed_set): the entry here, and our weapon for everyone (we know the downing hit; the others only guess from the downer's held gun).

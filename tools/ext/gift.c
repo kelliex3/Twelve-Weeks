@@ -137,6 +137,7 @@ static int gift_recv(uint32_t slot, uint32_t type, const uint8_t *buf, uint64_t 
             dc_direct(SID_ADD_QTY, GIFT_K[k].item, 1, 0);
             char m[120]; snprintf(m, sizeof m, "Gift: %s gave you a %s", hc_name(slot), GIFT_K[k].name);
             msg_hook(m, 3.0f, 0, 0);
+            thx_offer(slot, "a gift", -1);              // thanks.c: the THANK YOU prompt
             xlog("gift: %s from slot %u (now %llu)", GIFT_K[k].name, slot, (unsigned long long)inv_qty(GIFT_K[k].item));
             ans = 1;
         } else xlog("gift: %s from slot %u refused - already at the cap %d", GIFT_K[k].name, slot, gift_cap(k));
@@ -178,6 +179,7 @@ static void gift_tick(void) {
         uint32_t s = g_gift_pend_slot; int k = g_gift_pend_kind;
         g_gift_pend_slot = 99;
         if (ack == 1) {
+            thx_helped(s);                              // thanks.c
             char m[120]; snprintf(m, sizeof m, "Gift: %s received a %s", hc_name(s), GIFT_K[k].name);
             msg_hook(m, 3.0f, 0, 0);
             g_gift_kind = -1; gift_item_set(0); qty = 0;
