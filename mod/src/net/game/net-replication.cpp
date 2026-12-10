@@ -262,7 +262,7 @@ namespace net::replication {
         out.isAiming = DC::Call<"player-is-aiming?">() ? 1 : 0;
         out.isProne = DC::Call<"player-is-prone?">() ? 1 : 0;
         out.isCrouched = DC::Call<"player-is-crouched?">() ? 1 : 0;
-        out.isSprinting = DC::JOYPAD_COMMAND_ACTIVE(SID("sprint-hold")) ? 1 : 0;
+        out.isSprinting = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("sprint-hold")) ? 1 : 0;
         out.isJumping = PLAYER::IS_IN_STATE(SID("Jump")) ? 1 : 0;
         out.inDebugFly = PLAYER::IS_IN_STATE(SID("DebugFly")) ? 1 : 0;
         out.inBackpack = PLAYER::IS_IN_STATE(SID("Inventory")) ? 1 : 0;
@@ -1137,7 +1137,7 @@ namespace net::replication {
         const float recoverSpeed = kListenModeRecoverySpeed * (sharp ? kSharpRecoveryScale : 1.0f);
         const float reactAt = sharp ? kSharpReactThreshold : kListenModeReactivationThreshold;
 
-        const bool holdingListen = DC::JOYPAD_COMMAND_ACTIVE(SID("listen-hold"));
+        const bool holdingListen = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("listen-hold"));
         const bool aiming = DC::Call<"player-is-aiming?">();
 
         const bool newPress = holdingListen && !s_wasPressingListen;

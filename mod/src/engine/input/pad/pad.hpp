@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // Ported from tools/ext/padinject.c: the engine-level VIRTUAL PAD.
@@ -25,6 +26,11 @@
 // turns the whole module off; `t2r-dodge-pad-ps53-old.txt` selects the old dodge rule.
 
 namespace engine::pad {
+
+    // The engine Pad the hooks read / write: the stick floats at the front, the
+    // button mask at +0x528.
+    inline constexpr std::size_t kPadSize = 0x540;
+    inline constexpr std::size_t kBtnOffset = 0x528;
 
     struct CommandWatch;   // opaque; Watch() returns one of the fixed table entries
 

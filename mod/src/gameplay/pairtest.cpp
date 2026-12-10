@@ -15,7 +15,7 @@
 #include "engine/character/backpack-prop.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "melee-stagger.hpp"

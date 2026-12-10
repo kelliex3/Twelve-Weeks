@@ -14,7 +14,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"

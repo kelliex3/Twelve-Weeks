@@ -490,7 +490,7 @@ void NetPlayers::UpdateSupplyBoxesInteractBridge()
     float distanceChosenBox = winnerBox.GetDistanceToPlayer();
     bool playerInInteractRadius = distanceChosenBox <= kInteractDistance;
 
-    bool kPressedInteract = DC::JOYPAD_COMMAND_ACTIVE(SID("interact"));
+    bool kPressedInteract = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("interact"));
     const bool kIsAiming = DC::Call<"player-is-aiming?">();
 
     if (kPressedInteract && !kIsAiming && playerInInteractRadius) {

@@ -15,7 +15,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/core/memory/memory.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "net/game/net-engine.hpp"
 #include "engine/script/anim-prims.hpp"

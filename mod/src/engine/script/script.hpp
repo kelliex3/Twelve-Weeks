@@ -354,8 +354,12 @@ namespace DC
 	// known (e.g. the text lookup behind localisation). Same call shape as Call.
 	uint64_t CallRaw(StringId64 funcHash, int argCount, DcValue& args);
 
-	bool JOYPAD_COMMAND_ACTIVE(StringId64 command);
+}
 
+namespace PADINPUT
+{
+	// joypad-command-active? - the engine's answer for one input command.
+	bool JOYPAD_COMMAND_ACTIVE(StringId64 command);
 }
 
 float    floatFromUint64(uint64_t value);

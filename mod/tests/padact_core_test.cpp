@@ -7,7 +7,7 @@
 // command-answer flips. The engine-facing hooks are checked separately; only the
 // pure core is exercised here.
 
-#include "engine/input/pad-act.hpp"
+#include "engine/input/pad/pad-act.hpp"
 
 #include <cmath>
 #include <cstdio>

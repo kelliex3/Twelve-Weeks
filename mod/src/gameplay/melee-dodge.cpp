@@ -9,10 +9,10 @@
 #include "net/anim/paired.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "sid/sid.hpp"
 
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/window.hpp"

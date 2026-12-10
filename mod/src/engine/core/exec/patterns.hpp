@@ -254,6 +254,8 @@ namespace Patterns {
 	// pages for calls/jmps that target them, so a call-site list is not needed.
 	TO1_PATTERN(Joypad_Update, L"40 53 41 55 48 81 ec 68 01 00 00");
 	TO1_PATTERN(Joypad_CommandReader, L"48 89 5c 24 18 55 56 57 41 54 41 55");
+	// The Steam Input command reader (ext PADINJ_SI_RVA). Pinned at addresses::kPadSteam.
+	TO1_PATTERN(SteamInputCommandReader, L"48 8b c4 48 89 58 18 55 56 57 41 54");
 	//	static inline const Pattern PlayerCameraFade = { L"c7 84 24 fc 00 00 00 01 00 00 00 4c 8b cb c6 86 be 00 00 00 01 c5 fa 11 b4 24 e0 00 00 00 c5 fa 11 b4 24 e4 00 00 00 c5 fa 11 bc 24 e8 00 00 00 c5 fa 11 b4 24 f0 00 00 00 c5 fa 11 b4 24 f4 00 00 00 c5 fa 11 bc 24 f8 00 00 00 c5 f8 77" };
 #ifdef TO1_DEBUG
 	TO1_PATTERN(DebugDrawSystemInit_Gate, L"48 89 85 b0 00 00 00 33 c9 e8 ?? ?? ?? ?? 84 c0 0f 84 aa 01 00 00 33 d2 41 b8 20 01 00 00", +0x10);

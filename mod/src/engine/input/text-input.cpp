@@ -143,33 +143,58 @@ namespace engine::text_input {
             }
         }
 
+        // UTF-16 code-unit ranges.
+        constexpr uint32_t kHighSurrogateFirst = 0xD800, kHighSurrogateLast = 0xDBFF;
+        constexpr uint32_t kLowSurrogateFirst  = 0xDC00, kLowSurrogateLast  = 0xDFFF;
+        constexpr uint32_t kSupplementaryBase  = 0x10000;
+
+        // Decode one UTF-16 unit at *i to a code point, combining a surrogate
+        // pair. *i is left on the last unit consumed (callers do ++i); an
+        // unpaired surrogate or NUL answers 0.
+        uint32_t NextCodePoint(const WCHAR* w, int n, int* i)
+        {
+            const uint32_t hi = static_cast<uint32_t>(w[*i]);
+            if (hi >= kHighSurrogateFirst && hi <= kHighSurrogateLast && *i + 1 < n) {
+                const uint32_t lo = static_cast<uint32_t>(w[*i + 1]);
+                if (lo >= kLowSurrogateFirst && lo <= kLowSurrogateLast) {
+                    ++*i;
+                    return kSupplementaryBase + ((hi - kHighSurrogateFirst) << 10)
+                        + (lo - kLowSurrogateFirst);
+                }
+            }
+            return (hi >= kHighSurrogateFirst && hi <= kLowSurrogateLast) ? 0u : hi;
+        }
+
         // ToUnicodeEx with flags=4 does not change the keyboard state, so dead
         // keys / AltGr Polish letters follow the player's own layout safely.
         uint32_t Translate(int vk, UINT scan, HKL layout)
         {
             BYTE ks[256]{};
-            if (::GetAsyncKeyState(VK_SHIFT) & 0x8000)
-                ks[VK_SHIFT] = ks[VK_LSHIFT] = 0x80;
-            if (::GetAsyncKeyState(VK_CONTROL) & 0x8000)
-                ks[VK_CONTROL] = ks[VK_LCONTROL] = 0x80;
-            if (::GetAsyncKeyState(VK_MENU) & 0x8000)
-                ks[VK_MENU] = ks[VK_RMENU] = 0x80;
-            if (::GetKeyState(VK_CAPITAL) & 1)
-                ks[VK_CAPITAL] = 1;
+            if (::GetAsyncKeyState(VK_SHIFT) & engine::window::kAsyncDownBit)
+                ks[VK_SHIFT] = ks[VK_LSHIFT] = engine::window::kKeyDownBit;
+            if (::GetAsyncKeyState(VK_CONTROL) & engine::window::kAsyncDownBit)
+                ks[VK_CONTROL] = ks[VK_LCONTROL] = engine::window::kKeyDownBit;
+            if (::GetAsyncKeyState(VK_MENU) & engine::window::kAsyncDownBit)
+                ks[VK_MENU] = ks[VK_RMENU] = engine::window::kKeyDownBit;
+            if (::GetKeyState(VK_CAPITAL) & engine::window::kKeyToggledBit)
+                ks[VK_CAPITAL] = engine::window::kKeyToggledBit;
             WCHAR wb[4]{};
             const int n = ::ToUnicodeEx(static_cast<UINT>(vk), scan, ks, wb, 4, 4, layout);
-            return n == 1 ? static_cast<uint32_t>(wb[0]) : 0;
+            if (n <= 0)
+                return 0;
+            int i = 0;
+            return NextCodePoint(wb, n, &i);
         }
 
         bool AltWithoutControl()
         {
-            return (::GetAsyncKeyState(VK_MENU) & 0x8000)
-                && !(::GetAsyncKeyState(VK_CONTROL) & 0x8000);
+            return (::GetAsyncKeyState(VK_MENU) & engine::window::kAsyncDownBit)
+                && !(::GetAsyncKeyState(VK_CONTROL) & engine::window::kAsyncDownBit);
         }
 
         bool WindowsDown()
         {
-            return ((::GetAsyncKeyState(VK_LWIN) | ::GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+            return ((::GetAsyncKeyState(VK_LWIN) | ::GetAsyncKeyState(VK_RWIN)) & engine::window::kAsyncDownBit) != 0;
         }
 
         // GetAsyncKeyState gives the virtual key, not the character. This is the
@@ -181,7 +206,7 @@ namespace engine::text_input {
                 Push(vk, 0);
                 return;
             }
-            const UINT scan = ::MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
+            const UINT scan = engine::window::ScanCode(vk);
             WCHAR w[8]{};
             const int n = ::ToUnicode(static_cast<UINT>(vk), scan, ks, w, 8, 0);
             if (n <= 0) {
@@ -189,10 +214,9 @@ namespace engine::text_input {
                 return;
             }
             for (int i = 0; i < n && i < 8; ++i) {
-                WCHAR cp = w[i];
-                if (cp == 0) continue;
-                if (cp >= 0xD800 && cp < 0xE000 && i + 1 < n) cp = w[++i];
-                Push(vk, static_cast<uint32_t>(cp));
+                const uint32_t cp = NextCodePoint(w, n, &i);
+                if (cp)
+                    Push(vk, cp);
             }
         }
 
@@ -201,7 +225,7 @@ namespace engine::text_input {
         {
             if (code == HC_ACTION) {
                 const KBDLLHOOKSTRUCT* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
-                const int vk = static_cast<int>(k->vkCode & 0xFF);
+                const int vk = static_cast<int>(k->vkCode & engine::window::kVkMask);
                 const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
                 const bool up = wp == WM_KEYUP || wp == WM_SYSKEYUP;
                 if (up && g_hookDown[vk].exchange(0, std::memory_order_relaxed))
@@ -276,9 +300,9 @@ namespace engine::text_input {
 
         bool RawEat(RAWKEYBOARD* kb)
         {
-            const int vk = kb->VKey & 0xFF;
+            const int vk = kb->VKey & engine::window::kVkMask;
             const bool up = (kb->Flags & RI_KEY_BREAK) != 0;
-            if (!vk || vk == 0xFF) return false;
+            if (!vk || vk == engine::window::kVkNone) return false;
             if (up) {
                 if (g_rawDown[vk].exchange(0, std::memory_order_relaxed)) return true;
                 return false;
@@ -287,7 +311,7 @@ namespace engine::text_input {
                 || AltWithoutControl() || WindowsDown())
                 return false;
             const UINT scan = static_cast<UINT>(kb->MakeCode)
-                | ((kb->Flags & RI_KEY_E0) ? 0xE000u : 0u);
+                | ((kb->Flags & RI_KEY_E0) ? engine::window::kScanExtended : 0u);
             PushHook(vk, Translate(vk, scan, ::GetKeyboardLayout(0)), 1);
             g_rawDown[vk].store(1, std::memory_order_relaxed);
             return true;
@@ -301,7 +325,7 @@ namespace engine::text_input {
                 return r;
             RAWINPUT* ri = static_cast<RAWINPUT*>(data);
             if (ri->header.dwType == RIM_TYPEKEYBOARD && RawEat(&ri->data.keyboard)) {
-                ri->data.keyboard.VKey = 0xFF;
+                ri->data.keyboard.VKey = engine::window::kVkNone;
                 ri->data.keyboard.MakeCode = KEYBOARD_OVERRUN_MAKE_CODE;
                 ri->data.keyboard.Message = 0;
             }

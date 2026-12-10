@@ -17,7 +17,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"                 // before engine/script.hpp (TO1_LOG template helper)

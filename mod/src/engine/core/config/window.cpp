@@ -34,7 +34,12 @@ namespace engine::window {
         engine::perf::NoteKeyCall(true);   // no key cache here: every read is a real call
         if (!Focused())
             return false;
-        return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+        return (GetAsyncKeyState(virtualKey) & kAsyncDownBit) != 0;
+    }
+
+    uint32_t ScanCode(int virtualKey)
+    {
+        return static_cast<uint32_t>(MapVirtualKeyW(static_cast<UINT>(virtualKey), MAPVK_VK_TO_VSC));
     }
 
     bool CursorCanvas(float* x, float* y)

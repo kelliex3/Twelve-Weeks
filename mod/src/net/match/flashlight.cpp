@@ -290,7 +290,7 @@ namespace net::match::flashlight {
 
         bool ToggleEdge(uint64_t now) noexcept
         {
-            const bool command = DC::JOYPAD_COMMAND_ACTIVE(SID("flashlight-toggle"));
+            const bool command = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("flashlight-toggle"));
             const bool keyT = Sidecar(core::kKeyT) && (::GetAsyncKeyState('T') & 0x8000) != 0;
             const bool held = engine::window::Focused() && (command || keyT);
             const bool edge = held && !g.wasToggle;

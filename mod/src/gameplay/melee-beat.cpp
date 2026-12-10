@@ -9,7 +9,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"

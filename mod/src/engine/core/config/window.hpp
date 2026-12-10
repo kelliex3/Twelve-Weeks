@@ -15,6 +15,21 @@
 
 namespace engine::window {
 
+    // Win32 key-state bitfields: one byte per key in GetKeyboardState, and the
+    // high bit of GetAsyncKeyState's answer.
+    inline constexpr uint8_t  kKeyDownBit    = 0x80;  // the key is down
+    inline constexpr uint8_t  kKeyToggledBit = 0x01;  // CAPS LOCK / NUM LOCK latched
+    inline constexpr uint16_t kAsyncDownBit  = 0x8000;
+
+    // Win32 virtual-key conventions: a VK is a byte, 0xFF means "none", and an
+    // extended key (E0 prefix) adds 0xE000 to its scan code.
+    inline constexpr int      kVkMask       = 0xFF;
+    inline constexpr int      kVkNone       = 0xFF;
+    inline constexpr uint32_t kScanExtended = 0xE000;
+
+    // VK -> base scan code (0 when unmapped).
+    uint32_t ScanCode(int virtualKey);
+
     // ext GameFocused: the foreground window belongs to this process.
     bool Focused();
 

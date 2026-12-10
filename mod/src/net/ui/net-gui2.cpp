@@ -15,7 +15,7 @@
 #include "engine/script/local-player.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/core/config/window.hpp"
 #include <windows.h>
 #include <cmath>
@@ -71,7 +71,7 @@ namespace {
 
     bool pressed(StringId64 cmd)
     {
-        if (DC::JOYPAD_COMMAND_ACTIVE(cmd)) return true;
+        if (PADINPUT::JOYPAD_COMMAND_ACTIVE(cmd)) return true;
         return cmd == SID("menu-select") && mouseEdge();
     }
 

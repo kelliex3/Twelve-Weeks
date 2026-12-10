@@ -172,7 +172,7 @@ namespace net::ui::postmatch {
 
         bool MenuEdge(StringId64 command, bool& held)
         {
-            const bool now = DC::JOYPAD_COMMAND_ACTIVE(command);
+            const bool now = PADINPUT::JOYPAD_COMMAND_ACTIVE(command);
             const bool edge = now && !held;
             held = now;
             return edge;

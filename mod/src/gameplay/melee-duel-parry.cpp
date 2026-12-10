@@ -25,7 +25,7 @@
 #include "net/online/net-session.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "net/anim/pairshift.hpp"
 #include "sid/sid.hpp"
 

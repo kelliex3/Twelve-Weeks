@@ -106,7 +106,7 @@ namespace gameplay {
             }
         }
 
-        const bool press = DC::JOYPAD_COMMAND_ACTIVE(SID("flashlight-toggle"));
+        const bool press = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("flashlight-toggle"));
         const bool justPressed = press && !s_aimPrevPress;
         s_aimPrevPress = press;
 

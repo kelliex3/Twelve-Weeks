@@ -7,7 +7,7 @@
 #include "loader/boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/object.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/input/text-input.hpp"
 #include "engine/core/config/window.hpp"

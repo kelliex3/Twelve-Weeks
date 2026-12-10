@@ -10,7 +10,7 @@
 #include "engine/script/joints.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/script/object.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/render/render-camera.hpp"

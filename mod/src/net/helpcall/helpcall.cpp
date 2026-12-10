@@ -10,7 +10,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"

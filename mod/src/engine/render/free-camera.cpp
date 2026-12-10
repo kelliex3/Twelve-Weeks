@@ -7,7 +7,7 @@
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "log.hpp"
 
 #include <windows.h>

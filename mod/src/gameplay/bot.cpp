@@ -28,8 +28,8 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/object.hpp"
-#include "engine/input/pad.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/pad.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
@@ -795,7 +795,7 @@ namespace gameplay::bot {
                 std::sscanf(args, "%39s %d", nm, &ms);
                 if (g.ph == 0) { g.ph = 1; g.i0 = 0; g.i1 = 0; }
                 g.i1++;
-                if (DC::JOYPAD_COMMAND_ACTIVE(SID(nm))) g.i0++;
+                if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID(nm))) g.i0++;
                 if (el < static_cast<uint64_t>(ms)) return 0;
                 std::snprintf(why, wn, "%s active in %d of %d frames", nm, g.i0, g.i1);
                 return 1;

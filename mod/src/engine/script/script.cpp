@@ -98,6 +98,10 @@ namespace DC
         return fn(argCount, &args, 0).val[0];
     }
 
+}
+
+namespace PADINPUT
+{
     bool JOYPAD_COMMAND_ACTIVE(StringId64 command)
     {
         return DC::Call<"joypad-command-active?">(command);

@@ -2,6 +2,7 @@
 
 #include "sid/sid.hpp"
 
+#include <cstddef>
 #include <cstdint>
 
 // Ported from tools/ext/t2r-ext.c's skinned-armour section (re/armor-rig.md, re/armor-rattler.md):
@@ -38,6 +39,7 @@ namespace engine::armor_rig {
     inline constexpr int kFlN      = 8;            // ext FL_N (look slots per faction)
 
     inline constexpr const char* kSuffix = "-t2r-arm";   // ext ARMOR_RIG_SUFFIX
+    inline constexpr std::size_t kLookFieldCap = 0x28;   // engine look-name field width
 
     // ext ArmorBodyT: the original body part and its pushed / pulled copy, shown / hidden per `mask`
     // (bit 0 helmet, bit 1 vest). copy on (original off) iff the armour piece over it shows.

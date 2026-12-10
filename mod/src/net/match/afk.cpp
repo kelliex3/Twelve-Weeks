@@ -10,7 +10,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/locale.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"

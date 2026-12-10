@@ -210,7 +210,7 @@ namespace engine::menu_input {
 
     bool CommandActive(StringId64 command)
     {
-        return DC::JOYPAD_COMMAND_ACTIVE(command);
+        return PADINPUT::JOYPAD_COMMAND_ACTIVE(command);
     }
 
     bool CommandEdge(StringId64 command, bool& held)

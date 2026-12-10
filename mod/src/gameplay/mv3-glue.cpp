@@ -24,7 +24,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/input/menu-input.hpp"
-#include "engine/input/padinject.hpp"
+#include "engine/input/pad/padinject.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"

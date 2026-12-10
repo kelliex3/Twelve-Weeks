@@ -365,15 +365,15 @@ namespace net::friends13 {
         void SampleMenu()
         {
             MenuHeld h;
-            h.sel   = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-select"));
-            h.up    = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-up"));
-            h.down  = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-down"));
-            h.left  = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-left"));
-            h.right = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-right"));
-            h.back  = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-back"));
-            h.prev  = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-prev"));
-            h.next  = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-next"));
-            h.act   = DC::JOYPAD_COMMAND_ACTIVE(SID("menu-action"));
+            h.sel   = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-select"));
+            h.up    = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-up"));
+            h.down  = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-down"));
+            h.left  = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-left"));
+            h.right = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-right"));
+            h.back  = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-back"));
+            h.prev  = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-prev"));
+            h.next  = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-next"));
+            h.act   = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-action"));
             g_held = h;
         }
         bool MenuEdge(bool now, bool& held) { bool e = now && !held; held = now; return e; }

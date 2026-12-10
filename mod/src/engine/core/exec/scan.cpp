@@ -1,0 +1,69 @@
+// Rel32 call-site discovery in the game's executable pages.
+
+#include "scan.hpp"
+
+#include "exe.hpp"
+#include "engine/core/memory/memory.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+
+namespace engine::scan {
+
+    namespace {
+
+        bool Executable(DWORD protect)
+        {
+            return (protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ
+                    | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+        }
+
+    }
+
+    std::vector<std::uint8_t*> CallSites(std::uint8_t* fn)
+    {
+        std::vector<std::uint8_t*> sites;
+        if (!fn)
+            return sites;
+        std::uint8_t* const base = engine::exe::Bytes();
+        if (!base)
+            return sites;
+        const auto size = Utility::memory::get_module_size(
+            reinterpret_cast<HMODULE>(base)).value_or(0);
+        std::uint8_t* const end = base + size;
+
+        for (uintptr_t addr = reinterpret_cast<uintptr_t>(base);
+             addr < reinterpret_cast<uintptr_t>(end);) {
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (!VirtualQuery(reinterpret_cast<LPCVOID>(addr), &mbi, sizeof mbi))
+                break;
+            const auto regionSize = mbi.RegionSize;
+            if (!regionSize)
+                break;
+
+            std::uint8_t* region = static_cast<std::uint8_t*>(mbi.BaseAddress);
+            std::uint8_t* begin = region > base ? region : base;
+            std::uint8_t* stop = region + regionSize < end ? region + regionSize : end;
+            if (mbi.State == MEM_COMMIT && Executable(mbi.Protect) && stop > begin) {
+                for (std::uint8_t* p = begin; p + 5 <= stop; ++p) {
+                    if (*p != 0xE8 && *p != 0xE9)
+                        continue;
+                    std::int32_t rel{};
+                    std::memcpy(&rel, p + 1, sizeof rel);
+                    const auto target = reinterpret_cast<uintptr_t>(p + 5)
+                        + static_cast<std::int64_t>(rel);
+                    if (target == reinterpret_cast<uintptr_t>(fn))
+                        sites.push_back(p);
+                }
+            }
+            addr = reinterpret_cast<uintptr_t>(region + regionSize);
+        }
+
+        std::sort(sites.begin(), sites.end());
+        sites.erase(std::unique(sites.begin(), sites.end()), sites.end());
+        return sites;
+    }
+
+} // namespace engine::scan

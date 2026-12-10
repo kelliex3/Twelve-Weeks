@@ -25,7 +25,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "engine/render/vfx.hpp"
 

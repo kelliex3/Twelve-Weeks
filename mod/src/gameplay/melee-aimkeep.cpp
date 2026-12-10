@@ -261,7 +261,7 @@ namespace gameplay::melee_aimkeep {
     bool AimFree() noexcept
     {
         // our input owns the look when the engine reports no active look command override
-        return DC::JOYPAD_COMMAND_ACTIVE(SID("look-aim-mode-object")) == 0;
+        return PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("look-aim-mode-object")) == 0;
     }
 
 } // namespace gameplay::melee_aimkeep

@@ -432,7 +432,7 @@ namespace gameplay::melee_duel_pin {
     bool PressEdge()
     {
         // ext mpn_press_edge: a fresh E / interact press
-        const bool e = DC::JOYPAD_COMMAND_ACTIVE(SID("interact")) || engine::window::KeyDown('E');
+        const bool e = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("interact")) || engine::window::KeyDown('E');
         const bool edge = e && !g.prevPress;
         g.prevPress = e;
         return edge;

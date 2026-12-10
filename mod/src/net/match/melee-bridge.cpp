@@ -4,7 +4,7 @@
 
 #include "engine/core/time/frame.hpp"
 #include "engine/script/anim-prims.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"

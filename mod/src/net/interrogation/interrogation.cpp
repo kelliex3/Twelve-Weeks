@@ -14,7 +14,7 @@
 #include "engine/audio/pcm.hpp"
 #include "lb-sting.hpp"
 #include "lb-spin.hpp"
-#include "engine/input/pad.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"

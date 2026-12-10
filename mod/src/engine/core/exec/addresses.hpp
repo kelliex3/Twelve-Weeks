@@ -99,7 +99,11 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kPadNoFocus = 0x08E03F65;  // "Enable Joypad w/o Focus"
     inline constexpr std::uintptr_t kPadUpdate = 0x1593350;    // Joypad::Update
     inline constexpr std::uintptr_t kPadReader = 0x158EB70;    // command reader
-    inline constexpr std::uintptr_t kPadSteam = 0x1591190;     // Steam helper
+    inline constexpr std::uintptr_t kPadSteam = 0x1591190;     // Steam Input command reader
+
+    // ---- the shipped exe identity (version guards for pinned data addresses) -----------
+    inline constexpr std::uint32_t kExeTimestamp = 0x687DF976u;   // tlou-ii.exe 1.6.10721
+    inline constexpr std::uint32_t kExeSizeOfImage = 0x09A68000u;
 
     // ---- PCM (engine/audio/pcm.cpp) ----------------------------------------------------
     // Options table / option getter / mixer group volume (inferred from the ext's

@@ -28,25 +28,11 @@ namespace engine::armor_rig {
 
     namespace {
 
-        // The engine's fixed look-name field width (spawn look strings).
-        constexpr std::size_t kLookFieldCap = 0x28;
-
         // ext AR_LOG (cap 200).
         int g_arLog;
         #define AR_LOG(...) do { if (g_arLog < 200) { g_arLog++; TO1_LOG(__VA_ARGS__); } } while (0)
 
         // ---- the look tables (ext ARMOR_RIG_*) --------------------------------------------
-
-        const char* const kBase[kRigN] = {
-            "scar-male-13", "scar-male-01", "scar-male-12", "scar-male-06",
-            "scar-male-09", "scar-male-02",
-            "militia-male-11-backpack", "militia-male-08-backpack",
-            "militia-male-12-backpack",
-            "militia-male-05-backpack", "militia-male-13-backpack",
-            "militia-male-14-backpack",
-            "scar-female-11", "scar-female-09", "militia-female-13-backpack",
-            "militia-female-12-backpack",
-        };
 
         const char* const kClash[kRigN] = {      // part hidden while the helmet shows (look2 mesh names)
             "scar-male-hoodup", "scar-male-hoodup", "scar-male-hoodup",
@@ -132,103 +118,6 @@ namespace engine::armor_rig {
         };
         #undef WINTER_BODY
 
-        // ext FACTION_LOOKS / FACTION_LOOKS_WINTER ([pool][idx]).
-        const char* const kFactionLook[2][kFlN] = {
-            { "scar-male-13", "scar-male-01", "scar-male-12", "scar-male-06",
-              "scar-male-09", "scar-male-02", "scar-female-11", "scar-female-09" },
-            { "militia-male-11-backpack", "militia-male-08-backpack",
-              "militia-male-12-backpack", "militia-male-05-backpack",
-              "militia-male-13-backpack", "militia-male-14-backpack",
-              "militia-female-13-backpack", "militia-female-12-backpack" },
-        };
-        const char* const kFactionWinter[2][kFlN] = {
-            { "scar-winter-13", "scar-winter-01", "scar-winter-12", "scar-winter-06",
-              "scar-winter-09", "scar-winter-02", "scar-winter-f11", "scar-winter-f09" },
-            { "wlf-winter-01", "wlf-winter-02", "wlf-winter-03", "wlf-winter-05",
-              "wlf-winter-13", "wlf-winter-14", "wlf-winter-f13", "wlf-winter-f12" },
-        };
-
-        // ---- decision / twins --------------------------------------------------------------
-
-        int      g_armorRig = -1;             // -1 not decided yet, 0 off, 1 on
-        uint64_t g_twin[kRigN];
-        uint64_t g_nextTry;
-        int      g_tries;
-
-        int ArmorRigFileOff()
-        {
-            return engine::exe_side::Exists("t2r-no-armor-rig.txt") ? 1 : 0;
-        }
-
-        // ext WtwinInit: the winter looks' armoured twins answer as the row of the pool look they
-        // replace.
-        uint64_t g_wtwin[2][kFlN];
-        int      g_wtwinRow[2][kFlN];
-        int      g_wtwinDone;
-
-        void WtwinInit();
-
-        int WinterTwinRowRaw(uint64_t sid)
-        {
-            WtwinInit();
-            for (int t = 0; t < 2; t++)
-                for (int k = 0; k < kFlN; k++)
-                    if (g_wtwin[t][k] && g_wtwin[t][k] == sid)
-                        return g_wtwinRow[t][k];
-            return -1;
-        }
-
-        int WinterWlfKRaw(uint64_t look)
-        {
-            WtwinInit();
-            for (int k = 0; look && k < kFlN; k++)
-                if (g_wtwin[1][k] && g_wtwin[1][k] == look)
-                    return k;
-            return -1;
-        }
-
-        int WinterTwinNameRaw(const char* look, char* out)
-        {
-            WtwinInit();
-            for (int t = 0; t < 2; t++)
-                for (int k = 0; k < kFlN; k++)
-                    if (g_wtwin[t][k]
-                        && std::strncmp(look, kFactionWinter[t][k], 0x28) == 0) {
-                        std::snprintf(out, 0x28, "%s%s", look, kSuffix);
-                        return 1;
-                    }
-            return 0;
-        }
-
-        void WtwinInit()
-        {
-            if (g_wtwinDone)
-                return;
-            for (int t = 0; t < 2; t++)
-                for (int k = 0; k < kFlN; k++) {
-                    g_wtwin[t][k] = 0;
-                    g_wtwinRow[t][k] = -1;
-                    if (!kFactionWinter[t][k] || !kFactionLook[t][k])
-                        continue;
-                    for (int i = 0; i < kRigN; i++)
-                        if (std::strcmp(kFactionLook[t][k], kBase[i]) == 0)
-                            g_wtwinRow[t][k] = i;
-                    char tw[64];
-                    std::snprintf(tw, sizeof tw, "%s%s", kFactionWinter[t][k], kSuffix);
-                    if (g_wtwinRow[t][k] >= 0
-                        && g_twin[g_wtwinRow[t][k]]
-                        && LookExists(tw) == 1)
-                        g_wtwin[t][k] = SID(tw);
-                }
-            g_wtwinDone = 1;
-            AR_LOG("armor rig: winter armoured twins %s\n",
-                (g_wtwin[1][0] || g_wtwin[0][0])
-                    ? "loaded"
-                    : "not in this build (winter looks wear no helmet / vest)");
-        }
-
-        // ext ArmorRigMeshPresent: hide the part, ask - still "visible" = the mesh is not on this
-        // character. `restore` re-shows it after the probe.
         int MeshPresent(uint64_t chr, const char* mesh, int restore)
         {
             uint8_t* dc = engine::object::DrawControl(chr);
@@ -263,21 +152,6 @@ namespace engine::armor_rig {
 
     // ========================================================================================
 
-    const char* Base(int i)
-    {
-        return (i >= 0 && i < kRigN) ? kBase[i] : nullptr;
-    }
-
-    const char* FactionLook(int pool, int idx)
-    {
-        return (pool >= 0 && pool < 2 && idx >= 0 && idx < kFlN) ? kFactionLook[pool][idx] : nullptr;
-    }
-
-    const char* FactionWinter(int pool, int idx)
-    {
-        return (pool >= 0 && pool < 2 && idx >= 0 && idx < kFlN) ? kFactionWinter[pool][idx] : nullptr;
-    }
-
     const BodyPair* BodyAt(int idx, int look_i, int k)
     {
         if (k < 0 || k >= kBodyN)
@@ -307,91 +181,6 @@ namespace engine::armor_rig {
         return &kBody[look_i][k];
     }
 
-    bool FactionLooksOn()
-    {
-        return engine::exe_side::Exists("t2r-faction-looks.txt") ? true : false;
-    }
-
-    bool On()
-    {
-        if (g_armorRig >= 0)
-            return g_armorRig != 0;
-        if (ArmorRigFileOff()) {
-            g_armorRig = 0;
-            AR_LOG("armor rig: OFF (t2r-no-armor-rig.txt) - rigid attach\n");
-            return false;
-        }
-        const uint64_t now = GetTickCount64();
-        if (now < g_nextTry)
-            return false;
-        g_nextTry = now + 2000;
-        const int base = LookExists(kBase[0]);      // checks the lookup itself
-        if (base < 0) {
-            g_armorRig = 0;
-            AR_LOG("armor rig: OFF (look2 lookup prologue mismatch) - rigid attach\n");
-            return false;
-        }
-        if (!base) {            // looks not resolvable yet: keep trying, rigid attach meanwhile
-            if (!(g_tries++ % 30))
-                AR_LOG("armor rig: base look %s not found yet (try %d) - retrying, rigid attach meanwhile\n",
-                    kBase[0], g_tries);
-            return false;
-        }
-        int ok = 1;
-        for (int i = 0; i < kRigN; i++) {
-            char tw[64];
-            std::snprintf(tw, sizeof tw, "%s%s", kBase[i], kSuffix);
-            g_twin[i] = SID(tw);
-            if (LookExists(tw) != 1) {
-                if (i >= kRigMaleN) {       // the female twins are optional
-                    g_twin[i] = 0;
-                    AR_LOG("armor rig: female armoured look %s is not loaded - that look keeps the rigid attach\n", tw);
-                } else {
-                    AR_LOG("armor rig: armoured look %s is not loaded\n", tw);
-                    ok = 0;
-                }
-            }
-        }
-        g_armorRig = ok;
-        AR_LOG(ok
-            ? "armor rig: on (%d armoured looks loaded; helmet + vest are skinned look parts)\n"
-            : "armor rig: OFF (this build has no armoured looks) - rigid attach\n", kRigN);
-        return ok != 0;
-    }
-
-    int TwinIdx(uint64_t look)
-    {
-        if (g_armorRig != 1 || !look)
-            return -1;
-        if (const int composed = net::ui::customize::compose::RowOfLook(look, 0);
-            composed >= 0)
-            return composed;
-        for (int i = 0; i < kRigN; i++)
-            if (g_twin[i] == look)
-                return i;
-        return WinterTwinRowRaw(look);
-    }
-
-    int TwinName(const char* look, char* out)
-    {
-        if (!look || !*look || !On())
-            return 0;
-        const std::string_view v(look, strnlen(look, kLookFieldCap));
-        if (v.size() >= kLookFieldCap)
-            return 0;
-        const std::string_view suffix(kSuffix);
-        if (v.size() > suffix.size() && v.ends_with(suffix)) {
-            std::memcpy(out, v.data(), v.size() + 1);
-            return 1;
-        }
-        for (int i = 0; i < kRigN; i++)
-            if (g_twin[i] && v == kBase[i]) {
-                std::snprintf(out, kLookFieldCap, "%s%s", look, kSuffix);
-                return 1;
-            }
-        return WinterTwinNameRaw(look, out);
-    }
-
     int SwapField(char* fld, char saved[kLookFieldCap], const char* who, uint32_t slot)
     {
         if (!fld)
@@ -403,16 +192,6 @@ namespace engine::armor_rig {
         std::snprintf(fld, kLookFieldCap, "%s", twin);
         AR_LOG("armor rig: %s slot %u spawns as %s\n", who, slot, twin);
         return 1;
-    }
-
-    int WinterWlfK(uint64_t look)
-    {
-        return WinterWlfKRaw(look);
-    }
-
-    int WinterTwinRow(uint64_t look)
-    {
-        return WinterTwinRowRaw(look);
     }
 
     bool Failed(int idx, uint64_t key)
@@ -475,7 +254,7 @@ namespace engine::armor_rig {
                 r->fail = 3;
                 AR_LOG("armor rig: %s%d look %s%s has NO %s%s%s mesh instance (draw control) - rigid attach instead\n",
                     idx == kUs ? "own" : "slot ", idx == kUs ? 0 : idx,
-                    look_i >= 0 ? kBase[look_i] : "?", kSuffix,
+                    look_i >= 0 ? Base(look_i) : "?", kSuffix,
                     ph ? "" : "helmet", (!ph && !pv) ? " + " : "", pv ? "" : "vest");
                 return;
             }
@@ -570,7 +349,7 @@ namespace engine::armor_rig {
             AR_LOG("armor rig: %s%d helmet %s, vest %s (look %s%s)%s\n",
                 idx == kUs ? "own" : "slot ", idx == kUs ? 0 : idx,
                 helm ? "SHOWN" : "hidden", (want & 2) ? "SHOWN" : "hidden",
-                look_i >= 0 ? kBase[look_i] : "?", kSuffix,
+                look_i >= 0 ? Base(look_i) : "?", kSuffix,
                 (clash && helm != wasHelm)
                     ? (helm ? ", clash part hidden" : ", clash part restored") : "");
         r->shown = want;

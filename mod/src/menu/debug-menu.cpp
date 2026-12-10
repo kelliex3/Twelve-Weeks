@@ -69,32 +69,32 @@ bool MenuManager::IsEmpty() {
 void MenuManager::HandleInput() {
     if (!currentMenu) return;
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-down"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-down"))) {
         currentMenu->SelectNext();
         AUDIO::PLAY_SOUND(SID("sfx-cycle"));
     }
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-up"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-up"))) {
         currentMenu->SelectPrevious();
         AUDIO::PLAY_SOUND(SID("sfx-cycle"));
     }
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-left"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-left"))) {
         currentMenu->HandleLeftInput();
         AUDIO::PLAY_SOUND(SID("sfx-cycle"));
     }
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-right"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-right"))) {
         currentMenu->HandleRightInput();
         AUDIO::PLAY_SOUND(SID("sfx-cycle"));
     }
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-select"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-select"))) {
         currentMenu->HandleSelectInput();
         AUDIO::PLAY_SOUND(SID("sfx-change"));
     }
 
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-back"))) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-back"))) {
         if (!PopMenu()) {
             // Handle what happens when we can't go back further
             // This could close the menu entirely or do nothing
@@ -733,7 +733,7 @@ void Menu::Render(MenuManager& manager) {
     }
 
     // Handle select input here since we have access to the manager
-    if (DC::JOYPAD_COMMAND_ACTIVE(SID("menu-select")) && !items.empty()) {
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("menu-select")) && !items.empty()) {
         MenuItem& item = *items[selectedItemIndex];
         item.OnSelect(manager);
     }
