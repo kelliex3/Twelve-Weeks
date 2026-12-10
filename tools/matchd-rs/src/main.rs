@@ -215,6 +215,7 @@ fn main() {
                 Ctl::Link(id, s) => {
                     links.insert(id, s);
                     srv.linked = true;
+                    srv.rec.relink(); // a recording being sent starts again on the new link (the old one may have swallowed parts)
                     let lines: Vec<String> = srv.outbox.drain(..).collect();
                     write_lines(&mut links, Some(id), &lines);
                 }

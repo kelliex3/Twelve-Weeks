@@ -469,6 +469,18 @@ impl RecStore {
         reply(false, "none")
     }
 
+    /// A daemon (re)linked: the transfer under way starts again from part 0. Parts written while the old link was stalling never reached
+    /// the daemon (it found "part N out of order" and dropped the whole recording), and the daemon starts a fresh file on part 0.
+    pub fn relink(&mut self) {
+        if let Some(x) = self.sendq.front_mut() {
+            if x.part > 0 {
+                self.log.line(&format!("rec: daemon relinked - {} starts again from part 0 (was at {} of {})", x.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), x.part, x.parts));
+                x.part = 0;
+                x.file = None;
+            }
+        }
+    }
+
     /// Main loop, every tick: sweep the ring now and then, and hand at most one queued part to the daemon link (only while one is up).
     pub fn tick(&mut self, now: f64, linked: bool) -> Option<String> {
         if !self.cfg.on {
@@ -526,10 +538,10 @@ impl RecStore {
         let line = Json::Obj(o).dump();
         x.part += 1;
         if last {
+            // The file stays until the ring's hold time / size cap takes it: there is no receipt from the daemon, and a link that dies
+            // mid-transfer loses parts without an error here. A second rec_keep for the match sends it again.
             let x = self.sendq.pop_front().unwrap();
             drop(x.file);
-            let _ = fs::remove_file(&x.path);
-            let _ = fs::remove_file(&x.side);
         }
         Some(line)
     }

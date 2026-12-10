@@ -189,8 +189,47 @@ fn a_kept_running_match_is_sent_when_it_closes_and_reassembles_byte_for_byte() {
     };
     assert_eq!(tags, vec!["R7".to_string(), "R-ABCD".to_string()]);
     assert_eq!(lines[0].get("map"), Some(&Json::Int(0)));
-    // sent = gone from this box
-    assert!(files(&dir, ".t2rr").is_empty() && files(&dir, ".json").is_empty());
+    // sent = still on this box until the ring's hold time (no receipt from the daemon): a second keep sends it again
+    assert_eq!(files(&dir, ".t2rr").len(), 1);
+    let again = r.ctl(r#"{"op": "rec_keep", "mid": "0a1b2c3d", "tag": "R7"}"#, 400.0).unwrap();
+    assert_eq!(again.get("state"), Some(&Json::str("sent")));
+    let lines2 = r.drain(400.0);
+    let mut got2 = Vec::new();
+    for l in &lines2 {
+        got2.extend(unb64(&l.get("data").unwrap().as_string()));
+    }
+    assert_eq!(got2, want);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_relinked_daemon_gets_the_transfer_again_from_part_0() {
+    let dir = tmpdir("relink");
+    let mut r = Rig::new(cfg(&dir));
+    for i in 0..1500u32 {
+        r.up((i % 2) as u8, (i % 251) as u8, 100, 2.0 + i as f64 * 0.01);
+    }
+    r.ctl(r#"{"op": "close", "sid": 9}"#, 20.0);
+    let want = std::fs::read(&files(&dir, ".t2rr")[0]).unwrap();
+    r.ctl(r#"{"op": "rec_keep", "mid": "0a1b2c3d", "tag": "R187"}"#, 21.0);
+    // two parts go out on a link that then dies (the daemon never saw them)
+    r.srv.linked = true;
+    let mut now = 21.0;
+    let mut sent = 0;
+    while sent < 2 {
+        now += 0.05;
+        r.srv.tick(now);
+        sent += r.srv.emit_q.drain(..).filter(|l| l.contains("\"ev\":\"rec\"") || l.contains("\"ev\": \"rec\"")).count();
+    }
+    r.srv.rec.relink();
+    let lines = r.drain(now);
+    assert_eq!(lines[0].get("part"), Some(&Json::Int(0)), "the new link starts at part 0");
+    let mut got = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        assert_eq!(l.get("part"), Some(&Json::Int(i as i64)));
+        got.extend(unb64(&l.get("data").unwrap().as_string()));
+    }
+    assert_eq!(got, want, "byte for byte after the relink");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
