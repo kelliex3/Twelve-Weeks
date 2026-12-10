@@ -856,7 +856,7 @@ static float stun_radius(uint32_t thrower);
 static void dcam_on_up(void);
 static float sk_fort_mul(void);
 static int sk_fort_hp(int base);
-static void revived_recv(uint32_t from, int low);    // low: the reviver was crouched / prone (MSG_REVIVE byte 1 bit 0) - we get up into a crouch
+static void revived_recv(uint32_t from, int low);    // low: MSG_REVIVE byte 1 - bit 0 the reviver was crouched / prone, bit 1 prone: we end in the reviver's stance
 // the 2013 revive as a psync pair (revive2013.c, included after paired.c)
 static int rv_off(void);                                    // t2r-old-revive.txt next to the exe = the old gesture hand-out
 static int rv_ps_start(uint32_t vic);                       // reviver: start the ENTER -> LOOP -> FINISH move (1 = it plays)
@@ -19646,7 +19646,7 @@ static uint64_t recv_hook_body(uint64_t slot, uint64_t type, uint8_t *buf, uint6
         }
         xlog("downed: MSG_REVIVE from slot %u for slot %d (we are %u)", (unsigned)(uint8_t)slot, buf && len ? buf[0] : -1, me);
         rv_ps_finish_remote(buf && len ? buf[0] : me);       // the 2013 revive pair: FINISH (both stand up) on every screen
-        if (!buf || !len || buf[0] == me) revived_recv((uint32_t)(uint8_t)slot, len >= 2 && (buf[1] & 1));   // byte 1 bit 0: the reviver was crouched / prone
+        if (!buf || !len || buf[0] == me) revived_recv((uint32_t)(uint8_t)slot, len >= 2 ? buf[1] & 3 : 0);   // byte 1 bit 0: the reviver was crouched / prone, bit 1: prone
         else { if (rv_award) award_revive((uint8_t)slot); if (buf[0] < T2R_MAX_PEERS) { g_down_end[buf[0]] = 0; rv_clear(buf[0]); } }
         if ((uint8_t)slot < T2R_MAX_PEERS) {           // the reviver's hand-out ends with the revive
             typedef uint8_t *(*fn_peer)(uint32_t);
@@ -21852,6 +21852,8 @@ static void uc4_getup_tick(void) {
 #define REACH_REPOSE 30
 static int g_uc4_reach_on;
 static int g_rv_prone;                  // the reviver was prone when the hold began - it stays prone (arm gesture only, no forced crouch before / after)
+static int g_rv_st0;                    // our stance on the first frame of the hold: 0 stand, 1 crouch, 2 prone (both end the revive in it)
+static uint64_t g_rvr_end_until;        // the revive we booked ended: force our start stance (g_rv_st0) until this frame, under the FINISH stand-up
 static int g_rv_low;                    // we (the reviver) were crouched or prone on the first frame of the hold (the hold locks every command but camera /
                                         // interact, so that is our stance for the whole revive; the ext's own forced crouch starts after it) - MSG_REVIVE byte 1 bit 0
 static uint64_t g_uc4_reach_pup_until[T2R_MAX_PEERS];
@@ -21955,8 +21957,14 @@ static void reach_play(int who, uint64_t ent, int on) {
 }
 static void reach_freeze_tick(void) {
     // the reviver crouches for the whole revive and a moment after (the work loop blends out into crouch idle)
-    if ((g_uc4_reach_on && !g_rv_prone) || (g_reach_crouch_until && g_frame < g_reach_crouch_until)) { uint64_t none = 0; dc_call(fnv64("player-force-crouch"), 0, &none); }
-    else g_reach_crouch_until = 0;
+    if (g_rvr_end_until && g_frame < g_rvr_end_until && !g_downed) {   // the revive is over: we end it in the stance we began in (stand / crouch / prone)
+        uint64_t none = 0; dc_call(fnv64(g_rv_st0 == 2 ? "player-force-prone" : g_rv_st0 == 1 ? "player-force-crouch" : "player-force-stand"), 0, &none);
+        g_reach_crouch_until = 0;
+    } else {
+        if (g_rvr_end_until) { g_rvr_end_until = 0; xlog("revive: reviver end stance %s held", g_rv_st0 == 2 ? "prone" : g_rv_st0 == 1 ? "crouch" : "stand"); }
+        if ((g_uc4_reach_on && !g_rv_prone) || (g_reach_crouch_until && g_frame < g_reach_crouch_until)) { uint64_t none = 0; dc_call(fnv64("player-force-crouch"), 0, &none); }
+        else g_reach_crouch_until = 0;
+    }
     uint64_t now = GetTickCount64();
     for (int i = 0; i < 2 * (T2R_MAX_PEERS + 1); i++) {
         if (!g_reach[i].ent) continue;
@@ -24858,12 +24866,12 @@ static void revived_recv(uint32_t from, int low) {
     award_revive(from);
     uint64_t hp = REVIVE_HP;
     dc_call(fnv64("set-player-health"), 1, &hp);
-    g_stand_prone = rv_victim_move() && rvnr_prone_move();                        // the prone dap-up: we stay down on our belly, the FINISH half rolls us there
-    g_stand_crouch = low && !g_stand_prone;                                       // a crouched / prone reviver: we get up into a crouch (the stance changes under the stand-up clip)
+    g_stand_prone = (rv_victim_move() && rvnr_prone_move()) || (low & 2);         // the prone dap-up / a prone reviver (both end prone): we stay down on our belly
+    g_stand_crouch = (low & 1) && !g_stand_prone;                                 // a crouched reviver: we get up into a crouch (the stance changes under the stand-up clip)
     g_stand_until = g_frame + secs_frames(rv_victim_move() ? 1.3f : 0.5f);      // stand back up (2013); the revive pair's FINISH half stands us up over ~1 s
     if (!pre && !rv_victim_move()) uc4_getup(T2R_US, SID_PLAYER); // late: the hard-landing get-up half now (normally it started before the revive's end; not under the revive pair: its FINISH is our get-up)
     xlog("downed: revived by slot %u (hp %d, bleed-out paused %.1f s)%s", from, REVIVE_HP, g_bleed_pause_ms / 1000.0f,
-         g_stand_prone ? " - stays prone" : g_stand_crouch ? " - reviver crouched / prone: we get up into a crouch" : "");
+         g_stand_prone ? " - stays prone" : g_stand_crouch ? " - reviver crouched: we get up into a crouch" : "");
     T2R_NO_MSG("Revived", 2.0f, 0, 0);
 }
 // ---------------------------------------------------------------- downed HUD health bar
@@ -27422,13 +27430,15 @@ static void feature_downed(void) {
         if (!(g_reach_crouch_until && g_frame < g_reach_crouch_until)) {   // our stance before the revive's own forced crouch (a hold restarted inside the 0.75 s crouch tail keeps the last answer)
             uint64_t none = 0, cr = dc_call(fnv64("player-is-crouched?"), 0, &none), pr = dc_call(fnv64("player-is-prone?"), 0, &none);
             g_rv_low = (cr != ~0ULL && (cr & 0xff)) || (pr != ~0ULL && (pr & 0xff));
+            g_rv_st0 = pr != ~0ULL && (pr & 0xff) ? 2 : cr != ~0ULL && (cr & 0xff) ? 1 : 0;
         }
         xlog("revive: holding E on slot %u (%.1f s alone, %d reviver(s) attached, we are %s)", nslot, REVIVE_SECONDS, ((g_rvt[nslot][0].ms != 0) + (g_rvt[nslot][1].ms != 0) + (g_rvt[nslot][2].ms != 0) + (g_rvt[nslot][3].ms != 0)),
-             g_rv_low ? "crouched / prone: they get up into a crouch" : "standing");
+             g_rv_st0 == 2 ? "prone: both stay prone" : g_rv_st0 == 1 ? "crouched: both end crouched" : "standing: both end standing");
         vx_revive_line();      // 2013 revive-ally-start-call
     } else if (!g_rvt[nslot][myslot].ms) {             // another reviver finished it (MSG_REVIVE cleared the table) - done, wait for the release
         revive_frames = 0; wait_release = 1;
         if (g_uc4_reach_on) { g_uc4_reach_on = 0; if (!rv_ps_complete(nslot)) reach_own(0); }
+        g_rvr_end_until = g_frame + secs_frames(1.6f);     // the FINISH stand-up plays here too: end it in the stance we began in
         return;
     }
     rv_refresh(nslot);
@@ -27455,7 +27465,8 @@ static void feature_downed(void) {
         if (rv_rank(nslot, myslot) <= 0 || tn - full_ms > 600) {
             uint8_t who = (uint8_t)nslot;
             if (g_uc4_reach_on) { g_uc4_reach_on = 0; if (!rv_ps_complete(who)) reach_own(0); }   // MSG_REVIVE ends it for the others (the 2013 pair: its FINISH, everywhere)
-            g_rv_rs.b[0] = who; g_rv_rs.b[1] = (uint8_t)(g_rv_low ? 1 : 0);   // byte 1 bit 0: the revived gets up into a crouch (an old receiver reads byte 0 only)
+            g_rv_rs.b[0] = who; g_rv_rs.b[1] = (uint8_t)((g_rv_low ? 1 : 0) | (g_rv_st0 == 2 ? 2 : 0));   // byte 1 bit 0: the revived gets up into a crouch, bit 1: stays prone (an old receiver reads byte 0 / bit 0 only)
+            g_rvr_end_until = g_frame + secs_frames(1.6f);     // the reviver ends the revive in the stance it began in (the FINISH half is a stand-up: forced under it, like the revived)
             if (g_send_tramp) g_send_tramp(MSG_REVIVE, g_rv_rs.b, 2, 0xff);   // everyone: books the revive
             g_rv_rs.n = 3; g_rv_rs.next = GetTickCount64() + 150;   // single-shot UDP: the revived never got up when it was lost (repeats are ignored by the receiver)
             g_peer_downed[nslot] = 0;
