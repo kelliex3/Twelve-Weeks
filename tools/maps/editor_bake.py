@@ -108,6 +108,7 @@ class Bake:
         self.vtx = None
         self.problem = None
         self.forced = False
+        self.loose = False          # taken although the edit files differ from the bake's stamp: apply() then wants every edit the bake lacks far away
         jf = os.path.join(self.dir, "job.json")
         if not os.path.exists(jf):
             self.problem = "no finished bake (%s)" % jf
@@ -157,13 +158,13 @@ class Bake:
             log("editor bake %s: not used, the bake removed / moved level pieces but the build has no geometry edits of the map" % self.key)
             return False
         have = self.job.get("geoedits")
-        if have is None:
-            log("editor bake %s: not used, the bake (sig %s) carries no geoedits digest (editor older than the stamp); set %s=%s to take it"
-                % (self.key, sig, ENV, sig))
-            return False
         if have != want:
-            log("editor bake %s: not used, made for other geometry edits (bake %s, build %s): bake light again in the editor" % (self.key, have[:12], want[:12]))
-            return False
+            # the files differ (line ends, edits added by a script, edits far from anything the bake changed): the bake is still right when every
+            # piece it removed / moved is a removal / move being built and every edit it does not know is out of its reach (apply() checks both)
+            self.loose = True
+            log("editor bake %s: edit files differ from the bake's (bake %s, build %s): taken only if its changes are being built and the rest is out of its reach"
+                % (self.key, (have or "none")[:12], want[:12]))
+            return True
         log("editor bake %s: taken (made for these geometry edits, %s)" % (self.key, want[:12]))
         return True
 
@@ -570,7 +571,73 @@ def _sub_records(p, off):
     return [ia + 128 * ii for ii in range(ni)]
 
 
-def records_agree(bake, em, key, pak_of, log=print):
+REACH = 30.0     # metres: lb_prefab bakes texels up to 16 m around a change and corner-lit pieces up to 25 m
+
+
+def _corners(b):
+    return np.array([[b[i], b[j], b[k]] for i in (0, 3) for j in (1, 4) for k in (2, 5)], float)
+
+
+def _entry_boxes(g):
+    """world boxes an edit touches: its box, and for a move also where the box goes (matrix: 16 numbers, row vectors, translation last row)"""
+    b = g.get("box") or []
+    if len(b) < 6:
+        return None
+    out = [np.array(b[:6], float)]
+    m = g.get("matrix")
+    t = (g.get("transform") or {}).get("translation")
+    c = _corners(b)
+    if m and len(m) >= 16:
+        M = np.array(m[:16], float).reshape(4, 4)
+        c = c @ M[:3, :3] + M[3, :3]
+    elif t:
+        c = c + np.array(t[:3], float)
+    else:
+        return out
+    if np.abs(c - _corners(b)).max() > 0.01:
+        out.append(np.r_[c.min(0), c.max(0)])
+    return out
+
+
+def _box_gap(a, b):
+    return float(np.linalg.norm(np.maximum(np.maximum(a[:3] - b[3:], b[:3] - a[3:]), 0)))
+
+
+def out_of_reach(key, covered, log=print, adds=()):
+    """every active geometry edit the bake did not make (covered: (level, record) of the pieces it removed / moved) is farther than REACH
+    from every edit it did make, or changes nothing (a move back to where it was): the light the bake changed does not depend on it"""
+    import geoedit
+    act = [g for g in geoedit.load(key) if g.get("active", True)]
+    mine, other, bad = [], [], []
+    for a in adds:                                      # placed prefab copies: 3x4 rows, translation in the last column; a house is ~ 10 m
+        m = a.get("m") or []
+        if len(m) >= 12:
+            p = np.array([m[3], m[7], m[11]], float)
+            mine.append(np.r_[p - 10, p + 10])
+    for g in act:
+        bx = _entry_boxes(g)
+        rec = (g.get("level"), int(g["record"], 16)) if g.get("record") else None
+        if rec in covered and g.get("kind") in ("instance", "transform"):
+            mine.extend(bx or [])
+        elif bx is None:
+            bad.append("%s %s (no box)" % (g.get("kind"), g.get("name") or g.get("record")))
+        elif g.get("kind") == "transform" and len(bx) == 1:
+            continue                                    # moved back where it was
+        else:
+            other.append((g, bx))
+    for g, bx in other:
+        d = min((_box_gap(a, b) for a in bx for b in mine), default=1e9)
+        if d < REACH:
+            bad.append("%s %s %.0f m from the bake's changes" % (g.get("kind"), g.get("name") or g.get("record"), d))
+    if bad:
+        log("editor bake %s: not used, edits the bake was not made for lie in its reach: %s%s: bake light again in the editor"
+            % (key, "; ".join(bad[:3]), " ..." if len(bad) > 3 else ""))
+    else:
+        log("editor bake %s: %d edit(s) the bake was not made for, all over %.0f m from its changes" % (key, len(other), REACH))
+    return not bad
+
+
+def records_agree(bake, em, key, pak_of, log=print, covered=None):
     """every level piece the bake removed (hide) is an active "instance" removal and every piece it moved an active "transform" of the geometry
     edits being built (same level, same record).  pak_of(level) -> a pak path of that level.  -> True when they agree"""
     import geoedit
@@ -593,6 +660,8 @@ def records_agree(bake, em, key, pak_of, log=print):
             rec = subs[ii] if ii < len(subs) else -1
             if (lv, rec) not in want:
                 bad.append("%s draw %d (%s 0x%x)" % (kind, i, lv, rec))
+            elif covered is not None:
+                covered.add((lv, rec))
     if bad:
         log("editor bake %s: not used, the bake's changes are not in the geometry edits being built: %s%s" % (key, "; ".join(bad[:4]), " ..." if len(bad) > 4 else ""))
     return not bad
@@ -647,7 +716,10 @@ def apply(written, key, work_dir=None, game=None, out_dir=None, log=print):
             return le.fetch(lv, os.path.join(work, "src"), game, ("",))[""]
         except (SystemExit, Exception):
             return None
-    if not bake.forced and not records_agree(bake, em, key, pak_of, log):
+    covered = set()
+    if not bake.forced and not records_agree(bake, em, key, pak_of, log, covered):
+        return written
+    if bake.loose and not out_of_reach(key, covered, log, bake.job.get("add") or ()):
         return written
     missing = sorted(set(bake.atlases) - {h for v in owners.values() for _k, _t, h in v})
     if missing:
@@ -735,7 +807,7 @@ def check(key, src_dir, work, log=print):
     if bake.problem:
         log("check: %s" % bake.problem)
         return False
-    os.environ[ENV] = bake.job.get("sig", "") if bake.job.get("geoedits") != geoedits_digest(key) else "1"
+    os.environ[ENV] = "1"
     tmp = os.path.join(work, "edbake-check")
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
