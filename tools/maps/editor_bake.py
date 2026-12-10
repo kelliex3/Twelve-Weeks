@@ -24,7 +24,9 @@ Build step (level_edit.build_edits, right after lightmap_fix.apply; off unless T
      shipped with the atlas.
   3. vertex light: each vtx.bin draw is found in its level pak (record, sub-instance, submesh name, Basis3Luminance stream whose current values
      are the editor's own copy of them); vertices whose quantised value changes are rewritten in place (same bit layout).
-  4. undo: <pak>.edbake.json next to each pak (sha1 before / after, sig, trailer, descriptor bytes, vertex bytes).  unapply() (called before
+  4. undo: <pak>.edbake.json next to each pak (sha1 before / after, sig, trailer, descriptor bytes, vertex bytes) and <pak>.edbake.bin
+     (lightmap_fix's payloads the editor atlas was written over: in place, never appended, so the VRAM trailer gets no dead bytes that crash the
+     texture streamer at tlou-ii.exe+12e7ee5; apply() refuses a pak that would get any).  unapply() (called before
      lightmap_fix.apply) gives lightmap_fix its own output back, so its "up to date" check and undo keep working; apply() then injects again.
 CLI:  python editor_bake.py status <key>                    which bake there is and whether it would be taken
       python editor_bake.py check <key> <level pak dir> [--work D]   offline proof on copies of the level paks (bytes == the editor's, undo, overlap)
@@ -50,6 +52,7 @@ ENV = "T2R_EDITOR_BAKE"
 LAYERS = ("LightDir", "LightColor", "BaseColor", "BentNormal")
 GEO_SUFFIXES = ("-geoedits.json", "-geoedits-auto.json", "-geoedits-restore.json")
 REC = ".edbake.json"
+SIDE = ".edbake.bin"                # lightmap_fix's atlas payloads apply() wrote over (for undo)
 VTX_TYPE = 25            # Basis3Luminance (light block stream type & 63; the editor's draw slot 19)
 
 
@@ -290,27 +293,41 @@ def _raw_end(b):
     return max(sum(struct.unpack_from("<II", b, pt + 12 * i)) for i in range(n))
 
 
-def repoint(buf, desc, payload):
-    """lightmap_fix already injected this layer (hash + 1, full size): append our payload and point the descriptor at it, hash unchanged"""
-    import lightmap_fix as lf
+def overwrite(buf, off, payload):
+    """lightmap_fix already injected this layer (hash + 1, full size): our merged atlas has the same size, so it is written over lightmap_fix's
+    payload where it lies (descriptor, hash and trailer unchanged).  Appending it instead left lightmap_fix's 4 x 8 MB as dead trailer bytes no
+    VRAM_DESC owns: TextureMgrPub::ConsumeData asserts at tlou-ii.exe+12e7ee5 when a streamed chunk starts there (build 204u: Houses load crash)."""
     b = bytearray(buf)
-    trailer = struct.unpack_from("<I", b, 32)[0]
-    if _raw_end(b) + trailer != len(b):
-        raise SystemExit("editor bake: pak layout unexpected")
-    if trailer + len(payload) > lf.TRAILER_LIMIT:
-        raise SystemExit("editor bake: VRAM trailer would exceed 2^27 bytes")
-    struct.pack_into("<I", b, desc + 40, trailer)
-    struct.pack_into("<I", b, desc + 48, len(payload))
-    struct.pack_into("<I", b, 32, trailer + len(payload))
-    return bytes(b) + payload
+    b[off:off + len(payload)] = payload
+    return bytes(b)
 
 
-def restore(buf, undo):
-    """undo apply(): cut our payloads, descriptor fields back, hashes we bumped back, vertex bytes back"""
+def dead_bytes(buf):
+    """bytes of the VRAM trailer no VRAM_DESC owns (alignment padding below pak_graft.TRAILER_ALIGN not counted), as pak_graft.trailer_gaps sees them"""
+    import pak_graft
+    t = pak_graft.snow_clone.Pak(buf)
+    rng = sorted({(t.q(pg, off + 8), t.u32(pg, off + 0x10)) for pg, off in pak_graft._vram_descs(t)})
+    dead, pos = 0, 0
+    for a, z in rng:
+        if a > pos and not (a % pak_graft.TRAILER_ALIGN == 0 and a - pos < pak_graft.TRAILER_ALIGN):
+            dead += a - pos
+        pos = max(pos, a + z)
+    if len(t.trailer) - pos >= pak_graft.TRAILER_ALIGN:
+        dead += len(t.trailer) - pos
+    return dead
+
+
+def restore(buf, undo, side=b""):
+    """undo apply(): cut our payloads, descriptor fields back, hashes we bumped back, vertex bytes back, lightmap_fix's payloads we wrote over
+    back (side = the <pak>.edbake.bin file they were kept in)"""
     b = bytearray(buf)
     raw = _raw_end(b)
     del b[raw + undo["trailer"]:]
     struct.pack_into("<I", b, 32, undo["trailer"])
+    for o, n, so in undo.get("inplace", []):
+        if len(side) < so + n:
+            raise SystemExit("editor bake: undo needs lightmap_fix's payload from the .edbake.bin file, which is missing or short")
+        b[o:o + n] = side[so:so + n]
     for o, old in undo.get("vtx", []):
         ob = bytes.fromhex(old)
         b[o:o + len(ob)] = ob
@@ -346,11 +363,16 @@ def _save_rec(f, rec):
     os.replace(p + ".tmp", p)
 
 
+def _side_path(f):
+    return os.path.abspath(f) + SIDE
+
+
 def _drop_rec(f):
-    try:
-        os.remove(_rec_path(f))
-    except OSError:
-        pass
+    for p in (_rec_path(f), _side_path(f)):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
 
 
 def unapply(written, log=print):
@@ -367,7 +389,8 @@ def unapply(written, log=print):
         if _sha(f) != rec.get("after"):                        # the pak was written again since (stage output): the record is stale
             _drop_rec(f)
             continue
-        buf = restore(open(f, "rb").read(), rec["undo"])
+        side = open(_side_path(f), "rb").read() if rec["undo"].get("inplace") and os.path.exists(_side_path(f)) else b""
+        buf = restore(open(f, "rb").read(), rec["undo"], side)
         if _sha_bytes(buf) != rec["before"]:
             raise SystemExit("editor bake: undo of %s did not give its bytes from before the injection back" % f)
         _drop_rec(f)
@@ -770,25 +793,44 @@ def apply(written, key, work_dir=None, game=None, out_dir=None, log=print):
             if m is None:
                 continue
             fmt, w, hh, data, st = m
-            jobs.append((t["desc"], h, inj, w, hh, data))
+            if inj and len(data) != t["size"]:
+                log("    %s %s %016x: merged atlas is %d bytes, lightmap_fix's payload %d: skipped" % (lv, k, h, len(data), t["size"]))
+                continue
+            jobs.append((t["desc"], h, inj, t["data"], t["size"], w, hh, data))
             log("    %s %s %016x: %d blocks from the editor, %d of lightmap_fix's, %d merged%s" % (lv, k, h, st["editor"], st["lmfix"], st["both"],
                                                                                             " (replaces lightmap_fix's payload)" if inj else ""))
         if lv in vneed:
             vtx = vertex_patches(p, lv, em, vneed[lv], log)
         if not jobs and not vtx:
             continue
-        undo["descs"] = [[int(d), buf[d + 40:d + 92].hex(), None if inj else int(h)] for d, h, inj, *_r in jobs]
+        undo["descs"] = [[int(d), buf[d + 40:d + 92].hex(), int(h)] for d, h, inj, *_r in jobs if not inj]          # (in place: descriptor unchanged)
         undo["vtx"] = [[o, old] for o, _new, old in vtx]
+        undo["inplace"] = []
+        side = bytearray()
+        dead0 = dead_bytes(buf)
+        allowed = 0                                         # dead bytes lightmap_fix's own inject leaves too: the stock in-pak previews it replaces
         buf = lf.patch_vertex(buf, vtx)
-        for d, h, inj, w, hh, data in jobs:
+        for d, h, inj, off, n, w, hh, data in jobs:
             if inj:
-                buf = repoint(buf, d, data)
+                undo["inplace"].append([off, n, len(side)])
+                side += buf[off:off + n]
+                buf = overwrite(buf, off, data)
             else:
+                allowed += n
                 buf, _cnt = lf.inject(buf, d, h, p.u32(d + 72), w, hh, 1, data, log)
             layers.append((d, h, w, hh, data))
         verify(buf, layers, vtx)
+        dead1 = dead_bytes(buf)
+        if dead1 > dead0 + allowed:
+            log("editor bake %s: NOT TAKEN, the injection would leave %d dead texture bytes in the trailer (%d before, %d allowed for replaced "
+                "previews): the texture streamer asserts at tlou-ii.exe+12e7ee5 on them" % (lv, dead1, dead0, allowed))
+            continue
         rec = {"before": before, "after": _sha_bytes(buf), "sig": sig, "bake": bake.job.get("sig", ""), "undo": undo}
         _drop_rec(f)
+        if side:
+            with open(_side_path(f) + ".tmp", "wb") as fh:
+                fh.write(side)
+            os.replace(_side_path(f) + ".tmp", _side_path(f))
         with open(f + ".tmp", "wb") as fh:
             fh.write(buf)
         os.replace(f + ".tmp", f)
@@ -906,7 +948,17 @@ def check(key, src_dir, work, log=print):
     buf, _c = lf.inject(open(f, "rb").read(), t["desc"], h, fmt, w, hh, 1, L)
     open(f, "wb").write(buf)
     lm_sha = _sha(f)
+    lm_buf = open(f, "rb").read()
+    p0 = ndpak.Pak(f)
+    lm_at = next(x for x in ndpak.textures(p0) if x["desc"] == t["desc"])["data"]
+    previews = sum(x["size"] for x in ndpak.textures(p0) if x["hash"] in bake.atlases)     # the other layers: stock previews, injected as usual
     apply(paks, key, work, None, tmp, log)
+    now = open(f, "rb").read()
+    at = next(x for x in ndpak.textures(ndpak.Pak(f)) if x["desc"] == t["desc"])["data"]
+    d0, d1 = dead_bytes(lm_buf), dead_bytes(now)
+    expect(at == lm_at and d1 - d0 <= previews,
+           "%s: the atlas over lightmap_fix's is written in place (payload at 0x%x, was 0x%x); new dead trailer bytes %d, at most the %d of the "
+           "stock previews the other layers replace (as lightmap_fix's own inject)" % (_level(f), at, lm_at, d1 - d0, previews))
     p = ndpak.Pak(f)
     t2 = next(x for x in ndpak.textures(p) if x["desc"] == t["desc"])
     R = _blocks(bytes(p.d[t2["data"]:t2["data"] + t2["size"]]))
