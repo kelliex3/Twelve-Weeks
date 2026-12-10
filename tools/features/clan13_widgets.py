@@ -127,6 +127,7 @@ def tag_new(b, g, name, x, y):
 # Geometry = render.py x 2 (widget space 3840 x 2160). Every tile set has ONE movable focus outline (<tab>Fo, nrui.c nr_frame_at) instead of an outline per tile (widget budget);
 # a tile's fill is brighter when focused / hovered (clan13.c writes its alpha). clan13.c places every row / tile group of the 2D views (row window + per-row column window).
 TABS = ["OVERVIEW", "SURVIVORS", "RAIDS", "JOURNAL", "MISSIONS"]
+TABS_SHOWN = ["OVERVIEW", "JOURNAL", "SURVIVORS", "RAIDS", "MISSIONS", "PROFILE"]   # 12-08 order on screen (the journal second; PROFILE = to1/clan13p, clan13_profile.py). TABS = the tab ids
 TILE_DIM, TILE_FOC = nr.TILE_A, nr.TILE_FA
 # OVERVIEW
 OV_L1, OV_R0 = 2380, 2520
@@ -159,7 +160,8 @@ JR_ROWS, JR_COLS = 3, 7
 JR_L1, JR_R0 = 2260, 2400
 JR_RY0, JR_RDY, JR_TW, JR_TH, JR_TDX, JR_TOP = 464, 476, 280, 352, 304, 52
 JR_SB_X = 2288
-NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 900, 33, 57, 44, 30, 1880
+NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 1064, 33, 57, 44, 30, 1880
+JT_BTN_Y, JT_BTN_H = 876, 120                          # READ THE JOURNAL (12-08): the 3D journal (re/journal-mp-plan-1208.md), opened at the focused day
 # MISSIONS: the ladder (3 tiers) + the mission column; the pick list (CHOOSE A MISSION)
 NMS = 8
 MS_LX, MS_LY0, MS_LDY, MS_PW, MS_PH = 148, 580, 300, 256, 164
@@ -181,7 +183,7 @@ def build_page(main):
     anim = copy.deepcopy(anim0); anim.update(guid=t2guid.guid(), parent=root["guid"])
     b.items += [root, anim]
     a = anim["guid"]
-    nr.frame(b, a, "WLF CLAN", "OVERVIEW", tabs_labels=TABS, active_tab=0, wk=(1, 1, 0), prompts=4)
+    nr.frame(b, a, "WLF CLAN", "OVERVIEW", tabs_labels=TABS_SHOWN, active_tab=0, wk=(1, 1, 0), prompts=4)
     b.text("ldTx", a, b.tl(nr.L0, 900, nr.R1 - nr.L0, 200), "", nr.pt(26), nr.GREY, align=1, tracking=3, multiline=1, visible=0)
 
     # ---------------------------------------------------------------- OVERVIEW
@@ -341,7 +343,13 @@ def build_page(main):
     b.text("jtTitle", jt, nr.lm(JR_R0, 584 - 50, nr.R1 - JR_R0, 100), "", nr.pt(38), nr.WHITE, tracking=2)
     b.text("jtF0", jt, nr.lm(JR_R0, 692 - 30, nr.R1 - JR_R0, 60), "", nr.pt(22), nr.WHITE, tracking=2)
     b.text("jtF1", jt, nr.lm(JR_R0, 784 - 34, nr.R1 - JR_R0, 68), "", nr.pt(22), nr.WHITE, tracking=2)
-    b.rect("jtRule", jt, b.tl(JR_R0, 856, nr.R1 - JR_R0, nr.HAIR), nr.WHITE, 40)
+    b.rect("jtRule", jt, b.tl(JR_R0, 856, nr.R1 - JR_R0, nr.HAIR), nr.WHITE, 40, visible=0)       # (12-08: the READ THE JOURNAL box divides the facts from the text now)
+    bj = b.group("jtB", jt, b.tl(JR_R0, JT_BTN_Y, nr.R1 - JR_R0, JT_BTN_H))["guid"]        # a boxed key prompt, big: the key glyph + READ THE JOURNAL, centred as one block
+    b.rect("jtBBg", bj, b.fill(), 0xFF141414, 220)
+    for sd, bx in (("T", b.tl(0, 0, nr.R1 - JR_R0, 4)), ("B", b.tl(0, JT_BTN_H - 4, nr.R1 - JR_R0, 4)), ("L", b.tl(0, 0, 4, JT_BTN_H)), ("R", b.tl(nr.R1 - JR_R0 - 4, 0, 4, JT_BTN_H))):
+        b.rect("jtB" + sd, bj, bx, nr.WHITE, 70)
+    b.image("jtBKg", bj, b.tl(0, (JT_BTN_H - 64) / 2, 64, 64), "menu:select", 0xFFFFFFFF)
+    b.text("jtBTx", bj, nr.lm(90, JT_BTN_H / 2 - 32, 900, 64), "READ THE JOURNAL", nr.pt(28), nr.WHITE, tracking=4)
     for k in range(NJP):
         b.text(f"jtCap{k}", jt, b.tl(JT_X, JT_Y0 + 200 * k, JT_W, 40), "", nr.pt(17), nr.GREY, tracking=3)
         b.text(f"jtBo{k}", jt, b.tl(JT_X, JT_Y0 + 200 * k + JT_CAP_H, JT_W, 1000), "", JT_PT, nr.WHITE, multiline=1, valign=0, tracking=1)
@@ -459,6 +467,8 @@ def add_clan13_page(wdir):
     main = json.load(open(os.path.join(wdir, "to1", "main-menu.widget.json"), encoding="utf-8"))
     json.dump(build_page(main), open(os.path.join(wdir, "to1", PAGE + ".widget.json"), "w", encoding="utf-8"), indent=4)
     json.dump(build_stats_page(main), open(os.path.join(wdir, "to1", STATS_PAGE + ".widget.json"), "w", encoding="utf-8"), indent=4)
+    import clan13_profile                                    # CLAN > PROFILE (12-08): the player's lifetime record, its own page
+    clan13_profile.add_profile_page(wdir)
     return 1
 
 
@@ -718,7 +728,7 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
     H = _lines(secs[1], "H")[0]
     week, dow, mv, done = int(H[1]), int(H[2]), int(H[4]), int(H[8])
     nr.demo_header(by, "WLF CLAN" if H[3] == "W" else "SERAPHITE CLAN", TABS[tab])
-    nr.demo_tabs(by, TABS, tab)
+    nr.demo_tabs(by, TABS_SHOWN, TABS_SHOWN.index(TABS[tab]))
     nr.demo_week(by, week, dow, done)
     for g, on in (("ov", tab == 0), ("sv", tab == 1), ("rds", tab == 2), ("jrn", tab == 3), ("ms", tab == 4)):
         vis(g, on)
@@ -770,7 +780,7 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
             on = i < len(recs)
             vis(f"ovRecLn{i}", on); txt(f"ovRecDay{i}", f"DAY {recs[i][8]}" if on else ""); fit(f"ovRecTx{i}", recs[i][3].capitalize() if on else "")
         if U:
-            prompts = [("menu:select", "JOURNAL", True, "menu:select")] + prompts
+            prompts = [("menu:select", "READ THE JOURNAL", True, "menu:select")] + prompts
     elif tab == 1:
         txt("svCount", str(len(P)))
         rows = _rows_by_role(P)
@@ -942,6 +952,10 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
             d = rows_f[fc]
             _sect(by, "jtS", JR_R0, nr.R1, f"WEEK {fwk}  |  DAY {d[2]}" if int(d[1]) > 0 else "WEEK 1  |  THE START")
             fit("jtTitle", d[5])
+            from chat_widgets import twf
+            bt = twf("READ THE JOURNAL", by["jtBTx"]["pointSize"]) + 15 * by["jtBTx"].get("tracking.x", 0.0) * 0.25     # (clan13_profile.tw)
+            bx = (nr.R1 - JR_R0 - (64 + 26 + bt)) / 2.0 + 9                                # key glyph + label centred in the button (+9: the ring glyph's own margin, ink-measured)
+            by["jtBKg"]["pivotAs.x"] = bx; by["jtBTx"]["pivotAs.x"] = bx + 90
             f0 = []
             if d[7]:
                 f0.append(_grey("RAID") + "   " + d[7] + ("   " + _grey("WON" if d[8] == "1" else "LOST") if d[8] in ("0", "1") else ""))
@@ -1148,6 +1162,13 @@ def preview(wdir, out_dir, db=None):
     out(demo(page, 2, secs, rpl=rpl, rdfoc=1), "clan13-raids-noreplay")
     out(stats_demo(spage), "clan13x-stats")
     out(stats_demo(spage, post=True), "clan13x-post")
+    import clan13_profile, rank_icons
+    rank_icons.main(icd, make_icons.save_variants)
+    ppage = clan13_profile.build_profile_page(main)
+    for it in ppage["items"]:
+        if it["name"] == "bgBlur":
+            it["visible"] = 0
+    out(clan13_profile.demo(ppage), "clan13p-profile")
     n1, n2 = len(page["items"]), len(spage["items"])
     print(f"widgets: clan13 {n1}, clan13x {n2} (gui2 limit 1024)")
 
