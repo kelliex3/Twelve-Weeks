@@ -488,7 +488,7 @@ function createJobs({ runtime, config, paths, log, send, getWindow, mode, locale
         `UNINSTALL: ${
           mod ? `${mod.moved} mod entries left ${gameDir}, ${mod.folder} ${mod.deleted ? 'deleted' : 'not there'}` : 'no game folder set'
         }; client ${dir} ${
-          client.deletedDir ? 'deleted' : `${client.removed} entries deleted, kept: ${client.kept.join(', ') || '-'}`
+          client.deletedDir ? 'deleted' : `${client.removed} entries deleted, kept: ${client.kept.join(', ') || '-'}${client.failed && client.failed.length ? `, Windows would not delete: ${client.failed.join(', ')}` : ''}`
         }`,
       );
       let launcher = false;

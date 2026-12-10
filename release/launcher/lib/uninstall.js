@@ -56,20 +56,29 @@ async function removeMod(game, deps) {
  * @returns {{dir: string, removed: number, kept: string[], deletedDir: boolean}}
  */
 function removeClient(dir, { ours }) {
-  const out = { dir, removed: 0, kept: [], deletedDir: false };
+  // failed: entries Windows would not delete (EPERM: an antivirus / folder rights); the rest still goes and the uninstall finishes
+  const out = { dir, removed: 0, kept: [], failed: [], deletedDir: false };
   if (!dir || !exists(dir)) return out;
   if (ours) {
-    rm(dir);
-    out.deletedDir = true;
-    return out;
+    try {
+      rm(dir);
+      out.deletedDir = true;
+      return out;
+    } catch {
+      /* fall through: entry by entry, the ones that refuse are reported */
+    }
   }
   for (const n of fs.readdirSync(dir)) {
-    if (CLIENT_ENTRY.test(n)) {
-      rm(path.join(dir, n));
-      out.removed++;
+    if (ours || CLIENT_ENTRY.test(n)) {
+      try {
+        rm(path.join(dir, n));
+        out.removed++;
+      } catch (e) {
+        out.failed.push(`${n} (${e.code || e.message})`);
+      }
     } else out.kept.push(n);
   }
-  if (!out.kept.length) {
+  if (!out.kept.length && !out.failed.length) {
     try {
       fs.rmdirSync(dir);
       out.deletedDir = true;

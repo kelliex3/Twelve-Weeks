@@ -43,6 +43,37 @@ const JOURNAL = '.t2r-update.json';
  * @returns {string}
  */
 const journalPath = (dir) => path.join(dir, JOURNAL);
+// on some PCs Windows refuses to DELETE files the launcher made (EPERM on unlink: an antivirus, Controlled Folder Access, folder
+// rights) while writing them still works. A finished update then left its journal behind and Play refused for ever ("the last update did not
+// finish"), even after Update / Repair said the client is up to date. When the journal cannot be deleted it is rewritten in place as
+// {"done": true}; such a journal is not pending (hasPendingUpdate, recoverStaged).
+/**
+ * Remove the update journal, or mark it done when Windows will not delete it.
+ * @param {string} dir
+ * @returns {Promise<void>}
+ */
+async function dropJournal(dir) {
+  try {
+    await fsp.unlink(journalPath(dir));
+  } catch (e) {
+    if (e.code === 'ENOENT') return;
+    try {
+      fs.writeFileSync(journalPath(dir), JSON.stringify({ done: true }));
+    } catch {}
+  }
+}
+/**
+ * Whether a journal file's text is a finished (done) journal.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function journalDone(text) {
+  try {
+    return JSON.parse(text).done === true;
+  } catch {
+    return false;
+  }
+}
 /**
  * Atomically apply staged staged-file entries.
  * @param {object[]} list
@@ -68,7 +99,7 @@ async function applyStaged(list, dir, manifest) {
     await fsp.mkdir(path.dirname(dest), { recursive: true });
     await moveInto(dest + '.new', dest);
   }
-  await fsp.unlink(journalPath(dir)).catch(() => {});
+  await dropJournal(dir);
   return { applied: files.length };
 }
 // Completes an interrupted applyStaged(). { pending: false } = nothing to do; { pending: true, complete: bool, missing: [paths] }.
@@ -116,11 +147,10 @@ async function recoverStaged(dir) {
     j = JSON.parse(fs.readFileSync(journalPath(dir), 'utf8'));
   } catch (e) {
     if (e.code === 'ENOENT') return { pending: false };
-    try {
-      fs.unlinkSync(journalPath(dir));
-    } catch {}
+    await dropJournal(dir);
     return { pending: false };
   }
+  if (j && j.done === true) return { pending: false };
   const sig = await journalSig(dir, j),
     hit = _recCache.get(dir);
   if (hit && hit.sig === sig) return hit.res;
@@ -154,7 +184,7 @@ async function recoverStaged(dir) {
   }
   if (!missing.length) {
     _recCache.delete(dir);
-    await fsp.unlink(journalPath(dir)).catch(() => {});
+    await dropJournal(dir);
     return { pending: true, complete: true, missing };
   }
   const res = { pending: true, complete: false, missing };
@@ -208,4 +238,4 @@ async function sweepStale(manifest, dir) {
   return n;
 }
 
-module.exports = { journalPath, pruneOld, applyStaged, recoverStaged, sweepStale };
+module.exports = { journalPath, dropJournal, journalDone, pruneOld, applyStaged, recoverStaged, sweepStale };

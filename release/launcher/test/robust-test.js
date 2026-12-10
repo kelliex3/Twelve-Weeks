@@ -217,6 +217,18 @@ upd.tunables.freeBytes = () => 500 * 1024 ** 3;
     fs.writeFileSync(upd.journalPath(dir), '{nope');
     assert.strictEqual((await upd.recoverStaged(dir)).pending, false);
     assert.ok(!upd.hasPendingUpdate(dir));
+    // Windows refuses to delete the finished journal (EPERM): it is marked done in place and Play no longer refuses
+    fs.writeFileSync(path.join(dir, 'a.dat'), a.data);
+    fs.writeFileSync(upd.journalPath(dir), JSON.stringify({ version: '76', files: [{ path: 'a.dat', sha256: a.sha256, size: a.size }] }));
+    const unl = fs.promises.unlink;
+    fs.promises.unlink = async () => { const e = new Error('EPERM: operation not permitted, unlink'); e.code = 'EPERM'; throw e; };
+    try {
+      const r3 = await upd.recoverStaged(dir);
+      assert.strictEqual(r3.complete, true);
+    } finally { fs.promises.unlink = unl; }
+    assert.ok(fs.existsSync(upd.journalPath(dir)));
+    assert.ok(!upd.hasPendingUpdate(dir));
+    assert.strictEqual((await upd.recoverStaged(dir)).pending, false);
   });
 
   await T('whole update through downloadAll+applyStaged: interrupted download leaves the old client untouched', async () => {

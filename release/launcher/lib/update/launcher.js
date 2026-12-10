@@ -8,7 +8,7 @@ const path = require('path');
 const { baseUrl } = require('./util');
 const { request } = require('./net');
 const { downloadFile } = require('./files');
-const { journalPath } = require('./staging');
+const { journalPath, dropJournal, journalDone } = require('./staging');
 
 // Never update while the game runs: it holds the Steam helper's exe (client\steam\t2r-steam.exe) and the update would fail on that file halfway.
 // status -> { running, starting } (game.gameStatus). Resolves silently when idle; a failed poll never blocks.
@@ -155,7 +155,7 @@ function cmpVersion(a, b) {
  * @returns {void}
  */
 async function clearJournal(dir) {
-  await fs.promises.unlink(journalPath(dir)).catch(() => {});
+  await dropJournal(dir);
 }
 /**
  * Check whether a deferred launcher update is pending.
@@ -164,7 +164,7 @@ async function clearJournal(dir) {
  */
 const hasPendingUpdate = (dir) => {
   try {
-    return fs.existsSync(journalPath(dir));
+    return fs.existsSync(journalPath(dir)) && !journalDone(fs.readFileSync(journalPath(dir), 'utf8'));
   } catch {
     return false;
   }
