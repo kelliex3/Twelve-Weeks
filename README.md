@@ -56,10 +56,10 @@ Although Twelve Weeks is mostly a one-person project, it wouldn't be the same wi
 
 **DEVS**
 - **Kellie**: creator, project lead and design (gameplay, melee, clans, maps, site, launcher).
+- - **qntm**: server hosting, funding, general help, and being an awesome friend :3
 - **OmegaMan**: launcher code cleanup, the Linux port, Rich Presence support.
   
 **HELP**
-- **DeepQuantum**: server hosting, funding, general help, and being an awesome friend :3
 - **Wedge**: male character animations (not in yet) and the Frontier rifle animations.
 - Everyone who playtested and sent bug reports.
 
