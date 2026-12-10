@@ -1553,6 +1553,7 @@ impl Admin {
         let Some((_, m)) = self.find_report(code) else {
             return json!({"ok": false, "error": "no such report"});
         };
+        let replay = crate::replayrep::info(&crate::replayrep::dir(&self.dbdir), &m.get("code").map(py::to_str).unwrap_or_default(), None);
         let mut meta = (*m).clone();
         meta.remove("clipKey");
         let exts = [".txt", ".log", ".json", ".md", ".ini", ".cfg", ".csv", ".xml"];
@@ -1568,7 +1569,63 @@ impl Admin {
                 Value::Object(o)
             })
             .collect();
-        json!({"ok": true, "meta": meta, "files": files})
+        json!({"ok": true, "meta": meta, "files": files, "replay": replay})
+    }
+
+    /// The match recording kept for a player report (R<n>) as a download: (path, size, file name).
+    pub fn preport_replay(&self, id: &str) -> Option<(PathBuf, u64, String)> {
+        let nid = id.trim_start_matches(['R', 'r']).parse::<i64>().ok()?;
+        let raw = crate::private::preport(&self.ac_db(), nid)?;
+        let mid = raw.get("mid").and_then(Value::as_str).unwrap_or("").to_string();
+        let code = format!("R{}", nid);
+        let (p, n) = crate::replayrep::file(&crate::replayrep::dir(&self.dbdir), &code, &mid)?;
+        Some((p, n, format!("{}-{}.t2rr.gz", code, mid)))
+    }
+
+    /// The match recording kept for a bug report (R-XXXX; `mid` picks one of its matches, else the newest) as a download.
+    pub fn report_replay(&self, code: &str, mid: &str) -> Option<(PathBuf, u64, String)> {
+        let (_, m) = self.find_report(code)?;
+        let code = m.get("code").map(py::to_str).unwrap_or_default();
+        let dir = crate::replayrep::dir(&self.dbdir);
+        let mid = if mid.is_empty() { crate::replayrep::find(&dir, &code, None).into_iter().next()?.1.get("mid")?.as_str()?.to_string() } else { mid.to_string() };
+        let (p, n) = crate::replayrep::file(&dir, &code, &mid)?;
+        Some((p, n, format!("{}-{}.t2rr.gz", code, mid)))
+    }
+
+    /// Every new bug report asks the daemon to keep the recordings of its reporter's last dedicated matches (the match servers delete
+    /// recordings a few hours after the match). One pass per 30 s; a report is asked once (<db dir>/rec-bug-asked.txt) when the daemon answers,
+    /// or marked when it is older than 12 h (the matches are gone from the match servers by then).
+    pub fn bug_rec_pass(&self) {
+        if self.reports.is_empty() || std::env::var("T2R_REC_KEEP").map(|v| v == "0").unwrap_or(false) {
+            return;
+        }
+        let marker = self.dbdir.join("rec-bug-asked.txt");
+        let asked: HashSet<String> = std::fs::read_to_string(&marker).unwrap_or_default().lines().map(|l| l.trim().to_string()).collect();
+        let mut done: Vec<String> = Vec::new();
+        for (dir, m) in self.report_metas() {
+            let code = m.get("code").map(py::to_str).unwrap_or_default().to_uppercase();
+            if code.is_empty() || asked.contains(&code) {
+                continue;
+            }
+            let age = std::fs::metadata(&dir).and_then(|md| md.modified()).ok().and_then(|t| std::time::SystemTime::now().duration_since(t).ok()).map(|d| d.as_secs()).unwrap_or(u64::MAX);
+            if age > 12 * 3600 {
+                done.push(code);
+                continue;
+            }
+            let body = json!({"tag": code, "steamid": m.get("steamId").map(py::to_str).unwrap_or_default(), "name": m.get("name").map(py::to_str).unwrap_or_default()});
+            match self.call("/rec-keep", Some(&body), 5.0) {
+                Ok(_) => done.push(code),
+                Err(_) => {} // the daemon is down: asked again on the next pass
+            }
+        }
+        if !done.is_empty() {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&marker) {
+                for c in done {
+                    let _ = writeln!(f, "{}", c);
+                }
+            }
+        }
     }
 
     pub fn report_video(&self, code: &str, name: &str) -> Option<(PathBuf, &'static str, u64)> {
@@ -2218,6 +2275,10 @@ impl Admin {
             o.insert("targetReports".into(), Value::Array(others.into_iter().filter(|x| x.get("id").and_then(Value::as_i64) != Some(nid)).collect()));
             o.insert("mute".into(), tgt.map(|g| self.mute_state(g)).unwrap_or(Value::Null));
             o.insert("ban".into(), tgt.map(|g| self.ban_state(g)).unwrap_or(Value::Null));
+            // the reported player's voice in that match, when the match server kept it for this report
+            o.insert("voice".into(), crate::voice::info(&crate::voice::dir(&self.dbdir), &format!("R{}", nid), &mid));
+            // the whole match recording kept for this report (download)
+            o.insert("replay".into(), crate::replayrep::info(&crate::replayrep::dir(&self.dbdir), &format!("R{}", nid), Some(&mid)));
             if let Some(Value::Array(ro)) = o.get_mut("roster") {
                 for p in ro.iter_mut() {
                     if let Some(po) = p.as_object_mut() {
@@ -2260,6 +2321,14 @@ impl Admin {
         self.audit(&format!("PLAYER REPORT R{} -> {} by {}", nid, state, if who.is_empty() { "?" } else { who }));
         self.state().preports_new = None;
         Ok(json!({"ok": true, "id": nid, "state": state}))
+    }
+
+    /// The reported player's match voice of one player report as a WAV (see voice.rs).
+    pub fn preport_voice(&self, id: &str) -> Option<(PathBuf, u64)> {
+        let nid = id.trim_start_matches(['R', 'r']).parse::<i64>().ok()?;
+        let raw = crate::private::preport(&self.ac_db(), nid)?;
+        let mid = raw.get("mid").and_then(Value::as_str).unwrap_or("").to_string();
+        crate::voice::wav_file(&crate::voice::dir(&self.dbdir), &format!("R{}", nid), &mid)
     }
 
     pub fn preport_demo(&self, id: &str, demo: &str) -> Option<(PathBuf, u64)> {
