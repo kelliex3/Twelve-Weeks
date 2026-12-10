@@ -3,9 +3,9 @@ use sha2::{Digest, Sha256};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
+use std::time::{Duration, Instant, SystemTime};
 
 const HWID_HEX: usize = 24;
 const HWID_MIN_MATCH: usize = 2;
@@ -114,7 +114,73 @@ fn verdict(banned: bool, reason: &str) -> Value {
     json!({"banned": banned, "reason": reason})
 }
 
+const DERIVED_TTL: Duration = Duration::from_secs(60);
+const DERIVED_RETRY: Duration = Duration::from_secs(5);
+
+struct Derived {
+    banned_ids: Option<Vec<(String, String)>>,
+    hashes: Option<HashMap<String, String>>,
+}
+
+impl Derived {
+    fn complete(&self) -> bool {
+        self.banned_ids.is_some() && self.hashes.is_some()
+    }
+}
+
+type DerivedKey = (PathBuf, Option<(SystemTime, u64)>);
+
+struct DerivedEntry {
+    key: DerivedKey,
+    at: Instant,
+    d: Arc<Derived>,
+}
+
+static DERIVED: Mutex<Option<DerivedEntry>> = Mutex::new(None);
+static DERIVE_BUILD: Mutex<()> = Mutex::new(());
+
+fn file_key(p: Option<&Path>) -> Option<(SystemTime, u64)> {
+    let m = std::fs::metadata(p?).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+
+fn shared_derived(key: &DerivedKey, build: impl FnOnce() -> Derived) -> Arc<Derived> {
+    let look = |any_age: bool| -> Option<Arc<Derived>> {
+        let g = DERIVED.lock().unwrap_or_else(|e| e.into_inner());
+        g.as_ref()
+            .filter(|e| e.key == *key && (any_age || e.at.elapsed() < if e.d.complete() { DERIVED_TTL } else { DERIVED_RETRY }))
+            .map(|e| e.d.clone())
+    };
+    if let Some(d) = look(false) {
+        return d;
+    }
+    let guard = match DERIVE_BUILD.try_lock() {
+        Ok(g) => g,
+        Err(TryLockError::Poisoned(p)) => p.into_inner(),
+        Err(TryLockError::WouldBlock) => {
+            if let Some(d) = look(true) {
+                return d;
+            }
+            DERIVE_BUILD.lock().unwrap_or_else(|e| e.into_inner())
+        }
+    };
+    if let Some(d) = look(false) {
+        return d;
+    }
+    let d = Arc::new(build());
+    *DERIVED.lock().unwrap_or_else(|e| e.into_inner()) = Some(DerivedEntry { key: key.clone(), at: Instant::now(), d: d.clone() });
+    drop(guard);
+    d
+}
+
+fn open_ro(db: &Path) -> Option<Connection> {
+    let c = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).ok()?;
+    let _ = c.busy_timeout(Duration::from_secs(2));
+    Some(c)
+}
+
 fn check(db: Option<&Path>, ban_path: Option<&Path>, hashes: &[String], steamids: &[String], tokens: &[String]) -> Value {
+    let bans_key = file_key(ban_path);
     let bans = match ban_path {
         Some(p) => parse_bans(p),
         None => Bans::default(),
@@ -148,12 +214,11 @@ fn check(db: Option<&Path>, ban_path: Option<&Path>, hashes: &[String], steamids
         Some(d) if !bans.ids.is_empty() || !bans.names.is_empty() => d,
         _ => return verdict(false, ""),
     };
-    let c = match Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX) {
-        Ok(c) => c,
-        Err(_) => return verdict(false, ""),
-    };
-    let _ = c.busy_timeout(Duration::from_secs(2));
-    db_check(&c, &bans, steamids, mine).unwrap_or_else(|| verdict(false, ""))
+    let d = shared_derived(&(db.to_path_buf(), bans_key), || match open_ro(db) {
+        Some(c) => derive(&c, &bans),
+        None => Derived { banned_ids: None, hashes: None },
+    });
+    db_check(db, &bans, &d, steamids, mine).unwrap_or_else(|| verdict(false, ""))
 }
 
 fn col(c: &Connection, sql: &str, p: impl rusqlite::Params) -> Option<Vec<rusqlite::types::Value>> {
@@ -176,8 +241,17 @@ fn sid_int(s: &str) -> Option<i64> {
     s.parse::<i64>().ok()
 }
 
-fn db_check(c: &Connection, bans: &Bans, steamids: &[String], mut mine: Vec<String>) -> Option<Value> {
-    let ph = placeholders();
+fn derive(c: &Connection, bans: &Bans) -> Derived {
+    match banned_ids_of(c, bans) {
+        Some(ids) => {
+            let hashes = hashes_of(c, bans, &ids);
+            Derived { banned_ids: Some(ids), hashes }
+        }
+        None => Derived { banned_ids: None, hashes: None },
+    }
+}
+
+fn banned_ids_of(c: &Connection, bans: &Bans) -> Option<Vec<(String, String)>> {
     let mut banned_ids: Vec<(String, String)> = bans.ids.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     let mut seen_ids: HashSet<String> = bans.ids.keys().cloned().collect();
     for (n, why) in &bans.names {
@@ -189,15 +263,14 @@ fn db_check(c: &Connection, bans: &Bans, steamids: &[String], mut mine: Vec<Stri
             }
         }
     }
-    for s in steamids {
-        if let Some((_, r)) = banned_ids.iter().find(|(k, _)| k == s) {
-            return Some(verdict(true, r));
-        }
-    }
+    Some(banned_ids)
+}
+
+fn hashes_of(c: &Connection, bans: &Bans, banned_ids: &[(String, String)]) -> Option<HashMap<String, String>> {
     let mut derived: HashMap<String, String> = HashMap::new();
     let mut toks: Vec<(String, String)> = Vec::new();
     let mut tok_seen: HashSet<String> = HashSet::new();
-    for (sid, why) in &banned_ids {
+    for (sid, why) in banned_ids {
         let n = sid_int(sid)?;
         for v in col(c, "SELECT token FROM players WHERE steamid=?", [n])? {
             if let Some(t) = text_of(&v) {
@@ -228,12 +301,27 @@ fn db_check(c: &Connection, bans: &Bans, steamids: &[String], mut mine: Vec<Stri
             }
         }
     }
+    Some(derived)
+}
+
+fn db_check(db: &Path, bans: &Bans, d: &Derived, steamids: &[String], mut mine: Vec<String>) -> Option<Value> {
+    let ph = placeholders();
+    let banned_ids = d.banned_ids.as_ref()?;
     for s in steamids {
-        let n = sid_int(s)?;
-        for v in col(c, "SELECT hash FROM hwids WHERE steamid=?", [n])? {
-            if let Some(h) = text_of(&v) {
-                if !mine.contains(&h) {
-                    mine.push(h);
+        if let Some((_, r)) = banned_ids.iter().find(|(k, _)| k == s) {
+            return Some(verdict(true, r));
+        }
+    }
+    let derived = d.hashes.as_ref()?;
+    if !steamids.is_empty() {
+        let c = open_ro(db)?;
+        for s in steamids {
+            let n = sid_int(s)?;
+            for v in col(&c, "SELECT hash FROM hwids WHERE steamid=?", [n])? {
+                if let Some(h) = text_of(&v) {
+                    if !mine.contains(&h) {
+                        mine.push(h);
+                    }
                 }
             }
         }
@@ -296,6 +384,34 @@ mod tests {
         assert_eq!(v, json!({"banned": true, "reason": ""}));
         let v = check(None, Some(&b), &["aabbccddeeff001122334456".into()], &["76561190000000002".into()], &[]);
         assert_eq!(v, json!({"banned": false, "reason": ""}));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn name_bans_shared_until_list_changes() {
+        let d = std::env::temp_dir().join(format!("t2r-ban-names-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let db = d.join("t2r.db");
+        let b = d.join("bans.txt");
+        let w = Connection::open(&db).unwrap();
+        w.execute_batch(
+            "CREATE TABLE players(token TEXT PRIMARY KEY, name TEXT, steamid INTEGER);
+             CREATE TABLE hwids(hash TEXT, token TEXT, steamid INTEGER, name TEXT);
+             INSERT INTO players VALUES('t1', 'BadGuy', 76561190000000009);
+             INSERT INTO hwids VALUES('aaaaaaaaaaaaaaaaaaaaaaa1', 't1', 76561190000000009, 'BadGuy');
+             INSERT INTO hwids VALUES('aaaaaaaaaaaaaaaaaaaaaaa2', 't1', 76561190000000009, 'BadGuy');",
+        )
+        .unwrap();
+        std::fs::write(&b, "badguy # reason: alt\n").unwrap();
+        let sid = ["76561190000000009".to_string()];
+        let alt = ["aaaaaaaaaaaaaaaaaaaaaaa1".to_string(), "aaaaaaaaaaaaaaaaaaaaaaa2".to_string()];
+        assert_eq!(check(Some(&db), Some(&b), &[], &sid, &[]), json!({"banned": true, "reason": "alt"}));
+        assert_eq!(check(Some(&db), Some(&b), &alt, &[], &[]), json!({"banned": true, "reason": "alt"}));
+        w.execute_batch("DELETE FROM players; DELETE FROM hwids;").unwrap();
+        assert_eq!(check(Some(&db), Some(&b), &alt, &[], &[]), json!({"banned": true, "reason": "alt"}));
+        std::fs::write(&b, "someoneelse # reason: x\n").unwrap();
+        assert_eq!(check(Some(&db), Some(&b), &alt, &sid, &[]), json!({"banned": false, "reason": ""}));
+        drop(w);
         let _ = std::fs::remove_dir_all(&d);
     }
 }
