@@ -497,6 +497,42 @@ fn main() {
     dd.stop_links();
     f.stop.store(true, Ordering::SeqCst);
 
+    let fb = Fake::start();
+    let bd = Arc::new(Dedicated::new(2, vec![Region::new("blk", "127.0.0.1", 17998, fb.port as i64, None)], "s3cret".into(), sys_clock(), fake_sid));
+    let gate = Arc::new(AtomicBool::new(false));
+    let seen: Arc<Mutex<Vec<u32>>> = Default::default();
+    let (g2, s2) = (gate.clone(), seen.clone());
+    bd.set_hooks(
+        Arc::new(move |sid, _, _| {
+            while !g2.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            s2.lock().push(sid);
+        }),
+        Arc::new(|_, _| {}),
+    );
+    bd.start_links();
+    let rb = bd.regions[0].clone();
+    check(wait_for(8.0, || rb.healthy()), "blocked hook: link up + pong");
+    logs_take();
+    for s in [0x51u32, 0x52] {
+        fb.say(json!({"ev": "result", "sid": s, "winner": 0, "info": {}}));
+    }
+    let t0 = Instant::now();
+    let mut up = true;
+    while t0.elapsed() < Duration::from_secs(18) {
+        if !rb.healthy() {
+            up = false;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    check(up && !logs_take().iter().any(|l| l.contains("no pong for")), "a result hook blocked for 18 s (database lock) does not stop the pongs: the link stays up");
+    gate.store(true, Ordering::SeqCst);
+    check(wait_for(3.0, || *seen.lock() == [0x51, 0x52]), "...and the held events are handled in order once it returns");
+    bd.stop_links();
+    fb.stop.store(true, Ordering::SeqCst);
+
     // ---- no secret: T2R_DEDICATED switches itself off with a line
     logs_take();
     let ns = Arc::new(Dedicated::new(2, vec![Region::new("loc", "127.0.0.1", 17999, 1, None)], String::new(), sys_clock(), fake_sid));
