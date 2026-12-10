@@ -36,6 +36,36 @@ function helperBlockedError(clientDir, missing) {
   return e;
 }
 
+// Steam and the helper ran with different Windows rights (one as administrator), so SteamAPI_Init failed and the game ran without the
+// helper ("cannot connect to online mode"); the reason was only in t2r-steam.log. The helper logs "admin: steam <yes|no>, this helper <yes|no>
+// - MISMATCH: ...". Returns the error to show (helperBlocked: Play stops with it), or null when the log does not say so.
+const ADMIN_MISMATCH_MSG = {
+  ny:
+    "Steam and Twelve Weeks must run with the same Windows rights, or the Steam helper cannot reach Steam and matches do not work. The launcher runs as administrator and Steam does not. Start both the same way - best: neither as administrator (right-click the launcher and Steam > Properties > Compatibility and untick \"Run this program as an administrator\"). Then close both, start Steam first, then the launcher, and press Play again.",
+  yn:
+    "Steam and Twelve Weeks must run with the same Windows rights, or the Steam helper cannot reach Steam and matches do not work. Steam runs as administrator and the launcher does not. Start both the same way - best: neither as administrator (right-click the launcher and Steam > Properties > Compatibility and untick \"Run this program as an administrator\"). Then close both, start Steam first, then the launcher, and press Play again.",
+  x:
+    "Steam and Twelve Weeks must run with the same Windows rights, or the Steam helper cannot reach Steam and matches do not work. One of them runs as administrator and the other does not. Start both the same way - best: neither as administrator (right-click the launcher and Steam > Properties > Compatibility and untick \"Run this program as an administrator\"). Then close both, start Steam first, then the launcher, and press Play again.",
+};
+/**
+ * @param {string} logf the helper's log file
+ * @returns {Error|null}
+ */
+function adminMismatchError(logf) {
+  let t = '';
+  try {
+    t = fs.readFileSync(logf, 'utf8');
+  } catch {
+    return null;
+  }
+  if (!/MISMATCH: Steam and the game must both run as admin/.test(t)) return null;
+  const m = /admin: steam (yes|no), this helper (yes|no)/.exec(t);
+  const k = m ? (m[1] === 'no' && m[2] === 'yes' ? 'ny' : m[1] === 'yes' && m[2] === 'no' ? 'yn' : 'x') : 'x';
+  const e = new Error(ADMIN_MISMATCH_MSG[k]); // whole sentences: the launcher's translation tables match them as they are
+  e.helperBlocked = true;
+  return e;
+}
+
 // Node reports every Windows error it does not know as UNKNOWN. This asks Windows for the real number (225 = virus found, 1260 / 4551 = blocked
 // by a policy), the installed antivirus names and the Smart App Control state (0 off, 1 on, 2 evaluation). Log only. The helper without
 // arguments exits at once.
@@ -149,6 +179,13 @@ async function startSteamHelper(clientDir, cfg, server, log, deps = {}) {
     if (!exited) return null; // still waiting for Steam (the helper keeps going)
     // 0.1.51: the exit code says why (a one-line helper log and nothing else): 2 = SteamAPI_Init failed, 3 = steam_api64.dll missing / not loadable
     const why = code === 2 ? 'Steam init failed' : code === 3 ? 'steam_api64.dll could not be loaded' : 'exit code ' + code;
+    if (code === 2) {
+      const adm = adminMismatchError(logf); // retrying cannot help: the rights stay the same until both are restarted
+      if (adm) {
+        log('Steam helper: Steam and the helper run with different administrator rights (t2r-steam.log MISMATCH) - not starting the game.');
+        throw adm;
+      }
+    }
     if (attempt === 4 || !(await probe())) {
       log(`Steam helper exited at once (${why}; details in t2r-steam.log) - giving up.`);
       return null; // Steam is gone, or four tries failed
@@ -241,6 +278,8 @@ function playerName(cfg, steam, plat = process.platform) {
 
 module.exports = {
   startSteamHelper,
+  adminMismatchError,
+  ADMIN_MISMATCH_MSG,
   blockReason,
   startFailure,
   STEAM_MSG,

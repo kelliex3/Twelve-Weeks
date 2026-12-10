@@ -123,6 +123,32 @@ function renderBanSp(view) {
   btn.disabled = v.disabled;
 }
 
+let banLiftSeen = 0,
+  banLiftWait = 0;
+/**
+ * The ban was lifted in this run (the launcher stayed in single-player mode after the lift, so PLAY only offered the plain game).
+ * Once per lift: if SWITCH TO SP was pressed while banned, switch back to MP the same way as the bottom bar's button; otherwise (or while
+ * the game runs / a job is busy for more than a minute) a toast says to press SWITCH TO MP.
+ * @param {{banned: boolean, lifted?: number, sp_by_ban?: boolean}} r the ban:get answer
+ * @returns {Promise<void>}
+ */
+async function banLifted(r) {
+  if (!r || r.banned || !r.lifted || r.lifted === banLiftSeen) return;
+  banLiftSeen = r.lifted;
+  await loadSpStatus(); // the real mode first: the switch below goes the other way when sp is stale
+  if (!sp) return;
+  const free = !busy && gs.s !== 'starting' && gs.s !== 'running';
+  if (r.sp_by_ban && !free && ++banLiftWait < 15) {
+    banLiftSeen = 0; // busy (startup check, update, game): the next poll (4 s) tries again
+    return;
+  }
+  f2.log(`ban: lifted while in single-player mode - ${r.sp_by_ban && free ? 'switching back to multiplayer' : 'asking the player to press SWITCH TO MP'}`);
+  if (r.sp_by_ban && free) {
+    toast(T('The ban was lifted. Switching back to multiplayer.'), true);
+    await $('mi-switch').onclick();
+  } else toast(T('The ban was lifted. Press SWITCH TO MP to play Twelve Weeks again.'), true);
+}
+
 /**
  * Show the stored/fresh verdict now and keep following it (the main process re-checks at start and every 10 minutes).
  * @returns {void}
@@ -131,7 +157,10 @@ function startBanWatch() {
   const poll = async () => {
     try {
       const r = await f2.ban();
-      if (r && r.ok) applyBan(r);
+      if (r && r.ok) {
+        applyBan(r);
+        await banLifted(r);
+      }
     } catch (_) {
       /* next poll */
     }

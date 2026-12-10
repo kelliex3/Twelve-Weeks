@@ -433,6 +433,7 @@ function createJobs({ runtime, config, paths, log, send, getWindow, mode, locale
         result = await game.spDisable(config.values.game_dir);
         config.values.sp_mode = true;
         config.values.sp_auto = false;
+        config.values.sp_by_ban = !!(ban && ban.current().banned);
         // VN45 : Play moves other mods' loaders and *.asi / psarc files to twelve-weeks-moved; single player gets them back
         try {
           const back = quarantine.restoreMoved(config.values.game_dir, log);
@@ -444,6 +445,7 @@ function createJobs({ runtime, config, paths, log, send, getWindow, mode, locale
         result = await game.spEnable(config.values.game_dir);
         config.values.sp_mode = false;
         config.values.sp_auto = false;
+        config.values.sp_by_ban = false;
       }
       config.save();
       log(
