@@ -40474,6 +40474,14 @@ static void xdrop_arm_victim(void) {
     xdrop_arm(2, (uint32_t)g_gx.slot, *(uint32_t *)VMA(0x180138090), player_locator(dlb));
 }
 static void xdrop_one(void);
+// 12-10: the Pump Shotgun drops no ammo on a regular Execution, only on a Special Execution. Execution = a downed
+// enemy finished by shots / melee (the "Execution" award), Special Execution = the E paired move (g_gx role 1). t2r-pump-exec-ammo-old.txt = old drops.
+static int pump_exec_rule(void) {
+    static int on = -1; static uint64_t at;
+    if (on < 0 || GetTickCount64() - at > 5000) { at = GetTickCount64(); on = GetFileAttributesA("t2r-pump-exec-ammo-old.txt") == INVALID_FILE_ATTRIBUTES; }
+    return on;
+}
+static int is_pump(uint64_t w) { return w && w != ~0ULL && base_weapon(w) == fnv64("shotgun-remington-pump"); }
 static struct { uint64_t h, due; float p[3]; } g_xv[4];     // spawned execution packs: checked 1 s later
 static void xdrop_verify(void) {
     for (int i = 0; i < 4; i++) {
@@ -40509,6 +40517,18 @@ static void xdrop_one(void) {
         // 2013 ss-respawn-intro spawns the ammo pickup on the EARNER's machine only (downer / executer): a victim or a bystander screen drops nothing
         xlog("drops: execution of slot %u by slot %u - no pack on this screen (2013: only the executer's)", g_xd.victim, g_xd.killer);
         return;
+    } else if (pump_exec_rule() && is_pump(g_xd.w) && b13_ammo_for_weapon(g_xd.w, &item, &count, NULL)) {
+        // 12-10: the Pump Shotgun drops its ammo on a Special Execution only (a plain finish of a downed enemy with it drops none, kill_drop_gate):
+        // the pack is the pump's own shell, whatever b13_drop_pick would prefer. No MP pickup look ('?') -> straight into the inventory, as a purchasable kill.
+        if (count < 1) count = 1;
+        if (!strncmp(b13_name(item), "?", 2)) {
+            uint64_t q0 = inv_qty(item);
+            dc_direct(0x7258db3b9e03e625ULL /* player-inventory-add-item-quantity */, item, count, 0);
+            xlog("drops: pump special execution of slot %u: +%llu shell %llx straight into the inventory (no MP pickup look) %llu -> %llu", g_xd.victim,
+                 (unsigned long long)count, (unsigned long long)item, (unsigned long long)q0, (unsigned long long)inv_qty(item));
+            return;
+        }
+        gun = "pump special execution";
     } else {
         // the EXECUTER's spawn (2013: arg2 == local and arg1 != local, someone else downed the victim): a coin flip pistol / long ammo.
         // ONE pack per kill, on the killer's screen, spawned at the kill (not at the down)
@@ -40626,6 +40646,12 @@ static void kill_drop_gate(uint32_t killer, uint32_t victim, uint64_t weapon) {
     // ammo could be picked up where you died as if you killed someone - every screen spawned the pack (sized for ITS
     // own guns), the victim's and bystanders' too. 2013: the downer / executer gets the ammo spawn - only the killer's screen spawns it.
     if (owner != me_k) { if (lg) xlog("drops: kill by slot %u (downer slot %u), not ours - no pack on this screen", killer, owner); return; }
+    // 12-10: a plain Execution (our finish of a downed enemy, not the E move - that one returned above) with the Pump Shotgun drops no ammo;
+    // only its Special Execution does (xdrop_one). A standing pump kill keeps its shell.
+    if (down && killer == me_k && is_pump(weapon) && pump_exec_rule()) {
+        xlog("drops: pump execution of downed slot %u (not a special execution) - no ammo dropped", victim);
+        return;
+    }
     uint64_t item = 0, count = 0;
     // OUR kill WITH a purchasable drops that gun's ammo
     // (min 1), whatever is in hand by now (the pick below follows the gun in hand / last held). An ammo item with no pickup look in the MP level
