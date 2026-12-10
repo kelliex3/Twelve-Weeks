@@ -488,6 +488,9 @@ static int b13_drop_pick(int mode, uint64_t *item, uint64_t *count) {
     else if (lr_held >= 0) { *item = la_held; *count = B13_AMMO[lr_held].small; lr = lr_held; }
     else if (lr >= 0) { *item = la; *count = B13_AMMO[lr].small; }
     else return 0;
+    // user 12-10: the Specter and the Assault Rifle drop 1-3 rounds per kill (2013 dropped no Specter ammo at all; the AR's pickup was 3)
+    if (!use_pistol && lr >= 0 && (fnv64(B13_AMMO[lr].gun) == fnv64("rifle-galil") || fnv64(B13_AMMO[lr].gun) == fnv64(ASSAULT_ID)))
+        *count = 1 + t2r_rand() % 3;
     xlog("drops: 2013 %s ammo spawn: %s x%llu (pistol %d long %d, pistol in hand %d)", mode ? "executer" : "downer", b13_name(*item),
          (unsigned long long)*count, pr, lr, held_pistol);
     return 1;

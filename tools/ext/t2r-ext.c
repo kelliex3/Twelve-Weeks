@@ -2544,6 +2544,7 @@ static int reserve_cap_of(uint64_t gun) {
     for (size_t k = 0; k < sizeof WEAPON_STATS / sizeof *WEAPON_STATS; k++)
         if (fnv64(WEAPON_STATS[k].weapon) == gun) return WEAPON_STATS[k].rcap;
     if (gun == fnv64(ASSAULT_ID)) return 30;            // 2013 Assault Rifle: net10 018e9b2e max carried 30 (own pool ASSAULT_AMMO, inventory cap 30 + 20 loaded)
+    if (gun == fnv64("rifle-galil")) return 30;         // 2013 Specter: net10 ammo-galil 72dd1787 max carried 30 (PS3 patch1 net-10 0x15d38: 3 / 30, like the AR) + 20 loaded = wiki maximum ammo 50
     if (gun == fnv64("pistol-el-diablo")) return 6;     // 2013 El Diablo: net10 ammo-pistol-uber max carried 6 (own pool ammo-revolver-joel, inventory cap 6 + 6 loaded)
     if (gun == fnv64(FLAME_ID)) return 100;             // 2013 Flamethrower (net10 ammo item max 100); no WEAPON_STATS row (that table's apply loop holds 16)
     return 0;
@@ -41564,9 +41565,9 @@ static void install_weapon_tables(void) {
         *(const char **)sp = "SPECTER";
         *(uint32_t *)(sp + 0x18) = 3;
         *(uint32_t *)(sp + 0x1c) = 15;                     // wiki: starting ammunition 15
-        *(uint32_t *)(sp + 0x20) = 350;
-        *(uint32_t *)(sp + 0x24) = 420;                    // wiki: ammo 14 [420]
-        *(uint32_t *)(sp + 0x28) = 14;
+        *(uint32_t *)(sp + 0x20) = 315;                    // user 12-10 (2013 Specter page): 3 LP, 315 parts to equip
+        *(uint32_t *)(sp + 0x24) = 390;                    // ... ammo 390 parts for fifteen rounds (was 14 for 420, the Factions MP list)
+        *(uint32_t *)(sp + 0x28) = 15;
         *(const char **)(sp + 0x30) = "A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.";
     }
     // 2013 Crossbow (wiki): 3 LP, 350 parts, comes with 4 bolts, 4 more for 380 (the +40 per later purchase is not done: no escalating prices yet)
