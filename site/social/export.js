@@ -80,19 +80,46 @@ function wav(audio) {
   return new Uint8Array(buf);
 }
 
+// ffmpeg.wasm, the core downloaded once per page (~32 MB) and kept as blob URLs; each job gets its own FFmpeg
+let coreURLs = null;
+async function newFFmpeg() {
+  const { FFmpeg } = await import('./vendor/ffmpeg/index.js');
+  if (!coreURLs) {
+    const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/';
+    const blobURL = async (u, type) => {
+      const res = await fetch(u);
+      if (!res.ok) throw new Error('could not download the video converter');
+      return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }));
+    };
+    coreURLs = Promise.all([blobURL(base + 'ffmpeg-core.js', 'text/javascript'), blobURL(base + 'ffmpeg-core.wasm', 'application/wasm')]);
+    coreURLs.catch(() => { coreURLs = null; });
+  }
+  const [coreURL, wasmURL] = await coreURLs;
+  const ff = new FFmpeg();
+  await ff.load({ coreURL, wasmURL });
+  return ff;
+}
+
+// A clip this browser cannot play (HEVC / H.265 from Medal, ShadowPlay or a phone, when Windows has no HEVC extension)
+// -> H.264 MP4 the browser can play. First sound track only (Medal puts its full mix there), width capped at 1920.
+export async function toH264(file, onProgress = () => {}) {
+  const ff = await newFFmpeg();
+  try {
+    ff.on('progress', ({ progress }) => { if (progress >= 0 && progress <= 1) onProgress(progress); });
+    const ext = (file.name.match(/\.[^.]+$/) || ['.mp4'])[0].toLowerCase();
+    await ff.writeFile('in' + ext, new Uint8Array(await file.arrayBuffer()));
+    const code = await ff.exec(['-i', 'in' + ext, '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale='min(1920,iw)':-2",
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', 'out.mp4']);
+    if (code !== 0) throw new Error('the converter could not read this video');
+    return await ff.readFile('out.mp4');
+  } finally { ff.terminate(); }
+}
+
 // silent MP4 + soundtrack -> MP4 with AAC sound (the video is copied, not re-encoded)
 async function addAacSound(mp4, audio, onStatus) {
   onStatus('Adding the sound (first time: downloading the converter, ~32 MB)...');
-  const { FFmpeg } = await import('./vendor/ffmpeg/index.js');
-  const base = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/';
-  const blobURL = async (u, type) => {
-    const res = await fetch(u);
-    if (!res.ok) throw new Error('could not download the sound converter');
-    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }));
-  };
-  const ff = new FFmpeg();
+  const ff = await newFFmpeg();
   try {
-    await ff.load({ coreURL: await blobURL(base + 'ffmpeg-core.js', 'text/javascript'), wasmURL: await blobURL(base + 'ffmpeg-core.wasm', 'application/wasm') });
     onStatus('Adding the sound...');
     await ff.writeFile('v.mp4', new Uint8Array(mp4));
     await ff.writeFile('a.wav', wav(audio));
