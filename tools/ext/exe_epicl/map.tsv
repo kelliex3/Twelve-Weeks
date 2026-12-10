@@ -585,6 +585,7 @@ f7f2b0	f8e200	high	1	via tlou-ii-l.exe f8d5a0: code-vote; direct map agrees
 1e0b9ec	1e34b0b	high	1	via tlou-ii-l.exe 1e33f5b: code-exact+off; direct map agrees
 1e0b9f8	1e34b17	high	1	via tlou-ii-l.exe 1e33f67: code-exact+off; direct map agrees
 1e0ba05	1e34b24	high	1	via tlou-ii-l.exe 1e33f74: code-exact+off; direct map agrees
+1e10030	1e39200	high	0	call 5 of EnablePowerRagdoll 1d0fff0 (12-10)
 1e14040	1e3d480	high	1	via tlou-ii-l.exe 1e3c8d0: code-exact+off; direct map agrees
 1e230c0	1e4c6c0	high	1	via tlou-ii-l.exe 1e4bb10: code-exact+off; direct map agrees
 1e23700	1e4cd00	high	1	via tlou-ii-l.exe 1e4c150: code-exact+off; direct map agrees

@@ -4815,6 +4815,23 @@ static void psync_pr_tick(double t) {
     uint64_t settings = *gset;
     if (!settings) settings = fnv64("*follow-anim-ragdoll-control-settings*");
     psync_pr_state_log(c, "before");
+    // 12-10 CRASH (user's live game, R-CDSW too: exe+203fe72 <- 1e142f9 <- 1ceb19e = inside EnablePowerRagdoll): when the engine's blend-in check 0x141e10030
+    // (composite ragdoll [[char+0x898]+0x140], settings) says no, EnablePowerRagdoll falls through to the immediate path 0x141e14270 -> 0x14203fdb0, which read a
+    // body's pose pointer -1 on a puppet (1 of ~600 calls). Same check first, read-only: no blend-in possible = no power ragdoll for this kill (the old limp).
+    {
+        uint8_t *cmp0 = !IsBadReadPtr(c + 0x898, 8) ? *(uint8_t **)(c + 0x898) : NULL;
+        uint8_t *rr = cmp0 && !IsBadReadPtr(cmp0 + 0x140, 8) ? *(uint8_t **)(cmp0 + 0x140) : NULL;
+        int ok = 0;
+        if (rr && !IsBadReadPtr(rr, 0x48)) {
+            if (rr[0x44]) ok = 1;                                            // the engine returns early itself (nothing applied)
+            else if (*(uint64_t *)(rr + 0x10) == settings) ok = 1;           // same settings already: the immediate path only compares (no body walk)
+            else ok = ((uint8_t (*)(uint8_t *, uint64_t))(base + 0x141e10030ULL))(rr, settings) != 0;
+        }
+        if (!ok) {
+            xlog("power ragdoll: u%08x NOT enabled - the engine's blend-in check says no (ragdoll %p), its immediate path crashed 12-10 (exe+203fe72); the old limp runs", g_ps.uid, (void *)rr);
+            return;
+        }
+    }
     typedef uint8_t (*fn_epr)(uint8_t *, uint8_t, uint64_t, float, uint8_t);
     uint8_t last = psync_pr_old() ? 1 : 0;              // 0: kept on by the engine (FIX note above); 1: dropped unless the clip has a power-ragdoll section
     uint8_t r = ((fn_epr)(base + 0x141ceb020ULL))(c, 0, settings, 0.2f, last);

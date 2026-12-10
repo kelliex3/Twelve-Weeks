@@ -585,6 +585,7 @@ f7f2b0	f7ff10	high	1	code-vote; GAP insn equal
 1e0b9ec	1e0c59c	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 1e0b9f8	1e0c5a8	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 1e0ba05	1e0c5b5	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
+1e10030	1e10be0	high	0	call 5 of EnablePowerRagdoll 1cebbd0 (12-10)
 1e14040	1e14bf0	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 1e230c0	1e23c70	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
 1e23700	1e242b0	high	1	code-exact+off; PROVEN same function body, independent alignment agrees
