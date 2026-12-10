@@ -2,7 +2,7 @@
 
 A full build (build_release_204b.py + build_ext.py + stamp_pack.py) stays the release reference. This updates one of its outputs:
 
-  data   tools/quick_notes.py (patch notes) and/or --put members -> tools/quickpack.py update (only the changed chunks are written,
+  data   tools/quick_notes.py (patch notes), tools/quick_level.py (a stock map's level pak) and/or --put members -> tools/quickpack.py update (only the changed chunks are written,
          then FNV / sampled FNV / build id and the winmm stamps are refreshed)
   ext    the release ext (t2r-ext-abi-release.c) and the dev ext (t2r-ext-abi.c) compiled AT THE SAME TIME (build_ext.py, its content
          cache: an unchanged ext costs 0.5 s)
@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--version", default="204")
     ap.add_argument("--notes", action="store_true", help="patch notes text + pictures (quick_notes.py)")
     ap.add_argument("--notes-rev", help="patch notes inputs from this commit (reproduction checks)")
+    ap.add_argument("--level", action="append", default=[], help="stock map key whose level pak changed (tools/quick_level.py)")
     ap.add_argument("--put", action="append", default=[], help="psarc path=file")
     ap.add_argument("--ext", action="store_true", help="compile the release + dev ext in parallel")
     ap.add_argument("--slack", type=int, default=0, help="MiB of main payload slack to make first (once per full build)")
@@ -103,6 +104,14 @@ def main():
                 k, p = line.rstrip("\n").split("\t")
                 puts.append((k, p))
             step("patch notes producer (widget pak + pictures)", t0)
+        for key in a.level:
+            t0 = time.perf_counter()
+            od = os.path.join(tmp, "level-" + key)
+            subprocess.run([sys.executable, os.path.join(TOOLS, "quick_level.py"), "--tree", tree, "--map", key, "--out", od], check=True)
+            for line in open(os.path.join(od, "put.tsv"), encoding="utf-8"):
+                k, p = line.rstrip("\n").split("\t")
+                puts.append((k, p))
+            step(f"map {key} producer (level pak + stock edits + level props)", t0)
         for p in a.put:
             k, _, f = p.partition("=")
             puts.append((k, f))
