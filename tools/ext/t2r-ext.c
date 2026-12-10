@@ -50129,6 +50129,11 @@ static void feature_respawn_puppet(void) {
                 xlog("respawn puppet: slot %u stale downed state %u cleared (their 'up' message was lost)", slot, g_peer_downed[slot]);
                 g_peer_downed[slot] = 0; g_peer_knock_dir[slot] = 0; g_peer_die_dir[slot] = 0; g_peer_supine[slot] = 0; g_peer_prone_down[slot] = 0;
                 g_down_end[slot] = g_t60 ? g_t60 : 1;
+                // 12-09 (replay: a rewind past a down, the hub's grant spawned a fresh body that died at once - A 59688 'killed during the
+                // knock-down fall ... puppet <new body> takes the downed death'): the down tick still had its start (g_dn_since) and, with
+                // g_down_end set, ran the killed-while-down branch on the CURRENT puppet = the new body. The old down is over with the old body.
+                g_dn_since[slot] = 0; g_dn_since_ms[slot] = 0;
+                if (g_uc4_pup[slot].ent == h) memset(&g_uc4_pup[slot], 0, sizeof g_uc4_pup[slot]);
             }
         }
         // A respawned puppet is a new body that shows up at the old (corpse) spot or flips between two places for 3-11 frames, standing (pelvis 0.95),

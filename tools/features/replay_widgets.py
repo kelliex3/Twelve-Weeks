@@ -27,6 +27,7 @@ Built from the game's own UI elements, copied item by item (geometry, fonts, tin
         bPlay bBack bFwd | rTime rTimeTot | bPrev [rFollow on its plate] bNext | bSpd0..5 (segmented) | bView0..2 (segmented) | bExit
       rFocus: rFocusT/B/L/R              ONE outline the ext moves to the focused button (pad / keyboard focus; hidden for the mouse)
       rTip: rTipBg + rTipTx              tooltip under the hovered / focused button (its name and key)
+    rLeg: rLegShade, rLegG<k>a/b + rLegT<k>   key legend (native glyphs + labels), k 0..9
     rCursor                              pointer image (rpl-cursor) the ext moves while the system cursor is hidden
 
 Widget space 3840 x 2160, y down; bottom widgets are x-anchored to the screen centre (death_ui_widgets._bc) so ultrawide stays centred.
@@ -59,6 +60,9 @@ TEAM_NAME = (0xFF60B0E4, 0xFFE2645E)
 SPEEDS = ("1/4x", "1/2x", "1x", "2x", "4x", "8x")
 VIEWS = ("FREE", "3RD", "1ST")
 PLATE_A, FRAME_W = 150, 4             # button plate alpha (black); focus outline width
+# key legend (replay_hud.c RH_LEG_*: same numbers): left column under the title, LEG_N rows, two glyph slots + the label column
+LEG_N, LEG_X, LEG_Y0, LEG_PITCH, LEG_G, LEG_GAP = 10, 228, 380, 62, 50, 8
+LEG_TX = LEG_X + 2 * LEG_G + LEG_GAP + 24
 
 
 def buttons():
@@ -202,6 +206,17 @@ def add_replay_ui(wdir):
     tp = group("rTip", g, 9.0, vis=0)                   # tooltip under the hovered / focused button
     new.append(tl_(image(tp, "rTipBg", 0.0, SQUARE, 0xFF000000, **{"color.a": 200}), TL_X0, TIP_Y, TIP_W, TIP_H))
     new.append(tl_(text(ls["label0"], tp, "rTipTx", 1.0, "PAUSE  (K)", alignH=1), TL_X0, TIP_Y - 4, TIP_W, TIP_H + 8))
+
+    # ---- key legend, left column under the title (button-legend-slot look: the input's native glyph + the 35 pt menu-prompts label). Per row
+    # two glyph slots (rLegG<k>a / b, the second for pairs such as J L) and the label in a fixed column; the ext fills paths / texts for the
+    # device in use (keyboard keys pc/html/pc/*.svg, the pad's own set) and hides unused rows. H / Y hides the whole replay HUD.
+    lg = group("rLeg", top, 4.0)
+    new.append(D._tl(image(lg, "rLegShade", -1.0, PANEL), LEG_X - 200, LEG_Y0 - 90, 1500, LEG_N * LEG_PITCH + 180))
+    for k in range(LEG_N):
+        y = LEG_Y0 + k * LEG_PITCH
+        for j, c in enumerate("ab"):
+            new.append(tl_(image(lg, "rLegG%d%s" % (k, c), 1.0, "pc/html/pc/k.svg", mode="StretchAspect"), LEG_X + j * (LEG_G + LEG_GAP), y, LEG_G, LEG_G))
+        new.append(tl_(text(ls["label0"], lg, "rLegT%d" % k, 1.0, "PLAY / PAUSE", alignH=0), LEG_TX, y - 6, 1100, LEG_G + 12))
 
     # the pointer (rpl-cursor, hot spot top left) for when the system cursor stays hidden; above everything of the replay HUD
     new.append(tl_(image(top, "rCursor", 20.0, ICONS + "rpl-cursor.png", mode="StretchAspect", visible=0), 0, 0, 48, 48))

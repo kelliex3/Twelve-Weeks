@@ -25,6 +25,8 @@ static void rpl_reset_puppets(const char *why);                  // the hub's se
 static void rh_marks(const char *b);                             // replay_hud.c: the hub's timeline marks line
 static void rh_tick(int live);                                   // replay_hud.c: the HUD buttons, every frame of a match
 static int rh_ready(void);                                       // replay_hud.c: the t2rReplay buttons exist (else the text line below)
+static void rh_leg_text_draw(void);                              // replay_hud.c: the key legend's labels when hud-root has no rLeg widgets
+static int g_rpl_hud_off;                     // HIDE HUD (H / pad Y): the whole replay HUD hidden, the mouse turns the camera
 static int g_rpl_autostart;                   // feature_freecam: start the free camera once in this match
 static int g_rpl_view;                        // 0 free, 1 third person, 2 first person
 static int g_rpl_target = -1;                 // followed slot
@@ -145,6 +147,7 @@ static void rpl_reset_puppets(const char *why) {
         if (s == me) continue;
         g_peer_downed[s] = 0; g_dn_ep_ms[s] = 0; g_dn_ep_in[s] = 0;
         g_down_end[s] = 0; g_peer_down_at[s] = 0; g_peer_knock_dir[s] = 0;
+        g_dn_since[s] = 0; g_dn_since_ms[s] = 0;   // (else the down tick reads the cleared down as 'ended' and plays a get-up / death on the next body)
         rv_clear(s);
     }
     g_kf_mute_until = GetTickCount64() + 1500;
@@ -406,6 +409,18 @@ static void feature_replay(void) {
             xlog("replay: following slot %d '%s'", s, rpl_name(s));
         }
     }
+    // HIDE HUD: H or pad Y / triangle, again to show it
+    {   static int py;
+        WORD pb = 0; BYTE lt = 0, rt = 0; SHORT lx = 0, ly = 0;
+        pad_state(&pb, &lt, &rt, &lx, &ly);
+        int y = (pb & 0x8000) != 0, key = fc_edge('H');
+        if (key || (y && !py)) {
+            g_rpl_hud_off = !g_rpl_hud_off;
+            ui_sfx("sfx-cycle");
+            xlog("replay: HUD %s (%s)", g_rpl_hud_off ? "HIDDEN" : "shown", key ? "H" : "pad Y");
+        }
+        py = y;
+    }
     rpl_scrub_tick(now);
     if (g_rpl_target >= 0 && g_rpl_st.have && !rpl_has_slot(g_rpl_target) && now - g_rpl_st.at < 1000) {
         xlog("replay: slot %d left the recording - free camera", g_rpl_target);
@@ -423,7 +438,8 @@ static void rpl_mmss(double t, char *o, size_t n) {
 static void replay_draw(void) {
     typedef void (*fn_txt)(...);
     typedef uint64_t (*fn_meas)(const char *, float);
-    if (!g_rpl_on || match_substate() != 6 || rh_ready()) return;
+    if (g_rpl_on && match_substate() == 6 && rh_ready()) { rh_leg_text_draw(); return; }
+    if (!g_rpl_on || match_substate() != 6) return;
     char a[32], d[32], l1[160], l2[160], bar[80];
     if (!g_rpl_st.have || GetTickCount64() - g_rpl_st.at > 3000) {
         snprintf(l1, sizeof l1, "REPLAY - NO ANSWER FROM THE REPLAY HUB (%s:%u)", g_rpl_host, g_rpl_port);

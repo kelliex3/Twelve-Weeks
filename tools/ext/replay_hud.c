@@ -13,6 +13,10 @@
 // Pad: d-pad left / right moves the focus along the row, up / down between the row and the timeline (on the timeline left / right
 // skip 5 s, held: repeats), A presses, B drops the focus. Keyboard: the old keys (replay.c) keep working; Enter presses the focus.
 // Without the widgets (an older data build) replay.c's text line is drawn instead (rh_ready() = 0). Log "replay hud:".
+// Key legend: a left column under the title, one row per control - the key's
+// native glyph (pc/html/pc/*.svg, or the connected pad's own set while the pad is in use) + what it does (replay_widgets rLeg). On a data
+// build without rLeg the glyphs borrow the last timeline mark images (rMk36..47) and the labels are winmm text (rh_leg_text_draw).
+// HIDE HUD (H / pad Y, replay.c): the whole t2rReplay root hidden, the pointer given back to the camera (as the M lock) until shown again.
 
 #define RH_SKIP 5
 #define RH_NBTN 17
@@ -28,6 +32,38 @@ static const rh_btn_t RH_BTN[RH_NBTN] = {
     {NULL, NULL, ""}, {NULL, NULL, ""}};
 #define RH_NB 15                                       // buttons in use (the row order is the focus order)
 static const double RH_SPEEDS[6] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0};
+
+// key legend: replay_widgets LEG_* (same numbers)
+#define RH_LEG_N 10
+#define RH_LEG_X 228.0f
+#define RH_LEG_Y0 380.0f
+#define RH_LEG_PITCH 62.0f
+#define RH_LEG_G 50.0f
+#define RH_LEG_GAP 8.0f
+#define RH_LEG_TX (RH_LEG_X + 2 * RH_LEG_G + RH_LEG_GAP + 24.0f)
+#define RH_LEG_MK0 36                                  // no rLeg widgets: rMk36..47 carry the glyphs, the timeline marks keep rMk0..35
+typedef struct { int vk[2]; const char *pad[2]; const char *label; } rh_leg_t;
+static const rh_leg_t RH_LEG_KB[] = {
+    {{'K', 0}, {0}, "PLAY / PAUSE"},
+    {{'J', 'L'}, {0}, "BACK / FORWARD 5 S  (SHIFT: 30 S)"},
+    {{0, 0}, {0}, "HOLD LEFT / RIGHT ARROW: REWIND / FAST FORWARD"},      // (the game has no glyph for the arrow keys)
+    {{VK_OEM_4, VK_OEM_6}, {0}, "SLOWER / FASTER"},
+    {{VK_TAB, 0}, {0}, "NEXT PLAYER  (SHIFT: PREVIOUS)"},
+    {{'V', 0}, {0}, "CAMERA: FREE / THIRD / FIRST PERSON"},
+    {{VK_RBUTTON, 0}, {0}, "HOLD: LOOK AROUND"},
+    {{'M', 0}, {0}, "LOCK CURSOR: THE MOUSE ALWAYS LOOKS"},
+    {{'H', 0}, {0}, "HIDE HUD"},
+    {{VK_HOME, 0}, {0}, "BACK TO THE START"},
+};
+static const rh_leg_t RH_LEG_PAD[] = {
+    {{0}, {"dpad-horizontal", NULL}, "MOVE ALONG THE BUTTONS"},
+    {{0}, {"dpad-up", NULL}, "TIMELINE  (THEN LEFT / RIGHT: 5 S)"},
+    {{0}, {"x", NULL}, "PRESS"},
+    {{0}, {"circle", NULL}, "LET GO OF THE BUTTONS"},
+    {{0}, {"l1", "r1"}, "HOLD: REWIND / FAST FORWARD"},
+    {{0}, {"analog-right", NULL}, "LOOK AROUND"},
+    {{0}, {"triangle", NULL}, "HIDE HUD"},
+};
 
 static struct {
     int ready, shown, miss_logged;
@@ -364,6 +400,83 @@ static void rh_input(void) {
     RH.pl = pl; RH.pr = pr; RH.pu = pu; RH.pd = pd; RH.pa = pa; RH.pb_ = pb; RH.ent = ent;
 }
 
+// ------------------------------------------------------------------ key legend
+static int rh_leg_widgets(void) {                              // hud-root has the rLeg rows (a data build with replay_widgets LEG_*)
+    static int have = -1; static uint64_t at;
+    uint64_t now = GetTickCount64();
+    if (have < 0 || now >= at) { at = now + 3000; have = rh_w(RH_ROOT ".rLeg.rLegT0") != 0; }
+    return have;
+}
+static int rh_kb_glyph(int vk, char *b, size_t n) {           // the game's own key cap image (keybind.c kb_glyph's names), 0 = none
+    const char *nm = NULL; char one[2] = {0, 0};
+    switch (vk) {
+    case VK_TAB: nm = "tab"; break;
+    case VK_OEM_4: nm = "open-bracket"; break;
+    case VK_OEM_6: nm = "close-bracket"; break;
+    case VK_HOME: nm = "home"; break;
+    case VK_RBUTTON: nm = "mouse-2-click"; break;
+    case VK_ESCAPE: nm = "esc"; break;
+    }
+    if (!nm && vk >= 'A' && vk <= 'Z') { one[0] = (char)(vk - 'A' + 'a'); nm = one; }
+    if (!nm) return 0;
+    snprintf(b, n, "pc/html/pc/%s.svg", nm);
+    return 1;
+}
+static struct { int n; float y[RH_LEG_N]; const char *t[RH_LEG_N]; } g_rh_legfb;   // fallback labels for rh_leg_text_draw
+static void rh_legend(void) {
+    const rh_leg_t *R = g_pad_mode ? RH_LEG_PAD : RH_LEG_KB;
+    int nr = g_pad_mode ? (int)(sizeof RH_LEG_PAD / sizeof *RH_LEG_PAD) : (int)(sizeof RH_LEG_KB / sizeof *RH_LEG_KB);
+    int wid = rh_leg_widgets(), mk = RH_LEG_MK0;
+    g_rh_legfb.n = 0;
+    for (int k = 0; k < RH_LEG_N; k++) {
+        float y = RH_LEG_Y0 + (float)k * RH_LEG_PITCH;
+        char g[2][64]; int have[2] = {0, 0};
+        if (k < nr) for (int j = 0; j < 2; j++) {
+            if (g_pad_mode) { if (R[k].pad[j]) { pad_glyph(g[j], sizeof g[j], R[k].pad[j]); have[j] = 1; } }
+            else if (R[k].vk[j]) have[j] = rh_kb_glyph(R[k].vk[j], g[j], sizeof g[j]);
+        }
+        if (wid) {
+            for (int j = 0; j < 2; j++) {
+                const char *p = rh_p(RH_ROOT ".rLeg.rLegG%d%c", k, 'a' + j);
+                rh_vis(p, have[j]);
+                if (have[j]) rh_image(p, g[j]);
+            }
+            const char *t = rh_p(RH_ROOT ".rLeg.rLegT%d", k);
+            rh_vis(t, k < nr);
+            if (k < nr) rh_text(t, R[k].label);
+            continue;
+        }
+        if (k >= nr) continue;
+        for (int j = 0; j < 2; j++) {
+            if (!have[j] || mk >= RH_MARKS) continue;
+            const char *p = rh_p(RH_BAR "rMk%d", mk++);
+            rh_vis(p, 1);
+            rh_image(p, g[j]);
+            rh_tint(p, "t2-white");
+            rh_pos(p, RH_LEG_X + (float)j * (RH_LEG_G + RH_LEG_GAP), y + 1.0f);
+        }
+        g_rh_legfb.y[g_rh_legfb.n] = y + RH_LEG_G * 0.5f; g_rh_legfb.t[g_rh_legfb.n] = R[k].label; g_rh_legfb.n++;
+    }
+    if (!wid) for (; mk < RH_MARKS; mk++) rh_vis(rh_p(RH_BAR "rMk%d", mk), 0);
+}
+// the fallback labels: winmm text (1280 x 720 HUD space) from replay_draw. A replay holds winmm's text layer off (mp_ui_full_tick:
+// g_text_hide, radar alpha 0), so the mask is lifted for these draws only.
+static void rh_leg_text_draw(void) {
+    typedef void (*fn_txt)(...);
+    typedef uint64_t (*fn_meas)(const char *, float);
+    if (!RH.ready || !RH.shown || g_rpl_hud_off || rh_leg_widgets() || !g_rh_legfb.n || !rpl_live()) return;
+    uint8_t th = g_text_hide, ra = g_radar_alpha, da = g_dui_text_alpha;
+    g_text_hide = 0; g_radar_alpha = 255; g_dui_text_alpha = 255;
+    const float S = 0.62f;
+    for (int i = 0; i < g_rh_legfb.n; i++) {
+        uint64_t wh = ((fn_meas)VMA(0x1800051B0))(g_rh_legfb.t[i], S);
+        float h; uint32_t hb = (uint32_t)(wh >> 32); memcpy(&h, &hb, 4);
+        if (!(h > 2.0f && h < 60.0f)) h = 22.0f * S;
+        ((fn_txt)VMA(0x1800039D0))(fbits(RH_LEG_TX / 3.0f), fbits(g_rh_legfb.y[i] / 3.0f - h * 0.5f), fbits(S), (uint64_t)0xFFE6E6E6u, "%s", g_rh_legfb.t[i]);
+    }
+    g_text_hide = th; g_radar_alpha = ra; g_dui_text_alpha = da;
+}
+
 // ------------------------------------------------------------------ drawing (widget writes on change)
 static void rh_draw(void) {
     uint64_t now = GetTickCount64();
@@ -430,7 +543,8 @@ static void rh_draw(void) {
     {
         float px[RH_MARKS]; int pl_[RH_MARKS], n = 0;
         if (!RH.marks_have && now >= RH.marks_ask) { RH.marks_ask = now + 2000; rpl_send("marks"); }
-        for (int k = 0; k < RH.nmk && n < RH_MARKS; k++) {
+        int mk_lim = rh_leg_widgets() ? RH_MARKS : RH_LEG_MK0;
+        for (int k = 0; k < RH.nmk && n < mk_lim; k++) {
             int ac = RH.mk[k].actor, vi = RH.mk[k].victim;
             if (g_rpl_view && g_rpl_target >= 0 && ac != g_rpl_target && vi != g_rpl_target) continue;
             float x = X0 + W * (float)(RH.mk[k].t / dur) - 24.0f;
@@ -445,7 +559,7 @@ static void rh_draw(void) {
             rh_pos(p, x, Y - 64.0f - (float)lane * 54.0f);
             n++;
         }
-        for (int k = n; k < RH_MARKS; k++) rh_vis(rh_p(RH_BAR "rMk%d", k), 0);
+        for (int k = n; k < mk_lim; k++) rh_vis(rh_p(RH_BAR "rMk%d", k), 0);
     }
     // time + follow line
     rh_mmss(t, a, sizeof a); rh_text(RH_BAR "rTime", a);
@@ -513,6 +627,7 @@ static void rh_draw(void) {
         rh_pos(RH_BAR "rTip.rTipTx", x, 2018.0f + 48.0f + 6.0f);
         rh_text(RH_BAR "rTip.rTipTx", tip);
     }
+    rh_legend();
     // the pointer: drawn here only while the system cursor is hidden and the pointer is ours
     CURSORINFO ci = {sizeof ci};
     int sys = GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING);
@@ -528,6 +643,7 @@ static void rh_tick(int live) {
     if (!live) {
         g_rh_ptr = 0;
         if (RH.shown) { rh_vis(RH_ROOT, 0); RH.shown = 0; RH.drag = 0; xlog("replay hud: hidden"); }
+        g_rpl_hud_off = 0;
         RH.marks_have = 0; RH.nmk = 0;
         return;
     }
@@ -542,6 +658,11 @@ static void rh_tick(int live) {
     }
     if (!RH.ready) return;
     if (!RH.shown) { rh_reset_cache(); RH.shown = 1; RH.focus = 0; RH.focus_vis = 0; xlog("replay hud: shown"); }
+    if (g_rpl_hud_off) {                                  // HIDE HUD: nothing of the replay HUD; the mouse turns the camera (the engine re-centres it)
+        rh_vis(RH_ROOT, 0);
+        g_rh_ptr = 0; RH.look = 1; RH.drag = 0; RH.hold_btn = -1; RH.hover = -1; g_rh_hold_dir = 0;
+        return;
+    }
     rh_vis(RH_ROOT, 1);
     rh_input();
     rh_draw();
