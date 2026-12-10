@@ -492,7 +492,7 @@ def _light_entries(p, e):
     for j in range(min(p.u32(e + 0x58), 4) if lb else 0):
         b = lb + 64 * j
         buf = p.ptr(b) if b in p.fix else 0
-        out.append({"buf": buf, "vcount": p.u32(b + 8), "size": p.u32(b + 16), "type": p.d[b + 20], "bits": list(p.d[b + 24:b + 28]),
+        out.append({"at": b, "buf": buf, "vcount": p.u32(b + 8), "size": p.u32(b + 16), "type": p.d[b + 20], "bits": list(p.d[b + 24:b + 28]),
                     "scale": struct.unpack_from("<4f", p.d, b + 32), "off": struct.unpack_from("<4f", p.d, b + 48)})
     return out
 
@@ -514,13 +514,35 @@ def _put_rows(b, rows, bits, raw):
             bo += bw
 
 
-def vertex_patches(p, lv, em, recs, log=print, found=None):
-    """[(buf offset, new hex, old hex)] of one level pak from the editor's per-vertex light records [(draw, values)]"""
+def before_lmfix(f, buf):
+    """the pak's bytes with lightmap_fix's per-vertex light repair taken back (its <pak>.lmfix.json undo record), or None when lightmap_fix
+    did not write this pak.  lightmap_fix rewrites vertex light near gone geometry (Houses: the laid-flat fence, draws 0 and 30), so those
+    streams no longer equal the editor's copy of ND's values: they are found on the bytes from before that repair."""
+    r = os.path.abspath(f) + ".lmfix.json"
+    if not os.path.exists(r):
+        return None
+    try:
+        rec = json.load(open(r))
+    except ValueError:
+        return None
+    if rec.get("after") != _sha_bytes(buf) or not rec.get("undo", {}).get("vtx"):
+        return None
+    b = bytearray(buf)
+    for o, old in rec["undo"]["vtx"]:
+        ob = bytes.fromhex(old)
+        b[o:o + len(ob)] = ob
+    return bytes(b)
+
+
+def vertex_patches(p, lv, em, recs, log=print, found=None, ref=None):
+    """[(buf offset, new hex, old hex)] of one level pak from the editor's per-vertex light records [(draw, values)].
+    ref: the pak's bytes before lightmap_fix's vertex repair (before_lmfix): a stream is found when its values there OR now are the editor's
+    copy; only the vertices the editor's bake changed are written, the rest keep what the pak has now (lightmap_fix's repair where it made one)"""
     import level_edit as le
     import bakedao_scan as bs
     insts = {it.pak_off: it for it in le.find_instances(p, variant=True)}
-    streams = {}                                            # buf -> (bits, vcount, bytearray working copy, original bytes)
-    done = skipped = 0
+    streams = {}                                            # buf -> {"st": entry, "rows": [stream rows], "vals": [the editor's values]}
+    done = skipped = clipped = clipped_v = 0
     for i, v in recs:
         li, off, ii = (int(x) for x in em.place[i])
         tail = em.names[i][1]
@@ -543,12 +565,13 @@ def vertex_patches(p, lv, em, recs, log=print, found=None):
                 if st["type"] & 63 != VTX_TYPE or not (st["type"] & 64) or not st["buf"] or not sum(st["bits"][:3]) or st["vcount"] < n * (ii + 1):
                     continue
                 bits = st["bits"]
-                raw = bs.unpack_bits(p.d, st["buf"], st["vcount"], bits)[ii * n:ii * n + n].astype(np.int64)
                 sc, of = np.array(st["scale"][:3]), np.array(st["off"][:3])
-                val = raw[:, :3] * sc + of
                 use = np.array(bits[:3]) > 0
                 tol = np.where(use, 0.51 * np.abs(sc), 1e-4)
-                same = (np.abs(val - a) <= tol + 1e-6).all(1).mean()
+                same = 0.0
+                for src in (p.d,) if ref is None else (p.d, ref):
+                    raw = bs.unpack_bits(src, st["buf"], st["vcount"], bits)[ii * n:ii * n + n].astype(np.int64)
+                    same = max(same, (np.abs(raw[:, :3] * sc + of - a) <= tol + 1e-6).all(1).mean())
                 cands.append((same, e, st))
         cands.sort(key=lambda c: -c[0])
         if not cands or cands[0][0] < 0.9 or (len(cands) > 1 and cands[1][0] >= 0.9 and cands[1][2]["buf"] != cands[0][2]["buf"]):
@@ -562,23 +585,59 @@ def vertex_patches(p, lv, em, recs, log=print, found=None):
         mx = np.array([(1 << b) - 1 for b in bits[:3]])
         use = np.array(bits[:3]) > 0
         q = lambda x: np.clip(np.rint((x - of) / np.where(use, sc, 1)), 0, mx).astype(np.int64)
-        new, was = q(v[:, :3].astype(np.float64)), q(a)
-        rows = np.nonzero((new != was)[:, use].any(1))[0]
+        qv = np.maximum(np.rint((v[:, :3].astype(np.float64) - of) / np.where(use, sc, 1)), 0)   # (not clamped at the top: ND's value may sit there)
+        rows = np.nonzero((qv != q(a))[:, use].any(1))[0]  # the vertices the editor's bake changed
         if not len(rows):
             continue
-        if st["buf"] not in streams:
-            nb = (st["vcount"] * sum(bits) + 7) // 8
-            orig = bytes(p.d[st["buf"]:st["buf"] + nb])
-            streams[st["buf"]] = (bits, st["vcount"], bytearray(orig), orig)
-        w = np.where(use, new, -1)
-        _put_rows(streams[st["buf"]][2], ii * n + rows, bits, np.c_[w[rows], np.full(len(rows), -1)])
+        sd = streams.setdefault(st["buf"], {"st": st, "rows": [], "vals": []})
+        sd["rows"].append(ii * n + rows)
+        sd["vals"].append(v[rows, :3].astype(np.float64))
         done += 1
     out = []
-    for buf, (bits, vc, b, orig) in sorted(streams.items()):
+    users = None
+    for buf, sd in sorted(streams.items()):
+        st = sd["st"]
+        bits, vc = st["bits"], st["vcount"]
+        sc, of = np.array(st["scale"][:3]), np.array(st["off"][:3])
+        mx = np.array([(1 << b) - 1 for b in bits[:3]])
+        use = np.array(bits[:3]) > 0
+        rows, vals = np.concatenate(sd["rows"]), np.concatenate(sd["vals"])
+        nb = (vc * sum(bits) + 7) // 8
+        orig = bytes(p.d[buf:buf + nb])
+        b = bytearray(orig)
+        # the editor's light brighter than the stream's range (a fence laid flat in the sun): the stream's scale grows to hold it and every
+        # vertex of the stream is quantised again to the new step (same bits, same bytes); the scale of every entry using the stream follows
+        top = np.where(use, (vals - of).max(0), 0)
+        grow = use & (top > (mx + 0.5) * sc)
+        nsc = np.where(grow, top / np.maximum(mx, 1) * (1 + 1e-6), sc)
+        if grow.any():
+            clipped += 1
+            clipped_v += int(((vals - of) > (mx + 0.5) * sc)[:, grow].any(1).sum())
+            if users is None:
+                users = {}
+                for o in insts:
+                    arr, cnt = (p.ptr(o + 0x98) if (o + 0x98) in p.fix else 0), p.u32(o + 0xD4)
+                    for k in range(cnt if arr and cnt <= 4096 else 0):
+                        for x in _light_entries(p, arr + 0x70 * k):
+                            users.setdefault(x["buf"], set()).add(x["at"])
+            for at in sorted(users.get(buf, {st["at"]})):
+                o4 = bytes(p.d[at + 32:at + 48])
+                s4 = list(struct.unpack("<4f", o4))
+                if [round(x, 9) for x in s4[:3]] != [round(float(x), 9) for x in sc] or bytes(p.d[at + 24:at + 28]) != bytes(bits):
+                    raise SystemExit("editor bake: vertex-light stream 0x%x is shared by entries with other scales or bits" % buf)
+                s4[:3] = [float(x) for x in nsc]
+                out.append((at + 32, struct.pack("<4f", *s4).hex(), o4.hex()))
+            allr = bs.unpack_bits(p.d, buf, vc, bits)[:, :3].astype(np.float64)
+            rq = np.clip(np.rint(allr * sc / np.where(grow, nsc, 1)), 0, mx).astype(np.int64)
+            _put_rows(b, np.arange(vc), bits, np.c_[np.where(grow, rq, -1), np.full(vc, -1)])
+        w = np.clip(np.rint((vals - of) / np.where(use, nsc, 1)), 0, mx).astype(np.int64)
+        _put_rows(b, rows, bits, np.c_[np.where(use, w, -1), np.full(len(rows), -1)])
         if bytes(b) != orig:
             out.append((int(buf), bytes(b).hex(), orig.hex()))
+    out.sort()
     if recs:
-        log("    vertex light %s: %d draws rewritten, %d left alone, %d streams" % (lv, done, skipped, len(out)))
+        log("    vertex light %s: %d draws rewritten, %d left alone, %d streams%s" % (lv, done, skipped, len(out),
+            "; %d streams widened for %d vertices brighter than their range" % (clipped, clipped_v) if clipped else ""))
     return out
 
 
@@ -800,7 +859,7 @@ def apply(written, key, work_dir=None, game=None, out_dir=None, log=print):
             log("    %s %s %016x: %d blocks from the editor, %d of lightmap_fix's, %d merged%s" % (lv, k, h, st["editor"], st["lmfix"], st["both"],
                                                                                             " (replaces lightmap_fix's payload)" if inj else ""))
         if lv in vneed:
-            vtx = vertex_patches(p, lv, em, vneed[lv], log)
+            vtx = vertex_patches(p, lv, em, vneed[lv], log, ref=before_lmfix(f, buf))
         if not jobs and not vtx:
             continue
         undo["descs"] = [[int(d), buf[d + 40:d + 92].hex(), int(h)] for d, h, inj, *_r in jobs if not inj]          # (in place: descriptor unchanged)
@@ -900,13 +959,14 @@ def check(key, src_dir, work, log=print):
                 st, ii = found[i]
                 n = len(v)
                 raw = bs.unpack_bits(p.d, st["buf"], st["vcount"], st["bits"])[ii * n:(ii + 1) * n].astype(np.float64)
-                sc, of = np.array(st["scale"][:3]), np.array(st["off"][:3])
+                sc0, of = np.array(st["scale"][:3]), np.array(st["off"][:3])
+                sc = np.array(struct.unpack_from("<3f", p.d, st["at"] + 32))           # the output pak's scale (grown where the editor is brighter)
                 use = np.array(st["bits"][:3]) > 0
-                mx = np.array([(1 << b_) - 1 for b_ in st["bits"][:3]])
-                want = np.clip(np.rint((v[:, :3] - of) / np.where(use, sc, 1)), 0, mx)     # the editor's value, quantised (clamped to the stream's range)
-                worst = max(worst, float(np.abs(raw[:, :3] - want)[:, use].max()))
+                got = raw[:, :3] * sc + of
+                tol = np.where(use, 0.5 * sc + 0.51 * sc0 * (sc != sc0), 1)            # half a step; + the old step where the stream was re-quantised
+                worst = max(worst, float((np.abs(got - v[:, :3]) / tol)[:, use].max()))
             expect(len(found) == len(vt), "%s: all %d vertex-light draws found in the pak" % (_level(f), len(vt)))
-            expect(worst == 0, "%s: vertex light in the pak == the editor's values quantised to the stream (worst %d steps off)" % (_level(f), worst))
+            expect(worst <= 1 + 1e-6, "%s: vertex light in the pak == the editor's values within half a quantisation step (worst %.2f of the allowed)" % (_level(f), worst))
     left = set(bake.atlases) - seen
     expect(not left, "every changed atlas of the bake was injected (%d of %d)" % (len(seen), len(bake.atlases)))
     once = {f: _sha(f) for f in recs}
