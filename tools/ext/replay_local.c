@@ -193,7 +193,7 @@ static void rl_rotate(void);
 static DWORD WINAPI rl_writer(LPVOID arg) {
     (void)arg;
     wchar_t part[MAX_PATH];
-    swprintf(part, MAX_PATH, L"%lscapture-%08x-%lu.part", g_rl_dir, RL.sid, GetCurrentProcessId());   // 12-09: + pid - two clients on one PC in the same match (A+B) shared one name, the second got error 32 and recorded nothing
+    swprintf(part, MAX_PATH, L"%lscapture-%08x-%lu.part", g_rl_dir, RL.sid, GetCurrentProcessId());   // + pid - two clients on one PC in the same match (A+B) shared one name, the second got error 32 and recorded nothing
     HANDLE f = CreateFileW(part, GENERIC_WRITE | GENERIC_READ, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     rl_pl_t pl[9]; memset(pl, 0, sizeof pl);
     int me = -1, failed = f == INVALID_HANDLE_VALUE;
@@ -286,6 +286,7 @@ static int g_rl_fac[RL_MAXF];
 static uint64_t g_rl_scan_at;
 static void rl_utf8(const wchar_t *w, char *o, int n) { if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, o, n, NULL, NULL)) o[0] = 0; }
 static void rl_wide(const char *u, wchar_t *o, int n) { if (!MultiByteToWideChar(CP_UTF8, 0, u, -1, o, n)) o[0] = 0; }
+#include "replay_srv.c"         // a match SERVER recording (admin WATCH MATCH): the hub's roster, packets per slot, the launcher's watch request
 static int rl_read_head(const wchar_t *path, rpl_info_t *r, int *teams, int *fac) {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
@@ -461,7 +462,7 @@ static struct {
     // ext facts by time (RL_K_EXT), from the capture
     uint32_t *ext_t; char **ext_s; int ext_n;
 } RW;
-// 12-09: packets per sender in the capture (rw_load_ext), and the recorded slot the viewer takes when the recording fills every slot
+// packets per sender in the capture (rw_load_ext), and the recorded slot the viewer takes when the recording fills every slot
 // (a 4v4: winmm has 8 slots, the hub hides that player and puts us there; -1 = a free slot was left)
 static int g_rw_pres[9];
 static int g_rw_hide = -1;
@@ -585,6 +586,14 @@ static void rw_load_ext(const wchar_t *path) {
     if (f == INVALID_HANDLE_VALUE) return;
     uint8_t hd[12]; DWORD got;
     if (!ReadFile(f, hd, 12, &got, NULL) || got != 12) { CloseHandle(f); return; }
+    if (memcmp(hd, "T2RR", 4) || hd[4] != 2) {
+        // a match server's recording (version 1, admin WATCH MATCH) has no ext facts, world track or downlink: nothing to load,
+        // the hub plays it as it is. Its packets per slot come from rs_count_file (the watch request's worker).
+        CloseHandle(f);
+        xlog("replays: no ext facts in the capture (version %u: %s)", hd[4], hd[4] == 1 ? "a match server recording" : "not this PC's capture");
+        rwd_loaded();
+        return;
+    }
     uint32_t hl = hd[8] | hd[9] << 8 | hd[10] << 16; int algo = hd[7];
     SetFilePointer(f, (LONG)(12 + hl), NULL, FILE_BEGIN);
     rl_create_t dc; rl_run_t dr; rl_close_t dcl; HANDLE d = NULL;
@@ -620,6 +629,17 @@ static void rw_load_ext(const wchar_t *path) {
     xlog("replays: %d ext facts in the capture", RW.ext_n);
     rwd_loaded();
 }
+// admin WATCH MATCH: a match server recording, read by the watch request's worker (rl_watch_req_tick): the hub's roster, map and
+// session, packets per slot. ok is set on the main thread once the worker is done; rpl_local_watch takes it for that file's path.
+static struct { int ok; rpl_info_t info; int teams[RPL_MAXP]; int map_idx; uint32_t sid; int pres[9]; } g_rw_srv;
+// matchd-replay.exe: next to the game first (A/B, manual installs), then t2r-maps\replay (the launcher's client folder copy)
+static int rl_hub_path(wchar_t *exe) {
+    if (!GetModuleFileNameW(NULL, exe, MAX_PATH)) return 0;
+    wchar_t *sl = wcsrchr(exe, L'\\'); if (!sl) return 0;
+    wcscpy(sl + 1, L"matchd-replay.exe");
+    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) wcscpy(sl + 1, L"t2r-maps\\replay\\matchd-replay.exe");
+    return GetFileAttributesW(exe) != INVALID_FILE_ATTRIBUTES;
+}
 static void rw_end(const char *why) {
     if (!RW.sess && !RW.proc) return;
     xlog("replays: watch over (%s)", why);
@@ -637,27 +657,36 @@ int rpl_local_watch(const rpl_info_t *r) {
     if (!RW.mm_sock) { xlog("replays: watch refused - winmm's matchmaking socket not seen"); return 0; }
     wchar_t path[MAX_PATH], exe[MAX_PATH], cmd[1024], logp[MAX_PATH];
     rl_wide(r->path, path, MAX_PATH);
-    GetModuleFileNameW(NULL, exe, MAX_PATH);
-    wchar_t *sl = wcsrchr(exe, L'\\'); if (!sl) return 0;
-    // 12-09 (live 204: WATCH REPLAY said "could not be started" for every player): the launcher keeps matchd-replay.exe in its own client
+    // (live 204: WATCH REPLAY said "could not be started" for every player): the launcher keeps matchd-replay.exe in its own client
     // folder and copies only the dlls, tlou-ii-mp/ and t2r-maps/ into the game folder, so the client ships it as t2r-maps/replay/matchd-replay.exe.
-    // Next to the game first (A/B, manual installs), then there.
-    wcscpy(sl + 1, L"matchd-replay.exe");
-    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) wcscpy(sl + 1, L"t2r-maps\\replay\\matchd-replay.exe");
-    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) { xlog("replays: watch refused - matchd-replay.exe is neither next to the game nor in t2r-maps\\replay"); return 0; }
+    if (!rl_hub_path(exe)) { xlog("replays: watch refused - matchd-replay.exe is neither next to the game nor in t2r-maps\\replay"); return 0; }
     // the recording's own row (teams of the 0x04 record), our slot = the lowest the recording does not use
     memset(&RW.info, 0, sizeof RW.info);
-    int found = 0;
-    rl_scan();
-    for (int i = 0; i < g_rl_n; i++) if (!strcmp(g_rl_idx[i].path, r->path)) { RW.info = g_rl_idx[i]; memcpy(RW.teams, g_rl_team[i], sizeof RW.teams); RW.fac = g_rl_fac[i]; found = 1; }
+    int found = 0, srv = 0;
+    if (g_rw_srv.ok && !strcmp(g_rw_srv.info.path, r->path)) {        // a match server recording (admin WATCH MATCH): the hub's roster
+        RW.info = g_rw_srv.info; memcpy(RW.teams, g_rw_srv.teams, sizeof RW.teams); RW.fac = 0; found = srv = 1;
+    }
+    if (!found) {
+        rl_scan();
+        for (int i = 0; i < g_rl_n; i++) if (!strcmp(g_rl_idx[i].path, r->path)) { RW.info = g_rl_idx[i]; memcpy(RW.teams, g_rl_team[i], sizeof RW.teams); RW.fac = g_rl_fac[i]; found = 1; }
+    }
     if (!found && !rl_read_head(path, &RW.info, RW.teams, &RW.fac)) { xlog("replays: watch refused - %s unreadable", r->path); return 0; }
     int used = 0, me_team = 0;
     for (int i = 0; i < RW.info.np; i++) { used |= 1 << RW.info.p[i].slot; if (RW.info.p[i].is_me) me_team = RW.teams[i]; }
     RW.spect = -1; g_rw_hide = -1;
-    rw_load_ext(path);                                                 // also counts each sender's packets (g_rw_pres)
+    rw_load_ext(path);                                                 // also counts each sender's packets (g_rw_pres); a server file has none
+    if (srv) memcpy(g_rw_pres, g_rw_srv.pres, sizeof g_rw_pres);      // its K_UP records per slot instead (rs_count_file)
     for (int s = 0; s < 8; s++) if (!(used & (1 << s))) { RW.spect = s; break; }   // winmm has 8 slots: "slot 8 is past the 8 slots" (live 204)
-    if (RW.spect < 0) {
-        // 12-09 (live 204: a full 4v4 never started, the hub exited at once): every slot is a recorded player, so one is hidden and the
+    if (RW.spect < 0 && srv) {
+        // a server recording has no recording player: the viewer takes the slot of the player with the fewest uplink packets and
+        // sits on that player's team (the team sizes stay as they were).
+        int h = rs_pick_hide(&RW.info, g_rw_pres), hi = -1;
+        for (int i = 0; i < RW.info.np; i++) if (RW.info.p[i].slot == h) hi = i;
+        if (h < 0 || hi < 0) { rw_free_ext(); xlog("replays: watch refused - every slot is in the server recording and none can be hidden"); return 0; }
+        RW.spect = g_rw_hide = h; me_team = RW.teams[hi];
+        xlog("replays: server recording, every slot is a player - %s (slot %d, %d packets) is not shown, the viewer takes that slot (team %d)", RW.info.p[hi].name, h, g_rw_pres[h], me_team);
+    } else if (RW.spect < 0) {
+        // (live 204: a full 4v4 never started, the hub exited at once): every slot is a recorded player, so one is hidden and the
         // viewer takes that slot. Not the recording player; the one with the fewest packets (left early / joined late), an enemy on a tie.
         int best = -1, bp = 0, bi = -1;
         for (int i = 0; i < RW.info.np; i++) {
@@ -682,6 +711,7 @@ int rpl_local_watch(const rpl_info_t *r) {
         if (!strncmp(p, "\nmap_idx=", 9)) RW.map_idx = atoi(p + 9);
         else if (!strncmp(p, "\nsid=", 5)) RW.sid = (uint32_t)strtoul(p + 5, NULL, 10);
     }
+    if (srv) { RW.map_idx = g_rw_srv.map_idx; RW.sid = g_rw_srv.sid; }   // a server file has no text head: the hub's reading
     if (!RW.sid) RW.sid = (uint32_t)GetTickCount() | 1;
     RW.udp = (uint16_t)(37100 + (GetTickCount() % 400) * 2); RW.cmd = (uint16_t)(RW.udp + 1);
     rl_dir();
@@ -754,7 +784,106 @@ static void rl_watch_tick(void) {
         break;
     }
 }
+// ---------------------------------------------------------------- admin WATCH MATCH: the launcher's watch request
+// The admin site's WATCH MATCH opens twelveweeks://watch?... in the launcher; it downloads the match server's recording into the replays
+// folder (srv-<mid>.t2rr), writes t2r-watch.txt there (replay_srv.c) and starts the game, or leaves it to the running one. Here: the
+// request is read once and deleted, a worker asks the hub for the roster and counts the packets per slot (off the main thread: a
+// 15 min 4v4 is ~45 MB), then the replay starts like WATCH REPLAY once the MP menu has been up for a moment.
+static struct {
+    int st;                         // 0 polls the request file, 1 the worker reads the recording, 2 waits for the MP menu
+    uint64_t next, since, menu_at;
+    HANDLE th;
+    volatile LONG done;             // worker: 1 a server recording, 2 this PC's own kind of capture, -1 failed (why)
+    wchar_t path[MAX_PATH], hub[MAX_PATH];
+    char mid[16], why[120];
+} WQ;
+static DWORD WINAPI rl_watch_req_worker(LPVOID arg) {
+    (void)arg;
+    HANDLE f = CreateFileW(WQ.path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    uint8_t hd[6] = {0}; DWORD got = 0;
+    if (f != INVALID_HANDLE_VALUE) { ReadFile(f, hd, 6, &got, NULL); CloseHandle(f); }
+    if (got == 6 && !memcmp(hd, "T2RR", 4) && hd[4] == 2) { InterlockedExchange(&WQ.done, 2); return 0; }   // rpl_local_watch reads its head
+    if (!rs_is_srv_head(hd, (int)got)) { snprintf(WQ.why, sizeof WQ.why, "not a match recording"); InterlockedExchange(&WQ.done, -1); return 0; }
+    DWORD code = 0;
+    char *js = rs_run_info(WQ.hub, WQ.path, 60000, &code);
+    int ok = js && rs_parse_info(js, &g_rw_srv.info, g_rw_srv.teams, &g_rw_srv.map_idx, &g_rw_srv.sid);
+    free(js);
+    if (!ok) { snprintf(WQ.why, sizeof WQ.why, "the replay hub could not read it (exit code %lu)", code); InterlockedExchange(&WQ.done, -1); return 0; }
+    uint32_t dur = 0;
+    if (!rs_count_file(WQ.path, g_rw_srv.pres, &dur)) { snprintf(WQ.why, sizeof WQ.why, "the file could not be read"); InterlockedExchange(&WQ.done, -1); return 0; }
+    rl_utf8(WQ.path, g_rw_srv.info.path, sizeof g_rw_srv.info.path);
+    snprintf(g_rw_srv.info.mlid, sizeof g_rw_srv.info.mlid, "srv-%s", WQ.mid);
+    if (!g_rw_srv.info.len_s) g_rw_srv.info.len_s = (int)(dur / 1000);
+    InterlockedExchange(&WQ.done, 1);
+    return 0;
+}
+static void rl_watch_req_tick(void) {
+    uint64_t now = GetTickCount64();
+    if (WQ.st == 0) {
+        if (now < WQ.next || RW.sess) return;
+        WQ.next = now + 1000;
+        if (!g_rl_dir[0] && !rl_dir()) { WQ.next = now + 30000; return; }
+        wchar_t rq[MAX_PATH]; swprintf(rq, MAX_PATH, L"%lst2r-watch.txt", g_rl_dir);
+        if (GetFileAttributesW(rq) == INVALID_FILE_ATTRIBUTES) return;
+        char txt[1024] = ""; DWORD got = 0;
+        HANDLE f = CreateFileW(rq, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+        if (f == INVALID_HANDLE_VALUE) return;                     // the launcher is still writing it
+        ReadFile(f, txt, sizeof txt - 1, &got, NULL); CloseHandle(f);
+        txt[got] = 0;
+        DeleteFileW(rq);                                           // read once: a bad request is not retried every second
+        rs_req_t q; const char *why = "";
+        if (!rs_parse_req(txt, (long long)_time64(NULL), &q, &why)) { xlog("replays: watch request ignored - %s", why); return; }
+        wchar_t wf[96]; rl_wide(q.file, wf, 96);
+        swprintf(WQ.path, MAX_PATH, L"%ls%ls", g_rl_dir, wf);
+        if (GetFileAttributesW(WQ.path) == INVALID_FILE_ATTRIBUTES) { xlog("replays: watch request for match %s ignored - %s is not in the replays folder", q.mid, q.file); return; }
+        if (!rl_hub_path(WQ.hub)) { xlog("replays: watch request for match %s refused - matchd-replay.exe is neither next to the game nor in t2r-maps\\replay", q.mid); ui_deny("This match recording could not be started (the replay player is missing)."); return; }
+        snprintf(WQ.mid, sizeof WQ.mid, "%s", q.mid);
+        g_rw_srv.ok = 0; WQ.why[0] = 0;
+        InterlockedExchange(&WQ.done, 0);
+        WQ.th = CreateThread(NULL, 0, rl_watch_req_worker, NULL, 0, NULL);
+        if (!WQ.th) { xlog("replays: watch request for match %s - no worker thread (error %lu)", q.mid, GetLastError()); return; }
+        WQ.st = 1; WQ.since = now;
+        xlog("replays: watch request for match %s (%s) - reading the recording", q.mid, q.file);
+        return;
+    }
+    if (WQ.st == 1) {
+        LONG d = WQ.done;
+        if (!d) return;                                            // rs_run_info gives up on its own after 60 s
+        CloseHandle(WQ.th); WQ.th = NULL;
+        if (d < 0) { xlog("replays: watch request for match %s failed - %s", WQ.mid, WQ.why); ui_deny("This match recording could not be started."); WQ.st = 0; return; }
+        if (d == 1) {
+            const char *mn = g_rw_srv.map_idx >= 0 ? mf_map_name(g_rw_srv.map_idx) : NULL; int k = 0;
+            for (; mn && mn[k] && k < (int)sizeof g_rw_srv.info.map - 1; k++) g_rw_srv.info.map[k] = (char)(mn[k] >= 'a' && mn[k] <= 'z' ? mn[k] - 32 : mn[k]);
+            g_rw_srv.info.map[k] = 0;
+            snprintf(g_rw_srv.info.mode, sizeof g_rw_srv.info.mode, "%s", strstr(g_rw_srv.info.mode, "interrog") ? "INTERROGATION" : "SUPPLY RAID");
+            g_rw_srv.ok = 1;
+            int mx = 0; for (int s = 0; s < 9; s++) if (g_rw_srv.pres[s] > mx) mx = g_rw_srv.pres[s];
+            xlog("replays: watch request for match %s - server recording, %d players, map %d (%s), %d s, sid %08x, most packets %d", WQ.mid,
+                 g_rw_srv.info.np, g_rw_srv.map_idx, g_rw_srv.info.map, g_rw_srv.info.len_s, g_rw_srv.sid, mx);
+        }
+        WQ.st = 2; WQ.since = now; WQ.menu_at = 0;
+        return;
+    }
+    // 2: start once the MP menu (session up, not in a match) has been there 3 s: a freshly started game gets past its intro first
+    if (RW.sess) { xlog("replays: watch request for match %s dropped - a replay is already running", WQ.mid); WQ.st = 0; return; }
+    int st = *(volatile int *)VMA(0x180167968);
+    if (st == 2 && match_substate() != 6 && RW.mm_sock) {
+        if (!WQ.menu_at) WQ.menu_at = now;
+        if (now - WQ.menu_at < 3000) return;
+        rpl_info_t r;
+        if (g_rw_srv.ok) r = g_rw_srv.info;
+        else { memset(&r, 0, sizeof r); rl_utf8(WQ.path, r.path, sizeof r.path); }
+        int ok = rpl_local_watch(&r);
+        xlog("replays: watch request for match %s - %s", WQ.mid, ok ? "replay started" : "the replay could not be started");
+        if (!ok) ui_deny("This match recording could not be started.");
+        WQ.st = 0;
+        return;
+    }
+    WQ.menu_at = 0;
+    if (now - WQ.since > 10 * 60 * 1000) { xlog("replays: watch request for match %s dropped - the MP menu did not come up in 10 minutes", WQ.mid); WQ.st = 0; }
+}
 static void rpl_local_tick(void) {
     rl_record_tick();
     rl_watch_tick();
+    rl_watch_req_tick();
 }
