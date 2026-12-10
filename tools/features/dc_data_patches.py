@@ -2713,6 +2713,18 @@ def verify_vox_burn(greenlight_path, modules_path):
     return verify_vox_lines(greenlight_path, modules_path, lines=vox_lines.burn_records())
 
 
+def patch_vox_loc(greenlight_path, modules_path):
+    """team location callouts (tools/features/loc_vox.py gen, t2r-ext locvox.c): the stock location takes ("By the truck!" /
+    "She went behind the truck!" / "They went ..." / the WLF "There he is!" lead-ins), every voice set, cloned from the same template."""
+    import loc_vox
+    return patch_vox_lines(greenlight_path, modules_path, lines=loc_vox.records())
+
+
+def verify_vox_loc(greenlight_path, modules_path):
+    import loc_vox
+    return verify_vox_lines(greenlight_path, modules_path, lines=loc_vox.records())
+
+
 def patch_vox_pick(greenlight_path, modules_path):
     """the CHOOSE YOUR SIDE voice records of vox_lines.py genpick (real enemy takes of each faction, every voice set), cloned from the same template."""
     import vox_lines

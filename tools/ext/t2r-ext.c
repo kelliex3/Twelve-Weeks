@@ -37370,6 +37370,7 @@ static struct { int kind; uint64_t due; } g_vx_pend[2];
 static uint64_t g_vx_busy_until;        // GetTickCount64 ms: when the last team line (ours, or a teammate's via msg 10) ends
 static char g_vx_busy_what[48];
 static struct { int kind, slot; uint64_t t0, min_due, delay; int on, logged; } g_vx_resp[4];
+static int lv_dur(int64_t line);    // locvox.c: VXL_DUR of a location callout record, 0 = not one
 // spoken length of a line (VX_DUR, estimated from its subtitle) + a label; winmm's own lines: a default
 static int vx_line_dur(int64_t line, char *what, size_t wn) {
     int n = (int)(sizeof VX_LINES / sizeof *VX_LINES);
@@ -37386,6 +37387,7 @@ static int vx_line_dur(int64_t line, char *what, size_t wn) {
                 if (what) snprintf(what, wn, "fline %d/%c", j, 'a' + v);
                 return VXF_DUR[j];
             }
+    { int d = lv_dur(line); if (d > 0) { if (what) snprintf(what, wn, "loc %llx", (unsigned long long)line); return d; } }
     if (what) snprintf(what, wn, "winmm %llx", (unsigned long long)line);
     return 1800;
 }
@@ -38135,6 +38137,7 @@ static void vx_resp_tick(void) {
         if (now >= due) { g_vx_resp[i].on = 0; vx_event_ex(kind, "response, after the line it answers", kind == VX_REVIVE); }
     }
 }
+#include "locvox.c"        // team location callouts: "By the truck!" / "She went into the house!" (vox_loc.h, tools/features/loc_vox.py)
 // winmm's sender FUN_18004b800(kind, slot, line): marked / heal / kill lines of our slot -> a pool line of that kind
 typedef void (*fn_vox_send)(uint32_t, uint32_t, uint64_t);
 static fn_vox_send g_vox_send_tramp;
@@ -38149,11 +38152,14 @@ static void vox_send_hook(uint32_t kind, uint32_t slot, uint64_t line) {
                 if (LOGCAP(nlog, 40)) xlog("vox+: winmm kind %d line - cooldown, dropped", k);
                 return;
             }
+            int64_t lvl = k == VX_MARK ? lv_mark_line(fac, own_female() ? 1 : 0, vx_own_voice()) : 0;   // locvox.c: the marked enemy's place ("Behind that counter!")
+            if (lvl) { line = (uint64_t)lvl; g_vx_kind_ms[k] = now; } else {
             int fem = own_female() && vx_nlines(1, fac, k) > 0, j = vx_pick_g(fac, k, fem), v = vx_own_voice();
             if (j < 0) return;                                            // every wording of the kind was heard lately (vox rules): silence
             if (LOGCAP(nlog, 40)) xlog("vox+: winmm kind %d line %llx -> line %d voice %c%s", k, (unsigned long long)line, j - vx_first(fem, fac, k) + 1, 'a' + v, fem ? " female" : "");
             line = (uint64_t)vx_sid(fem, j, v);
             g_vx_kind_ms[k] = now;
+            }
         }
     }
     if (slot == me) { g_vx_last_ms = now; vx_note_line((int64_t)line, "ours"); if (vxr_on()) vxw_sid_note((int64_t)line); }   // (every line we say, whoever called: its wording is taken)
@@ -38201,6 +38207,7 @@ static float vx_ally_dist2(uint32_t s) {
 }
 static void vch_tick(void);         // voxchar.c
 static void vx_tick(void) {
+    lv_tick();
     vch_tick();
     typedef uint8_t *(*fn_peer)(uint32_t);
     static uint8_t was_downed, ally_down[T2R_MAX_PEERS], ally_dead[T2R_MAX_PEERS];
@@ -38340,6 +38347,7 @@ static void vox_recv_hook(uint8_t slot, int64_t line) {
         if (!vx_find(line, &tf, &tk, &ti, &tv) && !vx_find_f(line, &tf, &tk, &ti, &tv)) tk = vox_tab_kind(line);
         if (tk == VX_THANKS) thx_heard(slot);
     }
+    if (slot < T2R_MAX_PEERS && slot != me && lv_recv(slot, line)) return;   // locvox.c: a location callout, re-picked for the voice shown here
     if (slot < T2R_MAX_PEERS && slot != me && (vx_find(line, &vf, &vk, &vi, &vv) || (vfem = vx_find_f(line, &vf, &vk, &vi, &vv)))) {   // one of the more team lines (vox_lines.h / the female tables)
         int fac = vx_recv_fac(slot, vf);   // the faction this speaker wears HERE (a teammate: ours)
         int team2, idx = fl_core_shown(&g_fl, slot, &team2);
@@ -48285,6 +48293,7 @@ static uint64_t mark_local_hook(uint32_t slot, char p) {
         static unsigned n; if (LOGCAP(n, 20)) xlog("mark: enemy %u refused (Covert Training III)%s", slot, p ? " - relayed" : "");
         return 0;
     }
+    if (!p) lv_mark_note(slot);                        // locvox.c: the mark line that follows may name the enemy's place
     int was = peer && peer[0x9fc];
     uint64_t r = g_mark_local_orig(slot, p);
     if (r && !p) ev_mark_note(slot);                   // 2013 Marked Target Killed: only our own marks
@@ -48298,6 +48307,7 @@ static uint64_t mark_local_hook(uint32_t slot, char p) {
 // Mark line of sight: camera -> head / chest / pelvis rays per enemy (kicked every 4th frame, read the next, as the teammate outline does);
 // an enemy with ANY ray unblocked (a hit within 1.5 m of the target is the target itself) is "in sight" for 350 ms.
 static uint64_t g_mark_vis_ms[T2R_MAX_PEERS];
+static uint64_t mark_vis_ms(uint32_t slot) { return slot < T2R_MAX_PEERS ? g_mark_vis_ms[slot] : 0; }   // (locvox.c)
 static void mark_vis_tick(const float *pl) {
     typedef uint8_t *(*fn_peer)(uint32_t);
     typedef void *(*fn_proc)(uint64_t);

@@ -454,6 +454,9 @@ def stage_modfs(salt=0):
             dc_data_patches.verify_vox_downed(gl, modules)
             dc_data_patches.patch_vox_pick(gl, modules)     # CHOOSE YOUR SIDE voice (real enemy takes of each faction, tools/ext/choose.c)
             dc_data_patches.verify_vox_pick(gl, modules)
+            if os.environ.get("T2R_NO_VOX_LOC") != "1":       # team location callouts (loc_vox.py, t2r-ext locvox.c); T2R_NO_VOX_LOC=1 = without
+                dc_data_patches.patch_vox_loc(gl, modules)
+                dc_data_patches.verify_vox_loc(gl, modules)
         if dc_data_patches.FEMALE_ON:       # T2R_FEMALE=1: the female voice sets (re/female-characters.md)
             dc_data_patches.patch_vox_lines_female(gl, modules)
             dc_data_patches.verify_vox_lines_female(gl, modules)
