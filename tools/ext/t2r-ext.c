@@ -14870,6 +14870,11 @@ static void xb_peer_arrow_kill(uint32_t s, const char *why) {
     g_xb_peer_arrow[s] = 0; g_xb_peer_arrow_for[s] = 0;
 }
 static int g_xb_out_pull;      // the last bolt-out was a pull (alert_sting.c xbhud_tick: the pulled-out sound)
+// 12-10 (Sylv: hit a player with the crossbow, he did not pull it, 6 s later started a melee duel and kept living): a melee swing ends the
+// engine's arrow-stuck state the same way a finished pull does (R-PT3J des: pull let go, fist swing 2 frames later, "engine pull-out finished"
+// 13 frames after, 1 bleed tick). The engine state going off counts as a pull only when a pull ran >= XB_PULL_REAL_MS up to that moment.
+#define XB_PULL_REAL_MS 1000
+static uint64_t g_xb_pull_on_ms, g_xb_pull_last_ms;     // start of the latest pull-out stretch / last frame it was held
 static void xb_clear(const char *why) {
     if (!g_xb.on) return;
     g_xb_out_pull = strstr(why, "pull") || strstr(why, "healed");      // the bolt came out alive (pull / heal), not by down / death / match end
@@ -14894,7 +14899,7 @@ static float xb_hit(uint64_t me, uint64_t att, uint64_t w, uint64_t ammo, float 
     g_xb.hit_ms = now;
     g_xb.exp_hp = hp - nd;
     if (!g_xb.on) {
-        g_xb.on = 1; g_xb.slot = g_last_hit_slot; g_xb.start = now; g_xb.next_tick = now + XB_TICK_MS; g_xb.next_send = 0; g_xb.pull_ms = 0; g_xb.ticks = 0;
+        g_xb.on = 1; g_xb_pull_on_ms = g_xb_pull_last_ms = 0; g_xb.slot = g_last_hit_slot; g_xb.start = now; g_xb.next_tick = now + XB_TICK_MS; g_xb.next_send = 0; g_xb.pull_ms = 0; g_xb.ticks = 0;
         g_xb.side = 1; g_xb.next_fx = 0;      // back to the state that worked (hit record on the right shoulder; the entry picked from it)
 #ifndef T2R_RELEASE
         if (g_xb_dev_side >= 0) { g_xb.side = g_xb_dev_side; g_xb_dev_side = -1; }
@@ -15128,7 +15133,16 @@ static void feature_crossbow(void) {
         int st = xb_stuck_now();
         if (g_xb.arrow && now - g_xb.enter_ms < 3000) { static uint64_t nx; if (now >= nx) { nx = now + 250; xb_arrow_show("tick"); } }   // draw control may appear a few frames after the spawn
         if (st && !g_xb.seen) { g_xb.seen = 1; xlog("crossbow: engine arrow state is on (player-is-arrow-stuck? true %llu ms after the call; meter %s)", (unsigned long long)(now - g_xb.enter_ms), "see HUD"); }
-        if (g_xb.seen && !st) { xb_clear("engine pull-out finished - bleed stopped"); return; }
+        if (g_xb.seen && !st) {
+            int real = g_xb_pull_on_ms && now - g_xb_pull_last_ms <= 200 && g_xb_pull_last_ms - g_xb_pull_on_ms >= XB_PULL_REAL_MS;
+            if (real) { xb_clear("engine pull-out finished - bleed stopped"); return; }
+            xlog("crossbow: engine arrow state ended WITHOUT a finished pull (last pull %llu ms long, let go %llu ms ago) - a melee / move cancelled it: "
+                 "the bolt stays in, bleed goes on, custom pull-out hold from here", g_xb_pull_on_ms ? (unsigned long long)(g_xb_pull_last_ms - g_xb_pull_on_ms) : 0ULL,
+                 g_xb_pull_on_ms ? (unsigned long long)(now - g_xb_pull_last_ms) : 0ULL);
+            xb_engine_end("cancelled without a pull");
+            g_xb.engine = 0; g_xb.pull_ms = 0.0f;
+            xb_hud_event("player-arrow-stuck", "bolt still in (engine state cancelled by a move)");
+        }
         if (!g_xb.seen && now - g_xb.enter_ms > 500) {
             xlog("crossbow: engine arrow state never turned on 0.5 s after OnArrowStuck - custom pull-out hold for this bolt");
             xb_engine_end("entry did not take");
@@ -15145,6 +15159,7 @@ static void feature_crossbow(void) {
     if (!g_xb.engine && nlq++ < 3) xlog("crossbow: joypad-command-active?(remove-arrow-hold) -> %llx (ffff... = no such command / native in this build)", (unsigned long long)rc);
     // the bleed PAUSES from the start of the pull-out (engine or custom) and resumes if the pull is let go / broken before the end
     int pulling = held && now - g_xb.hit_ms >= XB_HIT_BREAK_MS;
+    if (pulling) { if (!g_xb_pull_last_ms || now - g_xb_pull_last_ms > 200) g_xb_pull_on_ms = now; g_xb_pull_last_ms = now; }
     { static int was; if (pulling != was) { xlog("crossbow: bleed %s (%s)", pulling ? "paused - pull-out started" : "resumed - pull-out let go", g_xb.engine ? "engine pull" : "custom pull"); was = pulling; g_xb_pull_tx = (uint8_t)pulling; xb_send(1); xb_send(1); g_xb.next_send = now + 1500;
           if (pulling) vx_event(VX_XBPULL, "pulling a crossbow bolt out of our own body");      // the horrified 'Oh jesus... oh god...' murmur (own voice; heard like our other team lines; 10 s cooldown per player)
       } }
