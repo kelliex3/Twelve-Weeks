@@ -361,6 +361,10 @@ async function copyModJobs({ clientDir, game, src, dst, slimDat, progress }) {
   const jobs = []; // [src, dst]
   if (!exists(slimDat)) jobs.push([src, dst]);
   if (exists(ext)) jobs.push([ext, path.join(game, 't2r-ext.dll')]);
+  // WATCH REPLAY / WATCH MATCH: the ext starts matchd-replay.exe from the game folder ("watch refused - matchd-replay.exe is not next to the
+  // game"); the update puts it in the client folder only, so it is copied like the ext.
+  const rep = path.join(clientDir, 'matchd-replay.exe');
+  if (exists(rep)) jobs.push([rep, path.join(game, 'matchd-replay.exe')]);
   if (exists(mp))
     for (const f of listFiles(mp))
       jobs.push([f, path.join(game, 'tlou-ii-mp', path.relative(mp, f))]);
@@ -586,7 +590,7 @@ async function installMod(clientDir, cfg, log, progress = noProgress, onChild = 
 const INSTALL_STAMP = 't2r-installed.json';
 function installStamp(clientDir) {
   const out = {};
-  for (const n of ['winmm.dll', 't2r-ext.dll']) {
+  for (const n of ['winmm.dll', 't2r-ext.dll', 'matchd-replay.exe']) {
     try {
       const st = fs.statSync(path.join(clientDir, n));
       out[n] = [st.size, Math.round(st.mtimeMs)];
