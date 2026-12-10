@@ -53017,6 +53017,16 @@ static void side_tick(int entered, const clan_t *c) {
     g_side_stage_now = stage;
     {   // entrance / exit ramps (real widget alpha)
         uint64_t nm = GetTickCount64();
+        // User 12-10 (B: "stuck on this without even the menu shown", the forest with no UI): B's UI dump 3 s after the push had the
+        // clan-side anim-group (the page root, the engine's own page fade) at alpha 0.00 - the intro, the key art and the buttons were all
+        // drawn under an invisible root while B clicked blind. This page fades its own children, so a root still at 0 after 400 ms is set to 1.
+        if (stage < 3 && enter_at && nm - enter_at > 400 && g2_ok()) {
+            uint8_t *ro = g2_find(fnv64("canvas.hudRoot.hudMenuStack.to1/clan-side.anim-group"));
+            if (ro && !IsBadReadPtr(ro, 0x3c0) && *(float *)(ro + 0x3bc) < 0.05f) {
+                static int nr; if (LOGCAP(nr, 20)) xlog("clan page: page root at alpha %.2f %llu ms after the push - set to 1", *(float *)(ro + 0x3bc), (unsigned long long)(nm - enter_at));
+                ((void (*)(uint8_t *, float))((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B4D0 /* RVA_WIDGET_ALPHA */))(ro, 1.0f);
+            }
+        }
         int out_ms = pick_side >= 0 ? SIDE_PICK_OUT_MS : SIDE_OUT_MS;
         float eo = stage == 3 ? 1.0f - side_ease((float)(nm - exit_at) / out_ms) : 1.0f;
         if (stage == 3 || nm - enter_at < SIDE_IN_MS + SIDE_STAGGER_MS + 60) {
@@ -62371,7 +62381,7 @@ static void feature_ui_watchdog(void) {
     }
     if (a > 0.05f) { low_since = 0; return; }
     if (!low_since) { low_since = now; if (wo) hpw_arm_at((uint64_t)(wo + 0x3bc), 600, "ui alpha watch"); return; }
-    if (now - low_since < 700 || now - fired_at < 3000) return;
+    if (now - low_since < 450 || now - fired_at < 1500) return;          // (12-10: 700 ms / 3 s - the old page showed alone, then both)
     fired_at = now;
     // root cause hunt: no ext alpha-0 write precedes these (log 'ui alpha 0' absent), so the ENGINE drives the page to 0 -
     // watch the alpha field for 4 s after the restore and log every writer with its stack
@@ -62386,6 +62396,23 @@ static void feature_ui_watchdog(void) {
         ((void (*)(uint8_t *, float))((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B4D0 /* RVA_WIDGET_ALPHA */))(stale_wo, 0.0f);
     }
     stale_wo = NULL;
+    // User 12-10 (A screenshot, "double joined menu bug again ... why cant you find the data in the logs"): A's log showed every push
+    // (main-menu 28664, find-match-menu 35095, matchflow 35584) leave the NEW page's anim-group at alpha 0 while the page under it never
+    // faded out; this watchdog then showed the new page and main-menu (FIND MATCH list + mode box) kept drawing under MATCH FOUND.
+    // Forcing the top page now also hides every other full menu page whose anim-group still draws (their own fade-in brings them back,
+    // and this watchdog does if that stalls too).
+    if (wo) {
+        static const char *const FULL[] = {"main-menu", "find-match-menu", "matchflow", "gearup13", "clan13", "clan-side", "loadout-menu", "picker-skill"};
+        for (size_t i = 0; i < sizeof FULL / sizeof *FULL; i++) {
+            if (!strcmp(FULL[i], nm)) continue;
+            char p2[128];
+            snprintf(p2, sizeof p2, "canvas.hudRoot.hudMenuStack.to1/%s.anim-group", FULL[i]);
+            uint8_t *o2 = g2_find(fnv64(p2));
+            if (!o2 || o2 == wo || IsBadReadPtr(o2, 0x3c0) || *(float *)(o2 + 0x3bc) <= 0.05f) continue;
+            xlog("ui watchdog: %s under %s still drew at alpha %.2f - hidden", FULL[i], nm, *(float *)(o2 + 0x3bc));
+            ((void (*)(uint8_t *, float))((uint8_t *)GetModuleHandleW(NULL) + 0x1E5B4D0 /* RVA_WIDGET_ALPHA */))(o2, 0.0f);
+        }
+    }
     xlog("ui watchdog: %s anim-group was at alpha %.2f for %llu ms with no hide condition (top %.1f s, state %d, veil %d, horn %d) - alpha 1, visible",
          nm, a, (unsigned long long)(now - low_since), (now - top_since) / 1000.0, ms, g_veil_on, g_mh_st);
     low_since = 0;
