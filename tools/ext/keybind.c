@@ -394,13 +394,13 @@ static void keybind_swap_hold(uint8_t *exe) {
 }
 static void keybind_swap_tick(void) {
     typedef uint8_t *(*fn_me)(void);
-    static int was, pend, side0, nlog;
-    static uint64_t pend_at;
+    static int was, pend, side0, nlog, chk;
+    static uint64_t pend_at, chk_f, rel_f;
     int vk = g_swap_vk;
     int d = vk && game_focused() && !g_ch_ed.on && match_substate() == 6 && (GetAsyncKeyState(vk) & 0x8000);
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL), *pl = NULL;
     keybind_swap_hold(exe);
-    if ((d && !was) || pend) {
+    if ((d && !was) || pend || chk) {
         pl = ((fn_me)(exe + 0xdabea0))();
         if (pl && IsBadReadPtr(pl + 0x4820, 4)) pl = NULL;
     }
@@ -424,12 +424,37 @@ static void keybind_swap_tick(void) {
             was = d;
             return;
         }
+        // 12-10 (Discord: "I use the side mouse button for both aiming swap and the new camera swap. But now when I switch camera when I
+        // aim, I start meleeing"): the game's own aim swap on the same key already swaps; our injected press on top landed as a melee.
+        // So while aiming wait for the key's release + 2 frames (the game may swap on the release, shoulder-switch-release): the game's own
+        // shoulder-switch command active or the side already flipped in that wait = no injection.
+        chk = 1; chk_f = rel_f = g_frame;
+        was = d;
+        return;
+    }
+    if (chk && pl) {
+        typedef char (*fn_act)(uint64_t);
+        int own = ((fn_act)VMA(0x180068AF0))(fnv64("shoulder-switch")) != 0 || ((fn_act)VMA(0x180068AF0))(fnv64("shoulder-switch-release")) != 0
+                  || *(volatile int32_t *)(pl + 0x4820) != side0;
+        if (own) {
+            chk = 0;
+            if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (aiming, side %d) - the game's own swap key fired too, no injection", side0);
+            was = d;
+            return;
+        }
+        if (d) rel_f = g_frame;
+        if (d || g_frame - chk_f < 3 || g_frame - rel_f < 2) { was = d; return; }
+        chk = 0;
+        uint64_t none = 0, ar = dc_call(fnv64("player-is-aiming?"), 0, &none);
+        if (ar == ~0ULL || !(ar & 0xff)) { was = d; return; }          // aim ended inside the wait: an injected press would be a melee
         int ok = padinj_press("shoulder-switch", 120);                  // (the engine reads this one or shoulder-switch-release, by a setting:
         ok |= padinj_press("shoulder-switch-release", 120) << 1;        //  each is injected once its bit is learned, the other is never read)
         pend = 1; pend_at = GetTickCount64();
         if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP key press (aiming, side %d) -> shoulder-switch %s",
                                    side0, ok == 3 ? "injected (both)" : ok == 1 ? "injected" : ok == 2 ? "injected (release form)" : "NOT injected (command bit not learned yet)");
         if (!ok) pend = 0;
+    } else if (chk && !pl) {
+        chk = 0;
     } else if (pend && (!pl || GetTickCount64() - pend_at > 400 || *(volatile int32_t *)(pl + 0x4820) != side0)) {
         int now = pl ? *(volatile int32_t *)(pl + 0x4820) : -1;
         if (LOGCAP(nlog, 40)) xlog("keybind: SHOULDER SWAP %s (side %d -> %d after %llu ms)", now != side0 && now >= 0 ? "swapped" : "NOT swapped", side0, now,
