@@ -1,11 +1,11 @@
 // ported from tools/ext/t2r-ext.c (ProcWorld)
 
 #include "engine/script/transform.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "log.hpp"
-#include "engine/core/addresses.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <windows.h>
 
@@ -24,7 +24,7 @@ namespace engine::transform {
             return false;
 
         using FnLoc = const float* (__fastcall*)(void*, float*);
-        const auto fn = reinterpret_cast<FnLoc>(engine::exe::Base() + addresses::kProcessWorld);
+        const auto fn = reinterpret_cast<FnLoc>(engine::exe::GameModule() + addresses::kProcessWorld);
         float b[16];
         const float* l = fn(reinterpret_cast<void*>(process + 0x100), b);
         if (!l)

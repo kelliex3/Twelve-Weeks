@@ -9,10 +9,10 @@
 // patch state. Log "loading heap (...)" / "render buffer (...)". Not runtime-verified.
 
 #include "loadheap.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/frame.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

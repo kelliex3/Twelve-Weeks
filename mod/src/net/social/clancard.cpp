@@ -8,10 +8,10 @@
 
 #include "log.hpp"          // TO1_LOG / SID / AUDIO must precede engine/script.hpp
 #include "boot.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/widget.hpp"
 #include "net/chat/chat.hpp"

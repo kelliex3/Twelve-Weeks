@@ -10,7 +10,7 @@
 #include "customize-core.hpp"
 #include "customize-items.hpp"
 #include "nrui-core.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/widget.hpp"
 #include "net/match/match-liveness.hpp"
 #include "log.hpp"

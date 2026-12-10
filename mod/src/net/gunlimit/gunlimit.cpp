@@ -2,7 +2,7 @@
 #include "gunlimit-core.hpp"
 
 #include "loader/boot.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "log.hpp"                  // TO1_LOG / AUDIO::PLAY_SOUND before engine/script.hpp
 #include "engine/script/script.hpp"

@@ -5,7 +5,7 @@
 
 #include "slowdown.hpp"
 
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/exe_side.hpp"
 
 #include <windows.h>
 

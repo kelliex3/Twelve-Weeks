@@ -12,15 +12,15 @@
 #include <windows.h>
 
 #include "boot.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
 #include "engine/script/script.hpp"   // AUDIO::PLAY_SOUND / MENU2
 #include "engine/script/widget.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/online/daemon-rpc.hpp"

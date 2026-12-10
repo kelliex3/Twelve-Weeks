@@ -25,20 +25,20 @@
 #include "death-ui.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/widget.hpp"
 #include "engine/script/gui2-low.hpp"
 #include "engine/script/lobby.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/config/exe_side.hpp"
 #include "net-gui2.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/downed-state.hpp"   // net::match::downed (ext g_downed / downed_ms)
 #include "net/match/match.hpp"          // net::match::Get() (team lives; ext VMA lives)
-#include "engine/core/ptr.hpp"               // engine::ptr::Readable (ext IsBadReadPtr)
-#include "engine/core/window.hpp"            // engine::window::Focused (ext GameFocused -> fg)
+#include "engine/core/memory/ptr.hpp"               // engine::ptr::Readable (ext IsBadReadPtr)
+#include "engine/core/config/window.hpp"            // engine::window::Focused (ext GameFocused -> fg)
 #include "engine/input/pad.hpp"               // engine::pad (native pad; DC::Call joypad-command-active?)
 #include "net-session.hpp"
 #include "net/match/net-player.hpp"

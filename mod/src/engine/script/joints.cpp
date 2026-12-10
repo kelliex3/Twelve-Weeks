@@ -2,7 +2,7 @@
 
 #include "engine/script/joints.hpp"
 
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 

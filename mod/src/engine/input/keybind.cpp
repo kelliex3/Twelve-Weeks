@@ -6,7 +6,7 @@
 #include "engine/input/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdio>

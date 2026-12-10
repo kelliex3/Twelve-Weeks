@@ -2,7 +2,7 @@
 
 #include "engine/types/draw-control.hpp"
 
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 namespace engine::draw_control {
 

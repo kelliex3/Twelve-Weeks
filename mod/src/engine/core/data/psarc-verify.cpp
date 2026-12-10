@@ -1,5 +1,5 @@
-#include "engine/core/psarc-verify.hpp"
-#include "engine/core/psarc-cipher.hpp"
+#include "engine/core/data/psarc-verify.hpp"
+#include "engine/core/data/psarc-cipher.hpp"
 #include "log.hpp"
 
 #include <Windows.h>
@@ -24,7 +24,7 @@ namespace engine::verify {
 		};
 
 		struct ManifestEntry {
-			uint64_t pathHash; // cipher::HashPath of the data-root-relative path
+			uint64_t pathHash; // ToStringId64 of the data-root-relative path
 			uint64_t size;
 			uint64_t fingerprint;
 			uint32_t mode;
@@ -69,7 +69,7 @@ namespace engine::verify {
 		// Whole-file hash. Chunked in 1 MB (a multiple of 8) so the result equals
 		// the packer's single pass over the same bytes.
 		bool FingerprintFull(HANDLE file, uint64_t size, uint64_t& outHash) {
-			uint64_t hash = HashU64(cipher::kFnvOffset, size);
+			uint64_t hash = HashU64(kFnvOffset64, size);
 			std::vector<uint8_t> block(1u << 20);
 			uint64_t done = 0;
 			while (done < size) {
@@ -104,7 +104,7 @@ namespace engine::verify {
 			std::vector<uint8_t> buffer(static_cast<size_t>(indexSize));
 			if (!ReadAt(file, 0, buffer.data(), static_cast<uint32_t>(indexSize))) return false;
 
-			uint64_t hash = HashU64(cipher::kFnvOffset, size);
+			uint64_t hash = HashU64(kFnvOffset64, size);
 			hash = cipher::ChecksumUpdate(hash, buffer.data(), indexSize);
 
 			if (size > indexSize + kSampleBytes) {
@@ -112,7 +112,7 @@ namespace engine::verify {
 				std::vector<uint8_t> sample(kSampleBytes);
 				for (uint32_t i = 0; i < kSampleCount; ++i) {
 					const uint64_t offset = indexSize +
-						cipher::Mix(kVerifyKey ^ (size + i * 0x9E3779B97F4A7C15ull)) % span;
+						engine::math::Mix64(kVerifyKey ^ (size + i * 0x9E3779B97F4A7C15ull)) % span;
 					if (!ReadAt(file, offset, sample.data(), kSampleBytes)) return false;
 					hash = HashU64(hash, offset);
 					hash = cipher::ChecksumUpdate(hash, sample.data(), kSampleBytes);
@@ -184,7 +184,7 @@ namespace engine::verify {
 		if (g_enabled == 0 || kManifestCount == 0) return true;
 		if (!relPath || !fullPath) return true;
 
-		const uint64_t wanted = cipher::HashPath(relPath);
+		const uint64_t wanted = SID(relPath);
 		size_t index = kManifestCount;
 		for (size_t i = 0; i < kManifestCount; ++i) {
 			if (kGameArchives[i].pathHash == wanted) {

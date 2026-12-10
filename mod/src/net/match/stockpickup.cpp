@@ -1,6 +1,6 @@
 #include "stockpickup.hpp"
 
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "net/match/supplybox.hpp"
 #include "sid/sid.hpp"

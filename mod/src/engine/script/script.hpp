@@ -1,8 +1,8 @@
 #pragma once
 
-#include "engine/core/perf.hpp"
+#include "engine/core/time/perf.hpp"
 
-#include "engine/core/memory.hpp"
+#include "engine/core/memory/memory.hpp"
 #include "log.hpp"          // TO1_LOG is used below in templates
 #include "sid/sid.hpp"
 #include "engine/types/structs.hpp"
@@ -349,6 +349,10 @@ namespace DC
 	inline uintptr_t DirectEntry(const DcValue* rec) { return rec ? rec->val[2] : 0; }
 	inline bool HasInterpreter(const DcValue* rec) { return InterpreterEntry(rec) != 0; }
 	inline bool HasDirect(const DcValue* rec) { return DirectEntry(rec) != 0; }
+
+	// Invoke a native by its numeric SID, for the few whose name string is not
+	// known (e.g. the text lookup behind localisation). Same call shape as Call.
+	uint64_t CallRaw(StringId64 funcHash, int argCount, DcValue& args);
 
 	bool JOYPAD_COMMAND_ACTIVE(StringId64 command);
 

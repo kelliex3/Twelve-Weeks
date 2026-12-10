@@ -2,15 +2,15 @@
 // safetyhook FireEffect watch. Pure decisions live in clipfx-core.hpp.
 
 #include "engine/render/clipfx.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "loader/boot.hpp"
 #include "net/audio/voipspike.hpp"

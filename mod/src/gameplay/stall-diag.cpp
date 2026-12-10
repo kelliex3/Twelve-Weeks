@@ -11,8 +11,8 @@
 
 #include "stall-diag.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

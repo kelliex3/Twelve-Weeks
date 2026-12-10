@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <cmath>
 
@@ -8,18 +9,35 @@
 
 typedef uint64_t StringId64;
 
+// FNV-1a 64 parameters: the engine's string-id hash (and several local hashes).
+inline constexpr uint64_t kFnvOffset64 = 0xCBF29CE484222325ull;
+inline constexpr uint64_t kFnvPrime64 = 0x100000001B3ull;
+
 constexpr StringId64 ToStringId64(const char* str)
 {
-    uint64_t base = 0xCBF29CE484222325;
+    uint64_t base = kFnvOffset64;
     if (*str)
     {
         while (*str)
         {
-            base = 0x100000001B3 * (base ^ *str++);
+            base = kFnvPrime64 * (base ^ *str++);
         }
     }
     return base;
 }
+
+// The same FNV-1a over a byte range (a substring, a non-terminated buffer).
+// Byte-for-byte the same expression as the terminated overload, so
+// ToStringId64(s, strlen(s)) == ToStringId64(s).
+constexpr StringId64 ToStringId64(const char* str, size_t len)
+{
+    uint64_t base = kFnvOffset64;
+    for (size_t i = 0; i < len; ++i)
+        base = kFnvPrime64 * (base ^ str[i]);
+    return base;
+}
+
+static_assert(ToStringId64("abc", 3) == ToStringId64("abc"), "the length overload matches the terminated one");
 
 #define SID(str) ToStringId64(str)
 

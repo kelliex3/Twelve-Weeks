@@ -3,9 +3,9 @@
 #include "armor-gvis.hpp"
 
 #include "engine/character/armor-rig.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/core/math.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/object.hpp"
 #include "engine/types/draw-control.hpp"
 #include "log.hpp"

@@ -6,9 +6,9 @@
 #include "titlebg-core.hpp"
 
 #include "boot.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"          // TO1_LOG before script.hpp

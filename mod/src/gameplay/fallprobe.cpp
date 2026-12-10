@@ -11,11 +11,11 @@
 // Log "fall-die distance:" / "fall G site:". Not runtime-verified.
 
 #include "fallprobe.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/memory.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 

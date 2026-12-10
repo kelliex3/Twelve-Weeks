@@ -4,7 +4,7 @@
 #include "armor.hpp"
 
 #include "log.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/render/vfx.hpp"
 #include "engine/script/widget.hpp"
 #include "net/match/hit-rel.hpp"

@@ -1,6 +1,6 @@
 #include "friends-state.hpp"
 
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 #include "net/chat/chat-core.hpp"
 
 #include <cstdio>

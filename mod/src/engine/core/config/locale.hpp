@@ -15,8 +15,8 @@
 // Language selection: T2R_LANG=<code> or a one-line t2r-lang.txt next to the exe
 // ("pl" / "en" / "auto" / any registered code), re-read every few seconds so an
 // edit takes effect without a restart. "auto" probes the engine's own text lookup
-// with the per-language probe ids (that native call is not wired in mod/ yet, so
-// auto currently resolves to English -- an honest gate, see locale.cpp).
+// with the per-language probe ids (`DC::CallRaw` on the text lookup native) and
+// picks the language whose wording matches.
 
 #include <cstdint>
 

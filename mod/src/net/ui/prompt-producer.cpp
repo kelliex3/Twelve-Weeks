@@ -14,12 +14,12 @@
 
 #include "boot.hpp"
 #include "engine/character/backpack-prop.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/input/pad.hpp"
 #include "engine/script/raycast.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "log.hpp"                 // before engine/script.hpp (TO1_LOG template helper)
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"

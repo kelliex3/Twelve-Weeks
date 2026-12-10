@@ -9,7 +9,7 @@
 #include <windows.h>
 
 #include "engine/render/clipfx.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"
 #include "net/audio/bladesfx.hpp"
 #include "log.hpp"

@@ -1,9 +1,15 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+#include "sid/sid.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
+// The mod's embedded-psarc obfuscation: a 'T2ME' header + splitmix64 keystream.
+// The generic 64-bit mixer lives in engine/core/math.hpp; string ids in
+// sid/sid.hpp. Only the psarc-specific pieces stay here.
 namespace engine::cipher {
 
 	constexpr uint32_t kHeaderMagic = 0x454D3254; // 'T2ME'
@@ -20,14 +26,8 @@ namespace engine::cipher {
 #pragma pack(pop)
 	static_assert(sizeof(Header) == kHeaderBytes, "cipher header size");
 
-	inline uint64_t Mix(uint64_t x) {
-		x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-		x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-		return x ^ (x >> 31);
-	}
-
 	inline uint64_t KeystreamBlock(uint64_t key, uint64_t nonce, uint64_t blockIndex) {
-		return Mix(key ^ (blockIndex * 0x9E3779B97F4A7C15ull + nonce));
+		return engine::math::Mix64(key ^ (blockIndex * engine::math::kGolden64 + nonce));
 	}
 
 	inline void XorRange(uint8_t* data, size_t len, uint64_t psarcOffset,
@@ -52,26 +52,17 @@ namespace engine::cipher {
 		}
 	}
 
-	constexpr uint64_t kFnvOffset = 0xCBF29CE484222325ull;
-	constexpr uint64_t kFnvPrime = 0x100000001B3ull;
-
-
-	inline uint64_t HashPath(const char* text) {
-		uint64_t hash = kFnvOffset;
-		for (; *text; ++text)
-			hash = (hash ^ static_cast<uint8_t>(*text)) * kFnvPrime;
-		return hash;
-	}
-
+	// The psarc payload checksum: word-wise FNV-1a (NOT the SID hash, which is
+	// byte-wise) over the header + payload.
 	inline uint64_t ChecksumUpdate(uint64_t hash, const uint8_t* data, uint64_t len) {
 		uint64_t i = 0;
 		for (; i + 8 <= len; i += 8) {
 			uint64_t word;
 			memcpy(&word, data + i, sizeof(word));
-			hash = (hash ^ word) * kFnvPrime;
+			hash = (hash ^ word) * kFnvPrime64;
 		}
 		for (; i < len; ++i)
-			hash = (hash ^ data[i]) * kFnvPrime;
+			hash = (hash ^ data[i]) * kFnvPrime64;
 		return hash;
 	}
 }

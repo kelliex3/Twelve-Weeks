@@ -17,10 +17,10 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (MENU2 uses it)
 #include "boot.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp" // MENU2 / MenuStack
 #include "engine/script/widget.hpp"

@@ -4,13 +4,13 @@
 // data or ext source is required to compile this file.
 
 #include "engine/render/down-cam.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "engine/render/down-cam-core.hpp"
 #include "engine/render/down-cam-tracks.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/object.hpp"
 #include "engine/script/raycast.hpp"
 #include "log.hpp"

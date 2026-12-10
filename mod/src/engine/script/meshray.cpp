@@ -1,5 +1,5 @@
 #include "engine/script/meshray.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #ifdef TO1_DEBUG
 
@@ -92,7 +92,7 @@ namespace engine::meshray {
 	{
 		if (!g_enabled)
 			return false;
-		const uintptr_t base = engine::exe::Base();
+		const uintptr_t base = engine::exe::GameModule();
 		void* caster = *reinterpret_cast<void**>(base + kMeshRayCasterPtrRva);
 		if (!caster)
 			return false;

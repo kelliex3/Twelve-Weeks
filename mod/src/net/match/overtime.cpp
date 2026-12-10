@@ -3,8 +3,8 @@
 #include "overtime-core.hpp"
 
 #include "log.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"        // DC::Call<"match-end">
 #include "net/interrogation/interrogation.hpp"

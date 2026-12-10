@@ -5,7 +5,7 @@
 #include "engine/types/draw-control.hpp"
 #include "engine/script/joints.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/transform.hpp"
 
 #include <cmath>

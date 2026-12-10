@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <cstddef>
 #include <cstdint>

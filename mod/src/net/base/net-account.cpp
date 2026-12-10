@@ -1,9 +1,10 @@
 #include "net-account.hpp"
+#include "engine/core/math.hpp"
 #include "net-debug.hpp"
 #include "net-common.hpp" // TO1_LOCAL_MATCHMAKER
 
-#include "engine/core/psarc-cipher.hpp"
-#include "engine/core/psarc-verify.hpp"
+#include "engine/core/data/psarc-cipher.hpp"
+#include "engine/core/data/psarc-verify.hpp"
 
 #include <windows.h>
 #include <cstdint>
@@ -82,9 +83,9 @@ namespace net::account {
         if (engine::verify::Tampered() && !g_token.empty()) {
             static std::string substitute;
             if (substitute.empty()) {
-                uint64_t h = engine::cipher::HashPath(g_token.c_str());
+                uint64_t h = SID(g_token.c_str());
                 for (size_t i = 0; i < g_token.size(); ++i) {
-                    if ((i & 15) == 0) h = engine::cipher::Mix(h + i);
+                    if ((i & 15) == 0) h = engine::math::Mix64(h + i);
                     substitute.push_back("0123456789abcdef"[(h >> (4 * (i & 15))) & 0xF]);
                 }
             }

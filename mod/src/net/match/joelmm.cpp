@@ -11,9 +11,9 @@
 #endif
 
 #include "log.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <windows.h>
 

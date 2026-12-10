@@ -12,10 +12,10 @@
 
 #include "log.hpp"
 #include "engine/character/armor-rig.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"     // log.hpp must precede script.hpp
 #include "net/online/net-config.hpp"
 

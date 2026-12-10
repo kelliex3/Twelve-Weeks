@@ -3,8 +3,8 @@
 
 #include "music-tier.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/script.hpp"
 

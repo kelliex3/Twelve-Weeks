@@ -12,8 +12,8 @@
 
 #include "crashguard.hpp"
 
-#include "engine/core/fault-guard.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/diag/fault-guard.hpp"
+#include "engine/core/config/flag.hpp"
 #include "log.hpp"
 
 #include <cstdint>

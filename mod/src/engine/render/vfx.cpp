@@ -1,12 +1,12 @@
 // ported from tools/ext/t2r-ext.c's particle helpers
 
 #include "engine/render/vfx.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 

@@ -2,10 +2,10 @@
 // rcam_capture / RcamGet / CamPosDir / SfxSpatial listener)
 
 #include "engine/render/render-camera.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/config/flag.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>

@@ -6,7 +6,7 @@
 #include "downed-music-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"

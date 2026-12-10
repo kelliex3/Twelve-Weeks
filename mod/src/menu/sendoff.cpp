@@ -10,8 +10,8 @@
 
 #include "boot.hpp"
 #include "engine/script/anim-prims.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"          // TO1_LOG / AUDIO::PLAY_SOUND before script.hpp
 #include "engine/script/script.hpp"

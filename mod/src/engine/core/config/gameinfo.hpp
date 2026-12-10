@@ -62,7 +62,11 @@ namespace engine {
 		bool m_ShowStats;              // 0x442f
 		char pad_4430[0xb3];
 		char m_GameStudio[64];         // 0x44e3
-		char pad_4523[0x135];
+		char pad_4523[0x51];
+		bool m_PauseOnFocusLoss;       // 0x4574
+		char pad_4575[0x3];
+		bool m_MuteOnFocusLoss;        // 0x4578
+		char pad_4579[0xdf];
 		uint64_t Unk_4658;             // 0x4658
 	};
 #pragma pack(pop)
@@ -103,6 +107,8 @@ namespace engine {
 	static_assert(offsetof(NdGameInfo, AudioStringId) == 0x41b0, "NdGameInfo::AudioStringId offset");
 	static_assert(offsetof(NdGameInfo, m_ShowStats) == 0x442f, "NdGameInfo::m_ShowStats offset");
 	static_assert(offsetof(NdGameInfo, m_GameStudio) == 0x44e3, "NdGameInfo::m_GameStudio offset");
+	static_assert(offsetof(NdGameInfo, m_PauseOnFocusLoss) == 0x4574, "NdGameInfo::m_PauseOnFocusLoss offset");
+	static_assert(offsetof(NdGameInfo, m_MuteOnFocusLoss) == 0x4578, "NdGameInfo::m_MuteOnFocusLoss offset");
 	static_assert(offsetof(NdGameInfo, Unk_4658) == 0x4658, "NdGameInfo::Unk_4658 offset");
 	static_assert(sizeof(NdGameInfo) == 0x4660, "NdGameInfo size");
 

@@ -28,14 +28,14 @@
 
 #include "log.hpp"          // TO1_LOG / AUDIO::PLAY_SOUND must see it before engine/script.hpp
 #include "net-protocol.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/lobby.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
 #include "engine/script/widget.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "net-player.hpp"

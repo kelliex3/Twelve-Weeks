@@ -9,9 +9,9 @@
 
 #include "log.hpp"
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/locale.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/config/locale.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/widget.hpp"
 #include "net/online/requeue.hpp"
 

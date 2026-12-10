@@ -3,7 +3,7 @@
 // regenerate from tools/loc/pl/*.txt. Part of engine::locale's language registry.
 #pragma once
 
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 
 namespace engine::locale {
 

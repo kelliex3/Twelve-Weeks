@@ -19,12 +19,12 @@
 // Log "settings probe:" / "settings fail-soft:". Not runtime-verified.
 
 #include "settings-probe.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/memory.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>

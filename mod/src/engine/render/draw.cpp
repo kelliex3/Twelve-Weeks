@@ -1,6 +1,6 @@
 #include "engine/render/draw.hpp"
-#include "engine/core/patterns.hpp"
-#include "engine/core/memory.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/memory/memory.hpp"
 #include "sid/sid.hpp"
 #include "loader/config.hpp"
 #include "log.hpp"

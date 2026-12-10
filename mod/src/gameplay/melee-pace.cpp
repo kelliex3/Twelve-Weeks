@@ -2,8 +2,8 @@
 
 #include "melee-pace.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/input/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"

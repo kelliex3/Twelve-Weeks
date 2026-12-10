@@ -24,9 +24,9 @@
 
 #include "log.hpp"
 #include "engine/script/anim-prims.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/object.hpp"
 #include "engine/input/pad.hpp"
 #include "engine/input/padinject.hpp"

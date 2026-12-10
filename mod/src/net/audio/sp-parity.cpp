@@ -3,17 +3,17 @@
 // seams. No ext / wire changes.
 
 #include "sp-parity.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "sp-parity-core.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
 #include "engine/render/clipfx.hpp"
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/exe_side.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "gameplay/slowdown.hpp"

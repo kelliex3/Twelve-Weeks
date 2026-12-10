@@ -6,8 +6,8 @@
 // header in its folder so boot.cpp stays short and dependency-explicit.
 // -----------------------------------------------------------------------------
 #include "engine/engine.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "gameplay/gameplay.hpp"
 #include "menu/loadseq.hpp"
 #include "menu/net-menu.hpp"
@@ -97,25 +97,19 @@ namespace boot {
 		return gPrepareLogoutHook.fastcall<char>(packageMgr, package);
 	}
 
-	static constexpr size_t kPauseOnFocusLossOffset = 0x4574;
-	static constexpr size_t kMuteOnFocusLossOffset = 0x4578;
-
 	static void EnforceFocusLossSettings() {
-		auto* info = reinterpret_cast<uint8_t*>(engine::GetGameInfo());
+		auto* info = engine::GetGameInfo();
 		if (!info) return;
-
-		uint8_t& pauseOnFocusLoss = info[kPauseOnFocusLossOffset];
-		uint8_t& muteOnFocusLoss = info[kMuteOnFocusLossOffset];
 
 		static bool logged = false;
 		if (!logged) {
 			logged = true;
 			TO1_LOG("[boot] focus-loss settings: pause=%u mute=%u\n",
-				pauseOnFocusLoss, muteOnFocusLoss);
+				info->m_PauseOnFocusLoss, info->m_MuteOnFocusLoss);
 		}
 
-		if (pauseOnFocusLoss) pauseOnFocusLoss = 0;
-		if (muteOnFocusLoss) muteOnFocusLoss = 0;
+		if (info->m_PauseOnFocusLoss) info->m_PauseOnFocusLoss = 0;
+		if (info->m_MuteOnFocusLoss) info->m_MuteOnFocusLoss = 0;
 	}
 
 	static bool ApplyBootPatches(HMODULE module) {

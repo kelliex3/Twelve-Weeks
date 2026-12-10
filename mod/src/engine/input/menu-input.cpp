@@ -4,7 +4,7 @@
 
 #include "engine/input/menu-input.hpp"
 
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "log.hpp"             // TO1_LOG must precede script.hpp
 #include "engine/script/script.hpp"
 

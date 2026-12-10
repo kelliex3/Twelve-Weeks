@@ -7,9 +7,9 @@
 
 #include "engine/character/armor-rig.hpp"
 
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 #include "engine/core/math.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/core/vtable.hpp"
 #include "engine/script/object.hpp"
 #include "engine/script/transform.hpp"
@@ -93,7 +93,7 @@ namespace engine::armor_rig {
                 g_getters[g_nGetters].offset = offset;
                 ++g_nGetters;
             }
-            const std::uintptr_t exe = engine::exe::Base();
+            const std::uintptr_t exe = engine::exe::GameModule();
             COAT_LOG("armour coat: prop-set getter exe+%llx (vtable exe+%llx slot 0x%llx) -> %s+0x%x",
                 static_cast<unsigned long long>(getter - exe),
                 static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(vt) - exe),

@@ -9,10 +9,10 @@
 #include "sbteam.hpp"
 
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/widget.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/locale.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/net-session.hpp"
 #include "net/match/match.hpp"

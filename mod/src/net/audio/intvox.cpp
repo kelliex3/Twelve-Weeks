@@ -11,7 +11,7 @@
 #include "vox-effort.hpp"
 
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/script/script.hpp"
 #include "gameplay/melee2013.hpp"

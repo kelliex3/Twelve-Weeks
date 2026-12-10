@@ -2,10 +2,10 @@
 
 #include "melee-bridge.hpp"
 
-#include "engine/core/frame.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/anim-prims.hpp"
 #include "engine/input/pad.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/online/net-session.hpp"

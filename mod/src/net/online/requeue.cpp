@@ -9,7 +9,7 @@
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "boot.hpp"
 #include "net-protocol.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/widget.hpp"

@@ -10,14 +10,14 @@
 
 #include "boot.hpp"
 #include "denynote.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
 #include "engine/script/script.hpp"
 #include "engine/script/widget.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"

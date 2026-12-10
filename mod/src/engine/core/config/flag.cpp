@@ -1,6 +1,6 @@
-#include "engine/core/flag.hpp"
-#include "engine/core/perf.hpp"
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/perf.hpp"
+#include "engine/core/config/exe_side.hpp"
 
 #include "log.hpp"
 

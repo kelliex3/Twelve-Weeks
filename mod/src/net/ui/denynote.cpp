@@ -6,8 +6,8 @@
 #include "denynote.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/core/frame.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/widget.hpp"
 #include "net-common.hpp"

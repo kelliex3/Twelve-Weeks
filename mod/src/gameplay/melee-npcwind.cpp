@@ -7,11 +7,11 @@
 // Log prefix "npcwind:".
 #include "melee-npcwind.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/anim-prims.hpp"
 #include "engine/script/script.hpp"
-#include "engine/core/memory.hpp"
+#include "engine/core/memory/memory.hpp"
 #include "log.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

@@ -1,7 +1,7 @@
 #include "privlobby.hpp"
 
 #include "log.hpp"                  // TO1_LOG must precede engine/script.hpp
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"        // MENU2
 #include "net/base/net-account.hpp"

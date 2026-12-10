@@ -11,10 +11,10 @@
 #include "melee-autodraw.hpp"
 
 #include "engine/character/backpack-prop.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"

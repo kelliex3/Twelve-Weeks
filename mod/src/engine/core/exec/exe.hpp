@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstdint>
+
+// The two module images the mod runs in, and the typed view onto them.
+//
+//   GameModule()  the GAME executable (the host process). Every engine RVA in
+//                 engine/core/addresses.hpp is relative to this.
+//   OwnModule()   the MOD's own module (winmm.dll). Our code and statics are
+//                 relative to this. Only needed when the same RVA may live in
+//                 either image (e.g. a function the mod replaced).
+//
+// Mixing them up is the classic address bug, so they are named explicitly and
+// never abbreviated to "base". Include this instead of a local GetModuleHandle.
+namespace engine::exe {
+
+    // The game exe image base (the host process). Stable for the process.
+    std::uintptr_t GameModule() noexcept;
+
+    // The mod's own module base (where our code is mapped).
+    std::uintptr_t OwnModule() noexcept;
+
+    // The game image as a byte pointer (patch / memcmp sites).
+    std::uint8_t* Bytes() noexcept;
+
+    // A function at a GAME RVA.
+    template <typename Fn>
+    Fn Function(std::uintptr_t rva) noexcept
+    {
+        return reinterpret_cast<Fn>(GameModule() + rva);
+    }
+
+    // An object / code location at a GAME RVA.
+    template <typename T = std::uint8_t>
+    T* At(std::uintptr_t rva) noexcept
+    {
+        return reinterpret_cast<T*>(GameModule() + rva);
+    }
+
+} // namespace engine::exe

@@ -1,12 +1,12 @@
 // ported from tools/ext/t2r-ext.c (XbxLoc / GvisDc / ObjLook / LookName / SetObjLoc)
 
 #include "engine/script/object.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/addresses.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "engine/types/draw-control.hpp"
 #include "engine/types/process.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/transform.hpp"
 #include "engine/script/local-player.hpp"
@@ -120,7 +120,7 @@ namespace engine::object {
         if (!dc || !sid)
             return -1;
         using Fn = int(__fastcall*)(void*, uint64_t);
-        return reinterpret_cast<Fn>(engine::exe::Base() + addresses::kDrawControlMeshIndex)(dc, sid);
+        return reinterpret_cast<Fn>(engine::exe::GameModule() + addresses::kDrawControlMeshIndex)(dc, sid);
     }
 
     bool MeshHidden(uint8_t* dc, int idx)
@@ -128,7 +128,7 @@ namespace engine::object {
         if (!dc || idx < 0)
             return false;
         using Fn = char(__fastcall*)(void*, int, int);
-        return reinterpret_cast<Fn>(engine::exe::Base() + addresses::kDrawControlMeshHidden)(dc, idx, -1) != 0;
+        return reinterpret_cast<Fn>(engine::exe::GameModule() + addresses::kDrawControlMeshHidden)(dc, idx, -1) != 0;
     }
 
     void HideMesh(uint8_t* dc, StringId64 sid)
@@ -136,7 +136,7 @@ namespace engine::object {
         if (!dc || !sid)
             return;
         using Fn = void(__fastcall*)(void*, uint64_t, int, uint64_t);
-        reinterpret_cast<Fn>(engine::exe::Base() + addresses::kDrawControlHideMesh)(dc, sid, -1, 0);
+        reinterpret_cast<Fn>(engine::exe::GameModule() + addresses::kDrawControlHideMesh)(dc, sid, -1, 0);
     }
 
     void ShowMesh(uint8_t* dc, StringId64 sid)
@@ -144,7 +144,7 @@ namespace engine::object {
         if (!dc || !sid)
             return;
         using Fn = void(__fastcall*)(void*, uint64_t, int, uint64_t);
-        reinterpret_cast<Fn>(engine::exe::Base() + addresses::kDrawControlShowMesh)(dc, sid, -1, 0);
+        reinterpret_cast<Fn>(engine::exe::GameModule() + addresses::kDrawControlShowMesh)(dc, sid, -1, 0);
     }
 
     int MeshTableState(uint8_t* dc, StringId64 sid, int* nvis)

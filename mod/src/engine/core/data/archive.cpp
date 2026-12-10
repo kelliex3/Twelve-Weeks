@@ -1,9 +1,9 @@
-#include "engine/core/archive.hpp"
-#include "engine/core/gameinfo.hpp"
-#include "engine/core/memory.hpp"
-#include "engine/core/patterns.hpp"
-#include "engine/core/psarc-cipher.hpp"
-#include "engine/core/psarc-verify.hpp"
+#include "engine/core/data/archive.hpp"
+#include "engine/core/config/gameinfo.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/data/psarc-cipher.hpp"
+#include "engine/core/data/psarc-verify.hpp"
 #include "loader/config.hpp"
 #include "log.hpp"
 
@@ -254,7 +254,7 @@ namespace engine::archive {
 		}
 
 		bool VerifyChecksum() {
-			const uint64_t hash = cipher::ChecksumUpdate(cipher::kFnvOffset, s_psarc, s_psarcSize);
+			const uint64_t hash = cipher::ChecksumUpdate(kFnvOffset64, s_psarc, s_psarcSize);
 
 			if (hash != s_psarcChecksum) {
 				TO1_LOG("[psarc] FATAL: checksum mismatch (%016llX != %016llX) -- wrong key or tampered resource\n", hash, s_psarcChecksum);

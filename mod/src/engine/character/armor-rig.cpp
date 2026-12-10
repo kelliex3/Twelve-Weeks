@@ -5,12 +5,12 @@
 
 #include "engine/character/armor-rig.hpp"
 #include "armor-gvis.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "engine/character/backpack-prop.hpp"
 #include "net/ui/customize-compose.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/object.hpp"
 #include "engine/types/draw-control.hpp"
 

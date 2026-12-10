@@ -14,10 +14,10 @@
 
 #include "melee-aimkeep.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"

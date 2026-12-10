@@ -1,16 +1,16 @@
 // ported from the widget helpers in tools/ext/t2r-ext.c
 
 #include "engine/script/widget.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 
 #include <windows.h>
 

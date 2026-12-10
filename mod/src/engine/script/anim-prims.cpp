@@ -3,7 +3,7 @@
 #include "engine/script/anim-prims.hpp"
 
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 
 #include <windows.h>

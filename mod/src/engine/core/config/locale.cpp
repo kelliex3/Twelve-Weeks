@@ -1,6 +1,10 @@
-#include "engine/core/locale.hpp"
-#include "engine/core/loc_table_pl.hpp"
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/locale.hpp"
+#include "engine/core/config/loc_table_pl.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/script/script.hpp"
+#include "sid/sid.hpp"
 
 #include <windows.h>
 
@@ -37,6 +41,12 @@ namespace engine::locale {
         constexpr int      kRing = 16;          // ring of translation buffers (ext LOC_RING)
         constexpr size_t   kRingBuf = 1536;     // ext LOC_BUF
 
+
+        // The engine text lookup behind FUN_1800123d0 (ext DcCall
+        // 0xa2af69348e8d26ad): [sid] -> const char*. Numeric because the name
+        // string is not known.
+        constexpr StringId64 kTextLookupFn = 0xa2af69348e8d26adULL;
+
         uint64_t g_at = 0;
         int      g_index = 0;                   // active registry index
         bool     g_envDone = false, g_envSet = false;
@@ -72,14 +82,6 @@ namespace engine::locale {
         {
             const uint32_t i = static_cast<uint32_t>(InterlockedIncrement(&g_ringI));
             return g_ring[i % kRing];
-        }
-
-        uint64_t Fnv(const char* s, size_t n)
-        {
-            uint64_t h = 1469598103934665603ULL;
-            for (size_t i = 0; i < n; i++)
-                h = (h ^ static_cast<uint8_t>(s[i])) * 1099511628211ULL;
-            return h;
         }
 
         // The spec a '%' at s starts: length (0 = a literal percent); kind = 1 number, 2 text.
@@ -134,7 +136,7 @@ namespace engine::locale {
             for (int i = 0; i < L.count; i++) {
                 const char* k = L.entries[i].en;
                 if (!HasCapture(k)) {
-                    unsigned h = static_cast<unsigned>(Fnv(k, std::strlen(k))) & static_cast<unsigned>(g_hashMask);
+                    unsigned h = static_cast<unsigned>(ToStringId64(k, std::strlen(k))) & static_cast<unsigned>(g_hashMask);
                     while (g_hash[h]) h = (h + 1) & static_cast<unsigned>(g_hashMask);
                     g_hash[h] = i + 1;
                     continue;
@@ -177,7 +179,7 @@ namespace engine::locale {
         const char* Exact(const char* s, size_t n)
         {
             if (g_hash.empty()) return nullptr;
-            unsigned h = static_cast<unsigned>(Fnv(s, n)) & static_cast<unsigned>(g_hashMask);
+            unsigned h = static_cast<unsigned>(ToStringId64(s, n)) & static_cast<unsigned>(g_hashMask);
             while (g_hash[h]) {
                 const LocEntry* e = &g_entries[g_hash[h] - 1];
                 if (std::strlen(e->en) == n && !std::memcmp(e->en, s, n))
@@ -409,14 +411,40 @@ namespace engine::locale {
             return Resolve(buf);
         }
 
+        // How many probe ids read back as this language's wording.
+        int ProbeLang(int lang)
+        {
+            const Language& L = Lang(lang);
+            int hit = 0;
+            for (int i = 0; i < L.probeCount; i++) {
+                DcValue args{};
+                args.val[0] = L.probes[i].sid;
+                const uint64_t r = DC::CallRaw(kTextLookupFn, 1, args);
+                const char* b = reinterpret_cast<const char*>(r);
+                const size_t want = std::strlen(L.probes[i].tr);
+                if (!r || r == ~0ULL
+                    || !engine::ptr::Readable(static_cast<uintptr_t>(r), want + 1))
+                    continue;
+                if (!std::strncmp(b, L.probes[i].tr, want))
+                    hit++;
+            }
+            return hit;
+        }
+
         int AutoDetect()
         {
-            // The ext identifies the engine's TEXT language by looking up a few
-            // probe ids (ported in each table's k*Probes) through the engine text
-            // lookup native and comparing the wording. That native call is not
-            // wired in mod/ yet, so there is no signal here and auto resolves to
-            // English, exactly like the previous minimal locale port. Explicit
-            // codes (env/file/SetOverride) work for every registered language.
+            // The engine's TEXT language = whichever text2/<code>.common is loaded.
+            // Ask the engine's own text lookup for each language's probe ids and take
+            // the first language that matches more than half of them (ext LocDetect).
+            if (engine::frame::Count() < 300)
+                return 0;                        // the engine's text system is up by then
+            for (int i = 0; i < LangCount(); i++) {
+                const Language& L = Lang(i);
+                if (L.probeCount <= 0)
+                    continue;
+                if (ProbeLang(i) * 2 > L.probeCount)
+                    return i;
+            }
             return 0;
         }
 
@@ -525,7 +553,7 @@ namespace engine::locale {
         if (g_built != lang) return s;
         const size_t n = std::strlen(s);
         if (n >= kRingBuf / 2) return s;
-        const uint64_t h = Fnv(s, n) | 1;
+        const uint64_t h = ToStringId64(s, n) | 1;
         if (g_miss[h & 1023] == h) return s;
         char* out = RingNext();
         const unsigned hi = static_cast<unsigned>(h >> 7) & 511;

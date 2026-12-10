@@ -10,9 +10,9 @@
 
 #include "boot.hpp"
 #include "engine/character/backpack-prop.hpp"
-#include "engine/core/exe_side.hpp"
+#include "engine/core/config/exe_side.hpp"
 #include "engine/audio/pcm.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 #include "engine/script/script.hpp"
 

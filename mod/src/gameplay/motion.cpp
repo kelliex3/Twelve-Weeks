@@ -21,7 +21,7 @@
 #include <windows.h>
 
 #include "log.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "net/match/match-liveness.hpp"
 #include "sid/sid.hpp"

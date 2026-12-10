@@ -8,7 +8,7 @@
 
 #include "levelcull.hpp"
 
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "sid/sid.hpp"

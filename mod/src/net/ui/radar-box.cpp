@@ -8,8 +8,8 @@
 #include "radar-box.hpp"
 
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/widget.hpp"
 #include "log.hpp"

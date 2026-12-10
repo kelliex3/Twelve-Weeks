@@ -9,10 +9,10 @@
 
 #include "melee-duel-contact.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/anim-prims.hpp"
-#include "engine/core/memory.hpp"
+#include "engine/core/memory/memory.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/script/script.hpp"
 #include "gameplay/melee-dodge.hpp"
@@ -25,7 +25,7 @@
 #include "net/match/bloodbuild-core.hpp"
 #include "net/online/net-session.hpp"
 #include "meleeenv.hpp"
-#include "engine/core/perf.hpp"
+#include "engine/core/time/perf.hpp"
 #include "gameplay/ctxdown.hpp"
 #include "gameplay/motion.hpp"
 #include "gameplay/melee-duel-pin.hpp"

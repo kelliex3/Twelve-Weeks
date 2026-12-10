@@ -6,7 +6,7 @@
 #include "alertsting-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/audio/pcm.hpp"
 
 #include "music-tier.hpp"

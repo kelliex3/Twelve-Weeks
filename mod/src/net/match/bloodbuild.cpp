@@ -15,12 +15,12 @@
 
 #include "engine/character/backpack-prop.hpp"
 #include "engine/render/clipfx.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/render/vfx.hpp"
 

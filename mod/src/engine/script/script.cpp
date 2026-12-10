@@ -1,5 +1,5 @@
 #include "engine/script/script.hpp"
-#include "engine/core/patterns.hpp"
+#include "engine/core/exec/patterns.hpp"
 #include "loader/config.hpp"
 #include "sid/sidbase.hpp"
 #include "log.hpp"
@@ -88,6 +88,16 @@ float floatFromUint64(uint64_t value) {
 
 namespace DC
 {
+    uint64_t CallRaw(StringId64 funcHash, int argCount, DcValue& args)
+    {
+        const DcValue* rec = DcManager::Lookup(funcHash);
+        if (!rec || !rec->val[SCRIPT_FUNC_INDEX])
+            return -1;
+        using Fn = DcValue (*)(int, DcValue*, uint64_t);
+        const auto fn = reinterpret_cast<Fn>(rec->val[SCRIPT_FUNC_INDEX]);
+        return fn(argCount, &args, 0).val[0];
+    }
+
     bool JOYPAD_COMMAND_ACTIVE(StringId64 command)
     {
         return DC::Call<"joypad-command-active?">(command);

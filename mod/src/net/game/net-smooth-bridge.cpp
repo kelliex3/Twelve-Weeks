@@ -1,7 +1,7 @@
 #include "net-smooth-bridge.hpp"
 
-#include "engine/core/exe_side.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 
 namespace net::netsmooth::bridge {

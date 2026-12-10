@@ -3,11 +3,11 @@
 
 #include "engine/character/armor-rig.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe.hpp"
-#include "engine/core/memory.hpp"
-#include "engine/core/patterns.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "sid/sid.hpp"
 
 #include <cstring>

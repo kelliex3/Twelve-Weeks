@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,10 +24,8 @@ namespace Patterns {
 		constexpr uint16_t kWildcard = 0x100;
 
 		constexpr uint16_t Mask(size_t index) {
-			uint64_t x = kSeed + (static_cast<uint64_t>(index) + 1) * 0x9E3779B97F4A7C15ull;
-			x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-			x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-			x ^= x >> 31;
+			const uint64_t x = engine::math::Mix64(
+				kSeed + (static_cast<uint64_t>(index) + 1) * engine::math::kGolden64);
 			return static_cast<uint16_t>(x);
 		}
 
@@ -112,6 +112,7 @@ namespace Patterns {
 	TO1_PATTERN(DMENU_DrawRectangle, L"48 83 ec 58 8b 01 c5 fa 10 41 10 c5 fa 10 59 0c c5 fa 10 51 08 c5 fa 10 49 04 48 c7 44 24 48 00 00 00 00 48 8d 0d ?? ?? ?? ?? c6 44 24 40 01 c7 44 24 38 04 00 00 00 c7 44 24 30 0b 00 00 00 89 44 24 28 c5 fa 11 44 24 20 e8 ?? ?? ?? ?? 48 83 c4 58 c3");
 	TO1_PATTERN(ScriptManager_Lookup, L"40 53 48 83 ec 20 48 8b da e8 e2 f5 ff ff 48 85 c0 75 09 48 8b c3 48 83 c4 20 5b c3 48 8b 00 48");
 	TO1_PATTERN(MsvcStdx64FuncPrologue, L"48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20");
+	TO1_PATTERN(NearbyEdgeGatherExit, L"41 8b c7 c5 f8 77 48 8b 8c 24 a0 00 00 00");
 	TO1_PATTERN(ScriptManager_LookupInModule, L"48 89 5c 24 08 48 89 6c 24 10 57 48 83 ec 20 48 8b d9 33 ed 48 85 c9 0f 84 ?? ?? ?? ?? 48 b8 ca de 18 72 18 1c ?? ?? ?? ??");
 	TO1_PATTERN(LoadActorByName, L"48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 50 40 32 ff 41 0f b6 e8 48 8b f1 bb 02 00 00 00");
 	TO1_PATTERN(UnloadActorByName, L"48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 50 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 44 24 40 45 33 c0");

@@ -2,9 +2,9 @@
 
 #include "engine/script/spawn.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <cmath>
 
@@ -39,7 +39,7 @@ namespace engine::spawn {
             return out;
         if (!Sane(from) || !Sane(to) || !Sane(velocity))
             return out;
-        const std::uintptr_t spawnAt = engine::exe::Base() + addresses::kSpawnThrowable;
+        const std::uintptr_t spawnAt = engine::exe::GameModule() + addresses::kSpawnThrowable;
         if (!engine::ptr::Readable(spawnAt, 1))
             return out;
 

@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "engine/core/perf.hpp"
+#include "engine/core/time/perf.hpp"
 
 // Ported from tools/ext/t2r-ext.c's IsBadReadPtr guards, which every feature used before
 // touching an engine pointer it did not own. VirtualQuery answers the same question
@@ -149,19 +149,76 @@ namespace engine::ptr {
 
     } // namespace bw
 
+    namespace detail {
+
+        // The bad-write cache in front of one VirtualQuery, shared by the read
+        // and write checks.
+        inline bool Cached(uintptr_t p, size_t bytes, bool write)
+        {
+            if (!p) return false;
+            bool ok = false;
+            switch (bw::Serve(p, bytes, &ok)) {
+            case bw::Hit::kFresh: engine::perf::BwNote(engine::perf::kBwFresh); return ok;
+            case bw::Hit::kStale: engine::perf::BwNote(engine::perf::kBwStale); return ok;
+            case bw::Hit::kAged:  engine::perf::BwNote(engine::perf::kBwAged); break;
+            case bw::Hit::kNone:  engine::perf::BwNote(engine::perf::kBwCold); break;
+            }
+            const bool res = bw::Query(p, bytes, write);
+            bw::Store(p, bytes, res);
+            return res;
+        }
+
+        // One memory region and what it allows.
+        struct Region {
+            uintptr_t base = 0;
+            size_t    size = 0;
+            DWORD     protect = 0;
+            DWORD     state = 0;
+            DWORD     type = 0;
+            bool      ok = false;
+        };
+
+        inline Region QueryRegion(uintptr_t p)
+        {
+            Region r;
+            if (!p) return r;
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi))) return r;
+            r.base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+            r.size = mbi.RegionSize;
+            r.protect = mbi.Protect;
+            r.state = mbi.State;
+            r.type = mbi.Type;
+            r.ok = true;
+            return r;
+        }
+
+        inline bool IsExecutable(const Region& r)
+        {
+            if (!r.ok || r.state != MEM_COMMIT || (r.protect & (PAGE_NOACCESS | PAGE_GUARD)))
+                return false;
+            const DWORD prot = r.protect & 0xff;
+            return prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ
+                || prot == PAGE_EXECUTE_READWRITE || prot == PAGE_EXECUTE_WRITECOPY;
+        }
+
+        inline bool Covers(const Region& r, uintptr_t p, size_t bytes)
+        {
+            return r.ok && p + bytes <= r.base + r.size;
+        }
+
+    } // namespace detail
+
     inline bool Readable(uintptr_t p, size_t bytes)
     {
-        if (!p) return false;
-        bool ok = false;
-        switch (bw::Serve(p, bytes, &ok)) {
-        case bw::Hit::kFresh: engine::perf::BwNote(engine::perf::kBwFresh); return ok;
-        case bw::Hit::kStale: engine::perf::BwNote(engine::perf::kBwStale); return ok;
-        case bw::Hit::kAged:  engine::perf::BwNote(engine::perf::kBwAged); break;
-        case bw::Hit::kNone:  engine::perf::BwNote(engine::perf::kBwCold); break;
-        }
-        const bool res = bw::Query(p, bytes, false);
-        bw::Store(p, bytes, res);
-        return res;
+        return detail::Cached(p, bytes, false);
+    }
+
+    // Typed convenience: is this object pointer readable for `bytes`?
+    template <typename T>
+    inline bool Readable(const T* p, size_t bytes = sizeof(T))
+    {
+        return p && Readable(reinterpret_cast<uintptr_t>(p), bytes);
     }
 
     // Is [p, p+bytes) committed and writable? The ext's IsBadWritePtr: the engine's own
@@ -169,17 +226,7 @@ namespace engine::ptr {
     // page must be refused before the write (the ext's AllocEntryBad).
     inline bool Writable(uintptr_t p, size_t bytes)
     {
-        if (!p) return false;
-        bool ok = false;
-        switch (bw::Serve(p, bytes, &ok)) {
-        case bw::Hit::kFresh: engine::perf::BwNote(engine::perf::kBwFresh); return ok;
-        case bw::Hit::kStale: engine::perf::BwNote(engine::perf::kBwStale); return ok;
-        case bw::Hit::kAged:  engine::perf::BwNote(engine::perf::kBwAged); break;
-        case bw::Hit::kNone:  engine::perf::BwNote(engine::perf::kBwCold); break;
-        }
-        const bool res = bw::Query(p, bytes, true);
-        bw::Store(p, bytes, res);
-        return res;
+        return detail::Cached(p, bytes, true);
     }
 
     // Is [p, p+bytes) committed executable memory? The one "is this code?" answer
@@ -187,28 +234,16 @@ namespace engine::ptr {
     // pages do not come and go the way heap blocks do.
     inline bool Executable(uintptr_t p, size_t bytes = 1)
     {
-        if (!p) return false;
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
-            return false;
-        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
-            return false;
-        const DWORD prot = mbi.Protect & 0xff;
-        if (prot != PAGE_EXECUTE && prot != PAGE_EXECUTE_READ
-            && prot != PAGE_EXECUTE_READWRITE && prot != PAGE_EXECUTE_WRITECOPY)
-            return false;
-        return p + bytes <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        const detail::Region r = detail::QueryRegion(p);
+        return detail::IsExecutable(r) && detail::Covers(r, p, bytes);
     }
 
     // Executable AND part of a mapped image (a code page of a module, not a JIT or
     // heap stub). For stack addresses that must be attributed to a module.
     inline bool ExecutableImage(uintptr_t p, size_t bytes = 1)
     {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (!Executable(p, bytes)
-            || !VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
-            return false;
-        return mbi.Type == MEM_IMAGE;
+        const detail::Region r = detail::QueryRegion(p);
+        return detail::IsExecutable(r) && r.type == MEM_IMAGE && detail::Covers(r, p, bytes);
     }
 
 }

@@ -6,14 +6,14 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp"                 // TO1_LOG / AUDIO before engine/script.hpp
-#include "engine/core/flag.hpp"
-#include "engine/core/locale.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/config/locale.hpp"
 #include "engine/script/lobby.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/input/pad.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/config/window.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"

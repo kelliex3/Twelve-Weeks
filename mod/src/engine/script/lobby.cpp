@@ -2,9 +2,9 @@
 // used by FeatureJoinInProgress and requeue). READ-ONLY.
 
 #include "engine/script/lobby.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <windows.h>
 
@@ -27,7 +27,7 @@ namespace engine::lobby {
     uint8_t* Object()
     {
         using FnObject = uint8_t* (*)();
-        const auto fn = reinterpret_cast<FnObject>(engine::exe::Base() + kRvaNetPlayers);
+        const auto fn = reinterpret_cast<FnObject>(engine::exe::GameModule() + kRvaNetPlayers);
         uint8_t* o = fn();
         if (!o || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(o), kObjBytes))
             return nullptr;
@@ -41,7 +41,7 @@ namespace engine::lobby {
 
     uint8_t Substate()
     {
-        const uintptr_t p = engine::exe::Base() + kRvaNetCtx + 0x2B80;
+        const uintptr_t p = engine::exe::GameModule() + kRvaNetCtx + 0x2B80;
         if (!engine::ptr::Readable(p, 1))
             return 0;
         return *reinterpret_cast<volatile uint8_t*>(p);
@@ -96,7 +96,7 @@ int MatchPhase()
 
     int PartyStatus()
     {
-        const uintptr_t p = engine::exe::Base() + kRvaPartyStatus;
+        const uintptr_t p = engine::exe::GameModule() + kRvaPartyStatus;
         return engine::ptr::Readable(p, sizeof(int))
             ? static_cast<int>(*reinterpret_cast<volatile int*>(p)) : -1;
     }
@@ -182,7 +182,7 @@ int MatchPhase()
         if (slot < 0 || slot >= static_cast<int>(kRosterMax))
             return nullptr;
         using FnBySlot = uint8_t* (*)(uint32_t);
-        const auto fn = reinterpret_cast<FnBySlot>(engine::exe::Base() + kRvaBySlot);
+        const auto fn = reinterpret_cast<FnBySlot>(engine::exe::GameModule() + kRvaBySlot);
         uint8_t* rec = fn(static_cast<uint32_t>(slot));
         if (!rec || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(rec), kRecordBytes))
             return nullptr;
@@ -196,7 +196,7 @@ int MatchPhase()
             return -1;
         using FnTeamOf = int (*)(uint8_t*, uint32_t);
         const auto fn = reinterpret_cast<FnTeamOf>(
-            reinterpret_cast<void*>(engine::exe::Base() + kRvaTeamOf));
+            reinterpret_cast<void*>(engine::exe::GameModule() + kRvaTeamOf));
         return fn(lo, static_cast<uint32_t>(slot));
     }
 
@@ -305,7 +305,7 @@ int MatchPhase()
 
     void SpectateRefreshUi()
     {
-        const uintptr_t p = engine::exe::Base() + (kUiRefreshFlagVa >= 0x140000000
+        const uintptr_t p = engine::exe::GameModule() + (kUiRefreshFlagVa >= 0x140000000
             ? kUiRefreshFlagVa - 0x140000000 : kUiRefreshFlagVa);
         if (engine::ptr::Writable(p, 1))
             *reinterpret_cast<volatile uint8_t*>(p) = 0;

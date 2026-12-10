@@ -1,11 +1,24 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 
 // The common formulae the mod keeps re-deriving inline. One home so a fix or a
 // new helper is shared, not copy-pasted. Points are xyz arrays (the engine's
 // own shape); nothing here allocates or touches engine state.
 namespace engine::math {
+
+    // The splitmix64 step constant.
+    inline constexpr std::uint64_t kGolden64 = 0x9E3779B97F4A7C15ull;
+
+    // The splitmix64 finalizer: a cheap, well-distributed 64-bit mixer used for
+    // hashing and seeded RNG (patterns masking, psarc keystream, core RNGs).
+    constexpr std::uint64_t Mix64(std::uint64_t x) noexcept
+    {
+        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+        x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+        return x ^ (x >> 31);
+    }
 
     inline float Clamp(float v, float lo, float hi) noexcept
     {

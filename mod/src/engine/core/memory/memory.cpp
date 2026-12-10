@@ -1,5 +1,5 @@
-#include "engine/core/memory.hpp"
-#include "engine/core/patterns.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/exec/patterns.hpp"
 #include "loader/config.hpp"
 #include "log.hpp"
 

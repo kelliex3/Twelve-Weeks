@@ -9,7 +9,7 @@
 
 #ifdef TO1_ANTICHEAT
 
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "log.hpp"
 
 namespace net::anti_cheat {

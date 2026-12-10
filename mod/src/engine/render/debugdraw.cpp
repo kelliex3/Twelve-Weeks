@@ -2,10 +2,10 @@
 
 #ifdef TO1_DEBUG
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/gameinfo.hpp"
-#include "engine/core/memory.hpp"
-#include "engine/core/patterns.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/config/gameinfo.hpp"
+#include "engine/core/memory/memory.hpp"
+#include "engine/core/exec/patterns.hpp"
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 #include "log.hpp"

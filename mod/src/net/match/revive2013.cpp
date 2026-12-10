@@ -1,6 +1,6 @@
 #include "revive2013.hpp"
 
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/lobby.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/downed-state.hpp"

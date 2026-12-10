@@ -14,8 +14,8 @@
 
 #include "melee-spcam.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/raycast.hpp"
 #include "engine/render/render-camera.hpp"
 #include "engine/script/script.hpp"

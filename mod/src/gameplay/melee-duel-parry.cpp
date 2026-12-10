@@ -5,12 +5,12 @@
 // No raw VA, no fabricated bytes. Not runtime-verified.
 
 #include "melee-duel-parry.hpp"
-#include "engine/core/perf.hpp"
+#include "engine/core/time/perf.hpp"
 #include "melee-hit-react.hpp"
 #include "net/match/melee-pullout-bridge.hpp"
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/anim-prims.hpp"
 #include "log.hpp"

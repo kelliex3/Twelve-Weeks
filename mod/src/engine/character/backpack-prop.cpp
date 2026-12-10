@@ -3,15 +3,15 @@
 // InstallBpEngineHooks)
 
 #include "engine/character/backpack-prop.hpp"
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "engine/character/armor-rig.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/core/math.hpp"
 #include "engine/core/vtable.hpp"
 #include "engine/script/script.hpp"
@@ -373,7 +373,7 @@ namespace engine::backpack_prop {
                         static_cast<const float*>(offset)[2], off[0], off[1], off[2]);
                 useOffset = off;
             }
-            auto blend = reinterpret_cast<fn_attach_bl>(engine::exe::Base() + kRvaAttachBlend);
+            auto blend = reinterpret_cast<fn_attach_bl>(engine::exe::GameModule() + kRvaAttachBlend);
             g_inAttach = 1;
             const uint64_t r = blend(w, file, line, func, owner, ap, useOffset, kBlend, 0);
             g_inAttach = 0;
@@ -404,7 +404,7 @@ namespace engine::backpack_prop {
                 || (static_cast<uint8_t>(toBag) && ours))
                 TO1_LOG("bp: wpn reparent from exe+%llx toBag %d weapon %p flags %d %d own %d ours %d in-enter %d bag-off %d%s\n",
                     static_cast<unsigned long long>(
-                        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - engine::exe::Base()),
+                        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - engine::exe::GameModule()),
                     static_cast<int>(static_cast<uint8_t>(toBag)), wpn,
                     static_cast<int>(static_cast<uint8_t>(f5)),
                     static_cast<int>(static_cast<uint8_t>(f6)), own, ours, g_inEnter,
@@ -463,7 +463,7 @@ namespace engine::backpack_prop {
         if (!ctrl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ctrl), sizeof(BackpackAnimCtrl)))
             return nullptr;
         if (engine::vtable::Of(ctrl) != reinterpret_cast<void* const*>(
-                engine::exe::Base() + addresses::kBackpackCtrlVt)
+                engine::exe::GameModule() + addresses::kBackpackCtrlVt)
             || ctrl->owner != me)
             return nullptr;
         return reinterpret_cast<uint8_t*>(ctrl);
@@ -729,7 +729,7 @@ namespace engine::backpack_prop {
 
     void Install()
     {
-        uint8_t* exe = reinterpret_cast<uint8_t*>(engine::exe::Base());
+        uint8_t* exe = reinterpret_cast<uint8_t*>(engine::exe::GameModule());
         // The controller vtable's enter / leave slots (idempotent, retried while it fails).
         if (!(g_hooks & 1)) {
             void** vt = reinterpret_cast<void**>(exe + kCtrlVtRva);

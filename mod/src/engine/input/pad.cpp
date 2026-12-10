@@ -3,14 +3,14 @@
 #include <winsock2.h>       // keep before windows.h (pulled in by engine/memory.hpp et al.)
 
 #include "engine/input/pad.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 #include "engine/input/pad-act.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/memory.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/memory/memory.hpp"
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 

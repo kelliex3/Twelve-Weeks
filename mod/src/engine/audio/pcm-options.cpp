@@ -3,9 +3,9 @@
 
 #include "engine/audio/pcm.hpp"
 
-#include "engine/core/addresses.hpp"
-#include "engine/core/exe.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <cstdint>
 

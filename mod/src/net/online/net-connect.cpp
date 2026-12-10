@@ -7,7 +7,7 @@
 #include "net-transport.hpp"
 #include "relay-protocol.h"
 #include "net/netdiag.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include <cstring>
 
 #pragma comment(lib, "ws2_32.lib")

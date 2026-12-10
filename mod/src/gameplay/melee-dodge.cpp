@@ -8,14 +8,14 @@
 #include "net/anim/psync.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/bloodbuild-core.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/input/padinject.hpp"
 #include "sid/sid.hpp"
 
 #include "engine/input/pad.hpp"
 #include "engine/script/script.hpp"
-#include "engine/core/frame.hpp"
-#include "engine/core/window.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/window.hpp"
 
 #include <algorithm>
 #include <cmath>

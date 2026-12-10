@@ -5,7 +5,7 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp"
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/widget.hpp"
 #include "net/base/net-account.hpp"
 #include "net/online/daemon-rpc.hpp"

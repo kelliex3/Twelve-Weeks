@@ -20,8 +20,8 @@
 #include <cstring>
 
 #include "log.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/downed-state.hpp"

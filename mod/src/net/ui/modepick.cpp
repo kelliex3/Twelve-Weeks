@@ -1,7 +1,7 @@
 #include "modepick.hpp"
 
 #include "log.hpp"                  // TO1_LOG must precede engine/script.hpp
-#include "engine/core/flag.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp"        // MENU2 / AUDIO
 #include "engine/script/widget.hpp"

@@ -1,7 +1,7 @@
 // ported from tools/ext/backpack.c
 
 #include "backpack.hpp"
-#include "engine/core/exe.hpp"
+#include "engine/core/exec/exe.hpp"
 
 #include "backpack-core.hpp"
 #include "backpack-track-data.hpp"
@@ -11,12 +11,12 @@
 #include "engine/script/anim-prims.hpp"
 #include "engine/character/armor-rig.hpp"
 #include "engine/character/backpack-prop.hpp"
-#include "engine/core/exe_side.hpp"
-#include "engine/core/flag.hpp"
-#include "engine/core/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/local-player.hpp"
 #include "engine/script/object.hpp"
-#include "engine/core/ptr.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/transform.hpp"
 
@@ -1208,7 +1208,7 @@ namespace net::match::backpack {
             std::memcpy(lc, loc8, 32);
             g_spawnArt = art ? art : SID("backpack-abby");
             using Fn = void(__fastcall*)(void*, const float*);
-            reinterpret_cast<Fn>(engine::exe::Base() + kRvaRealSpawn)(cc, lc);
+            reinterpret_cast<Fn>(engine::exe::GameModule() + kRvaRealSpawn)(cc, lc);
             g_spawnArt = 0;
             uint8_t* slot = *reinterpret_cast<uint8_t**>(cc + 0x198);
             if (!slot || !::engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), 16))
@@ -1248,7 +1248,7 @@ namespace net::match::backpack {
             *reinterpret_cast<uint32_t*>(tgt + 8) = *reinterpret_cast<uint32_t*>(proc + 0x94);
             *reinterpret_cast<uint32_t*>(tgt + 12) = 0;
             using Fn = void*(__fastcall*)(void*, void*, uint64_t, void*, void*, void*, void*, void*);
-            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSendMsg)(
+            reinterpret_cast<Fn>(engine::exe::GameModule() + kRvaSendMsg)(
                 out, z[0], msg, tgt, arg ? arg : z[1], z[2], z[3], z[4]);
         }
 
@@ -1265,7 +1265,7 @@ namespace net::match::backpack {
             alignas(16) uint8_t nul[16] = {};
             alignas(16) uint8_t arg[0x20] = {};
             using Fn = void*(__fastcall*)(void*, void*);
-            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSetParent)(arg, nul);
+            reinterpret_cast<Fn>(engine::exe::GameModule() + kRvaSetParent)(arg, nul);
             SendMsg2(proc, kMsgSetParent, arg);
         }
 
@@ -1284,7 +1284,7 @@ namespace net::match::backpack {
             *reinterpret_cast<uint64_t*>(tgt) = *reinterpret_cast<uint64_t*>(pp + 0x80);
             *reinterpret_cast<uint32_t*>(tgt + 8) = *reinterpret_cast<uint32_t*>(pp + 0x94);
             using Fn = void*(__fastcall*)(void*, void*);
-            reinterpret_cast<Fn>(engine::exe::Base() + kRvaSetParent)(arg, tgt);
+            reinterpret_cast<Fn>(engine::exe::GameModule() + kRvaSetParent)(arg, tgt);
             SendMsg2(proc, kMsgSetParent, arg);
             return 1;
         }
