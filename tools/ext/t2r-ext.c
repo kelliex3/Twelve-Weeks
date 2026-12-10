@@ -4422,7 +4422,7 @@ static void armor_rig_body(int idx, uint64_t chr, int look_i, int want, const in
         const armor_body_t *b = armor_body_at(idx, look_i, k);
         if (!b->orig || !ok[k]) continue;
         int on = (want & b->mask) != 0;
-        if (((g_bp_worn_hidden && chr == SID_PLAYER) || (idx >= 0 && idx < T2R_MAX_PEERS && g_bp_pup_off[idx])) && !strstr(b->copy, "nobackpack") && (strstr(b->copy, "backpack") || strstr(b->copy, "bp-") || strstr(b->copy, "-owenb"))) {   // ("abby-nobackpack-jacket" is a jacket, not a bag)
+        if (((g_bp_worn_hidden && chr == SID_PLAYER) || (idx >= 0 && idx < T2R_MAX_PEERS && g_bp_pup_off[idx])) && !strstr(b->copy, "nobackpack") && !strstr(b->copy, "no-backpack") && (strstr(b->copy, "backpack") || strstr(b->copy, "bp-") || strstr(b->copy, "-owenb"))) {   // ("abby-nobackpack-jacket", the HOODED PARKA "owent-no-backpack-body" and the SHEARLING JACKET "dina-no-backpack-jacket" are tops, not bags: they stay on with the bag out)
             gvis_set(idx, chr, b->copy, 0, "the TAB backpack prop (worn bag off)");
             gvis_set(idx, chr, b->orig, 0, "the TAB backpack prop (worn bag off)");
             continue;
