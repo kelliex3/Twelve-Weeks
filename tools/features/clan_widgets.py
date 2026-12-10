@@ -966,7 +966,7 @@ BUYH_Y = ((770.0 + HUD_SHIFT_U * 3 + 6.0 + 48.0) + 1700.0) / 2 - BUYH_H / 2     
 # Variable Rifle zoom hint (user 12-10: "add a glyph and TO CHANGE ZOOM text at 1/4 height of screen in the center"): one centred Text
 # "|gen:jump| TO CHANGE ZOOM" - the engine draws the jump command's own glyph inline (SPACE / cross / A, device aware, like the store line),
 # so the glyph + words stay centred together in any language. t2r-ext vz_hint_tick shows it while aiming the Variable Rifle.
-VZH_CY, VZH_W, VZH_H, VZH_PT = 540.0, 1800.0, 100.0, 46
+VZH_CY, VZH_W, VZH_H, VZH_PT = 1728.0, 1800.0, 100.0, 46   # user 12-10: "in top of the screen instead of the low part ... maybe like 1/5th": 1/5 up from the bottom
 
 
 def add_vz_hint(wdir):

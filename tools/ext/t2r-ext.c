@@ -74071,7 +74071,15 @@ static void vzoom_tick(void) {
     float z = 0; if (zb != ~0ULL) memcpy(&z, &zb, 4);
     int aiming = (ra != ~0ULL && (ra & 0xff)) || (game_focused() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) || (z > 0.05f && z < 8.0f);
     if (aiming) last_aim = g_frame;
-    g_vz_hint_want = aiming && !exec_input_blocked();
+    // user 12-10: "it also shows up whenever you hold RMB (even in backpacks), it should ONLY show when youre scoped in": the scope byte
+    // itself (aim component player+0x2F68, +0x698), not RMB / the aim command / the zoom blend.
+    int scoped_now = 0;
+    if (match_substate() == 6) {
+        uint8_t *me = ((uint8_t *(*)(void))VMA(0x180050390))();
+        uint8_t *fa = me && !IsBadReadPtr(me + 0x2F68, 8) ? *(uint8_t **)(me + 0x2F68) : NULL;
+        scoped_now = fa && !IsBadReadPtr(fa + 0x698, 1) && fa[0x698];
+    }
+    g_vz_hint_want = aiming && scoped_now && !exec_input_blocked();
     if (g_vzoom_log_pending) {
         g_vzoom_log_pending = 0;
         static int lg; if (LOGCAP(lg, 60)) xlog("variable rifle: scope update took the press (scope blend before %.4f, zoom blend now %.2f) - forced settled", g_vzoom_blend_seen, z);
