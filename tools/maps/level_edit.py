@@ -24,7 +24,7 @@ Formats (all measured on the real files, see the .md):
 Edit entry (sp_maps.json "edits" of a map, or an apply-spec file):
   {"name": "mansion gate", "level": "san-infected-wilds-mansion",
    "box": [x0, y0, z0, x1, y1, z1],                      # world box (m); y up
-   "action": "remove" | "move" | "rotate" | "transform" | "scale_y" | "strip_parts" | "add" | "copy" | "vis_open",   # transform = rotate (angle, pivot) then move (delta)   # vis_open: see the visibility section (box = cells to open, "outside" = box whose cells' visible sets are added, "grid" m)
+   "action": "remove" | "move" | "rotate" | "transform" | "scale_y" | "strip_parts" | "add" | "copy" | "vis_open" | "draw_count",   # transform = rotate (angle, pivot) then move (delta)   # vis_open: see the visibility section (box = cells to open, "outside" = box whose cells' visible sets are added, "grid" m)
    "delta": [dx, dy, dz],                                 # move
    "angle": 90, "pivot": "hinge" | [x, y, z],             # rotate about +Y (x' = x c + z s, z' = -x s + z c), degrees
    "collision": {"tags": [1025], "mode": "inside"|"centroid"|"overlap"},   # optional; false = leave the collision alone
@@ -2425,6 +2425,9 @@ def plan_edits(level_edits, src_render, src_phys):
         if e["action"] == "copy":                          # placement records copied over donor records (an RV for the Overpass cover)
             plans.append({"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}, "copy": copy_plan(e, src_render, insts)})
             continue
+        if e["action"] == "draw_count":                    # one placement drops its last draw items (a submesh of a shared prototype, School door panel)
+            plans.append({"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}, "patch": draw_count_plan(e, src_render, insts)})
+            continue
         box = _spec_box(e)
         pl = {"edit": e, "render": [], "collision": {}, "pivot": None, "cut": {}}
         rc = e.get("render", {})
@@ -2594,6 +2597,9 @@ def apply_plans(plans, render_bytes, phys_path, out_render, out_phys, log=print,
             rb[do:do + REC] = rec
             log("  render copy %-12s %s (record %#x) over donor %#x (%s) at %s" % (nm, sit.proto.split("/")[-1], sit.pak_off, do,
                                                                                 dit.proto.split("/")[-1], np.round(np.frombuffer(rec, "<f4", 3, 48), 3).tolist()))
+        for o_, data_ in pl.get("patch", []):
+            rb[o_:o_ + len(data_)] = data_
+            log("  render %s: %d bytes patched @%#x" % (e.get("name"), len(data_), o_))
         for o_, data_ in (pl.get("vis") or {}).get("writes", []):
             rb[o_:o_ + len(data_)] = data_
         for it in pl["render"]:
@@ -2931,7 +2937,7 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
     sr = ndpak.Pak(src[""]) if "" in src else None
     plans = plan_edits(le, sr, src.get("-phys"))
     for pl in plans:
-        if not pl["render"] and not pl["collision"] and not pl["cut"] and not pl.get("copy") and not (pl.get("vis") or {}).get("writes") and not pl["edit"].get("tolerant"):
+        if not pl["render"] and not pl["collision"] and not pl["cut"] and not pl.get("copy") and not pl.get("patch") and not (pl.get("vis") or {}).get("writes") and not pl["edit"].get("tolerant"):
             raise SystemExit("level edit %r: nothing inside the box %s (no render instance, no collision triangle)" % (
                 pl["edit"].get("name"), pl["edit"]["box"]))
     out_r = os.path.join(out_dir, lv + ".pak") if sr else None
@@ -2947,7 +2953,7 @@ def _edit_level(lv, le, work_dir, out_dir, game, sig, parts, log=print):
         sref = (ref_surface(lvs, work_dir, game, box=(150, 420, 380, 700)), hi)
     rep = apply_plans(plans, open(src[""], "rb").read() if sr else None, src.get("-phys"), out_r, out_p, log, sr, sref)
     files = []
-    for pth, flag in ((out_r, sr is not None and any(p["render"] or p["cut"] or p.get("copy") or (p.get("vis") or {}).get("writes") for p in plans)), (out_p, bool(rep["items"]))):
+    for pth, flag in ((out_r, sr is not None and any(p["render"] or p["cut"] or p.get("copy") or p.get("patch") or (p.get("vis") or {}).get("writes") for p in plans)), (out_p, bool(rep["items"]))):
         if pth and flag:
             files.append(pth)
         elif pth and os.path.exists(pth):
@@ -3219,6 +3225,39 @@ def verify_phys(src_path, out_path, edits_level, log=print):
     return ok
 
 
+def draw_count_plan(e, p, insts):
+    """edit "draw_count": {"action": "draw_count", "level": L, "box": [...], "render": {"offsets": ["0x477c70"]}, "count": 1,
+    "drop": [131], "collision": false}: the placement draws only its first `count` draw items (record + 0xD4 = item count, items at
+    record + 0x98, stride 0x70, submesh index at item + 0x48; lightmap_atlas.draw_items).  One submesh of ONE placement goes while the
+    other placements of the prototype keep it (School: the "blocked" glass panel of a double door frame, the frame itself stays).
+    `drop` = the submesh indices of the items that go, checked against the source.  -> [(offset, bytes)]"""
+    out = []
+    by = {it.pak_off for it in insts}
+    offs = (e.get("render") or {}).get("offsets") if isinstance(e.get("render"), dict) else None
+    if not offs:
+        raise SystemExit("edit %r: draw_count needs render.offsets" % e.get("name"))
+    n_new = int(e["count"])
+    for o in offs:
+        o = int(o, 16) if isinstance(o, str) else int(o)
+        if o not in by:
+            raise SystemExit("edit %r: %#x is not a placement" % (e.get("name"), o))
+        n = p.u32(o + 0xD4)
+        arr = p.ptr(o + 0x98)
+        if not arr or not 0 < n_new < n or n > 4096:
+            raise SystemExit("edit %r: placement %#x has %d draw items, cannot keep %d" % (e.get("name"), o, n, n_new))
+        gone = [p.u32(arr + 0x70 * k + 0x48) for k in range(n_new, n)]
+        if e.get("drop") is not None and sorted(gone) != sorted(int(x) for x in e["drop"]):
+            raise SystemExit("edit %r: placement %#x would drop submeshes %s, not %s" % (e.get("name"), o, gone, e["drop"]))
+        out.append((o + 0xD4, struct.pack("<I", n_new)))
+    return out
+
+
+def patch_records(level_edits):
+    """for verify: [(offset, length)] written by the 'draw_count' edits"""
+    return [((int(o, 16) if isinstance(o, str) else int(o)) + 0xD4, 4)
+            for e in level_edits if e.get("action") == "draw_count" for o in e["render"]["offsets"]]
+
+
 def copy_records(level_edits, src_path):
     """for verify: [{"donors": [pak offsets], "src": [offsets]}] of the 'copy' edits, checking the donor pattern again on the written pak"""
     out = []
@@ -3245,7 +3284,7 @@ def entry_records(level_edits, src_path):
     return out
 
 
-def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None):
+def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None, patches=()):
     a, b = open(src_path, "rb").read(), open(out_path, "rb").read()
     if len(a) != len(b):
         log("  render pak size changed")
@@ -3272,6 +3311,8 @@ def verify_render(src_path, out_path, log=print, copies=(), vis=(), entries=None
             cover[do:do + REC] = True
     for x, y in moved:
         cover[x.pak_off:x.pak_off + 64] = True
+    for o_, n_ in patches:                                     # 'draw_count' edits: the item count u32 only
+        cover[o_:o_ + n_] = True
     for eo, dy in sorted((entries or {}).items(), key=lambda kv: kv[0]):   # hidden draw entries: ONLY the translation y of the entry's own matrix, by hide_dy
         if dy is None:                                         # a draw entry moved on its own: its matrix may change, nothing else
             cover[eo:eo + 64] = True
@@ -3563,7 +3604,8 @@ def main(argv):
             if os.path.exists(os.path.join(out, lv + ".pak")):
                 ok &= verify_render(os.path.join(src, lv + ".pak"), os.path.join(out, lv + ".pak"), copies=copy_records([e for e in edits if e["level"] == lv], os.path.join(src, lv + ".pak")),
                                      entries=entry_records([e for e in edits if e["level"] == lv], os.path.join(src, lv + ".pak")),
-                                     vis=[e for e in edits if e["level"] == lv and e["action"] == "vis_open"])
+                                     vis=[e for e in edits if e["level"] == lv and e["action"] == "vis_open"],
+                                     patches=patch_records([e for e in edits if e["level"] == lv]))
         for e in edits:
             if "clear" not in e:
                 continue

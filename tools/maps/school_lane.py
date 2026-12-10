@@ -7,15 +7,19 @@ y 7.23, wood wainscot, drywall, ceiling at 10.72) between two blocked double doo
 The hallway had no collision at all (no floor, no walls) and both frames are the "blocked" variant (a full-height glass panel).
 
 This script writes data/school-level-edits.json (level_edit entries, applied by stock_edits.level_edits on every build):
-  * both blocked frames go (render + collision, obb_of the record).  The wall openings are finished without them (drywall jambs at
-    x 303.08 / 308.55 and z -489.14 / -483.66, soffit at 10.47 / 10.48).  The open frame (0x4781c0) cannot be copied over them: its record
-    has a pointer slot (+0xB8) the blocked frames' records lack (level_edit.copy_plan refuses another pointer-slot pattern);
+  * both door frames stay; each drops only its "blocked" panel: the blocked frame draws submesh 130 (the frame) + 131 (a glass panel
+    across the whole frame), and that placement's draw item count goes 2 -> 1 (level_edit "draw_count"; the other blocked doors of the
+    level keep their panel).  The open frame's transom (submesh 133) is not added, so the doors have an open transom above them.  The
+    frame keeps its own collision (sidelites + head, the doorway under the head at 9.62 is open); only what stands in the doorway goes;
   * the invisible blockers of the two closed doors go (BLOCKERS: a slab in front of door B, a wall quad behind door E);
-  * the door leaves and the props standing in the doorways are hidden (folding tables, the ball cart);
+  * the door leaves swing open 90 degrees on their hinges (door B into the hallway, door E out to the courtyard: a box pile stands
+    behind door E inside); their old collision goes and each open leaf gets a collision box;
+  * the props standing in the doorways are hidden (folding tables, the ball cart);
   * the ivy over door B is trimmed to the top of the doorway: the hanging pieces are shortened from their top edge (y scale about the
     top) and lifted, so their lower ends stop about 2.3 m above the floor; the merged ivy cards of joe-school-hallway-main lose the
     triangles that sat in the lower part of the opening;
-  * new collision: floor (walkway floor material), the hallway's walls (inner, outer, the curved corner), ceiling and the wall over the two openings.
+  * new collision: floor (walkway floor material), the hallway's walls (inner, outer, the curved corner), ceiling, the wall over the two
+    openings and the open door leaves.
 Lighting: the hallway keeps its stock baked light until the Scene Editor's Bake Light is run on School.
 
   python school_lane.py            write data/school-level-edits.json
@@ -37,16 +41,20 @@ CEIL_Y = 10.72
 FLOOR_MREC = "0000000000000002"      # the covered walkway's floor record (the hallway's floor collision sounds and behaves like it)
 # floor slabs 0.2 m thick: the phys items that carry that record start at y 7.0 (their quantised mesh domain); a new box must lie inside it
 
-DOORS = {                            # blocked frame record (removed with its collision; the wall openings have their own drywall jambs + soffit) -> name
-    "0x477c70": "door B (restroom walkway)",
-    "0x477940": "door E (courtyard east)",
+DOORS = {                            # blocked frame record -> name, the doorway under the frame head (collision whose centroid is in it goes: closed-door
+    # leftovers, the table and cart posts, low clutter; the frame's sidelites and head stay).  Door B: x 304.56 .. 307.06, door E: z -487.65 .. -485.15
+    "0x477c70": ("door B (restroom walkway)", [304.62, 7.3, -501.7, 307.0, 9.55, -500.95]),
+    "0x477940": ("door E (courtyard east)", [294.55, 7.3, -487.6, 295.1, 9.55, -485.2]),       # x up to 295.1: the cabinet inside (295.11 ..) stays
 }
+LEAVES = {                           # door leaf -> name, wall axis, hinge end of the leaf along the wall, side it swings to (across the wall)
+    "0x476fb0": ("door B leaf a-b", 0, "lo", +1),     # x 304.54 .. 305.82, hinge at the west jamb, into the hallway (+z)
+    "0x476730": ("door B leaf a-a", 0, "hi", +1),     # x 305.78 .. 307.09, hinge at the east jamb
+    "0x476c80": ("door E leaf a-b", 2, "lo", -1),     # z -487.68 .. -486.39, hinge at the south jamb, out to the courtyard (-x)
+    "0x476400": ("door E leaf a-a", 2, "hi", -1),     # z -486.42 .. -485.11, hinge at the north jamb
+}
+LEAF_T = 0.12                        # m: collision thickness of an open leaf (the slab; the push bar sticks out on one side)
 HIDE = {                             # placements hidden with their collision
-    "0x476730": "door B leaf a-a",
-    "0x476fb0": "door B leaf a-b",
     "0x49b5f0": "door B folding table (open)",
-    "0x476400": "door E leaf a-a",
-    "0x476c80": "door E leaf a-b",
     "0x49b4e0": "door E folding table (open)",
     "0x47c3a0": "door E ball cart",
     "0x499500": "door E ball cart balls",
@@ -151,10 +159,42 @@ def build():
         return [round(float(v), 3) for v in list(np.asarray(it.wlo) - pad) + list(np.asarray(it.whi) + pad)]
 
     ed = []
-    for o, nm in DOORS.items():
+    for o, (nm, door) in DOORS.items():
         it = rec(o)
-        ed.append({"name": nm + ": blocked frame", "level": LV, "action": "remove", "box": wbox(it), "render": {"offsets": [o]},
-                   "collision": {"obb_of": [o], "margin": 0.3}})
+        ed.append({"name": nm + ": blocked panel (frame stays)", "level": LV, "action": "draw_count", "box": wbox(it), "render": {"offsets": [o]},
+                   "count": 1, "drop": [131], "collision": False})
+        ed.append({"name": nm + ": doorway clutter", "level": LV, "action": "remove", "box": door, "render": False,
+                   "collision": {"box": door, "mode": "centroid"}})
+    leaf_boxes = []
+    for o, (nm, ax, end, side) in LEAVES.items():
+        it = rec(o)
+        lo, hi = np.asarray(it.wlo, float), np.asarray(it.whi, float)
+        cx = 2 - ax                                      # the axis across the wall
+        piv = (lo + hi) / 2
+        piv[ax] = lo[ax] if end == "lo" else hi[ax]
+        piv[1] = lo[1]
+        for ang in (90.0, -90.0):                        # the sign that swings the free end to `side`
+            W = le.edit_matrix(it.M, "transform", piv, [0.0, 0.0, 0.0], ang)
+            cor = np.array([[x, y, z, 1] for x in (it.lo[0], it.hi[0]) for y in (it.lo[1], it.hi[1]) for z in (it.lo[2], it.hi[2])]) @ W
+            nlo, nhi = cor[:, :3].min(0), cor[:, :3].max(0)
+            if (nlo[cx] + nhi[cx]) / 2 * side > piv[cx] * side:
+                break
+        d = np.zeros(3)                                  # hinge edge back at the jamb, the leaf just off the wall on its side
+        d[ax] = (lo[ax] - nlo[ax]) if end == "lo" else (hi[ax] - nhi[ax])
+        d[cx] = (hi[cx] - nlo[cx]) if side > 0 else (lo[cx] - nhi[cx])
+        ed.append({"name": nm + ": old collision", "level": LV, "action": "remove", "box": wbox(it), "render": False,
+                   "collision": {"obb_of": [o], "margin": 0.1}})
+        ed.append({"name": nm + ": swung open", "level": LV, "action": "transform", "box": wbox(it), "render": {"offsets": [o]},
+                   "collision": False, "angle": ang, "pivot": [round(float(v), 4) for v in piv], "delta": [round(float(v), 4) for v in d]})
+        a, b = nlo + d, nhi + d
+        c = (a + b) / 2
+        like = (lo + hi) / 2                             # the frame's sidelite beside the hinge (tag 1, the frame's material)
+        like[ax] = piv[ax] - 0.3 if end == "lo" else piv[ax] + 0.3
+        like[cx] = hi[cx] if side > 0 else lo[cx]
+        like = [float(like[0]), 8.4, float(like[2])]
+        x0, x1 = (c[0] - LEAF_T / 2, c[0] + LEAF_T / 2) if ax == 0 else (a[0], b[0])
+        z0, z1 = (a[2], b[2]) if ax == 0 else (c[2] - LEAF_T / 2, c[2] + LEAF_T / 2)
+        leaf_boxes.append(_box(nm + " (open)", x0, max(a[1], FLOOR_Y + 0.02), z0, x1, b[1], z1, like=[round(v, 3) for v in like]))
     for nm, (b, tags) in BLOCKERS.items():
         ed.append({"name": nm, "level": LV, "action": "remove", "box": b, "render": False, "collision": {"box": b, "mode": "centroid", "tags": tags}})
     for o, nm in HIDE.items():
@@ -186,6 +226,7 @@ def build():
     floor, walls, ceil = collision_boxes()
     ed.append({"name": "hallway floor", "level": LV, "action": "add", "box": [294.6, 6.9, -501.35, 309.1, 7.23, -483.05], "boxes": floor})
     ed.append({"name": "hallway walls, ceiling, lintels", "level": LV, "action": "add", "box": [294.6, 6.9, -501.35, 309.2, 11.2, -483.0], "boxes": walls + ceil})
+    ed.append({"name": "open door leaves", "level": LV, "action": "add", "box": [293.0, 6.9, -501.35, 308.0, 10.0, -484.5], "boxes": leaf_boxes})
     return ed
 
 
