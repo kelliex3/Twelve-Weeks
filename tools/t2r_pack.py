@@ -65,6 +65,13 @@ def keystream_xor(buf):
     with concurrent.futures.ThreadPoolExecutor(max_workers=_workers()) as ex:
         list(ex.map(task, range(0, nq, step)))
     del c
+    # 12-09: the last len % 8 bytes too, lane by lane of the next keystream qword. The source winmm decrypts them that way
+    # (engine/psarc-cipher.hpp XorRange); left plain, the last 1-7 bytes of the last Part I file read back scrambled.
+    tail = len(out) - nq * 8
+    if tail:
+        ks = _keystream_chunk(np.zeros(1, dtype=np.uint64), nq).astype("<u8").tobytes()
+        for i in range(tail):
+            out[nq * 8 + i] ^= ks[i]
     return out
 
 
