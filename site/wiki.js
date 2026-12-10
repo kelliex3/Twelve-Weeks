@@ -5,6 +5,8 @@
 //   [img: assets/wiki/x.png | caption | left/right/center]   [icons: assets/wiki/a.png = Label, assets/wiki/b.png = Label]
 //   **bold**  *italic*  [[page-address]]  [[page-address|text]]  {TODO}  {TODO: what is missing}
 //   {icon: assets/wiki/x.png}  {bar: 7}  {small: grey text}
+//   [shot: page-what | caption | left/right/center]  a screenshot slot: shows assets/wiki/shots/page-what.jpg once that file
+//   is on the server, and a dashed 'screenshot needed' frame (admins and translators only) until then. No page edit needed.
 // Languages: the file's "langs" = [{code, name, ui}]; page.tr[code] holds a translation (text only, lined up with the
 // English sections / infobox rows by position; an empty field shows the English text). ?lang=pl picks one, the choice
 // is remembered in this browser. English is the base and always there.
@@ -141,7 +143,15 @@ const Wiki = (() => {
     return out;
   }
 
-  // block markup: paragraphs, ### headings, - lists, > quotes, | tables |, [img: ...], [icons: ...]
+  // a screenshot slot's frame: the picture shows once it loads; an empty slot is a dashed frame for admins, hidden for players
+  function shot(id, cap, side) {
+    return '<figure class="wfig wshot' + (side === 'right' ? ' r' : side === 'left' ? ' l' : ' c') + '" data-shot="' + id + '">' +
+      '<div class="wshot-box"><img src="assets/wiki/shots/' + id + '.jpg" alt="">' +
+      '<div class="wshot-need"><b>Screenshot needed</b><code>assets/wiki/shots/' + id + '.jpg</code>' + (cap ? '<span>' + inline(cap) + '</span>' : '') + '</div></div>' +
+      (cap ? '<figcaption>' + inline(cap) + '</figcaption>' : '') + '</figure>';
+  }
+
+  // block markup: paragraphs, ### headings, - lists, > quotes, | tables |, [img: ...], [icons: ...], [shot: ...]
   function blocks(text) {
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     let out = '', para = [], list = [], table = [], quote = [];
@@ -170,6 +180,11 @@ const Wiki = (() => {
           const side = (m[3] || 'left').toLowerCase();
           out += '<figure class="wfig' + (side === 'right' ? ' r' : side === 'center' ? ' c' : '') + '"><img src="' + m[1] + '" alt="">' + (m[2] ? '<figcaption>' + inline(m[2]) + '</figcaption>' : '') + '</figure>';
         }
+        continue;
+      }
+      if ((m = tl.match(/^\[shot:\s*([a-z0-9-]{1,80})\s*(?:\|\s*([^|\]]*?)\s*)?(?:\|\s*(left|right|center)\s*)?\]$/i))) {
+        flush();
+        out += shot(m[1].toLowerCase(), m[2] || '', (m[3] || 'center').toLowerCase());
         continue;
       }
       if ((m = tl.match(/^\[icons:\s*(.+)\]$/i))) {
@@ -343,12 +358,17 @@ const Wiki = (() => {
     document.getElementById('wmain').innerHTML = '<h1 class="title">' + esc(t('wiki')) + '</h1><p class="wempty">' + esc(msg) + '</p>';
   }
 
+  // screenshot slots: a loaded picture fills its frame; one that fails stays a dashed frame (CSS: shown to editors only)
+  document.addEventListener('load', (e) => { const f = e.target.closest && e.target.closest('.wshot'); if (f) f.classList.add('ok'); }, true);
+  document.addEventListener('error', (e) => { const f = e.target.closest && e.target.closest('.wshot'); if (f) f.classList.add('miss'); }, true);
+
   async function start() {
     let me = {};
     try { me = await api('/api/me'); } catch (e) { me = {}; }
     S.translator = Array.isArray(me.translator) ? me.translator : [];
     if (me.admin || S.translator.length) {
       S.admin = !!me.admin;
+      document.body.classList.add('weditor');
       const sc = document.createElement('script');
       sc.src = 'wiki-admin.js';
       sc.onerror = () => closed('Could not load the wiki editor.');

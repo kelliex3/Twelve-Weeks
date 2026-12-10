@@ -397,7 +397,7 @@
       h += '<div class="item"><div class="tools"><button class="wbtn sm" data-sup="' + i + '">&uarr;</button><button class="wbtn sm" data-sdn="' + i + '">&darr;</button><button class="wbtn sm bad" data-sdel="' + i + '">Remove</button></div>' +
         '<label>Heading</label><input type="text" data-sh="' + i + '" value="' + val(s.h) + '">' +
         '<label>Text</label><textarea data-st="' + i + '" rows="6">' + val(s.text) + '</textarea>' +
-        '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="wbtn sm" data-ins="img:' + i + '">+ picture</button><button class="wbtn sm" data-ins="icon:' + i + '">+ icon</button><button class="wbtn sm" data-ins="link:' + i + '">+ link</button><button class="wbtn sm" data-ins="table:' + i + '">+ table</button><button class="wbtn sm" data-ins="todo:' + i + '">+ TODO</button></div></div>';
+        '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="wbtn sm" data-ins="img:' + i + '">+ picture</button><button class="wbtn sm" data-ins="icon:' + i + '">+ icon</button><button class="wbtn sm" data-ins="link:' + i + '">+ link</button><button class="wbtn sm" data-ins="table:' + i + '">+ table</button><button class="wbtn sm" data-ins="todo:' + i + '">+ TODO</button><button class="wbtn sm" data-ins="shot:' + i + '">+ screenshot</button></div></div>';
     });
     h += '<button class="wbtn sm" id="we-sec">+ section</button></fieldset>';
     h += '<fieldset><legend>How to write</legend><div class="help">' +
@@ -408,6 +408,7 @@
       '<code>{icon: assets/wiki/...}</code> small picture in text, <code>{bar: 7}</code> stat bar (0-10), <code>{small: note}</code><br>' +
       '<code>[img: assets/wiki/... | caption | left]</code> picture on its own line (left / right / center)<br>' +
       '<code>[icons: assets/wiki/a.png = Parts, assets/wiki/b.png = Food]</code> row of icon tiles<br>' +
+      '<code>[shot: melee-dodge | caption | center]</code> screenshot slot: shows <code>assets/wiki/shots/melee-dodge.jpg</code> once that file is on the server, a dashed frame (editors only) until then<br>' +
       'Pictures come from the server folder site/assets/wiki (the PICK button lists them).</div></fieldset></div>';
     ed.innerHTML = h;
     bindEditor(ed);
@@ -493,6 +494,7 @@
         });
       } else if (kind === 'table') insertAt(ta, '\n| Column | Column |\n| ' + T + ' | ' + T + ' |\n');
       else if (kind === 'todo') insertAt(ta, T);
+      else if (kind === 'shot') insertAt(ta, '\n[shot: ' + (p.slug || 'page') + '-' + (p.sections[+i].h || 'shot').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + ' | what the picture shows | center]\n');
     });
   }
 
