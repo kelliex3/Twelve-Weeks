@@ -52622,6 +52622,7 @@ static int ev_attack_now(void) {           // the day being played is one of the
 }
 static uint64_t g_side_closed_at;              // tick the side page closed (chosen / Esc)
 static uint64_t g_side_wait_until;             // a side was just sent: no new CHOOSE YOUR SIDE until the reply (or this tick)
+static int g_side_none;                        // 1 = no clan side yet (first launch / dead clan): CHOOSE YOUR SIDE goes before the rules and the patch notes
 static int g_side_pushes;                      // clan-side pushes since it last came up
 static volatile int g_pad_mode;                // 1 while the last input was the controller (ui_input_mode_tick): pages show the pad prompts / hints, 0 = keyboard / mouse
 // pad / keyboard hint switch of a page's widget pair: keyboard widget (key text) and pad widget (bumper glyphs + words), written only when the mode changes; *last = -1 on a page's entry
@@ -54773,6 +54774,7 @@ static void feature_clan(void) {
             if (!logged_veil) { logged_veil = 1; xlog("menu flow: MP menu on top with no side - held at alpha 0 (widget %s)", w ? "found" : "not built yet"); }
         } else if (logged_veil && top_page() != PAGE_MAIN) logged_veil = 0;
         g_veil_on = !known && !gave_up && !wd_rel;
+        g_side_none = !known && !gave_up;
         {   // diagnostics for the veil / hold watchdogs (no behaviour): one line on every state change and every 2 s while the page is held,
             // so an A/B log shows WHAT was holding (fade state, scene switch, page, clan answer) when a watchdog fires
             static uint32_t sig_last; static uint64_t log_at;
@@ -54820,7 +54822,7 @@ static void feature_clan(void) {
         if (c.st == 1) { cl13_open_check(); cz_open_check(); panel_tick(&c, fresh); }     // (the CLAN row opens the CLAN page while searching too)
         return;
     }
-    if (top != PAGE_MAIN || ln_busy() || kn_busy() || rc_busy() || rf_hold()) return;   // (launchnote.c / kicknote.c / reconnect.c: the launch notice and the kick box go first, the clan pages wait)
+    if (top != PAGE_MAIN || (g_side_none ? ln_own_busy() || notes_up() : ln_busy()) || kn_busy() || rc_busy() || rf_hold()) return;   // (no side: due notes wait for the pick, rulesnote.c notes_ready)   // (launchnote.c / kicknote.c / reconnect.c: the launch notice and the kick box go first, the clan pages wait)
     if (ce_test_push()) return;                         // t2r-ce-test.txt: the end screens on demand (clanend.c)
     ev_offer(&c, now);                                  // a clan event's screen (announcement / result) when one is due
     if (g_pm.pending && g_pm.sb < 2) {                  // back on the MP menu after a clan match: the scoreboard of both teams comes first

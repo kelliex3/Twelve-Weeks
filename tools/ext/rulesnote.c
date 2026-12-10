@@ -31,7 +31,9 @@ static int ru_busy(void) { ru_init(); return g_ru.st >= 1 && g_ru.st <= 3; }
 #define NOTES_SETTLE_MS 500
 static int notes_ready(uint64_t top, uint64_t pmain, uint64_t now) {
     static uint64_t since;
-    if (top != pmain || g_lds_hold || g_ent_st != 0 || ln_own_busy()) { since = 0; return 0; }
+    // user 12-10 ("i hear the faction pick screen but dont see it"): with no side the notes held CHOOSE YOUR SIDE back, the 8 s veil watchdog
+    // showed the MP menu, and the side page later came up over that visible menu. No side: the side page first, the notes after the pick.
+    if (top != pmain || g_lds_hold || g_ent_st != 0 || ln_own_busy() || g_side_none) { since = 0; return 0; }
     if (!since) since = now;
     return now - since >= NOTES_SETTLE_MS;
 }

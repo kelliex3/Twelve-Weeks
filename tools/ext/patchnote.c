@@ -33,6 +33,7 @@ static void pn_init(void) {
     else { g_pn.st = 1; xlog("patch notes: due this launch (update %d, seen %d%s)", PN_VER, v, once ? "" : ", shown every launch"); }
 }
 static int pn_busy(void) { pn_init(); return g_pn.st >= 1 && g_pn.st <= 3; }
+static int notes_up(void) { ru_init(); pn_init(); return (g_ru.st >= 2 && g_ru.st <= 3) || (g_pn.st >= 2 && g_pn.st <= 3); }   // pushed / on screen (not only due)
 static void pn_page(int entered) {
     static uint64_t t0, out_at; static int h_sel, h_back, h_u, h_d, h_pu, h_pd, gone, hov_last, nb, measured, tries, hint_pad;
     static float s, target, total, by0[PN_MAXB], by1[PN_MAXB], ba[PN_MAXB], a_grp, a_dim, last_s, held_ms;
