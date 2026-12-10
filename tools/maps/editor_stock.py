@@ -126,7 +126,9 @@ RX_IT = EI.re.compile(r"^to1-supplybox-(\d+)-itempos-(\d+)$")
 def pak_ops(key, plan):
     """editor_edit.ps1 ops that turn the SAVED pak into the level pak"""
     st, cl, co = STOCK[key], plan["cl"], plan["co"]
-    ops = {"remove": [], "place": [], "add_clone": [], "rename": []}
+    # flag_missing: an editor-placed spawner (vehicle preset, Project panel art) can come without the spawn flag every to1 spawner has;
+    # without it the game never spawns it (the Houses truck)
+    ops = {"remove": [], "place": [], "add_clone": [], "rename": [], "flag_missing": True}
     ops["remove"] += [s["name"] for s in cl["lockbox"]]          # editor-only markers: the safes live in data/<key>-lockboxes.json + ext
     ops["remove"] += [s["name"] for s in cl["random"]] + [s["name"] for s in cl["spot_m"].values()] + [x[3]["name"] for x in cl["spot_i"]]
     if st["kits"] == "data":

@@ -61,4 +61,17 @@ lines = ["level-name a", "level-id a", "package a-ingame", "actor x", "", "level
 assert stock_edits.block_of(lines, "a-ingame") == (0, 5)
 assert stock_edits.block_of(lines, "b-ingame") == (5, 7)
 assert stock_edits.block_of(lines, "c-ingame") is None
+
+# 5. every committed stock level pak passes the spawn-flag check (the Houses truck without it never spawned)
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+import editor_stock  # noqa: E402
+with tempfile.TemporaryDirectory() as td:
+    os.makedirs(os.path.join(td, "pak68"))
+    for key in editor_stock.STOCK:
+        src = editor_stock.level_pak(key)
+        if not os.path.exists(src):          # level paks are not in every checkout
+            continue
+        shutil.copyfile(src, os.path.join(td, "pak68", os.path.basename(src)))
+        stock_edits.check_spawn_flags(td, key)
 print("test_stock_edits: ok")

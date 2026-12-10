@@ -186,6 +186,26 @@ def stage_features(stage_dir, key, log=print):
     return len(fx["edges"])
 
 
+SPAWN_FLAG = 0xC626F6D2A6CF9184     # property sid on every to1 spawner (Int32 1); a spawner without it never spawns
+
+
+def check_spawn_flags(stage_dir, key):
+    """refuse a staged stock level pak with a spawner that lacks SPAWN_FLAG (the Houses truck, an editor vehicle preset, shipped without it
+    and never appeared; editor_stock.apply now adds it, this catches a pak committed another way)"""
+    import editor_stock
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "part1"))
+    import p1_spawner_pak
+    stem = "to1-pvp-%s-ingame" % editor_stock.STOCK[key]["pak"]
+    pak = os.path.join(stage_dir, "pak68", stem + ".pak")
+    if not os.path.exists(pak):
+        return
+    sps, _ = p1_spawner_pak.read(open(pak, "rb").read(), navmesh_ok=True)
+    bad = [s.name for s in sps if not any(k == SPAWN_FLAG for k, _t, _v in s.props)]
+    if bad:
+        raise SystemExit("stock edits: %s: %d spawner(s) without the spawn flag #%X (never spawn in game): %s. Fix the committed pak: "
+                         "editor_stock.ps_edit(pak, out, {'flag_missing': True})" % (stem, len(bad), SPAWN_FLAG, ", ".join(bad[:8])))
+
+
 def stage(stage_dir, paths=None, order=None, log=print):
     """build-time step (module docstring); -> manifest paths of the edited level paks"""
     if os.environ.get("T2R_STOCK_EDITS", "1") == "0":
@@ -194,6 +214,7 @@ def stage(stage_dir, paths=None, order=None, log=print):
     import level_edit
     written = []
     for key in editor_stock.STOCK:
+        check_spawn_flags(stage_dir, key)
         stage_actors(stage_dir, key, log)
         stage_features(stage_dir, key, log)
         if not has_edits(key):

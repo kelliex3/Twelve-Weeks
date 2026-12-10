@@ -1,7 +1,7 @@
 # Scratch-pak editor (tests + `editor_import.py --export-kits`): applies a JSON op list to a copy of a pak through the SceneEditor Core DLL.
 #   -Ops  JSON {move: [{name, pos}], set_art: [{name, art, [scale]}], add_medkits: [{name, pos, quat}], add_random: [{name, art, pos, quat, [scale], [type]}], remove: [name],
 #         place: [{name, pos, quat}] (pose of an existing spawner), add_clone: [{from, name, pos, quat}] (copy of a spawner of the input pak, or of -Ref),
-#         rename: [{from, to}] (applied last, in order)}   -Ref  optional second pak that add_clone `from` falls back to (editor_stock.py)
+#         rename: [{from, to}] (applied last, in order), flag_missing: true (spawn flag on every spawner that lacks it)}   -Ref  optional second pak that add_clone `from` falls back to (editor_stock.py)
 param([string]$In, [string]$Out, [string]$Ops, [string]$Ref)
 $ErrorActionPreference = "Stop"
 $u = if ($env:T2R_SCENE_EDITOR) { $env:T2R_SCENE_EDITOR } else { Join-Path $PSScriptRoot "../local/SceneEditor/unpacked" }
@@ -78,6 +78,16 @@ foreach ($m in @($js.rename)) {
     if (-not $m) { continue }
     $s = $by[$m.from]; if (-not $s) { throw "no spawner $($m.from) to rename" }
     $s.SpawnerName = $m.to; $by.Remove($m.from); $by[$m.to] = $s
+}
+# flag_missing: every kept spawner without the player's first property (#C626F6D2A6CF9184 = Int32 1, on every to1 spawner) gets a copy.
+# A spawner without it never spawns in game: the Houses truck from an editor vehicle preset had none and never appeared.
+if ($js.flag_missing) {
+    if (-not $flag) { throw "flag_missing: the pak has no player spawner property to copy" }
+    $nf = 0
+    foreach ($s in $keep) {
+        if (-not ($s.SpawnerProperties | Where-Object { $_.PropertyName -eq $flag.PropertyName })) { $s.SpawnerProperties.Add($flag.Clone()); $nf++ }
+    }
+    "flag_missing: $nf spawner(s) got $($flag.PropertyName)"
 }
 $pw::BuildPackage($Out, $keep, $c.NavMeshes, $c.RegionTree, $c.LevelInfo, $c.FeatureDb, 0)
 "$Out : $($keep.Count) spawners"
