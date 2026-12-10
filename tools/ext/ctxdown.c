@@ -2668,6 +2668,7 @@ static void cd_dis_tick(double t) {
 // ps49 (melee_duel.c forced finisher pass): the path gate's wall-only BLOCKED is accepted while g_cd49_force is set
 #define CD49_ROOM_M 0.35f   /* [TUNING ps49] m of room the victim's path keeps before the wall */
 static int g_cd49_force;
+static int g_cd60_force;          // ps60 (melee_duel.c): after the surface takedown could not start, a wall-only BLOCKED row plays at ANY room (user 12-10: "if there cant be a wall takedown fallback to a regular one")
 // ps57 wide attacker turn (player report: a lethal knife slash downed the victim with a plain blow, no finisher; live log [81139]-[81156]: the victim stood
 // close to a wall with a low prop, the picked disarm row's path was blocked, and all 9 knife rows of the fallback chain were refused by our own start guard -
 // 'we stand 0.06 m / -52 deg off its attacker start', -40 to -66 deg: the duel warp had closed to a 0.38 m contact, the line to the victim swung past our
@@ -2886,6 +2887,10 @@ static int cd_upg_go(uint32_t slot, uint64_t w, int style, int forced) {
         }
         if (!g && g_cd49_force && g_pg_last_bad && !(g_pg_last_bad & ~3) && (!(g_pg_last_bad & 2) || g_pg_last_vwall >= CD49_ROOM_M) && cd_mf_row(pair)) {
             xlog("melee upgrade: %s on slot %u - ps49 FORCED: the path meets a wall only (bad %#x, the victim's wall %.2f m along its path, floors fine) - it plays, the travel clamp holds the bodies at the wall", CD_PAIRS[pair].name, slot, (unsigned)g_pg_last_bad, (double)g_pg_last_vwall);
+            g = 1;
+        }
+        if (!g && g_cd60_force && g_pg_last_bad && !(g_pg_last_bad & ~3) && cd_mf_row(pair)) {
+            xlog("melee upgrade: %s on slot %u - ps60 FORCED: the wall takedown could not start, the path meets a wall only (bad %#x, the victim's wall %.2f m along its path, floors fine) - the regular finisher plays, the travel clamp holds the bodies at the wall", CD_PAIRS[pair].name, slot, (unsigned)g_pg_last_bad, (double)g_pg_last_vwall);
             g = 1;
         }
         if (!g) { xlog("melee upgrade: %s on slot %u - the path is blocked (path gate) - plain down hit", CD_PAIRS[pair].name, slot); return 0; }

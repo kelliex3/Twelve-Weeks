@@ -275,6 +275,11 @@ static int mdu_armed_pairs(void) {
 static int mdu_owns_react(uint32_t slot) { if (mdu_plain_now(slot)) return 0; return g_mdu.on && g_mdu.slot >= 0 && (uint32_t)g_mdu.slot == slot && slot < T2R_MAX_PEERS && g_mdu.vsw_at[slot] && GetTickCount64() - g_mdu.vsw_at[slot] < 1200; }
 static int mdu_owns_punch(uint64_t ent) { return g_mdu.on && g_mdu.slot >= 0 && g_mdu.pair_on && (ent == SID_PLAYER || ent == puppet_handle(g_mdu.slot)); }
 #define DULOG(...) do { if (LOGCAP(g_mdu.nlog, 1500)) xlog(__VA_ARGS__); } while (0)
+// ps60 (user 12-10 R-E4EH: a lethal blow after a sprint hit, every finisher refused by the door behind the victim, the wall takedown never started and the
+// victim walked off untouched - "yes, fix it, and if there cant be a wall takedown fallback to a regular one"): a blow that LANDED as lethal always downs.
+static int m60_off(void);
+static int g_mdu_force_down;                  // mdu_deliver: send the blow as a DOWN hit whatever the net hp reads (the blow was ruled lethal)
+static struct { int slot; uint64_t at, sw; } g_m60 = {-1, 0, 0};   // the landed lethal blow the watchdog checks (mdu_tick)
 // v5-finwind: the finisher intro is the dodgeable windup. A duel swing that WOULD down the victim (net hp - blow <= 1) picks its SP finisher at the
 // swing start (cd_fin_pick + its full-path gate, same pool / variety rules as before) and plays that finisher's SP intro (segment 0, attacker-only) on us AS the
 // swing's windup: the engine's light attack is cancelled on its first frame. The victim gets it as a normal SWING (+ the finisher row): its screen plays the intro
@@ -1196,7 +1201,7 @@ static uint64_t mdu_blow_weapon(void);   // (v5-sfx, below g_mdw)
 // mirror rows, sorted by spacing fit), the rows sharing the windup's SP intro first (seamless), then the others with their own SP intro from frame 0; each is
 // path-gated against the actual space (all gates kicked in one frame, pg_gate holds 16 - the verdicts come back together on the next frame), every refusal
 // logged; then the surface takedown against the blocking wall / cover (ctxdown's plan); only then the plain down blow. t2r-duel-fin-chain-off.txt = the old loop.
-static struct { uint64_t sw; int n, i, wait, c[CD_N]; float g[CD_N]; int wi, wwait, wkick; } g_mfc;   // wi / wwait / wkick: the ps57 wide pass (ctxdown.c g_cd_fin_wide)
+static struct { uint64_t sw; int n, i, wait, c[CD_N]; float g[CD_N]; int wi, wwait, wkick, w60; } g_mfc;   // wi / wwait / wkick: the ps57 wide pass (ctxdown.c g_cd_fin_wide)
 static int mdu_wide57_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-fin-wide-turn-ps57-old.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
 static int mdu_fin_chain_off(void) { return GetFileAttributesA("t2r-duel-fin-chain-off.txt") != INVALID_FILE_ATTRIBUTES; }
 static int mdu_fin_same_intro(int nx) { return !g_mdfwu.on || g_mdfwu.fin < 0 || !strcmp(CD_ATT0(nx), CD_ATT0(g_mdfwu.fin)); }
@@ -1255,7 +1260,7 @@ static int fwsc47_off(void) { static int off = -1; static uint64_t at; uint64_t 
 static void mdu_fin_chain_build(int s, uint64_t mel, int first) {
     if (g_mfc.sw == g_mdu.sw_t0 && g_mfc.sw) return;
     int c[CD_N]; float g[CD_N]; int n = cd_fin_all((uint32_t)s, c, g, (int)CD_N);
-    g_mfc.sw = g_mdu.sw_t0; g_mfc.n = 0; g_mfc.i = 0; g_mfc.wait = 0; g_mfc.wi = 0; g_mfc.wwait = 0; g_mfc.wkick = 0;
+    g_mfc.sw = g_mdu.sw_t0; g_mfc.n = 0; g_mfc.i = 0; g_mfc.wait = 0; g_mfc.wi = 0; g_mfc.wwait = 0; g_mfc.wkick = 0; g_mfc.w60 = 0;
     uint64_t vmk = mdk_vm(s); int nd46k = 0;                         // ps46k: an armed victim - the disarm rows (intro tiers as before) ahead of every non-disarm row
     for (int pass = 0; pass < (vmk ? 4 : 2); pass++)
         for (int k = 0; k < n; k++) {
@@ -2437,6 +2442,7 @@ static void mdu_deliver(int s, const char *why) {
     float nh = !IsBadReadPtr(peer + 0xa5, 4) ? *(float *)(peer + 0xa5) : -1.0f, nh_net = nh;
     nh = mled47_eff(s, nh);                   // ps47: our blows the net hp does not show yet
     mled47_sent(s, nh_net, dmg);
+    if (g_mdu_force_down && nh > 0.0f && dmg < nh) dmg = nh;   // ps60: a lethal blow always downs (their recv_hit_hook cuts the would-kill hit to 1 hp + down)
     if (g_send_tramp && nh > 0.0f && nh - dmg <= 1.0f) {   // a would-kill blow through directhit_hook killed the standing victim.
         uint8_t msg[0x16]; uint64_t ammo = 0;                 // Like the knockdown path: our own type 3 hit, lethal 0 - their recv_hit_hook cuts it to 1 hp and DOWNS them
         memcpy(msg, &w, 8); memcpy(msg + 8, &ammo, 8); memcpy(msg + 16, &dmg, 4); msg[20] = 0; msg[21] = 0;
@@ -2604,6 +2610,11 @@ static void mdu_contact(uint64_t now) {
     else if (bqr != 1 && mdp_beaten(s, now)) no = "beaten: their near-simultaneous swing started first (clash cooldown: first wins, no trade)";
     // (the enemy took no damage nor stagger but the melee item was consumed): role 3 = OUR copy of a third player's move (an interrogation 10 m away)
     // refused every blow of the duel while the engine contact was already dropped and its durability spent. A bystander copy is not ours: no refusal.
+    else if ((g_mdu.sw_lethal || g_mdfwu.on) && g_ps.role == 1 && g_ps.vic == s && g_ps.uid != g_mdu.ps_uid && !m60_off()) {   // ps60: our own pair on this victim (the sprint hit's) still runs - the lethal blow waits for its end, never voided
+        static uint64_t wsw; static int wn; if (wsw != g_mdu.sw_t0) { wsw = g_mdu.sw_t0; wn = 0; }
+        if (wn++ < 90) { if (wn == 1) xlog("DUEL: ps60 u%04x lethal blow on slot %d waits for our running pair u%08x (%s) to end - not voided", g_mdu.uid, s, g_ps.uid, g_ps.move ? "running" : "?"); g_mdu.sw_on = 1; g_mdu.sw_done = 0; return; }
+        no = "another paired move runs (ps60: our own pair on this victim did not end in 1.5 s)";
+    }
     else if (g_ps.role && g_ps.role != 3 && !(g_ps.role == 1 && g_ps.uid == g_mdu.ps_uid)) no = "another paired move runs";
     // (4 dodges ruled DODGED with the press reaching us 15-40 ms before the contact - the blow visibly landed, the bodies
     // overlapped, then it was a miss and the attacker got the 650 ms MISS lock): a press that reached us less than MDU_LATE_DODGE_MS before the contact came
@@ -2645,6 +2656,7 @@ static void mdu_contact(uint64_t now) {
         g_mdu.sw_lethal = 0;
         DULOG("DUEL: ps46 D1 u%04x the surface plan did not start on slot %d (cd_try refused / another paired move) - the blow goes the old way", g_mdu.uid, s);
     }
+    if (g_mdu.sw_lethal && !m60_off() && g_m60.sw != g_mdu.sw_t0) { g_m60.slot = s; g_m60.at = now; g_m60.sw = g_mdu.sw_t0; }   // ps60 watchdog: this landed lethal blow must down slot s
     if (g_mdu.sw_lethal && g_mdu_fin >= 0) {          // the SP finisher takes the blow: the pair downs the victim at its hand-off (cd_victim_begin), no engine contact
         uint64_t w = mdu_blow_weapon(), mel = w == fnv64("abby-unarmed") ? 0 : w;
         if (g_ps.role == 1 && !mdu_in_pair() && g_ps.kind == PS_CTXDOWN && g_ps.vic == s && !cd_mf_row(cd_pair_of_move(g_ps.move))) {   // v5-lethal: cd_swing_start's surface
@@ -2803,7 +2815,7 @@ static void mdu_contact(uint64_t now) {
         if (g_mdfwu.on && mdu_fwstrict_on()) {   // no row with the windup's intro fits the room - the plain down blow, never a different takedown after the windup
             DULOG("DUEL: u%04x windup finisher %s refused by the room, no other row shares its intro: the plain down blow (no surface takedown after this windup; t2r-fin-windup-plan-old.txt = old)", g_mdu.uid, CD_PAIRS[g_mdfwu.fin].name + 3);
             mdu_fw_end("no finisher with the windup's intro fits: the plain down blow", 1);
-            g_mdu_fin = -1; mdu_deliver(s, "finisher refused"); g_mdu.hit_ms = now; g_mdu.n_blows++; return;
+            g_mdu_fin = -1; g_mdu_force_down = !m60_off(); mdu_deliver(s, "finisher refused"); g_mdu_force_down = 0; g_mdu.hit_ms = now; g_mdu.n_blows++; return;
         }
         if (!(g_cd.plan_ok && g_cd.plan_slot == s) && mpn_fin_restore(s)) DULOG("DUEL: u%04x lethal swing right after a pin: the pin's surface plan stands in", g_mdu.uid);
         if (g_cd.plan_ok && g_cd.plan_slot == s && (!g_ps.role || (g_ps.role == 1 && g_ps.uid == g_mdu.ps_uid))) {
@@ -2815,6 +2827,29 @@ static void mdu_contact(uint64_t now) {
                 g_mdu_fin = -1; return;
             }
         }
+        if (!m60_off() && !mdu_fin_chain_off() && (!g_ps.role || (g_ps.role == 1 && g_ps.uid == g_mdu.ps_uid))) {   // ps60: no wall takedown -> a regular finisher, its wall-only block accepted at any room
+            int r60 = 0, pend = 0, f0 = g_mdu_fin;
+            g_cd60_force = 1;
+            for (int k = -1; k < (g_mfc.sw == g_mdu.sw_t0 ? g_mfc.n : 0) && r60 != 1; k++) {
+                int nx = k < 0 ? f0 : g_mfc.c[k];
+                if (nx < 0 || (k >= 0 && nx == f0)) continue;
+                int r2 = mdu_fin_try_row(s, mel, nx, 0);
+                if (r2 == 1) { g_mdu_fin = nx; r60 = 1; }
+                else if (r2 == 2) pend = 1;
+            }
+            g_cd60_force = 0;
+            if (r60 != 1 && pend && g_mfc.w60++ < 10) { g_mdu.sw_on = 1; g_mdu.sw_done = 0; return; }   // gates answer next frame
+            if (r60 == 1) {
+                if (g_mdfwu.on && g_mdfwu.fin >= 0 && !mdu_fin_same_intro(g_mdu_fin)) g_mdfwu.fin = g_mdu_fin;
+                g_mdu.pair_on = 1; g_mdu.pair_role = 1; g_mdu.ps_uid = g_ps.uid; g_mdu.pair_row = g_mdu_fin; g_mdu.pair_ms = now; g_mdu.hit_ms = now; g_mdu.act_ms = now; g_mdu.n_blows++;
+                g_mdu.next_move = 0; g_mdu.lock_until = now + MDU_GAP4_MS; padinj_block("melee-attack", g_mdu.lock_until);
+                mdu_fw_hit(now);
+                if (mdw_set_wears(m->set)) mdw_blow("finisher blow (ps60)", 400);
+                xlog("DUEL: ps60 u%04x REGULAR finisher %s on slot %d - every row was refused by the room and the wall takedown could not start (t2r-fin-ps60-old.txt = old)", g_mdu.uid, CD_PAIRS[g_mdu_fin].name + 3, s);
+                return;
+            }
+            xlog("DUEL: ps60 u%04x no regular finisher can play on slot %d either (floor / drop / spot / turn) - the down blow", g_mdu.uid, s);
+        }
         if ((!g_ps.role || (g_ps.role == 1 && g_ps.uid == g_mdu.ps_uid)) && md46_last_resort(s, mel)) {   // ps46 D3: the victim-wall-only row with its gate kept
             g_mdu.pair_on = 1; g_mdu.pair_role = 1; g_mdu.ps_uid = g_ps.uid; g_mdu.pair_row = g_mdu_fin; g_mdu.pair_ms = now; g_mdu.hit_ms = now; g_mdu.act_ms = now; g_mdu.n_blows++;
             g_mdu.next_move = 0; g_mdu.lock_until = now + MDU_GAP4_MS; padinj_block("melee-attack", g_mdu.lock_until);
@@ -2824,7 +2859,8 @@ static void mdu_contact(uint64_t now) {
         }
         DULOG("DUEL: u%04x finisher %s not started (cd_upg_go %d) - the plain blow takes the slot down", g_mdu.uid, CD_PAIRS[g_mdu_fin].name + 3, r);
         mdu_fw_end("no finisher could start: the plain down blow", 1);
-        g_mdu_fin = -1; mdu_deliver(s, "finisher refused"); g_mdu.hit_ms = now; g_mdu.n_blows++; return;
+        g_mdu_fin = -1; g_mdu_force_down = !m60_off(); mdu_deliver(s, "finisher refused"); g_mdu_force_down = 0; g_mdu.hit_ms = now; g_mdu.n_blows++;
+        xlog("DUEL: ps60 u%04x lethal blow on slot %d: no finisher / takedown could start - sent as a DOWN hit", g_mdu.uid, s); return;
     }
     if (g_mdu.sw_lethal && !(g_cd.plan_ok && g_cd.plan_slot == s) && mpn_fin_restore(s) && (!g_ps.role || (g_ps.role == 1 && g_ps.uid == g_mdu.ps_uid))) {
         if (g_ps.role == 1) psync_abort("duel finisher at a surface", 1);     // (the lethal swing right after a pin: its surface takedown, not a plain Melee Down)
@@ -3519,7 +3555,25 @@ static void mdu_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
     }
 }
 // ---- every frame (after mex_tick)
+static int m60_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; int o = GetFileAttributesA("t2r-fin-ps60-old.txt") != INVALID_FILE_ATTRIBUTES; if (o != v) xlog("DUEL: ps60 lethal-blow guarantee %s", o ? "OFF (t2r-fin-ps60-old.txt)" : "ON: a landed lethal blow always downs (regular finisher when no wall takedown, else a down hit; 1.8 s watchdog)"); v = o; } return v; }
+static void m60_tick(void) {   // ps60 watchdog: the landed lethal blow g_m60 has not downed its victim in 1.8 s and nothing plays on it - send the down
+    if (g_m60.slot < 0) return;
+    int s = g_m60.slot; uint64_t now = GetTickCount64();
+    if (m60_off() || s >= T2R_MAX_PEERS || g_peer_downed[s] || g_puppet_dead_here[s]) { g_m60.slot = -1; return; }
+    if (psync_busy_slot((uint32_t)s)) { g_m60.at = now; return; }   // a finisher / takedown pair on it: it downs at its hand-off - the clock restarts after it
+    if (now - g_m60.at < 1800) return;
+    g_m60.slot = -1;
+    uint8_t *peer = mdg_peer((uint32_t)s);
+    float nh = peer && !IsBadReadPtr(peer + 0xa5, 4) ? *(float *)(peer + 0xa5) : -1.0f;
+    if (!peer || !(nh > 0.0f) || peer[0x4d]) return;
+    xlog("DUEL: ps60 WATCHDOG: the lethal blow on slot %d landed 1.8 s ago, the victim is not down (net hp %.0f) and nothing plays on it - sending the down hit", s, (double)nh);
+    if (!g_send_tramp) return;
+    uint8_t msg[0x16]; uint64_t w = mdu_blow_weapon(), ammo = 0; float dmg = nh;   // the would-kill DOWN hit of mdu_deliver (lethal 0: their recv_hit_hook cuts it to 1 hp + down), no durability point
+    memcpy(msg, &w, 8); memcpy(msg + 8, &ammo, 8); memcpy(msg + 16, &dmg, 4); msg[20] = 0; msg[21] = 0;
+    hr_send_hit(msg, sizeof msg, (uint8_t)s);
+}
 static void mdu_tick(void) {
+    m60_tick();
     {   // user 12-10 R-E4EH ("why did the finisher get interrupted"): DULOG's 1500-line cap ran out ~4 matches into the session, so the reported match had no
         // duel decision line at all (lethal blow, finisher chain, surface takedown, plain down blow). The cap now counts per match.
         static int was_in; int in = match_substate() == 6;
