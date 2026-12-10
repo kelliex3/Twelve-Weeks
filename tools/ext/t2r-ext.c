@@ -35378,7 +35378,8 @@ static void execute_enemy_tick(const float *mp) {
         }
         if (!edge) {
             // the game's world interact prompt "Execute" next to the victim, only while the gate holds
-            int ix_ = r13_int_mode() && match_substate() == 6;      // Interrogation: E on a downed enemy IS the interrogation
+            int ix_ = r13_int_mode() && match_substate() == 6      // Interrogation: E on a downed enemy IS the interrogation
+                      && !(int_own_full() && GetFileAttributesA("t2r-int-always.txt") == INVALID_FILE_ATTRIBUTES);   // ... until our team has all its intel: the press is a normal execution then (rule below), so the prompt says Execute
             if (!world_prompt(h, ix_ ? "Interrogate" : "Execute", -1.0f) && g_t60 - prompt_frame >= 120) { prompt_frame = g_t60; T2R_PROMPT_MSG(ix_ ? "PRESS E TO INTERROGATE" : "PRESS E TO EXECUTE", 2.0f, 0, 0); }
             return;
         }
