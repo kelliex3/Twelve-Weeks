@@ -12,10 +12,13 @@ const Clan = (() => {
   const dials = [];
   let rafOn = false, lastT = 0;
   function loop(now) {
+    // (idle cost: this ran at 60 fps for the whole launcher life, drawing the dials even on other tabs. Now 60 fps only while a dial is on
+    // screen and the window is focused; otherwise one look every 250 ms)
+    const idle = document.hidden || !document.hasFocus() || document.body.classList.contains('game-on') || !dials.some((d) => d.cv.offsetParent);
+    if (idle) { lastT = 0; setTimeout(() => requestAnimationFrame(loop), 250); return; }
     requestAnimationFrame(loop);
     const dt = lastT && now - lastT < 200 ? (now - lastT) / 1000 : 0.016; lastT = now;
-    if (document.hidden || document.body.classList.contains('game-on')) return;   // the game is running: no canvas redraws
-    for (const d of dials) d.step(dt);
+    for (const d of dials) if (d.cv.offsetParent) d.step(dt);
   }
   class Dial {
     constructor(canvas) { this.cv = canvas; this.ctx = canvas.getContext('2d'); this.dots = []; this.n = [0, 0, 0]; dials.push(this); if (!rafOn) { rafOn = true; requestAnimationFrame(loop); } }

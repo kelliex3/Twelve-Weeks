@@ -78,6 +78,12 @@ button {
 body.motion .bgimg.on {
   animation: drift 120s ease-in-out infinite alternate;
 }
+/* the window is not focused (game, browser in front): endless motion holds still, so the launcher costs nothing in the background */
+body.blurred .bgimg.on,
+body.blurred .nb-ph,
+body.blurred .ld-sub {
+  animation-play-state: paused;
+}
 @keyframes drift {
   from {
     transform: translate3d(0, 0, 0) scale(1.03);
