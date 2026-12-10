@@ -125,6 +125,26 @@ T('OptiScaler stays under its proxy names; other loaders next to it still move',
   for (const k of ['dxgi.dll', 'winhttp.dll', 'OptiScaler.asi', 'OptiScaler.ini']) assert.ok(has(gd, k), k + ' must stay');
 });
 
+T('DLSSG for SM86 (version.dll + dlssg_sm86.ini + dlssg_sm86 folder) stays; without its files the same version.dll moves', () => {
+  const gd = clean();
+  put(gd, 'version.dll', 'proxy .. dlssg_sm86.ini .. nvngx_dlssg.dll');
+  put(gd, 'dlssg_sm86.ini', '[General]');
+  fs.mkdirSync(path.join(gd, 'dlssg_sm86'));
+  put(gd, 'dinput8.dll', 'loader');
+  assert.deepStrictEqual(q.quarantineForeignFiles(gd, log).moved.sort(), ['dinput8.dll']);
+  assert.ok(has(gd, 'version.dll') && has(gd, 'dlssg_sm86.ini'));
+  // no ini / folder next to it: an ordinary proxy, it moves
+  const g2 = clean();
+  put(g2, 'version.dll', 'proxy .. dlssg ..');
+  assert.deepStrictEqual(q.quarantineForeignFiles(g2, log).moved, ['version.dll']);
+  // its files present but a binary that never names DLSSG: moves
+  const g3 = clean();
+  put(g3, 'version.dll', 'some other loader');
+  put(g3, 'dlssg_sm86.ini', '[General]');
+  fs.mkdirSync(path.join(g3, 'dlssg_sm86'));
+  assert.deepStrictEqual(q.quarantineForeignFiles(g3, log).moved, ['version.dll']);
+});
+
 T('a game folder without build/pc/main does not fail', () => {
   const gd = mkTmp('q-e-');
   put(gd, 'tlou-ii.exe');

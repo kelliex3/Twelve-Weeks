@@ -11,6 +11,8 @@
  * - game folder: every *.asi, and every .dll with a DLL-proxy name (the names other loaders use), moves to
  *   <game>/twelve-weeks-moved/... (never winmm.dll, t2r-*.dll, a .dll of the clean install, or OptiScaler: 
  *   the upscaler stays under any of its proxy names).
+ * - DLSSG for SM86: the proxy that runs DLSS Frame Generation on RTX 20/30 cards stays too (graphics only, like OptiScaler).
+ *   Kept only with its own files next to it (dlssg_sm86.ini + the dlssg_sm86 folder) and a binary that names DLSSG.
  * - A known archive of another size cannot be fixed by moving: Play stops and asks for a Steam file check.
  * - ReShade: a .dll right in the game folder whose version text names
  *   ReShade and its author (crosire) moves too, under ANY name (also next to OptiScaler, which can load ReShade64.dll).
@@ -126,6 +128,24 @@ function isOptiScaler(file) {
   }
 }
 
+/**
+ * True when a proxy DLL is DLSSG for SM86 (sdli1995/dlssg_for_sm86: version.dll or another proxy name, dlssg_sm86.ini and the
+ * dlssg_sm86 folder next to the game exe). Kept: it only redirects the game's frame generation to its bundled DLSSG runtime.
+ * @param {string} file
+ * @returns {boolean}
+ */
+function isDlssgSm86(file) {
+  try {
+    const dir = path.dirname(file);
+    if (!fs.existsSync(path.join(dir, 'dlssg_sm86.ini'))) return false;
+    if (!fs.statSync(path.join(dir, 'dlssg_sm86')).isDirectory()) return false;
+    const b = fs.readFileSync(file);
+    return ['dlssg', 'DLSSG'].some((t) => b.includes(t) || b.includes(Buffer.from(t, 'utf16le')));
+  } catch {
+    return false;
+  }
+}
+
 const U16 = (t) => Buffer.from(t, 'utf16le');
 const RESHADE_U16 = U16('ReShade');
 const CROSIRE_U16 = U16('crosire');
@@ -187,6 +207,7 @@ function scan(gameDir) {
     if (!loader) continue;
     if (n === 'version.dll' && isSandboxDll(full)) continue;
     if (isOptiScaler(full)) continue;
+    if (n.endsWith('.dll') && isDlssgSm86(full)) continue;
     move.push(e.name);
   }
   return { move, badSize, reshade };
