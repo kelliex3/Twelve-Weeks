@@ -30,13 +30,16 @@ def main():
     ap.add_argument("--tree", required=True, help="the worktree whose tools/features and re/ the build uses")
     ap.add_argument("--out", required=True)
     ap.add_argument("--rev")
+    ap.add_argument("--pic", action="append", default=[], help="name.png=file: use this picture instead of re/patch-notes/<VERSION>/name.png")
+    ap.add_argument("--notes-file",help="use this patch_notes.py instead of the tree's (a private edit; pictures from the tree)")
     ap.add_argument("--data")
     ap.add_argument("--part1")
     a = ap.parse_args()
     t0 = time.perf_counter()
     tree = os.path.abspath(a.tree)
     feat = os.path.join(tree, "tools", "features")
-    sys.path.insert(0, feat)
+    for d in ("", "features", "part1", "models", "maps", os.path.join("models", "figures")):   # build_dll.py's sys.path by the widget step
+        sys.path.insert(0, os.path.join(tree, "tools", d))
     os.makedirs(a.out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="qnotes_")
     try:
@@ -56,9 +59,25 @@ def main():
             for f in ls:
                 open(os.path.join(pdir, f), "wb").write(subprocess.run(["git", "-C", tree, "show", f"{a.rev}:re/patch-notes/{pn.VERSION}/{f}"],
                                                                          check=True, capture_output=True).stdout)
+        elif a.notes_file:                           # an edited copy of patch_notes.py (the pictures stay the tree's)
+            spec = importlib.util.spec_from_file_location("patch_notes", os.path.abspath(a.notes_file))
+            pn = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(pn)
+            sys.modules["patch_notes"] = pn
         import notice_widgets2
         if a.rev:
             notice_widgets2.ROOT = root
+        if a.pic:                                    # replaced pictures: a copy of the picture folder with them swapped in
+            import patch_notes
+            ver = str(patch_notes.VERSION)
+            d2 = os.path.join(tmp, "root2", "re", "patch-notes", ver)
+            shutil.copytree(os.path.join(notice_widgets2.ROOT, "re", "patch-notes", ver), d2)
+            for spec in a.pic:
+                name, _, f = spec.partition("=")
+                if not os.path.exists(os.path.join(d2, name)):
+                    print(f"quick_notes: {name} is a NEW picture (patch_notes.py must show it with an img block)")
+                shutil.copyfile(f, os.path.join(d2, name))
+            notice_widgets2.ROOT = os.path.join(tmp, "root2")
         import widgets_patch
         import loc_widgets
         puts = []

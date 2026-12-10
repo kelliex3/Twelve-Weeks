@@ -59,7 +59,9 @@ def main():
     ap.add_argument("--version", default="204")
     ap.add_argument("--notes", action="store_true", help="patch notes text + pictures (quick_notes.py)")
     ap.add_argument("--notes-rev", help="patch notes inputs from this commit (reproduction checks)")
-    ap.add_argument("--level", action="append", default=[], help="stock map key whose level pak changed (tools/quick_level.py)")
+    ap.add_argument("--pic", action="append", default=[], help="name.png=file: a replaced patch notes picture (implies --notes)")
+    ap.add_argument("--notes-file", help="an edited copy of tools/features/patch_notes.py to use instead of the tree's")
+    ap.add_argument("--level", action="append", default=[], help="stock map key whose level pak changed (tools/quick_level.py); key=file.pak = a private level pak")
     ap.add_argument("--put", action="append", default=[], help="psarc path=file")
     ap.add_argument("--ext", action="store_true", help="compile the release + dev ext in parallel")
     ap.add_argument("--slack", type=int, default=0, help="MiB of main payload slack to make first (once per full build)")
@@ -86,28 +88,36 @@ def main():
     # the ext compiles run beside the data work (two gcc processes; each is one big unity compile)
     pool = concurrent.futures.ThreadPoolExecutor(2)
     futs = {}
+    ext_tmp = {}
     if a.ext:
         logdir = tempfile.gettempdir()
         srcs = {"rel": "t2r-ext-abi-release.c", "dev": "t2r-ext-abi.c"}
-        for k, out in ext_out.items():
-            futs[k] = pool.submit(ext_build, tree, srcs[k], out + ".quick", os.path.join(logdir, f"quick-ext-{k}.log"))
+        # compiled under the full build's own file name (t2r-ext-<v>-rel.dll / -dev.dll): MinGW ld's auto image base is a hash of the
+        # output name, so another name = another image base = every absolute pointer in .data / .rdata differs from the full build's DLL
+        tdir = tempfile.mkdtemp(prefix="quickext_")
+        for k in ext_out:
+            ext_tmp[k] = os.path.join(tdir, f"t2r-ext-{v}-{k}.dll")
+            futs[k] = pool.submit(ext_build, tree, srcs[k], ext_tmp[k], os.path.join(logdir, f"quick-ext-{k}.log"))
 
     puts = []
     tmp = tempfile.mkdtemp(prefix="quickrel_")
     try:
-        if a.notes:
+        if a.notes or a.pic or a.notes_file:
             t0 = time.perf_counter()
             cmd = [sys.executable, os.path.join(TOOLS, "quick_notes.py"), "--tree", tree, "--out", os.path.join(tmp, "notes"),
-                   "--data", data] + (["--part1", part1] if part1 else []) + (["--rev", a.notes_rev] if a.notes_rev else [])
+                   "--data", data] + (["--part1", part1] if part1 else []) + (["--rev", a.notes_rev] if a.notes_rev else []) \
+                + (["--notes-file", a.notes_file] if a.notes_file else []) + [x for p in a.pic for x in ("--pic", p)]
             subprocess.run(cmd, check=True)
             for line in open(os.path.join(tmp, "notes", "put.tsv"), encoding="utf-8"):
                 k, p = line.rstrip("\n").split("\t")
                 puts.append((k, p))
             step("patch notes producer (widget pak + pictures)", t0)
-        for key in a.level:
+        for lv in a.level:
             t0 = time.perf_counter()
+            key, _, pak = lv.partition("=")
             od = os.path.join(tmp, "level-" + key)
-            subprocess.run([sys.executable, os.path.join(TOOLS, "quick_level.py"), "--tree", tree, "--map", key, "--out", od], check=True)
+            subprocess.run([sys.executable, os.path.join(TOOLS, "quick_level.py"), "--tree", tree, "--map", key, "--out", od]
+                           + (["--level-pak", pak] if pak else []), check=True)
             for line in open(os.path.join(od, "put.tsv"), encoding="utf-8"):
                 k, p = line.rstrip("\n").split("\t")
                 puts.append((k, p))
@@ -136,7 +146,8 @@ def main():
                 rc, sec = f.result()
                 if rc:
                     raise SystemExit(f"quick: {k} ext compile failed (rc {rc}), see {os.path.join(tempfile.gettempdir(), f'quick-ext-{k}.log')}")
-                os.replace(ext_out[k] + ".quick", ext_out[k])
+                shutil.copyfile(ext_tmp[k], ext_out[k])
+                os.remove(ext_tmp[k])
                 ROWS.append((f"{k} ext compile (parallel)", sec))
             step("wait for the ext compiles", t0)
     finally:

@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--stage", help="the last full build's stage (default <tree>/re/modfs_feat)")
     ap.add_argument("--map", required=True, help="stock map key (houses, school ...)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--level-pak", help="use this level pak instead of the tree's tools/features/levels/<stem>.pak (a private edit)")
     a = ap.parse_args()
     t0 = time.perf_counter()
     tree = os.path.abspath(a.tree)
@@ -42,7 +43,7 @@ def main():
     if a.map not in editor_stock.STOCK:
         raise SystemExit(f"quick_level: {a.map} is not a stock map ({', '.join(editor_stock.STOCK)}); SP-section maps need the data build")
     stem = "to1-pvp-%s-ingame" % editor_stock.STOCK[a.map]["pak"]
-    src = os.path.join(tree, "tools", "features", "levels", stem + ".pak")
+    src = os.path.abspath(a.level_pak) if a.level_pak else os.path.join(tree, "tools", "features", "levels", stem + ".pak")
     if not os.path.exists(src):
         raise SystemExit(f"quick_level: {src} missing")
     os.makedirs(a.out, exist_ok=True)
