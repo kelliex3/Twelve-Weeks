@@ -53,6 +53,7 @@ namespace gameplay::barrelcheck {
         constexpr uint64_t kRaycastMask    = 6919;
         constexpr float    kCamRayLength   = 1000.0f;
         constexpr float    kAlignTolerance = 0.5f;
+        constexpr float    kBarrelOwnLift  = 0.07f;  // 12-09: hand grip -> barrel height, for the sideways barrel point
         // Only cover close to the shooter stops a shot: a ray stopped further than this from its own start (a railing, a crate or a lip by the
         // target, a far corner the camera already sees past) no longer counts. Corner peeking is cover at the shooter's own corner, inside this.
         // 1 m (was 2 m: a door or door frame 1.5 to 2 m in front of the shooter blocked shots): only a corner the shooter hugs, where the
@@ -493,7 +494,10 @@ namespace gameplay::barrelcheck {
                 }
             }
 
-            if (g_rHandVOffset > 0.0f || pulled.x != outPos.x || pulled.z != outPos.z) {
+            // 12-09: with the sideways barrel point, the height is the barrel's own (hand + 0.07 m), not the ext's lift towards the camera
+            // (barrel_lift_tick: up to 0.60 m, camera height - 0.12 m), which put the start at head height when aiming.
+            const float vlift = clavDone ? kBarrelOwnLift : g_rHandVOffset;
+            if (vlift > 0.0f || pulled.x != outPos.x || pulled.z != outPos.z) {
                 Vector3 lifted = pulled;
                 Vector3 side{};
                 const uint64_t sv  = MEMORY::ALLOC_VECTOR({ g_rHandHOffset, 0.0f, 0.0f });
@@ -502,7 +506,7 @@ namespace gameplay::barrelcheck {
                     lifted.x += side.x - rootPos.x;
                     lifted.z += side.z - rootPos.z;
                 }
-                lifted.y += g_rHandVOffset;
+                lifted.y += vlift;
                 lifted.x += g_rHandHOffset;
                 const uint64_t pt = DC::Call<"alloc-point">(lifted.x, lifted.y,
                     lifted.z, 0);
