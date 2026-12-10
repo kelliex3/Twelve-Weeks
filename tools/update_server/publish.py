@@ -233,7 +233,8 @@ def gc(data, keep, grace_hours=24):
             vs.add(cur[ch] + ".json")
         vs |= {n for n in names if now - os.path.getmtime(os.path.join(d, n)) < grace}
         for v in vs:
-            used |= {f["sha256"] for f in json.load(open(os.path.join(d, v), encoding="utf-8"))["files"]}
+            fl = json.load(open(os.path.join(d, v), encoding="utf-8"))["files"]
+            used |= {f["sha256"] for f in fl} | {p["sha256"] for f in fl for p in f.get("patches", [])}   # (make_patch.py patches)
     la = os.path.join(data, "launcher.json")
     if os.path.exists(la):
         used.add(json.load(open(la))["sha256"])

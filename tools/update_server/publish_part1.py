@@ -102,7 +102,8 @@ def gc(data, grace_hours=24):
     if os.path.exists(mp):
         try:
             with open(mp, encoding="utf-8") as f:
-                keep = {x["sha256"] for x in json.load(f)["files"]}
+                fl = json.load(f)["files"]
+            keep = {x["sha256"] for x in fl} | {q["sha256"] for x in fl for q in x.get("patches", [])}   # (make_patch.py patches)
         except (OSError, ValueError, KeyError, TypeError):
             raise SystemExit("gc aborted: %s is unreadable, nothing deleted" % mp)
     n = 0

@@ -95,3 +95,17 @@ python tools/update_server/publish_part1.py <folder with part1-a.psarc + part1-a
 python tools/update_server/patch_part1_server.py <path to an existing server.py>   # patch a deployed server (Pi) in place, idempotent; part1_maps.py must sit next to it
 ```
 Tests: `python tools/update_server/test_part1_maps.py`. Design: `re/launcher/part1-dlc.md` section 7.
+
+## Patch downloads (every release)
+
+A launcher from 0.1.45 up fetches only a patch when the manifest lists one for the installed copy. Without a patch it downloads
+the whole file (t2r-data.bin 3.6 GB, part1.dat 2.2 GB). Publishing does not make patches by itself:
+
+    python patch_release.py make --new <new client> --old <previous published client> --out <dir> [--new-part1 ... --old-part1 ...]
+    (after publish.py on the server)  bash <dir>/install.sh <update-data> <manifest json> [<part1 manifest json>]
+    python patch_release.py check --manifest <new manifest> --old-manifest <previous manifest>
+
+Keep the previous published client folder until the next release is out. The players on a launcher that uses the stable-slim
+channel download t2r-data.slim, so run "make" on the slim client folders as well.
+
+`data_report.py NEW_DATA [OLD_DATA] [--content]` lists what fills a data file and what an update adds to it.
