@@ -53,7 +53,8 @@ namespace gameplay::barrelcheck {
         constexpr uint64_t kRaycastMask    = 6919;
         constexpr float    kCamRayLength   = 1000.0f;
         constexpr float    kAlignTolerance = 0.5f;
-        constexpr float    kBarrelOwnLift  = 0.07f;  // 12-09: hand grip -> barrel height, for the sideways barrel point
+        constexpr float    kBarrelOwnLift  = 0.07f;
+        constexpr float    kMinAimDist     = 1.6f;   // 12-10: an aimed point nearer than this to the ray start keeps the last decision  // 12-09: hand grip -> barrel height, for the sideways barrel point
         // Only cover close to the shooter stops a shot: a ray stopped further than this from its own start (a railing, a crate or a lip by the
         // target, a far corner the camera already sees past) no longer counts. Corner peeking is cover at the shooter's own corner, inside this.
         // 1 m (was 2 m: a door or door frame 1.5 to 2 m in front of the shooter blocked shots): only a corner the shooter hugs, where the
@@ -568,7 +569,7 @@ namespace gameplay::barrelcheck {
         void DrawViz(bool blocked)
         {
             const Vector3 a = s_barrelFrom, b = s_barrelTarget;
-            const bool stopped = s_vizWhy != 0;
+            const bool stopped = s_vizWhy != 0 && s_vizWhy != 5;
             const float total = Dist(a, b);
             if (total < 0.05f) return;
             constexpr int kDots = 48;
@@ -584,10 +585,10 @@ namespace gameplay::barrelcheck {
             if (stopped && WorldToScreen(s_vizHit, sp)) DrawMarker2D(sp, 3.0f, s_vizWhy == 4 ? kColBlocked : _rgb(255, 160, 0));
             if (WorldToScreen(b, sp)) DrawMarker2D(sp, 2.5f, kColTarget);
             static const char* const kWhy[] = { "reached the aimed point", "hit the aimed object (ok)", "stopped next to the aimed point (ok)",
-                                                "stopped too far away to count", "stopped by cover - BLOCKS" };
+                                                "stopped too far away to count", "stopped by cover - BLOCKS", "aimed point too close - last decision kept" };
             DebugDrawCommon::DrawTextPrintV(600.0f, 420.0f, 0.8f, blocked ? kColBlocked : kColClear, "%s", blocked ? "BARREL BLOCKED" : "BARREL CLEAR");
             DebugDrawCommon::DrawTextPrintV(600.0f, 440.0f, 0.7f, kColTarget, "ray: %s, %.2f m from start (cover counts within %.1f m)",
-                kWhy[s_vizWhy < 0 || s_vizWhy > 4 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
+                kWhy[s_vizWhy < 0 || s_vizWhy > 5 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
             DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "barrel, moved in to the body" : "hand",
                 a.x, a.y, a.z);
         }
@@ -753,6 +754,19 @@ namespace gameplay::barrelcheck {
             float miss = 0.0f;
             headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
             if (!headBlocked) blocked = false;
+        }
+        // 12-10 (user A test: "sometimes it bugs out", BARREL CLEAR with the aimed point 1.16 m from the start, at the corner): the camera
+        // ray hit something right next to the shooter (the corner edge / the shooter's own side) for a frame, so the barrel ray "reached"
+        // it and the check read clear. An aimed point closer than kMinAimDist to the start tells nothing: keep the last decision.
+        {
+            static bool s_keep = false;
+            if (s_barrelPending && Dist(s_barrelFrom, s_barrelTarget) < kMinAimDist) {
+                blocked = s_keep;
+                if (blocked && !s_lastBlockValid) blocked = false;
+                if (blocked) { blockFrom = s_barrelFrom; blockPos = s_lastBlockPos; }
+                s_vizWhy = 5;
+            }
+            s_keep = blocked;
         }
         if (blocked) {
             const Vector3 back = blockFrom - blockPos;
