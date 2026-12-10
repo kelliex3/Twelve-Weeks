@@ -444,6 +444,26 @@
    "lightmap_fix": false
   },
   {
+   "name": "door B ivy: ivy-weeds-b-hanging-mod from the eave, the curtain 2.5 m in front of the door (35 m2 across the doorway)",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    300.364,
+    6.693,
+    -504.243,
+    309.876,
+    14.186,
+    -500.805
+   ],
+   "render": {
+    "offsets": [
+     "0x5003e0"
+    ]
+   },
+   "collision": false,
+   "lightmap_fix": false
+  },
+  {
    "name": "door B ivy cards (joe-school-hallway-main, low part)",
    "level": "joe-school-fight",
    "action": "remove",

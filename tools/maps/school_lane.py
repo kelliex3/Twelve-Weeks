@@ -13,8 +13,8 @@ This script writes data/school-level-edits.json (level_edit entries, applied by 
     frame keeps its own collision (sidelites + head, the doorway under the head at 9.62 is open); only what stands in the doorway goes;
   * the invisible blockers of the two closed doors go (BLOCKERS: a slab in front of door B, a wall quad behind door E);
   * the door leaves and the props standing in the doorways are hidden (folding tables, the ball cart);
-  * the ivy that hangs INTO door B goes whole (the curtain over the door in two halves, the overhang above it, one hanging strand: each
-    has 18 - 47 % of its triangles in the doorway); the other strands stay as they are; the merged ivy cards of joe-school-hallway-main
+  * the ivy that hangs INTO door B goes whole (the curtain over the door in two halves, the overhang above it, two hanging strands: each
+    has 18 - 47 % of its triangles in the doorway, the fifth hangs across it 2.5 m in front); the other strands stay as they are; the merged ivy cards of joe-school-hallway-main
     lose only the triangles inside the doorway's width below its head (the ground creep under 7.45 stays);
   * every entry says "lightmap_fix": false: the build's lightmap repair around removed geometry re-lit 91 objects of this level and
     put dark patches on the floors; ND's bake stays as it is until the Scene Editor's Bake Light;
@@ -71,6 +71,7 @@ IVY_GONE = {                         # ivy placements hanging into door B (share
     "0x4d35a0": "ivy-weeds-a-grp-b-mod, east half (47 %)",
     "0x4fb210": "ivy-weeds-a-overhanging-c over the door (29 %)",
     "0x5002d0": "ivy-weeds-b-hanging-mod from the eave (18 %)",
+    "0x5003e0": "ivy-weeds-b-hanging-mod from the eave, the curtain 2.5 m in front of the door (35 m2 across the doorway)",
 }
 IVY_TOP = 9.7                        # m: the doorway head (collision 9.62, frame 9.8): merged ivy cards below this inside the doorway width go
 IVY_CARDS = ("joe-school-hallway-main", 366, [304.45, 7.45, -503.3, 307.15, IVY_TOP, -500.8])   # merged ivy cards hanging in door B's width and the walkway in front of it (the ground creep under 7.45 stays)
