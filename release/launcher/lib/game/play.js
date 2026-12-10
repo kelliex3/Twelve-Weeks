@@ -14,7 +14,7 @@ const health = require('../health');
 const { run, exists, readTrim, noProgress } = require('./util');
 const { ctx, testHooks, startedPids } = require('./state');
 const { cleanName, nameToken } = require('./identity');
-const { isGameDir, exeBuild, gameStore, chooseGameExe, STEAM_APP_ID, EXE_TIMESTAMP, EXE_IMAGE_SIZE, EXE_L_TIMESTAMP, EXE_L_IMAGE_SIZE } = require('./discovery');
+const { isGameDir, exeBuild, gameStore, chooseGameExe, STEAM_APP_ID, EXE_BUILDS } = require('./discovery');
 const { setDllTarget, verifyWinmm } = require('./dll');
 const { resolveServer, probeServer } = require('./server');
 const { startRelay, LINK_URL } = require('./wslink');
@@ -239,15 +239,18 @@ async function awaitGameStart(opts, progress, log, gameDir, spawnedAt) {
         timeoutMs: opts.windowTimeoutMs || 180000,
       });
   if (!w.exited) return w;
+  // Epic's exe asks the Epic launcher to start it again when it was started directly; a closed Epic launcher opens first, so it gets longer
+  const epic = !!(ctx.exe && /^epic/.test(ctx.exe.variant || ''));
+  const graceMs = opts.restartGraceMs ?? (epic ? 180000 : 60000);
   log(
-    'The game process ended right after the start - waiting up to 60 s for Steam to start it again ...',
+    `The game process ended right after the start - waiting up to ${graceMs / 1000} s for ${epic ? 'Epic Games' : 'Steam'} to start it again ...`,
   );
   const w2 = await waitForGameWindow({
     ...clk,
     progress,
     modLoaded,
     pollMs: poll,
-    timeoutMs: opts.restartGraceMs ?? 60000,
+    timeoutMs: graceMs,
     goneAfter: Infinity,
   });
   if (w2.windowUp) return { ...w2, waitedMs: w.waitedMs + w2.waitedMs, relaunched: true };
@@ -902,15 +905,15 @@ async function play(opts) {
   log(`game exe: ${ctx.exe.name} (${ctx.exe.why})`);
   const exeName = ctx.exe.name;
   const eb = exeBuild(cfg.game_dir, exeName);
-  const [wantTs, wantSize] = ctx.exe.variant === 'l' ? [EXE_L_TIMESTAMP, EXE_L_IMAGE_SIZE] : [EXE_TIMESTAMP, EXE_IMAGE_SIZE];
+  const want = EXE_BUILDS.filter((x) => x.name === exeName).map((x) => `${x.ts.toString(16)} ${x.size.toString(16)}`);
   const store = lx ? 'steam' : gameStore(cfg.game_dir);
   // the store and the exe build go into every Play log (and so into bug reports): an Epic player's first report gives the Epic build stamp
   log(
-    `game store: ${store}, ${exeName} ${eb.ts ? `timestamp ${eb.ts.toString(16)} size ${eb.size.toString(16)}` : 'not a readable PE'}${eb.known ? ' (the supported build)' : ''}`,
+    `game store: ${store}, ${exeName} ${eb.ts ? `timestamp ${eb.ts.toString(16)} size ${eb.size.toString(16)}` : 'not a readable PE'}${eb.known ? ` (the supported ${eb.variant} build)` : ''}`,
   );
   if (eb.known === false) {
     log(
-      `${exeName} build differs: timestamp ${eb.ts.toString(16)} size ${eb.size.toString(16)} (expected ${wantTs.toString(16)} ${wantSize.toString(16)})`,
+      `${exeName} build differs: timestamp ${eb.ts.toString(16)} size ${eb.size.toString(16)} (expected ${want.join(' or ')})`,
     );
     // Epic: its tlou-ii.exe is another build of the game (every address the mod patches is for the Steam exe). Steam's advice (verify in Steam)
     // does not apply there, so the player is asked for one bug report instead: it carries the build stamp above.
