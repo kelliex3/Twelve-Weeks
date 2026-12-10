@@ -1948,6 +1948,9 @@ static const float LEVEL_RPM[3] = {1.0f, 1.15f, 1.3f}, LEVEL_KICK[3] = {1.0f, 0.
 // data has no such row): x0.75 while the scope is up (aim component player+0x2F68 byte +0x698), on top of the crouch x0.75. Aimed without the scope
 // and hip fire keep the full kick. t2r-no-vepr-scope-kick.txt next to the exe: off.
 #define VEPR_SCOPE_KICK 0.75f
+// The 2x lens (zoom level 3) magnifies the kick on screen 2x, so the kick halves again there (0.375): the same kick in the picture at both zoom levels.
+#define VEPR_SCOPE2_KICK (VEPR_SCOPE_KICK / 2.0f)
+static volatile int g_vz_level;                    // (defined with the variable zoom: 0 / 2 / 3)
 static volatile int g_vzoom_gun;                 // (defined with the variable zoom, feature_rifle_scope sets it)
 #define BURST_SHOT_GAP 0.11f          // 2013 Burst Pistol (net10.bin firearm def +0x000)
 #ifndef BURST_GAP_AFTER
@@ -2273,9 +2276,10 @@ static void weapon_stats_apply(void) {
             uint8_t *me = ((uint8_t *(*)(void))VMA(0x180050390))();
             uint8_t *fa = me && !IsBadReadPtr(me + 0x2F68, 8) ? *(uint8_t **)(me + 0x2F68) : NULL;
             vsc = fa && !IsBadReadPtr(fa + 0x698, 1) && fa[0x698];
+            if (vsc && g_vz_level == 3) vsc = 2;           // 2x zoom (VEPR_SCOPE2_KICK)
         }
         static int vlast, nvl;
-        if (vsc != vlast) { vlast = vsc; if (LOGCAP(nvl, 20)) xlog("recoil: variable rifle %s (kick x%.2f)", vsc ? "scoped" : "unscoped", vsc ? VEPR_SCOPE_KICK : 1.0f); }
+        if (vsc != vlast) { vlast = vsc; if (LOGCAP(nvl, 20)) xlog("recoil: variable rifle %s (kick x%.3f)", vsc == 2 ? "scoped 2x" : vsc ? "scoped" : "unscoped", vsc == 2 ? VEPR_SCOPE2_KICK : vsc ? VEPR_SCOPE_KICK : 1.0f); }
     }
     for (size_t k = 0; k < sizeof WEAPON_STATS / sizeof *WEAPON_STATS; k++) {
         int lv = upgrade_level(fnv64(WEAPON_STATS[k].weapon));
@@ -2283,7 +2287,7 @@ static void weapon_stats_apply(void) {
         if (lv > 2) lv = 2;
         if (k >= WS_MAX) break;
         int vk = vsc && !strcmp(WEAPON_STATS[k].weapon, "rifle-vepr");
-        float key = (float)lv + (crouched ? 10.0f : 0.0f) + (vk ? 100.0f : 0.0f);
+        float key = (float)lv + (crouched ? 10.0f : 0.0f) + (vk ? 100.0f * (float)vsc : 0.0f);
         if (key == applied[k]) continue;
         int only_kick = applied[k] >= 0 && (int)applied[k] % 10 == lv;     // stance change only
         uint8_t *def = WEAPON_STATS[k].def ? (uint8_t *)g_wg_base + WEAPON_STATS[k].def : wg_firearm_def(WEAPON_STATS[k].weapon);
@@ -2315,7 +2319,7 @@ static void weapon_stats_apply(void) {
             if (!koff) { rmin *= 1.3f; rmax *= 1.3f; ryaw *= 1.3f; }
         }
         if (spring && base_kick[k][1] > 0) {
-            float cm = (crouched ? CROUCH_KICK : 1.0f) * (vk ? VEPR_SCOPE_KICK : 1.0f);
+            float cm = (crouched ? CROUCH_KICK : 1.0f) * (vk ? (vsc == 2 ? VEPR_SCOPE2_KICK : VEPR_SCOPE_KICK) : 1.0f);
             *(float *)(spring + 4) = base_kick[k][0] * rmin * cm;
             *(float *)(spring + 8) = base_kick[k][1] * rmax * cm;
             for (int j = 0; j < 4; j++) *(float *)(spring + 0xc + 4 * j) = base_yaw[k][j] * ryaw * cm;
