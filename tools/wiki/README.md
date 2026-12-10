@@ -131,3 +131,7 @@ launcher sources; anything not proven is a `{TODO}`; changes that are only in bu
   `wikitest <file> admin` checks a file; `wikitest <file> apply admin <body.json>` saves one page like the editor.
 - `content/wiki-1210.json` = the file installed on fra1 12-10 (115 pages, still hidden). Backup of the one before:
   `data/wiki-backups/wiki-pre-pass1210.json`; rollback `staging/wiki1210/go_back.sh`.
+- 12-10 later: the brawl and melee-guide weapon cards use the game's own melee pickup icons
+  (`hud/weapons/melee/pickup/{crowbar-one-hand,hammer-modern,lead-pipe,hatchet-modern}.png` from gui2-textures-common.pak,
+  read with `tools/features/real_icons.py`, 20 px padding like machete-hd) as `assets/wiki/weapons/<name>-hd.png`,
+  instead of the hand-drawn `loot/` ones. Pictures stay out of this repo; they are on fra1.
