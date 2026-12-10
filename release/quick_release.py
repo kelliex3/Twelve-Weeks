@@ -41,11 +41,11 @@ def step(name, t0):
     print(f"quick: {name}: {ROWS[-1][1]:.1f} s", flush=True)
 
 
-def ext_build(tree, src, out, log):
+def ext_build(tree, src, out, log, mode="release"):
     """build_ext.py of the tree (its sources, generated headers and cache); returns (rc, seconds)"""
     t0 = time.perf_counter()
     with open(log, "w") as f:
-        rc = subprocess.call([sys.executable, os.path.join(tree, "tools", "ext", "build_ext.py"), out, "--mode", "release", "--src", src],
+        rc = subprocess.call([sys.executable, os.path.join(tree, "tools", "ext", "build_ext.py"), out, "--mode", mode, "--src", src],
                              cwd=os.path.join(tree, "tools", "ext"), stdout=f, stderr=subprocess.STDOUT)
     return rc, time.perf_counter() - t0
 
@@ -64,6 +64,8 @@ def main():
     ap.add_argument("--level", action="append", default=[], help="stock map key whose level pak changed (tools/quick_level.py); key=file.pak = a private level pak")
     ap.add_argument("--put", action="append", default=[], help="psarc path=file")
     ap.add_argument("--ext", action="store_true", help="compile the release + dev ext in parallel")
+    ap.add_argument("--ext-mode", default="release", choices=("release", "fast"),
+                    help="fast = -O1, about 2x faster (86 s vs 175 s): A/B test builds only, NEVER a shipped ext")
     ap.add_argument("--slack", type=int, default=0, help="MiB of main payload slack to make first (once per full build)")
     a = ap.parse_args()
     wall = time.perf_counter()
@@ -97,7 +99,7 @@ def main():
         tdir = tempfile.mkdtemp(prefix="quickext_")
         for k in ext_out:
             ext_tmp[k] = os.path.join(tdir, f"t2r-ext-{v}-{k}.dll")
-            futs[k] = pool.submit(ext_build, tree, srcs[k], ext_tmp[k], os.path.join(logdir, f"quick-ext-{k}.log"))
+            futs[k] = pool.submit(ext_build, tree, srcs[k], ext_tmp[k], os.path.join(logdir, f"quick-ext-{k}.log"), a.ext_mode)
 
     puts = []
     tmp = tempfile.mkdtemp(prefix="quickrel_")
