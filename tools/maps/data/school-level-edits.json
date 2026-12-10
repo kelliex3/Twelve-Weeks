@@ -23,7 +23,8 @@
    "drop": [
     131
    ],
-   "collision": false
+   "collision": false,
+   "lightmap_fix": false
   },
   {
    "name": "door B (restroom walkway): doorway clutter",
@@ -48,7 +49,8 @@
      -500.95
     ],
     "mode": "centroid"
-   }
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door E (courtyard east): blocked panel (frame stays)",
@@ -71,7 +73,8 @@
    "drop": [
     131
    ],
-   "collision": false
+   "collision": false,
+   "lightmap_fix": false
   },
   {
    "name": "door E (courtyard east): doorway clutter",
@@ -96,207 +99,8 @@
      -485.2
     ],
     "mode": "centroid"
-   }
-  },
-  {
-   "name": "door B leaf a-b: old collision",
-   "level": "joe-school-fight",
-   "action": "remove",
-   "box": [
-    304.536,
-    7.223,
-    -501.261,
-    305.821,
-    9.678,
-    -501.01
-   ],
-   "render": false,
-   "collision": {
-    "obb_of": [
-     "0x476fb0"
-    ],
-    "margin": 0.1
-   }
-  },
-  {
-   "name": "door B leaf a-b: swung open",
-   "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    304.536,
-    7.223,
-    -501.261,
-    305.821,
-    9.678,
-    -501.01
-   ],
-   "render": {
-    "offsets": [
-     "0x476fb0"
-    ]
    },
-   "collision": false,
-   "angle": -90.0,
-   "pivot": [
-    304.5364,
-    7.2227,
-    -501.1359
-   ],
-   "delta": [
-    0.1256,
-    0.0,
-    0.1256
-   ]
-  },
-  {
-   "name": "door B leaf a-a: old collision",
-   "level": "joe-school-fight",
-   "action": "remove",
-   "box": [
-    305.782,
-    7.223,
-    -501.261,
-    307.091,
-    9.678,
-    -501.01
-   ],
-   "render": false,
-   "collision": {
-    "obb_of": [
-     "0x476730"
-    ],
-    "margin": 0.1
-   }
-  },
-  {
-   "name": "door B leaf a-a: swung open",
-   "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    305.782,
-    7.223,
-    -501.261,
-    307.091,
-    9.678,
-    -501.01
-   ],
-   "render": {
-    "offsets": [
-     "0x476730"
-    ]
-   },
-   "collision": false,
-   "angle": 90.0,
-   "pivot": [
-    307.0906,
-    7.2227,
-    -501.1356
-   ],
-   "delta": [
-    -0.1253,
-    0.0,
-    0.1253
-   ]
-  },
-  {
-   "name": "door E leaf a-b: old collision",
-   "level": "joe-school-fight",
-   "action": "remove",
-   "box": [
-    294.826,
-    7.23,
-    -487.676,
-    295.077,
-    9.686,
-    -486.392
-   ],
-   "render": false,
-   "collision": {
-    "obb_of": [
-     "0x476c80"
-    ],
-    "margin": 0.1
-   }
-  },
-  {
-   "name": "door E leaf a-b: swung open",
-   "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    294.826,
-    7.23,
-    -487.676,
-    295.077,
-    9.686,
-    -486.392
-   ],
-   "render": {
-    "offsets": [
-     "0x476c80"
-    ]
-   },
-   "collision": false,
-   "angle": -90.0,
-   "pivot": [
-    294.9519,
-    7.2303,
-    -487.6763
-   ],
-   "delta": [
-    -0.1256,
-    0.0,
-    0.1256
-   ]
-  },
-  {
-   "name": "door E leaf a-a: old collision",
-   "level": "joe-school-fight",
-   "action": "remove",
-   "box": [
-    294.824,
-    7.23,
-    -486.421,
-    295.074,
-    9.686,
-    -485.112
-   ],
-   "render": false,
-   "collision": {
-    "obb_of": [
-     "0x476400"
-    ],
-    "margin": 0.1
-   }
-  },
-  {
-   "name": "door E leaf a-a: swung open",
-   "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    294.824,
-    7.23,
-    -486.421,
-    295.074,
-    9.686,
-    -485.112
-   ],
-   "render": {
-    "offsets": [
-     "0x476400"
-    ]
-   },
-   "collision": false,
-   "angle": 90.0,
-   "pivot": [
-    294.9492,
-    7.2303,
-    -485.1124
-   ],
-   "delta": [
-    -0.1253,
-    0.0,
-    -0.1253
-   ]
+   "lightmap_fix": false
   },
   {
    "name": "door B blocker slab",
@@ -327,7 +131,8 @@
      449,
      2113
     ]
-   }
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door E blocker wall",
@@ -355,7 +160,108 @@
     "tags": [
      1
     ]
-   }
+   },
+   "lightmap_fix": false
+  },
+  {
+   "name": "door B leaf a-a",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    305.782,
+    7.223,
+    -501.261,
+    307.091,
+    9.678,
+    -501.01
+   ],
+   "render": {
+    "offsets": [
+     "0x476730"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476730"
+    ],
+    "margin": 0.1
+   },
+   "lightmap_fix": false
+  },
+  {
+   "name": "door B leaf a-b",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    304.536,
+    7.223,
+    -501.261,
+    305.821,
+    9.678,
+    -501.01
+   ],
+   "render": {
+    "offsets": [
+     "0x476fb0"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476fb0"
+    ],
+    "margin": 0.1
+   },
+   "lightmap_fix": false
+  },
+  {
+   "name": "door E leaf a-a",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    294.824,
+    7.23,
+    -486.421,
+    295.074,
+    9.686,
+    -485.112
+   ],
+   "render": {
+    "offsets": [
+     "0x476400"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476400"
+    ],
+    "margin": 0.1
+   },
+   "lightmap_fix": false
+  },
+  {
+   "name": "door E leaf a-b",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    294.826,
+    7.23,
+    -487.676,
+    295.077,
+    9.686,
+    -486.392
+   ],
+   "render": {
+    "offsets": [
+     "0x476c80"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476c80"
+    ],
+    "margin": 0.1
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door B folding table (open)",
@@ -379,7 +285,8 @@
      "0x49b5f0"
     ],
     "margin": 0.1
-   }
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door E folding table (open)",
@@ -403,7 +310,8 @@
      "0x49b4e0"
     ],
     "margin": 0.1
-   }
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door E ball cart",
@@ -427,7 +335,8 @@
      "0x47c3a0"
     ],
     "margin": 0.1
-   }
+   },
+   "lightmap_fix": false
   },
   {
    "name": "door E ball cart balls",
@@ -451,12 +360,13 @@
      "0x499500"
     ],
     "margin": 0.1
-   }
+   },
+   "lightmap_fix": false
   },
   {
-   "name": "door B ivy 0x4d3490 ivy-weeds-a-grp-b-mod.ma",
+   "name": "door B ivy: ivy-weeds-a-grp-b-mod, west half of the curtain over the door (27 %)",
    "level": "joe-school-fight",
-   "action": "transform",
+   "action": "remove",
    "box": [
     301.984,
     6.978,
@@ -471,39 +381,12 @@
     ]
    },
    "collision": false,
-   "angle": 0.0,
-   "pivot": [
-    304.1036,
-    10.4509,
-    -501.4523
-   ],
-   "rot": [
-    [
-     1.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.75,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
-    ]
-   ],
-   "delta": [
-    0.0,
-    1.6537,
-    0.0
-   ]
+   "lightmap_fix": false
   },
   {
-   "name": "door B ivy 0x4d35a0 ivy-weeds-a-grp-b-mod.ma",
+   "name": "door B ivy: ivy-weeds-a-grp-b-mod, east half (47 %)",
    "level": "joe-school-fight",
-   "action": "transform",
+   "action": "remove",
    "box": [
     305.121,
     6.971,
@@ -518,133 +401,12 @@
     ]
    },
    "collision": false,
-   "angle": 0.0,
-   "pivot": [
-    307.2424,
-    10.4661,
-    -501.9957
-   ],
-   "rot": [
-    [
-     1.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.75,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
-    ]
-   ],
-   "delta": [
-    0.0,
-    1.6553,
-    0.0
-   ]
+   "lightmap_fix": false
   },
   {
-   "name": "door B ivy 0x5004f0 ivy-weeds-b-hanging-mod.ma",
+   "name": "door B ivy: ivy-weeds-a-overhanging-c over the door (29 %)",
    "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    302.275,
-    5.95,
-    -503.153,
-    306.031,
-    10.137,
-    -501.309
-   ],
-   "render": {
-    "offsets": [
-     "0x5004f0"
-    ]
-   },
-   "collision": false,
-   "angle": 0.0,
-   "pivot": [
-    304.1526,
-    10.1375,
-    -502.2306
-   ],
-   "rot": [
-    [
-     1.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.6,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
-    ]
-   ],
-   "delta": [
-    0.0,
-    1.8751,
-    0.0
-   ]
-  },
-  {
-   "name": "door B ivy 0x5002d0 ivy-weeds-b-hanging-mod.ma",
-   "level": "joe-school-fight",
-   "action": "transform",
-   "box": [
-    301.458,
-    6.658,
-    -503.426,
-    309.552,
-    12.808,
-    -501.501
-   ],
-   "render": {
-    "offsets": [
-     "0x5002d0"
-    ]
-   },
-   "collision": false,
-   "angle": 0.0,
-   "pivot": [
-    305.5048,
-    12.8077,
-    -502.4637
-   ],
-   "rot": [
-    [
-     1.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.53785,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
-    ]
-   ],
-   "delta": [
-    0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "name": "door B ivy 0x4fb210 ivy-weeds-a-overhanging-c.ma",
-   "level": "joe-school-fight",
-   "action": "transform",
+   "action": "remove",
    "box": [
     302.459,
     8.521,
@@ -659,46 +421,39 @@
     ]
    },
    "collision": false,
-   "angle": 0.0,
-   "pivot": [
-    304.7458,
-    10.6111,
-    -501.96
+   "lightmap_fix": false
+  },
+  {
+   "name": "door B ivy: ivy-weeds-b-hanging-mod from the eave (18 %)",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    301.458,
+    6.658,
+    -503.426,
+    309.552,
+    12.808,
+    -501.501
    ],
-   "rot": [
-    [
-     1.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     1.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     1.0
+   "render": {
+    "offsets": [
+     "0x5002d0"
     ]
-   ],
-   "delta": [
-    0.0,
-    0.9794,
-    0.0
-   ]
+   },
+   "collision": false,
+   "lightmap_fix": false
   },
   {
    "name": "door B ivy cards (joe-school-hallway-main, low part)",
    "level": "joe-school-fight",
    "action": "remove",
    "box": [
-    302.987,
+    304.051,
     7.221,
-    -502.98,
-    308.573,
-    9.695,
-    -501.31
+    -501.945,
+    307.513,
+    10.159,
+    -501.316
    ],
    "render": {
     "world": true,
@@ -708,44 +463,10 @@
      366
     ],
     "cut_tris": [
-     442,
-     445,
-     446,
-     447,
-     448,
-     449,
-     450,
-     451,
-     464,
-     465,
-     466,
-     467,
-     468,
-     469,
-     470,
-     471,
-     482,
-     483,
-     484,
-     485,
-     486,
-     487,
-     490,
-     491,
-     492,
-     493,
-     494,
-     495,
-     510,
-     511,
      768,
-     769,
-     770,
      771,
      772,
      773,
-     774,
-     775,
      776,
      777,
      778,
@@ -762,79 +483,26 @@
      794,
      795,
      796,
-     797,
      799,
      801,
      802,
-     803,
-     804,
-     805,
      807,
-     809,
-     810,
-     811,
-     812,
-     814,
-     816,
-     817,
-     821,
-     822,
-     823,
-     824,
-     825,
-     826,
-     827,
-     828,
-     829,
-     834,
-     835,
-     836,
-     837,
-     860,
-     861,
-     862,
-     863,
-     864,
-     865,
-     866,
-     867,
-     868,
-     869,
-     870,
-     871,
-     1506,
-     1507,
-     1508,
-     1511,
-     1512,
-     1513,
-     1514,
      1515,
      1516,
      1517,
-     1520,
      1524,
+     1525,
      1527,
      1528,
      1529,
      1795,
+     1796,
      1799,
-     1800,
-     1801,
-     1802,
-     1812,
-     1815,
-     1816,
-     1817,
-     1818,
-     1819,
-     1820,
-     1821,
-     1828,
-     1829
+     1802
     ]
    },
-   "collision": false
+   "collision": false,
+   "lightmap_fix": false
   },
   {
    "name": "hallway floor",
@@ -889,7 +557,8 @@
      ],
      "mrec": "0000000000000002"
     }
-   ]
+   ],
+   "lightmap_fix": false
   },
   {
    "name": "hallway walls, ceiling, lintels",
@@ -1114,98 +783,8 @@
      ],
      "yaw": 0.0
     }
-   ]
-  },
-  {
-   "name": "open door leaves",
-   "level": "joe-school-fight",
-   "action": "add",
-   "box": [
-    293.0,
-    6.9,
-    -501.35,
-    308.0,
-    10.0,
-    -484.5
    ],
-   "boxes": [
-    {
-     "name": "door B leaf a-b (open)",
-     "center": [
-      304.662,
-      8.4641,
-      -500.3681
-     ],
-     "size": [
-      0.12,
-      2.4283,
-      1.2844
-     ],
-     "yaw": 0.0,
-     "like": [
-      304.236,
-      8.4,
-      -501.01
-     ]
-    },
-    {
-     "name": "door B leaf a-a (open)",
-     "center": [
-      306.9654,
-      8.4641,
-      -500.3559
-     ],
-     "size": [
-      0.12,
-      2.4283,
-      1.3088
-     ],
-     "yaw": 0.0,
-     "like": [
-      307.391,
-      8.4,
-      -501.01
-     ]
-    },
-    {
-     "name": "door E leaf a-b (open)",
-     "center": [
-      294.1841,
-      8.4679,
-      -487.5508
-     ],
-     "size": [
-      1.2844,
-      2.4359,
-      0.12
-     ],
-     "yaw": 0.0,
-     "like": [
-      294.826,
-      8.4,
-      -487.976
-     ]
-    },
-    {
-     "name": "door E leaf a-a (open)",
-     "center": [
-      294.1695,
-      8.4679,
-      -485.2376
-     ],
-     "size": [
-      1.3088,
-      2.4359,
-      0.12
-     ],
-     "yaw": 0.0,
-     "like": [
-      294.824,
-      8.4,
-      -484.812
-     ]
-    }
-   ]
+   "lightmap_fix": false
   }
  ]
 }

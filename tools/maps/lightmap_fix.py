@@ -2002,6 +2002,12 @@ def apply(written, edits=None, work_dir=None, game=None, log=print, png=None, sr
     done = _load_done(paks, donef)
     for f in paks:                                                  # an input that is ours already: undo it from its record, or stop
         _clean_input(f, done, donef, log)
+    off = {e["level"] for e in (edits or []) if e.get("lightmap_fix") is False}   # a level whose edits opt out keeps ND's bake as is (School lane:
+    if off:                                                         # the repair around its removed ivy / props re-lit 91 objects; Bake Light rebakes it)
+        log("lightmap fix: off for %s (edits say lightmap_fix: false)" % ", ".join(sorted(off)))
+        paks = [f for f in paks if _level_name(f) not in off]
+        if not paks:
+            return {}
     pre = {}
     for f in paks:                                                  # sha1 of the geometry-carrying pak before any injection of ours
         s = _sha(f)
