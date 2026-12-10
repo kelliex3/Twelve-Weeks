@@ -1,7 +1,7 @@
 // Twelve Weeks social editor (/social.html): clips in, branded short / X video out. Everything renders in this browser tab.
 import { drawFrame, loadFonts, loadImages, subGroups, SIZES, SAFE, HOOK_FONTS } from './compose.js';
 import { buildPlan, segAt, srcTime, planWords, decodeAudio, mixAudio, speech16k, END_LEN, END_MIN, END_MAX, endLenOf } from './engine.js';
-import { exportSupported, exportVideo } from './export.js';
+import { exportSupported, exportVideo, toH264 } from './export.js';
 import { captions, PLATFORMS } from './captions.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -68,18 +68,49 @@ async function buf(id) {
 
 // ---------- clips ----------
 const isAudio = (f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac)$/i.test(f.name);
+// the clip as a <video> once its first frame has decoded; null when this browser cannot show it (no frame within 10 s)
+function playable(url) {
+  const v = document.createElement('video');
+  v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  return new Promise((res) => {
+    const done = (ok) => { clearTimeout(to); v.onloadeddata = v.onerror = null; res(ok && v.videoWidth > 0 && v.duration > 0 ? v : null); };
+    const to = setTimeout(() => done(false), 10000);
+    v.onloadeddata = () => done(true);
+    v.onerror = () => done(false);
+  });
+}
 async function addFiles(files) {
   const voice = files.find(isAudio);
   if (voice) setVoice(voice);
-  for (const f of files) {
+  for (let f of files) {
     if (isAudio(f)) continue;
     if (!f.type.startsWith('video/') && !/\.(mp4|mov|webm|mkv)$/i.test(f.name)) continue;
-    const c = { name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), ready: false, in: 0, out: 0, dur: 0, audio: null, words: null, subsState: '' };
+    const c = { name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), ready: false, in: 0, out: 0, dur: 0, audio: null, words: null, subsState: '', note: '' };
     st.clips.push(c);
     renderClips();
-    const v = document.createElement('video');
-    v.src = c.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
-    await new Promise((res) => { v.onloadedmetadata = res; v.onerror = res; });
+    let v = await playable(c.url);
+    if (!v) {
+      // e.g. HEVC / H.265 (Medal, ShadowPlay, phones) on Windows without the HEVC extension: convert it to H.264 here
+      c.note = 'Converting video (getting converter)...';
+      renderClips();
+      try {
+        let shown = -1;
+        const out = await toH264(f, (p) => {
+          const pc = Math.round(p * 100);
+          if (pc !== shown && st.clips.includes(c)) { shown = pc; c.note = 'Converting video ' + pc + '%'; renderClips(); }
+        });
+        f = new File([out], c.name + '.mp4', { type: 'video/mp4' });
+        URL.revokeObjectURL(c.url);
+        c.url = URL.createObjectURL(f);
+        v = await playable(c.url);
+        if (!v) c.note = 'Could not read this video';
+      } catch (e) {
+        console.warn('clip convert', e); c.note = 'Could not read this video';
+      }
+      if (!st.clips.includes(c)) continue; // removed while converting
+      if (!v) { renderClips(); continue; }
+      c.note = '';
+    }
     c.pv = v; c.dur = v.duration || 0; c.in = 0; c.out = Math.min(c.dur, st.template === 'montage' ? 6 : 60);
     c.w = v.videoWidth; c.h = v.videoHeight;
     c.audio = await decodeAudio(await f.arrayBuffer());
@@ -923,7 +954,7 @@ function renderClips() {
   const box = $('#clips');
   if (!st.clips.length) { box.innerHTML = '<p class="hint">Drop clips from Discord here, or pick files.</p>'; return; }
   box.innerHTML = st.clips.map((c, i) => `<div class="clip${c.ready ? '' : ' wait'}">
-    <div class="ct"><b>${esc(c.name)}</b><span>${c.ready ? fmtT(c.out - c.in) + ' of ' + fmtT(c.dur) : 'reading...'}</span></div>
+    <div class="ct"><b>${esc(c.name)}</b><span>${c.ready ? fmtT(c.out - c.in) + ' of ' + fmtT(c.dur) : esc(c.note || 'reading...')}</span></div>
     <div class="cr">
       <label>In <input type="number" step="0.1" min="0" data-i="${i}" data-k="in" value="${c.in.toFixed(1)}"></label>
       <label>Out <input type="number" step="0.1" min="0" data-i="${i}" data-k="out" value="${c.out.toFixed(1)}"></label>
