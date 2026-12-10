@@ -687,8 +687,14 @@ static void cz_stats_tick(void) {
     }
     clan_t c = clan_get();
     if (!c.ok) return;
-    cz_bump(CZK_RANK, (uint32_t)(c.rk + 1), 1, "clan rank");                         // the 2013 rank: 1 + journeys won
-    cz_bump(CZK_WEEKS, c.st == 3 || c.rk >= 1 ? 12u : (uint32_t)(c.day / 7), 1, "clan weeks");   // (status 3 = the 12 weeks won)
+    // The rank is the account's (runs won over every clan, both sides: the badge and the site show the same number), so it opens the
+    // rank rows of BOTH factions. It was bumped for the side played now only: a player who won runs as one side saw the other side's
+    // "REACH RANK 3" row locked at 2 / 3 while the badge said RANK 3. A won run (rank 2+) is 12 weeks survived the same way, on both sides.
+    if (cz_cur_side() >= 0) {
+        cz_bump_f(-1, CZK_RANK, (uint32_t)(c.rk + 1), 1, "clan rank");                 // the 2013 rank: 1 + journeys won
+        if (c.st == 3 || c.rk >= 1) cz_bump_f(-1, CZK_WEEKS, 12u, 1, "clan weeks (a run won)");
+    }
+    if (c.st != 3 && c.rk < 1) cz_bump(CZK_WEEKS, (uint32_t)(c.day / 7), 1, "clan weeks");   // the run now: its own side only
     if (c.st == 1) cz_bump(CZK_SURVIVORS, (uint32_t)(c.h + c.hu + c.s), 1, "clan survivors");
 }
 static const char *mf_map_img(int i);
