@@ -47316,6 +47316,7 @@ static int g_tag_proj_mode = -1;              // 1 = attachable projection, 0 = 
 // projection output is rescaled into that box space (x' = 640 + (x - 640) * aspect / (16/9)); points beyond the box but on screen have
 // x' < 0 or > 1280, the on-screen range is hud_x0()..hud_x1(). At 16:9 everything is the identity.
 volatile float g_text_xoff;                   // read by radar_text_stub (asm)
+volatile uint8_t g_uw_left;                   // read by radar_text_stub (asm): 1 = winmm's radar on the left screen edge (ultrawide lanes, below)
 static float g_hud_asp = 16.0f / 9.0f;
 static int g_hud_w = 1280, g_hud_h = 720;
 static void hud_geom(void) {
@@ -47334,10 +47335,38 @@ static void hud_geom(void) {
         if (a < 1.0f) a = 1.0f;                      // portrait / minimised: keep the 16:9 box
         g_hud_w = w; g_hud_h = h; g_hud_asp = a;
         g_text_xoff = a > 16.0f / 9.0f ? (720.0f * a - 1280.0f) * 0.5f : 0.0f;   // narrower than 16:9 (16:10, 4:3): the box is letterboxed, no x shift
+        { static int once; if (!once) { once = 1; FILE *f = exe_side_open("t2r-uw-radar-box.txt", "r"); g_uw_left = !f; if (f) fclose(f); } }
         xlog("hud: screen %dx%d aspect %.3f (%s) text offset %.1f, tag x scale %.3f (vertical FOV kept; engine projection spans the full width)",
              w, h, (double)a, src == 1 ? "engine render size" : "window client", (double)g_text_xoff, (double)(a > 16.0f / 9.0f ? a / (16.0f / 9.0f) : 1.0f));
     }
 }
+// ---- ultrawide lanes: no menu / loading picture stops short of the screen edges, no HUD piece in the wrong place. Wider than 16:9 the engine canvas is 2160 high and 2160 * aspect wide; the game's own HUD
+// (healthAndAmmoV2, hud-root) is anchored to the real screen edges, every to1 page is a centred 3840 x 2160 box. tools/features/uw_widgets.py
+// puts each in-match HUD piece on its own screen side (left stays left, right goes to the right edge, centre stays centred; same rects at
+// 16:9). Here: the pieces t2r-ext places itself add uw_dx (canvas units of one side gap), winmm's radar draws on the left edge like the rest
+// of the left column (radar_text_stub: no g_text_xoff for callers inside DrawRadar; our radar pulses / satchel blips subtract uw_radar_xo),
+// and full-screen art on the menu pages is scaled to cover the real width (uw_cover, about the screen centre; top / bottom crop).
+// t2r-uw-radar-box.txt next to the exe: the radar stays in the 16:9 box (debug only: the rest of the left column is on the edge).
+static float uw_k(void) { hud_geom(); return g_hud_asp > 16.0f / 9.0f + 0.001f ? g_hud_asp / (16.0f / 9.0f) : 1.0f; }
+static float uw_dx(void) { hud_geom(); return g_hud_asp > 16.0f / 9.0f + 0.001f ? (2160.0f * g_hud_asp - 3840.0f) * 0.5f : 0.0f; }
+static float uw_radar_xo(void) { return g_uw_left ? g_text_xoff : 0.0f; }     // text units: what our own radar-space draws take back
+// Scale a full-screen piece of a 3840 x 2160 page box by kx / ky about the screen centre (gui2-rxfm-set-scale-ps scales about the
+// widget's pivot, so the pivot moves too). ax / ay = the pivotAs the page data has, px / py = where that puts the pivot in the box,
+// w0 x h0 = the rect, pnx / pny = pivotN. Pictures take kx = ky = uw_k (covers the width, the overflow above / below is off screen),
+// shades / vignettes / grain kx = uw_k, ky = 1. Nothing is written until a screen wider than 16:9 has been seen (then 16:9 writes the
+// data's own values back: a resolution change in the menus).
+static int g_uw_seen;
+static int uw_on(void) { if (uw_dx() > 0.0f) g_uw_seen = 1; return g_uw_seen; }
+static void uw_fit(uint64_t w, float ax, float ay, float px, float py, float w0, float h0, float pnx, float pny, float kx, float ky) {
+    if (!w || !uw_on()) return;
+    float cx = px + (0.5f - pnx) * w0, cy = py + (0.5f - pny) * h0;
+    float nx = 1920.0f + (cx - 1920.0f) * kx - (0.5f - pnx) * w0 * kx, ny = 1080.0f + (cy - 1080.0f) * ky - (0.5f - pny) * h0 * ky;
+    w_scale(w, kx, ky);
+    w_pivot(w, ax + nx - px, ay + ny - py);
+}
+static void uw_shade(uint64_t w, float ax, float ay, float w0, float h0) { uw_fit(w, ax, ay, ax, ay, w0, h0, 0.0f, 0.0f, uw_k(), 1.0f); }   // pivotN 0, point anchors
+static void uw_photo(uint64_t w) { float k = uw_k(); uw_fit(w, 0.0f, 0.0f, 1920.0f, 1080.0f, 3840.0f, 2160.0f, 0.5f, 0.5f, k, k); }  // stretch-anchored, pivotN 0.5
+static void uw_strfill(uint64_t w) { uw_fit(w, 0.0f, 0.0f, 1920.0f, 1080.0f, 3840.0f, 2160.0f, 0.5f, 0.5f, uw_k(), 1.0f); }
 static float hud_x0(void) { return -g_text_xoff; }
 static float hud_x1(void) { return 1280.0f + g_text_xoff; }
 // engine projection output (full screen width over 0..1280) -> the 16:9 text box space
@@ -54061,13 +54090,19 @@ static void ev_art_tick(uint64_t now, int entered) {  // every frame of the even
         if (dd < 0.3f * dz[i]) dd = 0.3f * dz[i];
         float s = dz[i] / dd;
         float sx = -3200.0f * X / dd;                                 // (CE_FPX: the key art camera's focal length in units)
-        float lim = 2560.0f * s - 1920.0f;                            // the 5120-unit layer keeps the 3840 frame covered
+        float hw = 1920.0f + uw_dx();                                 // half the screen width in page units (1920 at 16:9)
+        if (2560.0f * s < hw) s = hw / 2560.0f;                       // (32:9: the layer grows to the screen width)
+        float lim = 2560.0f * s - hw;                                 // the 5120-unit layer keeps the screen covered
         if (sx > lim) sx = lim;
         if (sx < -lim) sx = -lim;
         char p[48]; snprintf(p, sizeof p, "evBg.evArt.evL%d", i);
         uint64_t w = ui_w(p);
         w_scale(w, s, s);
         w_pivot(w, 1920.0f + sx, 1080.0f);
+    }
+    if (uw_on()) {      // ultrawide: the vignette / left shade stretch to the screen width (the layers above grow to it themselves)
+        uw_shade(ui_w("evBg.evArt.evArtVig"), 0.0f, 0.0f, 3840.0f, 2160.0f);
+        uw_shade(ui_w("evBg.evArt.evArtLeft"), -3840.0f, -2160.0f, 5640.0f, 6480.0f);
     }
 }
 static int ev_art_test_push(void) {                 // MP menu: 1 once per change of t2r-ev-test.txt (a known key)
@@ -58539,7 +58574,7 @@ static void feature_radar_pulses(void) {
         uint64_t wh = ((fn_measure)VMA(0x1800051B0))(glyph, size);
         float w, hgt; uint32_t lo32 = (uint32_t)wh, hi32 = (uint32_t)(wh >> 32);
         memcpy(&w, &lo32, 4); memcpy(&hgt, &hi32, 4);
-        ((fn_text_va)VMA(0x1800039D0))(fbits(x - w * 0.5f), fbits(y - hgt * 0.5f), fbits(size), (uint64_t)((a << 24) | 0x003030ffu), "%s", glyph);
+        ((fn_text_va)VMA(0x1800039D0))(fbits(x - w * 0.5f - uw_radar_xo()), fbits(y - hgt * 0.5f), fbits(size), (uint64_t)((a << 24) | 0x003030ffu), "%s", glyph);
     }
 }
 // ---------------------------------------------------------------- team figures (2013)
@@ -60609,6 +60644,7 @@ static void mf_backdrop(int map) {               // the dimmed map behind the bo
     char b[96];
     snprintf(b, sizeof b, "streaming/menus/to1/map-pvp-%s.png", mf_map_img(map));
     ui_image("anim-group.mapBg", b);
+    uw_photo(ui_w("anim-group.mapBg"));         // (ultrawide: the map picture covers the whole screen width)
 }
 // ---------------------------------------------------------------- 2013 LOADING on the engine's loading screen
 // (see ls_set_enabled_hook). Paths are relative to the spawned loading widget: "t2r.loading.ldMap" etc.
@@ -60697,6 +60733,7 @@ static void ls_rpl_fill(const rpl_info_t *r, int map, float prog, int full) {
     w_visible(ls_w("t2r.rpl"), 1);
     snprintf(b, sizeof b, "streaming/menus/to1/map-pvp-%s.png", mf_map_img(map));
     ls_image("t2r.rpl.rpBg", b);
+    if (full) { uw_photo(ls_w("t2r.rpl.rpBg")); uw_strfill(ls_w("t2r.rpl.rpVeil")); }   // (ultrawide cover, once)
     ls_text("t2r.rpl.rpTag", loc_tr("REPLAY"));
     snprintf(b, sizeof b, "%s   |   %lld MB", loc_tr("SAVED ON THIS PC"), (r->bytes + 524288) / 1048576);
     ls_text("t2r.rpl.rpMeta", b);
@@ -60760,6 +60797,7 @@ static void mf_loading_fill(int map, int tip) {
     }
     snprintf(b, sizeof b, "streaming/menus/to1/map-pvp-%s.png", mf_map_img(map));
     ls_image("t2r.mapBg", b);
+    uw_photo(ls_w("t2r.mapBg"));                 // (ultrawide: the map picture covers the whole screen width; once per tip, not per frame)
     {   // the tip's own screenshot in the framed box (as 2013; tools/models/figures/tips_ship.py). The box below it keeps the
         // previous picture (already loaded) while the new one streams in: no empty frame at the 7 s change. The CLAN tip rotates its shots.
         static char last[64];
@@ -63094,7 +63132,11 @@ volatile uint8_t g_text_hide;          // every winmm text draw invisible (our L
 // info 8, both games). The COFF assembler has no .pushsection, so gcc must place it.
 __attribute__((naked, used)) void radar_text_stub(void) {
 __asm__(".intel_syntax noprefix\n"
-        "  addss xmm0, dword ptr [rip + g_text_xoff]\n"      // 16:9 box on a wider screen (hud_geom): every winmm text x shifts into it
+        // 16:9 box on a wider screen (hud_geom): every winmm text x shifts into it - except winmm's radar (caller inside DrawRadar,
+        // g_radar_lo..hi), which sits on the left screen edge with the rest of the left HUD column (ultrawide lanes, g_uw_left)
+        "  cmp byte ptr [rip + g_uw_left], 0\n  je 4f\n"
+        "  mov r10, qword ptr [rsp]\n  cmp r10, qword ptr [rip + g_radar_lo]\n  jb 4f\n  cmp r10, qword ptr [rip + g_radar_hi]\n  jb 5f\n"
+        "4:\n  addss xmm0, dword ptr [rip + g_text_xoff]\n5:\n"
         "  cmp byte ptr [rip + g_text_hide], 0\n  jne 3f\n  cmp byte ptr [rip + g_text_menu], 0\n  je 2f\n3:\n  and r9d, 0x00ffffff\n  jmp 1f\n2:\n"
         // every winmm text draw follows the HUD fade (was: only callers inside the radar function): after the title card the score
         // bar / team figures / tags popped in at full alpha when g_text_hide dropped, ~0.2 s before the HUD rest ramp

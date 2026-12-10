@@ -361,7 +361,16 @@ static void ce_art(float t) {
         w_pivot(w, 1920.0f + sx, 1080.0f + sy);
     }
     static uint32_t gr = 77;                                        // film grain: the tile jumps every other frame
-    if (!(g_frame & 1)) { gr = gr * 1664525u + 1013904223u; w_pivot(ce_w("ceGrain"), -512.0f + (float)(gr >> 8 & 511), -512.0f + (float)(gr >> 20 & 511)); }
+    if (!(g_frame & 1)) {
+        gr = gr * 1664525u + 1013904223u;
+        float gx = -512.0f + (float)(gr >> 8 & 511), gy = -512.0f + (float)(gr >> 20 & 511);
+        if (uw_on()) uw_shade(ce_w("ceGrain"), gx, gy, 4864.0f, 3184.0f); else w_pivot(ce_w("ceGrain"), gx, gy);
+    }
+    if (uw_on()) {      // ultrawide: the art (3840-unit lost layers) scales by uw_k about the screen centre, scratches / vignette stretch to the width
+        float k = uw_k();
+        uw_fit(ce_w("ceArt"), 0.0f, 0.0f, 0.0f, 0.0f, 3840.0f, 2160.0f, 0.0f, 0.0f, k, k);
+        uw_shade(ce_w("ceScratch"), 0.0f, 0.0f, 3840.0f, 2160.0f); uw_shade(ce_w("ceVig"), 0.0f, 0.0f, 3840.0f, 2160.0f);
+    }
 }
 
 // ---- phase 1: title + roll call

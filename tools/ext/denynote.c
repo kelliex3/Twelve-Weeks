@@ -107,7 +107,7 @@ static int dn_show(const char *msg, float secs) {
     if (H < DN_MINH) H = DN_MINH;
     w_visible(w[DNW_GRP], 0); dn_alpha(w, 0.0f);
     ((void (*)(uint64_t, const char *))VMA(0x180064450))(w[DNW_TEXT], buf);
-    w_pivot(w[DNW_GRP], DN_X, where == 1 ? DN_PK_CY - H * 0.5f : DN_TOP_HUD);
+    w_pivot(w[DNW_GRP], DN_X + (where == 1 ? 0.0f : uw_dx()), where == 1 ? DN_PK_CY - H * 0.5f : DN_TOP_HUD);   // (match HUD = hud-root, full width: centred on the screen; uw_widgets.EXT_PLACED)
     { const int bw[3] = {DNW_PANEL, DNW_BAR, DNW_SLASH};          // the smudge (group units, centred on the box)
       for (int i = 0; i < 3; i++) {
           const float *b = DN_BLOBS[i];

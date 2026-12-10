@@ -736,7 +736,7 @@ static void sd_radar_draw(void) {
         uint64_t wh = ((fn_measure)VMA(0x1800051B0))(glyph, size);
         float w, hgt; uint32_t lo32 = (uint32_t)wh, hi32 = (uint32_t)(wh >> 32);
         memcpy(&w, &lo32, 4); memcpy(&hgt, &hi32, 4);
-        ((fn_text_va)VMA(0x1800039D0))(fbits(x - w * 0.5f), fbits(y - hgt * 0.5f), fbits(size), 0x64a99642ull, "%s", glyph);
+        ((fn_text_va)VMA(0x1800039D0))(fbits(x - w * 0.5f - uw_radar_xo()), fbits(y - hgt * 0.5f), fbits(size), 0x64a99642ull, "%s", glyph);
     }
 }
 static void isp_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {

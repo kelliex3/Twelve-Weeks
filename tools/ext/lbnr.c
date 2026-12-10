@@ -27,6 +27,11 @@ static void feature_lbnr(void) {
         return;
     }
     uint64_t now = GetTickCount64();
+    {   // (ultrawide: the shade spans the screen; once per page instance, retried until the widget is built)
+        static uint64_t uw_done;
+        uint64_t sw = (!g_lb_up || gen != g_ui_gen || !uw_done) ? ui_w("anim-group.menuShade") : uw_done;
+        if (sw && sw != uw_done) { uw_shade(sw, -250.0f, -650.0f, 4600.0f, 3460.0f); uw_done = sw; }
+    }
     if (!g_lb_up || gen != g_ui_gen || now - res_at > 3000) {   // (re)resolve the name widgets: a rebuilt page instance has new handles
         g_settext_in = 1;
         for (int r = 0; r < LBNR_ROWS; r++) {

@@ -554,6 +554,8 @@ def patch_widgets(pak_path):
             print(f"gui2-widgets: REPORT PLAYER icon on the ESC menu rows (team<t>_row<r>_rpIcon) + the rpBox report box, t2r-ext report.c: {report_widgets.add_report(tmp)} widgets")
         import loc_widgets
         print(f"gui2-widgets: {loc_widgets.apply(tmp)} static labels moved to text ciphers (translated with the game's language, tools/loc)")
+        import uw_widgets
+        print(f"gui2-widgets: ultrawide HUD lanes (hud-root, currency-hud, score-banner pieces on their own screen side; same rects at 16:9): {uw_widgets.hud_lanes(tmp)} widgets")
         out = pak_path + ".new"
         subprocess.run([GUI2, "build", tmp, out, "--t2r"], check=True, capture_output=True)
         os.replace(out, pak_path)

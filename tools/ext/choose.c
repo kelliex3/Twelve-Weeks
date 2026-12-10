@@ -874,11 +874,15 @@ static void ch_tick(int *hint_dev) {
         if (dd < 0.6f) dd = 0.6f;
         sg[i] = CH_DEPTH[i] / dd; tx[i] = -CE_FPX * X / dd; ty[i] = CE_FPX * Y / dd;
     }
+    // ultrawide: the layer group chArt.chLayers is scaled by um about the screen centre so the 5120-unit layers reach the screen edges
+    // (um = 1 up to 2240 half-width units, 21:9 1.15, 32:9 1.71); the clamps keep the screen covered in the group's own units (uhw = half
+    // the screen width there; 1920 at 16:9 = the old 3840 frame)
+    float uH = 1920.0f + uw_dx(), um = uH > 2240.0f ? uH / 2240.0f : 1.0f, uhw = uH / um;
     for (int i = 0; i < 5; i++) {
         float S = Z * sg[i] / sg[CH_FIG];
         float px = 1920.0f + (tx[i] - tx[CH_FIG]) / sg[CH_FIG], py = 1080.0f + (ty[i] - ty[CH_FIG]) / sg[CH_FIG];
         px = Gx + Z * (px - Gx); py = Gy + Z * (py - Gy);
-        float lo = 3840.0f - 2560.0f * S, hi = 2560.0f * S;          // keep the 3840 x 2160 frame covered by the 5120 x 2160 layer (pivot = its centre)
+        float lo = 1920.0f + uhw - 2560.0f * S, hi = 1920.0f - uhw + 2560.0f * S;   // keep the frame (3840 x 2160 at 16:9) covered by the 5120 x 2160 layer (pivot = its centre)
         if (lo > hi) lo = hi = 0.5f * (lo + hi);
         if (px < lo) px = lo;
         if (px > hi) px = hi;
@@ -911,7 +915,16 @@ static void ch_tick(int *hint_dev) {
         w_pivot(w, px, py + (CH_DECK_DY - CH_DECK_LIFT) * S + CE_FPX * Yc / CH_DECK_DEPTH);
     }
     static uint32_t gr = 91; static uint64_t gr_t;                  // film grain: the tile jumps every CH_GRAIN_MS (every other frame was too fast)
-    if (now - gr_t >= (uint64_t)ch_grain_ms()) { gr_t = now; gr = gr * 1664525u + 1013904223u; w_pivot(ch_w("chArt.chGrain"), -512.0f + (float)(gr >> 8 & 511), -512.0f + (float)(gr >> 20 & 511)); }
+    if (now - gr_t >= (uint64_t)ch_grain_ms()) {
+        gr_t = now; gr = gr * 1664525u + 1013904223u;
+        float gx = -512.0f + (float)(gr >> 8 & 511), gy = -512.0f + (float)(gr >> 20 & 511);
+        if (uw_on()) uw_shade(ch_w("chArt.chGrain"), gx, gy, 4864.0f, 3184.0f); else w_pivot(ch_w("chArt.chGrain"), gx, gy);
+    }
+    if (uw_on()) {                                                  // ultrawide: the layers grow (um), the dims / shade / vignette stretch to the screen width
+        uw_fit(ch_w("chArt.chLayers"), 0.0f, 0.0f, 0.0f, 0.0f, 3840.0f, 2160.0f, 0.0f, 0.0f, um, um);
+        uw_shade(ch_w("chArt.chDimW"), 0.0f, 0.0f, 3840.0f, 2160.0f); uw_shade(ch_w("chArt.chDimS"), 0.0f, 0.0f, 3840.0f, 2160.0f);
+        uw_shade(ch_w("chArt.chShade"), 0.0f, 1000.0f, 3840.0f, 1160.0f); uw_shade(ch_w("chArt.chVig"), 0.0f, 0.0f, 3840.0f, 2160.0f);
+    }
     float pa = chp_text_a(now), lk, lrise;                         // the select payoff (a no-op until a side is confirmed)
     chp_tick(now, &lk, &lrise);
     // the camp names: small under their logo -> the big title (position + scale)

@@ -565,7 +565,7 @@ static void achc_tick(void) {
     uint64_t bg = achc_w(".achNtFd.achNtBg");
     if (bg) { w_scale(bg, bw / ACHC_BOX_W, 1.0f); w_pivot(bg, 32.0f + cc - ACHC_BOX_W / 2, 0.0f); }   // (scaled about its centre pivot)
     w_scale(root, ACHC_S, ACHC_S);
-    w_pivot(root, ACHC_CX - ACHC_S * cc - 90.0f * u * u * u, ACHC_Y);  // (ease out: the card slides in from the left as the SP sweep reveals it)
+    w_pivot(root, ACHC_CX + (g_achc_hud ? uw_dx() : 0.0f) - ACHC_S * cc - 90.0f * u * u * u, ACHC_Y);   // (hud-root is full width: + uw_dx = centred on the screen, uw_widgets.EXT_PLACED)  // (ease out: the card slides in from the left as the SP sweep reveals it)
     w_alpha(root, a);
     achc_show(1); ACC.shown_mask |= 1 << pi;
 }

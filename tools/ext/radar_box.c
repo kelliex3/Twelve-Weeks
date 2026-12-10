@@ -60,6 +60,9 @@ static void radar_box_blip(uint64_t x, uint64_t y, uint64_t size, uint64_t col, 
             return;
         }
     }
+    {   // the forwarded dot is drawn from here, not from DrawRadar: take back the box offset the text hook adds (radar on the left edge)
+        float fx; uint32_t a = (uint32_t)x; memcpy(&fx, &a, 4); fx -= uw_radar_xo(); memcpy(&a, &fx, 4); x = a;
+    }
     ((fn_text_va)VMA(0x1800039D0))(x, y, size, col, fmt, glyph);
 }
 static void radar_box_install(void) {
@@ -190,7 +193,9 @@ static void radar_box_frame(void) {
             float dx = g_rbx_x[i] - 104.0f, dy = g_rbx_y[i] - 179.0f, d = sqrtf(dx * dx + dy * dy);
             if (d > 60.0f) { g_rbx_x[i] = 104.0f + dx * 60.0f / d; g_rbx_y[i] = 179.0f + dy * 60.0f / d; }
         }
-        float px = (g_rbx_pg ? g_rbx_x[i] * 3.0f : (g_rbx_x[i] - 640.0f) * 3.0f) - RBX_W * 0.5f, py = g_rbx_y[i] * 3.0f - RBX_H * 0.5f;
+        // (ultrawide: the radar is on the left screen edge - the currency-hud icons are left-anchored there too; the hud-root ones are
+        // centre-anchored, so the radar's text x is taken back from the centre by the box offset)
+        float px = (g_rbx_pg ? g_rbx_x[i] * 3.0f : (g_rbx_x[i] - 640.0f - uw_radar_xo()) * 3.0f) - RBX_W * 0.5f, py = g_rbx_y[i] * 3.0f - RBX_H * 0.5f;
         int s = g_rbx_ud ? stt[i] : 0;
         uint64_t wh = s == 1 ? g_rbx_hu[i] : s == 2 ? g_rbx_hd[i] : g_rbx_h[i];
         w_pivot(wh, px, py);

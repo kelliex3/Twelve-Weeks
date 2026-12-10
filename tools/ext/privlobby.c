@@ -987,6 +987,11 @@ static void feature_privlobby(void) {
     pl_reply(now);
     pl_load_gate(top);                            // match found: mod pages on top closed before the map load
     int on_lobby = top == pl_lobby_id(), on_set = top == pl_set_id(), in_match = match_substate() == 6;
+    {   // (ultrawide: the settings page's panel spans the screen; once per page instance, retried until the widget is built)
+        static uint64_t uw_done;
+        if (!on_set) uw_done = 0;
+        else { uint64_t bw = ui_w("anim-group.bgPanel"); if (bw && bw != uw_done) { uw_shade(bw, 0.0f, 0.0f, 3840.0f, 2160.0f); uw_done = bw; } }
+    }
     if (in_match || g_mf_code_now >= 100) {
         pv_tick(now);
         pv_solo_keep(now);
