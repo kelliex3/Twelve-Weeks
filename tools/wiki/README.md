@@ -113,3 +113,21 @@ launcher sources; anything not proven is a `{TODO}`; changes that are only in bu
 - `content/wiki-1130.json` = the file installed on fra1 12-01 00:38 CET (108 pages, build 203 wording: no "coming in 202" notes, 202 numbers as the live ones, Combat Rifle page; still hidden).
   is `data/wiki-backups/wiki-20261130-033934-000.json` and `staging/wiki-before-fandom-1130.json` on fra1; the first
   fill (02:40, 40 pages) was `wiki-20261130-024026-000.json` / `staging/wiki-before-fill-1130.json`.
+
+## Pass 12-10 (build 204): melee guide, screenshot slots, 204 facts
+
+- New reader block `[shot: id | caption | left/right/center]`: a slot for a screenshot. The picture is
+  `assets/wiki/shots/<id>.jpg` (16:9 JPG, at least 1280x720). Players only see the slot once the file is there; admins and
+  translators see a dashed "Screenshot needed" frame with the file path. The editor has a "+ screenshot" button. To replace
+  a picture, give it a new id (Cloudflare keeps pictures for a day). The hidden page `screenshots-needed` lists every slot.
+- `pass_1210/apply.py <live wiki.json> <out> [edits.json...]` saves through the real `wiki.rs` (set `WIKITEST` to the
+  harness exe), so translations stay. It applies `audit204.json` (204 / 204.1 patch-note facts: Vintage / Hunting /
+  Variable / Semi-Auto numbers, own ammo for purchasables, Convention Center out of the pool, dedicated servers only,
+  fairer-fight rules), `cleanup1210.json` (editor notes left in pages), then `pages.py`: new pages `melee-guide`,
+  `tips-and-tricks`, `adrenaline`, `corner-check`, `hud-and-hit-markers`, `match-replays`, the `screenshots-needed`
+  checklist, and additions (home links, customization weapon looks / armor / clothes, 204 pictures, shot slots on brawl,
+  supply raid, supply box, interrogation). Re-running it on its own output changes nothing.
+- `wikitest/` = the harness: a small crate that builds `tools/web-rs/src/wiki.rs` with stand-ins for `news.rs` / `util.rs`.
+  `wikitest <file> admin` checks a file; `wikitest <file> apply admin <body.json>` saves one page like the editor.
+- `content/wiki-1210.json` = the file installed on fra1 12-10 (115 pages, still hidden). Backup of the one before:
+  `data/wiki-backups/wiki-pre-pass1210.json`; rollback `staging/wiki1210/go_back.sh`.

@@ -61,6 +61,19 @@ figure.wfig.r { float: right; margin: 6px 0 14px 26px; }
 figure.wfig.c { float: none; margin: 10px auto 16px; width: auto; max-width: 100%; }
 figure.wfig img { width: 100%; border: 1px solid var(--line); }
 figure.wfig figcaption { color: var(--faint); font-size: 13px; margin-top: 6px; }
+/* screenshot slots ([shot: id | caption]): the picture once assets/wiki/shots/<id>.jpg exists; until then a dashed frame for editors, nothing for players */
+figure.wshot { width: 420px; }
+figure.wshot.c { width: auto; max-width: 760px; }
+figure.wshot .wshot-box { position: relative; }
+figure.wshot img { display: none; }
+figure.wshot.ok img { display: block; }
+figure.wshot .wshot-need { display: none; aspect-ratio: 16 / 9; border: 2px dashed var(--line); color: var(--dim); flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px; font-size: 13px; }
+figure.wshot .wshot-need b { color: var(--text, #ddd); letter-spacing: .08em; text-transform: uppercase; font-size: 12px; }
+figure.wshot .wshot-need code { font-size: 12px; color: var(--faint); word-break: break-all; }
+body.weditor figure.wshot:not(.ok) .wshot-need { display: flex; }
+figure.wshot.ok .wshot-need, figure.wshot:not(.ok) figcaption { display: none; }
+body:not(.weditor) figure.wshot:not(.ok) { display: none; }
 .icons { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 16px; }
 .icons div { width: 112px; background: var(--panel); border: 1px solid var(--line); padding: 12px 8px 8px; text-align: center; font: 600 12px var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .icons img { height: 44px; width: auto; max-width: 92px; margin: 0 auto 8px; object-fit: contain; }

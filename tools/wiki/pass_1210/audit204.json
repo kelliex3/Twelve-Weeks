@@ -1,0 +1,843 @@
+{
+ "edits": [
+  {
+   "slug": "vintage-rifle",
+   "field": "lead",
+   "old": "two rounds in the magazine, heavy hits, and a damage drop past 15 metres.",
+   "new": "three rounds in the magazine, heavy hits, and a damage drop past 20 metres.",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "infobox",
+   "band": "General information",
+   "k": "Starting ammo",
+   "new": "{TODO} {small: (3 loaded + {TODO})}",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15; starting reserve not in the files"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "infobox",
+   "band": "General information",
+   "k": "Reserve cap",
+   "new": "15",
+   "why": "stats204: VINTAGE_ID rcap 15 (reserve cap 15 like the Frontier)"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "the base magazine holds only two rounds.",
+   "new": "the base magazine holds three rounds.",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Damage and range",
+   "old": "Full damage out to 15 m.",
+   "new": "Full damage out to 20 m.",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Damage and range",
+   "old": "| 0 - 15 m | 66 | 92 | 2 |",
+   "new": "| 0 - 20 m | 66 | 92 | 2 |",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Damage and range",
+   "old": "Two body shots down an unarmoured player out to about 23 m.",
+   "new": "Two body shots down an unarmoured player out to about {TODO: two-shot range with full damage to 20 m} m.",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15; the two-shot range moved with the 20 m change and is not given"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| Base | 2 | 1.15 s | x1.0 | - |",
+   "new": "| Base | 3 | 0.85 s | x1.0 | - |",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| I | 3 | 1.05 s | x1.1 | 300 |",
+   "new": "| I | 4 | 0.78 s | x1.1 | 300 |",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| II | 4 | 0.95 s | x1.2 | 600 |",
+   "new": "| II | 5 | 0.70 s | x1.2 | 600 |",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Tips",
+   "old": "- **Fight inside 15 m.** That is where two hits down a player.",
+   "new": "- **Fight inside 20 m.** That is where two hits down a player.",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Tips",
+   "old": "- **Count your two rounds.** Before level I, a miss and a hit empty the magazine.",
+   "new": "- **Count your three rounds.** The base magazine holds one down plus a spare round.",
+   "why": "stats204 comment: magazine 3 / 4 / 5 (one down plus a spare round)"
+  },
+  {
+   "slug": "vintage-rifle",
+   "field": "section",
+   "h": "Similar weapons",
+   "old": "Bolt action, 64 body, 110 head",
+   "new": "Bolt action, 75 body, 110 head",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64)"
+  },
+  {
+   "slug": "frontier-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "A lever-action rifle: slow cycling, very accurate, full damage at any range.",
+   "new": "A lever-action rifle: slow cycling, accurate like the 2013 original, full damage at any range.",
+   "why": "notes204: Frontier Rifle (nerf) back to its 2013 accuracy (it was twice as accurate)"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "A scoped bolt-action rifle. Two body shots down, a headshot kills outright.",
+   "new": "A scoped bolt-action rifle. Two body shots down, a headshot kills outright, and a body shot plus a [[revolver|Revolver]] shot downs. Aimed, it fires every 1.97 s.",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64), body + Revolver shot downs; stats204 extra: aimed shot-to-shot 1.97 / 1.66 / 1.46 s, reload x1 / x1.15 / x1.33"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Damage and range",
+   "old": "| Base | 64 | 110 | 2 |",
+   "new": "| Base | 75 | 110 | 2 |",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64), body + Revolver shot downs; stats204 extra: aimed shot-to-shot 1.97 / 1.66 / 1.46 s, reload x1 / x1.15 / x1.33"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| I | +1 starting ammo | 300 |",
+   "new": "| I | 1.66 s between aimed shots, reload 15 % faster, +1 starting ammo | 300 |",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64), body + Revolver shot downs; stats204 extra: aimed shot-to-shot 1.97 / 1.66 / 1.46 s, reload x1 / x1.15 / x1.33; notes204: upgrades cycle the bolt and reload faster"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| II | reload 33 % faster, +2 starting ammo | 600 |",
+   "new": "| II | 1.46 s between aimed shots, reload 33 % faster, +2 starting ammo | 600 |",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64), body + Revolver shot downs; stats204 extra: aimed shot-to-shot 1.97 / 1.66 / 1.46 s, reload x1 / x1.15 / x1.33"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Tips",
+   "old": "- Upgrades speed up the reload, not the bolt: plan your second shot.\n",
+   "new": "- Upgrades speed up both the bolt and the reload.\n- You cannot aim over the shoulder while the bolt cycles or you reload.\n",
+   "why": "notes204: upgrades cycle the bolt and reload faster; Hunting Rifle: no over-the-shoulder aim during the bolt or reload"
+  },
+  {
+   "slug": "hunting-rifle",
+   "field": "section",
+   "h": "Behind the scenes",
+   "old": "- Shares heavy rifle ammo with the Frontier Rifle, Vintage Rifle and Military Sniper.",
+   "new": "- Shares heavy rifle ammo with the Frontier Rifle and Vintage Rifle.",
+   "why": "notes204: every bought gun has its own ammo (Military Sniper is a purchasable)"
+  },
+  {
+   "slug": "variable-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "A semi-automatic rifle with a variable scope: press jump while aiming to change the zoom. Four body shots or two headshots down a full-health enemy.",
+   "new": "A semi-automatic rifle with a variable scope, one shot every 0.36 s. Press jump (SPACE) while aiming to switch between 1x and 2x without leaving the scope; the 2x zoom magnifies inside the lens. Four body shots or two headshots down a full-health enemy.",
+   "why": "notes204: Variable Rifle slower fire (0.36 s, was 0.30), more kick, spamming spreads shots, 25 % less kick through the scope, 2x magnifies inside the lens, SPACE switches 1x/2x; stats204 rifle-vepr iv .36/.33/.30"
+  },
+  {
+   "slug": "variable-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| I | magazine 12, 0.265 s between shots, reload 25 % faster, +3 starting ammo | 300 |",
+   "new": "| I | magazine 12, 0.33 s between shots, reload 25 % faster, +3 starting ammo | 300 |",
+   "why": "notes204: Variable Rifle slower fire (0.36 s, was 0.30), more kick, spamming spreads shots, 25 % less kick through the scope, 2x magnifies inside the lens, SPACE switches 1x/2x; stats204 rifle-vepr iv .36/.33/.30"
+  },
+  {
+   "slug": "variable-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| II | magazine 15, 0.243 s between shots, reload 50 % faster, +6 starting ammo | 700 |",
+   "new": "| II | magazine 15, 0.30 s between shots, reload 50 % faster, +6 starting ammo | 700 |",
+   "why": "notes204: Variable Rifle slower fire (0.36 s, was 0.30), more kick, spamming spreads shots, 25 % less kick through the scope, 2x magnifies inside the lens, SPACE switches 1x/2x; stats204 rifle-vepr iv .36/.33/.30"
+  },
+  {
+   "slug": "variable-rifle",
+   "field": "section",
+   "h": "Tips",
+   "old": "- Use the second zoom level for long lanes; drop back to the first up close.\n",
+   "new": "- Use the second zoom level for long lanes; drop back to the first up close.\n- Pace your shots: spamming spreads them. The kick is 25 % lower through the scope.\n",
+   "why": "notes204: Variable Rifle slower fire (0.36 s, was 0.30), more kick, spamming spreads shots, 25 % less kick through the scope, 2x magnifies inside the lens, SPACE switches 1x/2x; stats204 rifle-vepr iv .36/.33/.30"
+  },
+  {
+   "slug": "semi-auto-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "An accurate semi-automatic rifle: three body shots to down.",
+   "new": "An accurate semi-automatic rifle: one shot every 0.48 s, three body shots to down. Spamming spreads your shots; paced shots stay accurate.",
+   "why": "notes204: Semi-Auto slower fire (0.48 s, was 0.40), spamming spreads shots, paced shots unchanged; stats204 rifle-m14-semi iv .48/.435/.40"
+  },
+  {
+   "slug": "semi-auto-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| I | magazine 11, 0.35 s between shots, reload 25 % faster, +3 starting ammo | 400 |",
+   "new": "| I | magazine 11, 0.435 s between shots, reload 25 % faster, +3 starting ammo | 400 |",
+   "why": "notes204: Semi-Auto slower fire (0.48 s, was 0.40), spamming spreads shots, paced shots unchanged; stats204 rifle-m14-semi iv .48/.435/.40"
+  },
+  {
+   "slug": "semi-auto-rifle",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| II | magazine 14, 0.325 s between shots, reload 50 % faster, +6 starting ammo | 600 |",
+   "new": "| II | magazine 14, 0.40 s between shots, reload 50 % faster, +6 starting ammo | 600 |",
+   "why": "notes204: Semi-Auto slower fire (0.48 s, was 0.40), spamming spreads shots, paced shots unchanged; stats204 rifle-m14-semi iv .48/.435/.40"
+  },
+  {
+   "slug": "tactical-shotgun",
+   "field": "section",
+   "h": "Damage and range",
+   "old": "Pellets lose damage with range.",
+   "new": "Damage depends on how many pellets hit, so a graze does less. Two chest hits down out to about 14 m. Pellets lose damage with range.",
+   "why": "notes204: Tactical Shotgun damage depends on how many pellets hit, grazes do less, chest hits still down in 2 up to ~14 m; suppressed shots heard to 50 m"
+  },
+  {
+   "slug": "tactical-shotgun",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "| II | magazine 4, 0.9 s between shots, +2 starting ammo | 800 |",
+   "new": "| II | magazine 4, 0.9 s between shots, reload 20 % faster, +2 starting ammo | 800 |",
+   "why": "stats204 shotgun-tactical rl {1, 1.2, 1.2}: level II keeps the 20 % faster reload"
+  },
+  {
+   "slug": "tactical-shotgun",
+   "field": "section",
+   "h": "Tips",
+   "old": "- Stay close: pellets lose their bite with range.\n",
+   "new": "- Stay close: pellets lose their bite with range.\n- The suppressed version is heard up to 50 m away.\n",
+   "why": "notes204: Tactical Shotgun damage depends on how many pellets hit, grazes do less, chest hits still down in 2 up to ~14 m; suppressed shots heard to 50 m"
+  },
+  {
+   "slug": "hunting-pistol",
+   "field": "infobox",
+   "band": "General information",
+   "k": "Ammo",
+   "new": "Own ammo",
+   "why": "notes204: Hunting Pistol 3 rounds per buy (was 6), slower reload; bought guns each have their own ammo, no free rounds on respawn, a bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "hunting-pistol",
+   "field": "section",
+   "h": "Tips",
+   "old": "- {TODO}",
+   "new": "- Each ammo buy gives only 3 rounds and the reload is slow: make the first shot count.",
+   "why": "notes204: Hunting Pistol 3 rounds per buy (was 6), slower reload; bought guns each have their own ammo, no free rounds on respawn, a bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "hunting-pistol",
+   "field": "section",
+   "h": "Behind the scenes",
+   "old": "- {TODO}",
+   "new": "- It has its own ammo: supply boxes give it none, a respawn adds no free rounds, and a kill with it drops some.",
+   "why": "notes204: Hunting Pistol 3 rounds per buy (was 6), slower reload; bought guns each have their own ammo, no free rounds on respawn, a bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "military-sniper",
+   "field": "infobox",
+   "band": "General information",
+   "k": "Ammo",
+   "new": "Own ammo",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "military-sniper",
+   "field": "section",
+   "h": "Tips",
+   "old": "- Buy it when you have 440 parts and a long sight line.",
+   "new": "- Buy it when you have 440 parts and a long sight line.\n- You cannot aim over the shoulder while the bolt cycles or you reload.",
+   "why": "notes204: Hunting Rifle and Military Sniper: no over-the-shoulder aim during the bolt or reload"
+  },
+  {
+   "slug": "military-sniper",
+   "field": "section",
+   "h": "Behind the scenes",
+   "old": "- Comes loaded with 4 rounds and no reserve; more cost 320 parts for 4.",
+   "new": "- Comes loaded with 4 rounds and no reserve; more cost 320 parts for 4.\n- It has its own ammo: supply boxes give it none, a respawn adds no free rounds, and a kill with it drops some.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "pump-shotgun",
+   "field": "infobox",
+   "band": "General information",
+   "k": "Ammo",
+   "new": "Own ammo",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "pump-shotgun",
+   "field": "section",
+   "h": "Behind the scenes",
+   "old": "- {TODO}",
+   "new": "- It has its own ammo, not shared with the Tactical Shotgun: supply boxes give it none, a respawn adds no free rounds, and a kill with it drops some.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "shorty",
+   "field": "section",
+   "h": "Behind the scenes",
+   "old": "- Shares short shells with the Double Barrel and Dragon's Buckshot.",
+   "new": "- Its short shells are its own: the Double Barrel and Dragon's Buckshot are purchasables with their own ammo.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "combat-rifle",
+   "field": "section",
+   "h": "Overview",
+   "old": "A semi-automatic rifle, one shot every 0.33 s, with a 13-round magazine.",
+   "new": "A semi-automatic rifle, one shot every 0.33 s, with a 13-round magazine and up to 20 spare rounds.",
+   "why": "stats204 VZ58_ID: 13 rounds, 0.33 s, rcap 20"
+  },
+  {
+   "slug": "specter",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. It has its own ammo: supply boxes give it none, but a kill with it drops some. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "el-diablo",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. It has its own ammo: supply boxes give it none, but a kill with it drops some. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "double-barrel",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. It has its own ammo: supply boxes give it none, but a kill with it drops some. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "flamethrower",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. It has its own ammo: supply boxes give it none, but a kill with it drops some. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "dragons-buckshot",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. It has its own ammo: supply boxes give it none, but a kill with it drops some. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "assault-rifle",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. A kill with it drops some ammo. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "combat-rifle",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free rounds. A kill with it drops some ammo. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "crossbow",
+   "field": "section",
+   "h": "Buying",
+   "old": "Once bought it comes back on every respawn. It cannot be upgraded or silenced.",
+   "new": "Once bought it comes back on every respawn, with no free bolts. It is the only purchasable that supply boxes refill, and a kill with it drops some ammo. It cannot be upgraded or silenced.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Large firearms",
+   "old": "| 2 | yes | 64 / 110 | {TODO} | {TODO} | 300 / 600 |",
+   "new": "| 2 | yes | 75 / 110 | {TODO} | {TODO} | 300 / 600 |",
+   "why": "notes204: Hunting Rifle body shot 75 (was 64), body + Revolver shot downs; stats204 extra: aimed shot-to-shot 1.97 / 1.66 / 1.46 s, reload x1 / x1.15 / x1.33"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Large firearms",
+   "old": "| 2 | no | 66 / 92 {small: (less past 15 m)} | 2 | 6 | 300 / 600 |",
+   "new": "| 2 | no | 66 / 92 {small: (less past 20 m)} | 3 | {TODO} | 300 / 600 |",
+   "why": "notes204: Vintage bolt 0.85 s (was 1.15), magazine 3 / 4 / 5 (was 2 / 3 / 4), full damage to 20 m (was 15); stats204 VINTAGE_ID mag 3/4/5, bolt 0.85/0.78/0.70, rl 1/1.1/1.2, rcap 15"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Purchasables",
+   "old": "| 3 | {TODO} | {TODO} | {TODO} |",
+   "new": "| 3 | {TODO} | {TODO} | 3 for {TODO: price} |",
+   "why": "notes204: Hunting Pistol 3 rounds per buy (was 6), slower reload; bought guns each have their own ammo, no free rounds on respawn, a bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Purchasables",
+   "old": "- A purchasable's magazine and spare ammo carry over between lives.",
+   "new": "- A purchasable's magazine and spare ammo carry over between lives, but a respawn adds no free rounds.\n- Every purchasable has its own ammo. Supply boxes refill only the Crossbow, and a kill with a purchasable drops some ammo.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Upgrades",
+   "old": "Upgrades last for the match. See [[store-and-armor]].",
+   "new": "Upgrades last for the match, and the arrows next to your gun on the HUD show its level. See [[store-and-armor]].",
+   "why": "notes204: upgrade arrows next to your gun show its level"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "Guns that share an ammo type share one pool:",
+   "new": "Loadout guns that share an ammo type share one pool. Every purchasable has its own ammo.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "| Heavy rifle | Hunting Rifle, Frontier Rifle, Vintage Rifle, Military Sniper |",
+   "new": "| Heavy rifle | Hunting Rifle, Frontier Rifle, Vintage Rifle |",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "| [[assault-rifle|Assault Rifle]] | Assault Rifle |\n",
+   "new": "",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo (the table now lists only loadout pools)"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "| Shotgun | Tactical Shotgun, Pump Shotgun |",
+   "new": "| Shotgun | Tactical Shotgun |",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "| Short shells | Shorty, Double Barrel, Dragon's Buckshot |",
+   "new": "| Short shells | Shorty |",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "weapons",
+   "field": "section",
+   "h": "Ammo",
+   "old": "Supply boxes top up your guns; how much depends on how the match is going for you.",
+   "new": "Supply boxes top up your loadout guns and the Crossbow; how much depends on how the match is going for you. Other purchasables get no ammo from boxes and no free rounds on respawn, but a kill with one drops some ammo.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "supply-box",
+   "field": "section",
+   "h": "What is inside",
+   "old": "- Ammo topped up for your guns: how much depends on how the match is going for you.",
+   "new": "- Ammo topped up for your loadout guns and the Crossbow: how much depends on how the match is going for you. Other purchasables get none.",
+   "why": "notes204: bought guns each have their own ammo, only the Crossbow refills from supply boxes, no free rounds on respawn, every bought-gun kill drops some ammo"
+  },
+  {
+   "slug": "store-and-armor",
+   "field": "section",
+   "h": "What you can buy",
+   "old": "Armor, the purchasable and upgrades stay with you when you die.",
+   "new": "Armor, the purchasable and upgrades stay with you when you die. While you wait to respawn, press the backpack button on the death screen to open the store.",
+   "why": "notes204: STORE on the death screen: press the backpack button while you wait to respawn"
+  },
+  {
+   "slug": "downs-and-revives",
+   "field": "section",
+   "h": "Going down",
+   "old": "A hit that would kill you **downs** you instead.",
+   "new": "A hit that would kill you **downs** you instead. For 0.35 s after you go down, nothing can finish you, so one burst cannot down and kill you at once.",
+   "why": "notes204: Downed protection is 0.35 s (was 1 s); burst rifle still can't insta kill with headshots"
+  },
+  {
+   "slug": "interrogation",
+   "field": "section",
+   "h": "How a match plays",
+   "old": "Each map has a few spots per team and the server picks one.",
+   "new": "Each map has a few spots per team and the server picks one. The two lockboxes are always far apart.",
+   "why": "notes204: Interrogation safes always far apart"
+  },
+  {
+   "slug": "interrogation",
+   "field": "section",
+   "h": "Respawns and downs",
+   "old": "A blade down in this mode stays revivable, so it can still be interrogated.",
+   "new": "A blade down in this mode stays revivable, so it can still be interrogated. Next to the enemy lockbox, holding E on a downed teammate revives them instead of working the box.",
+   "why": "notes204: Reviving next to the enemy safe revives instead of opening the safe"
+  },
+  {
+   "slug": "supply-raid",
+   "field": "section",
+   "h": "Overtime",
+   "old": "with no time cap until one team is wiped out.",
+   "new": "with no time cap until one team is wiped out or has left the match.",
+   "why": "notes204: Overtime ends when the other team has left"
+  },
+  {
+   "slug": "maps",
+   "field": "section",
+   "h": "Map pool",
+   "old": ", assets/wiki/maps/into-the-city.jpg = [[convention-center|Convention Center]]",
+   "new": "",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "maps",
+   "field": "section",
+   "h": "Map pool",
+   "old": "| [[convention-center|Convention Center]] | Seattle | the convention center's east wall |\n",
+   "new": "",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "maps",
+   "field": "section",
+   "h": "Map pool",
+   "old": "{small: The pool as of late November. Maps can be added or taken out between matches.}",
+   "new": "{small: Maps can be added or taken out between matches. [[convention-center|Convention Center]] is out of the pool for now.}",
+   "why": "notes204: Convention Center is out of the rotation for now; drop date version talk"
+  },
+  {
+   "slug": "maps",
+   "field": "section",
+   "h": "Map vote",
+   "old": "(Train Station, Hillside, Capitol Hill Shops, Convention Center, Overpass, Supermarket)",
+   "new": "(Train Station, Hillside, Capitol Hill Shops, Overpass, Supermarket)",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "maps",
+   "field": "section",
+   "h": "Part I maps",
+   "old": "came with build 186 but is not in the live map pool right now.",
+   "new": "is not in the live map pool right now.",
+   "why": "task: drop version talk"
+  },
+  {
+   "slug": "convention-center",
+   "field": "lead",
+   "old": "**Convention Center** is a map in Twelve Weeks, set in Seattle.",
+   "new": "**Convention Center** is a map in Twelve Weeks, set in Seattle. It is out of the map rotation for now.",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "convention-center",
+   "field": "infobox",
+   "band": "Map",
+   "k": "In map pool",
+   "new": "No {small: (out of the rotation for now)}",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "convention-center",
+   "field": "section",
+   "h": "In the vote",
+   "old": "In the live map pool. A map without lockbox spots plays Interrogation as Supply Raid {TODO: lockbox spots on this map}. It counts **twice** in the map vote draw. See [[maps]].",
+   "new": "Out of the map pool for now, so it is not offered in the vote. When it is in the pool it counts **twice** in the map vote draw. See [[maps]].",
+   "why": "notes204: Convention Center is out of the rotation for now"
+  },
+  {
+   "slug": "plaza",
+   "field": "section",
+   "h": "In the vote",
+   "old": "Plaza came with build 186 but is **not in the map pool** right now",
+   "new": "Plaza is **not in the map pool** right now",
+   "why": "task: drop version talk"
+  },
+  {
+   "slug": "houses",
+   "field": "section",
+   "h": "Overview",
+   "old": "A Twelve Weeks original among Seattle houses.",
+   "new": "A Twelve Weeks original among Seattle houses. A military truck stands on the map, and the fence by the bow house can be vaulted from both sides.",
+   "why": "notes204: Houses fence by the bow house vaultable from both sides, military truck added, intro spawns moved"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "From search to match",
+   "old": "5. After the match: scoreboard, then your clan day pages.",
+   "new": "5. After the match: scoreboard, then your clan day pages. When your clan's run ends, the end screen and CHOOSE YOUR SIDE follow right away, before the next search.",
+   "why": "notes204: clan end screens and CHOOSE YOUR SIDE come right after the match, before the next search"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "Teams and parties",
+   "old": "A party of four is one full team.",
+   "new": "A party of four is one full team. Parties go in together or not at all.\n\n**PARTY SETTINGS** set who can join, the region and auto-ready, and members can invite their own friends. If you join a party after its match formed, **JOIN ONGOING MATCH** takes you in when that match has a free seat.",
+   "why": "notes204: PARTY SETTINGS who can join, region and auto-ready; members invite friends; JOIN ONGOING MATCH; parties go in together or not at all"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "Joining a match in progress",
+   "old": "Going back into your own match is always allowed.",
+   "new": "Going back into your own match is always allowed: if your game drops out, **RECONNECT** holds your spot and all your stuff for 90 seconds.",
+   "why": "notes204: RECONNECT holds your spot and all your stuff for 90 seconds"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "Regions and ping",
+   "old": "everyone's ping to the host stays within the limit",
+   "new": "everyone's ping to the server stays within the limit",
+   "why": "notes204: dedicated servers for every match"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "Regions and ping",
+   "old": "OPTIONS > MULTIPLAYER > **REGION PREFERENCE** picks the dedicated server region you prefer.",
+   "new": "OPTIONS > MULTIPLAYER > **REGION PREFERENCE** picks the dedicated server region you prefer. South America has its own choice.",
+   "why": "notes204: new South America server gets its own choice in Region Preference"
+  },
+  {
+   "slug": "finding-a-match",
+   "field": "section",
+   "h": "Hosting",
+   "old": "Matches run on **dedicated servers** in Europe, North America (New York, San Francisco) and Asia-Pacific (Singapore). When no server suits the lobby, one player hosts as before: the server picks the host with the best ping for everyone, can move the host during the match when another player would be clearly better, and hands the match over when the host leaves.",
+   "new": "Every match runs on a **dedicated server**, in Europe, North America (New York, San Francisco), South America or Asia-Pacific (Singapore).",
+   "why": "notes204: dedicated servers for every match, a new South America server"
+  },
+  {
+   "slug": "install",
+   "field": "infobox",
+   "band": "",
+   "k": "Epic Games",
+   "new": "Files included, untested",
+   "why": "notes204: Epic Games version and CPUs without AVX2: files for both ship, neither tested yet"
+  },
+  {
+   "slug": "install",
+   "field": "infobox",
+   "band": "",
+   "k": "CPU without AVX2",
+   "new": "Files included, untested",
+   "why": "notes204: Epic Games version and CPUs without AVX2: files for both ship, neither tested yet"
+  },
+  {
+   "slug": "install",
+   "field": "section",
+   "h": "The launcher",
+   "old": "Your unlocks are kept per Steam account, so a rename keeps them.",
+   "new": "Your unlocks are kept per Steam account, so a rename keeps them.\n\nOur menus, server messages and the clan journal follow your game's text language, in all 25 languages the game ships. Anything missing shows in English.",
+   "why": "notes204: every game language, all 25 languages, missing text shows in English"
+  },
+  {
+   "slug": "install",
+   "field": "section",
+   "h": "Problems",
+   "old": "| \"Run as administrator\" ticked on the game | untick it |",
+   "new": "| \"Run as administrator\" ticked on the game | untick it |\n| Epic Games version or a CPU without AVX2 does not work | both are untested: ask in **#support** on Discord |",
+   "why": "notes204: Epic / no-AVX2 untested, come to #support on our Discord"
+  },
+  {
+   "slug": "install",
+   "field": "section",
+   "h": "Connection",
+   "old": "Matches run on dedicated servers; when none suits the lobby, a player hosts through Steam, so keep Steam open. Some networks (for example in Russia) block the connection; a fix is in the works.",
+   "new": "Every match runs on a dedicated server; keep Steam open while you play. Some networks and VPNs (for example in Russia) can still drop you: **RECONNECT** holds your spot for 90 seconds.",
+   "why": "notes204: dedicated servers for every match; fewer drops on VPNs and some networks, Russia easier; RECONNECT 90 s"
+  },
+  {
+   "slug": "known-issues",
+   "field": "section",
+   "h": "Matches and servers",
+   "old": "| Host drops or lag in a player-hosted match | requeue | more dedicated servers |\n",
+   "new": "",
+   "why": "notes204: dedicated servers for every match"
+  },
+  {
+   "slug": "known-issues",
+   "field": "section",
+   "h": "Gameplay",
+   "old": "| Helmet visor option hidden (it crashed) | later |",
+   "new": "| Helmet visor option hidden (it crashed) | later |\n| Stuck in the level | hold interact: you are put back where you last moved freely |",
+   "why": "notes204: Fix stuck player: hold interact"
+  },
+  {
+   "slug": "known-issues",
+   "field": "section",
+   "h": "Crashes",
+   "old": "A few rare crashes are still open (after respawning, after looting a supply box).",
+   "new": "A few rare crashes are still open (after looting a supply box).",
+   "why": "notes204 Fixes: crashes in lip sync, respawn, physics, animation, map loading fixed"
+  },
+  {
+   "slug": "clans-and-supplies",
+   "field": "section",
+   "h": "Good days and bad days",
+   "old": "- If you were kicked, the match was abandoned, or the host dropped, the shortfall is forgiven.\n",
+   "new": "- If you were kicked, the match was abandoned, or the host dropped, the shortfall is forgiven.\n- A crash or a dropped connection does not cost your clan a day.\n",
+   "why": "notes204: crashes and drops no longer cost a clan day"
+  },
+  {
+   "slug": "clans-and-supplies",
+   "field": "section",
+   "h": "When it ends",
+   "old": "Either way you pick a side again and start over with 5 survivors.",
+   "new": "Either way the end page and CHOOSE YOUR SIDE come right after the match, before your next search, and you start over with 5 survivors.",
+   "why": "notes204: clan end screens and CHOOSE YOUR SIDE come right after the match, before the next search"
+  },
+  {
+   "slug": "missions-and-events",
+   "field": "section",
+   "h": "Missions",
+   "old": "Choose a mission on the clan page.",
+   "new": "Choose a mission on the clan page. An event also gets its own screens before your next search: the mission pick, START THIS MISSION? and, as a warning, YOUR CLAN IS AT RISK.",
+   "why": "notes204: clan events get their own screens before a search: mission pick, START THIS MISSION? and YOUR CLAN IS AT RISK"
+  },
+  {
+   "slug": "chat-and-voice",
+   "field": "section",
+   "h": "Voice chat",
+   "old": "- Mute single players; volume in OPTIONS > AUDIO.",
+   "new": "- Mute single players; mutes and blocks follow your account. Voice volume sliders go from 0 to 200 % in OPTIONS > AUDIO.",
+   "why": "notes204: voice volume sliders 0 to 200 %; mutes and blocks follow your account"
+  },
+  {
+   "slug": "chat-and-voice",
+   "field": "section",
+   "h": "Voice chat",
+   "old": "- Lip sync, and voice in the lobby before a match.",
+   "new": "- A speaker icon shows every time you talk.\n- Lip sync, and voice in the lobby before a match.",
+   "why": "notes204: speaker icon every time you talk"
+  },
+  {
+   "slug": "movement-and-health",
+   "field": "section",
+   "h": "Sprint",
+   "old": "[[marathon-runner|Marathon Runner]] makes it last longer and refill faster.",
+   "new": "[[marathon-runner|Marathon Runner]] makes it last longer and refill faster.\n\nTeammates do not block you: you pass through each other. Enemies are solid.",
+   "why": "notes204: teammates don't block each other with collision, enemies are still solid"
+  },
+  {
+   "slug": "movement-and-health",
+   "field": "section",
+   "h": "Staying quiet",
+   "old": "[[covert-training|Covert Training]] hides you from listen mode while crouch walking.",
+   "new": "[[covert-training|Covert Training]] hides you from listen mode while crouch walking. Lying still while prone keeps you out of enemy listen mode, but an enemy who aims at you for 2.5 s marks you.",
+   "why": "notes204: prone players lying still don't show in listen mode; aim at one for 2.5 s to mark them"
+  },
+  {
+   "slug": "marking-and-radar",
+   "field": "section",
+   "h": "Marking",
+   "old": "A mark pays 15 parts, at most once every 10 s per target.",
+   "new": "A mark pays 15 parts, at most once every 10 s per target. A prone player lying still does not show in listen mode: aim at one for 2.5 s to mark them.",
+   "why": "notes204: prone players lying still don't show in listen mode; aim at one for 2.5 s to mark them"
+  },
+  {
+   "slug": "marking-and-radar",
+   "field": "section",
+   "h": "Skills",
+   "old": "- [[damage-marker|Damage Marker]]: any damage marks.",
+   "new": "- [[damage-marker|Damage Marker]]: any damage marks, fire and bombs included.",
+   "why": "notes204: DAMAGE MARKER any damage marks, including fire and bombs"
+  },
+  {
+   "slug": "placed-bomb",
+   "field": "section",
+   "h": "Effect",
+   "old": "Only you or an enemy can set it off by shooting it; teammates cannot.",
+   "new": "Only you or an enemy can set it off by shooting it; teammates cannot. Only you can pick it up. A teammate's bomb is outlined blue up close.",
+   "why": "notes204: placed bombs: only the owner can pick them up, a teammate's bomb is outlined blue up close"
+  },
+  {
+   "slug": "crafting",
+   "field": "section",
+   "h": "Throwables",
+   "old": "Only you or an enemy can set off your placed bomb by shooting it.",
+   "new": "Only you or an enemy can set off your placed bomb by shooting it, and only you can pick it up. A teammate's placed bomb is outlined blue up close.",
+   "why": "notes204: placed bombs: only the owner can pick them up, a teammate's bomb is outlined blue up close"
+  },
+  {
+   "slug": "boxers-footwork",
+   "field": "section",
+   "h": "Levels",
+   "old": "| III | 6 | Your dodge is ready again 20% sooner. |",
+   "new": "| III | 6 | Your dodge is ready again 20% sooner. Once per life, a dodge that dodged nothing costs no cooldown. |",
+   "why": "notes204: BOXER'S FOOTWORK III: once per life, a dodge that dodged nothing costs no cooldown"
+  },
+  {
+   "slug": "boxers-footwork",
+   "field": "section",
+   "h": "Numbers",
+   "old": "Dodge cooldown x0.9 / 0.85 / 0.8, including the refill of the second charge.",
+   "new": "Dodge cooldown x0.9 / 0.85 / 0.8, including the refill of the second charge. Level III: once per life, a dodge that dodged nothing costs no cooldown.",
+   "why": "notes204: BOXER'S FOOTWORK III: once per life, a dodge that dodged nothing costs no cooldown"
+  },
+  {
+   "slug": "survival-skills",
+   "field": "section",
+   "h": "Melee skills",
+   "old": "- **III**: Your dodge is ready again 20% sooner.",
+   "new": "- **III**: Your dodge is ready again 20% sooner. Once per life, a dodge that dodged nothing costs no cooldown.",
+   "why": "notes204: BOXER'S FOOTWORK III: once per life, a dodge that dodged nothing costs no cooldown; notes204: ADRENALINE (new, 3 / 5 LP) for melee, 10 % less within 5 m, II 15 % less within 8 m plus 15 % as healable bleed"
+  },
+  {
+   "slug": "survival-skills",
+   "field": "infobox",
+   "band": "",
+   "k": "Skills",
+   "new": "33",
+   "why": "notes204: ADRENALINE is a new skill (32 listed + 1)"
+  },
+  {
+   "slug": "damage-marker",
+   "field": "section",
+   "h": "Numbers",
+   "old": "A mark pays 15 parts; level II pays 30.",
+   "new": "A mark pays 15 parts; level II pays 30. Any damage counts, fire and bombs included.",
+   "why": "notes204: DAMAGE MARKER any damage marks, including fire and bombs"
+  }
+ ],
+ "notes": "Not placed / need a person: (1) Infobox {bar: N} values were left alone: the files give times, not bar scores. Worth a look: Vintage Rifle Fire rate bar 1 (bolt 0.85 s now beats the Frontier), Variable Rifle Fire rate bar 6 (0.36 s), Semi-Auto bar 5 (0.48 s), Frontier Accuracy bar 9 (back to 2013 accuracy, half as accurate as before), Combat Rifle (less kick, a bit more accurate standing). (2) Hunting Pistol: '3 rounds per buy' was read as the ammo pack (weapons table now '3 for {TODO: price}'); if it means rounds on purchase, move it to Starting ammo. Its page still has an upgrade table with I / II {TODO} rows although purchasables cannot be upgraded; the Machete page has the same. (3) Vintage Rifle damage at 25 m / 35 m (70 % / 52 %) was kept; the files only give the new full-damage range (20 m). Starting ammo and the two-shot range are {TODO}. The GEAR UP quote ('small magazine') was kept as in-game text. (4) Weapons page: the Assault Rifle row was removed from the shared-ammo table, which now lists only loadout pools; the purchasable rule is stated in a sentence. Sharing between loadout guns (Frontier / Hunting / Vintage, Revolver / Snubby, rifle pool) is unchanged because the notes do not touch it. (5) Not 204, but wrong or odd in the dump: tactical-shotgun lead says 'fuckin' OP'; Tactical Shotgun LP is 2 in its infobox but 3 in every table; Enforcer starting ammo 10 (page) vs 8 (weapons table); the Vintage similar-weapons row gives the Frontier '64 body, no headshot bonus' but the Frontier page says 66 / 92; the bow and snubby pages carry editor notes ('idk what to put here', 'please rephrase it'). (6) Capitol Hill Shops / Downtown / Outpost edge-wall fix and Supermarket running smoother: no page text contradicts them (and no Downtown or Outpost pages exist), so no edit. The Agility, Gunslinger, Second Chance and clan spare magazine text already describes the working effect. Houses intro spawns moved: no current-state detail to write. (7) The brawl page was skipped as asked; its Melee skills table also lists Boxer's Footwork without the level III effect and has no ADRENALINE row. The Adrenaline block on survival-skills has no icon or page link, because no page or icon exists yet. Page ideas: HUD and interface (MODERN / CLASSIC under OPTIONS > MULTIPLAYER > INTERFACE > HUD STYLE, upgrade arrows, hit markers white / light red / red with a round headshot marker, key prompts); Controls and options (SHOULDER SWAP key that works outside aim, voice sliders, MENU MUSIC CLASSIC, controller right stick in CUSTOMIZE); Corner check (X on the reticle and a click, both gun hand and head checked, cover within 1 m of the gun, bows and crossbows too); Match replays (CLAN > RAIDS > WATCH REPLAY, last 20 matches); Friends and parties; Weapon looks (CUSTOMIZE > WEAPONS, 17 looks for 10 guns, a challenge each); Armor looks and gloves (ARMOR tab); an Adrenaline skill page; Downtown and Outpost map pages; Controller aim assist (helps on enemies, pulls less)."
+}
