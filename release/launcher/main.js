@@ -25,7 +25,9 @@ const { createSocial } = require('./main/social');
 const { createMainWindow } = require('./main/window');
 const { registerIpc } = require('./main/ipc');
 const { recoverInterruptedWork, topUpSingleplayer, healClientDir } = require('./main/startup');
-// Discord Rich Presence (OmegaMan): lib/rpc/* - the adapter is mounted once in start, presence.js decides when the launcher may show an activity
+const { createWatch, gameDocumentsDir } = require('./main/watch');
+const game = require('./lib/game');
+// Discord Rich Presence (OmegaMan): lib/rpc/* - the adapter is mounted once in start(), presence.js decides when the launcher may show an activity
 const { createRpcService } = require('./lib/rpc/index');
 const rpcService = require('./lib/rpc/service');
 const presence = require('./lib/rpc/presence');
@@ -81,6 +83,18 @@ const status = createStatus({
 });
 const clan = createClan({ config, paths, player, locale, userData: runtime.userData });
 const social = createSocial({ config, paths, player, locale });
+// admin WATCH MATCH: twelveweeks://watch links (main/watch.js) download a match server recording and start the game into its replay
+const watch = createWatch({
+  app,
+  runtime,
+  config,
+  mode,
+  log,
+  send,
+  getWindow,
+  gameRunning: () => game.gameRunning(),
+  documentsDir: () => gameDocumentsDir({ app, runtime, config }),
+});
 
 async function start() {
   config.load();
@@ -107,6 +121,9 @@ async function start() {
     ban,
   });
   mainWindow = createMainWindow({ rootDir: __dirname, config, jobs, runtime, locale });
+  watch.register();
+  mainWindow.webContents.once('did-finish-load', () => watch.ready());
+  watch.handle(watch.findLink(process.argv)); // started by a WATCH MATCH link: runs once the window has loaded
 
   if (!runtime.isScreenshot) {
     ban.check().catch(() => {});
@@ -192,7 +209,8 @@ async function bootstrapIntoRoot() {
     for (let i = 0; i < 40 && !app.requestSingleInstanceLock(); i++)
       await new Promise((r) => setTimeout(r, 500));
     app.releaseSingleInstanceLock();
-    install.launchInstalled(exe);
+    const link = watch.findLink(process.argv); // a WATCH MATCH link that started this portable copy goes on to the installed one
+    install.launchInstalled(exe, link ? [link] : []);
     return true;
   } catch (e) {
     log(`install: failed, running this copy as before: ${(e && e.stack) || e}`);
@@ -205,7 +223,9 @@ async function bootstrapIntoRoot() {
 
 function startNormally() {
   if (!app.requestSingleInstanceLock()) return app.quit();
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    const link = watch.findLink(argv);
+    if (link) return watch.handle(link); // a WATCH MATCH link while the launcher runs
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -225,6 +245,11 @@ function startNormally() {
       app.quit();
     });
 
+  // macOS hands protocol links over this way (Windows / Linux: argv, second-instance)
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    watch.handle(url);
+  });
   app.on('window-all-closed', () => {
     if (!bootstrapping) app.quit();
   });

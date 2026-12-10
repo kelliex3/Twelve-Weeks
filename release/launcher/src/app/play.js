@@ -111,6 +111,22 @@ f2.onProgress((p) => {
   showProgress(p);
 });
 f2.onLog((m) => logline(m));
+// admin WATCH MATCH (main/watch.js): the match recording is downloaded and the request for the game is written; PLAY starts the game
+// as usual (the game opens the recording at its MP menu), or the running game picks it up by itself.
+f2.onWatch((w) => {
+  hideProgress();
+  if (w.error) {
+    toast(T(w.error));
+    logline(T(w.error));
+    return;
+  }
+  if (w.play && !busy && gs.s !== 'starting' && gs.s !== 'running') {
+    logline(T(w.message));
+    showView(null);
+    doPlay();
+  } else if (w.message)
+    toast(w.play ? T('Press PLAY: the game opens the match recording at its main menu.') : T(w.message), true, T('WATCH MATCH'));
+});
 document.querySelector('[data-act=play]').onclick = () => {
   showView(null);
   doPlay();

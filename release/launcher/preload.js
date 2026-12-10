@@ -99,5 +99,6 @@ contextBridge.exposeInMainWorld('f2', {
   },
   onLog: on('log'),
   onProgress: on('progress'),
+  onWatch: on('watch'),
   onBusy: on('busy'),
 });
