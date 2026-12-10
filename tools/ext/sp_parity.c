@@ -377,6 +377,70 @@ static int spp_agility_fx_drop(const uint8_t *info) {
     InterlockedIncrement(&g_spp_agi_n[s].gear);
     return 1;
 }
+// ---- footstep guard (12-09 live 204: nobody heard footsteps, a tester heard none of his own). A body's foot sounds come from the
+// mesh-audio-config of its torso / legs parts (config types 1 / 2, prefix "mlb-"); the 204 CUSTOMIZE bodies (composed looks on the armoured
+// twins) often end up with NO such config - live logs show own EffectControls holding only the bag's ("backpack-militia-") - so FireEffect
+// builds "sfx-heel-<surface>" (no prefix), which does not exist: that body is silent on every screen, its own included. When a body's
+// EffectControl has no foot config, add the game's own config of a stand-in leg mesh of its faction / sex, exactly as the engine adds a prop's
+// (OnPropAdded exe 0x140393cb1: pointer at +0x218[n], type 2 at +0x2b8[n], ++n, at most 20). The own-foley / Agility swaps then treat it like
+// any other. t2r-no-foot-guard.txt next to the exe = off. Log "foot guard:".
+static int spp_foot_guard_off(void) { static int c = -1; static uint64_t at; return spp_file("t2r-no-foot-guard.txt", &c, &at, SPP_FILE_MS); }
+static int music_faction(void);
+static int own_female(void);
+static int slot_female(uint32_t slot);
+static const uint8_t *spp_mac_cfg(const char *mesh) {     // the DC map *mesh-audio-config*: {u32 count, u64 *keys (sorted), u64 *values}
+    static const uint8_t *map; static int st;              // 0 not asked, 1 ok, 2 unusable
+    static LONG nl;
+    if (st == 2) return NULL;
+    if (!st) {
+        uint64_t a[1] = {0x1a1434933d069956ULL};           // fnv64("*mesh-audio-config*"), always in the global dc1 data
+        uint64_t p = dc_call(fnv64_rt("lookup-symbol"), 1, a);
+        st = 2;
+        if (p != ~0ULL && p > 0x10000 && !IsBadReadPtr((const void *)(uintptr_t)p, 24)) {
+            const uint8_t *m = (const uint8_t *)(uintptr_t)p;
+            uint32_t n = *(const uint32_t *)m;
+            const uint64_t *k = *(const uint64_t *const *)(m + 8), *v = *(const uint64_t *const *)(m + 0x10);
+            if (n > 16 && n < 100000 && k && v && !IsBadReadPtr(k, 8 * (size_t)n) && !IsBadReadPtr(v, 8 * (size_t)n) && k[0] < k[n / 2] && k[n / 2] < k[n - 1]) { map = m; st = 1; }
+        }
+        xlog("foot guard: *mesh-audio-config* %s", st == 1 ? "found" : "NOT usable - guard off");
+        if (st != 1) return NULL;
+    }
+    uint64_t key = fnv64_rt(mesh);
+    uint32_t n = *(const uint32_t *)map;
+    const uint64_t *k = *(const uint64_t *const *)(map + 8), *v = *(const uint64_t *const *)(map + 0x10);
+    int lo = 0, hi = (int)n - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (k[mid] == key) {
+            const uint8_t *cfg = (const uint8_t *)(uintptr_t)v[mid];
+            if (cfg && !IsBadReadPtr(cfg, SPP_CFG_SIZE) && spp_prefix_is(cfg, "mlb-", 1)) return cfg;
+            break;
+        }
+        if (k[mid] < key) lo = mid + 1; else hi = mid - 1;
+    }
+    if (InterlockedIncrement(&nl) <= 8) xlog("foot guard: no usable config for %s", mesh);
+    return NULL;
+}
+static void spp_foot_guard(uint8_t *ec, int scar, int female, const char *who, uint32_t slot) {
+    static LONG nl;
+    if (!ec || spp_foot_guard_off()) return;
+    uint32_t n = *(uint32_t *)(ec + SPP_EC_N);
+    if (n >= 20) return;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint8_t *cfg = *(const uint8_t *const *)(ec + SPP_EC_CFG + 8 * i);
+        uint32_t type = *(const uint32_t *)(ec + 0x2b8 + 4 * i);
+        if (!cfg || type == 3) continue;
+        if (spp_in_pool(&g_spp_own, cfg) || spp_in_pool(&g_spp_agi, cfg) || spp_in_pool(&g_spp_agi_soft, cfg) || spp_prefix_is(cfg, "mlb-", 1)) return;
+    }
+    const char *mesh = scar ? (female ? "scar-female-a-legs" : "scar-male-a-legs") : (female ? "militia-female-d-legs" : "militia-male-d-legs");
+    const uint8_t *cfg = spp_mac_cfg(mesh);
+    if (!cfg) return;
+    *(const uint8_t **)(ec + SPP_EC_CFG + 8 * n) = cfg;
+    *(uint32_t *)(ec + 0x2b8 + 4 * n) = 2;
+    MemoryBarrier();
+    *(volatile uint32_t *)(ec + SPP_EC_N) = n + 1;
+    if (InterlockedIncrement(&nl) <= 60) xlog("foot guard: %s %u had no foot config (%u configs) - added %s's", who, slot, n, mesh);
+}
 static void spp_own_foley_tick(void) {
     static uint64_t next;
     uint64_t now = GetTickCount64();
@@ -405,6 +469,7 @@ static void spp_own_foley_tick(void) {
             xlog("sp parity: own configs (EffectControl %p, %u):%s", (void *)ec, n, out);
         }
     }
+    if (ec) spp_foot_guard(ec, music_faction(), own_female(), "own body", 0);
     if (ec) spp_swap(ec, &g_spp_own, spp_ownsteps_off(), spp_want_mlb, "own foley (SP player steps / landings / hands, foley-abby mix)");
     // puppets' worn bag: SP enemies never play bag foley (their clips have no bp-effect); our puppets replay player clips, whose
     // bp-effect now finds their bag's config + bank (dc_data_patches.SP_BAG_FOLEY) -> muted on this screen unless t2r-sp-puppet-bag.txt
@@ -416,6 +481,7 @@ static void spp_own_foley_tick(void) {
         uint64_t h = peer ? *(uint64_t *)(peer + 0x60) : 0;
         uint8_t *obj = h ? (uint8_t *)((void *(*)(uint64_t))VMA(0x18000A200))(h) : NULL;
         uint8_t *pec = spp_ec_of(obj);
+        if (pec) spp_foot_guard(pec, is_teammate(s) ? music_faction() : !music_faction(), slot_female(s), "slot", s);
         if (pec) spp_swap(pec, &g_spp_mute, on, spp_want_bag, "puppet worn bag muted (SP: enemies have no bag foley)");
         if (pec) spp_agility_quiet(s, h, pec, now);
         else if (g_spp_agi_st[s].obj) {   // a peer that left / our own slot / a body that is gone must not keep its object pointer: FireEffect matches it on job threads and the engine may reuse the address (our own body)
