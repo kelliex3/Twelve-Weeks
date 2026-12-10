@@ -145,8 +145,17 @@ def stage_features(stage_dir, key, log=print):
     """step 3 of the module docstring; -> number of edges added"""
     import editor_stock
     import openings
-    fx = openings.featuredb(key)
-    if not fx or not (fx["edges"] or fx["posts"] or fx["outlines"]):
+    fx = openings.featuredb(key) or {"edges": [], "posts": [], "outlines": []}
+    fx = {k: list(v) for k, v in fx.items()}
+    ue = os.path.join(HERE, "data", "%s-user-edges.json" % key)       # Scene Editor climb edge tool (Alt+click), saved with Ctrl+S
+    if os.path.exists(ue):
+        n0 = len(fx["edges"])
+        for e in json.load(open(ue, encoding="utf-8")).get("edges", []):   # prev / next count from the file's first edge
+            e = dict(e)
+            for k in ("prev", "next"):
+                e[k] = e[k] if e[k] == 65535 else e[k] + n0
+            fx["edges"].append(e)
+    if not (fx["edges"] or fx["posts"] or fx["outlines"]):
         return 0
     stem = "to1-pvp-%s-ingame" % editor_stock.STOCK[key]["pak"]
     pak = os.path.join(stage_dir, "pak68", stem + ".pak")
