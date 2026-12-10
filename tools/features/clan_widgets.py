@@ -963,6 +963,45 @@ BUYH_X, BUYH_W, BUYH_H = 200.0, 760.0, 170.0
 BUYH_Y = ((770.0 + HUD_SHIFT_U * 3 + 6.0 + 48.0) + 1700.0) / 2 - BUYH_H / 2       # centred between the lives panel's bottom edge and the parts panel's top
 
 
+# Variable Rifle zoom hint (user 12-10: "add a glyph and TO CHANGE ZOOM text at 1/4 height of screen in the center"): one centred Text
+# "|gen:jump| TO CHANGE ZOOM" - the engine draws the jump command's own glyph inline (SPACE / cross / A, device aware, like the store line),
+# so the glyph + words stay centred together in any language. t2r-ext vz_hint_tick shows it while aiming the Variable Rifle.
+VZH_CY, VZH_W, VZH_H, VZH_PT = 540.0, 1800.0, 100.0, 46
+
+
+def add_vz_hint(wdir):
+    """to1/currency-hud: group "vzHint" (full page) > row "vzHintRow" (hidden; alpha + visibility from t2r-ext) > Text "vzHintTx"
+    (cloned from partsAmount, centred both ways)."""
+    path = os.path.join(wdir, "to1", "currency-hud.widget.json")
+    w = json.load(open(path, encoding="utf-8"))
+    items = w["items"]
+    if any(i["name"] == "vzHint" for i in items):
+        return 0
+    root = next(i for i in items if i["name"] == "root")
+    grp = next(i for i in items if i["name"] == "partsRow")
+    txt = next(i for i in items if i["name"] == "partsAmount")
+
+    def group(name, parent, x, y, wd, ht, vis):
+        g = copy.deepcopy(grp)
+        g.update(guid=t2guid.guid(), name=name, parent=parent, visible=vis)
+        g.update({"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 0.0, "anchorMaxN.y": 0.0,
+                  "pivotN.x": 0.0, "pivotN.y": 0.0, "pivotAs.x": x, "pivotAs.y": y, "rectSizeDelta.width": wd, "rectSizeDelta.height": ht})
+        return g
+    fill = {"anchorMinN.x": 0.0, "anchorMinN.y": 0.0, "anchorMaxN.x": 1.0, "anchorMaxN.y": 1.0,
+            "pivotN.x": 0.0, "pivotN.y": 0.0, "pivotAs.x": 0.0, "pivotAs.y": 0.0,
+            "rectSizeDelta.width": 0.0, "rectSizeDelta.height": 0.0}
+    top = group("vzHint", root["guid"], 0.0, 0.0, 3840.0, 2160.0, 1)
+    row = group("vzHintRow", top["guid"], 1920.0 - VZH_W / 2, VZH_CY - VZH_H / 2, VZH_W, VZH_H, 0)
+    t = copy.deepcopy(txt)
+    t.update(guid=t2guid.guid(), name="vzHintTx", parent=row["guid"], visible=1, text="|gen:jump| TO CHANGE ZOOM", cipherId="",
+             pointSize=VZH_PT, alignH=1, alignV=1, multiline=0, depth=0.0)
+    t.update(fill)
+    t.update({"tint.start": 0xFFE6E6E6, "tint.end": 0xFFE6E6E6, "color.a": 255})
+    items.extend([top, row, t])
+    json.dump(w, open(path, "w", encoding="utf-8"), indent=4)
+    return 1
+
+
 def add_buy_hint(wdir):
     """to1/currency-hud: group "buyHint" (full page) > row "buyHintRow" (hidden; alpha driven by t2r-ext) > "buyHintPanel" (backdrop),
     "buyHintPrice" (green number), "buyHintCoin" (parts cog), "buyHintItemA" (armour badge) / "buyHintItemW" (weapon icon, path set
@@ -1787,6 +1826,7 @@ def add_clan_ui(wdir):
     add_melee_free(wdir)
     add_wolf_hud(wdir)
     add_buy_hint(wdir)
+    add_vz_hint(wdir)
     add_hud_counters(wdir)      # last: the other adders clone partsRowIcon (untinted)
     return n, 3
 

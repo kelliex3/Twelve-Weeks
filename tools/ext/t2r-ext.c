@@ -12799,6 +12799,7 @@ static void armor_hit_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
     armor_broadcast();
 }
 static uint64_t hud_widget(const char *group, const char *row, const char *leaf);
+static volatile int g_vz_hint_want;      // vzoom_tick: the Variable Rifle is aimed (feature_vz_hint shows "|gen:jump| TO CHANGE ZOOM")
 static void feature_armor_hit_icon(void) {
     static uint64_t pg;
     static int vis = -1;
@@ -37241,6 +37242,39 @@ static void feature_buy_hint(void) {
         if (vis > 0) { uint64_t a[2] = {wrow, 0}; dc_call(0xccf99aa7589d1af9ULL, 2, a); vis = 0; }
     }
 }
+// Variable Rifle zoom hint (user 12-10: "add a glyph and TO CHANGE ZOOM text at 1/4 height of screen in the center"): widget vzHint/vzHintRow
+// (clan_widgets.add_vz_hint: one centred Text "|gen:jump| TO CHANGE ZOOM", the engine's own device-aware glyph inline) while the Variable Rifle
+// is aimed (g_vz_hint_want, vzoom_tick). Fades in 150 ms / out 200 ms, alpha in 5 % steps. Hidden in menus, down, dead.
+// t2r-no-vz-hint.txt next to the exe: off. Logs "vzhint: ..." (first 8).
+static void feature_vz_hint(void) {
+    static uint64_t pg, wrow, t_ch; static int off = -1, retry, vis = -1, aq = -1, on, nlog; static float f0;
+    if (off < 0) { FILE *f = exe_side_open("t2r-no-vz-hint.txt", "r"); off = f != NULL; if (f) fclose(f); if (off) xlog("vzhint: off (t2r-no-vz-hint.txt)"); }
+    if (off) return;
+    uint64_t page = *(uint64_t *)VMA(0x180189BA0);
+    if (page != pg) { pg = page; wrow = 0; vis = aq = -1; on = 0; f0 = 0.0f; t_ch = 0; }
+    if (!page) return;
+    int want = g_vz_hint_want && !hud_hidden() && !g_downed && !g_down_dying && local_hp() > 0.0f;
+    if (!want && vis <= 0 && !on) return;                    // idle: no engine calls
+    if (retry > 0) { retry--; return; }
+    if (!wrow) {
+        wrow = hud_widget("vzHint", "vzHintRow", NULL);
+        if (!wrow) { retry = 120; if (LOGCAP(nlog, 3)) xlog("vzhint: widget vzHint/vzHintRow not found (old widget pak?)"); return; }
+    }
+    uint64_t now = GetTickCount64();
+    static float fcur;
+    if (want != on) { f0 = fcur; t_ch = now; on = want; if (LOGCAP(nlog, 8)) xlog("vzhint: %s", want ? "shown (Variable Rifle aimed)" : "hidden"); }
+    float d = (float)(now - t_ch) / (on ? 150.0f : 200.0f); if (d > 1.0f) d = 1.0f;
+    fcur = on ? f0 + (1.0f - f0) * d : f0 * (1.0f - d);
+    int q = (int)(fcur * 20.0f + 0.5f) * 5;
+    if (q != aq) {                                             // alpha before visibility: no frame at the old alpha
+        union { float f; uint32_t u; } al = {q / 100.0f};
+        uint64_t a[2] = {wrow, al.u};
+        dc_call(0x48d6c1859a4eba13ULL /* gui2-set-widget-alpha */, 2, a);
+        aq = q;
+    }
+    int v = q > 0;
+    if (v != (vis > 0)) { uint64_t a[2] = {wrow, (uint64_t)v}; dc_call(0xccf99aa7589d1af9ULL /* gui2-set-widget-visible */, 2, a); vis = v; }
+}
 #include "sub_diag.c"
 // ---------------------------------------------------------------- team-only vox (2013)
 // Vox lines travel as peer msg 10 [u8 speaker slot][u64 line sid] -> winmm FUN_18004b930, which
@@ -59242,7 +59276,7 @@ static void marker_draw_hook(void) {
     hud_geom();
     g_marker_tramp();
     LARGE_INTEGER dq0_, dq1_; QueryPerformanceCounter(&dq0_);      // perf30: our HUD draw work (not the engine marker draw above)
-    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_counter_bd_fit(); feature_buy_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); hud_style_tick(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
+    if (g_frame) { g_draw_frame++; feature_nametags(); feature_notify_draw(); feature_spawn_view(); feature_award_popups(); imm_honours_draw(); feature_armor_hit_icon(); shield_hit_draw(); feature_armor_hud(); feature_upgrade_hud(); feature_melee_free_hud(); feature_wolf_hud(); feature_armor_banner(); feature_supply_counter(); feature_counter_bd_fit(); feature_buy_hint(); feature_vz_hint(); feature_sub_diag(); feature_spawn_together(); feature_radar_pulses(); sd_radar_draw(); radar_box_frame(); feature_team_figures(); feature_hud_lives(); hud_style_tick(); if (g_draw_frame % 120 == 0) nan_ray_tick(); feature_int_hud(); feature_interrogation_draw(); world_prompt_render("draw"); world_prompt_draw(); world_prompt_grey_draw(); feature_msg_tag_draw(); feature_killfeed_draw(); hc_draw(); feature_lo_warn_draw(); bow_dots_draw(); mdg_bar_draw(); afk_draw(); rayd_draw(); replay_draw(); }
     QueryPerformanceCounter(&dq1_);
     if (g_pl_counting) { int64_t dd_ = dq1_.QuadPart - dq0_.QuadPart; g_pl_dr_sum += dd_; g_pl_dr_n++; if (dd_ > g_pl_dr_max) g_pl_dr_max = dd_; }
 }
@@ -73995,12 +74029,13 @@ static void vzoom_tick(void) {
     static int held, xi_tried; static uint64_t last_aim;
     typedef DWORD (WINAPI *fn_xs)(DWORD, void *);
     static fn_xs xs;
-    if (!g_vzoom_gun) { held = 1; g_vzoom_pulse = 0; vz_reset("weapon changed / not in a match"); return; }           // (held = 1: a press carried over from before is not an edge)
+    if (!g_vzoom_gun) { held = 1; g_vzoom_pulse = 0; g_vz_hint_want = 0; vz_reset("weapon changed / not in a match"); return; }           // (held = 1: a press carried over from before is not an edge)
     uint64_t none = 0, ac = fnv64("aim"), jc = fnv64("jump");
     uint64_t ra = dc_call(fnv64("joypad-command-active?"), 1, &ac), zb = dc_call(fnv64("get-current-zoom-blend"), 0, &none);
     float z = 0; if (zb != ~0ULL) memcpy(&z, &zb, 4);
     int aiming = (ra != ~0ULL && (ra & 0xff)) || (game_focused() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) || (z > 0.05f && z < 8.0f);
     if (aiming) last_aim = g_frame;
+    g_vz_hint_want = aiming && !exec_input_blocked();
     if (g_vzoom_log_pending) {
         g_vzoom_log_pending = 0;
         static int lg; if (LOGCAP(lg, 60)) xlog("variable rifle: scope update took the press (scope blend before %.4f, zoom blend now %.2f) - forced settled", g_vzoom_blend_seen, z);
@@ -74013,7 +74048,7 @@ static void vzoom_tick(void) {
     if (!xi_tried) { xi_tried = 1; HMODULE m = LoadLibraryA("xinput1_4.dll"); if (m) xs = (fn_xs)GetProcAddress(m, "XInputGetState"); }
     if (!on && xs && game_focused()) {     // (pad_state: once per frame, empty slots re-probed every 2 s - polling 4 empty slots every frame stalls)
         WORD pb = 0; BYTE l, r; SHORT x, y;
-        if (pad_state(&pb, &l, &r, &x, &y) && (pb & 0x1000)) on = 1;   // A (X on a PlayStation pad through the game's own command below)
+        if (pad_ui(&pb, &l, &r, &x, &y) && (pb & 0x1000)) on = 1;   // A / cross: pad_ui = XInput + the game's own pad bits (user 12-10: "controller players cant zoom in the scope" - a PlayStation pad without Steam Input is no XInput device, and the jump command below reads 0 while player-disable-jump holds it)
     }
     if (!on) { uint64_t rj = dc_call(fnv64("joypad-command-active?"), 1, &jc); on = rj != ~0ULL && (rj & 0xff); }
     if (aiming || g_frame - last_aim < 6) dc_call(fnv64("player-disable-jump"), 0, &none);   // (a few frames of grace: the press that ends the aim must not jump either)
