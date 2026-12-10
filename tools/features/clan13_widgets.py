@@ -9,7 +9,7 @@ The launcher scrolls one long page; a widget page cannot clip a scroll, so the s
   "ov"     STATUS UPDATES (4 cards) | SUPPLIES (5 tiles) | CAMP (morale line, clans won / lost)
   "sv"     SURVIVORS (4 x 5 cells, scrolls) | the focused member (tagline, CLOSE TO, LATELY)
   "rds"    RAIDS (4 rows) | the focused raid (brought home, verdict, 4 bars with the need tick, loot cards)
-  "jrn"    JOURNAL: < WEEK n OF 12 > and its 7 day entries | the focused day: headline, the day's facts, its paragraphs
+  "jrn"    JOURNAL: one button, READ THE JOURNAL; the 3D book holds everything (contents, entries, stories)
   "mst"    MATCH STATS, the flat list: over the RAIDS tab, F / the pad's menu-action on a raid lists every player of that match (t2r-clan-xs-old.txt keeps it)
   "mst2"   PLAYER STATS: the same opening, US and THE ENEMY sections of tall rows - face (the award's expression), role word, MOST <STAT>, name, the stat columns, PARTS
            (also opened by the RAIDS header button "rdBtn", SELECT / A on a raid, and the footer prompt)
@@ -161,12 +161,7 @@ JR_L1, JR_R0 = 2260, 2400
 JR_RY0, JR_RDY, JR_TW, JR_TH, JR_TDX, JR_TOP = 464, 476, 280, 352, 304, 52
 JR_SB_X = 2288
 NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 1064, 33, 57, 44, 30, 1880
-JT_HERO_Y, JT_HERO_H, JT_BTN_Y, JT_BTN_H = 516, 412, 236, 120     # THE JOURNAL card (12-08) = the grid's first tile top; the button inside it
-JT_DAY_Y = JT_HERO_Y + JT_HERO_H + 88                  # the focused day's section line
-JT_RAID_Y, JT_RAID_H = JT_DAY_Y + 160, 240
-JT_SURV_Y = JT_RAID_Y + JT_RAID_H + 32
-JT_SURV_H = JR_RY0 + 2 * JR_RDY + JR_TOP + JR_TH - JT_SURV_Y   # ends on the grid's last row bottom
-JT_SURV = (("SURVIVORS", "c13-person"), ("HEALTHY", "c13-medicine"), ("HUNGRY", "c13-food"), ("SICK", "c13-pills"))
+JT_BTN_W, JT_BTN_H, JT_BTN_CY = 1240, 180, 1146                # the JOURNAL tab's only widget: READ THE JOURNAL, centred on the content area (452 .. 1840)
 # MISSIONS: the ladder (3 tiers) + the mission column; the pick list (CHOOSE A MISSION)
 NMS = 8
 MS_LX, MS_LY0, MS_LDY, MS_PW, MS_PH = 148, 580, 300, 256, 164
@@ -329,52 +324,15 @@ def build_page(main):
         b.text(f"ltNm{k}", g, nr.lm(RD_IN + 88, RD_LT_H / 2 + 24 - 22, lw - 150, 44), "", nr.pt(15), nr.GREY, tracking=1)
         nr.dot(b, g, f"ltNew{k}", lw - 28, 28, visible=0)
 
-    # ---------------------------------------------------------------- JOURNAL: a row per week (newest first), its day tiles; 3 rows visible
+    # ---------------------------------------------------------------- JOURNAL: the tab is ONE button. The 3D book (re/journal-mp-plan-1208.md) holds the contents (the days, drawn), the entries, the stories.
     jr = b.group("jrn", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
-    for r in range(JR_ROWS):
-        rg = b.group(f"jrR{r}", jr, b.tl(0, JR_RY0 + r * JR_RDY, 3840, JR_RDY))["guid"]
-        _sec(b, rg, f"jrS{r}", nr.L0, JR_L1, 0, "WEEK 2", "4 | 3  WON | LOST")
-        for c in range(JR_COLS):
-            g = nr.plain_tile(b, rg, f"jd{r}_{c}", nr.L0 + c * JR_TDX, JR_TOP, JR_TW, JR_TH)
-            b.text(f"jd{r}_{c}Dy", g, nr.lm(24, 52 - 24, JR_TW - 40, 48), "", nr.pt(17), nr.GREY, tracking=3)
-            nr.dot(b, g, f"jd{r}_{c}D", JR_TW - 30, 52, visible=0)
-            b.text(f"jd{r}_{c}M", g, nr.lm(24, 164 - 26, JR_TW - 40, 52), "", nr.pt(15), nr.GREY, tracking=2)
-            b.text(f"jd{r}_{c}W", g, nr.lm(24, 236 - 30, JR_TW - 40, 60), "", nr.pt(20), nr.GREY, tracking=3)
-            b.rect(f"jd{r}_{c}B", g, b.tl(24, 300, JR_TW - 48, 6), nr.WHITE, 230)
-    nr.focus_frame(b, jr, "jrFo")
-    nr.scroll_v(b, jr, "jrSb", JR_SB_X, JR_RY0, 1860, 0.0, 0.5)
-    # 12-08 (user): the journal is ONE book; this tab is its index. No lore text here: THE JOURNAL card (READ THE JOURNAL opens the 3D book, re/journal-mp-plan-1208.md,
-    # at the newest unread entry, else where the player left it; the book has its own DAYS list) + the focused day's facts (headline, raid, survivors).
-    jt = b.group("jtPane", jr, b.tl(0, 0, 3840, 2160))["guid"]
-    JW = nr.R1 - JR_R0
-    _sec(b, jt, "jbS", JR_R0, nr.R1, JR_RY0, "THE JOURNAL")
-    hb = nr.plain_tile(b, jt, "jbT", JR_R0, JT_HERO_Y, JW, JT_HERO_H)
-    b.image("jbIc", hb, b.tl(48, 116 - 60, 120, 120), "streaming/t2r/icons/c13-journal.png", nr.WHITE, 230, scaleMode="StretchAspect")
-    b.text("jbDays", hb, nr.lm(200, 92 - 34, JW - 240, 68), "", nr.pt(30), nr.WHITE, tracking=2)
-    b.text("jbLast", hb, nr.lm(200, 150 - 24, JW - 240, 48), "", nr.pt(18), nr.GREY, tracking=3)
-    bj = b.group("jtB", hb, b.tl(48, JT_BTN_Y, JW - 96, JT_BTN_H))["guid"]       # a boxed key prompt, big: the key glyph + READ THE JOURNAL, centred as one block
+    bj = b.group("jtB", jr, b.tl((3840 - JT_BTN_W) / 2, JT_BTN_CY - JT_BTN_H / 2, JT_BTN_W, JT_BTN_H))["guid"]   # a boxed key prompt, big: glyph + label centred as one block
     b.rect("jtBBg", bj, b.fill(), 0xFF141414, 220)
-    for sd, bx in (("T", b.tl(0, 0, JW - 96, 4)), ("B", b.tl(0, JT_BTN_H - 4, JW - 96, 4)), ("L", b.tl(0, 0, 4, JT_BTN_H)), ("R", b.tl(JW - 96 - 4, 0, 4, JT_BTN_H))):
+    for sd, bx in (("T", b.tl(0, 0, JT_BTN_W, 4)), ("B", b.tl(0, JT_BTN_H - 4, JT_BTN_W, 4)), ("L", b.tl(0, 0, 4, JT_BTN_H)), ("R", b.tl(JT_BTN_W - 4, 0, 4, JT_BTN_H))):
         b.rect("jtB" + sd, bj, bx, nr.WHITE, 70)
-    b.image("jtBKg", bj, b.tl(0, (JT_BTN_H - 64) / 2, 64, 64), "menu:select", 0xFFFFFFFF)
-    b.text("jtBTx", bj, nr.lm(90, JT_BTN_H / 2 - 32, 900, 64), "READ THE JOURNAL", nr.pt(28), nr.WHITE, tracking=4)
-    _sec(b, jt, "jtS", JR_R0, nr.R1, JT_DAY_Y, "")
-    b.text("jtTitle", jt, nr.lm(JR_R0, JT_DAY_Y + 96 - 50, JW, 100), "", nr.pt(38), nr.WHITE, tracking=2)
-    rt = nr.plain_tile(b, jt, "jrd", JR_R0, JT_RAID_Y, JW, JT_RAID_H)          # RAID: [map icon] RAID / map ... RESULT / WON ... SUPPLIES / brought | needed
-    cy = JT_RAID_H / 2.0
-    b.image("jrdIc", rt, b.tl(48, cy - 44, 88, 88), "streaming/t2r/icons/c13-map.png", nr.WHITE, 220, scaleMode="StretchAspect")
-    b.text("jrdLb", rt, nr.lm(168, cy - 36 - 24, 600, 48), "RAID", nr.pt(16), nr.GREY, tracking=3)
-    b.text("jrdV", rt, nr.lm(168, cy + 20 - 38, 640, 76), "", nr.pt(34), nr.WHITE, tracking=1)
-    for j, lab in enumerate(("RESULT", "SUPPLIES")):
-        xr = JW - 48 - (1 - j) * 340
-        b.text(f"jrd{j}L", rt, nr.lm(xr - 320, cy - 36 - 24, 320, 48, right=1), lab, nr.pt(16), nr.GREY, align=2, tracking=3)
-        b.text(f"jrd{j}V", rt, nr.lm(xr - 320, cy + 20 - 38, 320, 76, right=1), "", nr.pt(34), nr.WHITE, align=2, tracking=1)
-    sw = (JW - 3 * 32) / 4.0
-    for k, (lab, ic) in enumerate(JT_SURV):                       # the camp that night: an icon, the figure, the label, centred in the tile
-        g = nr.plain_tile(b, jt, f"jsv{k}", JR_R0 + k * (sw + 32), JT_SURV_Y, sw, JT_SURV_H)
-        b.image(f"jsv{k}Ic", g, b.tl((sw - 80) / 2, JT_SURV_H / 2 - 118, 80, 80), "streaming/t2r/icons/%s.png" % ic, nr.WHITE, 220, scaleMode="StretchAspect")
-        b.text(f"jsv{k}V", g, nr.lm(0, JT_SURV_H / 2 + 36 - 40, sw, 80), "", nr.pt(40), nr.WHITE, align=1, tracking=1)
-        b.text(f"jsv{k}L", g, nr.lm(0, JT_SURV_H / 2 + 104 - 22, sw, 44), lab, nr.pt(16), nr.GREY, align=1, tracking=3)
+    b.image("jtBKg", bj, b.tl(0, (JT_BTN_H - 80) / 2, 80, 80), "menu:select", 0xFFFFFFFF)
+    b.text("jtBTx", bj, nr.lm(110, JT_BTN_H / 2 - 40, 1000, 80), "READ THE JOURNAL", nr.pt(36), nr.WHITE, tracking=4)
+    nr.dot(b, bj, "jtBNew", JT_BTN_W - 40, 40, visible=0)              # unread entries in the book
 
     # ---------------------------------------------------------------- MISSIONS
     ms = b.group("ms", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
@@ -932,67 +890,14 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
         if not (ms or "").startswith("running") and ms != "none":
             prompts = [("menu:select", "SELECT", ms != "chosen", "menu:select")] + prompts
     else:
-        D, G, K = _lines(secs.get(6, ""), "D"), _lines(secs.get(6, ""), "G"), _lines(secs.get(6, ""), "K")
-        top = int(K[0][2]) if K else 1
-        wks = list(range(top, 0, -1))
-        fwk = int(K[0][1]) if K else top
-        fr = wks.index(fwk) if fwk in wks else 0
-        r0 = max(0, min(fr - 1, len(wks) - JR_ROWS))
-        rows_f = [d for d in D if int(d[3]) == fwk]
-        fc = len(rows_f) - 1 if jfoc is None else max(0, min(jfoc, len(rows_f) - 1))
-        for r in range(JR_ROWS):
-            on = r0 + r < len(wks)
-            vis(f"jrR{r}", on)
-            if not on:
-                continue
-            wk = wks[r0 + r]
-            rows = [d for d in D if int(d[3]) == wk]
-            won, lost = sum(1 for d in rows if d[8] == "1"), sum(1 for d in rows if d[8] == "0")
-            act = wk == fwk
-            _sect(by, f"jrS{r}", nr.L0, JR_L1, (f"WEEK {wk}" if act else _grey(f"WEEK {wk}")) + "  " + _grey("OF 12"), f"{won} | {lost}  WON | LOST")
-            c0 = max(0, len(rows) - JR_COLS) if not act else max(0, min(fc - JR_COLS + 1, len(rows) - JR_COLS))
-            for c in range(JR_COLS):
-                vis(f"jd{r}_{c}", c0 + c < len(rows))
-                if c0 + c >= len(rows):
-                    continue
-                d = rows[c0 + c]
-                f = act and c0 + c == fc
-                _tile(by, f"jd{r}_{c}", f)
-                txt(f"jd{r}_{c}Dy", f"DAY {d[2]}" if int(d[1]) > 0 else "THE START")
-                fit(f"jd{r}_{c}M", (d[7].upper() or d[5]) if f else _grey(d[7].upper() or d[5]), JR_TW - 40)
-                wl = "WON" if d[8] == "1" else "LOST" if d[8] == "0" else ""
-                txt(f"jd{r}_{c}W", wl if (act and d[8] == "1") or f else _grey(wl))
-                vis(f"jd{r}_{c}B", d[8] in ("0", "1")); by[f"jd{r}_{c}B"]["color.a"] = (230 if act else 110) if d[8] == "1" else 40
-                vis(f"jd{r}_{c}D", d[15] == "1")
-                if f:
-                    nr.demo_frame(by, "jrFo", nr.L0 + c * JR_TDX, JR_RY0 + r * JR_RDY + JR_TOP, JR_TW, JR_TH)
-        vis("jrSbT", len(wks) > JR_ROWS); vis("jrSbH", len(wks) > JR_ROWS)
-        vis("jtPane", bool(rows_f))
-        if not rows_f:
-            vis("ldTx", True); txt("ldTx", "NOTHING IS WRITTEN IN THE JOURNAL YET")
-        else:
-            d = rows_f[fc]
-            # THE JOURNAL card: the whole book (every day written so far), the newest entry
-            nd = len([x for x in D if int(x[1]) > 0])
-            last = max(D, key=lambda x: int(x[4]))
-            _sect(by, "jbS", JR_R0, nr.R1, "THE JOURNAL")
-            txt("jbDays", "%d DAYS WRITTEN" % nd)
-            txt("jbLast", "NEWEST ENTRY   WEEK %s  |  DAY %s" % (last[3], last[2]))
-            from chat_widgets import twf
-            bt = twf("READ THE JOURNAL", by["jtBTx"]["pointSize"]) + 15 * by["jtBTx"].get("tracking.x", 0.0) * 0.25     # (clan13_profile.tw)
-            bx = (nr.R1 - JR_R0 - 96 - (64 + 26 + bt)) / 2.0 + 9                           # key glyph + label centred in the button (+9: the ring glyph's own margin, ink-measured)
-            by["jtBKg"]["pivotAs.x"] = bx; by["jtBTx"]["pivotAs.x"] = bx + 90
-            # the focused day: headline, raid, the camp that night (no lore text: that is the book's)
-            _sect(by, "jtS", JR_R0, nr.R1, f"WEEK {fwk}  |  DAY {d[2]}" if int(d[1]) > 0 else "WEEK 1  |  THE START")
-            fit("jtTitle", d[5])
-            raid = bool(d[7])
-            txt("jrdV", d[7] if raid else _grey("NO RAID"))
-            txt("jrd0V", ("WON" if d[8] == "1" else "LOST" if d[8] == "0" else "-") if raid else _grey("-"))
-            txt("jrd1V", (f"{d[9]} " + _grey(f"| {d[10]}")) if int(d[10]) > 0 else _grey("-"))
-            h, u, sk, dn = int(d[11]), int(d[12]), int(d[13]), int(d[14])
-            for k, v in enumerate((h + u + sk, h, u, sk)):
-                txt(f"jsv{k}V", (str(v) + (_grey(f" {dn:+d}") if k == 0 and dn else "")) if h >= 0 else _grey("-"))
-        prompts = [("A / D", "DAY", True, None), ("W / S", "WEEK", True, None)] + prompts
+        D = _lines(secs.get(6, ""), "D")
+        from chat_widgets import twf
+        bt = twf("READ THE JOURNAL", by["jtBTx"]["pointSize"]) + 15 * by["jtBTx"].get("tracking.x", 0.0) * 0.25     # (clan13_profile.tw)
+        bx = (JT_BTN_W - (80 + 30 + bt)) / 2.0 + 11                                     # glyph + label centred in the box (+11: the ring glyph's own margin, ink-measured)
+        by["jtBKg"]["pivotAs.x"] = bx; by["jtBTx"]["pivotAs.x"] = bx + 110
+        vis("jtBNew", any(d[15] == "1" for d in D))
+        if not D:
+            vis("jtB", False); vis("ldTx", True); txt("ldTx", "NOTHING IS WRITTEN IN THE JOURNAL YET")
     nr.demo_prompts(by, [(k, l, on, gl) for k, l, on, gl in prompts])
     return w
 
