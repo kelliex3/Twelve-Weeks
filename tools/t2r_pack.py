@@ -322,11 +322,16 @@ def dsar_write(data, cuts, align=None):
         comp = list(ex.map(lambda ab: _lz4_chunk(bytes(mv[ab[0]:ab[1]]), cache_dir), spans, chunksize=4))
     if cache_dir:
         _prune_cache(cache_dir)
+    # T2R_PACK_SLACK (MiB, default 0 = the old layout): zero room at the end of the main payload (before the Part I side cut, or at the very
+    # end when there is no side), so tools/quickpack.py update can place grown / new chunks of a later small edit in place without moving
+    # the side region (a moved side region = every part1.dat byte re-encrypted = a full-size patch download).
+    slack = int(os.environ.get("T2R_PACK_SLACK", "0") or "0") << 20
     for (a, b), c in zip(spans, comp):
-        if align and a == align[0] and pos % align[1] != align[2]:
-            padn = (align[2] - pos) % align[1]
+        if align and a == align[0] and (slack or pos % align[1] != align[2]):
+            padn = (align[2] - pos) % align[1] + slack
             blocks.append(b"\0" * padn)
             pos += padn
+            slack = 0
         tag = DSAR_TAG
         entries.append((pos, b - a, len(c), b, tag))
         blocks.append(c)
@@ -335,6 +340,8 @@ def dsar_write(data, cuts, align=None):
         if pad and (a, b) != spans[-1]:
             blocks.append(b"\0" * pad)
             pos += pad
+    if slack and not align:                              # no side cut: the room goes at the end of the payload
+        blocks.append(b"\0" * (((-pos) & 0xF) + slack))
     head = struct.pack("<4sIIIQ", b"DSAR", 0x00010003, n, data_start, len(data)) + b"PADDING*" + b"\0" * 8
     dir_ = bytearray()
     for off, usz, csz, uend, tag in entries:

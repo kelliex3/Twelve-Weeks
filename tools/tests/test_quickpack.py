@@ -72,10 +72,15 @@ def decode(data, p1):
     return out, ok
 
 
-def run(name, files, side, changes, slack=0):
+def run(name, files, side, changes, slack=0, build_slack=0):
     d = tempfile.mkdtemp(prefix="qp_")
     try:
-        data, p1 = build(files, side, d)
+        os.environ["T2R_PACK_SLACK"] = str(build_slack)
+        try:
+            data, p1 = build(files, side, d)
+        finally:
+            os.environ.pop("T2R_PACK_SLACK")
+        p1_before = open(p1, "rb").read()
         before, ok0 = decode(data, p1)
         check(before == files and ok0, f"{name}: full pack decodes")
         pl = qp.Payload(data, p1, writable=True)
@@ -90,6 +95,9 @@ def run(name, files, side, changes, slack=0):
         got, ok1 = decode(data, p1)
         check(got == want, f"{name}: in-place update decodes to the new files ({st.get('changed')} changed)")
         check(ok1, f"{name}: header / trailers / hashes / rows consistent")
+        if build_slack and not any(p in side for p in changes):
+            p1_after = open(p1, "rb").read()
+            check(p1_after[:-16] == p1_before[:-16], f"{name}: part1.dat side bytes untouched (only the build id trailer)")
         d2 = os.path.join(d, "full")
         os.makedirs(d2)
         full, _ = decode(*build(want, side, d2))
@@ -117,6 +125,8 @@ def main():
     run("many at once", base, side, {**{f"actor97/f{i:02d}.pak": rnd(random.Random(i).randint(1000, 900000), 5000 + i) for i in range(0, 40, 3)},
                                     side[0]: rnd(310000, 6000), "zz/new.bin": b"x" * 77}, slack=0x10000 * 64)
     run("header growth (many new files)", base, side, {f"t/{i:04d}.txt": b"%d" % i for i in range(3000)}, slack=0x10000 * 16)
+    run("full build with T2R_PACK_SLACK=1: grow, no relayout", base, side, {"actor97/f01.pak": rnd(900000, 1001),
+                                                                            "gtex1/streaming/t2r/pn/204-b.png": rnd(70000, 77)}, build_slack=1)
     try:
         run("no slack -> refused", base, side, {"actor97/f01.pak": rnd(900000, 1001)})
         check(False, "no slack: update should have been refused")

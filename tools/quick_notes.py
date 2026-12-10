@@ -86,22 +86,51 @@ def main():
             shutil.copyfile(os.path.join(stage, "gtex1", "streaming", "t2r", "pn", nm), d)
             puts.append(("gtex1/streaming/t2r/pn/" + nm, d))
         t3 = time.perf_counter()
-        # 3. language tables untouched?
+        # 3. language tables: a notes line that is a translation key (tools/loc) is a widget cipher (loc_widgets.apply), read from
+        #    text2/<lang>.common. Bring every table of the pack in step with this registry, the way loc_tables.finish_language_tables
+        #    writes the ciphers: current ciphers = English text or the language's translation; ciphers of texts no page uses any more
+        #    are dropped (any sid that is the cipher of a translation key but not in the registry and not in re/modfs' own eng.common).
         if a.data:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import quickpack
             import loc_tables
+            import locdata
+            t4 = time.perf_counter()
+            keys = set()
+            for c in (locdata.codes() or ["pl"]):
+                keys |= {k for _, k, v, _, _ in locdata.load(c) if "%" not in k and "{" not in k}
+            universe = {loc_widgets.fnv64(loc_widgets.cipher_name(k)) for k in keys}
+            base = set(loc_tables.load(os.path.join(tree, "re", "modfs", "text2", "eng.common")))
+            cdir = {n: loc_widgets.fnv64(n) for n in loc_widgets.REGISTRY}
+            cur = set(cdir.values())
             pl = quickpack.Payload(a.data, a.part1)
             ar = quickpack.Archive(pl)
-            ef = os.path.join(tmp, "eng.common")
-            open(ef, "wb").write(ar.file("text2/eng.common"))
+            tabs = sorted(p for p in ar.files if p.startswith("text2/") and p.endswith(".common"))
+            nchg = 0
+            for rel in tabs:
+                code = rel[len("text2/"):-len(".common")]
+                src = os.path.join(tmp, "in-" + code + ".common")
+                old = ar.file(rel)
+                open(src, "wb").write(old)
+                tab = loc_tables.load(src)
+                drop = [s for s in tab if s in universe and s not in cur and s not in base]
+                for s in drop:
+                    del tab[s]
+                key = loc_tables.LANGS.get(code)
+                tr = loc_tables._translations(key)[0] if key else {}
+                for name, text in loc_widgets.REGISTRY.items():
+                    s = text.strip()
+                    tab[cdir[name]] = (text.replace(s, tr[s]) if key and s in tr else text).encode("utf-8")
+                dst = os.path.join(a.out, "text2-" + code + ".common")
+                loc_tables.save(dst, tab)
+                if open(dst, "rb").read() != old:
+                    puts.append((rel, dst))
+                    nchg += 1
+                    print(f"quick_notes: {rel}: {len(drop)} old cipher(s) dropped, {len(cur)} current")
+                else:
+                    os.remove(dst)
             pl.close()
-            eng = loc_tables.load(ef)
-            miss = [n for n, t in loc_widgets.REGISTRY.items() if eng.get(loc_widgets.fnv64(n)) != t.encode("utf-8")]
-            if miss:
-                raise SystemExit(f"quick_notes: {len(miss)} widget cipher(s) not in the pack's language tables (e.g. {miss[0]} = "
-                                 f"{loc_widgets.REGISTRY[miss[0]][:60]!r}): the notes text is a translation key now - needs a data build")
-            print(f"quick_notes: {len(loc_widgets.REGISTRY)} widget ciphers all in text2/eng.common (language tables unchanged)")
+            print(f"quick_notes: language tables: {nchg} of {len(tabs)} changed ({time.perf_counter() - t4:.1f} s)")
         with open(os.path.join(a.out, "put.tsv"), "w", encoding="utf-8", newline="\n") as f:
             for k, p in puts:
                 f.write(f"{k}\t{p}\n")
