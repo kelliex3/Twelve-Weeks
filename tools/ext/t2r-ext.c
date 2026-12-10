@@ -48881,12 +48881,14 @@ static int bv_joint(uint64_t h, int k, float *out) {
     if (++jbad[k] > 30) { jsid[k] = 0; jtry[k] = 3; }
     return 0;
 }
+static int g_grass_vis_old;   // t2r-grass-vis-old.txt next to the exe: body visibility rays stop on tall grass again (before 12-10)
 static void body_vis_tick(void) {
     typedef uint8_t *(*fn_peer)(uint32_t);
     typedef void *(*fn_proc)(uint64_t);
     typedef const float *(*fn_loc)(void *, float *);
     static uint64_t job[T2R_MAX_PEERS][BV_N], jh[T2R_MAX_PEERS];
     static float jd[T2R_MAX_PEERS][BV_N];
+    static float jtol[T2R_MAX_PEERS];          // how close to the body point a hit still counts as the body itself
     static int off_cnt[T2R_MAX_PEERS];
     uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
     uint32_t me = *(uint32_t *)VMA(0x180138090);
@@ -48895,6 +48897,9 @@ static void body_vis_tick(void) {
     // camera code), so have_cam was never true here, no ray was ever kicked and g_tag_hidden stayed 0 for ever (logs: no "body vis:" line at all).
     // The render camera captured by the render hook is the primary source, the script call only the fallback.
     float cp[3], cdir[3]; int have_cam = cam_pos_dir(cp, cdir);
+    {   static uint64_t gv_at; uint64_t gv_now = GetTickCount64();
+        if (!gv_at || gv_now - gv_at > 2000) { gv_at = gv_now; FILE *f = exe_side_open("t2r-grass-vis-old.txt", "r"); int o = f != NULL; if (f) fclose(f);
+            if (o != g_grass_vis_old) xlog("body vis: %s", o ? "t2r-grass-vis-old.txt - tall grass blocks the rays again" : "rays pass tall grass (standing / crouching enemies)"); g_grass_vis_old = o; } }
     {   static int ncam; static int lastcam = -1;
         if (have_cam != lastcam && ncam++ < 10) { lastcam = have_cam; xlog("body vis: camera %s", have_cam ? "available" : "NOT available - no visibility rays"); } }
     for (uint32_t slot = 0; slot < T2R_MAX_PEERS; slot++) {
@@ -48917,7 +48922,7 @@ static void body_vis_tick(void) {
                 if (jh[slot] != h) continue;
                 float w = BV_PT[k].w;
                 nv++; tw += w;
-                if (!(t >= 0.0f && t < 1.0f && (1.0f - t) * jd[slot][k] > 0.35f)) { cw += w; ncl++; }
+                if (!(t >= 0.0f && t < 1.0f && (1.0f - t) * jd[slot][k] > (jtol[slot] > 0.0f ? jtol[slot] : 0.35f))) { cw += w; ncl++; }
             }
             if (nv && jh[slot] == h) {
                 float frac = cw / tw;
@@ -48950,6 +48955,12 @@ static void body_vis_tick(void) {
             if (al > 0.1f && al < 2.0f) { fx = ax / al; fz = az / al; }
         }
         jh[slot] = h;
+        // user 12-10: "i think u cant ping people in grass, grass invis collision is blocking it even though it shouldnt". The 0x207 static mask
+        // stops on the tall-grass collision (kind 3, ~0.45 m above the ground), so a standing / crouching enemy in grass counted as hidden: no
+        // nametag, no mark. Standing / crouching now use winmm's shot mask 0x1b07 (passes grass, stops on walls and bodies: a hit within 0.6 m
+        // of the body point is the enemy's own body). Lying enemies keep 0x207: prone in grass stays hidden until aimed at (feature_prone_spot).
+        int grass_pass = !lying && !g_grass_vis_old;
+        jtol[slot] = grass_pass ? 0.6f : 0.35f;
         for (int k = 0; k < BV_N; k++) {
             float p[3];
             if (!bv_joint(h, k, p)) {
@@ -48959,7 +48970,7 @@ static void body_vis_tick(void) {
             } else p[1] += BV_PT[k].up;
             float ex = p[0] - cp[0], ey = p[1] - cp[1], ez = p[2] - cp[2];
             jd[slot][k] = __builtin_sqrtf(ex * ex + ey * ey + ez * ez);
-            job[slot][k] = world_ray_kick(cp, p);
+            job[slot][k] = grass_pass ? world_ray_kick_m(cp, p, 0, 0x1b07) : world_ray_kick(cp, p);
         }
     }
     // 2013 is-line-in-smoke: tags / marks / mark outlines need a line to the enemy that does not cross a live smoke cloud
