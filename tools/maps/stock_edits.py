@@ -5,7 +5,8 @@ The stock maps had no such step: a designer's Geometry edit / Collision edit on 
 placed in a stock level pak drew nothing, because no pak68.txt block loaded its actor.
 
 stage(stage_dir, paths, order) (build_dll, after the level pak copies):
-  1. level edits: for every stock map with data/<key>-geoedits.json / -colledits.json, level_edit.build_edits(geoedit.edits_for(key) + the
+  1. level edits: for every stock map with data/<key>-geoedits.json / -colledits.json / -level-edits.json (script-written level_edit entries,
+     e.g. school_lane.py), level_edit.build_edits(geoedit.edits_for(key) + those + the
      visibility opening around what moved / went) -> pak68/<level>.pak and <level>-phys.pak, added to the manifest.  They keep the stock names
      and shadow the game's own copies, like the SP maps' edited levels.  The opening (level_edit.auto_vis_edits) runs on the map's geometry
      levels (the stock maps' levels are all t2r-* packages, which the SP maps' skip list leaves out).
@@ -38,7 +39,16 @@ STOCK_VIS_SKIP = ("-const", "sky-", "audio", "-fx", "-render", "ibl", "cubemaps"
 
 
 def has_edits(key):
-    return any(os.path.exists(os.path.join(DATA, "%s-%s.json" % (key, s))) for s in ("geoedits", "colledits"))
+    return any(os.path.exists(os.path.join(DATA, "%s-%s.json" % (key, s))) for s in ("geoedits", "colledits", "level-edits"))
+
+
+def raw_edits(key):
+    """data/<key>-level-edits.json: level_edit entries written by a script (school_lane.py), applied after the Scene Editor's edits"""
+    p = os.path.join(DATA, "%s-level-edits.json" % key)
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as f:
+        return [e for e in json.load(f).get("edits", []) if e.get("active", True)]
 
 
 def map_levels(key):
@@ -54,7 +64,7 @@ def level_edits(key, log=print):
     """-> the level_edit edits of one stock map (geometry + collision edits, then the visibility opening), [] without any"""
     import geoedit
     import level_edit
-    ed = geoedit.edits_for(key)
+    ed = geoedit.edits_for(key) + raw_edits(key)
     if not ed:
         return []
     vis = [lv for lv in map_levels(key) if not any(t in lv for t in STOCK_VIS_SKIP)]

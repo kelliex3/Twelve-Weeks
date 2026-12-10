@@ -1,0 +1,968 @@
+{
+ "_comment": "written by tools/maps/school_lane.py (do not hand-edit): level_edit entries for the School hallway lane, applied by stock_edits.level_edits",
+ "key": "school",
+ "edits": [
+  {
+   "name": "door B (restroom walkway): blocked frame",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    303.049,
+    7.223,
+    -501.335,
+    308.578,
+    10.473,
+    -501.084
+   ],
+   "render": {
+    "offsets": [
+     "0x477c70"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x477c70"
+    ],
+    "margin": 0.3
+   }
+  },
+  {
+   "name": "door E (courtyard east): blocked frame",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    294.886,
+    7.23,
+    -489.162,
+    295.137,
+    10.48,
+    -483.634
+   ],
+   "render": {
+    "offsets": [
+     "0x477940"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x477940"
+    ],
+    "margin": 0.3
+   }
+  },
+  {
+   "name": "door B blocker slab",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    303.1,
+    7.5,
+    -503.1,
+    308.5,
+    10.6,
+    -501.31
+   ],
+   "render": false,
+   "collision": {
+    "box": [
+     303.1,
+     7.5,
+     -503.1,
+     308.5,
+     10.6,
+     -501.31
+    ],
+    "mode": "centroid",
+    "tags": [
+     833,
+     385,
+     449,
+     2113
+    ]
+   }
+  },
+  {
+   "name": "door E blocker wall",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    295.6,
+    7.5,
+    -488.2,
+    295.8,
+    10.6,
+    -483.3
+   ],
+   "render": false,
+   "collision": {
+    "box": [
+     295.6,
+     7.5,
+     -488.2,
+     295.8,
+     10.6,
+     -483.3
+    ],
+    "mode": "centroid",
+    "tags": [
+     1
+    ]
+   }
+  },
+  {
+   "name": "door B leaf a-a",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    305.782,
+    7.223,
+    -501.261,
+    307.091,
+    9.678,
+    -501.01
+   ],
+   "render": {
+    "offsets": [
+     "0x476730"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476730"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door B leaf a-b",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    304.536,
+    7.223,
+    -501.261,
+    305.821,
+    9.678,
+    -501.01
+   ],
+   "render": {
+    "offsets": [
+     "0x476fb0"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476fb0"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door B folding table (open)",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    303.135,
+    7.113,
+    -502.401,
+    306.326,
+    8.281,
+    -501.188
+   ],
+   "render": {
+    "offsets": [
+     "0x49b5f0"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x49b5f0"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door E leaf a-a",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    294.824,
+    7.23,
+    -486.421,
+    295.074,
+    9.686,
+    -485.112
+   ],
+   "render": {
+    "offsets": [
+     "0x476400"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476400"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door E leaf a-b",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    294.826,
+    7.23,
+    -487.676,
+    295.077,
+    9.686,
+    -486.392
+   ],
+   "render": {
+    "offsets": [
+     "0x476c80"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x476c80"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door E folding table (open)",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    293.137,
+    7.117,
+    -486.07,
+    294.955,
+    8.278,
+    -482.776
+   ],
+   "render": {
+    "offsets": [
+     "0x49b4e0"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x49b4e0"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door E ball cart",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    293.888,
+    7.512,
+    -487.024,
+    294.788,
+    7.788,
+    -485.988
+   ],
+   "render": {
+    "offsets": [
+     "0x47c3a0"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x47c3a0"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door E ball cart balls",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    293.685,
+    7.224,
+    -487.181,
+    294.978,
+    8.192,
+    -485.534
+   ],
+   "render": {
+    "offsets": [
+     "0x499500"
+    ]
+   },
+   "collision": {
+    "obb_of": [
+     "0x499500"
+    ],
+    "margin": 0.1
+   }
+  },
+  {
+   "name": "door B ivy 0x4d3490 ivy-weeds-a-grp-b-mod.ma",
+   "level": "joe-school-fight",
+   "action": "transform",
+   "box": [
+    301.984,
+    6.978,
+    -501.849,
+    306.224,
+    10.451,
+    -501.056
+   ],
+   "render": {
+    "offsets": [
+     "0x4d3490"
+    ]
+   },
+   "collision": false,
+   "angle": 0.0,
+   "pivot": [
+    304.1036,
+    10.4509,
+    -501.4523
+   ],
+   "rot": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.75,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "delta": [
+    0.0,
+    1.6537,
+    0.0
+   ]
+  },
+  {
+   "name": "door B ivy 0x4d35a0 ivy-weeds-a-grp-b-mod.ma",
+   "level": "joe-school-fight",
+   "action": "transform",
+   "box": [
+    305.121,
+    6.971,
+    -502.37,
+    309.364,
+    10.466,
+    -501.621
+   ],
+   "render": {
+    "offsets": [
+     "0x4d35a0"
+    ]
+   },
+   "collision": false,
+   "angle": 0.0,
+   "pivot": [
+    307.2424,
+    10.4661,
+    -501.9957
+   ],
+   "rot": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.75,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "delta": [
+    0.0,
+    1.6553,
+    0.0
+   ]
+  },
+  {
+   "name": "door B ivy 0x5004f0 ivy-weeds-b-hanging-mod.ma",
+   "level": "joe-school-fight",
+   "action": "transform",
+   "box": [
+    302.275,
+    5.95,
+    -503.153,
+    306.031,
+    10.137,
+    -501.309
+   ],
+   "render": {
+    "offsets": [
+     "0x5004f0"
+    ]
+   },
+   "collision": false,
+   "angle": 0.0,
+   "pivot": [
+    304.1526,
+    10.1375,
+    -502.2306
+   ],
+   "rot": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.6,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "delta": [
+    0.0,
+    1.8751,
+    0.0
+   ]
+  },
+  {
+   "name": "door B ivy 0x5002d0 ivy-weeds-b-hanging-mod.ma",
+   "level": "joe-school-fight",
+   "action": "transform",
+   "box": [
+    301.458,
+    6.658,
+    -503.426,
+    309.552,
+    12.808,
+    -501.501
+   ],
+   "render": {
+    "offsets": [
+     "0x5002d0"
+    ]
+   },
+   "collision": false,
+   "angle": 0.0,
+   "pivot": [
+    305.5048,
+    12.8077,
+    -502.4637
+   ],
+   "rot": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.53785,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "delta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "door B ivy 0x4fb210 ivy-weeds-a-overhanging-c.ma",
+   "level": "joe-school-fight",
+   "action": "transform",
+   "box": [
+    302.459,
+    8.521,
+    -502.597,
+    307.033,
+    10.611,
+    -501.323
+   ],
+   "render": {
+    "offsets": [
+     "0x4fb210"
+    ]
+   },
+   "collision": false,
+   "angle": 0.0,
+   "pivot": [
+    304.7458,
+    10.6111,
+    -501.96
+   ],
+   "rot": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "delta": [
+    0.0,
+    0.9794,
+    0.0
+   ]
+  },
+  {
+   "name": "door B ivy cards (joe-school-hallway-main, low part)",
+   "level": "joe-school-fight",
+   "action": "remove",
+   "box": [
+    302.987,
+    7.221,
+    -502.98,
+    308.573,
+    9.695,
+    -501.31
+   ],
+   "render": {
+    "world": true,
+    "instances": false,
+    "cut_name": "joe-school-hallway-main",
+    "cut_index": [
+     366
+    ],
+    "cut_tris": [
+     442,
+     445,
+     446,
+     447,
+     448,
+     449,
+     450,
+     451,
+     464,
+     465,
+     466,
+     467,
+     468,
+     469,
+     470,
+     471,
+     482,
+     483,
+     484,
+     485,
+     486,
+     487,
+     490,
+     491,
+     492,
+     493,
+     494,
+     495,
+     510,
+     511,
+     768,
+     769,
+     770,
+     771,
+     772,
+     773,
+     774,
+     775,
+     776,
+     777,
+     778,
+     779,
+     780,
+     784,
+     785,
+     786,
+     787,
+     788,
+     789,
+     791,
+     793,
+     794,
+     795,
+     796,
+     797,
+     799,
+     801,
+     802,
+     803,
+     804,
+     805,
+     807,
+     809,
+     810,
+     811,
+     812,
+     814,
+     816,
+     817,
+     821,
+     822,
+     823,
+     824,
+     825,
+     826,
+     827,
+     828,
+     829,
+     834,
+     835,
+     836,
+     837,
+     860,
+     861,
+     862,
+     863,
+     864,
+     865,
+     866,
+     867,
+     868,
+     869,
+     870,
+     871,
+     1506,
+     1507,
+     1508,
+     1511,
+     1512,
+     1513,
+     1514,
+     1515,
+     1516,
+     1517,
+     1520,
+     1524,
+     1527,
+     1528,
+     1529,
+     1795,
+     1799,
+     1800,
+     1801,
+     1802,
+     1812,
+     1815,
+     1816,
+     1817,
+     1818,
+     1819,
+     1820,
+     1821,
+     1828,
+     1829
+    ]
+   },
+   "collision": false
+  },
+  {
+   "name": "hallway floor",
+   "level": "joe-school-fight",
+   "action": "add",
+   "box": [
+    294.6,
+    6.9,
+    -501.35,
+    309.1,
+    7.23,
+    -483.05
+   ],
+   "boxes": [
+    {
+     "name": "hallway floor, south leg",
+     "center": [
+      305.8,
+      7.13,
+      -495.375
+     ],
+     "size": [
+      6.6,
+      0.2,
+      11.95
+     ],
+     "yaw": 0.0,
+     "like": [
+      305.5,
+      7.23,
+      -503.2
+     ],
+     "mrec": "0000000000000002"
+    },
+    {
+     "name": "hallway floor, north leg",
+     "center": [
+      301.85,
+      7.13,
+      -486.375
+     ],
+     "size": [
+      14.5,
+      0.2,
+      6.65
+     ],
+     "yaw": 0.0,
+     "like": [
+      293.6,
+      7.23,
+      -486.4
+     ],
+     "mrec": "0000000000000002"
+    }
+   ]
+  },
+  {
+   "name": "hallway walls, ceiling, lintels",
+   "level": "joe-school-fight",
+   "action": "add",
+   "box": [
+    294.6,
+    6.9,
+    -501.35,
+    309.2,
+    11.2,
+    -483.0
+   ],
+   "boxes": [
+    {
+     "name": "inner wall, south leg (library side)",
+     "center": [
+      302.6,
+      8.975,
+      -495.2
+     ],
+     "size": [
+      0.2,
+      3.89,
+      11.6
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "inner wall, north leg (library side)",
+     "center": [
+      298.725,
+      8.975,
+      -489.61
+     ],
+     "size": [
+      7.95,
+      3.89,
+      0.2
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "outer wall, south leg",
+     "center": [
+      309.05,
+      8.975,
+      -495.35
+     ],
+     "size": [
+      0.2,
+      3.89,
+      11.3
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "outer wall, north leg",
+     "center": [
+      298.625,
+      8.975,
+      -483.15
+     ],
+     "size": [
+      7.75,
+      3.89,
+      0.2
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "door B lintel",
+     "center": [
+      305.825,
+      10.685,
+      -501.165
+     ],
+     "size": [
+      6.65,
+      0.47,
+      0.33
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "door E lintel",
+     "center": [
+      294.95,
+      10.685,
+      -486.375
+     ],
+     "size": [
+      0.4,
+      0.47,
+      6.65
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "outer wall, corner 1",
+     "center": [
+      303.1805,
+      8.975,
+      -483.2705
+     ],
+     "size": [
+      1.6484,
+      3.89,
+      0.2
+     ],
+     "yaw": 6.009
+    },
+    {
+     "name": "outer wall, corner 2",
+     "center": [
+      304.6845,
+      8.975,
+      -483.6212
+     ],
+     "size": [
+      1.6544,
+      3.89,
+      0.2
+     ],
+     "yaw": 20.206
+    },
+    {
+     "name": "outer wall, corner 3",
+     "center": [
+      306.0658,
+      8.975,
+      -484.327
+     ],
+     "size": [
+      1.6621,
+      3.89,
+      0.2
+     ],
+     "yaw": 33.896
+    },
+    {
+     "name": "outer wall, corner 4",
+     "center": [
+      307.2433,
+      8.975,
+      -485.332
+     ],
+     "size": [
+      1.6484,
+      3.89,
+      0.2
+     ],
+     "yaw": 47.121
+    },
+    {
+     "name": "outer wall, corner 5",
+     "center": [
+      308.1521,
+      8.975,
+      -486.5759
+     ],
+     "size": [
+      1.6469,
+      3.89,
+      0.2
+     ],
+     "yaw": 60.581
+    },
+    {
+     "name": "outer wall, corner 6",
+     "center": [
+      308.7366,
+      8.975,
+      -488.0091
+     ],
+     "size": [
+      1.6628,
+      3.89,
+      0.2
+     ],
+     "yaw": 74.973
+    },
+    {
+     "name": "outer wall, corner 7",
+     "center": [
+      308.9797,
+      8.975,
+      -489.2822
+     ],
+     "size": [
+      1.1431,
+      3.89,
+      0.2
+     ],
+     "yaw": 85.515
+    },
+    {
+     "name": "hallway ceiling, south leg",
+     "center": [
+      305.8,
+      10.87,
+      -495.2
+     ],
+     "size": [
+      6.6,
+      0.3,
+      11.6
+     ],
+     "yaw": 0.0
+    },
+    {
+     "name": "hallway ceiling, north leg",
+     "center": [
+      301.95,
+      10.87,
+      -486.375
+     ],
+     "size": [
+      14.3,
+      0.3,
+      6.65
+     ],
+     "yaw": 0.0
+    }
+   ]
+  }
+ ]
+}

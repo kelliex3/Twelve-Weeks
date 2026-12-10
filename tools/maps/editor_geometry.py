@@ -123,6 +123,10 @@ def apply_mp_edits(key, dst):
             continue
         edits.append(e)
         rows.append({"name": e.get("name"), "level": e["level"], "action": e["action"], "source": "geoedits (Scene Editor)"})
+    import stock_edits
+    for e in stock_edits.raw_edits(key):                 # data/<key>-level-edits.json (generated lanes such as School's hallway): the build ships them too
+        edits.append(e)
+        rows.append({"name": e.get("name"), "level": e["level"], "action": e["action"], "source": "%s-level-edits.json" % key})
     json.dump({"key": key, "edits": rows}, open(os.path.join(dst, "_mp-edits.json"), "w"), indent=1)
     if not edits:
         print(f"{key}: no level edits (geometry = the raw SP paks)", flush=True)
