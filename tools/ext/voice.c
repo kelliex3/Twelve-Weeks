@@ -40,9 +40,10 @@ static void vc_rows_tick(void);
 // takes 20 ms back down to the start value. The margin lives for the match (a talker's link keeps its character).
 #define VC_ENGQ (VC_OUT * 3)
 #define VC_MARGIN0 (g_ded ? VC_OUT * 4 : VC_OUT * 3)                     // 80 ms dedicated (one more hop), 60 ms otherwise
-#define VC_MARGIN_MAX (VC_OUT * 15)                                       // 300 ms
+#define VC_MARGIN_MAX (VC_OUT * 10)                                       // 200 ms (12-09: was 300)
 #define VC_MARGIN_UP (VC_OUT * 2)
-#define VC_MARGIN_CLEAN_MS 15000
+#define VC_MARGIN_CLEAN_MS 3000      // 12-09 (voice reported laggy on good ping; the player's log: 0 lost / 0 late,
+                                     // margins grown to 220-260 ms by a few underruns): -20 ms per 3 s clean, not per 15 s (260 -> 80 ms took 2+ min)
 #define VC_HANG_MS 400                 // a talker with no packet for this long has stopped (the engine voice ends when the ring is empty)
 #define VC_PROX_SEND 60.0f
 #define VC_ENEMY_RANGE VC_PROX_SEND   // enemies get the team falloff; past this nothing is sent / played
@@ -226,7 +227,7 @@ static float g_vox_full = -1.0f, g_vox_exp = -1.0f, g_vox_range = -1.0f;   // vo
 static uint8_t g_vox_mine[0x100]; static uint8_t *g_vox_mine_src; static LONG g_vox_mine_gen = -1;
 static int64_t g_vc_recfl = -1, g_vc_rec11 = -1;    // t2r-voice.txt recflags= / rec11=: the voice sound record's flags (+4) / byte +0x11 (-1 = as loaded)
 static int g_vc_nostuck;                                      // t2r-voice.txt nostuck=1: no stuck-voice watchdog (old behaviour)
-#define VC_STUCK_MS 1500                                      // a playing talker with no engine callback for this long has lost its voice
+#define VC_STUCK_MS 600  /* 12-09: was 1500 (17 stalls in one session, each up to 1.5 s of a teammate gone) */                                      // a playing talker with no engine callback for this long has lost its voice
 static int g_vc_testlive;                                     // t2r-voice.txt testlive=1: the test source plays nonstop through the real gate (mic spam check, bans, cut)
 static int g_vc_recdump; static char g_vc_recdump2[512];      // t2r-voice.txt recdump=1, recdump2=<names,...>
 static int g_vc_agc_on = 1; static volatile float g_vc_agc_g = 1.0f; static double g_vc_agc_sum; static int g_vc_agc_n;
@@ -1677,6 +1678,12 @@ static void vc_tick(void) {
     }
     if (g_vpt.on) vc_pantest(now);
     if (g_vdl.on || g_vdl.say) vc_distlog(now);
+    // a tick that came late (map hitch, alt-tab, streaming) also starved the engine's callbacks: that is not a lost voice. Re-stamp the
+    // playing talkers and give the callbacks one watchdog period to show up before anything is freed.
+    static uint64_t s_last_tick;
+    int vc_stalled = s_last_tick && now - s_last_tick > 300;      // (12-09: 500 -> 300 with VC_STUCK_MS 600)
+    s_last_tick = now;
+    if (vc_stalled) { vc_lock(); for (int s = 0; s < T2R_MAX_PEERS; s++) if (g_vc.t[s].playing) g_vc.t[s].last_cb = now; vc_unlock(); }
     for (int s = 0; s < T2R_MAX_PEERS && g_vc.pend < 0; s++) {
         vc_talker *t = &g_vc.t[s];
         if (g_vpt.on && s == VPT_SLOT) continue;
