@@ -37,6 +37,7 @@
 static float feed_text_w(const char *s, float scale);
 #define KF_SKULL    "streaming/t2r/icons/killfeed-skull.png"
 #define KF_FISTS     "streaming/t2r/icons/fist.png"
+#define KF_SHIV_KILL "hud/interactions/abby-stealth-kill-shiv-01.png"   // user 12-10: shiv KILL row = the stock stealth-kill skull + shiv (gui2-textures-common, white R8 like the weapon icons)
 enum { KFW_GRP, KFW_KB, KFW_KR, KFW_IC, KFW_VB, KFW_VR, KFW_SHL, KFW_SHM, KFW_SHR, KFW_KBS, KFW_KRS, KFW_ICS, KFW_VBS, KFW_VRS, KFW_FI, KFW_N };
 // DOWNS are in the feed too: "A [fist] [weapon] B" (fist icon = the status icon "fi", left of the weapon icon). The same attacker finishing
 // the same victim turns that entry's fist into a skull (shake / pop), someone else's finish is a NEW "C [skull] [weapon] B" entry. Every kill
@@ -145,6 +146,7 @@ static void kf_pick_icon(kf_ev_t *e) {
     const char *nm = NULL, *ic = NULL, *src = NULL;
     if (!e->have_killer) e->icon = KF_SKULL;         // fall / suicide / environment: "X died" = skull
     else if (e->wsid && du_weapon(e->wsid, &nm, &ic, &src) && ic) { e->icon = ic; e->icon_known = 1; }
+    if (e->icon_known && !e->is_down && e->wsid == fnv64("shiv")) e->icon = KF_SHIV_KILL;   // a shiv down (rare) keeps the plain shiv
     else e->icon = KF_FISTS;                         // unknown weapon with a killer: the death screen's fallback too
     static int nl; if (LOGCAP(nl, 40)) xlog("killfeed: %s%s%s%s%s -> %s (weapon %llx = %s)", e->is_down ? "DOWN " : "", e->have_killer ? e->killer : "", e->have_killer ? " x " : "", e->victim,
                                        e->have_killer ? "" : " died", e->icon, (unsigned long long)e->wsid, nm ? nm : "-");
