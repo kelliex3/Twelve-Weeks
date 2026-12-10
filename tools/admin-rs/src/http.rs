@@ -50,6 +50,8 @@ pub struct App {
     users: Mutex<(FileSig, Arc<HashMap<String, String>>)>,
     secret: Mutex<(FileSig, Arc<Vec<u8>>)>,
     admins: Mutex<(FileSig, Arc<HashSet<i64>>)>,
+    /// WATCH MATCH links (replayrep::watch_*): signing key of this process
+    watch_key: Vec<u8>,
 }
 
 pub struct Req {
@@ -288,6 +290,7 @@ impl App {
             users: Mutex::new((None, Arc::new(HashMap::new()))),
             secret: Mutex::new((None, Arc::new(Vec::new()))),
             admins: Mutex::new((None, Arc::new(HashSet::new()))),
+            watch_key: crate::replayrep::watch_key(),
         }
     }
 
@@ -659,6 +662,26 @@ impl App {
         resp
     }
 
+    /// WATCH MATCH: the launcher's download of one stored match recording, signed by /api/watch-token (no admin cookie: the link is the
+    /// permission, for one match on one server, for minutes).
+    fn watch_dl(&self, r: &Req) -> Resp {
+        let q = parse_qs(&r.query);
+        let g = |k: &str| q.get(k).map(String::as_str).unwrap_or("");
+        let (mid, srv) = (g("mid").to_ascii_lowercase(), g("s"));
+        if !crate::replayrep::watch_check(&self.watch_key, &mid, srv, g("e"), g("t"), timeutil::now() as i64) {
+            return self.text(403, "this WATCH MATCH link is not valid (expired, or the admin site restarted): press WATCH MATCH again");
+        }
+        let a = match (srv, &self.test) {
+            ("t", Some(t)) => t,
+            ("t", None) => return self.text(404, "no test server here"),
+            _ => &self.live,
+        };
+        match crate::replayrep::stored(&crate::replayrep::dir(&a.dbdir), &mid) {
+            Some((path, size)) => self.replay_dl(r, path, size, &format!("{}.t2rr.gz", mid)),
+            None => self.text(404, "no recording of that match is stored"),
+        }
+    }
+
     fn get(&self, r: &Req) -> Resp {
         if !self.host_ok(r) {
             return self.text(403, "bad host");
@@ -666,6 +689,9 @@ impl App {
         let p = r.path.as_str();
         if p == "/icon.png" || p == "/favicon.ico" {
             return self.static_file(&p[1..]);
+        }
+        if p == "/watch-dl" {
+            return self.watch_dl(r);
         }
         let ident = match self.auth(r) {
             Ok(i) => i,
@@ -840,6 +866,21 @@ impl App {
             "/api/teams" => self.json(200, &a.teams_set(&s("rules"))),
             "/api/teams-move" => self.json(200, &a.teams_move(&s("pid"))),
             "/api/report-handled" => self.result(a.mark_handled(&s("code"), flag("handled", true))),
+            "/api/watch-token" => {
+                // WATCH MATCH: a launcher link for one stored match recording (replayrep::watch_*)
+                let mid = s("mid").to_ascii_lowercase();
+                let srv = if self.is_test(a) { "t" } else { "l" };
+                if crate::replayrep::stored(&crate::replayrep::dir(&a.dbdir), &mid).is_none() {
+                    return self.json(404, &json!({"ok": false, "error": "no recording of that match is stored"}));
+                }
+                match crate::replayrep::watch_mint(&self.watch_key, &mid, srv, timeutil::now() as i64) {
+                    Some((exp, mac)) => {
+                        let origin = self.admin_origin(r);
+                        self.json(200, &json!({"ok": true, "mid": mid, "exp": exp, "url": crate::replayrep::watch_url(&origin, &mid, srv, exp, &mac)}))
+                    }
+                    None => bad(),
+                }
+            }
             "/api/report-state" => self.result(a.mark_state(&s("code"), &s("state"))),
             "/api/preport-state" => self.result(a.mark_preport_state(&s("id"), &s("state"), &self.who_label(&ident))),
             "/api/notice-to" => {

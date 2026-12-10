@@ -693,10 +693,10 @@ function replaySec(rp, url) {
   const rows = Array.isArray(rp) ? rp : [];
   const mb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : (n / 1024).toFixed(0) + " KB";
   return `<div class="sec"><h3>MATCH RECORDING (${rows.length}) <span class="faint">(everything the match server was sent, for replaying the match; kept because of a report)</span></h3>` +
-    (rows.length ? '<div class="tbl" style="--cols:90px 1fr 130px 100px 120px"><div class="tr th"><span>MATCH</span><span>PLAYERS</span><span>SERVER</span><span>SIZE</span><span></span></div>' +
+    (rows.length ? '<div class="tbl" style="--cols:90px 1fr 130px 100px 250px"><div class="tr th"><span>MATCH</span><span>PLAYERS</span><span>SERVER</span><span>SIZE</span><span></span></div>' +
       rows.map(x => `<div class="tr"><span>${esc(x.mid)}</span><span class="dim">${esc((x.roster || []).map(p => p.name).join(", "))}</span><span class="dim">${esc(x.region || "-")}</span><span class="dim">${mb(x.size)}</span>` +
-        `<span><a class="btn sm" href="${url}${url.includes("report-replay") ? "&mid=" + encodeURIComponent(x.mid) : ""}">DOWNLOAD</a></span></div>`).join("") + "</div>" +
-      '<div class="faint" style="margin-top:6px">.t2rr.gz: unzip it, then open it with the replay hub.</div>' :
+        `<span><button class="btn sm" data-watch="${esc(x.mid)}">WATCH MATCH</button> <a class="btn sm" href="${url}${url.includes("report-replay") ? "&mid=" + encodeURIComponent(x.mid) : ""}">DOWNLOAD</a></span></div>`).join("") + "</div>" +
+      '<div class="faint" style="margin-top:6px">WATCH MATCH opens the Twelve Weeks launcher on this PC (0.1.62 or newer): it downloads the recording and starts the game in the replay. DOWNLOAD: the .t2rr.gz to unzip and open with the replay hub by hand.</div>' :
       '<div class="empty">NO RECORDING KEPT (not a dedicated match, or the report came after the match server let it go)</div>') + "</div>";
 }
 
@@ -926,6 +926,18 @@ function onRoute() {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const wm = t.closest("[data-watch]");
+  if (wm) {
+    // WATCH MATCH: a short-lived link for this one recording, handed to the launcher through its twelveweeks:// protocol
+    wm.disabled = true;
+    try {
+      const r = await post("/api/watch-token", { mid: wm.dataset.watch });
+      if (!r.ok) { flash("WATCH MATCH failed: " + (r.error || "unknown"), true); return; }
+      location.href = r.url;
+      flash("Opening the Twelve Weeks launcher - if nothing opens, update the launcher (0.1.62 or newer) and start it once");
+    } finally { setTimeout(() => { wm.disabled = false; }, 3000); }
+    return;
+  }
   const vat = t.closest("[data-voice-at]");
   if (vat) { const a = $("#pr-voice"); if (a) { a.currentTime = parseFloat(vat.dataset.voiceAt) || 0; a.play().catch(() => {}); } return; }
   const tab = t.closest("[data-tab]");
