@@ -102,11 +102,44 @@ static struct { LONG64 spawn, kill, arrow, bf, part, lines, supp; } g_mp_base;
 // ~180 between matches, threads flat; an audit of every t2r-ext open found nothing at that rate - engine / driver / another DLL). One line per
 // match start / end: our handles by kernel object TYPE (File, Event, Key, Section, ALPC Port, ...), the delta since the previous match start
 // and since this match's start. The type names the owner. NtQuerySystemInformation(64 = SystemExtendedHandleInformation) copies the whole
-// machine's table (a few MB, ~10 ms) - this runs on mem_own_summary's worker thread, never on the tick. NtQueryObject(ObjectTypeInformation)
-// on one of our own handles per new type index (type info never blocks; only name queries can). t2r-no-handle-census.txt next to the exe: off.
+// machine's table (a few MB, ~10 ms) - this runs on mem_own_summary's worker thread, never on the tick. Type names come from ONE
+// NtQueryObject(NULL, ObjectTypesInformation) table (no handle of ours is touched: a handle closed by another thread between the snapshot
+// and a per-handle query would raise STATUS_INVALID_HANDLE under strict handle checks / a debugger). t2r-no-handle-census.txt next to the exe: off.
 typedef struct { void *obj; ULONG_PTR pid, h; ULONG acc; USHORT bt, ti; ULONG attr, res; } mp_hent;
 static uint32_t g_ht_start[256], g_ht_prev[256];
 static char g_ht_name[256][24];
+// OBJECT_TYPES_INFORMATION walk (x64 layout as in phnt): ULONG count, then OBJECT_TYPE_INFORMATION records (104 bytes: UNICODE_STRING TypeName
+// at +0, UCHAR TypeIndex at +90 on Windows 8.1+), each followed by its name, every record pointer-aligned. Index 0 on older systems / Wine:
+// the record's position + 2 (the first two indexes are reserved). Every read is bounds-checked against the buffer.
+static void mem_handle_type_names(LONG (NTAPI *qo)(HANDLE, ULONG, PVOID, ULONG, PULONG)) {
+    ULONG sz = 64u << 10, need = 0; uint8_t *b = NULL; LONG st = -1;
+    for (int tries = 0; tries < 4; tries++) {
+        b = (uint8_t *)VirtualAlloc(NULL, sz, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!b) return;
+        st = qo(NULL, 3 /* ObjectTypesInformation */, b, sz, &need);
+        if (st != (LONG)0xC0000004) break;
+        VirtualFree(b, 0, MEM_RELEASE); b = NULL;
+        sz = (need > sz ? need : sz * 2) + (16u << 10);
+        if (sz > (4u << 20)) return;
+    }
+    if (!b) return;
+    if (st >= 0) {
+        const ULONG n = *(const ULONG *)b; size_t off = 8;
+        for (ULONG i = 0; i < n && i < 256 && off + 104 <= sz; i++) {
+            const uint8_t *r = b + off;
+            const USHORT len = *(const USHORT *)r, max = *(const USHORT *)(r + 2);
+            const WCHAR *nm = *(WCHAR *const *)(r + 8);
+            unsigned ti = r[90]; if (!ti) ti = i + 2;
+            const uint8_t *lo = b, *hi = b + sz;
+            if (!nm || (const uint8_t *)nm < lo || (const uint8_t *)nm + len > hi) nm = (const WCHAR *)(r + 104);
+            if (ti < 256 && len && len <= max && (const uint8_t *)nm + len <= hi && !g_ht_name[ti][0])
+                WideCharToMultiByte(CP_UTF8, 0, nm, len / 2, g_ht_name[ti], sizeof g_ht_name[ti] - 1, NULL, NULL);
+            off += 104 + (((size_t)max + 7) & ~(size_t)7);
+            off = (off + 7) & ~(size_t)7;
+        }
+    }
+    VirtualFree(b, 0, MEM_RELEASE);
+}
 static void mem_handle_census(int at_start) {
     static int off = -1;
     if (off < 0) { FILE *f = exe_side_open("t2r-no-handle-census.txt", "r"); off = f != NULL; if (f) fclose(f); if (off) xlog("mem: handle census off (t2r-no-handle-census.txt)"); }
@@ -117,6 +150,8 @@ static void mem_handle_census(int at_start) {
     fn_nqsi qsi = nt ? (fn_nqsi)GetProcAddress(nt, "NtQuerySystemInformation") : NULL;
     fn_nqo qo = nt ? (fn_nqo)GetProcAddress(nt, "NtQueryObject") : NULL;
     if (!qsi || !qo) return;
+    static int names_done;
+    if (!names_done) { names_done = 1; mem_handle_type_names(qo); }
     ULONG sz = 4u << 20, need = 0; uint8_t *b = NULL; LONG st = -1;
     for (int tries = 0; tries < 6; tries++) {
         b = (uint8_t *)VirtualAlloc(NULL, sz, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -136,13 +171,7 @@ static void mem_handle_census(int at_start) {
     for (ULONG_PTR i = 0; i < cnt; i++) {
         if (e[i].pid != pid) continue;
         uint8_t t = (uint8_t)e[i].ti; c[t]++; tot++;
-        if (!g_ht_name[t][0]) {
-            union { uint8_t raw[1024]; struct { USHORT len, max; WCHAR *buf; } us; } ti;
-            ULONG rl = 0;
-            if (qo((HANDLE)e[i].h, 2 /* ObjectTypeInformation */, &ti, sizeof ti, &rl) >= 0 && ti.us.buf && ti.us.len)
-                WideCharToMultiByte(CP_UTF8, 0, ti.us.buf, ti.us.len / 2, g_ht_name[t], sizeof g_ht_name[t] - 1, NULL, NULL);
-            if (!g_ht_name[t][0]) snprintf(g_ht_name[t], sizeof g_ht_name[t], "type%u", (unsigned)t);
-        }
+        if (!g_ht_name[t][0]) snprintf(g_ht_name[t], sizeof g_ht_name[t], "type%u", (unsigned)t);
     }
     VirtualFree(b, 0, MEM_RELEASE);
     char line[1400]; int o = snprintf(line, sizeof line, "mem: %s handle types (%u of ours, %s):", at_start ? "[match start]" : "[match end]", tot,
