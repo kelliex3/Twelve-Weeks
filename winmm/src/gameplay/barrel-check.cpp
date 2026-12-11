@@ -551,7 +551,7 @@ namespace gameplay::barrelcheck {
         int     s_vizHead = 0;      // 12-11: the head ray this tick: 0 not asked (side ray clear / no head joint), 1 clear = the shot goes, 2 blocked too
         float   s_vizDist = 0.0f;
 
-        bool EvalRay(uint64_t rayId, const Vector3& from, const Vector3& target, Vector3& hitPos, float& miss)
+        bool EvalRay(uint64_t rayId, const Vector3& from, const Vector3& target, Vector3& hitPos, float& miss, bool fullLength = false)
         {
             const bool barrel = &from == &s_barrelFrom;
             if (barrel) s_vizWhy = 0;
@@ -566,7 +566,10 @@ namespace gameplay::barrelcheck {
             if (miss <= kAlignTolerance) { if (barrel) s_vizWhy = 2; return false; }
             // 12-11 (user A/B: B 2.2 m off the jamb A hugs read CLEAR and shot A; A read BLOCKED on the same jamb): cover counts near EITHER end
             // of the line - within kNearBlock of the shooter or of the aimed point. The same jamb now stops both. Cover in the middle still passes.
-            if (Dist(from, q) > kNearBlock && miss > kNearBlock) { if (barrel) s_vizWhy = 3; return false; }
+            // 12-11 later (user A/B, a doorway two frames deep: B's line met the outer frame 2.1 m out and > 2 m from A, read 'mid-way' and
+            // shot A; A's line met the inner frame 1.4 m out): the body rays (head, shoulder: fullLength) count cover ALONG THE WHOLE LINE - the
+            // same segment both ways, so both players get the same answer. Two body rays OR'd: a thin post in one line does not block.
+            if (!fullLength && Dist(from, q) > kNearBlock && miss > kNearBlock) { if (barrel) s_vizWhy = 3; return false; }
             if (barrel) s_vizWhy = 4;
             hitPos = q;
             return true;
@@ -834,7 +837,7 @@ namespace gameplay::barrelcheck {
         if (s_headRayId && s_headPending) {
             Vector3 q{};
             float miss = 0.0f;
-            headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
+            headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss, true);
             s_vizHead = headBlocked ? 2 : 1;
             haveBody = true;
             if (headBlocked) { s_vizHeadHit = q; s_vizHeadDist = Dist(s_headFrom, q); bodyPos = q; bodyFrom = s_headFrom; bodyMiss = miss; }
@@ -843,7 +846,7 @@ namespace gameplay::barrelcheck {
         if (s_shRayId && s_shPending) {
             Vector3 q{};
             float miss = 0.0f;
-            const bool shBlocked = EvalRay(s_shRayId, s_shFrom, s_barrelTarget, q, miss);
+            const bool shBlocked = EvalRay(s_shRayId, s_shFrom, s_barrelTarget, q, miss, true);
             s_vizSh = shBlocked ? 2 : 1;
             if (shBlocked) { s_vizShHit = q; s_vizShDist = Dist(s_shFrom, q); if (!haveBody || !headBlocked) { bodyPos = q; bodyFrom = s_shFrom; bodyMiss = miss; } }
             else bodyBlocked = false;
