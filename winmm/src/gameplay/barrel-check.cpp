@@ -820,26 +820,36 @@ namespace gameplay::barrelcheck {
                 blockFrom = s_barrelFrom;
             }
         }
-        // Both must be blocked (204.3): the gun end AND the head. A corner the player hides behind stops both; a door or jamb next to the gun
-        // only (the head sees the target: aiming past an open door, out of a window) stops the barrel ray alone and the shot goes. The X stays
-        // at the barrel's block point. No head ray this tick (joints not sane) = the barrel ray alone decides.
+        // 12-11 (user: "go ahead"): EXPOSURE decides. The shot goes when the target is in line with our head OR our gun-side shoulder (cover
+        // counts only within kNearBlock of the ray start, as for the barrel ray). The barrel ray no longer decides when either body ray exists:
+        // it used to pass a corner hugger whose 0.09 m side point slipped past the edge with head and shoulder hidden. Doorway with the body in
+        // view: clear. Only the gun round a corner: blocked. Open ground: clear (no cover near us). No body ray this tick = the barrel ray alone.
         s_vizHead = 0;
-        if (blocked && s_headRayId && s_headPending) {
+        s_vizSh = 0;
+        bool haveBody = false, bodyBlocked = true;
+        Vector3 bodyPos{}, bodyFrom{};
+        float bodyMiss = 0.0f;
+        if (s_headRayId && s_headPending) {
             Vector3 q{};
             float miss = 0.0f;
             headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
             s_vizHead = headBlocked ? 2 : 1;
-            if (headBlocked) { s_vizHeadHit = q; s_vizHeadDist = Dist(s_headFrom, q); }
-            if (!headBlocked) blocked = false;
+            haveBody = true;
+            if (headBlocked) { s_vizHeadHit = q; s_vizHeadDist = Dist(s_headFrom, q); bodyPos = q; bodyFrom = s_headFrom; bodyMiss = miss; }
+            else bodyBlocked = false;
         }
-        s_vizSh = 0;
-        if (blocked && s_shRayId && s_shPending) {
+        if (s_shRayId && s_shPending) {
             Vector3 q{};
             float miss = 0.0f;
             const bool shBlocked = EvalRay(s_shRayId, s_shFrom, s_barrelTarget, q, miss);
             s_vizSh = shBlocked ? 2 : 1;
-            if (shBlocked) { s_vizShHit = q; s_vizShDist = Dist(s_shFrom, q); }
-            if (!shBlocked) blocked = false;
+            if (shBlocked) { s_vizShHit = q; s_vizShDist = Dist(s_shFrom, q); if (!haveBody || !headBlocked) { bodyPos = q; bodyFrom = s_shFrom; bodyMiss = miss; } }
+            else bodyBlocked = false;
+            haveBody = true;
+        }
+        if (haveBody) {
+            if (!bodyBlocked) blocked = false;
+            else if (!blocked) { blocked = true; blockPos = bodyPos; blockFrom = bodyFrom; blockMiss = bodyMiss; }   // (the X at the body ray's stop)
         }
         // 12-10 (user A test: "sometimes it bugs out", BARREL CLEAR with the aimed point 1.16 m from the start, at the corner): the camera
         // ray hit something right next to the shooter (the corner edge / the shooter's own side) for a frame, so the barrel ray "reached"
