@@ -86,6 +86,14 @@ namespace gameplay::barrelcheck {
         uint64_t s_headRayId = 0;
         bool     s_headPending = false;
         Vector3  s_headFrom;
+        // 12-11: third ray, from the gun-side shoulder (spineb moved kShoulderOut towards the hand, kShoulderBelowHead under the head joint).
+        // The shot is stopped only when the barrel ray, the head ray AND this one are all blocked: a target that can see your head or your
+        // gun-side shoulder can shoot you, so you can shoot it (user 12-11: a doorway with the body in view read blocked).
+        uint64_t s_shRayId = 0;
+        bool     s_shPending = false;
+        Vector3  s_shFrom;
+        constexpr float kShoulderOut = 0.22f;
+        constexpr float kShoulderBelowHead = 0.28f;
 
         bool    s_lastBlockValid = false;
         Vector3 s_lastBlockPos;
@@ -435,6 +443,8 @@ namespace gameplay::barrelcheck {
             s_targetObj = 0;
             s_headRayId = 0;
             s_headPending = false;
+            s_shRayId = 0;
+            s_shPending = false;
         }
 
         bool RayHit(uint64_t rayId)
@@ -533,6 +543,11 @@ namespace gameplay::barrelcheck {
         // point, 3 = stopped further than kNearBlock from its start, 4 = counts (blocks).
         Vector3 s_vizHit{};
         int     s_vizWhy = 0;
+        Vector3 s_vizHeadHit{};      // 12-11: where the head ray stopped (s_vizHead == 2)
+        float   s_vizHeadDist = 0.0f;
+        Vector3 s_vizShHit{};
+        float   s_vizShDist = 0.0f;
+        int     s_vizSh = 0;            // 12-11: the shoulder ray this tick, as s_vizHead
         int     s_vizHead = 0;      // 12-11: the head ray this tick: 0 not asked (side ray clear / no head joint), 1 clear = the shot goes, 2 blocked too
         float   s_vizDist = 0.0f;
 
@@ -596,8 +611,32 @@ namespace gameplay::barrelcheck {
                 kWhy[s_vizWhy < 0 || s_vizWhy > 5 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
             DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "barrel, moved in to the body" : "hand",
                 a.x, a.y, a.z);
-            if (s_vizHead) DebugDrawCommon::DrawTextPrintV(600.0f, 480.0f, 0.7f, s_vizHead == 1 ? kColClear : kColBlocked, "head ray: %s",
-                s_vizHead == 1 ? "clear - the target sees your head, the shot goes" : "blocked too - head hidden, BLOCKS");
+            if (s_vizHead == 1) DebugDrawCommon::DrawTextPrintV(600.0f, 480.0f, 0.7f, kColClear, "head ray: clear - the target sees your head, the shot goes");
+            if (s_vizHead == 2) DebugDrawCommon::DrawTextPrintV(600.0f, 480.0f, 0.7f, kColBlocked, "head ray: blocked too, %.2f m from the head (%.2f %.2f %.2f) - BLOCKS",
+                s_vizHeadDist, s_vizHeadHit.x, s_vizHeadHit.y, s_vizHeadHit.z);
+            if (s_vizHead) {       // 12-11: the head ray as cyan dots, a cyan square where it stopped
+                const Vector3 h = s_headFrom;
+                for (int i = 0; i <= 32; i++) {
+                    const float t = static_cast<float>(i) / 32;
+                    Vector2 hp;
+                    if (WorldToScreen(h + (b - h) * t, hp)) DrawMarker2D(hp, i == 0 ? 3.0f : 1.2f, _rgb(0, 220, 255));
+                }
+                Vector2 hp;
+                if (s_vizHead == 2 && WorldToScreen(s_vizHeadHit, hp)) DrawMarker2D(hp, 4.0f, _rgb(0, 220, 255));
+            }
+            if (s_vizSh == 1) DebugDrawCommon::DrawTextPrintV(600.0f, 500.0f, 0.7f, kColClear, "shoulder ray: clear - the target sees your shoulder, the shot goes");
+            if (s_vizSh == 2) DebugDrawCommon::DrawTextPrintV(600.0f, 500.0f, 0.7f, kColBlocked, "shoulder ray: blocked too, %.2f m from the shoulder - BLOCKS",
+                s_vizShDist);
+            if (s_vizSh) {       // the shoulder ray as magenta dots, a magenta square where it stopped
+                const Vector3 h = s_shFrom;
+                for (int i = 0; i <= 32; i++) {
+                    const float t = static_cast<float>(i) / 32;
+                    Vector2 hp;
+                    if (WorldToScreen(h + (b - h) * t, hp)) DrawMarker2D(hp, i == 0 ? 3.0f : 1.2f, _rgb(255, 60, 220));
+                }
+                Vector2 hp;
+                if (s_vizSh == 2 && WorldToScreen(s_vizShHit, hp)) DrawMarker2D(hp, 4.0f, _rgb(255, 60, 220));
+            }
         }
 
         // Start of the head ray: the headb joint's x/z (moved g_headSlack towards the hand), height = the barrel ray's height (it already
@@ -627,6 +666,33 @@ namespace gameplay::barrelcheck {
             if (!ReadLocatorPos(hl, check)) return 0;
             outPos = check;
             return hl;
+        }
+
+        // 12-11: the gun-side shoulder: spineb's x/z moved kShoulderOut towards the hand, height kShoulderBelowHead under headb.
+        uint64_t ShoulderLocator(const Vector3& handRaw, Vector3& outPos)
+        {
+            const uint64_t hl = DC::Call<"get-joint-locator">(SID("player"), SID("headb"));
+            Vector3 head{};
+            if (!hl || !ReadLocatorPos(hl, head)) return 0;
+            const uint64_t sl = DC::Call<"get-joint-locator">(SID("player"), SID("spineb"));
+            Vector3 sp{};
+            if (!sl || !ReadLocatorPos(sl, sp)) return 0;
+            const float dx = handRaw.x - sp.x, dz = handRaw.z - sp.z;
+            const float d2 = dx * dx + dz * dz;
+            if (d2 >= 1.0f || d2 < 1e-6f) return 0;
+            const float d = std::sqrt(d2);
+            const float s = kShoulderOut < d ? kShoulderOut : d;
+            Vector3 p = sp;
+            p.x += dx / d * s;
+            p.z += dz / d * s;
+            p.y = head.y - kShoulderBelowHead;
+            const uint64_t pt = DC::Call<"alloc-point">(p.x, p.y, p.z, 0);
+            if (!pt || pt == static_cast<uint64_t>(-1)) return 0;
+            DC::Call<"set-locator-position">(sl, pt);
+            Vector3 check{};
+            if (!ReadLocatorPos(sl, check)) return 0;
+            outPos = check;
+            return sl;
         }
     }
 
@@ -763,7 +829,17 @@ namespace gameplay::barrelcheck {
             float miss = 0.0f;
             headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
             s_vizHead = headBlocked ? 2 : 1;
+            if (headBlocked) { s_vizHeadHit = q; s_vizHeadDist = Dist(s_headFrom, q); }
             if (!headBlocked) blocked = false;
+        }
+        s_vizSh = 0;
+        if (blocked && s_shRayId && s_shPending) {
+            Vector3 q{};
+            float miss = 0.0f;
+            const bool shBlocked = EvalRay(s_shRayId, s_shFrom, s_barrelTarget, q, miss);
+            s_vizSh = shBlocked ? 2 : 1;
+            if (shBlocked) { s_vizShHit = q; s_vizShDist = Dist(s_shFrom, q); }
+            if (!shBlocked) blocked = false;
         }
         // 12-10 (user A test: "sometimes it bugs out", BARREL CLEAR with the aimed point 1.16 m from the start, at the corner): the camera
         // ray hit something right next to the shooter (the corner edge / the shooter's own side) for a frame, so the barrel ray "reached"
@@ -947,6 +1023,14 @@ namespace gameplay::barrelcheck {
                         if (s_headRayId) {
                             s_headPending = true;
                             s_headFrom = headFromPos;
+                        }
+                    }
+                    Vector3 shFromPos{};
+                    if (const uint64_t shLoc = ShoulderLocator(rawHand, shFromPos)) {
+                        s_shRayId = DC::Call<"kick-raycast">(shLoc, camHitLoc, SID("player"), kRaycastMask);
+                        if (s_shRayId) {
+                            s_shPending = true;
+                            s_shFrom = shFromPos;
                         }
                     }
                 }
