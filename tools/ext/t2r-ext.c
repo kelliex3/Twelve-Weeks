@@ -10883,7 +10883,10 @@ static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[]
     // guns 2013): revolver 34 (3 body; 1 head + 1 body), Variable Rifle 32 (Vepr; 4 body), 9mm 22
     // (5 body; 2 head or 1 head + 2 body), Burst Pistol 17 (Glock), hunting rifle 64 (2 body, 1 head),
     // bow / crossbow 55, Full-Auto Rifle 22 (5 body; 2 head or 1 head + 3 body -> head 52)
-    {"pistol-revolver-taurus", 34, 68, 35}, {"rifle-vepr", 32, 64, 35},
+    {"pistol-revolver-taurus", 34, 68, 35},
+    // Variable Rifle head x1.5, not x2: 2 heads = 96 is no down, every down takes 3+ shots (head + 2 body, or 4 body). The Semi-Auto keeps
+    // head + body = 2 shots: the Variable is the steady body-shot gun, the Semi-Auto the headshot gun.
+    {"rifle-vepr", 32, 48, 35},
     {"pistol-beretta", 20, 60, 20}, {"pistol-glock", 22, 44, 20},
     {"rifle-remington-bolt", 75, 110, 55}, {"bow-ellie", 55, 110, 60}, {"crossbow", 55, 110, 55},
     {"rifle-mpx5", 20, 52, 1e6f},      // Full-Auto 5 body, 2 head (or 1 head + 3 body) to down, 1 head executes: 40 made 2 head 80 (no down); 52 as before
