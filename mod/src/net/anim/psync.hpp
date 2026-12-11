@@ -80,14 +80,14 @@ namespace net::anim::psync {
     static_assert(sizeof(Wire) == 84, "psync_wire is 84 bytes");
 
     // ext `psync_bf` BoundFrame 0x50: the one shared view (engine/types/bound-frame.hpp).
-    using BoundFrame = engine::types::BoundFrame;
-    inline constexpr uint32_t kBfMagic = engine::types::kBoundFrameMagic;
+    using BoundFrame = ::engine::types::BoundFrame;
+    inline constexpr uint32_t kBfMagic = ::engine::types::kBoundFrameMagic;
 
     inline void BfMake(BoundFrame& bf, const float ap7[7]) noexcept
     {
         const float local[8] = { ap7[0], ap7[1], ap7[2], 1.0f,
                                  ap7[3], ap7[4], ap7[5], ap7[6] };
-        engine::types::BfMakeUnbound(bf, local);
+        ::engine::types::BfMakeUnbound(bf, local);
     }
     void BfFromLoc(BoundFrame& bf, const float loc8[8]) noexcept;   // psync_bf_from_loc
 

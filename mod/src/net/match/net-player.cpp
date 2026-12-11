@@ -4,7 +4,7 @@
 #include "net-patches.hpp"
 #include "anim.hpp"        // NetClearRemoteAnim -- the clear-then-kill lifetime contract
 #include "net-hooks.hpp"  // SetDeathBlowVictim -- lets the death blow past the damage hooks
-#include <gameplay/melee.hpp>   // NotifyPuppetGone -- tear down an execution before the process dies
+#include <gameplay/melee/melee.hpp>   // NotifyPuppetGone -- tear down an execution before the process dies
 #include "net-matchmaking.hpp"
 #include "net-gui2.hpp"
 #include "net-debug.hpp"
@@ -491,7 +491,7 @@ void NetPlayers::UpdateSupplyBoxesInteractBridge()
     bool playerInInteractRadius = distanceChosenBox <= kInteractDistance;
 
     bool kPressedInteract = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("interact"));
-    const bool kIsAiming = DC::Call<"player-is-aiming?">();
+    const bool kIsAiming = PLAYER::IS_AIMING();
 
     if (kPressedInteract && !kIsAiming && playerInInteractRadius) {
         TO1_LOG("[NetPlayer] Interacted with %s, which is %s\n", NdGameSdk::Sidbase::StringIdToStringInternal(winnerBox.boxSID), winnerBox.opened ? "opened" : "not opened");

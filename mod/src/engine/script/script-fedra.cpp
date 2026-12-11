@@ -11,9 +11,6 @@
 #include <fstream>
 #include <unordered_set>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 // Actors loaded through MEMORY::LOAD_ACTOR, unloaded by SL::CLEAN_MEMORY.
 static std::vector<std::string> loadedActors;

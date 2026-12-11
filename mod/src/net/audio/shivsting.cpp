@@ -7,7 +7,7 @@
 #include "shivsting-core.hpp"
 #include "shivsting-pcm.hpp"
 
-#include "gameplay/stun-lock.hpp"
+#include "gameplay/melee/stun-lock.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/audio/pcm.hpp"
 

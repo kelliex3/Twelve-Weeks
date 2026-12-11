@@ -424,7 +424,7 @@ namespace gameplay::barrelcheck {
                 }
                 lifted.y += g_rHandVOffset;
                 lifted.x += g_rHandHOffset;
-                const uint64_t pt = DC::Call<"alloc-point">(lifted.x, lifted.y,
+                const uint64_t pt = MEMORY::ALLOC_POINT(lifted.x, lifted.y,
                     lifted.z, 0);
                 if (pt && pt != static_cast<uint64_t>(-1)) {
                     DC::Call<"set-locator-position">(loc, pt);
@@ -502,7 +502,7 @@ namespace gameplay::barrelcheck {
             SpawnImpactFx(s_lastBlockPos, s_lastBlockDir,
                 fx < kMaxFxPerTick ? fx : kMaxFxPerTick);
 
-        if (!DC::Call<"player-is-aiming?">()) {
+        if (!PLAYER::IS_AIMING()) {
             ResetPending();
             s_xActive = false;
             ClearReticleOverride();

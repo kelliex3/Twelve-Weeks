@@ -425,7 +425,7 @@ namespace {
         if (!engine::object::LocalPlayerWorld(loc) || !engine::math::Bounded3(loc)
             || std::fabs(loc[4]) > 1.01f)
             return;
-        const uint64_t prone = DC::Call<"player-is-prone?">();
+        const uint64_t prone = PLAYER::IS_PRONE();
         if (prone != ~0ULL && (prone & 0xff))
             return;
 

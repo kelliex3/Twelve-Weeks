@@ -81,7 +81,8 @@ namespace gameplay {
         if (s_aimRc == -1) {
             uint64_t start = DC::Call<"camera-through-reticle-locator">();
             if (start) {
-                uint64_t fwd = DC::Call<"alloc-vector">(0, 0, 60.0f, 1.0f, 0);
+                Vector3 vec = {0, 0, 60.0f};
+                uint64_t fwd = MEMORY::ALLOC_VECTOR(vec);
                 uint64_t end = DC::Call<"offset-locator">(start, fwd);
                 s_aimRc = static_cast<int>(DC::Call<"kick-spherecast">(start, end, 0.25f, SID("player"), 0x107));
                 s_aimKickFrame = DC::Call<"get-current-frame-count">();
@@ -110,7 +111,7 @@ namespace gameplay {
         const bool justPressed = press && !s_aimPrevPress;
         s_aimPrevPress = press;
 
-        if (s_aimTarget != 0 && justPressed && DC::Call<"player-is-aiming?">()) {
+        if (s_aimTarget != 0 && justPressed && PLAYER::IS_AIMING()) {
             for (NetPlayer& p : NetPlayers::Remotes()) {
                 if (p.npcSid != s_aimTarget) continue;
                 if (ApplyMark(p.netSlot, /*fromNet=*/false)) {

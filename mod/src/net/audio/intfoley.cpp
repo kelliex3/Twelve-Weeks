@@ -9,7 +9,7 @@
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 

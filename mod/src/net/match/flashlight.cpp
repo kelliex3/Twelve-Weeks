@@ -279,7 +279,7 @@ namespace net::match::flashlight {
                     static_cast<uint64_t>(g.markRc));
                 // The engine's mark only lands while scoped, exactly like the
                 // native mark perk's gate (hawk_eyed.cpp).
-                const bool aiming = (DC::Call<"player-is-aiming?">() & 1) != 0;
+                const bool aiming = (PLAYER::IS_AIMING() & 1) != 0;
                 g.markTarget = aiming && ValidEnemy(hit) ? hit : 0;
                 g.markRc = -1;
             } else if (frame > g.markKickFrame + 1) {

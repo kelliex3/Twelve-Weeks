@@ -125,7 +125,7 @@ namespace engine::anim {
         WriteValue(tab[0], blend);
         engine::ptr::Store(tab[1], static_cast<uint32_t>(kParamPhase));
         WriteValue(tab[1], phase);
-        return DC::Call<"animate_">(entity, animSid, arr);
+        return ENTITY::ANIMATE(entity, animSid, arr);
     }
 
     uint64_t AnimateAt(StringId64 entity, const char* anim, float blend, const float ap7[7])
@@ -150,7 +150,7 @@ namespace engine::anim {
         WriteValue(tab[1], reinterpret_cast<uintptr_t>(&frame));
         engine::ptr::Store(tab[2], static_cast<uint32_t>(kParamHold));
         WriteValue(tab[2], static_cast<uint8_t>(1));
-        return DC::Call<"animate_">(entity, SID(anim), arr);
+        return ENTITY::ANIMATE(entity, SID(anim), arr);
     }
 
     float Duration(StringId64 entity, const char* clip)

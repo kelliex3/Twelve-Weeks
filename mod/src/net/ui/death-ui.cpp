@@ -44,7 +44,7 @@
 #include "net/anim/paired.hpp"
 #include "net/audio/shivsting.hpp"
 #include "net/audio/death-theme.hpp"
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 #include "net/ui/death-sting.hpp"
 #include "sid/sidbase.hpp"
 

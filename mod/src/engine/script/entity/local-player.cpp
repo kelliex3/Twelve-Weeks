@@ -34,7 +34,7 @@ namespace engine::local_player {
 
     bool IsAiming()
     {
-        const uint64_t a = DC::Call<"player-is-aiming?">();
+        const uint64_t a = PLAYER::IS_AIMING();
         return a != static_cast<uint64_t>(-1) && (a & 0xff);
     }
 

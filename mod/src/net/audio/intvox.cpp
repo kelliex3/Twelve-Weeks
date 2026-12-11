@@ -14,7 +14,7 @@
 #include "engine/core/config/flag.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/script/script.hpp"
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 #include "net/anim/paired.hpp"
 #include "net/intwarp/intwarp.hpp"
 #include "net/match/bloodbuild.hpp"

@@ -10,7 +10,7 @@
 #include "shivsting.hpp"
 #include "xcam.hpp"
 
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 

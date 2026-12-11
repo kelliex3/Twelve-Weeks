@@ -42,44 +42,44 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/input/text-input.hpp"
-#include "gameplay/melee-hit-react.hpp"
-#include "gameplay/melee-dodge.hpp"
-#include "gameplay/bodyshield.hpp"
-#include "gameplay/dcounter.hpp"
-#include "gameplay/melee-camcont.hpp"
-#include "gameplay/melee-drop.hpp"
-#include "gameplay/melee-beat.hpp"
-#include "gameplay/melee-autodraw.hpp"
-#include "gameplay/melee-hitfx.hpp"
-#include "gameplay/melee-pace.hpp"
-#include "gameplay/melee-stagger.hpp"
-#include "gameplay/melee-duel-contact.hpp"
-#include "gameplay/melee-duel-parry.hpp"
-#include "gameplay/melee-duel-pin.hpp"
-#include "gameplay/melee-duel-stance.hpp"
-#include "gameplay/melee-duel-tl.hpp"
-#include "gameplay/melee-feel.hpp"
-#include "gameplay/melee-npcwind.hpp"
-#include "gameplay/melee-qte.hpp"
-#include "gameplay/melee-seq.hpp"
-#include "gameplay/melee-spcam.hpp"
-#include "gameplay/meleeenv.hpp"
-#include "gameplay/meleefov.hpp"
+#include "gameplay/melee/melee-hit-react.hpp"
+#include "gameplay/melee/melee-dodge.hpp"
+#include "gameplay/melee/bodyshield.hpp"
+#include "gameplay/melee/dcounter.hpp"
+#include "gameplay/melee/melee-camcont.hpp"
+#include "gameplay/melee/melee-drop.hpp"
+#include "gameplay/melee/melee-beat.hpp"
+#include "gameplay/melee/melee-autodraw.hpp"
+#include "gameplay/melee/melee-hitfx.hpp"
+#include "gameplay/melee/melee-pace.hpp"
+#include "gameplay/melee/melee-stagger.hpp"
+#include "gameplay/melee/melee-duel-contact.hpp"
+#include "gameplay/melee/melee-duel-parry.hpp"
+#include "gameplay/melee/melee-duel-pin.hpp"
+#include "gameplay/melee/melee-duel-stance.hpp"
+#include "gameplay/melee/melee-duel-tl.hpp"
+#include "gameplay/melee/melee-feel.hpp"
+#include "gameplay/melee/melee-npcwind.hpp"
+#include "gameplay/melee/melee-qte.hpp"
+#include "gameplay/melee/melee-seq.hpp"
+#include "gameplay/melee/melee-spcam.hpp"
+#include "gameplay/melee/meleeenv.hpp"
+#include "gameplay/melee/meleefov.hpp"
 #include "gameplay/world-prompt.hpp"
-#include "gameplay/motion.hpp"
-#include "gameplay/melee-aimkeep.hpp"
-#include "gameplay/mv3-anim.hpp"
-#include "gameplay/mv3-glue.hpp"
+#include "gameplay/melee/motion.hpp"
+#include "gameplay/melee/melee-aimkeep.hpp"
+#include "gameplay/melee/mv3/mv3-anim.hpp"
+#include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "engine/core/time/perf.hpp"
-#include "gameplay/dpadlog.hpp"
-#include "gameplay/pairtest.hpp"
+#include "gameplay/diag/dpadlog.hpp"
+#include "gameplay/melee/pairtest.hpp"
 #include "gameplay/levelcull.hpp"
-#include "gameplay/holster-trace.hpp"
-#include "gameplay/fallprobe.hpp"
-#include "gameplay/bot.hpp"
-#include "gameplay/wpnbreak.hpp"
+#include "gameplay/diag/holster-trace.hpp"
+#include "gameplay/diag/fallprobe.hpp"
+#include "gameplay/dev/bot.hpp"
+#include "gameplay/melee/wpnbreak.hpp"
 #include "gameplay/armor.hpp"
-#include "gameplay/melee-duel-sptl.hpp"
+#include "gameplay/melee/melee-duel-sptl.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed-bridge.hpp"
@@ -174,8 +174,8 @@
 #include "exec-music.hpp"
 #include "shivsting.hpp"
 #include "xcam-bridge.hpp"
-#include "gameplay/stun-lock.hpp"
-#include "gameplay/slowdown.hpp"
+#include "gameplay/melee/stun-lock.hpp"
+#include "gameplay/melee/slowdown.hpp"
 
 #include <cmath>
 #include <chrono>
@@ -191,7 +191,7 @@
 #include "gameplay/perks/definitions/hawk_eyed.hpp"
 #include <gameplay/perks/perk-registry.hpp>
 #include <gameplay/loadout/purchase.hpp>
-#include <gameplay/melee.hpp>
+#include <gameplay/melee/melee.hpp>
 
 namespace net::replication {
 
@@ -259,9 +259,9 @@ namespace net::replication {
         out.rotX = t.Rotation.x;  out.rotY = t.Rotation.y;
         out.rotZ = t.Rotation.z;  out.rotW = t.Rotation.w;
 
-        out.isAiming = DC::Call<"player-is-aiming?">() ? 1 : 0;
-        out.isProne = DC::Call<"player-is-prone?">() ? 1 : 0;
-        out.isCrouched = DC::Call<"player-is-crouched?">() ? 1 : 0;
+        out.isAiming = PLAYER::IS_AIMING() ? 1 : 0;
+        out.isProne = PLAYER::IS_PRONE() ? 1 : 0;
+        out.isCrouched = PLAYER::IS_CROUCHED() ? 1 : 0;
         out.isSprinting = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("sprint-hold")) ? 1 : 0;
         out.isJumping = PLAYER::IS_IN_STATE(SID("Jump")) ? 1 : 0;
         out.inDebugFly = PLAYER::IS_IN_STATE(SID("DebugFly")) ? 1 : 0;
@@ -1138,7 +1138,7 @@ namespace net::replication {
         const float reactAt = sharp ? kSharpReactThreshold : kListenModeReactivationThreshold;
 
         const bool holdingListen = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("listen-hold"));
-        const bool aiming = DC::Call<"player-is-aiming?">();
+        const bool aiming = PLAYER::IS_AIMING();
 
         const bool newPress = holdingListen && !s_wasPressingListen;
 

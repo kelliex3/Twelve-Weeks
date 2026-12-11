@@ -6,7 +6,7 @@
 // re-assert, and showing everything again on opt-out / leaving the match - is
 // complete. Log "level cull:". Not runtime-verified.
 
-#include "levelcull.hpp"
+#include "gameplay/levelcull.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"

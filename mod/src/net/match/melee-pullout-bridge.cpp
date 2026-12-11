@@ -16,10 +16,10 @@
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "gameplay/melee-duel.hpp"
-#include "gameplay/melee-exchange.hpp"
-#include "gameplay/melee-pullout-core.hpp"
-#include "gameplay/melee.hpp"
+#include "gameplay/melee/melee-duel.hpp"
+#include "gameplay/melee/melee-exchange.hpp"
+#include "gameplay/melee/melee-pullout-core.hpp"
+#include "gameplay/melee/melee.hpp"
 #include "log.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
@@ -758,7 +758,7 @@ namespace net::match::melee_pullout_bridge {
                 }
             }
 
-            const uint64_t aimRaw = DC::Call<"player-is-aiming?">();
+            const uint64_t aimRaw = PLAYER::IS_AIMING();
             const bool aiming = aimRaw != ~0ULL && (aimRaw & 1u) != 0;
             if (gSup.ovr && (wall >= gSup.ovrUntil || aiming)) {
                 DC::Call<"camera-cancel-aim-override">();
@@ -806,8 +806,8 @@ namespace net::match::melee_pullout_bridge {
                    !gameplay::melee::CommittedToExecutor() &&
                    !(net::anim::paired::Active() &&
                      net::anim::paired::Get().kind != net::anim::paired::kCtxdown) &&
-                   !DC::Call<"player-is-prone?">() &&
-                   !DC::Call<"player-is-crouched?">();
+                   !PLAYER::IS_PRONE() &&
+                   !PLAYER::IS_CROUCHED();
         }
 
         bool PeerValid(int slot)

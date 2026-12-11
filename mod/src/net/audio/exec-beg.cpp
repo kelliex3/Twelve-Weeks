@@ -12,7 +12,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"
 #include "exec-music.hpp"
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/game/player-status.hpp"

@@ -8,6 +8,10 @@
 // own shape); nothing here allocates or touches engine state.
 namespace engine::math {
 
+    // pi, the same value the engine's script TUs define locally as M_PI.
+    inline constexpr float kPi = 3.14159265358979323846f;
+    inline constexpr float kTwoPi = 2.0f * kPi;
+
     inline constexpr float kDegToRad = 0.017453292519943295f;
     inline constexpr float kRadToDeg = 57.29577951308232f;
 
@@ -42,6 +46,14 @@ namespace engine::math {
         return deg;
     }
 
+    // Wrap an angle to [-pi, pi].
+    inline float WrapRadians(float rad) noexcept
+    {
+        while (rad > kPi) rad -= kTwoPi;
+        while (rad < -kPi) rad += kTwoPi;
+        return rad;
+    }
+
     inline float Clamp(float v, float lo, float hi) noexcept
     {
         return v < lo ? lo : v > hi ? hi : v;
@@ -68,17 +80,29 @@ namespace engine::math {
         return std::sqrt(SqDistance(a, b));
     }
 
+    // Squared horizontal (xz) length.
+    inline float SqHLength(const float v[3]) noexcept
+    {
+        return v[0] * v[0] + v[2] * v[2];
+    }
+
     // Horizontal (xz) length, the "ground distance" most gameplay checks want.
     inline float HLength(const float v[3]) noexcept
     {
-        return std::sqrt(v[0] * v[0] + v[2] * v[2]);
+        return std::sqrt(SqHLength(v));
+    }
+
+    // Squared horizontal (xz) distance.
+    inline float SqHDistance(const float a[3], const float b[3]) noexcept
+    {
+        const float dx = a[0] - b[0], dz = a[2] - b[2];
+        return dx * dx + dz * dz;
     }
 
     // Horizontal (xz) distance, the "ground distance" most gameplay checks want.
     inline float HDistance(const float a[3], const float b[3]) noexcept
     {
-        const float dx = a[0] - b[0], dz = a[2] - b[2];
-        return std::sqrt(dx * dx + dz * dz);
+        return std::sqrt(SqHDistance(a, b));
     }
 
     inline float Dot(const float a[3], const float b[3]) noexcept

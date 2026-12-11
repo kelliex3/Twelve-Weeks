@@ -27,7 +27,7 @@
 #include "net-protocol.hpp"
 #include "net-session.hpp"
 #include "player-status.hpp"
-#include "gameplay/melee.hpp"
+#include "gameplay/melee/melee.hpp"
 
 #include <windows.h>
 #include <safetyhook.hpp>
@@ -537,9 +537,9 @@ namespace net::match::backpack {
         {
             // supine before prone: a supine body may answer player-is-prone? too. The
             // natives return ~0ULL when missing; only their low byte is the answer.
-            const uint64_t pr = DC::Call<"player-is-prone?">();
+            const uint64_t pr = PLAYER::IS_PRONE();
             const uint64_t su = DC::Call<"player-is-supine?">();
-            const uint64_t cr = DC::Call<"player-is-crouched?">();
+            const uint64_t cr = PLAYER::IS_CROUCHED();
             const unsigned r =
                   (pr != static_cast<uint64_t>(-1) && (pr & 0xff) ? core::kRawProne : 0u)
                 | (su != static_cast<uint64_t>(-1) && (su & 0xff) ? core::kRawSupine : 0u)
@@ -1984,7 +1984,7 @@ namespace net::match::backpack {
                     && !::engine::exe_side::Exists("t2r-bp-hold-old.txt")) {
                     doneOpen = tMenuOpen;
                     const uint64_t held = ::engine::backpack_prop::CurrentWeapon();
-                    const uint64_t r = DC::Call<"holster-player-weapon-instantly">(0, 0);
+                    const uint64_t r = PLAYER::HOLSTER_WEAPON_INSTANTLY(0, 0);
                     TO1_LOG("bp: ps57 menu open %.0f ms with no bag and our put-away refusal %llu frames ago - instant holster of %llx -> %llx (held now %llx)\n",
                         now - tMenuOpen, static_cast<unsigned long long>(frame - refuse),
                         static_cast<unsigned long long>(held),

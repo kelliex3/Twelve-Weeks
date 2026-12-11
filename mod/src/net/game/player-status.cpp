@@ -10,7 +10,7 @@
 #include "net/match/match-liveness.hpp"
 
 #include "engine/script/entity/local-player.hpp"
-#include "gameplay/melee.hpp"
+#include "gameplay/melee/melee.hpp"
 
 #include "log.hpp"
 

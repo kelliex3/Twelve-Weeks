@@ -11,7 +11,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/world/raycast.hpp"
 #include "engine/script/script.hpp"
-#include "gameplay/throwtest.hpp"
+#include "gameplay/diag/throwtest.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/hit-rel.hpp"

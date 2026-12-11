@@ -897,7 +897,7 @@ namespace net::ui::customize::stage {
             float d = WrapRadians(std::atan2(cam[0] - m.pos[0], cam[2] - m.pos[2]) - m.yaw);
             const bool want = std::fabs(d) < kEyesDeg * kRad;
             if (want) {
-                const uint64_t pt = DC::Call<"alloc-point">(cam[0], cam[1], cam[2], 0.0f);
+                const uint64_t pt = MEMORY::ALLOC_POINT(cam[0], cam[1], cam[2], 0.0f);
                 if (Valid(pt)) DC::Call<"npc-look-at-point">(m.id, pt, kEyesSecs);
             } else if (m.eyesOn) {
                 DC::Call<"npc-clear-look-at">(m.id);

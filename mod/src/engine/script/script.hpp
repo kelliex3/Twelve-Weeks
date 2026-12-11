@@ -371,6 +371,7 @@ namespace MEMORY
 	uint64_t ALLOC_BOUND_FRAME(Vector3 xyz, Quaternion xyzw);
 	uint64_t ALLOC_BOUND_FRAME_OBJECT(uint64_t objectA, uint64_t objectB, int unk_0);
 	uint64_t ALLOC_ARRAY(uint64_t unkFlag1, uint64_t unkFlag2, uint64_t unkFlag3);
+	uint64_t ALLOC_POINT(float x, float y, float z, float w);
 	uint64_t ALLOC_STRING(const char* text);
 	uint64_t ALLOC_COLOR(float r, float g, float b, float a);
 	uint64_t NEW_BOXED_VALUE(BoxedValueType type, uint64_t value);
@@ -431,7 +432,7 @@ namespace HUD
 
 namespace ANIMATION
 {
-	void ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
+	uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
 	void GESTURE(StringId64 entity, StringId64 gesture);
 	// get-animation-duration: raw answer (a float in the low dword, ~0 = refused).
 	uint64_t GET_DURATION(StringId64 entity, StringId64 clip);
@@ -485,6 +486,14 @@ namespace SYSTEM
 namespace PLAYER
 {
 	bool IS_IN_STATE(StringId64 state);
+	uint64_t IS_PRONE(uint64_t arg = 0);   // player-is-prone?
+
+	// Raw player queries, arg-count preserving (the native sees argc).
+	template <typename... Args> uint64_t IS_CROUCHED(Args... a) { return DC::Call<"player-is-crouched?">(a...); }
+	template <typename... Args> uint64_t IS_AIMING(Args... a) { return DC::Call<"player-is-aiming?">(a...); }
+	template <typename... Args> uint64_t HAS_WEAPON(Args... a) { return DC::Call<"has-weapon?">(a...); }
+	template <typename... Args> uint64_t HOLSTER_WEAPON_INSTANTLY(Args... a) { return DC::Call<"holster-player-weapon-instantly">(a...); }
+	template <typename... Args> uint64_t INSTANT_DRAW_WEAPON_BY_NAME(Args... a) { return DC::Call<"player-instant-draw-weapon-by-name">(a...); }
 	int GET_HEALTH();
 	int GET_MAX_HEALTH();
 	void SET_HEALTH(int health);
@@ -498,6 +507,8 @@ namespace PLAYER
 namespace CAMERA
 {
 	uint64_t GET_CAMERA_LOCATOR();
+	// The reticle direction (camera-get-dir-through-reticle), null on refusal.
+	const Vector3* GET_DIR_THROUGH_RETICLE();
 	// The game camera's vertical FOV in degrees (0 when the native refuses).
 	float GET_FOV_DEGREES();
 	void SET_OVERLAY(StringId64 overlay);
@@ -515,7 +526,7 @@ namespace ENTITY
 	bool KILL_ENTITY(StringId64 entity);
 	float GET_HEALTH(StringId64 entity);
 	void SET_HEALTH(StringId64 entity, float health);
-	void ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
+	uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
 	void SET_VISIBLE(StringId64 entity, bool visible);
 	void SET_SCALE(StringId64 entity, float scale);
 	void SET_COLLISION(StringId64 entity, bool collision);

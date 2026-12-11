@@ -127,15 +127,13 @@ namespace net::match::flame2013 {
         bool AimDir(float dir[3]) noexcept
         {
             if (!dir) return false;
-            const uint64_t rd = DC::Call<"camera-get-dir-through-reticle">();
-            if (!rd || rd == ~0ULL) return false;
-            if (!::engine::ptr::Readable(static_cast<uintptr_t>(rd), 12)) return false;
-            const float* d = reinterpret_cast<const float*>(static_cast<uintptr_t>(rd));
-            const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
+            if (!d || !::engine::ptr::Readable(d, 12)) return false;
+            const float l = std::sqrt(d->x * d->x + d->y * d->y + d->z * d->z);
             if (!(l > 0.5f) || !(l < 1.5f)) return false;
-            dir[0] = d[0] / l;
-            dir[1] = d[1] / l;
-            dir[2] = d[2] / l;
+            dir[0] = d->x / l;
+            dir[1] = d->y / l;
+            dir[2] = d->z / l;
             return true;
         }
 

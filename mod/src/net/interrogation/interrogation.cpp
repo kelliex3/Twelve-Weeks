@@ -30,7 +30,7 @@
 #include "net/game/net-replication.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/notify.hpp"
-#include "gameplay/melee2013.hpp"
+#include "gameplay/melee/melee2013.hpp"
 
 #include <winsock2.h>
 #include <windows.h>

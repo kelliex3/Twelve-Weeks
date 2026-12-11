@@ -12,9 +12,6 @@
 #include <fstream>
 #include <unordered_set>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 // Actors loaded through MEMORY::LOAD_ACTOR, unloaded by SL::CLEAN_MEMORY.
 static std::vector<std::string> loadedActors;
@@ -228,9 +225,9 @@ namespace ENTITY
         DC::Call<"set-object-health">(entity, health);
     }
 
-    void ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray)
+    uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray)
     {
-        DC::Call<"animate_">(entity, animation, allocArray);
+        return DC::Call<"animate_">(entity, animation, allocArray);
     }
 
     void SET_VISIBLE(StringId64 entity, bool visible)
@@ -274,9 +271,9 @@ namespace ENTITY
 
 namespace ANIMATION
 {
-    void ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray)
+    uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray)
     {
-        DC::Call<"animate_">(entity, animation, allocArray);
+        return DC::Call<"animate_">(entity, animation, allocArray);
     }
 
     void GESTURE(StringId64 entity, StringId64 gesture)
@@ -316,6 +313,11 @@ namespace PLAYER
         return DC::Call<"player-in-state?">(state);
     }
 
+    uint64_t IS_PRONE(uint64_t arg)
+    {
+        return DC::Call<"player-is-prone?">(arg);
+    }
+
     int GET_HEALTH()
     {
         return DC::Call<"get-player-health">();
@@ -350,6 +352,11 @@ namespace PLAYER
 
 namespace CAMERA
 {
+    const Vector3* GET_DIR_THROUGH_RETICLE()
+    {
+        return DC::Call<"camera-get-dir-through-reticle", const Vector3>();
+    }
+
     uint64_t GET_CAMERA_LOCATOR()
     {
         return DC::Call<"camera-locator">(0);

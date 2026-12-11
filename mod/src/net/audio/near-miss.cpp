@@ -62,7 +62,7 @@ namespace net::audio::near_miss {
             if (engine::raycast::CameraPosition(p)) {
                 cp[0] = p.x; cp[1] = p.y; cp[2] = p.z;
                 cd[0] = cd[1] = cd[2] = 0.0f;
-                const Vector3* d = DC::Call<"camera-get-dir-through-reticle", const Vector3>();
+                const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
                 if (d && std::isfinite(d->x) && std::isfinite(d->z)) {
                     cd[0] = d->x; cd[1] = d->y; cd[2] = d->z;
                 }

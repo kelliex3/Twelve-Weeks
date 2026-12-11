@@ -11,7 +11,7 @@
 #include "music-hold.hpp"
 #include "player-status.hpp"
 
-#include "gameplay/stun-lock.hpp"
+#include "gameplay/melee/stun-lock.hpp"
 
 #include "net/match/match.hpp"
 #include "net/match/net-player.hpp"

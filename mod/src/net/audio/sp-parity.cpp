@@ -16,7 +16,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
-#include "gameplay/slowdown.hpp"
+#include "gameplay/melee/slowdown.hpp"
 #include "net/audio/footsteps.hpp"
 #include "net/match/net-player.hpp"
 #include "net/game/player-status.hpp"

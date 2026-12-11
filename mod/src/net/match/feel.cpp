@@ -32,14 +32,14 @@
 #include "net/base/net-common.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/bloodbuild.hpp"
-#include "gameplay/melee-autodraw.hpp"
-#include "gameplay/melee-feel.hpp"
-#include "gameplay/melee-hitfx.hpp"
-#include "gameplay/melee-duel-pin.hpp"
-#include "gameplay/dcounter.hpp"
-#include "gameplay/melee-seq.hpp"
-#include "gameplay/melee-stagger.hpp"
-#include "gameplay/wpnbreak.hpp"
+#include "gameplay/melee/melee-autodraw.hpp"
+#include "gameplay/melee/melee-feel.hpp"
+#include "gameplay/melee/melee-hitfx.hpp"
+#include "gameplay/melee/melee-duel-pin.hpp"
+#include "gameplay/melee/dcounter.hpp"
+#include "gameplay/melee/melee-seq.hpp"
+#include "gameplay/melee/melee-stagger.hpp"
+#include "gameplay/melee/wpnbreak.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "sid/sid.hpp"
@@ -494,7 +494,7 @@ namespace net::match::feel {
 
             const int dir = core::DirectionFrom(own, attacker);
             const bool left = core::SideFrom(own, attacker) > 0.0f;
-            const bool crouched = (DC::Call<"player-is-crouched?">() & 0xff) != 0;
+            const bool crouched = (PLAYER::IS_CROUCHED() & 0xff) != 0;
             const bool running = g_move.ok && g_move.speed > 2.5f;
             int zone = 0;
             const uint64_t entity = SID("player");

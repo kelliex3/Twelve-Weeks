@@ -11,9 +11,6 @@
 #include <fstream>
 #include <unordered_set>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 // Actors loaded through MEMORY::LOAD_ACTOR, unloaded by SL::CLEAN_MEMORY.
 static std::vector<std::string> loadedActors;
@@ -145,6 +142,11 @@ namespace MEMORY
         char* memoryAddress = reinterpret_cast<char*>(arrayPointer);
         std::strcpy(memoryAddress, text);
         return arrayPointer;
+    }
+
+    uint64_t ALLOC_POINT(float x, float y, float z, float w)
+    {
+        return DC::Call<"alloc-point">(x, y, z, w);
     }
 
     uint64_t ALLOC_COLOR(float r, float g, float b, float a)

@@ -3,7 +3,7 @@
 // the target's head joint and sets its text / hold progress, falling back to a
 // plain text message when the widget cannot come up. Log prefix "world prompt:".
 // Opt-out t2r-no-world-prompt.txt next to the exe (re-read every 2 s).
-#include "world-prompt.hpp"
+#include "gameplay/world-prompt.hpp"
 
 #include <cstring>
 

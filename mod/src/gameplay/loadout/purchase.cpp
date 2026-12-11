@@ -46,7 +46,7 @@ namespace gameplay::purchase {
         const weapons::View w = loadout::Selected(Slot::Purchasable);
         const StringId64 sid = SID(w.sid);
         DC::Call<"give-player-weapon">(sid, w.startingAmmoAmount, 0, 1);
-        DC::Call<"player-instant-draw-weapon-by-name">(sid, 0, 1);
+        PLAYER::INSTANT_DRAW_WEAPON_BY_NAME(sid, 0, 1);
 
         Spend(static_cast<int>(w.buyCost));
         net::match::Get().purchasableOwned = true;

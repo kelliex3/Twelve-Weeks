@@ -67,8 +67,8 @@ namespace engine::debugdraw {
 		void LineInternal(const Vector3& from, const Vector3& to, uint32_t color,
 			float durationSec, float width)
 		{
-			const uint64_t p1 = DC::Call<"alloc-point">(from.x, from.y, from.z, 0);
-			const uint64_t p2 = DC::Call<"alloc-point">(to.x, to.y, to.z, 0);
+			const uint64_t p1 = MEMORY::ALLOC_POINT(from.x, from.y, from.z, 0);
+			const uint64_t p2 = MEMORY::ALLOC_POINT(to.x, to.y, to.z, 0);
 			const uint64_t col = MEMORY::ALLOC_VECTOR({
 				static_cast<float>(color & 0xFF) / 255.0f,
 				static_cast<float>((color >> 8) & 0xFF) / 255.0f,

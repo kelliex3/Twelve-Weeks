@@ -240,7 +240,7 @@ namespace net::audio::music_sight {
             if (!ok) {
                 Vector3 p;
                 if (engine::raycast::CameraPosition(p)) {
-                    const Vector3* d = DC::Call<"camera-get-dir-through-reticle", const Vector3>();
+                    const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
                     if (d && std::isfinite(d->x) && std::isfinite(d->y) && std::isfinite(d->z)) {
                         cp[0] = p.x; cp[1] = p.y; cp[2] = p.z;
                         cd[0] = d->x; cd[1] = d->y; cd[2] = d->z;

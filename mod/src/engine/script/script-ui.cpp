@@ -1,4 +1,5 @@
 #include "engine/script/script.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/exec/patterns.hpp"
 #include "loader/config.hpp"
 #include "sid/sidbase.hpp"
@@ -11,9 +12,6 @@
 #include <fstream>
 #include <unordered_set>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
 
 // Actors loaded through MEMORY::LOAD_ACTOR, unloaded by SL::CLEAN_MEMORY.
 static std::vector<std::string> loadedActors;
@@ -59,10 +57,10 @@ namespace SYSTEM
 
     Quaternion EULER_TO_QUAT(Vector3 euler)
     {
-        // Convert degrees to radians using M_PI
-        float roll = euler.x * (M_PI / 180.0f) * 0.5f;
-        float pitch = euler.y * (M_PI / 180.0f) * 0.5f;
-        float yaw = euler.z * (M_PI / 180.0f) * 0.5f;
+        // Convert degrees to radians.
+        float roll = euler.x * engine::math::kDegToRad * 0.5f;
+        float pitch = euler.y * engine::math::kDegToRad * 0.5f;
+        float yaw = euler.z * engine::math::kDegToRad * 0.5f;
 
         // Compute sin and cos values
         float sinRoll = std::sin(roll);

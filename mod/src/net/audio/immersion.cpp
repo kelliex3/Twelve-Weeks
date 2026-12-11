@@ -10,7 +10,7 @@
 
 #include "boot.hpp"
 #include "crossbow-hud.hpp"
-#include "gameplay/stun-lock.hpp"
+#include "gameplay/melee/stun-lock.hpp"
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -131,10 +131,10 @@ namespace net::audio::immersion {
 
         bool HiddenOn() noexcept
         {
-            const uint64_t c = DC::Call<"player-is-crouched?">(uint64_t{0});
+            const uint64_t c = PLAYER::IS_CROUCHED(uint64_t{0});
             if (c != ~uint64_t{0} && (c & 0xffull))
                 return true;
-            const uint64_t p = DC::Call<"player-is-prone?">(uint64_t{0});
+            const uint64_t p = PLAYER::IS_PRONE();
             return p != ~uint64_t{0} && (p & 0xffull) != 0;
         }
 
