@@ -1239,10 +1239,22 @@ def outfit_rows(sex, cat):
     return [x for x in OUTFIT_ROWS[sex].get(cat, ()) if all(a in OUTFITS for a in x[1:])]
 
 
-def outfit_faces(sex):
+# FACE 18 is taken off for now (the game lagged badly for everyone looking at a player who wore it): NICK's hair paks are each a whole story head + hair, 120k - 214k triangles in 65 meshes / 16 hair materials. The row stays at its
+# index (the lists are append-only: indices are saved + sent) as a stand-in that wears the face named here and is listed for nobody (tier 2);
+# NICK's paks, hat hide entries and fits leave the build.
+OUTFIT_FACE_OFF = {"FACE 18": "FACE 14"}
+
+
+def outfit_faces_all(sex):
+    """the OUTFIT_FACES rows whose paks are all there (the rows that hold an index, OUTFIT_FACE_OFF ones included)"""
     if not OUTFITS or (OUTFIT_SW in ("m", "f") and OUTFIT_SW != sex):
         return []
     return [x for x in OUTFIT_FACES[sex] if all(a in OUTFITS for a in outfit_face_paks(x))]
+
+
+def outfit_faces(sex):
+    """the OUTFIT_FACES rows worn as themselves (not taken off: OUTFIT_FACE_OFF)"""
+    return [x for x in outfit_faces_all(sex) if x["label"] not in OUTFIT_FACE_OFF]
 
 
 def outfit_face_paks(x):
@@ -1294,7 +1306,12 @@ def _outfit_rows(T, sex):
         T["lower"].append(it)
     for x in outfit_rows(sex, "backpack"):
         T["backpack"].append(item(x[0], x[1:], paks=x[1:], tier=_tier(x[1:]), note=note))
-    for x in outfit_faces(sex):
+    for x in outfit_faces_all(sex):
+        if x["label"] in OUTFIT_FACE_OFF:              # taken off: a hidden stand-in wearing another FACE row (the index stays)
+            src = next(it for it in T["face"] if it["label"] == OUTFIT_FACE_OFF[x["label"]])
+            T["face"].append(item(x["label"], src["parts"], props=src["props"], paks=src["paks"], tier=2, hide=src["hide"],
+                                  note="taken off (OUTFIT_FACE_OFF): wears " + src["label"]))
+            continue
         ps = outfit_face_paks(x)
         T["face"].append(item(x["label"], ps, paks=ps, tier=_tier(ps), note=note))
 

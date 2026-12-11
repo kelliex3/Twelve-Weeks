@@ -146,8 +146,9 @@ static void kf_pick_icon(kf_ev_t *e) {
     const char *nm = NULL, *ic = NULL, *src = NULL;
     if (!e->have_killer) e->icon = KF_SKULL;         // fall / suicide / environment: "X died" = skull
     else if (e->wsid && du_weapon(e->wsid, &nm, &ic, &src) && ic) { e->icon = ic; e->icon_known = 1; }
-    if (e->icon_known && !e->is_down && e->wsid == fnv64("shiv")) e->icon = KF_SHIV_KILL;   // a shiv down (rare) keeps the plain shiv
     else e->icon = KF_FISTS;                         // unknown weapon with a killer: the death screen's fallback too
+    // fix: this line sat between the else-if and the else above, so every non-shiv kill fell to the fist icon (204.4 live bug)
+    if (e->icon_known && !e->is_down && e->wsid == fnv64("shiv")) e->icon = KF_SHIV_KILL;   // a shiv down (rare) keeps the plain shiv
     static int nl; if (LOGCAP(nl, 40)) xlog("killfeed: %s%s%s%s%s -> %s (weapon %llx = %s)", e->is_down ? "DOWN " : "", e->have_killer ? e->killer : "", e->have_killer ? " x " : "", e->victim,
                                        e->have_killer ? "" : " died", e->icon, (unsigned long long)e->wsid, nm ? nm : "-");
 }

@@ -9,7 +9,7 @@ The launcher scrolls one long page; a widget page cannot clip a scroll, so the s
   "ov"     STATUS UPDATES (4 cards) | SUPPLIES (5 tiles) | CAMP (morale line, clans won / lost)
   "sv"     SURVIVORS (4 x 5 cells, scrolls) | the focused member (tagline, CLOSE TO, LATELY)
   "rds"    RAIDS (4 rows) | the focused raid (brought home, verdict, 4 bars with the need tick, loot cards)
-  "jrn"    JOURNAL: one button, READ THE JOURNAL; the 3D book holds everything (contents, entries, stories)
+  "jrn"    JOURNAL: < WEEK n OF 12 > and its 7 day entries | the focused day: headline, the day's facts, its paragraphs
   "mst"    MATCH STATS, the flat list: over the RAIDS tab, F / the pad's menu-action on a raid lists every player of that match (t2r-clan-xs-old.txt keeps it)
   "mst2"   PLAYER STATS: the same opening, US and THE ENEMY sections of tall rows - face (the award's expression), role word, MOST <STAT>, name, the stat columns, PARTS
            (also opened by the RAIDS header button "rdBtn", SELECT / A on a raid, and the footer prompt)
@@ -127,7 +127,6 @@ def tag_new(b, g, name, x, y):
 # Geometry = render.py x 2 (widget space 3840 x 2160). Every tile set has ONE movable focus outline (<tab>Fo, nrui.c nr_frame_at) instead of an outline per tile (widget budget);
 # a tile's fill is brighter when focused / hovered (clan13.c writes its alpha). clan13.c places every row / tile group of the 2D views (row window + per-row column window).
 TABS = ["OVERVIEW", "SURVIVORS", "RAIDS", "JOURNAL", "MISSIONS"]
-TABS_SHOWN = ["OVERVIEW", "JOURNAL", "SURVIVORS", "RAIDS", "MISSIONS", "PROFILE"]   # 12-08 order on screen (the journal second; PROFILE = to1/clan13p, clan13_profile.py). TABS = the tab ids
 TILE_DIM, TILE_FOC = nr.TILE_A, nr.TILE_FA
 # OVERVIEW
 OV_L1, OV_R0 = 2380, 2520
@@ -160,15 +159,7 @@ JR_ROWS, JR_COLS = 3, 7
 JR_L1, JR_R0 = 2260, 2400
 JR_RY0, JR_RDY, JR_TW, JR_TH, JR_TDX, JR_TOP = 464, 476, 280, 352, 304, 52
 JR_SB_X = 2288
-NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 1064, 33, 57, 44, 30, 1880
-# JOURNAL tab: ONE card = the newest written page of the clan's
-# book, a little blurred + faded, two paper sheets fanned out behind it, the open-book pictogram on it, READ THE JOURNAL + glyph at the bottom.
-# jtBImg's path follows the newest page (see re/journal-mp-plan-1208.md "JOURNAL tab card"); until the book renders pages, c13-jt-page = a blurred crop of the
-# SP journal screenshot (clan13_jt_art.py).
-JRC_X, JRC_Y, JRC_W, JRC_H = 1440, 496, 960, 1300                  # centred on the content area (452 .. 1840)
-JRC_LBL = 1170                                                   # label row centre, in the card
-JRC_ICON = (230, 420, 500, 375)                                  # the open-book pictogram, in the card (x, y, w, h)
-JRC_SHEETS = (-5.0, 3.0)                                         # the sheets behind, rotation in degrees
+NJP, JT_X, JT_W, JT_Y0, JT_PT, JT_LINE, JT_CAP_H, JT_GAP, JT_Y1 = 5, 2400, 1300, 900, 33, 57, 44, 30, 1880
 # MISSIONS: the ladder (3 tiers) + the mission column; the pick list (CHOOSE A MISSION)
 NMS = 8
 MS_LX, MS_LY0, MS_LDY, MS_PW, MS_PH = 148, 580, 300, 256, 164
@@ -183,22 +174,6 @@ def _sec(b, g, name, x0, x1, y, title, right=""):
     return nr.section(b, g, name, x0, x1, y, title, right)
 
 
-
-def _jt_build(b, jr):
-    """The JOURNAL tab's one control: the newest page as a card on a little stack of sheets, READ THE JOURNAL on it."""
-    x, y, w, h = JRC_X, JRC_Y, JRC_W, JRC_H
-    for k, rot in enumerate(JRC_SHEETS):                          # paper sheets fanned out behind the card (hairline = a lighter sheet 4 px bigger)
-        b.rect(f"jtS{k}F", jr, b.ctr(x + w / 2, y + h / 2, w + 8, h + 8, rot), 0xFF5A554C, 255)
-        b.rect(f"jtS{k}", jr, b.ctr(x + w / 2, y + h / 2, w, h, rot), 0xFF22201D, 255)
-    bj = b.group("jtB", jr, b.tl(x, y, w, h))["guid"]
-    b.image("jtBImg", bj, b.fill(), "streaming/t2r/icons/c13-jt-page.png", nr.WHITE, 255)      # the newest page (clan13.c swaps the path)
-    b.image("jtBIc", bj, b.tl(*JRC_ICON), "streaming/t2r/icons/c13-jt-book.png", nr.WHITE, 235, scaleMode="StretchAspect")
-    for sd, bx in (("T", b.tl(0, 0, w, 4)), ("B", b.tl(0, h - 4, w, 4)), ("L", b.tl(0, 0, 4, h)), ("R", b.tl(w - 4, 0, 4, h))):
-        b.rect("jtB" + sd, bj, bx, nr.WHITE, 110)
-    b.image("jtBKg", bj, b.tl(0, JRC_LBL - 40, 80, 80), "menu:select", 0xFFFFFFFF)
-    b.text("jtBTx", bj, nr.lm(110, JRC_LBL - 40, 1000, 80), "READ THE JOURNAL", nr.pt(36), nr.WHITE, tracking=4)
-    nr.dot(b, bj, "jtBNew", w - 40, 40, visible=0)                    # unread entries in the book
-
 def build_page(main):
     t, root0, anim0 = _templates(main)
     b = Builder(t)
@@ -206,7 +181,7 @@ def build_page(main):
     anim = copy.deepcopy(anim0); anim.update(guid=t2guid.guid(), parent=root["guid"])
     b.items += [root, anim]
     a = anim["guid"]
-    nr.frame(b, a, "WLF CLAN", "OVERVIEW", tabs_labels=TABS_SHOWN, active_tab=0, wk=(1, 1, 0), prompts=4)
+    nr.frame(b, a, "WLF CLAN", "OVERVIEW", tabs_labels=TABS, active_tab=0, wk=(1, 1, 0), prompts=4)
     b.text("ldTx", a, b.tl(nr.L0, 900, nr.R1 - nr.L0, 200), "", nr.pt(26), nr.GREY, align=1, tracking=3, multiline=1, visible=0)
 
     # ---------------------------------------------------------------- OVERVIEW
@@ -347,9 +322,29 @@ def build_page(main):
         b.text(f"ltNm{k}", g, nr.lm(RD_IN + 88, RD_LT_H / 2 + 24 - 22, lw - 150, 44), "", nr.pt(15), nr.GREY, tracking=1)
         nr.dot(b, g, f"ltNew{k}", lw - 28, 28, visible=0)
 
-    # ---------------------------------------------------------------- JOURNAL: the tab is ONE button. The 3D book (re/journal-mp-plan-1208.md) holds the contents (the days, drawn), the entries, the stories.
+    # ---------------------------------------------------------------- JOURNAL: a row per week (newest first), its day tiles; 3 rows visible
     jr = b.group("jrn", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
-    _jt_build(b, jr)
+    for r in range(JR_ROWS):
+        rg = b.group(f"jrR{r}", jr, b.tl(0, JR_RY0 + r * JR_RDY, 3840, JR_RDY))["guid"]
+        _sec(b, rg, f"jrS{r}", nr.L0, JR_L1, 0, "WEEK 2", "4 | 3  WON | LOST")
+        for c in range(JR_COLS):
+            g = nr.plain_tile(b, rg, f"jd{r}_{c}", nr.L0 + c * JR_TDX, JR_TOP, JR_TW, JR_TH)
+            b.text(f"jd{r}_{c}Dy", g, nr.lm(24, 52 - 24, JR_TW - 40, 48), "", nr.pt(17), nr.GREY, tracking=3)
+            nr.dot(b, g, f"jd{r}_{c}D", JR_TW - 30, 52, visible=0)
+            b.text(f"jd{r}_{c}M", g, nr.lm(24, 164 - 26, JR_TW - 40, 52), "", nr.pt(15), nr.GREY, tracking=2)
+            b.text(f"jd{r}_{c}W", g, nr.lm(24, 236 - 30, JR_TW - 40, 60), "", nr.pt(20), nr.GREY, tracking=3)
+            b.rect(f"jd{r}_{c}B", g, b.tl(24, 300, JR_TW - 48, 6), nr.WHITE, 230)
+    nr.focus_frame(b, jr, "jrFo")
+    nr.scroll_v(b, jr, "jrSb", JR_SB_X, JR_RY0, 1860, 0.0, 0.5)
+    jt = b.group("jtPane", jr, b.tl(0, 0, 3840, 2160))["guid"]
+    _sec(b, jt, "jtS", JR_R0, nr.R1, JR_RY0, "")
+    b.text("jtTitle", jt, nr.lm(JR_R0, 584 - 50, nr.R1 - JR_R0, 100), "", nr.pt(38), nr.WHITE, tracking=2)
+    b.text("jtF0", jt, nr.lm(JR_R0, 692 - 30, nr.R1 - JR_R0, 60), "", nr.pt(22), nr.WHITE, tracking=2)
+    b.text("jtF1", jt, nr.lm(JR_R0, 784 - 34, nr.R1 - JR_R0, 68), "", nr.pt(22), nr.WHITE, tracking=2)
+    b.rect("jtRule", jt, b.tl(JR_R0, 856, nr.R1 - JR_R0, nr.HAIR), nr.WHITE, 40)
+    for k in range(NJP):
+        b.text(f"jtCap{k}", jt, b.tl(JT_X, JT_Y0 + 200 * k, JT_W, 40), "", nr.pt(17), nr.GREY, tracking=3)
+        b.text(f"jtBo{k}", jt, b.tl(JT_X, JT_Y0 + 200 * k + JT_CAP_H, JT_W, 1000), "", JT_PT, nr.WHITE, multiline=1, valign=0, tracking=1)
 
     # ---------------------------------------------------------------- MISSIONS
     ms = b.group("ms", a, b.tl(0, 0, 3840, 2160), visible=0)["guid"]
@@ -464,8 +459,6 @@ def add_clan13_page(wdir):
     main = json.load(open(os.path.join(wdir, "to1", "main-menu.widget.json"), encoding="utf-8"))
     json.dump(build_page(main), open(os.path.join(wdir, "to1", PAGE + ".widget.json"), "w", encoding="utf-8"), indent=4)
     json.dump(build_stats_page(main), open(os.path.join(wdir, "to1", STATS_PAGE + ".widget.json"), "w", encoding="utf-8"), indent=4)
-    import clan13_profile                                    # CLAN > PROFILE (12-08): the player's lifetime record, its own page
-    clan13_profile.add_profile_page(wdir)
     return 1
 
 
@@ -725,7 +718,7 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
     H = _lines(secs[1], "H")[0]
     week, dow, mv, done = int(H[1]), int(H[2]), int(H[4]), int(H[8])
     nr.demo_header(by, "WLF CLAN" if H[3] == "W" else "SERAPHITE CLAN", TABS[tab])
-    nr.demo_tabs(by, TABS_SHOWN, TABS_SHOWN.index(TABS[tab]))
+    nr.demo_tabs(by, TABS, tab)
     nr.demo_week(by, week, dow, done)
     for g, on in (("ov", tab == 0), ("sv", tab == 1), ("rds", tab == 2), ("jrn", tab == 3), ("ms", tab == 4)):
         vis(g, on)
@@ -777,7 +770,7 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
             on = i < len(recs)
             vis(f"ovRecLn{i}", on); txt(f"ovRecDay{i}", f"DAY {recs[i][8]}" if on else ""); fit(f"ovRecTx{i}", recs[i][3].capitalize() if on else "")
         if U:
-            prompts = [("menu:select", "READ THE JOURNAL", True, "menu:select")] + prompts
+            prompts = [("menu:select", "JOURNAL", True, "menu:select")] + prompts
     elif tab == 1:
         txt("svCount", str(len(P)))
         rows = _rows_by_role(P)
@@ -907,16 +900,72 @@ def demo(page, tab, secs, ms=None, jfoc=None, rpl=None, rdfoc=0, rdbtn=False):
         if not (ms or "").startswith("running") and ms != "none":
             prompts = [("menu:select", "SELECT", ms != "chosen", "menu:select")] + prompts
     else:
-        D = _lines(secs.get(6, ""), "D")
-        from chat_widgets import twf
-        bt = twf("READ THE JOURNAL", by["jtBTx"]["pointSize"]) + 15 * by["jtBTx"].get("tracking.x", 0.0) * 0.25     # (clan13_profile.tw)
-        bx = (JRC_W - (80 + 30 + bt)) / 2.0 + 11                                     # glyph + label centred in the box (+11: the ring glyph's own margin, ink-measured)
-        by["jtBKg"]["pivotAs.x"] = bx; by["jtBTx"]["pivotAs.x"] = bx + 110
-        vis("jtBNew", any(d[15] == "1" for d in D))
-        if not D:
-            vis("jtB", False); vis("ldTx", True); txt("ldTx", "NOTHING IS WRITTEN IN THE JOURNAL YET")
-            for n in ("jtS0", "jtS0F", "jtS1", "jtS1F"):
-                if n in by: vis(n, False)
+        D, G, K = _lines(secs.get(6, ""), "D"), _lines(secs.get(6, ""), "G"), _lines(secs.get(6, ""), "K")
+        top = int(K[0][2]) if K else 1
+        wks = list(range(top, 0, -1))
+        fwk = int(K[0][1]) if K else top
+        fr = wks.index(fwk) if fwk in wks else 0
+        r0 = max(0, min(fr - 1, len(wks) - JR_ROWS))
+        rows_f = [d for d in D if int(d[3]) == fwk]
+        fc = len(rows_f) - 1 if jfoc is None else max(0, min(jfoc, len(rows_f) - 1))
+        for r in range(JR_ROWS):
+            on = r0 + r < len(wks)
+            vis(f"jrR{r}", on)
+            if not on:
+                continue
+            wk = wks[r0 + r]
+            rows = [d for d in D if int(d[3]) == wk]
+            won, lost = sum(1 for d in rows if d[8] == "1"), sum(1 for d in rows if d[8] == "0")
+            act = wk == fwk
+            _sect(by, f"jrS{r}", nr.L0, JR_L1, (f"WEEK {wk}" if act else _grey(f"WEEK {wk}")) + "  " + _grey("OF 12"), f"{won} | {lost}  WON | LOST")
+            c0 = max(0, len(rows) - JR_COLS) if not act else max(0, min(fc - JR_COLS + 1, len(rows) - JR_COLS))
+            for c in range(JR_COLS):
+                vis(f"jd{r}_{c}", c0 + c < len(rows))
+                if c0 + c >= len(rows):
+                    continue
+                d = rows[c0 + c]
+                f = act and c0 + c == fc
+                _tile(by, f"jd{r}_{c}", f)
+                txt(f"jd{r}_{c}Dy", f"DAY {d[2]}" if int(d[1]) > 0 else "THE START")
+                fit(f"jd{r}_{c}M", (d[7].upper() or d[5]) if f else _grey(d[7].upper() or d[5]), JR_TW - 40)
+                wl = "WON" if d[8] == "1" else "LOST" if d[8] == "0" else ""
+                txt(f"jd{r}_{c}W", wl if (act and d[8] == "1") or f else _grey(wl))
+                vis(f"jd{r}_{c}B", d[8] in ("0", "1")); by[f"jd{r}_{c}B"]["color.a"] = (230 if act else 110) if d[8] == "1" else 40
+                vis(f"jd{r}_{c}D", d[15] == "1")
+                if f:
+                    nr.demo_frame(by, "jrFo", nr.L0 + c * JR_TDX, JR_RY0 + r * JR_RDY + JR_TOP, JR_TW, JR_TH)
+        vis("jrSbT", len(wks) > JR_ROWS); vis("jrSbH", len(wks) > JR_ROWS)
+        vis("jtPane", bool(rows_f))
+        if not rows_f:
+            vis("ldTx", True); txt("ldTx", "NOTHING IS WRITTEN IN THE JOURNAL YET")
+        else:
+            d = rows_f[fc]
+            _sect(by, "jtS", JR_R0, nr.R1, f"WEEK {fwk}  |  DAY {d[2]}" if int(d[1]) > 0 else "WEEK 1  |  THE START")
+            fit("jtTitle", d[5])
+            f0 = []
+            if d[7]:
+                f0.append(_grey("RAID") + "   " + d[7] + ("   " + _grey("WON" if d[8] == "1" else "LOST") if d[8] in ("0", "1") else ""))
+            if int(d[10]) > 0:
+                f0.append(_grey("SUPPLIES") + f"   {d[9]} | {d[10]}")
+            txt("jtF0", "      ".join(f0))
+            h, u, sk, dn = int(d[11]), int(d[12]), int(d[13]), int(d[14])
+            txt("jtF1", "" if h < 0 else f"{h + u + sk} " + _grey("SURVIVORS") + (f" ({dn:+d})" if dn else "") + f"      {h} " + _grey("HEALTHY") + f"      {u} " + _grey("HUNGRY") + f"      {sk} " + _grey("SICK"))
+            y = JT_Y0
+            paras = [g for g in G if g[1] == d[1]]
+            for k in range(NJP):
+                vis(f"jtCap{k}", k < len(paras)); vis(f"jtBo{k}", k < len(paras))
+                if k >= len(paras):
+                    continue
+                cap, text = paras[k][2], paras[k][3]
+                if k == NJP - 1:
+                    for g in paras[NJP:]:
+                        text += BR2 + g[3]
+                room = max(1, int((JT_Y1 - y - JT_CAP_H) // JT_LINE))
+                body, n = wrap(text, JT_W, JT_PT, room)
+                by[f"jtCap{k}"]["pivotAs.y"] = float(y); txt(f"jtCap{k}", cap)
+                by[f"jtBo{k}"]["pivotAs.y"] = float(y + JT_CAP_H); txt(f"jtBo{k}", body)
+                y += JT_CAP_H + n * JT_LINE + JT_GAP
+        prompts = [("A / D", "DAY", True, None), ("W / S", "WEEK", True, None)] + prompts
     nr.demo_prompts(by, [(k, l, on, gl) for k, l, on, gl in prompts])
     return w
 
@@ -1099,13 +1148,6 @@ def preview(wdir, out_dir, db=None):
     out(demo(page, 2, secs, rpl=rpl, rdfoc=1), "clan13-raids-noreplay")
     out(stats_demo(spage), "clan13x-stats")
     out(stats_demo(spage, post=True), "clan13x-post")
-    import clan13_profile, rank_icons
-    rank_icons.main(icd, make_icons.save_variants)
-    ppage = clan13_profile.build_profile_page(main)
-    for it in ppage["items"]:
-        if it["name"] == "bgBlur":
-            it["visible"] = 0
-    out(clan13_profile.demo(ppage), "clan13p-profile")
     n1, n2 = len(page["items"]), len(spage["items"])
     print(f"widgets: clan13 {n1}, clan13x {n2} (gui2 limit 1024)")
 

@@ -111,6 +111,9 @@ def _pic_size(f):
     return cw, round(h * cw / w)
 
 
+WRAP_SAFE = 0.96
+
+
 def patch_blocks(lang="en"):
     """-> [(kind, text, y, h)] in content units (y from the content top)"""
     out, y = [], 0
@@ -125,10 +128,10 @@ def patch_blocks(lang="en"):
         elif kind == "h":
             y += 30 if prev and prev != "sec" else 0
             h = 84
-        elif kind == "p":
-            h = lines(t, BODY_PT, mb.FW) * BODY_LH + 18
+        elif kind == "p":          # (long paragraphs ran into the next header - the engine wraps a little narrower
+            h = lines(t, BODY_PT, mb.FW * WRAP_SAFE) * BODY_LH + 18                   #  than the width table says: measure 4 % narrower)
         elif kind == "b":
-            h = lines(t, BODY_PT, mb.FW - BULLET_X) * BODY_LH + 10
+            h = lines(t, BODY_PT, (mb.FW - BULLET_X) * WRAP_SAFE) * BODY_LH + 26     # (+26: a visible gap between bullets)
         elif kind == "img":
             h = _pic_size(t)[1] + 30
         else:

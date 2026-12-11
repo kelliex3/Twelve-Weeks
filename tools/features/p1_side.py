@@ -180,23 +180,28 @@ def audit_entries(stage, rel_paths):
     return out
 
 
-def write_virt_outputs(outdir, entries, kept, side_bytes, log=print):
+def write_virt_outputs(outdir, entries, kept, side_bytes, log=print, side_done=None):
     """virt mode deliverables: part1.dat (the side file), manifest.txt (the launcher's: ONE entry, part1.dat with its size and sha256),
-    files.txt / files.json (audit: the logical Part I files inside it)"""
+    files.txt / files.json (audit: the logical Part I files inside it).
+    side_done {"sha256", "size"}: part1.dat is already in place (tools/fastpack.py wrote it), side_bytes None"""
     os.makedirs(outdir, exist_ok=True)
     dat = os.path.join(outdir, "part1.dat")
-    with open(dat, "wb") as f:
-        f.write(side_bytes)
-    sha = hashlib.sha256(side_bytes).hexdigest()
-    text = manifest_text([("part1.dat", len(side_bytes), sha)])
+    if side_done is not None:
+        sha, size = side_done["sha256"], side_done["size"]
+        assert os.path.getsize(dat) == size, (dat, size)
+    else:
+        with open(dat, "wb") as f:
+            f.write(side_bytes)
+        sha, size = hashlib.sha256(side_bytes).hexdigest(), len(side_bytes)
+    text = manifest_text([("part1.dat", size, sha)])
     with open(os.path.join(outdir, MANIFEST), "w", newline="\n", encoding="utf-8") as f:
         f.write(text)
     with open(os.path.join(outdir, "files.txt"), "w", newline="\n", encoding="utf-8") as f:
         f.write(manifest_text(entries))
     with open(os.path.join(outdir, "files.json"), "w", newline="\n") as f:
         json.dump({"version": VERSION, "files": [{"path": p, "size": s, "sha256": h} for p, s, h in sorted(entries)], "kept-in-blob": kept}, f, indent=1)
-    log(f"p1 side: {dat}: {len(side_bytes) / 1e6:.1f} MB, {len(entries)} Part I files inside; manifest crc {manifest_crc(text):08x}")
-    return {"sha256": sha, "size": len(side_bytes), "crc": manifest_crc(text)}
+    log(f"p1 side: {dat}: {size / 1e6:.1f} MB, {len(entries)} Part I files inside; manifest crc {manifest_crc(text):08x}")
+    return {"sha256": sha, "size": size, "crc": manifest_crc(text)}
 
 
 def write_ext_header(path, crc=None, n=0, total=0, mask=0, virt=False):

@@ -115,8 +115,19 @@ class Content(str):
         return o
 
 
+_modfile = {}
+
+
 def _module_file(name):
+    """(memoised per run by top-level name: every closure walk asked the file system 2 x len(CODE_DIRS) times for each import, stdlib
+    names included - ~5 s of a warm build's step keys)"""
     top = name.split(".")[0]
+    if top not in _modfile:
+        _modfile[top] = _module_file_now(top)
+    return _modfile[top]
+
+
+def _module_file_now(top):
     for d in CODE_DIRS:
         p = os.path.join(d, top + ".py")
         if os.path.isfile(p):
@@ -195,6 +206,7 @@ class Code(tuple):
 
 
 _VOLATILE = (".py", ".pyc", ".db", ".log", ".stdout", ".stderr", ".sh", ".md", ".MD", ".ps1", ".bat", ".tmp")
+_named = {}           # closure files -> {data file name: named in their source}
 _src_cache = {}
 
 
@@ -206,19 +218,64 @@ def _sources(files):
     return _src_cache[k]
 
 
+class _Tape:
+    """records what _feed would hash (sha1 of the concatenation = sha1 of the update sequence)"""
+
+    def __init__(self):
+        self.parts = []
+
+    def update(self, b):
+        self.parts.append(bytes(b))
+
+
+def freeze(p):
+    """mark a key part (Stat / Hashed / File / Content object) as constant for the rest of this process: the bytes it feeds are recorded the
+    first time and replayed after - same key bytes. For the inputs every cached step shares (build_dll._env: the game / UC4 archives, re/uc4ps4,
+    t1anim, the pak editor, features/data + assets), which no step writes: they were walked + stat'ed again for each of ~150 keys (0.23 s
+    each, ~35 s a build)."""
+    try:
+        p._freeze = True
+    except AttributeError:
+        pass
+    return p
+
+
 def _feed(h, p):
+    tape = getattr(p, "_tape", None)
+    if tape is not None:
+        h.update(tape)
+        return
+    if getattr(p, "_freeze", False) and not DISABLED:
+        t = _Tape()
+        _feed_now(t, p)
+        p._tape = b"".join(t.parts)
+        h.update(p._tape)
+        return
+    _feed_now(h, p)
+
+
+def _feed_now(h, p):
     if isinstance(p, Code):
         files = code_files(*p)
         for f in files:
             h.update(b"C" + os.path.relpath(f, ROOT).encode() + b"\0" + _hash_file(f).encode())
         src = _sources(files)
+        named = _named.setdefault(tuple(files), {})
         for d in sorted({os.path.dirname(f) for f in files}):           # data files that sit next to the code (txt / json / npz ...)
             for n in sorted(os.listdir(d)):
-                q = os.path.join(d, n)
                 # only files the closure's source names (a file the code reads has its name or stem in the text); runtime churn
-                # in the same directories (t2r.db, logs, *.stdout, scripts, readmes) must not invalidate model / clip builds
-                if (os.path.isfile(q) and not n.endswith(_VOLATILE) and n not in p.skip_data
-                        and (n.encode() in src or os.path.splitext(n)[0].encode() in src)):
+                # in the same directories (t2r.db, logs, *.stdout, scripts, readmes) must not invalidate model / clip builds.
+                # (the name tests first, memoised per closure, the stat last: tools/models + tools/features are ~2500 entries a Code
+                # part, and every cached step keys several - the snow copies' 40 hits spent 40 s here; same result, same key bytes)
+                if n.endswith(_VOLATILE) or n in p.skip_data:
+                    continue
+                hit = named.get(n)
+                if hit is None:
+                    hit = named[n] = n.encode() in src or os.path.splitext(n)[0].encode() in src
+                if not hit:
+                    continue
+                q = os.path.join(d, n)
+                if os.path.isfile(q):
                     h.update(b"D" + os.path.relpath(q, ROOT).encode() + b"\0" + _hash_file(q).encode())
     elif isinstance(p, Hashed):
         base = str(p)
@@ -228,9 +285,10 @@ def _feed(h, p):
         else:
             for r, ds, fs in os.walk(base):
                 ds[:] = sorted(d for d in ds if d != "__pycache__")
+                rd = os.path.relpath(r, base)                   # (once per folder: relpath(join(r, f), base) per file was a tenth of the key time)
                 for f in sorted(fs):
                     q = os.path.join(r, f)
-                    h.update(os.path.relpath(q, base).encode() + b"=" + _hash_file(q).encode() + b";")
+                    h.update((f if rd == "." else rd + os.sep + f).encode() + b"=" + _hash_file(q).encode() + b";")
     elif isinstance(p, Content):
         import fnmatch
         h.update(b"N")
@@ -341,6 +399,30 @@ def _why_miss(name, parts, pdig):
         print(f"build cache: {name} - miss (reason unknown: {e})")
 
 
+def _copytree(src, dst):
+    """shutil.copytree (copy2: data + mtime / attributes; dirs created, their stat copied after their files) with the file copies on threads.
+    The icons entry (4056 PNGs, 75 MB) took 22 s to store and as long to restore one file after the other - per-file open / close
+    (and the virus scanner's look at each new file) dominates, not bytes; 16 at a time it is a few seconds."""
+    import concurrent.futures
+    jobs, dirs = [], []
+    for r, ds, fs in os.walk(src):
+        ds.sort()
+        t = os.path.join(dst, os.path.relpath(r, src)) if r != src else dst
+        os.makedirs(t)
+        dirs.append((r, t))
+        jobs += [(os.path.join(r, f), os.path.join(t, f)) for f in sorted(fs)]
+    if len(jobs) < 32:
+        for a, b in jobs:
+            shutil.copy2(a, b)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as ex:
+            for _ in ex.map(lambda ab: shutil.copy2(*ab), jobs):
+                pass
+    for r, t in reversed(dirs):
+        shutil.copystat(r, t)
+    return dst
+
+
 def cached(name, parts, fn, files=(), dirs=()):
     """Run fn() unless an entry for (name, parts) holds its result: `files` (absolute paths fn writes) and `dirs` (absolute
     directories fn fills) are restored from the entry, fn's return value comes from a pickle. Nothing is cached if fn raises
@@ -357,7 +439,7 @@ def cached(name, parts, fn, files=(), dirs=()):
                 shutil.copyfile(os.path.join(entry, f"f{i}"), f)
             for i, d in enumerate(dirs):
                 shutil.rmtree(d, ignore_errors=True)
-                shutil.copytree(os.path.join(entry, f"d{i}"), d)
+                _copytree(os.path.join(entry, f"d{i}"), d)
             with open(os.path.join(entry, "ret.pkl"), "rb") as fh:
                 ret = pickle.load(fh)
             os.utime(os.path.join(entry, "ok"), None)
@@ -378,7 +460,7 @@ def cached(name, parts, fn, files=(), dirs=()):
             for i, f in enumerate(files):
                 shutil.copyfile(f, os.path.join(tmp, f"f{i}"))
             for i, d in enumerate(dirs):
-                shutil.copytree(d, os.path.join(tmp, f"d{i}"))
+                _copytree(d, os.path.join(tmp, f"d{i}"))
             with open(os.path.join(tmp, "ret.pkl"), "wb") as fh:
                 fh.write(blob)
             try:

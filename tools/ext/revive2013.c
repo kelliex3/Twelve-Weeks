@@ -469,6 +469,16 @@ static void rvp_tick(void) {
         psync_finish("revived: player input cut the stand-up", 1);
         return;
     }
+    // With a crouched reviver both characters stood up and then crouched down: the 2013 FINISH is a stand-up of both bodies and the
+    // crouch (g_rvr_end_until / g_stand_crouch) only came under / after it. A crouched (not prone) revive skips the stand-up: 120 ms into FINISH
+    // each of the two ends its own half (the pair is no longer needed - the revive is booked) and keeps / gets its crouch.
+    if (g_ps.rv_fin && (g_ps.role == 1 || g_ps.role == 2) && psync_ms() - g_ps.rv_fin_ms > 120.0 &&
+        (g_ps.role == 1 ? g_rv_st0 == 1 && !g_rv_prone : g_stand_crouch && !g_stand_prone)) {
+        xlog("revive 2013: crouched revive - the FINISH stand-up cut %.0f ms in (role %d), we stay / get up crouched", psync_ms() - g_ps.rv_fin_ms, g_ps.role);
+        { uint64_t none = 0; dc_call(fnv64("player-force-crouch"), 0, &none); }
+        psync_finish("crouched revive: no stand-up", 1);
+        return;
+    }
     if (g_ps.role == 2) {            // our body is the revived: the camera only for the whole move (also after the revive booked: the stand-up plays)
         uint64_t a2[2] = {fnv64("camera"), fnv64("camera")}, none = 0;
         dc_call(fnv64("joypad-disable-all-commands-except"), 2, a2);

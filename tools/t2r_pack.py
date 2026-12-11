@@ -35,6 +35,11 @@ DSAR_TAG = 0x5555555555555503          # lz4 entries
 DSAR_TAG_STORED = 0x5555555555555403   # the stock archives' tag of their stored (csz == usz) chunks
 DSAR_CHUNK = 0x40000          # 256 KiB uncompressed per DSAR entry
 PSARC_BLOCK = 0x10000
+# XOR the stream's last len % 8 bytes too (what the source winmm's XorRange decrypts). OFF by default: every
+# shipped build so far left them plain and the readers of the shipped files still expect that (tools/part1/p1_tail_inventory.py +
+# p1_part1dat.py plain_from - the Part I importer recipe, tools/update_server/make_patch.py + launcher patch.js). T2R_PACK_TAIL_XOR=1 = on,
+# once those are aligned. tools/fastpack.py and tools/quickpack.py follow this flag.
+TAIL_XOR = os.environ.get("T2R_PACK_TAIL_XOR", "0") == "1"
 
 
 # ------------------------------------------------------------------ T2ME layer
@@ -68,7 +73,7 @@ def keystream_xor(buf):
     # 12-09: the last len % 8 bytes too, lane by lane of the next keystream qword. The source winmm decrypts them that way
     # (engine/psarc-cipher.hpp XorRange); left plain, the last 1-7 bytes of the last Part I file read back scrambled.
     tail = len(out) - nq * 8
-    if tail:
+    if tail and TAIL_XOR:
         ks = _keystream_chunk(np.zeros(1, dtype=np.uint64), nq).astype("<u8").tobytes()
         for i in range(tail):
             out[nq * 8 + i] ^= ks[i]

@@ -37,8 +37,7 @@ static void thx_heard(uint32_t slot) {
     uint64_t now = GetTickCount64();
     if (now - g_thx_helped_ms[slot] > THX_HELPED_MS || g_thx_notice_ms[slot]) return;
     g_thx_notice_ms[slot] = now;
-    char m[96]; snprintf(m, sizeof m, loc_keep("%s: Thank you!"), hc_name(slot));
-    msg_hook(m, 3.0f, 0, 0);
+    // (the voice line alone; the "<name>: Thank you!" notice is gone)
     xlog("thanks: slot %u thanked us (%llu ms after our help)", slot, (unsigned long long)(now - g_thx_helped_ms[slot]));
 }
 // a kill / down of `victim` by `killer` (every client sees every one): a teammate took out an enemy who was hurting us

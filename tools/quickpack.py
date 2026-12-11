@@ -86,12 +86,31 @@ class Payload:
             out.append(self.pm[pos - self.size1:pos - self.size1 + n])
         return b"".join(out)
 
+    def plain_from(self):
+        """stream bytes from here on are not XORed (t2r_pack.TAIL_XOR off: the last len % 8 bytes, as every shipped build so far)"""
+        total = self.size1 + self.size2
+        return total if t2r_pack.TAIL_XOR else total - total % 8
+
+    def _xor(self, buf, pos):
+        out = xor_bytes(buf, pos)
+        pf = self.plain_from()
+        if pos + len(buf) > pf:                      # (undo the XOR on the plain tail)
+            k = max(pos, pf) - pos
+            out = out[:k] + bytes(buf[k:])
+        return out
+
     def dec(self, pos, n):
-        return xor_bytes(self.raw(pos, n), pos)
+        return self._xor(self.raw(pos, n), pos)
+
+    def _tail(self):
+        """(position, plain bytes) of the plain tail: they get the keystream once a size change moves them off the end"""
+        pf = self.plain_from()
+        total = self.size1 + self.size2
+        return pf, (self.dec(pf, total - pf) if total > pf else b"")
 
     def write(self, pos, plain):
         """encrypt `plain` for payload position pos and write it (main and / or side file)"""
-        enc = xor_bytes(plain, pos)
+        enc = self._xor(plain, pos)
         n = len(enc)
         if pos < self.size1:
             m = min(n, self.size1 - pos)
@@ -120,20 +139,27 @@ class Payload:
 
     def grow_side(self, n):
         """part1.dat grows by n bytes (zeros) before its build-id trailer"""
+        tp, tail = self._tail()
         bid = bytes(self.pm[self.size2:self.size2 + 16])
         self._remap("p", self.size2 + n + 16)
         self.pm[self.size2:self.size2 + 16] = bytes(16)
         self.size2 += n
         self.pm[self.size2:self.size2 + 16] = bid
+        if tail:
+            self.write(tp, tail)
 
     def grow_main(self, n):
         """the main payload grows by n bytes (raw zeros, never read) at its end; the caller moves the side region (relayout)"""
+        if not self.size2:
+            tp, tail = self._tail()
         bid = bytes(self.dm[len(self.dm) - 16:])
         self._remap("d", len(self.dm) + n)
         self.dm[self.base1 + self.size1:self.base1 + self.size1 + 16] = bytes(16)
         self.size1 += n
         struct.pack_into("<Q", self.dm, 8, self.size1)
         self.dm[len(self.dm) - 16:] = bid
+        if not self.size2 and tail:
+            self.write(tp, tail)
 
     def close(self):
         for m in (self.dm, self.pm):
@@ -660,6 +686,7 @@ def relayout(pl, ar, slack, log=print):
     old1 = pl.size1
     rows = ar.rows.copy()
     side = rows["comp"] >= old1
+    tp, tail = pl._tail() if pl.size2 else (0, b"")
     pl.grow_main(slack)
     if pl.size2:
         step = 1 << 26
@@ -669,6 +696,8 @@ def relayout(pl, ar, slack, log=print):
             k = np.frombuffer(keystream_bytes(old1 + o, nb), dtype=np.uint8) ^ np.frombuffer(keystream_bytes(pl.size1 + o, nb), dtype=np.uint8)
             pl.pm[o:o + nb] = (raw ^ k).tobytes()
         rows["comp"][side] += slack
+        if tail:                                     # (the re-key above scrambled the plain tail: plain again, at its new position)
+            pl.write(tp + slack, tail)
     n = len(rows)
     pl.write(DSAR_HDR, rows.tobytes())
     ar.rows = rows

@@ -64,16 +64,19 @@ static void perf_cost_tick(void) {
     }
     xlog("%s", line);
     {   // 'perf30c:' (own line: the xlog buffer is 1100 characters and perf30b's line is long): calls per second, mean us per call; the QPC pair is taken on 1 call in 8 for the low send hook, on every call for the rest
-        static const char *const NM[PCB_N] = {"recv_hook", "send_gate", "msg5 apply", "low send", "sq_tick", "xlog"};
-        char l2[700]; double sec = win_at && now > win_at ? (double)(now - win_at) / 1000.0 : 30.0;
+        static const char *const NM[PCB_N] = {"recv_hook", "send_gate", "msg5 apply", "low send", "sq_tick", "xlog",
+            "vegq hook+engine", "fact lookup hook+engine", "anim delta hook+engine", "puppet replay hook+engine", "puppet root hook+engine", "pose writer hook+engine", "highlight hook", "outline pass hook+engine"};
+        char l2[1100]; double sec = win_at && now > win_at ? (double)(now - win_at) / 1000.0 : 30.0;
         int o2 = snprintf(l2, sizeof l2, "perf30c: paths (calls/s, mean us per call, ms per s):");
         for (int i = 0; i < PCB_N; i++) {
+            if (i == PCB_VEGQ) { xlog("%s", l2); o2 = snprintf(l2, sizeof l2, "perf30h: engine-thread hooks, 1 call in 4-256 timed, time includes the engine function the hook wraps (calls/s, mean us, ms per s):"); }
             LONG64 cn = g_pcb[i].n - p_n[i], cq = g_pcb[i].q - p_q[i], cqn = g_pcb[i].qn - p_qn[i];
             double mean_us = cqn > 0 ? (double)cq * k * 1000.0 / (double)cqn : 0.0;
             o2 += snprintf(l2 + o2, SNLEFT(l2, o2), " %s %.0f/s %.2f us %.2f ms/s;", NM[i], (double)cn / sec, mean_us, (double)cn / sec * mean_us / 1000.0);
             p_n[i] = g_pcb[i].n; p_q[i] = g_pcb[i].q; p_qn[i] = g_pcb[i].qn;
         }
         LONG64 fn = g_fac_n, fr = g_fac_real, fb = g_fac_bg;
+        xlog("%s", l2); o2 = snprintf(l2, sizeof l2, "perf30c: (rest)");
         o2 += snprintf(l2 + o2, SNLEFT(l2, o2), " | file polls: %.2f calls/frame, %.3f real calls/frame on the asking thread, %.1f background re-checks/s",
                        (double)(fn - f_n) / n, (double)(fr - f_real) / n, (double)(fb - f_bg) / sec);
         f_n = fn; f_real = fr; f_bg = fb; win_at = now;

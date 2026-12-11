@@ -110,8 +110,8 @@ Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun amm
 Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun ammo and at least 3 crafting ingredients. => Al abrir una caja de suministros, recibes un 50 % más de munición de pistola, un 25 % más de munición de arma larga y al menos 3 ingredientes de fabricación.
 Do a faster, low-to-the-ground neck-snap that replaces special executions. => Haces una rotura de cuello más rápida y a ras de suelo, que sustituye a las ejecuciones especiales.
 Do an even faster, low-to-the-ground neck-snap that replaces special executions. => Haces una rotura de cuello aún más rápida y a ras de suelo, que sustituye a las ejecuciones especiales.
-Your counter attack after a dodge can be started 40% longer. => Puedes iniciar tu contraataque tras escabullirte durante un 40 % más de tiempo.
-Your counter attack after a dodge can be started 40% longer, also after a late dodge, and it is ready again sooner. => Puedes iniciar tu contraataque tras escabullirte durante un 40 % más de tiempo, también tras escabullirte tarde, y vuelves a poder usarlo antes.
+After a dodge, you have 40% more time to counter attack. => Tras esquivar, tienes un 40 % más de tiempo para contraatacar.
+After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s. => Tras esquivar, tienes un 40 % más de tiempo para contraatacar. Cualquier esquiva de un golpe de arma te permite contraatacar, no solo una perfecta, y puedes volver a contraatacar tras 1,5 s en lugar de 2,2 s.
 You have 50% more time to break out of a pin or a pull-out. => Tienes un 50 % más de tiempo para liberarte de una inmovilización o de un tirón.
 You have 50% more time to break out of a pin or a pull-out. Once per life the first pin or pull-out on you is broken for you. => Tienes un 50 % más de tiempo para liberarte de una inmovilización o de un tirón. Una vez por vida, la primera inmovilización o tirón que sufras se libera automáticamente.
 You have 50% more time to break out of a pin, a pull-out or a body shield grab. => Tienes un 50 % más de tiempo para liberarte de una inmovilización, un tirón o un agarre de escudo humano.
@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Un chaleco b
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Automático. Daño constante a media distancia.
-A reliable mid-range killer. Four body shots to down. => Fiable a media distancia. Cuatro disparos al cuerpo para derribar.
+A reliable mid-range killer. Three body shots to down. => Fiable a media distancia. Tres disparos al cuerpo para derribar.
 Tight spread, long reach. Two shots to down. => Dispersión reducida, mucho alcance. Dos disparos para derribar.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Fusil de palanca. Cadencia lenta, muy preciso, daño completo a cualquier distancia. Dos disparos al cuerpo para derribar.
 A short range monster. Three shots per burst. => Una bestia de corta distancia. Tres disparos por ráfaga.

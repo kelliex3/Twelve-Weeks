@@ -40,7 +40,7 @@ HEADER = os.path.join(ROOT, "tools", "ext", "vox_loc.h")
 FAMS = ["SEEN", "GONEF", "GONEN", "HIM"]
 CAP = 6                                     # takes per (faction, gender, voice, family, word)
 # words the ext uses without a volume (relative calls, every map): up / down there, the word-less lost-sight takes
-RELATIVE = ["abv", "blw", "away", "stairs"]
+RELATIVE = ["abv", "blw", "away", "stairs", "grass"]   # (grass: no map volume - the ext probes tall-grass collision, locvox.c lv_grass_probe)
 # a word with no takes in a faction -> the words tried in its place (DESIGN.md section 1)
 SUBST = {"fence": ["wall"], "van": ["truck"], "shop": ["store", "bldng"], "store": ["shop", "bldng"], "trees": ["tree"], "bushes": ["bush"],
          "in-gas-station": ["gas-station", "bldng"], "gas-station": ["bldng"], "on-boat": ["boat"],

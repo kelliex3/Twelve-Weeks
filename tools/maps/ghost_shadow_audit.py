@@ -375,7 +375,13 @@ def sweep_to(written, edits, out_dir, log=print):
     import lightmap_fix                 # inputs an older build injected in place (also the ray vis pass-through copies, added after the collision pass)
     lightmap_fix.clean_stage_outputs(todo, None, log)
     import parjobs
-    res = parjobs.run([("ghost_shadow_audit", "sweep_pak_to", (f, boxes, os.path.join(sdir, os.path.basename(f))), {}) for f in todo], log=log)
+    # a pak whose sig was written for this very file (size + mtime as the sweep saw it) and these boxes + code is a hit without a child interpreter and
+    # without reading the pak (on a build with nothing changed the sweep was 75 s of child start-ups + full sha1 reads + AST hashes of level_edit.py)
+    sub = _sub_key(boxes)
+    hit = {f: _sig_hit(f, os.path.join(sdir, os.path.basename(f)), sub) for f in todo}
+    miss = [f for f in todo if hit[f] is None]
+    got = dict(zip(miss, parjobs.run([("ghost_shadow_audit", "sweep_pak_to", (f, boxes, os.path.join(sdir, os.path.basename(f))), {}) for f in miss], log=log)))
+    res = [hit[f] if hit[f] is not None else got[f] for f in todo]
     new = {}
     for f, (n, lines, path) in zip(todo, res):
         for ln in lines:
@@ -386,9 +392,39 @@ def sweep_to(written, edits, out_dir, log=print):
     return [new.get(f, f) for f in written]
 
 
+def _sub_key(boxes):
+    """the part of sweep_pak_to's key besides the pak's content: the boxes + this file's and level_edit.py's code"""
+    import hashlib
+    import codesig
+    h = hashlib.sha1(json.dumps(boxes, sort_keys=True, default=str).encode())
+    h.update(codesig.code_sig(__file__.replace(".pyc", ".py"), 40).encode())
+    h.update(codesig.code_sig(os.path.join(HERE, "level_edit.py"), 40).encode())
+    return h.hexdigest()
+
+
+def _src_stat(f):
+    st = os.stat(f)
+    return [st.st_size, st.st_mtime_ns]
+
+
+def _sig_hit(f, dst, sub):
+    """sweep_pak_to's result from <dst>.sig without reading f: the sig names f's size + mtime when it was hashed and the sub key (T2R_NO_BUILD_CACHE=1: never)"""
+    sig = dst + ".sig"
+    if os.environ.get("T2R_NO_BUILD_CACHE") or not os.path.exists(sig) or not os.path.exists(dst):
+        return None
+    try:
+        m = json.load(open(sig))
+        if m.get("sub") == sub and m.get("src") == [os.path.abspath(f)] + _src_stat(f):
+            return m["n"], m["lines"], dst
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
 def sweep_pak_to(f, boxes, dst):
     """one pak of sweep_to -> (cut triangles, [log lines], path of the pak to use)"""
     import hashlib
+    src = [os.path.abspath(f)] + _src_stat(f)                         # (before the read: a pak rewritten meanwhile gets a sig that does not match it)
     h = hashlib.sha1()
     with open(f, "rb") as fh:
         for b in iter(lambda: fh.read(1 << 22), b""):
@@ -403,6 +439,8 @@ def sweep_pak_to(f, boxes, dst):
         try:
             m = json.load(open(sig))
             if m["key"] == key and os.path.exists(dst):
+                if m.get("src") != src or m.get("sub") != _sub_key(boxes):        # (a sig of an older build: the fast check needs both)
+                    json.dump(dict(m, src=src, sub=_sub_key(boxes)), open(sig, "w"))
                 return m["n"], m["lines"], dst
         except (OSError, ValueError, KeyError):
             pass
@@ -447,7 +485,7 @@ def sweep_pak_to(f, boxes, dst):
             os.remove(dst)
             raise SystemExit("ghost shadow proxy sweep: %d orphan proxy triangles still live in %s" % (left, f))
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    json.dump({"key": key, "n": n, "lines": lines}, open(sig, "w"))
+    json.dump({"key": key, "n": n, "lines": lines, "src": src, "sub": _sub_key(boxes)}, open(sig, "w"))
     return n, lines, dst
 
 

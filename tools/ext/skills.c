@@ -700,8 +700,18 @@ static void sk_upgrades(int in_match) {
         life = g_spawned_frame;
     }
     if (!in_match) life = 0;
+    // one give per pass: the fight upgrades first (aim wobble / sway, prone, heal speed), crafting / durability last
+    static const char *const prio[] = {"aim-wobble-reduce", "aim-sway-reduce-while-moving", "prone-speed-increase", "health-kit-speed-increase"};
+    static int8_t ord[SK_NUPG]; static int ord_n;
+    if (!ord_n) {
+        uint8_t done[SK_NUPG] = {0};
+        for (int k = 0; k < (int)(sizeof prio / sizeof *prio); k++)
+            for (int i = 0; i < SK_NUPG; i++) if (!done[i] && !strcmp(SK_UPG(i), prio[k])) { ord[ord_n++] = (int8_t)i; done[i] = 1; }
+        for (int i = 0; i < SK_NUPG; i++) if (!done[i]) ord[ord_n++] = (int8_t)i;
+    }
     int ops = 0;
-    for (int i = 0; i < SK_NUPG && ops < g_sk_upg_max; i++) {
+    for (int oi = 0; oi < SK_NUPG && ops < g_sk_upg_max; oi++) {
+        const int i = ord[oi];
         uint64_t id = fnv64(SK_UPG(i));
         int want = in_match && sk_upg_wanted(i);
         if (want && !g_sk_granted[i]) {

@@ -934,3 +934,11 @@ be3fc9	bef0a9	high	1	same instructions checked; crash guards, fourth pass
 18f78f0	1916670	high	1	same 28-byte leaf (record check: [rdx+0xe] count, [[rdx]+0x68] & 0x1400) unique in both exes; crash guard, load crash
 c24431	c2f64f	high	1	code: the REMEMBER SHOULDER SWAP moved-away side reset (mov [rdi+0x4820],r12d), the first of the two such writes in both exes
 1674a40	168f4f0	medium	1	prologue + count read same, empty-table branch displacement differs (guard not armed: signature)
+1443fa4	145cf14	high	1	same 17-byte layer list update call; crash guard
+1de1865	1e0a065	high	1	same 17-byte object vcall + vmulss; crash guard
+b07239	b116a0	high	1	same 13-byte vmulss [rsi+4] + mov rcx,[r12+0x31d0]; crash guard
+24df828	2515c78	high	1	return address after the hk leaf bounds 2 call (mov edx,[rsi]; lea rcx,[rsi+0x10]; call sort), call displacement differs; crash guard
+dc30eb	dcf10b	high	1	same 22-byte [player+0x2f58] vcall check; crash guard
+be066e	beb71e	high	1	same mov rcx,[rbx+0x18]; mov rax,[rcx]; call [rax+0x28]; lea rcx,[rbx+8]; crash guard (sig has a call rel32: may not arm)
+1c1c633	1c3f993	high	1	same 27-byte handle list entry walk; crash guard
+2419d98	24501e8	high	1	same 22-byte node index math + [rcx+0x78] read; crash guard

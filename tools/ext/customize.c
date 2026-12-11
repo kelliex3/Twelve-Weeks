@@ -460,12 +460,6 @@ static void cz_bump_f(int fac, int kind, uint32_t v, int latch, const char *why)
     int ch = 0;
     for (int f = 0; f < CZ_NFAC; f++) {
         if (fac >= 0 && f != fac) continue;
-        // the 204 fresh start (cz_new204.h): a latched kind counts its rises after the start (l4 = the last value seen), else the sum
-        if ((g_cz.flags & CZF_N4) && kind != CZK_OG && kind != CZK_KELLIE && kind != CZK_QNTM) {
-            uint32_t *l = &g_cz.l4[f][kind], *q4 = &g_cz.n4[f].st[kind];
-            if (latch) { if (v > *l) { *q4 += v - *l; *l = v; ch = 1; } else if (v < *l) { *l = v; ch = 1; } }
-            else if (v) { *q4 += v; ch = 1; }
-        }
         uint32_t o = g_cz.fs[f].st[kind], nv = latch ? (v > o ? v : o) : o + v;
         if (nv == o) continue;
         g_cz.fs[f].st[kind] = nv; ch = 1;
@@ -586,24 +580,9 @@ static void cz_upload_tick(uint64_t now) {          // from cz_stats_tick
     memcpy(pl + 8, g_czu_buf + off, (size_t)len);
     if (clan_send(CZU_OP, pl, 8 + len)) { InterlockedIncrement(&g_czu_sent); g_czu_part++; }
 }
-// The 204 fresh start (players whose older career stats already met a challenge got the new items at once): the items new in 204 (cz_new204.h) count only
-// the progress made from here on (cz_profile_t n4). Once per profile, after the server restore (its copies may bring n4 numbers of
-// another install) or when the restore gives up. A worn item that is now locked goes back to the default.
-static void cz_n4_setup(const char *why) {
-    if (!g_cz_loaded || (g_cz.flags & CZF_N4)) return;
-    g_cz.flags |= CZF_N4;
-    for (int f = 0; f < CZ_NFAC; f++)
-        for (int k = 1; k < CZK_N; k++) if (cz_scalar(k)) g_cz.l4[f][k] = g_cz.fs[f].st[k];
-    const int back = cz_clamp_locked(&g_cz);
-    g_cz_gen++;
-    cz_save();
-    xlog("customize: 204 fresh start set up (%s): the items new in 204 count progress from now; %d worn item(s) back to the default", why, back);
-}
 static void cz_restore_tick(uint64_t now) {         // from cz_stats_tick (every 2 s in the MP menu), after cz_load
-    static uint64_t next, first;
-    if (!first) first = now;
-    if (g_czr_done) { cz_n4_setup("after the restore"); return; }
-    if (now - first > 120000) cz_n4_setup("no restore within 2 minutes");     // (no server link: the start still comes)
+    static uint64_t next;
+    if (g_czr_done) return;
     if (g_czr_ready) {
         int fac = cz_cur_side();
         if (fac < 0) return;                         // the side is not known yet: keep the reply until it is
@@ -643,8 +622,7 @@ static void cz_restore_tick(uint64_t now) {         // from cz_stats_tick (every
              ncopy, ncopy == 1 ? "y" : "ies", nbad, nc, CZ_FAC_NAME[fac], s.lines, n, n ? log : "");
         return;
     }
-    if (g_czr_dead >= 2 || g_czr_tries >= 3) { if (now >= next) cz_n4_setup("no restore reply"); return; }
-    if (now < next) return;
+    if (g_czr_dead >= 2 || g_czr_tries >= 3 || now < next) return;
     const uint8_t ver = g_czr_dead ? 1 : 2;          // 2 = with the saved copies; an older daemon answers only 1
     if (clan_send(CZR_OP, &ver, 1)) { InterlockedIncrement(&g_czr_tries); next = now + 10000; }
 }
@@ -705,22 +683,6 @@ static void cz_career_match(int won, int map_idx, const int *cnt, int n, int str
     char log[160]; int ln = 0;
     const int fac = cz_cur_side();              // the faction this match was played as: its items' progress only
     if (fac < 0) { xlog("customize: match over without a side - no progress counted"); return; }
-    if (g_cz.flags & CZF_N4) {                  // the 204 fresh start: the same counts again, from the start on (cz_new204.h)
-        cz_fstat_t *r = &g_cz.n4[fac];
-        r->st[CZK_MATCHES]++;
-        if (won == 1) { r->st[CZK_WINS]++; if (deaths == 0) r->st[CZK_FLAWLESS]++; }
-        if (streak > 0 && (uint32_t)streak > r->st[CZK_STREAK]) r->st[CZK_STREAK] = (uint32_t)streak;
-        if (won == 1 && map_idx >= 0) {
-            const char *img = mf_map_img(map_idx);
-            for (int m = 0; m < CZ_NUMAP; m++) if (img && !strcmp(img, CZ_UMAP_KEY[m])) r->mw[m]++;
-        }
-        for (int i = 0; i < n && i < CZ_NLBL; i++) {
-            if (!CZ_LBL_KEY[i] || cnt[i] <= 0) continue;
-            uint32_t v = (uint32_t)cnt[i];
-            r->cnt[i] = r->cnt[i] + v < r->cnt[i] ? 0xFFFFFFFFu : r->cnt[i] + v;
-            if (v > r->best[i]) r->best[i] = v;
-        }
-    }
     cz_fstat_t *q = &g_cz.fs[fac];
     q->st[CZK_MATCHES]++;
     if (won == 1) { q->st[CZK_WINS]++; if (deaths == 0) q->st[CZK_FLAWLESS]++; }
@@ -1187,6 +1149,13 @@ static void cz_test_tick(uint64_t top) {
     static const char *const PADC[] = {"menu-prev-tab", "menu-next-tab", "menu-action", "menu-select", "menu-back", "menu-inspect", "menu-zoom"};
     static int probing;
     if (probing) { padinj_raw_down("menu-inspect"); padinj_raw_down("menu-zoom"); padinj_raw_down("menu-toggle-player"); }
+    // "fps N": the mean frame time of the next N frames (FACE 18 cost: the stage model with one item against another)
+    static int fm_left, fm_n; static LARGE_INTEGER fm_t0;
+    if (fm_left > 0 && --fm_left == 0) {
+        LARGE_INTEGER t1, qf; QueryPerformanceCounter(&t1); QueryPerformanceFrequency(&qf);
+        double ms = (double)(t1.QuadPart - fm_t0.QuadPart) * 1000.0 / (double)qf.QuadPart / fm_n;
+        xlog("customize: test fps over %d frames: %.3f ms (%.1f fps)", fm_n, ms, 1000.0 / ms);
+    }
     if (g_frame % 30) return;
     FILE *f = exe_side_open("t2r-cz-test.txt", "r");
     if (!f) return;
@@ -1199,6 +1168,7 @@ static void cz_test_tick(uint64_t top) {
     xlog("customize: test command \"%s %d\" (page %s)", cmd, v, on_ch ? "challenges" : on_cz ? "customize" : "other");
     if (!strcmp(cmd, "pad")) { if (v >= 0 && v < (int)(sizeof PADC / sizeof *PADC)) xlog("customize: test pad press %s -> %s", PADC[v], padinj_press(PADC[v], 150) ? "queued on the pad" : "NOT queued (input bit not learned)"); }
     else if (!strcmp(cmd, "probe")) probing = 1;
+    else if (!strcmp(cmd, "fps")) { fm_n = fm_left = v > 30 ? v : 30; QueryPerformanceCounter(&fm_t0); }
     else if (!strcmp(cmd, "tip")) { if (g_czc_tip) czc_tip_done("test file"); }
     else if (on_cz && !g_czc_tip && !strcmp(cmd, "cat")) { if (cz_wp() ? v >= 0 && v < GM_NGUN_C : v >= 0 && v < CZ_NCAT) cz_set_cat(cz_wp() ? CZ_NCAT + v : v, "test file"); }
     else if (on_cz && !g_czc_tip && !strcmp(cmd, "mode")) { if (!cz_wp() == !!v) czw_go(v ? 1 : -1, "test file"); }

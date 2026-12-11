@@ -640,6 +640,15 @@ static void czs_armor(czs_model_t *m, uint64_t now) {
 }
 static void czs_spawn_it(czs_model_t *m, int slot, int fac, int sex, const uint8_t *it, const float *pos, float yaw) {
     char look[0x28];
+    {   // (the render buffer heap had 39 MB free and the two preview models' draw controls asked for 300 KB more -> the engine's
+        // "Allocation failed" assert, crash in CUSTOMIZE): no preview model while the heap is nearly full (the page works, the stage stays empty)
+        uint64_t t, fr, b, c;
+        if (rb_read(&t, &fr, &b, &c) && fr < (120ull << 20)) {
+            static uint64_t said;
+            if (czs_now() - said > 10000) { said = czs_now(); CZS_LOG("preview model not spawned: render buffer heap %llu MB free of %llu MB (under 120 MB)", (unsigned long long)(fr >> 20), (unsigned long long)(t >> 20)); }
+            return;
+        }
+    }
     m->fac = fac; m->sex = sex; memcpy(m->it, it, CZ_NCAT); m->look[0] = 0; m->t_spawn = czs_now();
     g_czs_spawn_ms = m->t_spawn;
     g_czs_spawn_frame = g_frame;

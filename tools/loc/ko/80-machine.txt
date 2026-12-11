@@ -110,8 +110,8 @@ Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun amm
 Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun ammo and at least 3 crafting ingredients. => 보급 상자를 열면 권총 탄약을 50% 더, 장총 탄약을 25% 더 획득하며, 제작 재료를 최소 3개 획득합니다.
 Do a faster, low-to-the-ground neck-snap that replaces special executions. => 특수 처형을 대신하는, 더 빠르고 낮은 자세의 목 꺾기를 합니다.
 Do an even faster, low-to-the-ground neck-snap that replaces special executions. => 특수 처형을 대신하는, 훨씬 더 빠르고 낮은 자세의 목 꺾기를 합니다.
-Your counter attack after a dodge can be started 40% longer. => 회피 후 반격을 40% 더 오래 시작할 수 있습니다.
-Your counter attack after a dodge can be started 40% longer, also after a late dodge, and it is ready again sooner. => 회피 후 반격을 40% 더 오래 시작할 수 있으며, 늦은 회피 후에도 가능합니다. 반격을 다시 준비하는 시간도 더 짧아집니다.
+After a dodge, you have 40% more time to counter attack. => 회피 후 반격할 시간이 40% 늘어납니다.
+After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s. => 회피 후 반격할 시간이 40% 늘어납니다. 완벽한 회피뿐 아니라 무기 공격을 피한 모든 회피로 반격할 수 있으며, 2.2초 대신 1.5초 후에 다시 반격할 수 있습니다.
 You have 50% more time to break out of a pin or a pull-out. => 제압 또는 끌어내기에서 벗어날 시간이 50% 더 주어집니다.
 You have 50% more time to break out of a pin or a pull-out. Once per life the first pin or pull-out on you is broken for you. => 제압 또는 끌어내기에서 벗어날 시간이 50% 더 주어집니다. 목숨당 1회, 처음 당하는 제압 또는 끌어내기가 자동으로 풀립니다.
 You have 50% more time to break out of a pin, a pull-out or a body shield grab. => 제압, 끌어내기 또는 인간 방패 잡기에서 벗어날 시간이 50% 더 주어집니다.
@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => 방탄 조�
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => 완전 자동. 중거리에서 꾸준한 대미지.
-A reliable mid-range killer. Four body shots to down. => 믿음직한 중거리 무기. 몸통에 네 발을 맞히면 쓰러뜨립니다.
+A reliable mid-range killer. Three body shots to down. => 믿음직한 중거리 무기. 몸통에 세 발을 맞히면 쓰러뜨립니다.
 Tight spread, long reach. Two shots to down. => 좁은 탄 퍼짐, 긴 사거리. 두 발이면 쓰러뜨립니다.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => 레버 액션 소총. 연사 속도는 느리지만 매우 정확하며, 거리에 상관없이 최대 대미지를 줍니다. 몸통에 두 발을 맞히면 쓰러뜨립니다.
 A short range monster. Three shots per burst. => 근거리의 괴물. 점사당 세 발을 발사합니다.

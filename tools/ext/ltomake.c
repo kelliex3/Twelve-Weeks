@@ -11,7 +11,8 @@
 int main(int argc, char **argv) {
     const char *mk = NULL;
     for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "-f")) mk = argv[i + 1];
-    if (!mk) return 2;
+    if (!mk) { puts("GNU Make 4.4.1"); return 0; }   // (lto-wrapper probes `make --version` first: a failed probe = serial LTRANS)
+    if (getenv("T2R_LTOMAKE_DUMP")) CopyFileA(mk, getenv("T2R_LTOMAKE_DUMP"), FALSE);
     FILE *f = fopen(mk, "rb"); if (!f) return 2;
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
     char *buf = malloc(n + 1); fread(buf, 1, n, f); buf[n] = 0; fclose(f);

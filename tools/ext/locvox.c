@@ -25,7 +25,10 @@ _Static_assert(__builtin_offsetof(__typeof__(VXL_LANGS[0]), name) == 0, "vx_lang
 #define LV_GONE_CD_MS 10000      // our lost-sight calls at least this far apart
 #define LV_HEARD_MS 6000         // no lost-sight call this long after a teammate's location line
 #define LV_HIM_GAP_MS 150        // "There he is!" ... "By the truck!"
-#define LV_SEEN_PCT 70           // a mark with a location word: this share of marks uses the location line
+#define LV_SEEN_PCT 100          // a mark with a location word: this share of marks uses the location line (if it can play a location
+                                 // callout, it should; was 70; the generic fallback = the plain mark pool)
+#define LV_SAME_WORD_MS 4000     // the same word again within this long: the plain mark line (was 8 s)
+#define LV_GRASS_H 0.3f          // m: the static-world ray (0x207, stops on tall grass) ends this far above the shot ray (0x1b07, passes it) = in tall grass
 static struct {
     int off;
     uint64_t flag_at;
@@ -36,6 +39,9 @@ static struct {
     uint64_t seen_ms[T2R_MAX_PEERS];                         // last time each enemy was in our sight (mark_vis_ms)
     float seen_pos[T2R_MAX_PEERS][3];
     int8_t seen_word[T2R_MAX_PEERS];
+    uint64_t gr_job[T2R_MAX_PEERS][2], gr_ms[T2R_MAX_PEERS];  // tall-grass probe per enemy: the two rays in flight, last time found in tall grass
+    uint64_t gr_frame[T2R_MAX_PEERS]; float gr_feet[T2R_MAX_PEERS];   // the frame the rays went out, the enemy's feet height then
+    int gr_nlog;
     uint8_t called[T2R_MAX_PEERS];                           // the lost-sight call for this sighting is done
     int16_t lastk[VXL_NFAM][VXL_NWORD];                      // last position picked per family + word (never twice in a row)
     int nlog;
@@ -85,6 +91,54 @@ static int lv_locate(const float *p, int max_tier) {
     }
     return best < 0 ? -1 : VXL_REG[best].word;
 }
+// Grass callout: there is a tall-grass collision layer, so a player prone or crouched in tall grass can be detected and called out. No map has a grass location volume, so the stock "In the grass!" / "She went into the grass!"
+// takes (loc_vox.py RELATIVE word grass) are picked from a probe instead: two straight-down rays at the enemy (its own body ignored) from 1.4 m above
+// its feet - 0x207 (static world, stops on the kind-3 tall-grass collision ~0.45 m up) and 0x1b07 (the shot mask, passes grass): the first ending
+// LV_GRASS_H higher = tall grass. Every 250 ms per enemy in sight / just lost; a table or roof stops both rays at the same height (no grass).
+// (An earlier version gave no grass call at all - the results were read 250 ms after the kick; a ray job is answered on the NEXT frame only, as every
+// other ray here reads it. Now: kicked in the 250 ms tick, read by lv_grass_read on the first later frame.)
+static void lv_grass_read(void) {
+    for (uint32_t s = 0; s < T2R_MAX_PEERS; s++) {
+        if (!g_lv.gr_job[s][0] && !g_lv.gr_job[s][1]) continue;
+        if (g_frame <= g_lv.gr_frame[s]) continue;
+        float top = g_lv.gr_feet[s] + 1.4f, len = 1.7f;
+        float t0 = ray_t(g_lv.gr_job[s][0]), t1 = ray_t(g_lv.gr_job[s][1]);
+        g_lv.gr_job[s][0] = g_lv.gr_job[s][1] = 0;
+        float h0 = t0 >= 0.0f && t0 < 0.999f ? top - t0 * len : -1e9f, h1 = t1 >= 0.0f && t1 < 0.999f ? top - t1 * len : -1e9f;
+        int grass = h0 > -1e8f && h0 - h1 > LV_GRASS_H && h0 > g_lv.gr_feet[s] + 0.15f;
+        if (LOGCAP(g_lv.gr_nlog, 40)) xlog("locvox: grass probe slot %u: t 0x207 %.3f, 0x1b07 %.3f -> top %.2f / ground %.2f m over its feet%s", s, (double)t0, (double)t1,
+                                          (double)(h0 > -1e8f ? h0 - g_lv.gr_feet[s] : -9.0f), (double)(h1 > -1e8f ? h1 - g_lv.gr_feet[s] : -9.0f), grass ? " = TALL GRASS" : "");
+        if (grass) {
+            if (!g_lv.gr_ms[s] || GetTickCount64() - g_lv.gr_ms[s] > 3000) { if (LOGCAP(g_lv.nlog, 60)) xlog("locvox: slot %u in tall grass (grass top %.2f m over its feet)", s, (double)(h0 - g_lv.gr_feet[s])); }
+            g_lv.gr_ms[s] = GetTickCount64();
+        }
+    }
+}
+static void lv_grass_probe(uint32_t s, const float *p) {
+    uint8_t *pe = t2r_peer(s);
+    uint64_t h = pe ? *(uint64_t *)(pe + 0x60) : 0;
+    if (!h || g_lv.gr_job[s][0] || g_lv.gr_job[s][1]) return;
+    float feet = p[1] - 1.0f, top = feet + 1.4f, len = 1.7f;
+    float a[3] = {p[0], top, p[2]}, z[3] = {p[0], top - len, p[2]};
+    g_lv.gr_feet[s] = feet; g_lv.gr_frame[s] = g_frame;
+    g_lv.gr_job[s][0] = world_ray_kick_m(a, z, h, 0x207);
+    g_lv.gr_job[s][1] = world_ray_kick_m(a, z, h, 0x1b07);
+}
+static int lv_in_grass(uint32_t s) { return s < T2R_MAX_PEERS && g_lv.gr_ms[s] && GetTickCount64() - g_lv.gr_ms[s] < 700; }
+// the grass word wins over up / down there, the general areas and no word; a specific object ("Behind that counter!") keeps its word
+static int lv_grass_word(uint32_t s, int w, const float *p) {
+#ifdef VXL_W_GRASS
+    if (!lv_in_grass(s)) return w;
+    if (w >= 0 && w != VXL_W_ABV && w != VXL_W_BLW && w != VXL_W_AWAY) {
+        int sp = lv_locate(p, 3); (void)sp;
+        int m = lv_map();
+        if (m >= 0) for (int i = VXL_MAP[m][0]; i < VXL_MAP[m][0] + VXL_MAP[m][1]; i++) if (VXL_REG[i].word == w && VXL_REG[i].spec && lv_in_reg(&VXL_REG[i], p, LV_NEAR)) return w;
+    }
+    return VXL_W_GRASS;
+#else
+    (void)s; (void)p; return w;
+#endif
+}
 // a word for a target at p seen from me (dy = target height - ours): stairs -> up / down; nothing found + well above / below -> up / down there
 static int lv_word_for(const float *p, float dy, int max_tier, int gone) {
     int w = lv_locate(p, max_tier);
@@ -126,17 +180,23 @@ static int lv_enemy_pos(uint32_t s, float *out) {
     return 1;
 }
 static void lv_mark_note(uint32_t slot) { g_lv.mark_slot = slot; g_lv.mark_ms = GetTickCount64(); }   // mark_local_hook: we marked this enemy
-// vox_send_hook, our winmm mark line: a location line instead, or 0 = keep the mark pool
-static int64_t lv_mark_line(int fac, int fem, int v) {
+// vox_send_hook, our winmm mark line: a location line instead, or 0 = keep the mark pool. grass_only (we are UNDETECTED; the quiet pool
+// swallowed every grass call): only the grass line passes, and the hook sends it to our team only)
+static int64_t lv_mark_line(int fac, int fem, int v, int grass_only) {
     uint64_t now = GetTickCount64();
     if (!lv_on() || now - g_lv.mark_ms > 1500 || g_lv.mark_slot >= T2R_MAX_PEERS) return 0;
     float p[3], mb[16];
     const float *mp = player_locator(mb);
     if (!mp || !lv_enemy_pos(g_lv.mark_slot, p)) return 0;
-    int w = lv_word_for(p, p[1] - 1.0f - mp[1], 3, 0);
+    int w = lv_grass_word(g_lv.mark_slot, lv_word_for(p, p[1] - 1.0f - mp[1], 3, 0), p);
     if (w < 0) return 0;
+#ifdef VXL_W_GRASS
+    if (grass_only && w != VXL_W_GRASS) return 0;
+#else
+    if (grass_only) return 0;
+#endif
     if ((int)(t2r_rand() % 100u) >= LV_SEEN_PCT) { if (LOGCAP(g_lv.nlog, 60)) xlog("locvox: mark of slot %u at '%s': the plain mark line this time", g_lv.mark_slot, VXL_WORDS[w]); return 0; }
-    if (w == g_lv.last_word && now - g_lv.last_word_ms < 8000) { if (LOGCAP(g_lv.nlog, 60)) xlog("locvox: mark at '%s' again within 8 s - the plain mark line", VXL_WORDS[w]); return 0; }
+    if (w == g_lv.last_word && now - g_lv.last_word_ms < LV_SAME_WORD_MS) { if (LOGCAP(g_lv.nlog, 60)) xlog("locvox: mark at '%s' again within 4 s - the plain mark line", VXL_WORDS[w]); return 0; }
     int j = lv_pick(fac, fem, v, VXL_F_SEEN, w);
     if (j < 0) return 0;
     g_lv.last_word = (int8_t)w; g_lv.last_word_ms = now;
@@ -200,6 +260,7 @@ static void lv_tick(void) {
         g_lv.chain.due = 0;
         if (match_substate() == 6 && !g_downed && local_hp() > 0.0f) lv_say(g_lv.chain.j, "after the lead-in");
     }
+    lv_grass_read();                                // (ray answers: the frame after the kick)
     static uint64_t nxt;
     if (now < nxt) return;
     nxt = now + 250;
@@ -214,8 +275,9 @@ static void lv_tick(void) {
         float p[3];
         if (s == me || is_teammate(s) || !pe || !pe[0x9fc] || !mp || !lv_enemy_pos(s, p)) { g_lv.seen_ms[s] = 0; continue; }
         uint64_t vis = mark_vis_ms(s);
+        if ((vis && now - vis < 3000) || (g_lv.mark_slot == s && now - g_lv.mark_ms < 3000)) lv_grass_probe(s, p);   // (in sight / marked / just lost)
         if (vis && now - vis < 400) {               // in sight now: remember where
-            if (!g_lv.seen_ms[s] || now - g_lv.seen_ms[s] > 1000 || g_lv.called[s]) g_lv.seen_word[s] = (int8_t)lv_word_for(p, p[1] - 1.0f - mp[1], 4, 1);
+            if (!g_lv.seen_ms[s] || now - g_lv.seen_ms[s] > 1000 || g_lv.called[s]) g_lv.seen_word[s] = (int8_t)lv_grass_word(s, lv_word_for(p, p[1] - 1.0f - mp[1], 4, 1), p);
             g_lv.seen_ms[s] = now; g_lv.called[s] = 0;
             memcpy(g_lv.seen_pos[s], p, sizeof p);
             continue;
@@ -224,7 +286,7 @@ static void lv_tick(void) {
         g_lv.called[s] = 1;                         // one decision per sighting
         if (quiet || (fac != 0 && fac != 1)) continue;
         float dx = p[0] - g_lv.seen_pos[s][0], dz = p[2] - g_lv.seen_pos[s][2], moved = __builtin_sqrtf(dx * dx + dz * dz);
-        int w = lv_word_for(p, p[1] - 1.0f - mp[1], 4, 1);
+        int w = lv_grass_word(s, lv_word_for(p, p[1] - 1.0f - mp[1], 4, 1), p);
         if (w >= 0 && w == g_lv.seen_word[s] && moved < 3.0f) w = -1;      // still where we saw it: nothing to tell
         if (w < 0 && moved >= 5.0f) w = VXL_W_AWAY;                          // moved, no place word: "She went that way!"
         if (w < 0) continue;

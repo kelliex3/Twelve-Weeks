@@ -110,8 +110,8 @@ Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun amm
 Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun ammo and at least 3 crafting ingredients. => Με το άνοιγμα ενός κιβωτίου προμηθειών, λάβε 50% επιπλέον πυρομαχικά πιστολιού, 25% επιπλέον πυρομαχικά μεγάλου όπλου και τουλάχιστον 3 υλικά κατασκευής.
 Do a faster, low-to-the-ground neck-snap that replaces special executions. => Κάνε ένα πιο γρήγορο σπάσιμο λαιμού σχεδόν στο έδαφος, που αντικαθιστά τις ειδικές εκτελέσεις.
 Do an even faster, low-to-the-ground neck-snap that replaces special executions. => Κάνε ένα ακόμα πιο γρήγορο σπάσιμο λαιμού σχεδόν στο έδαφος, που αντικαθιστά τις ειδικές εκτελέσεις.
-Your counter attack after a dodge can be started 40% longer. => Η αντεπίθεσή σου μετά από αποφυγή μπορεί να ξεκινήσει για 40% περισσότερο χρόνο.
-Your counter attack after a dodge can be started 40% longer, also after a late dodge, and it is ready again sooner. => Η αντεπίθεσή σου μετά από αποφυγή μπορεί να ξεκινήσει για 40% περισσότερο χρόνο, ισχύει και μετά από καθυστερημένη αποφυγή, και είναι ξανά έτοιμη νωρίτερα.
+After a dodge, you have 40% more time to counter attack. => Μετά από μια αποφυγή, έχεις 40% περισσότερο χρόνο για αντεπίθεση.
+After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s. => Μετά από μια αποφυγή, έχεις 40% περισσότερο χρόνο για αντεπίθεση. Κάθε αποφυγή χτυπήματος όπλου σου δίνει αντεπίθεση, όχι μόνο η τέλεια, και μπορείς να αντεπιτεθείς ξανά μετά από 1,5 δ. αντί για 2,2 δ.
 You have 50% more time to break out of a pin or a pull-out. => Έχεις 50% περισσότερο χρόνο για να ξεφύγεις από καθήλωση ή έλξη προς τα έξω.
 You have 50% more time to break out of a pin or a pull-out. Once per life the first pin or pull-out on you is broken for you. => Έχεις 50% περισσότερο χρόνο για να ξεφύγεις από καθήλωση ή έλξη προς τα έξω. Μία φορά ανά ζωή, η πρώτη καθήλωση ή έλξη προς τα έξω πάνω σου ακυρώνεται αυτόματα.
 You have 50% more time to break out of a pin, a pull-out or a body shield grab. => Έχεις 50% περισσότερο χρόνο για να ξεφύγεις από καθήλωση, έλξη προς τα έξω ή λαβή ανθρώπινης ασπίδας.
@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Ένα θω�
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Αυτόματη βολή. Σταθερή ζημιά σε μεσαία απόσταση.
-A reliable mid-range killer. Four body shots to down. => Αξιόπιστο όπλο μεσαίας εμβέλειας. Τέσσερις βολές στο σώμα για να πέσει.
+A reliable mid-range killer. Three body shots to down. => Αξιόπιστο όπλο μεσαίας εμβέλειας. Τρεις βολές στο σώμα για να πέσει.
 Tight spread, long reach. Two shots to down. => Στενή διασπορά, μεγάλη εμβέλεια. Δύο βολές για να πέσει.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Τουφέκι με μοχλό. Αργός ρυθμός βολής, πολύ ακριβές, πλήρης ζημιά σε κάθε απόσταση. Δύο βολές στο σώμα για να πέσει.
 A short range monster. Three shots per burst. => Τέρας μικρής εμβέλειας. Τρεις βολές ανά ριπή.

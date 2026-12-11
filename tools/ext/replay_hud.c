@@ -327,6 +327,13 @@ static void rh_input(void) {
         if (now - at > 10000 && (g_rh_n[0] != last[0] || g_rh_n[1] != last[1] || g_rh_n[2] != last[2])) {
             at = now; last[0] = g_rh_n[0]; last[1] = g_rh_n[1]; last[2] = g_rh_n[2];
             xlog("replay hud: pointer kept free - held back %ld SetCursorPos, %ld SetPhysicalCursorPos, %ld ClipCursor (focused %d)", last[0], last[1], last[2], foc);
+            {   // diagnostics: where the OS pointer really is, whether the system shows it, and what we draw
+                POINT pp = {-1, -1}; CURSORINFO ci2 = {sizeof ci2}; RECT cr = {0, 0, 0, 0};
+                GetCursorPos(&pp); GetCursorInfo(&ci2); GetClipCursor(&cr);
+                xlog("replay hud: pointer state - OS cursor %ld,%ld, system flags %lx hCursor %p, clip %ld,%ld-%ld,%ld, canvas %.0f,%.0f, g_rh_ptr %d, rb %d, lock %d",
+                     (long)pp.x, (long)pp.y, (unsigned long)ci2.flags, (void *)ci2.hCursor, (long)cr.left, (long)cr.top, (long)cr.right, (long)cr.bottom,
+                     (double)RH.mcx, (double)RH.mcy, (int)g_rh_ptr, RH.rb, RH.lock);
+            }
         }
     }
     if (g_rh_ptr && g_rh_clip) g_rh_clip(NULL);

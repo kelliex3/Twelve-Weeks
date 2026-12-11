@@ -517,8 +517,8 @@ def stage_part1_fires(stage, m):
     old = os.path.getsize(pak)
     P = _p1_particles()
     if P.wanted(m):     # Part I's own fire spawners (p1_particles.FIRE_SPAWNERS), cloned as they are from the converted Part I -ingame paks
-        k = F.graft_level_spawners(pak, P1_CONV, sorted({lv for lv, _n in P.fire_spawners(m)}), set(), os.path.join(level_edit.CACHE, "p1-spawners"),
-                                   names={n for _lv, n in P.fire_spawners(m)})
+        k = _graft_cached(F, pak, P1_CONV, sorted({lv for lv, _n in P.fire_spawners(m)}), set(), os.path.join(level_edit.CACHE, "p1-spawners"),
+                          names={n for _lv, n in P.fire_spawners(m)}, tag="fires")
         assert k == len(P.fire_spawners(m)), f"{m['key']}: {k} of {len(P.fire_spawners(m))} Part I fire spawners found in {P1_CONV}"
         print(f"sp map {m['key']}: {k} Part I fire particle spawners in {m['pak']}-ingame.pak ({old} -> {os.path.getsize(pak)} bytes)")
     else:
@@ -542,12 +542,30 @@ def stage_part1_spawners(stage, m):
         raise AssertionError(f"{m['key']}: {pak} not staged before the Part I spawners")
     if pa and os.environ.get("T2R_P1_AMBIENT", "1") != "0":     # Part I's ambient particle spawners whose particle group TLOU2 also ships (gnats)
         old = os.path.getsize(pak)
-        k = F.graft_level_spawners(pak, P1_CONV, p1_levels(m), set(), os.path.join(level_edit.CACHE, "p1-spawners"), prefixes=tuple(pa["spawners"]))
+        k = _graft_cached(F, pak, P1_CONV, p1_levels(m), set(), os.path.join(level_edit.CACHE, "p1-spawners"), prefixes=tuple(pa["spawners"]))
         print(f"sp map {m['key']}: {k} Part I ambient particle spawners {pa['spawners']} (group from {pa['level']}) in {m['pak']}-ingame.pak ({old} -> {os.path.getsize(pak)} bytes)")
     if arts:        # Part I's prop spawners whose art TLOU2 ships identically (p1-bookstore-spawn-arts.json), cloned from the converted -ingame paks
         old = os.path.getsize(pak)
-        k = F.graft_level_spawners(pak, P1_CONV, p1_levels(m), set(arts), os.path.join(level_edit.CACHE, "p1-spawners"), {a: F.actor_file(m, a) for a in arts})
+        k = _graft_cached(F, pak, P1_CONV, p1_levels(m), set(arts), os.path.join(level_edit.CACHE, "p1-spawners"), {a: F.actor_file(m, a) for a in arts})
         print(f"sp map {m['key']}: {k} Part I prop spawners ({len(arts)} arts) in {m['pak']}-ingame.pak ({old} -> {os.path.getsize(pak)} bytes)")
+
+
+def _graft_cached(F, pak, conv_dir, levels, arts, cache, rename=None, prefixes=(), names=(), tag=None):
+    """p1_fires.graft_level_spawners (in place on the staged -ingame pak), remembered by content: the pak before, the converted Part I donor
+    paks, the selection, the two SceneEditor scripts + the editor's assemblies they load, and p1_fires.py itself (two pwsh runs per
+    level, ~20 s a build for the same bytes). -> the spawner count"""
+    if CACHE_PARTS is None:
+        return F.graft_level_spawners(pak, conv_dir, levels, arts, cache, rename, prefixes, names)
+    import buildcache as bc
+    tools = os.path.dirname(HERE)
+    u = os.path.join(tools, "local", "SceneEditor", "unpacked")         # (the scripts load the editor from the main checkout's tools/local: same junction)
+    donors = [(lv, bc.File(d) if os.path.exists(d) else "none") for lv in levels for d in [os.path.join(conv_dir, lv + "-ingame.pak")]]
+    parts = [CACHE_PARTS, bc.File(F.__file__.replace(".pyc", ".py")), bc.File(pak), donors, sorted(arts), sorted((rename or {}).items()), list(prefixes),
+             sorted(names), [bc.File(os.path.join(tools, "spawns", n)) for n in ("dump_json.ps1", "graft_spawners.ps1")],
+             bc.Content(u, "*.dll") if os.path.isdir(u) else "no-editor"]
+    tag = tag or ("arts" if arts else "ambient")
+    return bc.cached("p1-graft-" + os.path.basename(pak)[:-4] + "-" + tag, parts,
+                     lambda: F.graft_level_spawners(pak, conv_dir, levels, arts, cache, rename, prefixes, names), files=[pak])
 
 
 @_per_map(1)
@@ -1288,7 +1306,7 @@ def write_ext_header(maps):
         open(EXT_HEADER, "w", encoding="utf-8", newline="\n").write(text)
 
 
-def ensure_layouts(maps):
+def ensure_layouts(maps, cache_parts=None):
     """layout hook (re/maps/layout-rules-2013.md): every selected map without a generated layout gets one (team starts, respawns,
     supply boxes from its navmesh, pak rebuilt), then the layout rules are checked. Needs re/maps/seeds/<key>-nav.json; without it
     the map keeps its placeholder spawns (message only). T2R_LAYOUT_STRICT=1 fails the build on rule errors; T2R_LAYOUT=0 skips."""
@@ -1302,7 +1320,39 @@ def ensure_layouts(maps):
         print(f"sp maps: layout tool unavailable ({e})")
         return
     for m in maps:
-        layout.ensure(m["key"])
+        _ensure_layout(layout, m["key"], cache_parts)
+
+
+def _ensure_layout(layout, key, cache_parts=None):
+    """layout.ensure(key), remembered when it only checks (13-18 s a build re-checking unchanged layouts): the check is a pure
+    function of the layout code, this map's sp_maps.json entry, its spawns file and its navmesh / spawner seeds (traced); its log
+    lines are replayed on a hit. A map that would be generated (no LAYOUT-GENERATED note yet) or seeded runs for real."""
+    L = layout.L
+    sp = L.spec_of(key)
+    data = os.path.join(L.DATA, f"{key}-spawns.json")
+    pure = bool(sp) and key not in layout.POOL and os.path.exists(data)
+    if pure:
+        try:
+            note = json.load(open(data)).get("_note", "")
+        except ValueError:
+            pure = False
+        else:
+            pure = "LAYOUT-GENERATED" in note or not os.path.exists(L.nav_file(key)) or bool(sp.get("hand_placed"))
+    if cache_parts is None or not pure:
+        return layout.ensure(key)
+    import buildcache as bc
+    import contextlib
+    import io
+
+    def run():
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            layout.ensure(key)
+        return buf.getvalue()
+    seed = os.path.join(L.SEEDS, f"{key}.json")
+    parts = [bc.Code("layout", skip_data=("sp_maps.json",)), cache_parts, key, json.dumps(sp, sort_keys=True), bc.File(data),
+             bc.File(L.nav_file(key)) if os.path.exists(L.nav_file(key)) else "no-nav", bc.File(seed) if os.path.exists(seed) else "no-seed"]
+    print(bc.cached("layout-" + key, parts, run), end="")
 
 
 CACHE_PARTS = None      # build_dll sets the step-cache parts every cached step shares (its _env()); None = no caching (standalone use / tests)

@@ -146,19 +146,6 @@ static int cz_copy_merge(cz_profile_t *p, const cz_profile_t *c) {
             if (o->best[i] > q->best[i]) { q->best[i] = o->best[i]; n++; }
         }
     }
-    // the 204 fresh start numbers of a copy that has it (cz_new204.h): raised the same way
-    if (c->flags & CZF_N4)
-        for (int f = 0; f < CZ_NFAC; f++) {
-            cz_fstat_t *q = &p->n4[f];
-            const cz_fstat_t *o = &c->n4[f];
-            for (int k = 1; k < CZK_N; k++) if (cz_scalar(k) && o->st[k] > q->st[k]) { q->st[k] = o->st[k]; n++; }
-            for (int m = 0; m < CZ_NUMAP; m++) if (o->mw[m] > q->mw[m]) { q->mw[m] = o->mw[m]; n++; }
-            for (int i = 1; i < CZ_NLBL; i++) {
-                if (!CZ_LBL_KEY[i]) continue;
-                if (o->cnt[i] > q->cnt[i]) { q->cnt[i] = o->cnt[i]; n++; }
-                if (o->best[i] > q->best[i]) { q->best[i] = o->best[i]; n++; }
-            }
-        }
     for (int i = 0; i < CZ_NGRANT; i++) {
         const char *lb = c->grant[i];
         if (!lb) continue;

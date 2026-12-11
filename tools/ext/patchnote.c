@@ -13,7 +13,7 @@
 #define PN_VIEW_H 1188.0f              // = notice_widgets2.VIEW_H
 #define PN_SB_X (MB_FW + 44.0f)        // = notice_widgets2.SB_X
 #define PN_THUMB_H0 100.0f
-#define PN_MAXB 96
+#define PN_MAXB 128
 #define PN_STEP 150.0f                 // one wheel notch / key press
 #define PN_PANEL "anim-group.pnBox"
 #define PN_CONT PN_PANEL ".pnView.pnCont"

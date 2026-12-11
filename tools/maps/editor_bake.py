@@ -375,6 +375,67 @@ def _drop_rec(f):
             pass
 
 
+def _last_path(f):
+    return os.path.abspath(f) + ".edbake-last"
+
+
+def _keep_last(f, rec):
+    """unapply: the injected pak is moved (not copied) to <pak>.edbake-last with its record (+ the in-place side bytes), before the
+    stage output is written back under the pak's name"""
+    last = _last_path(f)
+    for q in (last, last + ".json", last + ".side"):
+        try:
+            os.remove(q)
+        except OSError:
+            pass
+    os.replace(f, last)
+    if os.path.exists(_side_path(f)):
+        os.replace(_side_path(f), last + ".side")
+    with open(last + ".json.tmp", "w") as fh:
+        json.dump(rec, fh)                  # (its "code" = the code sig apply() wrote it with)
+    os.replace(last + ".json.tmp", last + ".json")
+
+
+def _code_sig():
+    """the code that decides the injected bytes (this module + lightmap_fix's inject / encoders): a change re-injects for real"""
+    import codesig
+    return codesig.code_sig(os.path.abspath(__file__).replace(".pyc", ".py"), 40) + codesig.code_sig(os.path.join(HERE, "lightmap_fix.py"), 40)
+
+
+def _reuse_last(f, buf, before, sig, bake_sig, log):
+    """apply: the injection of the last build (kept by unapply) when the pak under it is the same (sha1 before), the bake job + VERSION
+    the same (sig) and the code the same: those bytes back instead of the merge / vertex patches again (10-13 s a build on Houses,
+    the same bytes every time). -> True when it was put back"""
+    last = _last_path(f)
+    if os.environ.get("T2R_NO_BUILD_CACHE") or not (os.path.exists(last) and os.path.exists(last + ".json")):
+        return False
+    try:
+        rec = json.load(open(last + ".json"))
+    except (OSError, ValueError):
+        return False
+    if rec.get("before") != before or rec.get("sig") != sig or rec.get("bake") != bake_sig or rec.get("code") != _code_sig():
+        return False
+    data = open(last, "rb").read()
+    if _sha_bytes(data) != rec.get("after"):
+        return False
+    side = open(last + ".side", "rb").read() if os.path.exists(last + ".side") else None
+    if rec["undo"].get("inplace") and side is None:
+        return False
+    if _sha_bytes(restore(data, rec["undo"], side or b"")) != before:      # (its undo still gives this very pak back)
+        return False
+    _drop_rec(f)
+    if side is not None:
+        with open(_side_path(f) + ".tmp", "wb") as fh:
+            fh.write(side)
+        os.replace(_side_path(f) + ".tmp", _side_path(f))
+    with open(f + ".tmp", "wb") as fh:
+        fh.write(data)
+    os.replace(f + ".tmp", f)
+    _save_rec(f, rec)
+    log("editor bake %s: the last build's injection put back (same pak, bake and code; +%.1f MB)" % (_level(f), (len(data) - len(buf)) / 1048576))
+    return True
+
+
 def unapply(written, log=print):
     """before lightmap_fix.apply: every written pak that carries our injection gets its bytes from before it (lightmap_fix's output)"""
     for f in written:
@@ -393,6 +454,7 @@ def unapply(written, log=print):
         buf = restore(open(f, "rb").read(), rec["undo"], side)
         if _sha_bytes(buf) != rec["before"]:
             raise SystemExit("editor bake: undo of %s did not give its bytes from before the injection back" % f)
+        _keep_last(f, rec)
         _drop_rec(f)
         with open(f + ".tmp", "wb") as fh:
             fh.write(buf)
@@ -834,6 +896,8 @@ def apply(written, key, work_dir=None, game=None, out_dir=None, log=print):
         buf = open(f, "rb").read()
         n0 = len(buf)
         before = _sha_bytes(buf)
+        if _reuse_last(f, buf, before, sig, bake.job.get("sig", ""), log):
+            continue
         p = ndpak.Pak(f)
         layers, vtx = [], []
         undo = {"trailer": struct.unpack_from("<I", buf, 32)[0], "descs": [], "vtx": []}
@@ -884,7 +948,7 @@ def apply(written, key, work_dir=None, game=None, out_dir=None, log=print):
             log("editor bake %s: NOT TAKEN, the injection would leave %d dead texture bytes in the trailer (%d before, %d allowed for replaced "
                 "previews): the texture streamer asserts at tlou-ii.exe+12e7ee5 on them" % (lv, dead1, dead0, allowed))
             continue
-        rec = {"before": before, "after": _sha_bytes(buf), "sig": sig, "bake": bake.job.get("sig", ""), "undo": undo}
+        rec = {"before": before, "after": _sha_bytes(buf), "sig": sig, "bake": bake.job.get("sig", ""), "undo": undo, "code": _code_sig()}
         _drop_rec(f)
         if side:
             with open(_side_path(f) + ".tmp", "wb") as fh:

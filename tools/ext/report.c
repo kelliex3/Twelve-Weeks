@@ -161,13 +161,42 @@ static const char *rp_why_text(const char *w) {      // the server's reason -> t
 
 // ------------------------------------------------------------------ open / close
 static int rp_esc_page(void) { return match_substate() == 6 && hud_menu_up() && top_page() == ch_pause_page(); }
+// perf (rp_tick 9-12 ms in EVERY frame the ESC page is up, 62 perf30 windows; natives 0.3 ms of it, so the time is the widget path walks): 8 rows x (2 hover +
+// 1 alpha) lookups + RP_BOX = ~25 lookups a frame at ~0.5 ms. The handles are kept per ESC page instance (the epoch counts the page's appearances), 2 new lookups per frame at most,
+// a path that was not found is not asked again for 60 frames.
+static int rp_epoch(void) {
+    static uint64_t f = ~0ULL; static int prev, ep; static unsigned lgen;
+    if (f != g_frame) { f = g_frame; int up = rp_esc_page(); if (up && !prev) ep++; prev = up; if (g_ui_gen != lgen) { lgen = g_ui_gen; ep++; } }   // (a page op of ours rebuilds widgets: ask again)
+    return ep;
+}
+static uint64_t g_rp_rw[8][2], g_rp_rw_try[8]; static int g_rp_rw_ep[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static uint64_t g_rp_boxw, g_rp_box_try; static int g_rp_box_ep = -1, g_rp_budget; static uint64_t g_rp_budget_f;
+static int rp_look_budget(void) { if (g_rp_budget_f != g_frame) { g_rp_budget_f = g_frame; g_rp_budget = 2; } return g_rp_budget > 0 ? g_rp_budget-- : 0; }
+static uint64_t rp_box_w(void) {
+    int ep = rp_epoch();
+    if (g_rp_box_ep != ep || (!g_rp_boxw && g_frame - g_rp_box_try >= 60)) { g_rp_box_ep = ep; g_rp_box_try = g_frame; g_rp_boxw = ui_w(RP_BOX); }
+    return g_rp_boxw;
+}
+static int rp_row_w(int i, uint64_t *w, uint64_t *wh) {      // 1 = both handles known; 0 = not (yet)
+    int ep = rp_epoch();
+    if (g_rp_rw_ep[i] != ep) { g_rp_rw_ep[i] = ep; g_rp_rw[i][0] = g_rp_rw[i][1] = 0; g_rp_rw_try[i] = 0; }
+    if (!g_rp_rw[i][0] || !g_rp_rw[i][1]) {
+        if ((g_rp_rw_try[i] && g_frame - g_rp_rw_try[i] < 60) || !rp_look_budget()) return 0;
+        g_rp_rw_try[i] = g_frame ? g_frame : 1;
+        char p[96];
+        snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIcon", i / 4, i % 4); g_rp_rw[i][0] = ui_w(p);
+        snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIconH", i / 4, i % 4); g_rp_rw[i][1] = ui_w(p);
+    }
+    *w = g_rp_rw[i][0]; *wh = g_rp_rw[i][1];
+    return *w && *wh;
+}
 static int rp_row_ok(const char *nm) { return nm && nm[0] && strncmp(nm, "PLAYER ", 7) && strcmp(nm, "-") && !mfnr_is_me(nm); }
 static void rp_cands(void) {
     g_rp.ncand = 0;
     for (int i = 0; i < 8; i++) if (g_rkb_sbw[i] && rp_row_ok(g_rkb_sbn[i])) snprintf(g_rp.cand[g_rp.ncand++], 48, "%s", g_rkb_sbn[i]);
 }
 static void rp_open(const char *nm) {
-    if (g_rp.open || g_ch_ed.on || g_lq.open || !ui_w(RP_BOX)) return;
+    if (g_rp.open || g_ch_ed.on || g_lq.open || !rp_box_w()) return;
     rp_cands();
     if (!g_rp.ncand) return;
     g_rp.ci = 0;
@@ -195,17 +224,28 @@ static int rp_gate(void) { return g_rp.open && g_rp.shown; }   // (ui_click_gate
 
 // ------------------------------------------------------------------ the row icons (every other player's row of the ESC scoreboard)
 static void rp_rows_tick(int esc) {
-    static int vis[8], hov[8];
+    static int vis[8], hov[8], anyvis;
+    if (!esc && !anyvis) return;                            // (nothing shown, nothing to hide: no string work outside the ESC page)
+    anyvis = 0;
     for (int i = 0; i < 8; i++) {
         int t = i / 4, r = i % 4;
-        char p[96], ph[96];
-        snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIcon", t, r);
-        snprintf(ph, sizeof ph, "anim-group.scoreboard.team%d_row%d_rpIconH", t, r);
+        char p[96];
         int on = esc && !g_rp.open && g_rkb_sbw[i] && rp_row_ok(g_rkb_sbn[i]);
-        if (!on) { if (vis[i]) { ui_visible(p, 0); ui_visible(ph, 0); vis[i] = hov[i] = 0; } continue; }
-        int h = ui_mouse_over(p, 0) || ui_mouse_over(ph, 0);
-        if (!vis[i] || h != hov[i]) { ui_visible(p, !h); ui_visible(ph, h); vis[i] = 1; hov[i] = h; }
-        if (!h) w_alpha(ui_w(p), 0.45f);
+        if (!on) {
+            if (vis[i]) {
+                snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIcon", t, r); ui_visible(p, 0);
+                snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIconH", t, r); ui_visible(p, 0);
+                vis[i] = hov[i] = 0;
+            }
+            continue;
+        }
+        uint64_t w, wh;
+        if (!rp_row_w(i, &w, &wh)) { anyvis |= vis[i]; continue; }
+        snprintf(p, sizeof p, "anim-group.scoreboard.team%d_row%d_rpIcon", t, r);
+        int h = ui_mouse_over_w(p, w, 0) || ui_mouse_over_w(p, wh, 0);
+        if (!vis[i] || h != hov[i]) { w_visible(w, !h); w_visible(wh, h); vis[i] = 1; hov[i] = h; }
+        if (!h) w_alpha(w, 0.45f);
+        anyvis = 1;
         if (h && g_click_edge && game_focused()) { rp_open(g_rkb_sbn[i]); return; }
     }
 }
@@ -320,7 +360,8 @@ static void rp_tick(void) {
     static int off = -1;
     if (off < 0) { FILE *f = exe_side_open("t2r-no-report.txt", "r"); off = f != NULL; if (f) fclose(f); xlog("report: REPORT PLAYER on the ESC menu %s", off ? "off (t2r-no-report.txt)" : "on"); }
     uint64_t now = GetTickCount64();
-    int esc = !off && rp_esc_page() && ui_w(RP_BOX) != 0;
+    rp_epoch();                                              // (every frame: the edge of the ESC page appearing)
+    int esc = !off && rp_esc_page() && rp_box_w() != 0;
     if (now < g_rp.block_until) rp_pad_block();
     rp_rows_tick(esc && !g_ch_ed.on && !g_lq.open);
     if (esc && !g_rp.open && !g_ch_ed.on && !g_lq.open && game_focused()) {       // a pad's Y on the ESC menu

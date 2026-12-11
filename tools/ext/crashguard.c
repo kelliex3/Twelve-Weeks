@@ -116,6 +116,20 @@ static const uint8_t cg_sig_hkaabb[] = {0x66,0x0f,0x70,0x12,0xfe, 0x4c,0x8b,0xc9
 // first frame after the clan menu scene finished loading. The function's own empty-table branch returns r9.
 static const uint8_t cg_sig_tblwalk[] = {0x40,0x55, 0x48,0x83,0xec,0x20, 0x0f,0xb7,0x41,0x10, 0x48,0x8b,0xea, 0x66,0x85,0xc0, 0x0f,0x84,0x1a,0x01,0x00,0x00,
                                          0x48,0x89,0x5c,0x24,0x30, 0x48,0x8d,0x50,0xff, 0x48,0x89,0x74,0x24,0x38, 0x48,0x8b,0x71,0x08, 0x33,0xc9};
+// The layer list update (exe+1443f40, from exe+17b87f7) calls [obj+0x58] of every live entry of the list at [this+0x28]
+// (stride 0x20: +8 object, +0x14 live flag). The freed layer the notify / layer vcall guards skipped is still in that list: the same frame
+// calls through its garbage vtable. Resume = the engine's own retire of an entry (exe+1443fd5: live flag 0, entry cleared, key 0x7fffffff; r15 = 0).
+static const uint8_t cg_sig_lyrupd[] = {0x48,0x8b,0x06, 0x48,0x8b,0xce, 0x4d,0x0f,0x45,0xc7, 0xc5,0xf8,0x28,0xcf, 0xff,0x50,0x58};
+// exe+1de1865, a loop over [rsi+0x28] entries; the object returned by their +0xc8 virtual had float data as its vtable (an
+// executed Player's freed sub-object). Resume = the loop's own end of an entry (exe+1de18c2: [rbp+0x100] = r13 restored, then the next entry).
+static const uint8_t cg_sig_objvc[] = {0x48,0x8b,0x07, 0x48,0x8b,0xcf, 0xff,0x50,0x28, 0xc5,0xfa,0x59,0x95,0x18,0x01,0x00,0x00};
+// exe+b07239 reads a float at [rsi+4]; rsi = the exe+1357750 getter's result, which the "null lookup" guard answers with 0.
+// No null test there: rsi points at a block of 1.0 and the instruction runs again (xmm6 = xmm0 * 1.0; rsi is not used after it).
+static const uint8_t cg_sig_scale4[] = {0xc5,0xfa,0x59,0x76,0x04, 0x49,0x8b,0x8c,0x24,0xd0,0x31,0x00,0x00};
+static float g_cg_ones[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+// The "hk leaf bounds 2" walk returns to exe+24df828, where the caller sorts the same block (exe+24d4be0, insertion
+// sort over the block's count at [rsi]): the garbage count (~1e9) spun the main thread forever. The guard empties the block (count 0).
+#define CG_HKAABB2_RET 0x24df828
 static const uint8_t cg_sig_entsub[] = {0x48,0x8b,0xb9,0xb0,0x01,0x00,0x00, 0x48,0x89,0x4d,0xe0, 0x48,0x8b,0x89,0xa8,0x04,0x00,0x00, 0x4d,0x89,0x63,0xf0,
                                         0x4d,0x89,0x73,0xe0, 0x48,0x85,0xc9, 0x74,0x06, 0x48,0x8b,0x01, 0xff,0x50,0x20};
 // A corpse's Havok record read by a job after the body was freed. exe+1c912a0 reads [obj+0x10] (fault exe+1c912de,
@@ -305,7 +319,21 @@ static const uint8_t cg_sig_lyrvc[] = {0x49,0x8b,0x06,0x49,0x8b,0xce,0xff,0x50,0
                                        0x49,0x8b,0x06,0x49,0x8b,0xce,0xc5,0xf8,0x28,0xf0,0xff,0x50,0x30,0xc5};
 static const uint8_t cg_lyrvc_exit[] = {0xc5,0xf8,0x28,0xbc,0x24,0xe0,0x00,0x00,0x00,0x4c,0x8d,0x9c,0x24};
 
-#define CG_N 72
+// ---- singles ----
+// exe+dc30eb: same Player sub-object [player+0x2f58] as "player sub check" (same frame, the guard above fired first, then this site read the same stale
+// block: fault exe+dc30f7). Resume = the function's own "return false" (exe+dc3858: xor al, al, cookie check, epilogue).
+static const uint8_t cg_sig_plrcheck2[] = {0x48,0x8b,0x8e,0x58,0x2f,0x00,0x00,0x33,0xd2,0x48,0x8b,0x01,0xff,0x90,0xb0,0x00,0x00,0x00,0x84,0xc0,0x74,0x0d,0x80,0x3d,0x68,0xf0,0x7f};
+// exe+be066e: item controller update calls virtual +0x28 of its child [rbx+0x18] (respawn frame, execute fault exe+2b84734 = the "vtable" of a
+// reused block points into .data). Resume = the next instruction (the result is not used).
+static const uint8_t cg_sig_ctrlchild[] = {0x48,0x8b,0x4b,0x18,0x48,0x8b,0x01,0xff,0x50,0x28,0x48,0x8d,0x4b,0x08,0xe8,0x0f,0x87,0xa2,0x00,0x48};
+// exe+1c1c633: handle list destructor (0xf0-byte object, 0x30-byte entries at [this+0x90], count [this+0xa4]); the second handle of an entry (ptr [e+0x18],
+// id [e+0x20]) has a garbage pointer (fault exe+1c1c645, read 7f0000000008). Resume = exe+1c1c688 (next entry; rbx / rdi / rsi live).
+static const uint8_t cg_sig_hlist2[] = {0x48,0x8b,0x44,0x13,0x18,0x48,0x85,0xc0,0x74,0x4b,0x8b,0x4c,0x13,0x20,0x85,0xc9,0x74,0x43,0x48,0x8b,0x40,0x08,0x48,0x85,0xc0,0x74,0x3a,0x39};
+// exe+2419d98: node table lookup (nodes of 0xc0 bytes at [this+0x28], 24-bit index of edx) with the "none" id 0xffffffff (after a crowbar
+// finisher, fault exe+2419da8 reading +3 GB). Resume = the function's own exit (exe+2419f45: reload rbx, add rsp, pop rsi, ret).
+static const uint8_t cg_sig_nodeid[] = {0x25,0xff,0xff,0xff,0x00,0x48,0x8d,0x0c,0x40,0x48,0xc1,0xe1,0x06,0x48,0x03,0xca,0x8b,0x41,0x78,0x83,0xc0,0x01};
+
+#define CG_N 79
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -459,6 +487,21 @@ static const cg_site g_cg_sites[CG_N] = {
      "anim layer that was freed: blend update ends (was exe+15f8b9d, puppet respawn)"},
     {"table walk", 0x1674a40, cg_sig_tblwalk, sizeof cg_sig_tblwalk, {{6, 0}}, 1, CG_SKIP, 0x130, 0, 0,
      "table pointer from a stale owner: the function's empty-table exit, rax = r9 (was exe+1674a46, clan menu scene load end)"},
+    {"layer list update", 0x1443fa4, cg_sig_lyrupd, sizeof cg_sig_lyrupd, {{0, 0}, {0xe, 0}}, 2, CG_SKIP, 0x31, 0x11, 0,
+     "list entry of a freed anim layer retired (was exe+1443fb2, after a notify / layer vcall skip)"},
+    {"object vcall", 0x1de1865, cg_sig_objvc, sizeof cg_sig_objvc, {{0, 0}, {6, 0}}, 2, CG_SKIP, 0x5d, 9, 0,
+     "object with float data as its vtable (a freed Player's): the loop goes on to the next entry (was exe+1de186b, after a layer list skip)"},
+    {"scale lookup", 0xb07239, cg_sig_scale4, sizeof cg_sig_scale4, {{0, 0}}, 1, CG_SKIP, 0, 0, 0,
+     "float read of a missing lookup result reads 1.0 (was exe+b07239, after the null lookup guard)"},
+    // ---- singles ----
+    {"player sub check 2", 0xdc30eb, cg_sig_plrcheck2, sizeof cg_sig_plrcheck2, {{9, 0}, {0xc, 0}}, 2, CG_SKIP, 0x76d, 0x12, 0,
+     "check on a sub-object of the own Player that is gone answers false (was exe+dc30f7, same frame as the first one)"},
+    {"controller child", 0xbe066e, cg_sig_ctrlchild, sizeof cg_sig_ctrlchild, {{4, 0}, {7, 0}}, 2, CG_SKIP, 0xa, 0xa, 0,
+     "item controller child that was freed: its update call skipped (was exe+be0675 -> exe+2b84734 execute fault, respawn frame)"},
+    {"handle list 2", 0x1c1c633, cg_sig_hlist2, sizeof cg_sig_hlist2, {{0x12, 0}, {0x1b, 0}}, 2, CG_SKIP, 0x55, 0, 0,
+     "handle entry with a garbage slot pointer skipped in a list destructor (was exe+1c1c645)"},
+    {"node id", 0x2419d98, cg_sig_nodeid, sizeof cg_sig_nodeid, {{0x10, 0}}, 1, CG_SKIP, 0x1ad, 0, 0,
+     "node lookup with the none id (0xffffffff): no update (was exe+2419da8)"},
 };
 // bytes outside a signature that must be there too (an exit or a fault instruction the signature does not hold); else the site is not armed
 typedef struct { const uint8_t *sig; int off; const uint8_t *b; int n; } cg_chk;
@@ -742,7 +785,7 @@ static LONG CALLBACK cg_veh(EXCEPTION_POINTERS *ep) {
         if (hit < 0 && (s->mode == CG_SKIP || s->mode == CG_SKIPZ) && s->cret && !IsBadReadPtr((void *)c->Rsp, 8) && *(uint64_t *)c->Rsp == at + (uint64_t)s->cret) {
             // the guarded call jumped to a garbage target (rip outside every module): the fault is at the target, its return address on the stack
             HMODULE m = NULL;
-            if ((rip >> 47) != 0 || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)rip, &m)) jumped = 1;
+            if ((rip >> 47) != 0 || (ep->ExceptionRecord->NumberParameters >= 2 && ep->ExceptionRecord->ExceptionInformation[0] == 8 && ep->ExceptionRecord->ExceptionInformation[1] == rip) || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)rip, &m)) jumped = 1;
         }
         if (hit < 0 && !jumped) continue;
         uint64_t rcx0 = c->Rcx, rax0 = c->Rax;
@@ -763,6 +806,10 @@ static LONG CALLBACK cg_veh(EXCEPTION_POINTERS *ep) {
                 c->Rbx = *(uint64_t *)(c->Rsp + 0xa8);
                 c->Rbp = *(uint64_t *)(c->Rsp + 0x60);
             }
+            if (s->sig == cg_sig_scale4) c->Rsi = (uint64_t)(uintptr_t)g_cg_ones;      // the same instruction again, now reading 1.0
+            if (s->sig == cg_sig_hkaabb2 && !jumped && !IsBadReadPtr((void *)c->Rsp, 8) &&
+                *(uint64_t *)c->Rsp == (uint64_t)GetModuleHandleW(NULL) + CG_HKAABB2_RET && !IsBadWritePtr((void *)c->Rsi, 4))
+                *(uint32_t *)c->Rsi = 0;                // the caller's sort reads the same garbage count next: an empty block instead
             if (s->mode == CG_SKIPZ) c->Rax = s->ret;
         }
         LONG n = InterlockedIncrement(&g_cg_n[i]);

@@ -110,8 +110,8 @@ Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun amm
 Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun ammo and at least 3 crafting ingredients. => Bij het openen van een voorraadkist ontvang je 50% extra pistoolmunitie, 25% extra munitie voor vuurwapens met lange loop en minstens 3 ingrediënten.
 Do a faster, low-to-the-ground neck-snap that replaces special executions. => Voer een snellere nekbreuk uit vlak bij de grond, die speciale executies vervangt.
 Do an even faster, low-to-the-ground neck-snap that replaces special executions. => Voer een nog snellere nekbreuk uit vlak bij de grond, die speciale executies vervangt.
-Your counter attack after a dodge can be started 40% longer. => Je tegenaanval na een ontwijking kan 40% langer worden gestart.
-Your counter attack after a dodge can be started 40% longer, also after a late dodge, and it is ready again sooner. => Je tegenaanval na een ontwijking kan 40% langer worden gestart, ook na een late ontwijking, en is sneller weer beschikbaar.
+After a dodge, you have 40% more time to counter attack. => Na een ontwijking heb je 40% meer tijd voor een tegenaanval.
+After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s. => Na een ontwijking heb je 40% meer tijd voor een tegenaanval. Elke ontwijking van een wapenslag geeft je een tegenaanval, niet alleen een perfecte, en je kunt na 1,5 s in plaats van 2,2 s opnieuw counteren.
 You have 50% more time to break out of a pin or a pull-out. => Je hebt 50% meer tijd om je los te maken uit een vastzetting of uittrekking.
 You have 50% more time to break out of a pin or a pull-out. Once per life the first pin or pull-out on you is broken for you. => Je hebt 50% meer tijd om je los te maken uit een vastzetting of uittrekking. Eén keer per leven wordt de eerste vastzetting of uittrekking op je voor je verbroken.
 You have 50% more time to break out of a pin, a pull-out or a body shield grab. => Je hebt 50% meer tijd om je los te maken uit een vastzetting, een uittrekking of een greep als menselijk schild.
@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Een pantserv
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Volautomatisch. Constante schade op middellange afstand.
-A reliable mid-range killer. Four body shots to down. => Een betrouwbare killer op middellange afstand. Vier bodyshots om uit te schakelen.
+A reliable mid-range killer. Three body shots to down. => Een betrouwbare killer op middellange afstand. Drie bodyshots om uit te schakelen.
 Tight spread, long reach. Two shots to down. => Strakke spreiding, groot bereik. Twee schoten om uit te schakelen.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Een hendelgeweer. Traag tussen de schoten, zeer nauwkeurig, volle schade op elke afstand. Twee bodyshots om uit te schakelen.
 A short range monster. Three shots per burst. => Een monster op korte afstand. Drie schoten per vuurstoot.

@@ -812,8 +812,11 @@ AIM_2013 = {
     # (38 cm at 20 m) because TLOU2 holds the bloom while the player-state check is true.  Last element = overrides: shot .15 (between the auto .13 and
     # the Variable .20, 2013's 'mild' bloom), cap .80 (worst move .70 + .10, not + the delay: spam never opens wider than a run), a shot's bloom gone in
     # .3 s (< the .4 s interval, so paced shots start from the standing .25).  Standing / move / turn stay 2013's.
-    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, .70), (1000, .70)], [(0, 0), (5, 0), (40, .357), (1000, .357)],
-                               {"bloom": 0.25, "cap": 0.80, "gone": 0.6}),   # nerf (too precise under spam fire): was bloom .15 / gone .3
+    # Semi-Auto Rifle: three body shots to down, but hard to land while moving: moving spread 1.60 deg (was .70, 2013's), camera turn .80
+    # (was .357), bloom per shot .35 (was .25), cap 1.90 (was .80) so the moving value is not cut off. Standing still stays .25: stop to land
+    # shots. With the ext kick x1.9 (t2r-ext.c GUN_LEVELS row).
+    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, 1.60), (1000, 1.60)], [(0, 0), (5, 0), (40, .80), (1000, .80)],
+                               {"bloom": 0.35, "cap": 1.90, "gone": 0.6}),   # earlier nerf (too precise under spam fire): was bloom .15 / gone .3
                                # = every shot at the .4 s interval started from the standing .25; now .25 (2013) and .6 s: paced (>= .6 s) shots stay at
                                # .25, full-speed fire adds ~.08 deg per shot (base) up to the .80 cap. The vz58 shares this row (AIM_2013[VZ58]).
     "rifle-mpx5":             ("ak-74 (FAR)",      0.25, 0.4, 30, [(0, .25), (1.5, .50), (1000, .50)], [(0, 0), (5, 0), (40, .40), (1000, .40)]),
@@ -3400,7 +3403,7 @@ SUPP_MODEL_OF = {}                                   # clone base gun -> its mod
 # +-20, 34 dmg - t2r-ext). Its suppressed variant fires the Galil's suppressed shot (no can yet).
 M14_SFX = {"sfx-rifle-vepr-player": "sfx-rifle-m14-npc", "sfx-rifle-vepr-npc": "sfx-rifle-m14-npc",
            "sfx-rifle-vepr-dryfire": "sfx-rifle-m14-dryfire"}
-M14_STATS = (0.40, 8, 100.0, 100.0, 20.0)   # 2013       # interval, magazine, pitch min/max, yaw
+M14_STATS = (0.40, 8, 190.0, 190.0, 38.0)   # interval, magazine, pitch min/max, yaw. Back to 3 body shots with big recoil: kick x1.9 (2013 100 / 100 / 20)
 # 2013 Burst Rifle (net10 rifle-improvised-assault d78936b6, re/factions2013/upgrades-2013.md): three shots per burst .11 s apart
 # (firearm def +0x00 0.11, burst count +0xc 3, burst delay +0x10 0.5), mag 9, kick 20-30 / yaw 15, 17 per bullet (t2r-ext
 # FACTIONS_DMG), ranges 40 / 60 (the scope-less one).  A clone of the Vepr (its anims, shot, ammo-rifle-vepr) on the kitbash

@@ -17,7 +17,9 @@ and cached too (t2r_pack.py). The output is byte-identical with the caches off: 
 with `cmp`). T2R_CACHE_DEBUG=1 prints each cache-key part (why did a step rebuild?).
 """
 import argparse
+import copy
 import glob
+import hashlib
 import os
 import struct
 import shutil
@@ -120,7 +122,8 @@ def _env():
             parts += [g, _bc.Stat(os.path.join(g, "build", "pc", "main"))]      # the Part I install
         except (SystemExit, Exception):
             pass
-        _env_memo.append(parts)
+        # (none of these is written by a build: their key bytes are recorded once and replayed for every step, buildcache.freeze)
+        _env_memo.append([_bc.freeze(x) if isinstance(x, (_bc.Stat, _bc.File, _bc.Hashed)) else x for x in parts])
     return _env_memo[0]
 
 
@@ -160,6 +163,75 @@ def _re(*p):
 def _models():
     """re/models' top-level paks by content (previews / per-step cache directories next to them change on every build)"""
     return _bc.Content(os.path.join(ROOT, "re", "models"), "*.pak")
+
+
+def _models_tree(*mods):
+    """tools/models as a step that renders from it reads it: every data folder (hud_icons_2013, icons_static, portrait_cast ...) and top-level
+    data file by content, and of the top-level .py files only those the step's code closure names (a script it runs by path); the modules it
+    imports are in its Code part. Was Stat(tools/models): every edit of an unrelated model module (backpack_prop.py ...) re-ran the icons (47 s)."""
+    mdir = os.path.join(TOOLS, "models")
+    src = _bc._sources(_bc.code_files(*mods))
+    out = []
+    for n in sorted(os.listdir(mdir)):
+        q = os.path.join(mdir, n)
+        if n == "__pycache__" or (n.endswith((".py", ".pyc")) and n.encode() not in src):
+            continue
+        out.append((n, _bc.Hashed(q)))
+    return out
+
+
+def _canon(v):
+    """a module global as comparable data, the same in every process (sets sorted, bytes by digest)"""
+    if isinstance(v, dict):
+        return ("d", sorted((repr(_canon(k)), _canon(x)) for k, x in v.items()))
+    if isinstance(v, (list, tuple)):
+        return (type(v).__name__, [_canon(x) for x in v])
+    if isinstance(v, (set, frozenset)):
+        return ("s", sorted(repr(_canon(x)) for x in v))
+    if isinstance(v, (bytes, bytearray)):
+        return ("b", hashlib.sha1(v).hexdigest())
+    return repr(v)
+
+
+def _mod_state(mods):
+    """{(module, name): value} of the modules' data globals (not functions / classes / modules)"""
+    import types
+    return {(m.__name__, k): v for m in mods for k, v in vars(m).items()
+            if not k.startswith("__") and not isinstance(v, (types.FunctionType, types.ModuleType, type, types.BuiltinFunctionType))}
+
+
+def _state_cached(name, parts, mods, fn, files):
+    """_bc.cached for an in-place step whose code also changes module globals (dc_data_patches.MP_LEVEL_ADDS ...): the modules' data globals
+    are part of the key, the globals the step changed are stored with its files and put back on a hit (lists / dicts / sets in place, so
+    every holder of the old object sees them)"""
+    before = _mod_state(mods)
+    canon = {k: _canon(v) for k, v in before.items()}
+
+    def run():
+        fn()
+        after = _mod_state(mods)
+        return {k: copy.deepcopy(v) for k, v in after.items() if k not in canon or _canon(v) != canon[k]}
+    changed = _bc.cached(name, [parts, repr(sorted((repr(k), v) for k, v in canon.items()))], run, files=files)
+    live = {m.__name__: m for m in mods}
+    for (mn, k), v in changed.items():
+        cur = getattr(live[mn], k, None)
+        if isinstance(cur, list) and isinstance(v, list):
+            cur[:] = v
+        elif isinstance(cur, dict) and isinstance(v, dict):
+            cur.clear()
+            cur.update(v)
+        elif isinstance(cur, set) and isinstance(v, set):
+            cur.clear()
+            cur.update(v)
+        else:
+            setattr(live[mn], k, v)
+    return changed
+
+
+def _models_both(main):
+    """re/models' top-level paks of this checkout and of the main checkout `main` a model module falls back to (both by content)"""
+    d = os.path.join(main, "re", "models")
+    return [_models(), _bc.Content(d, "*.pak") if os.path.isdir(d) else "no-main-models"]
 
 
 def _verify_cached(name, mods, artifacts, fn, stats=(), extra=()):
@@ -209,30 +281,55 @@ def check_staged_pngs(stage):
     nothing, silently. Fails the build with the list of bad files.
     lut0/ is skipped: the engine's LUT textures (TLOU2's own and the Part I ones sp_maps_build stages from conv/lut0) are named .png
     but are a raw 131072-byte container, not PNG."""
-    bad, n = [], 0
+    pngs = []
     for dp, dns, fns in os.walk(stage):
         if dp == stage:
             dns[:] = [d for d in dns if d.lower() != "lut0"]
-        for fn in fns:
-            if not fn.lower().endswith(".png"):
-                continue
-            n += 1
-            p = os.path.join(dp, fn)
-            try:
-                size = os.path.getsize(p)
-                with open(p, "rb") as f:
-                    head = f.read(16)
-                    if size >= 12:
-                        f.seek(-12, 2)
-                    tail = f.read(12)
-            except OSError as e:
-                bad.append(f"{os.path.relpath(p, stage)} (unreadable: {e})")
-                continue
-            if size == 0 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR" or tail[4:8] != b"IEND":
-                bad.append(f"{os.path.relpath(p, stage)} ({size} bytes, starts {head[:8].hex()})")
+        pngs += [os.path.join(dp, fn) for fn in fns if fn.lower().endswith(".png")]
+    n = len(pngs)
+
+    def one(p):
+        try:
+            size = os.path.getsize(p)
+            with open(p, "rb") as f:
+                head = f.read(16)
+                if size >= 12:
+                    f.seek(-12, 2)
+                tail = f.read(12)
+        except OSError as e:
+            return f"{os.path.relpath(p, stage)} (unreadable: {e})"
+        if size == 0 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR" or tail[4:8] != b"IEND":
+            return f"{os.path.relpath(p, stage)} ({size} bytes, starts {head[:8].hex()})"
+        return None
+    import concurrent.futures      # 16 threads (6032 opens; one at a time took 5-14 s, each open waits on the virus scanner)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as ex:
+        bad = [r for r in ex.map(one, pngs) if r]
     if bad:
         raise SystemExit(f"staged PNG check: {len(bad)} of {n} staged PNGs are not valid PNGs (zeroed / truncated):\n  " + "\n  ".join(bad))
     print(f"staged PNG check: all {n} staged PNGs are valid (signature, IHDR, IEND)")
+
+
+_ASIDE = []
+
+
+def _stage_aside():
+    """the last build's stage (11 GB, 7500 files: rmtree 4-5 s) is renamed to <stage>.old-<pid>-<ns> (instant, same folder) and deleted on a
+    background thread while the build goes on; leftovers of a killed build are deleted the same way. A rename that fails (a file held open)
+    falls back to the plain rmtree."""
+    import threading
+    tag = os.path.basename(STAGE) + ".old-"
+    par = os.path.dirname(STAGE)
+    old = [os.path.join(par, n) for n in os.listdir(par) if n.startswith(tag)]
+    aside = os.path.join(par, f"{tag}{os.getpid()}-{time.time_ns()}")
+    try:
+        os.rename(STAGE, aside)
+        old.append(aside)
+    except OSError:
+        shutil.rmtree(STAGE)
+    if old:
+        t = threading.Thread(target=lambda: [shutil.rmtree(d, ignore_errors=True) for d in old], name="stage-aside-rmtree")
+        t.start()                       # (not a daemon: the interpreter waits for it at exit; a half-deleted folder is cleaned by the next build)
+        _ASIDE.append(t)
 
 
 def stage_modfs(salt=0):
@@ -242,7 +339,7 @@ def stage_modfs(salt=0):
         for e in os.scandir(STAGE):
             shutil.rmtree(e.path) if e.is_dir(follow_symlinks=False) else os.remove(e.path)
     elif os.path.exists(STAGE):
-        shutil.rmtree(STAGE)
+        _stage_aside()
     shutil.copytree(MODFS, STAGE, dirs_exist_ok=linked)
     _prof.lap('staging: rmtree + copytree of re/modfs')
     dc_data_patches.write_faction_guns_header()        # t2r-ext faction_guns_on() follows this build (not the txt)
@@ -401,43 +498,62 @@ def stage_modfs(salt=0):
             for lst in (paths, order):
                 if _lp not in lst:
                     lst.insert(max(i for i, x in enumerate(lst) if x.startswith("bin/dc1/")) + 1, _lp)
-        vz58_strap.patch_look(os.path.join(STAGE, _lp), modules)
-        vz58_strap.verify_look(os.path.join(STAGE, _lp))
-        dc_data_patches.MP_LEVEL_ADDS += ["actor " + vz58_strap.ACTOR, "actor " + vz58_strap.MESH_VZ, "symbol " + vz58_strap.LOOK]
+    # (cached: the whole lap is a pure function of the staged characters.bin / modules.bin / look2 props.bin, the code, the T2R_*
+    # switches + features/data, and the patch modules' own state; the lap's effect on that state (MP_LEVEL_ADDS ...) is stored with the
+    # files and replayed on a hit - 27-55 s of DcFile appends a build before)
     chars = os.path.join(STAGE, "bin", "dc1", "look2", "characters.bin")
-    # part swaps first (the twins copy the base's parts): player-style rigged backpacks
-    # (re/backpack-rig.md) + scar-male-01's head; then the twins; then the Seraphite skin tint
-    # palettes get entries for the twins (re/faction-looks.md "Same face")
-    dc_data_patches.patch_look_parts(chars, modules)
-    dc_data_patches.add_scar_holsters(chars)        # Seraphite back-of-belt holster part (before the twins: they copy the base's parts)
-    dc_data_patches.add_second_holsters(chars)      # second-sidearm holster part per look, hidden at spawn (tools/models/second_holster.py)
-    dc_data_patches.verify_armour_looks(chars, dc_data_patches.patch_armour_looks(chars, modules))
-    dc_data_patches.patch_look_tints(chars, modules)
-    # CUSTOMIZE (re/customize-1117.md "Wearing it in a match"): per-body composable looks t2r-cz-* (superset part arrays; the ext
-    # writes the chosen subset before each spawn). Needs the twins + tints above; T2R_CUSTOMIZE_LOOKS=0 = without.
+    _l2mods = [dc_data_patches]
+    _l2vz = os.environ.get("T2R_VZ58_AS_BURST") == "1" or dc_data_patches.VZ58_ON
+    if _l2vz:
+        _l2mods.append(vz58_strap)
     if os.environ.get("T2R_FACTION_LOOKS") == "1":
         import customize_looks
-        _cz = customize_looks.patch_customize_looks(chars, modules)
-        customize_looks.patch_customize_tints(chars, modules)
-        customize_looks.verify_customize_looks(chars, _cz)
-        dc_data_patches.MP_LEVEL_ADDS += ["symbol " + _n for _n in _cz if "symbol " + _n not in dc_data_patches.MP_LEVEL_ADDS]
-    if dc_data_patches.WINTER_ON:       # T2R_MP_SNOW=1 + T2R_FACTION_LOOKS=1: the winter crew looks (tools/models/crew_winter.py; the ext wears them on winter maps)
-        dc_data_patches.patch_winter_looks(chars, modules)
-        dc_data_patches.verify_winter_looks(chars)
-        wl = list(dc_data_patches.WINTER_LOOKS)         # their armoured twins (helmet + vest on the winter map), then the skin tints of the Seraphite ones (base look's colour)
-        dc_data_patches.verify_armour_looks(chars, dc_data_patches.patch_armour_looks(chars, modules, bases=wl))
-        dc_data_patches.patch_look_tints(chars, modules, bases=[l for l in wl if l.startswith("scar-")], alias={l: dc_data_patches.WINTER_LOOKS[l][0] for l in wl})
-    # TAB-menu backpack props per look backpack (re/backpack-rig.md "TAB menu prop"): look2 entries
-    if dc_data_patches.BACKPACK_PROPS_ON:
-        dc_data_patches.verify_backpack_prop_looks(chars, dc_data_patches.patch_backpack_prop_looks(chars, modules))
-    if os.environ.get("T2R_FACTION_LOOKS") == "1":
-        # the tint inside the stock kits (customize_items.TINT_KITS): EVERY look of characters.bin that wears a tint kit's arms
-        # (pool looks, twins, winter looks, the game's own SP looks) gets the tint key + a palette in its head's colour - after
-        # every look patch (it edits their part arrays)
-        import customize_looks
-        customize_looks.patch_pool_hand_tints(chars, modules)
-        customize_looks.verify_hand_tints(chars)
-    dc_data_patches.verify_look_patches(chars)
+        _l2mods.append(customize_looks)
+
+    def _look2():
+        if _l2vz:
+            vz58_strap.patch_look(os.path.join(STAGE, _lp), modules)
+            vz58_strap.verify_look(os.path.join(STAGE, _lp))
+            dc_data_patches.MP_LEVEL_ADDS += ["actor " + vz58_strap.ACTOR, "actor " + vz58_strap.MESH_VZ, "symbol " + vz58_strap.LOOK]
+        # part swaps first (the twins copy the base's parts): player-style rigged backpacks
+        # (re/backpack-rig.md) + scar-male-01's head; then the twins; then the Seraphite skin tint
+        # palettes get entries for the twins (re/faction-looks.md "Same face")
+        dc_data_patches.patch_look_parts(chars, modules)
+        dc_data_patches.add_scar_holsters(chars)        # Seraphite back-of-belt holster part (before the twins: they copy the base's parts)
+        dc_data_patches.add_second_holsters(chars)      # second-sidearm holster part per look, hidden at spawn (tools/models/second_holster.py)
+        dc_data_patches.verify_armour_looks(chars, dc_data_patches.patch_armour_looks(chars, modules))
+        dc_data_patches.patch_look_tints(chars, modules)
+        # CUSTOMIZE (re/customize-1117.md "Wearing it in a match"): per-body composable looks t2r-cz-* (superset part arrays; the ext
+        # writes the chosen subset before each spawn). Needs the twins + tints above; T2R_CUSTOMIZE_LOOKS=0 = without.
+        if os.environ.get("T2R_FACTION_LOOKS") == "1":
+            import customize_looks
+            _cz = customize_looks.patch_customize_looks(chars, modules)
+            customize_looks.patch_customize_tints(chars, modules)
+            customize_looks.verify_customize_looks(chars, _cz)
+            dc_data_patches.MP_LEVEL_ADDS += ["symbol " + _n for _n in _cz if "symbol " + _n not in dc_data_patches.MP_LEVEL_ADDS]
+        if dc_data_patches.WINTER_ON:       # T2R_MP_SNOW=1 + T2R_FACTION_LOOKS=1: the winter crew looks (tools/models/crew_winter.py; the ext wears them on winter maps)
+            dc_data_patches.patch_winter_looks(chars, modules)
+            dc_data_patches.verify_winter_looks(chars)
+            wl = list(dc_data_patches.WINTER_LOOKS)         # their armoured twins (helmet + vest on the winter map), then the skin tints of the Seraphite ones (base look's colour)
+            dc_data_patches.verify_armour_looks(chars, dc_data_patches.patch_armour_looks(chars, modules, bases=wl))
+            dc_data_patches.patch_look_tints(chars, modules, bases=[l for l in wl if l.startswith("scar-")], alias={l: dc_data_patches.WINTER_LOOKS[l][0] for l in wl})
+        # TAB-menu backpack props per look backpack (re/backpack-rig.md "TAB menu prop"): look2 entries
+        if dc_data_patches.BACKPACK_PROPS_ON:
+            dc_data_patches.verify_backpack_prop_looks(chars, dc_data_patches.patch_backpack_prop_looks(chars, modules))
+        if os.environ.get("T2R_FACTION_LOOKS") == "1":
+            # the tint inside the stock kits (customize_items.TINT_KITS): EVERY look of characters.bin that wears a tint kit's arms
+            # (pool looks, twins, winter looks, the game's own SP looks) gets the tint key + a palette in its head's colour - after
+            # every look patch (it edits their part arrays)
+            import customize_looks
+            customize_looks.patch_pool_hand_tints(chars, modules)
+            customize_looks.verify_hand_tints(chars)
+        dc_data_patches.verify_look_patches(chars)
+
+    _l2files = [chars, modules] + ([os.path.join(STAGE, "bin", "dc1", "look2", "props.bin")] if _l2vz else [])
+    _state_cached("look2-patches", [_bc.Code("dc_data_patches", *[m.__name__ for m in _l2mods[1:]]),
+                                    _env_scoped("dc_data_patches", *[m.__name__ for m in _l2mods[1:]], data=True),
+                                    [_bc.File(f) for f in _l2files], _bc.File(os.path.join(ROOT, "re", "gamebin", "dc1", "look2", "props.bin"))],
+                  _l2mods, _look2, _l2files)
     _prof.lap('look2 patches (parts, armour twins, tints, backpack props)')
     # more team voice lines (tools/features/vox_lines.py, re/vox-lines.md): vox-info records in the mod's
     # vox-igc-greenlight module + its modules.bin exports; T2R_NO_VOX_MORE=1 = without (winmm's 126 lines only)
@@ -463,7 +579,7 @@ def stage_modfs(salt=0):
     _prof.lap('vox lines')
     # MP levels edited in TLOUSceneEditor (spawn points): tools/features/levels/*.pak replace
     # the mod's pak68 copies whole (the archive is rebuilt, so sizes may change)
-    sp_maps_build.ensure_layouts(sp_maps_build.selected())     # tools/maps/layout.py ensure: new maps get a generated, checked layout (never fails the build)
+    sp_maps_build.ensure_layouts(sp_maps_build.selected(), [_env_scoped("layout")])     # tools/maps/layout.py ensure: new maps get a generated, checked layout (never fails the build)
     sp_on = {m["pak"] + "-ingame.pak" for m in sp_maps_build.selected()}
     retired_paks = {"to1-pvp-hospital-ingame.pak"} if sp_maps_build.hospital_replaced() else set()   # the old NoR hospital's spawner pak (kept in the repo; T2R_HOSPITAL_OLD=1 stages it)
     sp_all = {m["pak"] + "-ingame.pak" for m in sp_maps_build.specs()}
@@ -1044,7 +1160,13 @@ def stage_modfs(salt=0):
         # works on it, then it is renamed to DEAGLE_ACTOR)
         import deagle
         deagle_pak = os.path.join(STAGE, "actor97", "deagle-work.pak")
-        deagle.build(deagle_pak, textures=DEAGLE_TEX)
+        # (cached: a pure function of the CZ75 host pak (re/models, this checkout's or the main one's), the prebuilt Enforcer folder
+        # (T2R_ENFORCER_DIR), the main checkout's pak editor it injects the maps with, and the code - 6-9 s a build before)
+        _dcli = os.path.join(deagle.MAIN, "tlou2_pak_editor", "build", "gcc", "pak_editor_cli.exe")
+        _cached_pak("model-deagle", ["deagle", "deagle2"], deagle_pak, lambda: deagle.build(deagle_pak, textures=DEAGLE_TEX) and None,
+                    [_models(), _bc.Content(os.path.join(deagle.MAIN, "re", "models"), "*.pak") if os.path.isdir(os.path.join(deagle.MAIN, "re", "models")) else "no-main-models",
+                     _bc.Hashed(deagle.ENFORCER_DIR) if deagle.ENFORCER_DIR and os.path.isdir(deagle.ENFORCER_DIR) else "no-enforcer-dir",
+                     _bc.File(_dcli) if os.path.exists(_dcli) else "no-cli", DEAGLE_TEX])
         print(f"model: Enforcer = Desert Eagle ({'own' if DEAGLE_TEX else 'CZ75'} textures)")
     # the pistol gun clips drive extra slide joints (re/enforcer-slide.md, re/colt-slide.md): slide_base (the Deagle's, K =
     # T2R_DEAGLE_SLIDE) and slide_mod (the Part I Colt's, COLT_K = T2R_COLT_SLIDE); 1 = off
@@ -1138,7 +1260,14 @@ def stage_modfs(salt=0):
     # throw are the brick's own. The MP level did not load the brick actors: dc_data_patches.MP_LEVEL_ADDS adds them. T2R_GIFT=0 builds without.
     if os.environ.get("T2R_GIFT", "1") != "0":
         import gift_box_pak
-        for _out in gift_box_pak.build(STAGE):
+        # (cached: a pure function of the game's archives (in _env) and the code - 3-4 s of texture injects a build before)
+        _gouts = [os.path.join(STAGE, "actor97", n + ".pak") for n in gift_box_pak.BRICKS]
+
+        def _mk_gift():
+            r = gift_box_pak.build(STAGE)
+            assert [os.path.normcase(os.path.abspath(x)) for x in r] == [os.path.normcase(os.path.abspath(x)) for x in _gouts], ("gift_box_pak outputs", r)
+        _bc.cached("model-gift-box", [_bc.Code("gift_box_pak"), _env_scoped("gift_box_pak")], _mk_gift, files=_gouts)
+        for _out in _gouts:
             _p = "actor97/" + os.path.basename(_out)
             for lst in (paths, order):
                 if _p not in lst:
@@ -1155,8 +1284,15 @@ def stage_modfs(salt=0):
         burst_pak = vz58_pak.build(os.path.join(STAGE, "actor97", dc_data_patches.BURST_ACTOR + ".pak"), dc_data_patches.BURST_ACTOR)
         vz58_pak.verify(burst_pak)
     else:
-        burst_pak = burst_rifle.build(os.path.join(STAGE, "actor97", dc_data_patches.BURST_ACTOR + ".pak"))
-        burst_rifle.verify(burst_pak)
+        # (cached: a pure function of the Vepr / Galil paks of re/models (this checkout's or the main one's), the tape textures
+        # (burst_textures.TAPE_DIR, re/models/burst-atlas-*.png), the pak editor and the code - it was 12 s every build)
+        import burst_textures
+        _bout = os.path.join(STAGE, "actor97", dc_data_patches.BURST_ACTOR + ".pak")
+        _bin = [_models(), _bc.Content(os.path.join(burst_rifle.MAIN, "re", "models"), "*.pak") if os.path.isdir(os.path.join(burst_rifle.MAIN, "re", "models")) else "no-main-models",
+                _bc.Content(os.path.join(ROOT, "re", "models"), "burst-atlas-*.png"),
+                _bc.Hashed(burst_textures.TAPE_DIR) if os.path.isdir(burst_textures.TAPE_DIR) else "no-tape-dir"]
+        burst_pak = _cached_pak("model-burst-rifle", ["burst_rifle"], _bout, lambda: burst_rifle.build(_bout), _bin)
+        _verify_cached("burst_rifle", ["burst_rifle"], [burst_pak], lambda: burst_rifle.verify(burst_pak), extra=_bin)
     p = "actor97/" + dc_data_patches.BURST_ACTOR + ".pak"
     for lst in (paths, order):
         if p not in lst:
@@ -1166,16 +1302,26 @@ def stage_modfs(salt=0):
     vz58_paks = []
     if dc_data_patches.VZ58_ON:
         import vz58_pak
-        vp = vz58_pak.build(os.path.join(STAGE, "actor97", dc_data_patches.VZ58_ACTOR + ".pak"), dc_data_patches.VZ58_ACTOR)
-        vz58_pak.verify(vp)
+        # (cached: a pure function of the Vepr host pak (re/models here / in the main checkout), the vz58 mesh + texture folders, the
+        # pak editor (in _env) and the code; build + verify were ~8 s a build)
+        vp = os.path.join(STAGE, "actor97", dc_data_patches.VZ58_ACTOR + ".pak")
+        _vzin = _models_both(vz58_pak.MAIN) + [_bc.Hashed(d) if os.path.isdir(d) else "no-dir " + d for d in (vz58_pak.MESH_DIR, vz58_pak.TEX_DIR)]
+        _cached_pak("model-vz58", ["vz58_pak"], vp, lambda: vz58_pak.build(vp, dc_data_patches.VZ58_ACTOR), _vzin)
+        _verify_cached("vz58_pak", ["vz58_pak"], [vp], lambda: vz58_pak.verify(vp), extra=_vzin)
         vz58_paks.append(vp)
     if os.environ.get("T2R_VZ58_AS_BURST") == "1" or dc_data_patches.VZ58_ON:
         # the vz58 sling's strap skeleton (tools/models/vz58_strap.py: rifle-strap with the joints moved to the vz58's swivels)
         _sp = os.path.join(STAGE, "actor97", vz58_strap.ACTOR + ".pak")
-        vz58_strap.build(_sp)
-        vz58_strap.verify(_sp)
+        _sm = os.path.join(STAGE, "actor97", vz58_strap.MESH_VZ + ".pak")          # its own strap mesh (own hierarchy id)
+
+        def _mk_strap():
+            vz58_strap.build(_sp)
+            assert vz58_strap.build_mesh(_sm) == _sm
+        _stin = _models_both(vz58_strap.MAIN)          # (cached with its verify: rifle-strap(-nylon) of re/models, the code)
+        _bc.cached("model-vz58-strap", [_bc.Code("vz58_strap"), _env_scoped("vz58_strap"), _stin], _mk_strap, files=[_sp, _sm])
+        _verify_cached("vz58_strap", ["vz58_strap"], [_sp], lambda: vz58_strap.verify(_sp), extra=_stin)
         vz58_paks.append(_sp)
-        vz58_paks.append(vz58_strap.build_mesh(os.path.join(STAGE, "actor97", vz58_strap.MESH_VZ + ".pak")))      # its own strap mesh (own hierarchy id)
+        vz58_paks.append(_sm)
     for _vp in vz58_paks:
         p = "actor97/" + os.path.basename(_vp)
         for lst in (paths, order):
@@ -1193,7 +1339,7 @@ def stage_modfs(salt=0):
                     lambda: mazur.build_actor(mil_pak),
                     [_models(), _bc.Stat(os.path.join(ROOT, "re", "milsniper")),
                      _bc.File(os.path.join(ROOT, "tools", "features", "data", "milsniper-scope-reticle.png"))])
-        mazur.verify(mil_pak)
+        _verify_cached("mazur", ["mazur"], [mil_pak], lambda: mazur.verify(mil_pak), extra=_models_both(mazur.MAIN))     # (15 s of read-back a build before the cache)
         p = "actor97/" + dc_data_patches.MILSNIPER_ACTOR + ".pak"
         for lst in (paths, order):
             if p not in lst:
@@ -1359,9 +1505,18 @@ def stage_modfs(salt=0):
     if dc_data_patches.ARMOUR_RIG_NV_ON:
         import armour_visor
         assert (dc_data_patches.ARMOUR_RIG_NV_HELMET, dc_data_patches.ARMOUR_RIG_F_NV_HELMET, dc_data_patches.ARMOUR_RIG_F_NV_ACTOR) ==             (armour_visor.MALE_NV, armour_visor.F_NV_PART, armour_visor.F_NV_ACTOR), "armour_visor names != dc_data_patches"
-        vis = armour_visor.build(os.path.join(STAGE, "actor97"),
-                                 frat[dc_data_patches.ARMOUR_RIG_F_HELMET_ACTOR] if dc_data_patches.ARMOUR_RIG_FEMALE_ON else None)
-        armour_visor.verify(vis)
+        # (cached: the two copies are a pure function of the staged helmet paks + the code - traced, 13 s a build before)
+        _a97 = os.path.join(STAGE, "actor97")
+        _fh = frat[dc_data_patches.ARMOUR_RIG_F_HELMET_ACTOR] if dc_data_patches.ARMOUR_RIG_FEMALE_ON else None
+        _vouts = [os.path.join(_a97, armour_visor.MALE_NV + ".pak")] + ([os.path.join(_a97, armour_visor.F_NV_ACTOR + ".pak")] if _fh else [])
+        _vin = [_bc.File(os.path.join(_a97, armour_visor.MALE_SRC + ".pak")), _bc.File(_fh) if _fh else None]
+        # (the cache dir is shared by the worktrees: rebuild the {actor: path} answer here, never take paths from a pickle)
+        _bc.cached("model-armour-visor", [_bc.Code("armour_visor"), _env_scoped("armour_visor"), _vin],
+                   lambda: armour_visor.build(_a97, _fh) and None, files=_vouts)
+        vis = {armour_visor.MALE_NV: _vouts[0]}
+        if _fh:
+            vis[armour_visor.F_NV_ACTOR] = _vouts[1]
+        _verify_cached("armour_visor", ["armour_visor"], _vouts, lambda: armour_visor.verify(vis), extra=_vin)
         for actor in vis:
             p = "actor97/" + actor + ".pak"
             for lst in (paths, order):
@@ -1420,8 +1575,19 @@ def stage_modfs(salt=0):
         import second_holster
         assert sorted(second_holster.actors()) == sorted(set(dc_data_patches.second_holster_parts().values())), \
             "second_holster.actors() != dc_data_patches.second_holster_parts()"
-        s2 = second_holster.build(os.path.join(STAGE, "actor97"))
-        second_holster.verify(s2)
+        # (cached: a pure function of the armor-ref paks (this checkout's + the main one's), the t2 skeleton paks, second_holster.json
+        # and the code - traced, 14-19 s a build before)
+        _a97 = os.path.join(STAGE, "actor97")
+        _sin = [_bc.File(second_holster.DATA)] + [_bc.Content(os.path.join(b, "re", "models", "armor-ref"), "*.pak")
+                                                 for b in dict.fromkeys((ROOT, second_holster.MAIN)) if os.path.isdir(os.path.join(b, "re", "models", "armor-ref"))]
+        _sin += [_bc.Content(os.path.join(second_holster.MAIN, "re", "uc4ps4", "t2"), "*skel.pak")]
+        s2 = {a: os.path.join(_a97, a + ".pak") for a in second_holster.actors()}       # (build()'s own order; paths rebuilt, not pickled)
+        _souts = list(s2.values())
+        def _mk_s2():
+            r = second_holster.build(_a97)
+            assert r == s2 and list(r) == list(s2), ("second_holster.build answer changed", list(r))
+        _bc.cached("model-second-holster", [_bc.Code("second_holster"), _env_scoped("second_holster"), _sin], _mk_s2, files=_souts)
+        _verify_cached("second_holster", ["second_holster"], _souts, lambda: second_holster.verify(s2), extra=_sin)
         for actor in s2:
             p = "actor97/" + actor + ".pak"
             for lst in (paths, order):
@@ -1444,7 +1610,7 @@ def stage_modfs(salt=0):
                      diablo_pak=fg_paks.get(dc_data_patches.DIABLO_ACTOR), shorty_pak=fg_paks.get(dc_data_patches.SHORTY_ACTOR),
                      dbl_pak=dbl_pak, frontier_pak=frontier_pak, burst_pak=burst_pak, milsniper_pak=mil_pak,
                      vintage_pak=vintage_pak)
-    _bc.cached("icons", [_bc.Code("make_icons"), _env_scoped("make_icons"), _bc.File(os.path.join(TOOLS, "features", "data", "milsniper-scope-reticle.png")), _re("icons"), _models(), _re("armor", "ref"), _bc.Stat(os.path.join(TOOLS, "models")),
+    _bc.cached("icons", [_bc.Code("make_icons"), _env_scoped("make_icons"), _bc.File(os.path.join(TOOLS, "features", "data", "milsniper-scope-reticle.png")), _re("icons"), _models(), _re("armor", "ref"), _models_tree("make_icons"),
                          {k: (_bc.File(v) if v else None) for k, v in icon_paks.items()}],
                lambda: make_icons.main(os.path.join(ROOT, "re", "icons"), idir, **icon_paks), dirs=[idir])
     if frontier_pak:
@@ -2165,6 +2331,12 @@ def _snow_build(data, g, donor, report, donor_pak, mask):
     raise {"cli": mp_snow_pak.CliFailed, "exit": SystemExit, "stop": StopIteration, "key": KeyError}[r[0]](r[1])
 
 
+# snow builds at once (stage_mp_snow kits / stage_mp_snow_copies): one child interpreter each, ~1.2 GB peak, single-threaded python + numpy. A
+# backpack prop change re-ran the 11 TAB-bag copies 4 at a time, 27 s each = 75 s of wall; all at once on 14 of 16 cores ~15 s. parjobs still
+# admits a child only while the free commit charge holds it (T2R_PAR_CHILD_GB), T2R_PAR_JOBS still overrides.
+SNOW_JOBS = 12
+
+
 def _pool_calls(calls, cap=4):
     """run the zero-argument callables on threads (independent cached steps: their time is in pak_editor_cli child processes), results in order.
     A pak_editor_cli crash under load (night50: 0xc0000142) is retried once per call; any other error is raised after the others finished.
@@ -2233,7 +2405,7 @@ def stage_mp_snow(paths, order):
             open(out, "wb").write(data)
             return reps
         todo_kits.append((kit, gs, out, lambda kit=kit, gs=gs, src=src, dpak=dpak, make=make, out=out: _bc.cached("mpsnow-" + kit, [_bc.Code("mp_snow_pak"), _bc.Code("snow_clone"), _bc.Code("snow_mask"), _env_scoped("mp_snow_pak", "snow_clone"), _snow_inputs(), src, repr(gs), repr([mp_snow.DONOR_OF.get((kit, g)) for g, _ in gs]), dpak or b""], make, files=[out])))
-    _pool_calls([c for _k, _g, _o, c in todo_kits])          # (the kits are independent: own source pak, own output; paths / prints below in the original order)
+    _pool_calls([c for _k, _g, _o, c in todo_kits], cap=SNOW_JOBS)          # (the kits are independent: own source pak, own output; paths / prints below in the original order)
     for kit, gs, out, _c in todo_kits:
         p = "actor97/" + kit + ".pak"
         for lst in (paths, order):
@@ -2288,7 +2460,7 @@ def stage_mp_snow_copies(paths, kits):
             return rep
         todo.append((kit, lambda kit=kit, src=src, rows=rows, make=make, f=f: _bc.cached("mpsnow-copy-" + kit, [_bc.Code("mp_snow_pak"), _bc.Code("snow_clone"), _bc.Code("pak_graft"), _bc.Code("snow_mask"), _env_scoped("mp_snow_pak", "snow_clone"),
                                                                                          _snow_inputs(), src, repr(rows)], make, files=[f])))
-    for (kit, _c), rep in zip(todo, _pool_calls([c for _k, c in todo])):          # (independent copies: own staged file each; report lines in the original order)
+    for (kit, _c), rep in zip(todo, _pool_calls([c for _k, c in todo], cap=SNOW_JOBS)):          # (independent copies: own staged file each; report lines in the original order)
         done.append(f"{kit} ({', '.join(f'{g} {v}' for g, v in rep.items())})")
     print(f"mp snow: mod copies of swap garments: {'; '.join(done) or 'none'}")
 
@@ -2639,8 +2811,8 @@ def stage_tint_kits(paths, order):
     (tools/models/wlf_hand_tint.tint), under the kit's OWN name: it replaces the game's pak in the mod data, as the snow kits do -
     no new actor, no new geometry slot (build #19: the 32 kit COPIES were 804 of the engine's 5000). Source = the kit's pak in
     the stage where an earlier step of THIS build put one (stage_modfs starts from an empty copy of re/modfs: the snow build's
-    version, the ported militia-female-07-kit of stage_scar_ports), else the game's sp-common pak. Not cached: under a second
-    a kit. (Build #20, first run: the source rule knew only the snow kits and asked sp-common for female 07 - KeyError.)"""
+    version, the ported militia-female-07-kit of stage_scar_ports), else the game's sp-common pak. Cached per kit by its source
+    bytes (was not: under a second a kit, ~7 s all). (Build #20, first run: the source rule knew only the snow kits and asked sp-common for female 07 - KeyError.)"""
     import customize_items as ci
     if not ci.TINT_KITS:
         return
@@ -2663,13 +2835,20 @@ def stage_tint_kits(paths, order):
             assert staged or kit not in getattr(ci, "WORLD_STOCK", {}), f"{kit}: a world-archive kit that stage_scar_ports did not stage (T2R_CZ_PORTS off?)"
             src = open(out, "rb").read() if staged else _game_pak(kit)
             n_staged += staged
-            data, rep = wlf_hand_tint.tint(src, sex)
-            if not rep["arm_materials"]:
-                plain.append(kit)                       # (no arm skin in the kit: it stays as it is)
+            def _tint_checked(src=src, sex=sex, kit=kit):
+                data, rep = wlf_hand_tint.tint(src, sex)
+                if not rep["arm_materials"]:
+                    return None                         # (no arm skin in the kit: it stays as it is)
+                assert geo_count.count(data) == geo_count.count(src), f"{kit}: the tint changed the geometry items"
+                bad = pak_validate.check(data, kit, strict=False)
+                assert not bad, f"{kit}: tinted pak does not validate: {bad[:3]}"
+                return data
+            # (remembered by the source bytes - the tint + its checks were ~7 s a build for the same kits)
+            data = _bc.cached("tint-kit-" + kit, [_bc.Code("wlf_hand_tint", "geo_count", "pak_validate"), _env_scoped("wlf_hand_tint"), sex, kit, src],
+                              _tint_checked)
+            if data is None:
+                plain.append(kit)
                 continue
-            assert geo_count.count(data) == geo_count.count(src), f"{kit}: the tint changed the geometry items"
-            bad = pak_validate.check(data, kit, strict=False)
-            assert not bad, f"{kit}: tinted pak does not validate: {bad[:3]}"
             open(out, "wb").write(data)
             p = "actor97/" + kit + ".pak"
             for l in (paths, order):
@@ -3097,8 +3276,13 @@ def stage_exec_recoil(paths, order):
     import exec_recoil_clips
     dst = os.path.join(STAGE, "actor97", "anim-ellie-horse.pak")
     old = open(dst, "rb").read() if os.path.exists(dst) else exec_recoil_clips.game_pak("anim-ellie-horse.pak")
-    new, clips = exec_recoil_clips.build(old)
-    err = exec_recoil_clips.check(new, old, clips)
+    # (cached like gx-weapon-clips: the emulated decode of the five clips was 10-12 s a build; the game's sp-common.psarc the gun clips
+    # come from by stat)
+    _psarc = _bc.Stat(os.path.join(exec_recoil_clips.GAME, "build", "pc", "main", "sp-common.psarc"))
+    new, clips = _bc.cached("exec-recoil-clips", [_bc.Code("exec_recoil_clips"), _env_scoped("exec_recoil_clips"), _psarc, old],
+                            lambda: exec_recoil_clips.build(old))
+    err = _bc.cached("exec-recoil-check", [_bc.Code("exec_recoil_clips"), _env_scoped("exec_recoil_clips"), _psarc, old, new],
+                     lambda: exec_recoil_clips.check(new, old, clips))
     if err > 1e-6:
         raise SystemExit(f"exec recoil clips do not decode back (max error {err:.2e})")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -4026,6 +4210,8 @@ _P1_VIRT = None
 # T2R_PACK_FILE=1 (tools/features/pack_file.py): the payload goes to <out>-t2r-data.bin (shipped as <game>/t2r-maps/main/t2r-data.bin), the
 # image keeps a 64 KiB stub, so SizeOfImage no longer grows with the content (Windows refuses images over ~2,000,000,000 bytes).
 PACK_FILE = os.environ.get("T2R_PACK_FILE") == "1"
+# The T2R_PACK_FILE pack goes through tools/fastpack.py (same bytes, streamed, previous chunks reused); T2R_FASTPACK=0 = t2r_pack.pack_file_bytes
+FASTPACK = os.environ.get("T2R_FASTPACK", "1") != "0"
 
 
 def pack_file_path(dll_out):
@@ -4137,7 +4323,18 @@ def build(a, salt):
         out = _pack_cached(t2r_pack, _SLIM_PLAN["drop"] if _SLIM_PLAN else ())
     _prof.lap("pack: t2r_pack (psarc/dsar lz4/T2ME/fnv/self-check)")
 
+    shrink = os.environ.get("T2R_SHRINK_RSRC", "1") != "0"     # drop the dead 162 MB zeroed RCDATA from the file (virtual layout unchanged)
+
+    def _shrink(out):
+        import shrink_rsrc
+        n0 = len(out)
+        out = shrink_rsrc.shrink(out)
+        print(f"shrink_rsrc: {n0} -> {len(out)} bytes")
+        return out
+
     def finish(out, side_info):
+        if shrink and PACK_FILE:          # the T2R_PACK_FILE stub image: shrunk first, not last - every step below copies a 1.7 MB image instead
+            out = _shrink(out)            # of 165 MB (-2.7 s; the same final bytes, checked on the 204.3c build). The side-file path keeps the old order.
         out = winmm_patches.apply(out, ["box-ingredients", "box-crowbar", "box-crowbar-ungated", "supplybox-12-cap", "supplybox-12-resize", "supplybox-12-loop", "tab-native-backpack", "mark-without-perk", "version-text", "reticle-marker-default",
             "lp-9mm-free", "lp-revolver-free", "lp-mpx5-3", "lp-crossbow-3", "lp-hawkeyed-2", "lp-marathon-1", "lp-steadyhands-4",
             "lobby8-found-loop", "lobby8-fill-test", "lobby8-clear-skip", "lobby8-count", "lobby8-search-loop", "lobby8-fill-loop"])   # find-match lobby list: 8 rows (4v4)
@@ -4170,17 +4367,25 @@ def build(a, salt):
         if len(ips) != 1 or len(ports) != 1:
             raise SystemExit(f"unexpected bytes at patch sites: {ips} {ports} (not a T2R winmm.dll?)")
         out = patch_winmm.patch(out, "127.0.0.1", a.port)
-        if os.environ.get("T2R_SHRINK_RSRC", "1") != "0":       # drop the dead 162 MB zeroed RCDATA from the file (virtual layout unchanged)
-            import shrink_rsrc
-            n0 = len(out)
-            out = shrink_rsrc.shrink(out)
-            print(f"shrink_rsrc: {n0} -> {len(out)} bytes")
+        if shrink and not PACK_FILE:
+            out = _shrink(out)
         return out
 
     side = None
     payload = None
+    _fp = None
     if PACK_FILE:
-        out, payload, side, _sinfo = t2r_pack.pack_file_bytes(BASE_DLL, STAGE, _P1_VIRT["paths"] if _P1_VIRT else ())
+        if FASTPACK:
+            # tools/fastpack.py: the same t2r-data.bin / part1.dat bytes, streamed to <file>.tmp, every chunk of the previous output
+            # reused (index in tools/local/build-cache/fastpack); T2R_FASTPACK=0 = the old in-memory pack, T2R_PACK_FULL=1 = no reuse
+            import fastpack
+            out, _sinfo = fastpack.pack_file(BASE_DLL, STAGE, _P1_VIRT["paths"] if _P1_VIRT else (), pack_file_path(a.out),
+                                             os.path.join(p1_side.out_dir(ROOT), "part1.dat") if _P1_VIRT else None,
+                                             side_entries=_P1_VIRT["entries"] if _P1_VIRT else None)
+            _fp = _sinfo
+            _prof.lap("pack: fastpack (t2r-data.bin + part1.dat streamed, previous chunks reused)")
+        else:
+            out, payload, side, _sinfo = t2r_pack.pack_file_bytes(BASE_DLL, STAGE, _P1_VIRT["paths"] if _P1_VIRT else ())
         out = finish(out, _sinfo)
         _prof.lap("pack: finish (stub image)")
     elif _P1_VIRT:
@@ -4195,30 +4400,43 @@ def build(a, salt):
         import pack_file
         import pefile
         dp = pack_file_path(a.out)
-        n = pack_file.write_data_file(dp, payload, _sinfo["fnv"], _sinfo["build_id"])
+        if _fp is not None:
+            fastpack.commit(_fp)                       # (t2r-data.bin.tmp + part1.dat.tmp into place, then the reuse index)
+            n = os.path.getsize(dp)
+        else:
+            n = pack_file.write_data_file(dp, payload, _sinfo["fnv"], _sinfo["build_id"])
         soi = pefile.PE(data=out, fast_load=True).OPTIONAL_HEADER.SizeOfImage
         print(f"pack file: {dp}: {n} bytes (payload {_sinfo['size1']}, fnv {_sinfo['fnv']:016x}, build id {_sinfo['build_id'].hex()}); "
               f"winmm {len(out)} bytes, SizeOfImage {soi:#x}; deliver as <game>/{pack_file.DATA_REL}")
         del payload
     if _P1_VIRT:
-        p1_side.write_virt_outputs(p1_side.out_dir(ROOT), _P1_VIRT["entries"], _P1_VIRT["kept"], side)
+        if _fp is not None:                            # (part1.dat already in place: fastpack.commit)
+            p1_side.write_virt_outputs(p1_side.out_dir(ROOT), _P1_VIRT["entries"], _P1_VIRT["kept"], None,
+                                       side_done={"sha256": _fp["part1_sha256"], "size": _fp["size2"] + 16})
+        else:
+            p1_side.write_virt_outputs(p1_side.out_dir(ROOT), _P1_VIRT["entries"], _P1_VIRT["kept"], side)
         print(f"p1 side: deliver {a.out} + {p1_side.out_dir(ROOT)}/part1.dat + manifest.txt (launcher: <game dir>/t2r-maps/part1/); self-test: re/part1/side-selftest.md")
         if PACK_FILE and os.environ.get("T2R_P1_RECIPE_OUT", "1") != "0":
             # the importer's recipe (re/launcher/part1-dlc.md 10): numbers + paths only, no Part I bytes. The launcher downloads it for
             # this build id and p1conv rebuilds part1.dat from the player's own installs (tools/part1/p1_part1dat.py).
             write_p1_recipe(pack_file_path(a.out), os.path.join(p1_side.out_dir(ROOT), "part1.dat"),
-                            os.path.join(p1_side.out_dir(ROOT), "part1-recipe.json"))
+                            os.path.join(p1_side.out_dir(ROOT), "part1-recipe.json"), pre=_fp.get("recipe") if _fp else None)
 
 
-def write_p1_recipe(data_path, side_path, out_path):
-    """the build's Part I tail inventory (p1_tail_inventory.inventory) + the Part I maps it holds -> out_path (part1-recipe.json)"""
+def write_p1_recipe(data_path, side_path, out_path, pre=None):
+    """the build's Part I tail inventory (p1_tail_inventory.inventory) + the Part I maps it holds -> out_path (part1-recipe.json).
+    pre: the same inventory as fastpack.pack_file computed it while packing (no read-back of part1.dat; tools/tests/test_fastpack.py
+    checks it equals p1_tail_inventory's)"""
     import json
     import types
-    sys.path.insert(0, os.path.join(TOOLS, "part1"))
-    import p1_tail_inventory
     tmp = out_path + ".part"
-    p1_tail_inventory.inventory(types.SimpleNamespace(data=data_path, side=side_path, out=tmp, no_hash=False, relz4=0))
-    rc = json.load(open(tmp))
+    if pre is not None:
+        rc = json.loads(json.dumps(pre))
+    else:
+        sys.path.insert(0, os.path.join(TOOLS, "part1"))
+        import p1_tail_inventory
+        p1_tail_inventory.inventory(types.SimpleNamespace(data=data_path, side=side_path, out=tmp, no_hash=False, relz4=0))
+        rc = json.load(open(tmp))
     rc["maps"] = p1_recipe_maps({f["path"] for f in rc["files"]})
     rc["recipe_version"] = 1
     with open(tmp, "w", newline="\n") as f:

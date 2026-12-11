@@ -110,8 +110,8 @@ Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun amm
 Upon opening a supply box, receive 50% extra pistol ammo, 25% extra long gun ammo and at least 3 crafting ingredients. => Készletláda kinyitásakor 50%-kal több pisztolylőszert, 25%-kal több hosszúfegyver-lőszert és legalább 3 tárgykészítési alapanyagot kapsz.
 Do a faster, low-to-the-ground neck-snap that replaces special executions. => Gyorsabb, alacsonyan végrehajtott nyaktörést hajtasz végre, ami a különleges kivégzéseket váltja fel.
 Do an even faster, low-to-the-ground neck-snap that replaces special executions. => Még gyorsabb, alacsonyan végrehajtott nyaktörést hajtasz végre, ami a különleges kivégzéseket váltja fel.
-Your counter attack after a dodge can be started 40% longer. => Kitérés után az ellentámadást 40%-kal tovább indíthatod.
-Your counter attack after a dodge can be started 40% longer, also after a late dodge, and it is ready again sooner. => Kitérés után az ellentámadást 40%-kal tovább indíthatod, késői kitérés után is, és hamarabb lesz újra kész.
+After a dodge, you have 40% more time to counter attack. => Kitérés után 40%-kal több időd van az ellentámadásra.
+After a dodge, you have 40% more time to counter attack. Any dodge of a weapon swing lets you counter, not only a perfect one, and you can counter again after 1.5 s instead of 2.2 s. => Kitérés után 40%-kal több időd van az ellentámadásra. Bármely fegyveres ütés elől való kitérés ellentámadást ad, nem csak a tökéletes, és 2,2 mp helyett 1,5 mp után újra ellentámadhatsz.
 You have 50% more time to break out of a pin or a pull-out. => 50%-kal több időd van kiszabadulni lefogásból vagy kirántásból.
 You have 50% more time to break out of a pin or a pull-out. Once per life the first pin or pull-out on you is broken for you. => 50%-kal több időd van kiszabadulni lefogásból vagy kirántásból. Életenként egyszer a rád irányuló első lefogás vagy kirántás automatikusan megszakad.
 You have 50% more time to break out of a pin, a pull-out or a body shield grab. => 50%-kal több időd van kiszabadulni lefogásból, kirántásból vagy emberpajzs-fogásból.
@@ -230,7 +230,7 @@ An armoured vest & helmet. Breaks when it takes too much damage. => Páncélmell
 
 ## Gear Up - weapon descriptions
 Full-auto. Steady damage at mid range. => Teljesen automata. Állandó sebzés közepes távolságon.
-A reliable mid-range killer. Four body shots to down. => Megbízható közepes távolságú gyilkos. Négy törzslövés kell a leterítéshez.
+A reliable mid-range killer. Three body shots to down. => Megbízható közepes távolságú gyilkos. Három törzslövés kell a leterítéshez.
 Tight spread, long reach. Two shots to down. => Szoros szórás, nagy hatótáv. Két lövés kell a leterítéshez.
 A lever-action rifle. Slow cycling, very accurate, full damage at any range. Two body shots to down. => Karos zárszerkezetű puska. Lassú ciklus, nagyon pontos, bármilyen távolságon teljes sebzés. Két törzslövés kell a leterítéshez.
 A short range monster. Three shots per burst. => Rövid távolságú szörnyeteg. Sorozatonként három lövés.
