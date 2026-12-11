@@ -564,7 +564,9 @@ namespace gameplay::barrelcheck {
             if (barrel) { s_vizHit = q; s_vizDist = Dist(from, q); }
             if (hitObj && hitObj == s_targetObj) { if (barrel) s_vizWhy = 1; return false; }
             if (miss <= kAlignTolerance) { if (barrel) s_vizWhy = 2; return false; }
-            if (Dist(from, q) > kNearBlock) { if (barrel) s_vizWhy = 3; return false; }
+            // 12-11 (user A/B: B 2.2 m off the jamb A hugs read CLEAR and shot A; A read BLOCKED on the same jamb): cover counts near EITHER end
+            // of the line - within kNearBlock of the shooter or of the aimed point. The same jamb now stops both. Cover in the middle still passes.
+            if (Dist(from, q) > kNearBlock && miss > kNearBlock) { if (barrel) s_vizWhy = 3; return false; }
             if (barrel) s_vizWhy = 4;
             hitPos = q;
             return true;
@@ -605,7 +607,7 @@ namespace gameplay::barrelcheck {
             if (stopped && WorldToScreen(s_vizHit, sp)) DrawMarker2D(sp, 3.0f, s_vizWhy == 4 ? kColBlocked : _rgb(255, 160, 0));
             if (WorldToScreen(b, sp)) DrawMarker2D(sp, 2.5f, kColTarget);
             static const char* const kWhy[] = { "reached the aimed point", "hit the aimed object (ok)", "stopped next to the aimed point (ok)",
-                                                "stopped too far away to count", "stopped by cover - BLOCKS", "aimed point too close - last decision kept" };
+                                                "stopped mid-way (cover far from both ends)", "stopped by cover near you or the target - BLOCKS", "aimed point too close - last decision kept" };
             DebugDrawCommon::DrawTextPrintV(600.0f, 420.0f, 0.8f, blocked ? kColBlocked : kColClear, "%s", blocked ? "BARREL BLOCKED" : "BARREL CLEAR");
             DebugDrawCommon::DrawTextPrintV(600.0f, 440.0f, 0.7f, kColTarget, "ray: %s, %.2f m from start (cover counts within %.1f m)",
                 kWhy[s_vizWhy < 0 || s_vizWhy > 5 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
