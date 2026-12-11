@@ -105,6 +105,7 @@ namespace gameplay::barrelcheck {
         int      s_pcSlot = 0;
         int      s_vizPc = 0;           // 0 no target camera, 1 it sees us (the shot goes), 2 it sees none of the points (BLOCKS)
         constexpr float kPcReach = 0.35f;
+        int      s_pcDiag[4] = {};      // overlay: t2r_peer_cam found, its answer (slot + 1), camera locator made, rays kicked
         constexpr float kShoulderBelowHead = 0.28f;
 
         bool    s_lastBlockValid = false;
@@ -630,12 +631,44 @@ namespace gameplay::barrelcheck {
 #endif
         }
 
+        // 12-11 labelled samples (user: "i record with obs, and try a lot of variations of where the player should be able to shoot, and you use
+        // that data to find the best balance"): '=' (or numpad +) = "I should be able to shoot here", '-' (or numpad -) = "this should block".
+        // Each press appends every signal of this tick to t2r-barrel-samples.csv next to the exe; the rule is fitted offline from the rows.
+        int  s_sampleN = 0, s_sampleLast = 0;
+        ULONGLONG s_sampleAt = 0;
+        void SampleKeys(bool blocked)
+        {
+            static bool upPrev = false, downPrev = false;
+            const bool up = (GetAsyncKeyState(VK_OEM_PLUS) & 0x8000) || (GetAsyncKeyState(VK_ADD) & 0x8000);
+            const bool down = (GetAsyncKeyState(VK_OEM_MINUS) & 0x8000) || (GetAsyncKeyState(VK_SUBTRACT) & 0x8000);
+            const int label = (up && !upPrev) ? 1 : (down && !downPrev) ? 2 : 0;
+            upPrev = up; downPrev = down;
+            if (!label || GetForegroundWindow() == nullptr) return;
+            FILE* f = nullptr;
+            const bool fresh = GetFileAttributesA("t2r-barrel-samples.csv") == INVALID_FILE_ATTRIBUTES;
+            if (fopen_s(&f, "t2r-barrel-samples.csv", "a") != 0 || !f) return;
+            if (fresh)
+                fprintf(f, "tick_ms,label,decision,barrel_why,barrel_stop_m,barrel_len_m,from_x,from_y,from_z,aim_x,aim_y,aim_z,head_x,head_y,head_z,"
+                           "head_ray,head_stop_m,shoulder_ray,shoulder_stop_m,cam_rule,cam_slot,cam_x,cam_y,cam_z,cam_ext,cam_answer,cam_locator,cam_rays\n");
+            const Vector3 a = s_barrelFrom, b = s_barrelTarget, h = s_headFrom, c = s_pcFrom;
+            fprintf(f, "%llu,%s,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%.3f,%d,%d,%.3f,%.3f,%.3f,%d,%d,%d,%d\n",
+                static_cast<unsigned long long>(GetTickCount64()), label == 1 ? "shoot" : "block", blocked ? "blocked" : "clear",
+                s_vizWhy, s_vizDist, Dist(a, b), a.x, a.y, a.z, b.x, b.y, b.z, h.x, h.y, h.z, s_vizHead, s_vizHeadDist, s_vizSh, s_vizShDist,
+                s_vizPc, s_pcSlot, c.x, c.y, c.z, s_pcDiag[0], s_pcDiag[1], s_pcDiag[2], s_pcDiag[3]);
+            fclose(f);
+            s_sampleN++; s_sampleLast = label; s_sampleAt = GetTickCount64();
+        }
+
         // Dotted ray on screen: green dots up to where the ray stopped, red after it; a white square at the start, yellow at the aimed point.
         void DrawViz(bool blocked)
         {
             const Vector3 a = s_barrelFrom, b = s_barrelTarget;
             const bool stopped = s_vizWhy != 0 && s_vizWhy != 5;
             const float total = Dist(a, b);
+            SampleKeys(blocked);
+            if (s_sampleAt && GetTickCount64() - s_sampleAt < 2000)
+                DebugDrawCommon::DrawTextPrintV(600.0f, 390.0f, 0.8f, s_sampleLast == 1 ? kColClear : kColBlocked, "sample %d saved: %s (game said %s)", s_sampleN,
+                    s_sampleLast == 1 ? "SHOULD SHOOT" : "SHOULD BLOCK", blocked ? "blocked" : "clear");
             if (total < 0.05f) return;
             constexpr int kDots = 48;
             for (int i = 0; i <= kDots; i++) {
@@ -669,6 +702,8 @@ namespace gameplay::barrelcheck {
                 Vector2 hp;
                 if (s_vizHead == 2 && WorldToScreen(s_vizHeadHit, hp)) DrawMarker2D(hp, 4.0f, _rgb(0, 220, 255));
             }
+            DebugDrawCommon::DrawTextPrintV(600.0f, 540.0f, 0.6f, kColTarget, "target camera lookup: ext %d, answer %d, locator %d, rays %d",
+                s_pcDiag[0], s_pcDiag[1], s_pcDiag[2], s_pcDiag[3]);
             if (s_vizPc) {
                 DebugDrawCommon::DrawTextPrintV(600.0f, 520.0f, 0.7f, s_vizPc == 1 ? kColClear : kColBlocked, "target camera (slot %d): %s", s_pcSlot,
                     s_vizPc == 1 ? "sees you - the shot goes (decides)" : "sees none of you - BLOCKS (decides)");
@@ -1127,14 +1162,19 @@ namespace gameplay::barrelcheck {
                         }
                     }
                 }
+                s_pcDiag[0] = s_pcDiag[1] = s_pcDiag[2] = s_pcDiag[3] = 0;
                 if (PeekRuleOn()) {
                     if (const PeerCamFn pc = PeerCam()) {
+                        s_pcDiag[0] = 1;
                         const float aim[3] = { camHit.x, camHit.y, camHit.z };
                         float c[3];
-                        if (const int sl = pc(aim, c)) {
+                        const int sl = pc(aim, c);
+                        s_pcDiag[1] = sl;
+                        if (sl) {
                             const uint64_t zero = MEMORY::ALLOC_VECTOR({ 0.0f, 0.0f, 0.0f });
                             const uint64_t camLoc = zero ? DC::Call<"offset-locator">(castFrom, zero) : 0;
                             const uint64_t pt = DC::Call<"alloc-point">(c[0], c[1], c[2], 0);
+                            s_pcDiag[2] = (camLoc ? 1 : 0) + (pt && pt != static_cast<uint64_t>(-1) ? 2 : 0);
                             if (camLoc && pt && pt != static_cast<uint64_t>(-1)) {
                                 DC::Call<"set-locator-position">(camLoc, pt);
                                 const uint64_t ends[3] = { pcHeadLoc, pcShLoc, castFrom };
@@ -1142,7 +1182,7 @@ namespace gameplay::barrelcheck {
                                 for (int k = 0; k < 3; k++) {
                                     s_pcRay[k] = ends[k] ? DC::Call<"kick-raycast">(camLoc, ends[k], SID("player"), kRaycastMask) : 0;
                                     s_pcEnd[k] = endPos[k];
-                                    if (s_pcRay[k]) s_pcPending = true;
+                                    if (s_pcRay[k]) { s_pcPending = true; s_pcDiag[3]++; }
                                 }
                                 s_pcFrom = Vector3{ c[0], c[1], c[2] };
                                 s_pcSlot = sl - 1;
