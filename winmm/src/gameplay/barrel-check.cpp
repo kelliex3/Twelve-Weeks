@@ -36,9 +36,13 @@ namespace gameplay::barrelcheck {
     // rays must be clear for a shot to count: the gun end (barrel ray) AND the head have to see the camera hit point. g_headSlack moves
     // the head start this many metres towards the hand (a head right at the edge of a corner still counts as in sight). 0 head ray off.
     // t2r-no-peek-rule.txt switches both the pull and the head ray off.
-    bool  g_headRay   = false;  // 12-09: off, the collarbone ray (g_clavRay) decides alone   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
+    bool  g_headRay   = true;   // 12-11: ON again, from the real head (no slack, head height): a shot is stopped only when the side ray AND the head
+                                // are blocked. A/B repro (user 12-11, a streamer clip: downed in a doorway, gun held): A in a doorway, its head, torso and
+                                // gun in full view of B, BARREL BLOCKED by the door frame 1.18 m out. A target that can see your head can shoot it = fair.
+                                // A corner hugger keeps the head behind the wall (it sits on the far side of the spine from the gun): still blocked.
+                                // (old: 12-09: off, the collarbone ray (g_clavRay) decides alone   // 204 test clip: either ray blocked stopped every shot out of a window (head behind its jamb); 204.3: on again,
                                 // a shot is stopped only when BOTH the gun end and the head are blocked
-    float g_headSlack = 0.20f;  // 204 test: 0.08 -> 0.20 m
+    float g_headSlack = 0.00f;  // 12-11: 0 - the head itself, not a point towards the hand (204 test: 0.08 -> 0.20 m)
     // 12-09 (user, after the collarbone try: "rig it to the gun barrel like it was in qntms system, but literally move that barrel point
     // offset to either the left or the right depending if youve switched shoulders or not, enough so you have to stick out your gun barrel,
     // and 30% of your body"): the ray starts at the barrel point (right hand + lift, as qntm's) moved sideways only, across the aim line,
@@ -529,6 +533,7 @@ namespace gameplay::barrelcheck {
         // point, 3 = stopped further than kNearBlock from its start, 4 = counts (blocks).
         Vector3 s_vizHit{};
         int     s_vizWhy = 0;
+        int     s_vizHead = 0;      // 12-11: the head ray this tick: 0 not asked (side ray clear / no head joint), 1 clear = the shot goes, 2 blocked too
         float   s_vizDist = 0.0f;
 
         bool EvalRay(uint64_t rayId, const Vector3& from, const Vector3& target, Vector3& hitPos, float& miss)
@@ -591,6 +596,8 @@ namespace gameplay::barrelcheck {
                 kWhy[s_vizWhy < 0 || s_vizWhy > 5 ? 0 : s_vizWhy], stopped ? s_vizDist : total, kNearBlock);
             DebugDrawCommon::DrawTextPrintV(600.0f, 460.0f, 0.7f, kColTarget, "origin %s (%.2f %.2f %.2f)", g_clavRay ? "barrel, moved in to the body" : "hand",
                 a.x, a.y, a.z);
+            if (s_vizHead) DebugDrawCommon::DrawTextPrintV(600.0f, 480.0f, 0.7f, s_vizHead == 1 ? kColClear : kColBlocked, "head ray: %s",
+                s_vizHead == 1 ? "clear - the target sees your head, the shot goes" : "blocked too - head hidden, BLOCKS");
         }
 
         // Start of the head ray: the headb joint's x/z (moved g_headSlack towards the hand), height = the barrel ray's height (it already
@@ -611,7 +618,8 @@ namespace gameplay::barrelcheck {
                 p.x += dx / d * s;
                 p.z += dz / d * s;
             }
-            p.y = handStart.y > head.y ? handStart.y : head.y;
+            (void)handStart;
+            p.y = head.y;                                              // 12-11: the head's own height (was: the barrel ray's, lifted towards the camera)
             const uint64_t pt = DC::Call<"alloc-point">(p.x, p.y, p.z, 0);
             if (!pt || pt == static_cast<uint64_t>(-1)) return 0;
             DC::Call<"set-locator-position">(hl, pt);
@@ -749,10 +757,12 @@ namespace gameplay::barrelcheck {
         // Both must be blocked (204.3): the gun end AND the head. A corner the player hides behind stops both; a door or jamb next to the gun
         // only (the head sees the target: aiming past an open door, out of a window) stops the barrel ray alone and the shot goes. The X stays
         // at the barrel's block point. No head ray this tick (joints not sane) = the barrel ray alone decides.
+        s_vizHead = 0;
         if (blocked && s_headRayId && s_headPending) {
             Vector3 q{};
             float miss = 0.0f;
             headBlocked = EvalRay(s_headRayId, s_headFrom, s_barrelTarget, q, miss);
+            s_vizHead = headBlocked ? 2 : 1;
             if (!headBlocked) blocked = false;
         }
         // 12-10 (user A test: "sometimes it bugs out", BARREL CLEAR with the aimed point 1.16 m from the start, at the corner): the camera
