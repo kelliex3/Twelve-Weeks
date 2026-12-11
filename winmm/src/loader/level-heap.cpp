@@ -10,6 +10,9 @@
 //                    context-2 row) +512 MB. Both heaps are committed whole at boot, so the 896 MB that move cost nothing;
 //   render buffer    row 0xcb (context 8) +1024 MB, with row 0x05 (the context-8 budget, a context-2 row) +1024 MB;
 //   the context-2 budget (imm64 of `mov rax, 13894 MB` at exe+0x8b54dd) grows by both.
+//   physics (v5, 12-11) row 0x6c ALLOCATION_PHYSICS_MEMORY (context 6, Havok's heap) 48 -> 96 MB, the 48 MB from row 0x59 (the PSO
+//                    pre-loading heap, 128 -> 80 MB, still empty): HavokSystemMallocEx "HAVOK IS OUT OF MEMORY" (exe+1a569cb) after
+//                    long sessions (R-YFCH 2 h, R-X439, Kuzidas). Context 6 keeps its sum, no budget moves.
 // Any byte that is not the expected original leaves everything as it is (status 2) and the game runs stock.
 
 #include <Windows.h>
@@ -38,7 +41,8 @@ namespace levelheap {
 		uint8_t pad20[0x20];
 		Row rows[4];           // +0x40
 		uint64_t budgetOriginal, budgetNew;
-		Row pso;               // (v4) the row that gives kPsoMove
+		Row pso;               // (v4) the row that gives kPsoMove (and, v5, kPhysMove)
+		Row phys;              // (v5) ALLOCATION_PHYSICS_MEMORY + kPhysMove
 	};
 #pragma pack(pop)
 	static_assert(offsetof(Section, rows) == 0x40, ".t2rlh table offset");
@@ -46,13 +50,14 @@ namespace levelheap {
 	constexpr uint64_t kMove = 512ull << 20;       // new memory for the main level heap, whole 2 MB pages
 	constexpr uint64_t kPsoMove = 896ull << 20;    // and what the PSO pre-loading heap gives it
 	constexpr uint64_t kRbMove = 1024ull << 20;    // whole 64 MB render buffer chunks
+	constexpr uint64_t kPhysMove = 48ull << 20;    // Havok heap 48 -> 96 MB, from the PSO pre-loading heap (2 MB pages)
 	constexpr uint32_t kBudgetRva = 0x8B54DF;
 	constexpr uint64_t kBudget = 0x364600000ull;
 	constexpr uint32_t kTabLo = 0x2C3EAA0, kTabHiRow = 0x2C401C0;   // tlou-ii.exe RVAs (T2R_RVA at use)
 
 #pragma section(".t2rlh", read, write)
 	__declspec(allocate(".t2rlh")) volatile Section g_section = {
-		0x484C3254, 4, 0, 0, kMove + kPsoMove, kRbMove, {},
+		0x484C3254, 5, 0, 0, kMove + kPsoMove, kRbMove, {},
 		{
 			{ 0x2C3EAA0, 0x02, 2, 0, 0x171200000ull, 0x171200000ull + kMove },   // ALLOCATION_APP_CPU_LARGE_PAGE_MEMORY
 			{ 0x2C3ECE0, 0x55, 6, 0, 0x7F000000ull, 0x7F000000ull + kMove + kPsoMove },     // ALLOCATION_LOADING_HEAP
@@ -60,7 +65,8 @@ namespace levelheap {
 			{ 0x2C401C0, 0xCB, 8, 0, 0x4C000000ull, 0x4C000000ull + kRbMove },   // ALLOCATION_RENDER_BUFFER
 		},
 		kBudget, kBudget + kMove + kRbMove,
-		{ 0x2C3ED60, 0x59, 6, 0, 0x40000000ull, 0x40000000ull - kPsoMove },      // ALLOCATION_PSO_PRE_LOADING_HEAP
+		{ 0x2C3ED60, 0x59, 6, 0, 0x40000000ull, 0x40000000ull - kPsoMove - kPhysMove },      // ALLOCATION_PSO_PRE_LOADING_HEAP
+		{ 0x2C3EE00, 0x6C, 6, 0, 0x3000000ull, 0x3000000ull + kPhysMove },      // ALLOCATION_PHYSICS_MEMORY
 	};
 
 	static bool Put64(uint8_t* at, uint64_t v, DWORD prot) {
@@ -88,6 +94,7 @@ namespace levelheap {
 		{
 			for (auto& r : s.rows) r.rva = T2R_RVA(r.rva);
 			s.pso.rva = T2R_RVA(s.pso.rva);
+			s.phys.rva = T2R_RVA(s.phys.rva);
 		}
 		const uint32_t budgetRva = T2R_RVA(kBudgetRva), tabLo = T2R_RVA(kTabLo), tabHi = T2R_RVA(kTabHiRow) + 32;
 		if (!budgetRva || !tabLo || tabHi == 32) return;
@@ -99,7 +106,7 @@ namespace levelheap {
 		const Section& c = const_cast<const Section&>(s);
 		for (const auto& r : c.rows)
 			if (!isStock(r)) return;
-		if (!isStock(c.pso)) return;
+		if (!isStock(c.pso) || !isStock(c.phys)) return;
 		uint8_t* budget = exe + budgetRva;
 		if (*reinterpret_cast<const uint64_t*>(budget) != s.budgetOriginal) return;
 		s.status = 3;
@@ -114,6 +121,7 @@ namespace levelheap {
 		for (const auto& r : c.rows)
 			*reinterpret_cast<uint64_t*>(exe + r.rva + 8) = r.size;
 		*reinterpret_cast<uint64_t*>(exe + c.pso.rva + 8) = c.pso.size;
+		*reinterpret_cast<uint64_t*>(exe + c.phys.rva + 8) = c.phys.size;
 		VirtualProtect(exe + tabLo, tabHi - tabLo, old, &tmp);
 		s.status = 1;
 	}
