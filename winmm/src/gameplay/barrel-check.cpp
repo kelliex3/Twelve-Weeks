@@ -93,6 +93,18 @@ namespace gameplay::barrelcheck {
         bool     s_shPending = false;
         Vector3  s_shFrom;
         constexpr float kShoulderOut = 0.22f;
+        // 12-11 (user: "not being able to shoot when both enemies clearly see each other is bad design"): the TARGET's own camera (t2r-ext
+        // camshare.c sends every player's camera offset; t2r_peer_cam finds the player at the aimed point). Rays from that camera to our head,
+        // gun-side shoulder and barrel point: any one reaching us (a hit within kPcReach of the point counts: our own gun / bag) = they can see
+        // us = the shot goes; none = blocked. No camera for the target (older client, no packet yet, aiming at no player) = the body rays below.
+        using PeerCamFn = int (*)(const float*, float*);
+        uint64_t s_pcRay[3] = {};
+        Vector3  s_pcEnd[3];
+        Vector3  s_pcFrom;
+        bool     s_pcPending = false;
+        int      s_pcSlot = 0;
+        int      s_vizPc = 0;           // 0 no target camera, 1 it sees us (the shot goes), 2 it sees none of the points (BLOCKS)
+        constexpr float kPcReach = 0.35f;
         constexpr float kShoulderBelowHead = 0.28f;
 
         bool    s_lastBlockValid = false;
@@ -445,6 +457,8 @@ namespace gameplay::barrelcheck {
             s_headPending = false;
             s_shRayId = 0;
             s_shPending = false;
+            s_pcPending = false;
+            s_pcRay[0] = s_pcRay[1] = s_pcRay[2] = 0;
         }
 
         bool RayHit(uint64_t rayId)
@@ -463,6 +477,32 @@ namespace gameplay::barrelcheck {
                 on = GetFileAttributesA("t2r-no-peek-rule.txt") == INVALID_FILE_ATTRIBUTES;
             }
             return on;
+        }
+
+        PeerCamFn PeerCam()
+        {
+            static PeerCamFn fn = nullptr;
+            static ULONGLONG at = 0;
+            if (!fn) {
+                if (const ULONGLONG now = GetTickCount64(); now - at > 2000) {
+                    at = now;
+                    if (HMODULE h = GetModuleHandleA("t2r-ext.dll")) fn = reinterpret_cast<PeerCamFn>(GetProcAddress(h, "t2r_peer_cam"));
+                }
+            }
+            return fn;
+        }
+
+        // the target camera's ray to one of our points: blocked = it stopped more than kPcReach short of the point (hitting the target's own
+        // body counts as seen: the camera sits behind their shoulder)
+        bool PcBlocked(uint64_t rayId, const Vector3& end)
+        {
+            if (!RayHit(rayId)) return false;
+            const uint64_t loc = DC::Call<"wait-raycast">(rayId);
+            Vector3 q;
+            if (!loc || !ReadLocatorPos(loc, q)) return false;
+            const uint64_t obj = DC::Call<"wait-raycast-get-object">(rayId);
+            if (obj && obj == s_targetObj) return false;
+            return Dist(q, end) > kPcReach;
         }
 
         uint64_t RightHandLocator(Vector3& outPos, Vector3& rawHand, const Vector3* aim)
@@ -628,6 +668,18 @@ namespace gameplay::barrelcheck {
                 }
                 Vector2 hp;
                 if (s_vizHead == 2 && WorldToScreen(s_vizHeadHit, hp)) DrawMarker2D(hp, 4.0f, _rgb(0, 220, 255));
+            }
+            if (s_vizPc) {
+                DebugDrawCommon::DrawTextPrintV(600.0f, 520.0f, 0.7f, s_vizPc == 1 ? kColClear : kColBlocked, "target camera (slot %d): %s", s_pcSlot,
+                    s_vizPc == 1 ? "sees you - the shot goes (decides)" : "sees none of you - BLOCKS (decides)");
+                for (int k = 0; k < 3; k++) {
+                    if (!s_pcRay[k] && k) continue;
+                    for (int i = 0; i <= 24; i++) {
+                        const float t = static_cast<float>(i) / 24;
+                        Vector2 hp;
+                        if (WorldToScreen(s_pcFrom + (s_pcEnd[k] - s_pcFrom) * t, hp)) DrawMarker2D(hp, i == 0 ? 3.0f : 1.2f, _rgb(255, 220, 0));
+                    }
+                }
             }
             if (s_vizSh == 1) DebugDrawCommon::DrawTextPrintV(600.0f, 500.0f, 0.7f, kColClear, "shoulder ray: clear - the target sees your shoulder, the shot goes");
             if (s_vizSh == 2) DebugDrawCommon::DrawTextPrintV(600.0f, 500.0f, 0.7f, kColBlocked, "shoulder ray: blocked too, %.2f m from the shoulder - BLOCKS",
@@ -856,6 +908,24 @@ namespace gameplay::barrelcheck {
             if (!bodyBlocked) blocked = false;
             else if (!blocked) { blocked = true; blockPos = bodyPos; blockFrom = bodyFrom; blockMiss = bodyMiss; }   // (the X at the body ray's stop)
         }
+        s_vizPc = 0;
+        if (s_pcPending) {
+            int n = 0;
+            bool seen = false;
+            for (int k = 0; k < 3; k++)
+                if (s_pcRay[k]) { n++; if (!PcBlocked(s_pcRay[k], s_pcEnd[k])) seen = true; }
+            if (n) {
+                s_vizPc = seen ? 1 : 2;
+                if (seen) blocked = false;
+                else if (!blocked) {
+                    blocked = true;
+                    blockFrom = s_barrelFrom;
+                    const Vector3 d = s_barrelTarget - s_barrelFrom;
+                    const float l = Dist(s_barrelTarget, s_barrelFrom);
+                    blockPos = l > 0.6f ? s_barrelFrom + d * (0.5f / l) : s_barrelFrom;
+                }
+            }
+        }
         // 12-10 (user A test: "sometimes it bugs out", BARREL CLEAR with the aimed point 1.16 m from the start, at the corner): the camera
         // ray hit something right next to the shooter (the corner edge / the shooter's own side) for a frame, so the barrel ray "reached"
         // it and the check read clear. An aimed point closer than kMinAimDist to the start tells nothing: keep the last decision.
@@ -1018,6 +1088,10 @@ namespace gameplay::barrelcheck {
         s_targetObj = 0;
         s_headRayId = 0;
         s_headPending = false;
+        s_shRayId = 0;
+        s_shPending = false;
+        s_pcPending = false;
+        s_pcRay[0] = s_pcRay[1] = s_pcRay[2] = 0;
         if (camHitValid && camHitLoc) {
             Vector3 castFromPos{}, rawHand{};
             const uint64_t castFrom = RightHandLocator(castFromPos, rawHand, &camHit);
@@ -1030,9 +1104,12 @@ namespace gameplay::barrelcheck {
                     s_barrelTarget = camHit;
                     s_targetObj = camHitObj;
                 }
+                uint64_t pcHeadLoc = 0, pcShLoc = 0;
+                Vector3 pcHeadPos{}, pcShPos{};
                 if (g_headRay && PeekRuleOn()) {
                     Vector3 headFromPos{};
                     if (const uint64_t headLoc = HeadLocator(castFromPos, rawHand, headFromPos)) {
+                        pcHeadLoc = headLoc; pcHeadPos = headFromPos;
                         s_headRayId = DC::Call<"kick-raycast">(headLoc, camHitLoc,
                             SID("player"), kRaycastMask);
                         if (s_headRayId) {
@@ -1042,10 +1119,34 @@ namespace gameplay::barrelcheck {
                     }
                     Vector3 shFromPos{};
                     if (const uint64_t shLoc = ShoulderLocator(rawHand, shFromPos)) {
+                        pcShLoc = shLoc; pcShPos = shFromPos;
                         s_shRayId = DC::Call<"kick-raycast">(shLoc, camHitLoc, SID("player"), kRaycastMask);
                         if (s_shRayId) {
                             s_shPending = true;
                             s_shFrom = shFromPos;
+                        }
+                    }
+                }
+                if (PeekRuleOn()) {
+                    if (const PeerCamFn pc = PeerCam()) {
+                        const float aim[3] = { camHit.x, camHit.y, camHit.z };
+                        float c[3];
+                        if (const int sl = pc(aim, c)) {
+                            const uint64_t zero = MEMORY::ALLOC_VECTOR({ 0.0f, 0.0f, 0.0f });
+                            const uint64_t camLoc = zero ? DC::Call<"offset-locator">(castFrom, zero) : 0;
+                            const uint64_t pt = DC::Call<"alloc-point">(c[0], c[1], c[2], 0);
+                            if (camLoc && pt && pt != static_cast<uint64_t>(-1)) {
+                                DC::Call<"set-locator-position">(camLoc, pt);
+                                const uint64_t ends[3] = { pcHeadLoc, pcShLoc, castFrom };
+                                const Vector3 endPos[3] = { pcHeadPos, pcShPos, castFromPos };
+                                for (int k = 0; k < 3; k++) {
+                                    s_pcRay[k] = ends[k] ? DC::Call<"kick-raycast">(camLoc, ends[k], SID("player"), kRaycastMask) : 0;
+                                    s_pcEnd[k] = endPos[k];
+                                    if (s_pcRay[k]) s_pcPending = true;
+                                }
+                                s_pcFrom = Vector3{ c[0], c[1], c[2] };
+                                s_pcSlot = sl - 1;
+                            }
                         }
                     }
                 }
