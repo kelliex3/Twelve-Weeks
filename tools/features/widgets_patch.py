@@ -247,6 +247,28 @@ def add_tac_reticles(wdir):
     return len(TAC_RETICLES)
 
 
+# Vepr ring reticle (Variable Rifle; its clones the Semi-Auto and Burst Rifle share the def): the root group is composited into an
+# offscreen texture of its own rect (150 units) and the ring = the gun's spread + 4 (large 8). The 204.4 Semi-Auto rework (moving
+# spread 1.60, cap 1.90 deg) grows the ring past 150: it was clipped away - the reticle vanished while moving / spamming.
+# 600 holds a ~7 deg ring (cap 1.90 is
+# ~160 units); centre anchored, pivot 0.5: nothing moves. 600 x 600 is a 1.4 MB offscreen target (the circle copies use 1800).
+WIDE_RETICLE_ROOT = 600.0
+WIDE_RETICLES = ("weapon-reticles/vepr-reticle", "weapon-reticles/large/vepr-reticle-large")
+
+
+def widen_reticle_roots(wdir):
+    n = 0
+    for name in WIDE_RETICLES:
+        p = os.path.join(wdir, *name.split("/")) + ".widget.json"
+        w = json.load(open(p, encoding="utf-8"))
+        root = [i for i in w["items"] if i["name"] == "root" and i.get("composited")]
+        assert len(root) == 1 and root[0]["rectSizeDelta.width"] <= WIDE_RETICLE_ROOT, f"{name}: reticle root layout changed"
+        root[0]["rectSizeDelta.width"] = root[0]["rectSizeDelta.height"] = WIDE_RETICLE_ROOT
+        json.dump(w, open(p, "w", encoding="utf-8"), indent=4)
+        n += 1
+    return n
+
+
 # Military Sniper scope view: the hunting rifle and every other scoped gun share the vector widget
 # weapon-reticles/scoped/scope-reticle (Hud2::ReticleScope: thin prongs, 3 holdover notches, centre cross; no texture).
 # Own copy for the Military Sniper: thick outer posts (10 units instead of 4), the notches hidden, and a mil-dot
@@ -424,6 +446,7 @@ def patch_widgets(pak_path):
         print(f"gui2-widgets: SELECT PURCHASABLE +{add_secondary_rows(tmp, rows=12, page='picker-purchase')} rows (up to 12 purchasables)")
         print(f"gui2-widgets: scroll indicator on {add_scroll_tracks(tmp)} scrolling lists")
         add_tac_reticles(tmp)
+        print(f"gui2-widgets: Vepr / Semi-Auto / Burst ring reticle root {WIDE_RETICLE_ROOT:.0f} units ({widen_reticle_roots(tmp)} widgets, was 150: the bloom ring was clipped)")
         add_mil_scope(tmp)
         print(f"gui2-widgets: revive icon clamps to the screen edge, 1.6x ({clamp_buddy_icon(tmp)} widget, clampType={BUDDY_CLAMP})")
         print(f"gui2-widgets: red mark triangle twin buddy-listen-mode-mark-red ({add_red_mark_widget(tmp)} widget)")

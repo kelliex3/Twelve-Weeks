@@ -8,9 +8,12 @@
 // 4v4: the message also carries the sender's own body position (its own
 // player_locator is live), and the lookup takes the player whose BODY holds the aimed point - not the nearest camera, which in a 4v4 can be a
 // teammate's or another enemy's standing next to the target.
-#define MSG_CAMOFS 0x9F                // peer msg (ours): [f32 cam x, y, z, f32 body x, y, z] world positions
+#define MSG_CAMOFS 0x9F                // peer msg (ours): [f32 cam x, y, z, f32 body x, y, z] world positions [+ f32 peek shift x, y, z]
 static const float *player_locator(float *buf);
 static struct { float p[3], b[3]; uint64_t ms; } g_camofs[T2R_MAX_PEERS];
+static void psh_recv(uint32_t from, const uint8_t *buf, uint64_t len);
+static float g_psh_tx[3];               // our peek shift (world metres), sent with the camera (peekshift.c)
+static int g_camofs_now;                // 1 = send at once (the peek shift changed)
 
 static void camofs_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
     if (from >= T2R_MAX_PEERS || len < 24) return;
@@ -20,21 +23,24 @@ static void camofs_recv(uint32_t from, const uint8_t *buf, uint64_t len) {
     memcpy(g_camofs[from].p, p, 12);
     memcpy(g_camofs[from].b, p + 3, 12);
     g_camofs[from].ms = GetTickCount64();
+    psh_recv(from, buf, len);
     static int nl; if (LOGCAP(nl, 8)) xlog("camshare: slot %u camera at (%.2f %.2f %.2f)", from, p[0], p[1], p[2]);
 }
 
 static void camofs_tick(void) {
     static uint64_t next;
+    if (g_camofs_now) { g_camofs_now = 0; next = 0; }
     if (match_substate() != 6 || !g_send_tramp) return;
     uint64_t now = GetTickCount64();
     if (now < next) return;
     next = now + 100;
     if (local_hp() <= 0.0f) return;
-    float m[6], cd[3], lb[16];
+    float m[9], cd[3], lb[16];
     const float *l = player_locator(lb);
     if (!l || !pt_v3_ok(l, 1e5f) || !cam_pos_dir(m, cd) || !pt_v3_ok(m, 1e5f)) return;
     m[3] = l[0]; m[4] = l[1]; m[5] = l[2];
-    g_send_tramp(MSG_CAMOFS, (uint8_t *)m, 24, 0xff);
+    memcpy(m + 6, g_psh_tx, 12);            // peek shift (older receivers read the first 24 bytes only)
+    g_send_tramp(MSG_CAMOFS, (uint8_t *)m, 36, 0xff);
     float *cp = m;
     static int nl; if (LOGCAP(nl, 4)) xlog("camshare: sent our camera (%.2f %.2f %.2f)", cp[0], cp[1], cp[2]);
 }

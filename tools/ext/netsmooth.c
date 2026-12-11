@@ -727,6 +727,7 @@ static void *ns_locator(uint64_t h) {
                 if (s->xb < 0.0f) s->xb = 0.0f;
             }
             ns_note_place(s, FO, FQ);
+            { float pk[3]; if (psh_offset(slot, pk, dt)) { FO[0] += pk[0]; FO[1] += pk[1]; FO[2] += pk[2]; } }   // peek shift (peekshift.c): an aiming peeker drawn out past its corner
             ret = ((void *(*)(float *, float *))VMA(0x18000A370))(FO, FQ);
         }
     }

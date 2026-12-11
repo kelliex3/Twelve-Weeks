@@ -47058,6 +47058,7 @@ static int g_no_molotov_2013;
 #include "explosives2013.c"      // 2013 molotov + nail bomb model (ex13_*), the old burn below stays reachable through t2r-old-molotov.txt
 #include "flame2013.c"           // 2013 Flamethrower (TLOU2's own, purchasable row 10): damage ticks, MSG_FLAME 0x90, puppet fx fallback
 #include "camshare.c"          // our camera offset to the others (MSG_CAMOFS 0x9F), t2r_peer_cam for winmm's barrel check
+#include "peekshift.c"         // aiming past a corner: enemies draw us shifted out until enough of our shoulder line shows
 #include "scopeglint.c"         // scope glint: TLOU2's own sniper-scope-flare on anyone scoped in (MSG_GLINT 0x91)
 #include "placedbomb2013.c"       // 2013 placed (proximity) nail bomb: pb_*
 #include "expbow2013.c"           // EXPLOSIVE BOW = the 2013 Launcher (ex13 kind EX13_LAUNCH, spawn-explosion hook, MSG_EXPBOW_BURST)
@@ -77642,6 +77643,7 @@ __declspec(dllexport) void t2r_tick(void) {
     PF(vintage_tick());               // Vintage Rifle: its gunshot (own + the other players')
     PF(dragon_tick());                // Dragon's Buckshot: burn ticks on the slots our shells lit, burn fx on every screen
     PF(camofs_tick());                // camera share: our camera offset 10x a second (camshare.c)
+    PF(psh_tick());                   // peek shift: how much of us the enemy at the crosshair sees, the shift to send (peekshift.c)
     PF(sgl_tick());                   // scope glint: our scoped state -> MSG_GLINT, the flare on scoped puppets
     PF(pb_tick());                    // 2013 burn rate on us (after the friendly fire restore)
     PF(bo_tick());                    // supply box opening reach: own gesture + cancels, puppets' end (supplybox.c)

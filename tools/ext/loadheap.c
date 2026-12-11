@@ -42,10 +42,49 @@ static int lh_read(uint32_t at, int64_t *used, int *max, uint32_t *peak) {
     *peak = *(const uint32_t *)(h + 0x114);
     return 1;
 }
+// Crash after long sessions: EXCEPTION 80000003 at exe+1a569cb = HavokSystemMallocEx "*** HAVOK IS OUT OF MEMORY! ***".
+// Havok allocates from memory row 0x6c ALLOCATION_PHYSICS_MEMORY (48 MB, context 6) and, after a free-caches retry, row 0xe5
+// ALLOCATION_PHYSICS_OVERFLOW_MEMORY (8 MB) (exe+1a568d0, the row ids in exe+92a1380 / +92a1384). The engine's allocator of a row id is
+// exe+41c79d0[id] (exe+1230a40, default case); every allocator answers vtable +0x88 = total bytes and +0x90 = free bytes (the generic
+// "Allocation failed" report exe+127d3ff calls both). Logged at the pool notes, on each match start / end and on every 2 MB new high: does
+// the physics pool fill up per match?
+#define HKP_TAB 0x41c79d0
+static int hkp_read(uint32_t id, uint64_t *tot, uint64_t *fr) {
+    uint8_t *exe = (uint8_t *)GetModuleHandleW(NULL);
+    uint8_t *const *slot = (uint8_t *const *)(exe + HKP_TAB + id * 8);
+    if (IsBadReadPtr(slot, 8)) return 0;
+    uint8_t *a = *slot;
+    if (!a || IsBadReadPtr(a, 8)) return 0;
+    uint8_t *const *vt = *(uint8_t *const *const *)a;
+    if (IsBadReadPtr(vt, 0x98) || vt[0x88 / 8] < exe || vt[0x88 / 8] >= exe + 0x3000000 || vt[0x90 / 8] < exe || vt[0x90 / 8] >= exe + 0x3000000) return 0;
+    *tot = ((uint64_t (*)(void *))vt[0x88 / 8])(a);
+    *fr = ((uint64_t (*)(void *))vt[0x90 / 8])(a);
+    return *tot != 0 && *fr <= *tot;
+}
+static void hkp_note(const char *why) {
+    uint64_t t, f, ot = 0, of = 0;
+    if (!hkp_read(0x6c, &t, &f)) { xlog("physics pool (%s): not readable", why); return; }
+    int ok2 = hkp_read(0xe5, &ot, &of);
+    xlog("physics pool (%s): Havok %.1f / %.1f MB used (%.1f MB free), overflow %s%.1f / %.1f MB used", why, (double)(t - f) / 1048576.0, (double)t / 1048576.0,
+         (double)f / 1048576.0, ok2 ? "" : "(not readable) ", ok2 ? (double)(ot - of) / 1048576.0 : 0.0, ok2 ? (double)ot / 1048576.0 : 0.0);
+}
+static void hkp_tick(void) {
+    static uint64_t hi; static int nl, first, last_ms = -1;
+    if (g_frame % 30) return;                   // 2 Hz
+    int ms = match_substate() == 6;
+    if (ms != last_ms) { if (last_ms >= 0) hkp_note(ms ? "match start" : "match end"); last_ms = ms; }
+    uint64_t t, f;
+    if (!hkp_read(0x6c, &t, &f)) return;
+    if (!first) { first = 1; hi = t - f; hkp_note("set up"); return; }
+    if (t - f >= hi + (2ull << 20)) { hi = t - f; if (nl++ < 300) hkp_note("+2 MB high"); }
+}
 static void rb_note(const char *why);
 static void rb_tick(void);
 static void lh_note(const char *why) {
     rb_note(why);
+    // (the getters take the pool's lock: not from a fault, where the faulting thread may hold it; the Havok out-of-memory int3 comes after the
+    //  failed allocation returned, lock released)
+    if (strcmp(why, "exception")) hkp_note(why);
     int64_t u, pu; int mx, pmx; uint32_t pk, ppk;
     if (!lh_read(LH_HEAP, &u, &mx, &pk)) { xlog("loading heap (%s): not readable", why); return; }
     if (!lh_read(LH_PSO, &pu, &pmx, &ppk)) { pu = 0; pmx = 0; ppk = 0; }
@@ -56,6 +95,7 @@ static void lh_tick(void) {
     static int started, nl;
     static int64_t logged_main, logged_pso;
     rb_tick();
+    hkp_tick();
     if (!g_winmm) return;
     if (!started) { started = 1; lh_note("start"); }
     if (g_frame % 6) return;                     // (10 Hz: two IsBadReadPtr probes; a short peak still shows in the engine's own +0x114 peak)

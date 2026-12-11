@@ -13,10 +13,14 @@ Blocks, top to bottom:
 CONTENT is keyed by language code (loc-all-languages: N languages, English fallback); the page is built from "en" for now."""
 
 VERSION = 204
-TITLE = "UPDATE 204.4"
+TITLE = "UPDATE 204.4.2"
 
 CONTENT = {
     "en": [
+        ("h", "UPDATE 204.4.2"),
+        ("b", "<w>Corner shooting (redone):</w> back to the original barrel rule: when your barrel is inside a wall or corner, the trigger just clicks. New: when you aim past a corner with only a sliver of you showing, enemies see you moved slightly out of cover on their screen, so they can see you and shoot back. Your own screen doesn't change, and it only happens while you aim."),
+        ("b", "<w>Semi-Auto Rifle:</w> the ring reticle no longer disappears while you move."),
+        ("b", "<w>Crash fix:</w> the game has twice the memory for physics, which fixes the \"Havok out of memory\" crash."),
         ("h", "UPDATE 204.4"),
         ("sec", "TEAM VOICE: YOUR CHARACTER TALKS LIKE A TLOU2 SQUAD"),
         ("b", "<w>Location callouts:</w> when you mark an enemy, your character says where they are wherever the map has a line for it: \"Upstairs!\", \"Downstairs!\", \"Behind the counter!\", \"In there!\", \"Under there!\" and more. Everywhere else you hear the usual callouts. Seraphites still whistle periodically."),
@@ -30,7 +34,6 @@ CONTENT = {
         ("b", "<w>Revive:</w> the reviver and the revived player both end in the reviver's stance. A crouched revive stays crouched, with no stand-up first."),
         ("b", "<w>THANK YOU:</w> after a teammate revives you, heals you, gives you something or saves you, a prompt next to your character lets you thank them with the interact button. They hear your voice line."),
         ("sec", "BALANCE"),
-        ("b", "<w>Corner shooting:</w> a shot only counts when the player you aim at can see you. Both in view through a doorway: you both can shoot. Hugging a corner with only your gun out no longer lets you hit someone who can't see you. Changed the system from being based on two rays shooting out the player to an actual message between players asking \"Is player partly visible?\""),
         ("b", "<w>Semi-Auto Rifle (rework):</w> three body shots to down again (body 34, head 68). It is much harder to land them now: far bigger spread while you move or turn, and almost twice the kick. Stand still to hit."),
         ("b", "<w>Pump Shotgun:</w> a plain execution of a downed enemy drops no ammo. A Special Execution with the Pump Shotgun drops a shell."),
         ("b", "<w>Semi-Auto Rifle (correction):</w> the 204.3 notes said 30 % more kick. That part never took effect; the new kick above is real."),

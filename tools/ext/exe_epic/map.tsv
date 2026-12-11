@@ -944,3 +944,4 @@ dc30eb	dc3d4b	high	1	same 22-byte [player+0x2f58] vcall check; crash guard
 be066e	be12ce	high	1	same mov rcx,[rbx+0x18]; mov rax,[rcx]; call [rax+0x28]; lea rcx,[rbx+8]; crash guard (sig has a call rel32: may not arm)
 1c1c633	1c1d1e3	high	1	same 27-byte handle list entry walk; crash guard
 2419d98	241a948	high	1	same 22-byte node index math + [rcx+0x78] read; crash guard
+41c79d0	41c9fd0	high	1	allocator table by memory row id (lea rcx,[rip]; mov rax,[rcx+rax*8] after cmp eax,0x78 in the row-id lookup); physics pool log
