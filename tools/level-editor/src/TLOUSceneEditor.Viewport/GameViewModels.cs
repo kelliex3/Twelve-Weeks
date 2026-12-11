@@ -21,7 +21,7 @@ internal static class GameViewModels
 		Failed
 	}
 
-	private const string Version = "m3";   // MVER in export_map.py
+	private static string Version = "m4";   // MVER in export_map.py: read from it in Setup (a fixed number here that falls behind the script makes every model count as failed = drawn white)
 	private static readonly ConcurrentDictionary<string, State> States = new ConcurrentDictionary<string, State>(StringComparer.OrdinalIgnoreCase);
 	private static readonly BlockingCollection<string> Queue = new BlockingCollection<string>();
 	private static int _started;
@@ -37,6 +37,18 @@ internal static class GameViewModels
 	{
 		_folder = folder;
 		_cache = cache;
+		try
+		{
+			System.Text.RegularExpressions.Match v = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(folder, "export_map.py")), @"MVER\s*=\s*'([^']+)'");
+			if (v.Success)
+			{
+				Version = v.Groups[1].Value;
+			}
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Game view models: version of export_map.py not read: " + ex.Message);
+		}
 		_game = gameMain ?? "";
 		if (Interlocked.Exchange(ref _started, 1) == 0)
 		{
@@ -78,6 +90,10 @@ internal static class GameViewModels
 			foreach (string a in batch)
 			{
 				States[a] = Fresh(a) ? State.Ready : State.Failed;
+				if (States[a] == State.Failed)
+				{
+					Log.Warn($"Game view: '{a}' could not be read (script version {Version}): drawn as a plain white shape.");
+				}
 			}
 		}
 	}

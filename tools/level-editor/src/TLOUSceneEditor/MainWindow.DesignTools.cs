@@ -337,7 +337,7 @@ public partial class MainWindow
 			Add("Clear selection", "", GeoClear);
 			Sep();
 			Add("Remove triangles", "Del", () => GeoRemove(false));
-			Add("Remove whole object", "", () => GeoRemove(true));
+			Add("Remove this object", "Remove the whole object at this spot + its collision (other copies elsewhere stay)", () => GeoRemove(true));
 			Sep();
 			Add("Flatten to Y", "", () => GeoMorph(true));
 			Add("Move vertices by typed X Y Z", "", () => GeoMorph(false));

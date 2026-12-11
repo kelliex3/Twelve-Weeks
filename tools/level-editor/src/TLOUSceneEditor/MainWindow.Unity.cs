@@ -2009,6 +2009,7 @@ public partial class MainWindow
 						try
 						{
 							_viewport.AddCollisionLevel(stem, r.Value.Tris, r.Value.Count);
+							GeoCollReapply(stem);                      // removed geometry takes its collision out of the overlay
 							if (CollisionCache.OtherOf(stem) is var oth && oth.HasValue)
 							{
 								_viewport.SetOtherCollision(stem, oth.Value.Tris, oth.Value.Count);

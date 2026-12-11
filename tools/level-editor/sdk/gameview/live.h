@@ -75,7 +75,7 @@ static u32 live(void){
   else if(op==5){nov=q[0];ovi=realloc(ovi,64ull*nov+64);memcpy(ovi,q+1,64ull*nov);}
   else if(op==6){nln=q[0];lns=realloc(lns,32ull*nln+32);memcpy(lns,q+1,32ull*nln);}
   else if(op==7){u32 id=q[0],nv=q[1],ni=q[2];float*b=(float*)(q+3);if(id<nd0&&nv&&ni){float*v4=malloc(16ull*nv);for(u32 i=0;i<nv;i++){memcpy(v4+4*i,b+4+3*i,12);v4[4*i+3]=1;}u64 at=gadd(v4,16ull*nv);free(v4);u32*w=(u32*)dr[id].tab;memset(w,0,48);w[0]=(u32)(at>>4);w[3]=nv;upd(TB,960ull*id,w,48);dr[id].ib=(u32)gadd(b+4+3*nv,2ull*ni);dr[id].ic=ni;memcpy(OB0[id],b,16);if(OB[id][3]>-1e8f)memcpy(OB[id],b,16);ord=1;r|=2;}}
-  else if(op==8){u32 pid=q[0],s=q[1],ni=q[2],t=cl0-1-pid;if(pid<NPC&&s<nd0){dr[t].ic=0;OB[t][3]=-1e9f;if(ni&&12+2ull*ni<=n){u32 at=(u32)gadd(q+3,2ull*ni);dr[t]=dr[s];dr[t].ib=at;dr[t].ic=ni;tbi[t]=s;MD_[t]=MD_[s];tsh[t]=tsh[s];memcpy(OB0[t],OB0[s],16);}}}
+  else if(op==8){u32 pid=q[0]&0x7fffffff,s=q[1],ni=q[2],t=cl0-1-pid;if(pid<NPC&&s<nd0){dr[t].ic=0;OB[t][3]=-1e9f;if(ni&&12+2ull*ni<=n){u32 at=(u32)gadd(q+3,2ull*ni);dr[t]=dr[s];dr[t].ib=at;dr[t].ic=ni;tbi[t]=s;MD_[t]=q[0]>>31?2:MD_[s];tsh[t]=tsh[s];memcpy(OB0[t],OB0[s],16);}}}   // top bit of the number: a copy for other places (painted grass), lit by the light points there, not by the light baked into the source's corners
   else if(op==9)litmesh(q[0],q[1],q[2],q+3,n-12);
   else if(op==10){if(12+4ull*q[1]*q[2]<=n)littex(q[0],q[1],q[2],(u8*)(q+3));}
   else if(op==11){if(4+sizeof(LTI)*(u64)q[0]<=n){litset(q[0],q+1);r|=2;}}

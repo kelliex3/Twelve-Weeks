@@ -157,7 +157,7 @@ public partial class MainWindow
 				hi = MathF.Max(hi, v.Y);
 			}
 		}
-		LevelMeshArt.Source s = new LevelMeshArt.Source { Art = art, Asset = it.BaseName, Level = LevelOf(it), Record = it.RecordOffset, Meshes = it.Meshes, Count = count, Height = hi > lo ? hi - lo : 0f };
+		LevelMeshArt.Source s = new LevelMeshArt.Source { Art = art, Asset = it.BaseName, Level = LevelOf(it), Record = it.RecordOffset, Meshes = it.Meshes, Count = count, Height = hi > lo ? hi - lo : 0f, Item = it };
 		LevelMeshArt.Register(s);
 		_viewport?.ReloadArt(art);
 		return s;
@@ -417,8 +417,10 @@ public partial class MainWindow
 			return;
 		}
 		float density = (float)_gpDensity!.Value;
-		float spacing = 0.75f / MathF.Sqrt(density);
-		int want = Math.Max(1, (int)MathF.Round(density * MathF.PI * r * r * 0.35f));   // a dab fills part of the disc; overlapping dabs fill the rest
+		// a 2 m field patch took the same count as a single blade clump (one click = 3+ patches all over the ring): count and spacing follow the size of the chosen kinds
+		float foot = kinds.Min(GpFootprint);
+		float spacing = MathF.Max(0.75f / MathF.Sqrt(density), foot * 0.6f);
+		int want = Math.Max(1, (int)MathF.Round(MathF.Min(density * MathF.PI * r * r * 0.35f, MathF.PI * r * r / MathF.Max(foot * foot, 0.01f) * 0.5f)));   // a dab fills part of the disc; overlapping dabs fill the rest
 		List<Vector3> near = _document.Spawners.Where(s => LevelMeshArt.IsArt(s.ArtGroup) && Vector3.DistanceSquared(s.Position, c) < (r + 2f) * (r + 2f)).Select(s => s.Position).ToList();
 		float smin = (float)Math.Min(_gpScaleMin!.Value, _gpScaleMax!.Value), smax = (float)Math.Max(_gpScaleMin.Value, _gpScaleMax.Value);
 		float sink = (float)_gpSink!.Value;
@@ -426,10 +428,11 @@ public partial class MainWindow
 		List<Spawner> add = new List<Spawner>();
 		for (int tries = 0; tries < want * 4 && add.Count < want; tries++)
 		{
-			float a = (float)(_gpRnd.NextDouble() * Math.PI * 2), d = r * MathF.Sqrt((float)_gpRnd.NextDouble());
+			float a = (float)(_gpRnd.NextDouble() * Math.PI * 2), d = tries == 0 ? 0f : r * MathF.Sqrt((float)_gpRnd.NextDouble());   // the first clump of a dab goes where the cursor is
 			float x = c.X + MathF.Cos(a) * d, z = c.Z + MathF.Sin(a) * d;
-			float? y = _viewport.SurfaceBelow(x, c.Y + 2f, z, 2f, 6f, out _);
-			if (y == null)
+			// the ground near the cursor's height only: the old 4 m up / 4 m down window took the highest surface = porch roofs and railings over the ring
+			float? y = _viewport.SurfaceBelow(x, c.Y, z, 0.6f, 1.5f, out _);
+			if (y == null || GpNormal(x, y.Value, z).Y < 0.6f)   // no clumps on walls, railings or steep edges
 			{
 				continue;
 			}
@@ -472,6 +475,27 @@ public partial class MainWindow
 			}
 		});
 		_gpAdded.AddRange(add);
+	}
+
+	private readonly Dictionary<string, float> _gpFoot = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Width of one clump of a kind (m, the bigger side on the ground).</summary>
+	private float GpFootprint(LevelMeshArt.Source k)
+	{
+		if (!_gpFoot.TryGetValue(k.Art, out float f))
+		{
+			float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+			foreach (MeshData m in k.Meshes)
+			{
+				foreach (Vector3 v in m.Vertices)
+				{
+					x0 = MathF.Min(x0, v.X); x1 = MathF.Max(x1, v.X);
+					z0 = MathF.Min(z0, v.Z); z1 = MathF.Max(z1, v.Z);
+				}
+			}
+			_gpFoot[k.Art] = f = x1 > x0 ? MathF.Max(x1 - x0, z1 - z0) : 0.3f;
+		}
+		return f;
 	}
 
 	private Vector3 GpNormal(float x, float y, float z)

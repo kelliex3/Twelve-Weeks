@@ -215,6 +215,45 @@ public partial class MainWindow
 		}
 	}
 
+	/// <summary>Writes into the bake job the digest of the map's geometry edit files as they are now (tools/maps/data/&lt;key&gt;-geoedits.json, -auto, -restore:
+	/// for each that exists its name, a 0 byte, its bytes, a 0 byte; SHA-1, lower-case hex; no file = "").  The map build (tools/maps/editor_bake.py
+	/// geoedits_digest) ships the bake's light only when the files it builds give the same digest.</summary>
+	private void StampGeoEdits(string job, string? key)
+	{
+		if (job.Length == 0 || key == null || !System.IO.File.Exists(job))
+		{
+			return;
+		}
+		try
+		{
+			string? spec = GeoSpecPath();
+			string dir = spec != null ? System.IO.Path.GetDirectoryName(spec) ?? "" : "";
+			using System.IO.MemoryStream ms = new System.IO.MemoryStream();
+			bool any = false;
+			foreach (string s in new[] { "-geoedits.json", "-geoedits-auto.json", "-geoedits-restore.json" })
+			{
+				string f = System.IO.Path.Combine(dir, key + s);
+				if (dir.Length == 0 || !System.IO.File.Exists(f))
+				{
+					continue;
+				}
+				any = true;
+				ms.Write(System.Text.Encoding.UTF8.GetBytes(key + s));
+				ms.WriteByte(0);
+				ms.Write(System.IO.File.ReadAllBytes(f));
+				ms.WriteByte(0);
+			}
+			Newtonsoft.Json.Linq.JObject o = Newtonsoft.Json.Linq.JObject.Parse(System.IO.File.ReadAllText(job));
+			o["geoedits"] = any ? Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(ms.ToArray())).ToLowerInvariant() : "";
+			o["geoedits_key"] = key;
+			System.IO.File.WriteAllText(job, o.ToString(Newtonsoft.Json.Formatting.Indented));
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("bake light: the geometry edits digest was not written into the job: " + ex.Message);
+		}
+	}
+
 	internal async Task<string> BakeLight()
 	{
 		if (_viewport == null || _bakingLight)
@@ -258,6 +297,7 @@ public partial class MainWindow
 				copies = _viewport.LevelPrefabCopies();
 				Log.Phase($"bake light: {copies.Count} object(s) in {key}");
 				string job = _viewport.BakeJob(copies) ?? "";
+				StampGeoEdits(job, key);   // the map build takes this bake only for the geometry edits it was made for (tools/maps/editor_bake.py)
 				Task<string> run = Task.Run(() => _viewport.BakeLight(job, (p, t) => Dispatcher.BeginInvoke(() => BakeProgress(p, t))));
 				await Task.WhenAny(run, Task.Delay(1500));   // the job file is written, the bake has started
 				if (!run.IsCompleted)

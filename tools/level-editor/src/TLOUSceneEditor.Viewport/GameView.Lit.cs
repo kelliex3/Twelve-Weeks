@@ -209,9 +209,12 @@ public sealed partial class GameView
 	}
 
 	/// <summary>Some triangles of a level mesh at another place, with the level's own shader and light. False = that mesh is not in the picture.</summary>
-	internal bool PlacePiece(object key, MapItem it, MeshData mesh, int[] tris, Matrix4x4 world)
+	internal bool PlacePiece(object key, MapItem it, MeshData mesh, int[] tris, Matrix4x4 world) => PlacePiece(key, key, it, mesh, tris, world);
+
+	/// <summary>Same, with one piece shared by many placements (painted grass: every clump of one kind uses the same piece).</summary>
+	internal bool PlacePiece(object key, object piece, MapItem it, MeshData mesh, int[] tris, Matrix4x4 world)
 	{
-		if (!_pieces.TryGetValue(key, out (int Id, Model M, long Seen) p))
+		if (!_pieces.TryGetValue(piece, out (int Id, Model M, long Seen) p))
 		{
 			int src = PiecesOf(it, mesh).DefaultIfEmpty(-1).First();
 			if (src < 0 || (_freePieces.Count == 0 && _nextPiece >= MaxPieces))
@@ -221,7 +224,7 @@ public sealed partial class GameView
 			int id = _freePieces.Count > 0 ? _freePieces.Pop() : _nextPiece++;
 			_later.Enqueue(Message(8, w =>
 			{
-				w.Write(id);
+				w.Write(ReferenceEquals(key, piece) ? id : id | int.MinValue);   // a shared piece stands elsewhere: lit at its own place, not with the source's baked light
 				w.Write(src);
 				w.Write(tris.Length * 3);
 				foreach (int t in tris)
@@ -234,7 +237,7 @@ public sealed partial class GameView
 			}));
 			p = (id, new Model { First = int.MinValue | id, Count = 1, M = new[] { Matrix4x4.Identity } }, 0);
 		}
-		_pieces[key] = (p.Id, p.M, Environment.TickCount64);
+		_pieces[piece] = (p.Id, p.M, Environment.TickCount64);
 		_want.Add((key, p.M, world));
 		return true;
 	}

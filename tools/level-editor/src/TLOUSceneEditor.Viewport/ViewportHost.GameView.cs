@@ -328,6 +328,14 @@ public sealed partial class ViewportHost
 			{
 				continue;
 			}
+			if (LevelMeshArt.IsArt(art))   // painted grass: the level's own mesh with its own shader, not a model of the game archives
+			{
+				if (PlaceLevelArt(g, s, art, kv.Value.Instance.Transform.ToMatrix()))
+				{
+					_liveSkip.Add(kv.Value.Instance);
+				}
+				continue;
+			}
 			if (g.Place(s, art, kv.Value.Instance.Transform.ToMatrix()))
 			{
 				_liveSkip.Add(kv.Value.Instance);
@@ -354,10 +362,37 @@ public sealed partial class ViewportHost
 				{
 					continue;
 				}
-				bool marker = _instanceToSpawner.ContainsKey(inst);
-				list.Add((mesh, look.Rgba, look.Style | (marker ? 0 : 4), look.World ?? inst.Transform.ToMatrix()));
+				bool marker = _instanceToSpawner.TryGetValue(inst, out Spawner? of);
+				int outline = marker && string.Equals(of!.ArtGroup, "invis-collision", StringComparison.OrdinalIgnoreCase) ? 1 | 8 : 0;   // nothing to see in the game: an outline, not a white box
+				list.Add((mesh, look.Rgba, look.Style | outline | (marker ? 0 : 4), look.World ?? inst.Transform.ToMatrix()));
 			}
 		}
 		g.EndLive(list);
+	}
+
+	private readonly Dictionary<MeshData, int[]> _levelArtTris = new Dictionary<MeshData, int[]>();
+	private readonly HashSet<string> _levelArtSaid = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>A painted clump (art "t2r-lv-...") in the Game view: every mesh of the level placement it was read from, at the clump's place. False = the level does not have that piece in the picture (the clump stays a plain shape).</summary>
+	private bool PlaceLevelArt(GameView g, Spawner s, string art, Matrix4x4 world)
+	{
+		if (LevelMeshArt.Get(art) is not LevelMeshArt.Source src || src.Item is not MapItem it || src.Meshes.Count == 0)
+		{
+			return false;
+		}
+		bool all = true;
+		foreach (MeshData m in src.Meshes)
+		{
+			if (!_levelArtTris.TryGetValue(m, out int[]? tris))
+			{
+				_levelArtTris[m] = tris = Enumerable.Range(0, m.Indices.Count / 3).ToArray();
+			}
+			all &= g.PlacePiece((s, m), (art, m), it, m, tris, world);
+		}
+		if (_levelArtSaid.Add(art + all))
+		{
+			Log.Info(all ? $"Game view: painted '{art}' drawn with the level's own mesh ({src.Meshes.Count} part(s))." : $"Game view: painted '{art}' has no level piece in the picture: drawn as a plain shape.");
+		}
+		return all;
 	}
 }

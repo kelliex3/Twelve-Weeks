@@ -268,7 +268,7 @@ public sealed class GeoEditEntry
 		set => Matrix = new[] { value.M11, value.M12, value.M13, value.M14, value.M21, value.M22, value.M23, value.M24, value.M31, value.M32, value.M33, value.M34, value.M41, value.M42, value.M43, value.M44 };
 	}
 
-	public string Id => Kind == "transform" ? $"{Level}:{Record}:xf" : Kind == "instance" ? $"{Level}:{Record}" : SubOffset.Length > 0 && Kind == "tris" ? $"{Level}:{SubOffset}:{Tris.Count}:{(Tris.Count > 0 ? Tris.Min() : 0)}" : Kind == "morph" ? $"{Level}:{Mesh}:morph:{Verts.Count}:{(Verts.Count > 0 ? Verts.Min() : 0)}" : $"{Level}:{Mesh}:{Tris.Count}:{(Tris.Count > 0 ? Tris.Min() : 0)}";
+	public string Id => Kind == "transform" ? $"{Level}:{Record}:xf" : Kind == "instance" ? $"{Level}:{Record}" : SubOffset.Length > 0 && Kind is "tris" or "detach" ? $"{Level}:{SubOffset}:{(Kind == "detach" ? "detach:" : "")}{Tris.Count}:{(Tris.Count > 0 ? Tris.Min() : 0)}" : Kind == "morph" ? $"{Level}:{Mesh}:morph:{Verts.Count}:{(Verts.Count > 0 ? Verts.Min() : 0)}" : $"{Level}:{Mesh}:{Tris.Count}:{(Tris.Count > 0 ? Tris.Min() : 0)}";
 }
 
 public static class GeoEditStore
@@ -485,6 +485,13 @@ public static class GeoEditStore
 			}
 		}
 		return new[] { lo.X - margin, lo.Y - margin, lo.Z - margin, hi.X + margin, hi.Y + margin, hi.Z + margin };
+	}
+
+	/// <summary>The box whose collision triangles go with a cut of this box
+	/// (a fence's collision hull is thicker and taller than its planks; the ground under it stays).</summary>
+	public static float[] CollBox(float[] b)
+	{
+		return new[] { b[0] - 0.15f, b[1] - 0.03f, b[2] - 0.15f, b[3] + 0.15f, b[4] + 0.25f, b[5] + 0.15f };
 	}
 
 	/// <summary>Collision triangles (x y z * 3 floats each) wholly inside the box ("inside"), the same test as level_edit's _tri_sel.</summary>

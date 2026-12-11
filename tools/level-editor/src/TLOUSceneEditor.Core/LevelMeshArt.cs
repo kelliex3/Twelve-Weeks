@@ -22,6 +22,7 @@ public static class LevelMeshArt
 		public List<MeshData> Meshes = new List<MeshData>();
 		public int Count;              // placements of it in the open map
 		public float Height;           // m, of one placement
+		public object? Item;           // the level placement (MapItem) it was read from: the Game view draws its pieces with the level's own shader
 	}
 
 	private static readonly Dictionary<string, Source> _byArt = new Dictionary<string, Source>(StringComparer.OrdinalIgnoreCase);

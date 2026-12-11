@@ -169,11 +169,77 @@ public partial class MainWindow
 			{
 				_viewport.SetMapItemHidden(it, removed);
 			}
+			GeoCollHide(g, removed);
 			return;
 		}
 		foreach (MapItem it in _viewport.MapItems.Where(i => LevelOf(i) == g.Level && i.BaseName == g.Asset && i.Meshes.Any(m => m.Name == g.Mesh)).ToList())
 		{
 			RefreshGeoItem(it, removed ? null : g);
+		}
+		GeoCollHide(g, removed);
+	}
+
+	// the collision a removal takes away in the build is taken out of the cyan overlay / picking too (moved 1000 m down, put back on Restore /
+	// Ctrl+Z): a removed fence kept showing its collision and looked like it would stay a wall
+	private readonly Dictionary<GeoEditEntry, (string Level, List<int> Idx)> _geoCollHidden = new Dictionary<GeoEditEntry, (string, List<int>)>();
+
+	private void GeoCollHide(GeoEditEntry g, bool hide)
+	{
+		if (_viewport == null)
+		{
+			return;
+		}
+		if (!hide)
+		{
+			if (_geoCollHidden.Remove(g, out var was))
+			{
+				_viewport.TransformCollisionTris(was.Level, was.Idx, System.Numerics.Matrix4x4.CreateTranslation(0f, 1000f, 0f));
+			}
+			return;
+		}
+		if (_geoCollHidden.ContainsKey(g) || g.Collision == "none" || g.Box.Length < 6 || (g.Kind != "tris" && g.Kind != "instance"))
+		{
+			return;
+		}
+		var ct = _viewport.CollisionOf(g.Level);
+		if (!ct.HasValue)
+		{
+			return;                                    // not loaded yet: GeoCollReapply runs when it is
+		}
+		List<int> idx;
+		if (g.Kind == "instance")
+		{
+			MapItem? it = _viewport.MapItems.FirstOrDefault(i => LevelOf(i) == g.Level && "0x" + i.RecordOffset.ToString("x") == g.Record);
+			if (it == null)
+			{
+				return;
+			}
+			idx = _viewport.CollisionInsideItem(g.Level, it, it.Transform, 0.05f);
+		}
+		else
+		{
+			idx = GeoEditStore.CollisionInside(ct.Value.Tris, ct.Value.Count, g.Collision == "overlap" ? g.Box : GeoEditStore.CollBox(g.Box));
+		}
+		HashSet<int> taken = _geoCollHidden.Where(kv => kv.Value.Level == g.Level).SelectMany(kv => kv.Value.Idx).ToHashSet();
+		idx = idx.Where(i => !taken.Contains(i)).ToList();
+		if (idx.Count == 0)
+		{
+			return;
+		}
+		_viewport.TransformCollisionTris(g.Level, idx, System.Numerics.Matrix4x4.CreateTranslation(0f, -1000f, 0f));
+		_geoCollHidden[g] = (g.Level, idx);
+	}
+
+	/// <summary>A collision level was (re)loaded: fresh triangles, so the removals hide their collision again.</summary>
+	private void GeoCollReapply(string level)
+	{
+		foreach (GeoEditEntry k in _geoCollHidden.Where(kv => kv.Value.Level == level).Select(kv => kv.Key).ToList())
+		{
+			_geoCollHidden.Remove(k);
+		}
+		foreach (GeoEditEntry g in _geoEdits.Where(e => e.Active && e.Level == level && (e.Kind == "tris" || e.Kind == "instance")).ToList())
+		{
+			GeoCollHide(g, true);
 		}
 	}
 
@@ -440,6 +506,7 @@ public partial class MainWindow
 				box[k + 3] = Math.Max(box[k + 3], b2[k + 3]);
 			}
 		}
+		box = GeoEditStore.CollBox(box);                // the collision that goes: the build's coll_box around the cut (fence hulls stand off the planks)
 		GeoCollisionPreview(box);
 		if (_snPreview?.IsChecked == true)
 		{
@@ -457,8 +524,8 @@ public partial class MainWindow
 		string what = parts.Count > 1
 			? $"{parts.Sum(x => x.Tris.Count)} of {parts.Sum(x => x.Mesh.Indices.Count / 3)} triangles selected in {parts.Count} of the {nParts} parts of this object"
 			: $"{_geoSel.Count} of {_geoMesh.Indices.Count / 3} triangles selected" + (nParts > 1 ? $" (part {GeoPartNo(_geoMesh)} of {nParts}: drag over the rest or 'Whole object' to take every part)" : "");
-		_geoStatus.Text = $"{_geoItem.Name} / {_geoMesh.Name}: {what}. Collision triangles wholly inside the selection box: {(ct.HasValue ? coll.ToString() : "unknown (collision not loaded)")}."
-			+ (shared > 1 ? $"  This mesh is shared by {shared} placements: only 'Remove whole instance' works." : "")
+		_geoStatus.Text = $"{_geoItem.Name} / {_geoMesh.Name}: {what}. Collision triangles that go with it: {(ct.HasValue ? coll.ToString() : "unknown (collision not loaded)")}."
+			+ (shared > 1 ? $"  This shape stands in {shared} spots: 'Remove this object' removes it here only (the others stay)." : "")
 			// an ivy / leaf card over a wall: its triangles are big and mostly see-through, cutting them barely changes the look
 			+ (_geoMesh.Material?.AlphaTested == true ? "  This is a see-through card (ivy, leaves, grass) lying over other geometry: click a bare spot to reach the surface behind it." : "")
 			+ (bShared == 0 ? "  Detach: closed piece (ok)." : bShared <= bFree ? $"  Detach: {bShared} vertices shared with the rest, {bFree} free slots (ok)." : $"  Detach: NOT possible as is: {bShared} vertices are shared with the rest of the mesh and only {bFree} free slots exist ('Select closed part' grows the selection to whole connected parts).");
@@ -1389,15 +1456,24 @@ public partial class MainWindow
 			{
 				return;
 			}
-			if (_viewport.MapItems.Count(i => ReferenceEquals(i.Meshes, it.Meshes) || (LevelOf(i) == g.Level && i.BaseName == it.BaseName && i.Meshes.Any(m => m.Name == _geoMesh.Name))) > 1)
+			int copies = _viewport.MapItems.Count(i => ReferenceEquals(i.Meshes, it.Meshes) || (LevelOf(i) == g.Level && i.BaseName == it.BaseName && i.Meshes.Any(m => m.Name == _geoMesh.Name)));
+			if (copies > 1)
 			{
-				NoticeKit("This mesh is a prototype shared by several placements: removing triangles would remove them from all. Use 'Remove whole instance'.");
+				// one shape placed in several spots (ivy, leaves, grass, crates): its triangles cannot be cut for one spot.  Ivy / leaf / grass
+				// cards: this copy goes, the others stay.  Anything else: say so, Remove this object does it.
+				if (it.RecordOffset >= 0 && (it.VegCard || it.Meshes.All(m => m.Material?.AlphaTested == true)))
+				{
+					GeoRemove(true);
+					NoticeKit($"Removed this {it.BaseName} here (the same leaf / ivy shape stands in {copies - 1} other spot(s); those stay). Ctrl+Z brings it back.");
+					return;
+				}
+				NoticeKit($"This shape is used in {copies} spots, so its triangles cannot be cut here only. 'Remove this object' removes it at this spot; the other {copies - 1} stay.");
 				return;
 			}
 			bool repeated = it.Meshes.Count(m => m.Name == _geoMesh.Name) > 1;
 			if (repeated && _geoMesh.FileOffset < 0)
 			{
-				NoticeKit("Two submeshes of this item have the same name and this package has no submesh offsets: use 'Remove whole instance'.");
+				NoticeKit("Two submeshes of this item have the same name and this package has no submesh offsets: use 'Remove this object'.");
 				return;
 			}
 			// one entry per selected part of the object (a lasso over a fence split in two partitions), one undo step for all of them
@@ -1415,9 +1491,13 @@ public partial class MainWindow
 				e.Tris = pt.OrderBy(x => x).ToList();
 				e.Box = GeoEditStore.WorldBox(pm, pt, it.Transform, 0.03f);
 				e.Name = $"{it.BaseName} part {nextNo++}";
-				e.CollisionTriangles = ct.HasValue ? GeoEditStore.CollisionInside(ct.Value.Tris, ct.Value.Count, e.Box).Count : 0;
+				e.CollisionTriangles = ct.HasValue ? GeoEditStore.CollisionInside(ct.Value.Tris, ct.Value.Count, GeoEditStore.CollBox(e.Box)).Count : 0;
 				made.Add(e);
 			}
+			// ivy / leaves hanging on what was cut (they stayed floating in the gap): small see-through
+			// placements lying wholly inside the cut go with it (whole placement hidden, no collision: vegetation cards have none)
+			List<GeoEditEntry> dressing = GeoDressingOn(it, made);
+			made.AddRange(dressing);
 			if (made.Count > 1)
 			{
 				GeoClear();
@@ -1430,7 +1510,10 @@ public partial class MainWindow
 					_document.Undo.Record(c);
 				}
 				_document.Undo.MergeSince(undoAt, $"Remove {made.Sum(e => e.Tris.Count)} triangles ({made.Count} parts of {it.BaseName})");
-				NoticeKit($"Removed {made.Sum(e => e.Tris.Count)} triangles in {made.Count} parts of the object ({string.Join(", ", made.Select(e => e.Name))}). Saved to {Path.GetFileName(GeoSpecPath() ?? "(not saved)")}; Ctrl+Z brings them back.");
+				int nTris = made.Where(e => e.Kind == "tris").Sum(e => e.Tris.Count), nParts = made.Count(e => e.Kind == "tris");
+				NoticeKit($"Removed {nTris} triangles" + (nParts > 1 ? $" in {nParts} parts of the object" : "")
+					+ (dressing.Count > 0 ? $", and the {dressing.Count} ivy / leaf card(s) hanging on it ({string.Join(", ", dressing.Select(e => e.Name.Replace(" (instance)", "")))})" : "")
+					+ $". Saved to {Path.GetFileName(GeoSpecPath() ?? "(not saved)")}; Ctrl+Z brings it all back.");
 				return;
 			}
 			g = made[0];
@@ -1442,6 +1525,47 @@ public partial class MainWindow
 		cmd.Apply();
 		_document.Undo.Record(cmd);
 		NoticeKit($"Removed: {g.Name}. Saved to {Path.GetFileName(GeoSpecPath() ?? "(not saved)")}; 'Save + apply' in the Map check runs the pipeline.");
+	}
+
+	/// <summary>Whole-instance removals for the vegetation cards (ivy, leaves: alpha-tested or VegCard placements under 6 m) lying wholly inside the box
+	/// of the cut triangles (+35 cm: ivy stands off the surface it hangs on).  Not the cut item itself, not already removed / hidden ones.</summary>
+	private List<GeoEditEntry> GeoDressingOn(MapItem cutItem, List<GeoEditEntry> cuts)
+	{
+		List<GeoEditEntry> r = new List<GeoEditEntry>();
+		if (_viewport == null || cuts.Count == 0)
+		{
+			return r;
+		}
+		const float pad = 0.35f;
+		System.Numerics.Vector3 lo = new System.Numerics.Vector3(cuts.Min(e => e.Box[0]), cuts.Min(e => e.Box[1]), cuts.Min(e => e.Box[2])) - new System.Numerics.Vector3(pad);
+		System.Numerics.Vector3 hi = new System.Numerics.Vector3(cuts.Max(e => e.Box[3]), cuts.Max(e => e.Box[4]), cuts.Max(e => e.Box[5])) + new System.Numerics.Vector3(pad);
+		foreach (MapItem m in _viewport.MapItems)
+		{
+			if (ReferenceEquals(m, cutItem) || m.Hidden || m.RecordOffset < 0 || m.Meshes.Count == 0)
+			{
+				continue;
+			}
+			System.Numerics.Vector3 sz = m.BoundsMax - m.BoundsMin;
+			if (sz.X > 6f || sz.Y > 6f || sz.Z > 6f || !(m.VegCard || m.Meshes.All(x => x.Material?.AlphaTested == true)))
+			{
+				continue;
+			}
+			if (m.BoundsMin.X < lo.X || m.BoundsMin.Y < lo.Y || m.BoundsMin.Z < lo.Z || m.BoundsMax.X > hi.X || m.BoundsMax.Y > hi.Y || m.BoundsMax.Z > hi.Z)
+			{
+				continue;
+			}
+			string rec = "0x" + m.RecordOffset.ToString("x");
+			if (_geoEdits.Any(e => e.Active && e.Kind == "instance" && e.Level == LevelOf(m) && e.Record == rec))
+			{
+				continue;
+			}
+			r.Add(new GeoEditEntry
+			{
+				Kind = "instance", Level = LevelOf(m), Asset = m.BaseName, Record = rec, Name = m.Name + " (instance)", Collision = "none",
+				Box = new[] { m.BoundsMin.X, m.BoundsMin.Y, m.BoundsMin.Z, m.BoundsMax.X, m.BoundsMax.Y, m.BoundsMax.Z }
+			});
+		}
+		return r;
 	}
 
 	/// <summary>Undoable geometry removal: fresh = the entry is added/removed from the list; otherwise the entry's Active flag is toggled (Restore / Remove again).</summary>
@@ -1627,7 +1751,7 @@ public partial class MainWindow
 		StackPanel remBody = new StackPanel();
 		remBody.Children.Add(ToolUi.Flow(
 			B("Remove triangles", "Hide the selected triangles now; the pipeline degenerates them in the level pak and removes the matching collision (Del)", () => GeoRemove(false), true),
-			B("Remove whole object", "Hide the placement (a whole prop) + its collision box", () => GeoRemove(true))));
+			B("Remove this object", "Remove the whole object at this spot + its collision (other copies of the same shape elsewhere stay)", () => GeoRemove(true))));
 		// ---- morph
 		TextBox TB(string tip, string text = "") => new TextBox { Text = text, ToolTip = tip };
 		_mvY = TB("World height the selected vertices are set to (the selection previews flat while you type)");

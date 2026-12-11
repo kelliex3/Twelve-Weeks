@@ -145,9 +145,13 @@ public partial class MainWindow
 				Vector3 dab = pts.Length > 0 ? pts[0] : Vector3.Zero;
 				float? gy = _viewport.SurfaceBelow(dab.X, dab.Y + 3f, dab.Z, 3f, 10f, out _);
 				int before0 = _document.Spawners.Count;
+				HashSet<Spawner> had0 = _document.Spawners.ToHashSet();
 				_gpStroke = true;
 				GpStampAt(new Vector3(dab.X, gy ?? dab.Y, dab.Z), false);
 				int painted = _document.Spawners.Count - before0;
+				List<Spawner> new0 = _document.Spawners.Where(s => !had0.Contains(s)).ToList();
+				Check(new0.Count > 0 && new Vector2(new0[0].Position.X - dab.X, new0[0].Position.Z - dab.Z).Length() < 0.01f, "the first clump of a dab sits under the cursor");
+				Check(new0.All(s => s.Position.Y < (gy ?? dab.Y) + 0.61f), $"no clump above the cursor's ground (highest {(new0.Count > 0 ? new0.Max(s => s.Position.Y) - (gy ?? dab.Y) : 0):0.00} m up)");
 				GpEndStroke();
 				for (int i = 0; i < 40 && _viewport.ArtGroupsLoading > 0; i++)
 				{
@@ -271,6 +275,12 @@ public partial class MainWindow
 		Check(made.Count == parts.Count && made.Select(e => e.SubOffset).Distinct().Count() == parts.Count, $"Remove triangles wrote one entry per part ({made.Count}: {string.Join(", ", made.Select(e => e.SubOffset + " x" + e.Tris.Count))})");
 		Check(parts.All(m => (_viewport.RemovedTris(it, m)?.Count ?? 0) == Enumerable.Range(0, m.Indices.Count / 3).Count(t => m.Indices[3 * t] != m.Indices[3 * t + 1])), "every part is drawn without its triangles");
 		Check(_document.Undo.UndoCount == undo0 + 1, $"one undo step ({_document.Undo.UndoCount - undo0})");
+		int collGone = made.Sum(e => _geoCollHidden.TryGetValue(e, out var ch) ? ch.Idx.Count : 0);
+		Check(collGone >= 20, $"the cut takes the fence's collision out of the overlay too ({collGone} collision triangles; the build's coll_box takes the same)");
+		List<GeoEditEntry> ivy = _geoEdits.Where(e => e.Active && e.Kind == "instance" && e.Collision == "none" && !saved.Contains(e)).ToList();
+		List<MapItem> ivyItems = _viewport.MapItems.Where(i => ivy.Any(e => e.Level == LevelOf(i) && e.Record == "0x" + i.RecordOffset.ToString("x"))).ToList();
+		rep.Add($"     ivy taken with the cut: {string.Join(", ", ivy.Select(e => e.Name + " " + e.Level + " " + e.Record))}");
+		Check(ivy.Count > 0 && ivyItems.Count == ivy.Count && ivyItems.All(i => i.Hidden), $"the ivy hanging on the cut goes with it ({ivy.Count} card(s), {ivyItems.Count(i => i.Hidden)} hidden)");
 		// a click on a removed face goes through it
 		MeshData p1 = parts[parts.Count - 1];
 		int tt = Enumerable.Range(0, p1.Indices.Count / 3).First(t => p1.Indices[3 * t] != p1.Indices[3 * t + 1]);
@@ -281,6 +291,8 @@ public partial class MainWindow
 		Undo_Click(this, null!);
 		await Task.Delay(300);
 		Check(!_geoEdits.Any(made.Contains) && parts.All(m => (_viewport.RemovedTris(it, m)?.Count ?? 0) == 0), "Ctrl+Z brings every part back");
+		Check(ivyItems.All(i => !i.Hidden) && !_geoEdits.Any(ivy.Contains), "Ctrl+Z brings the ivy back too");
+		Check(made.All(e => !_geoCollHidden.ContainsKey(e)), "Ctrl+Z brings the collision back");
 		foreach (GeoEditEntry e in saved)
 		{
 			if (!_geoEdits.Contains(e))
