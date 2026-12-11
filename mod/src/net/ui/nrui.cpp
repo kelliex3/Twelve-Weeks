@@ -7,7 +7,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 
 #include <cstdio>

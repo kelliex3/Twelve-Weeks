@@ -3,6 +3,7 @@
 // seams. No ext / wire changes.
 
 #include "sp-parity.hpp"
+#include "net/match/match.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "sp-parity-core.hpp"
@@ -10,11 +11,10 @@
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
 #include "engine/render/clipfx.hpp"
 #include "engine/core/config/exe_side.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/local-player.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/local-player.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/render/render-camera.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "gameplay/slowdown.hpp"
 #include "net/audio/footsteps.hpp"
@@ -839,7 +839,7 @@ namespace net::audio::sp_parity {
     void Tick(uint64_t nowMs)
     {
         Install();
-        const uint8_t substate = engine::lobby::Substate();
+        const int substate = net::match::Get().InLiveMatch() ? 6 : 0;
         BagGateTick(substate);
         OwnAndPuppetTick(substate, nowMs);
         GlobalLevels(substate, nowMs);

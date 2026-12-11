@@ -433,6 +433,8 @@ namespace ANIMATION
 {
 	void ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
 	void GESTURE(StringId64 entity, StringId64 gesture);
+	// get-animation-duration: raw answer (a float in the low dword, ~0 = refused).
+	uint64_t GET_DURATION(StringId64 entity, StringId64 clip);
 }
 
 namespace TIME
@@ -446,6 +448,13 @@ namespace AUDIO
 {
 	void PLAY_SOUND(StringId64 sfxName);
 	void PLAY_SOUND_AT_POSITION(StringId64 sfxName, uint64_t positionPtr);
+	// play-sound-at-joint: named once, forwards the exact argument list (the
+	// native sees the argument count, so callers keep every argument).
+	template <typename... Args>
+	uint64_t PLAY_SOUND_AT_JOINT(Args... args)
+	{
+		return DC::Call<"play-sound-at-joint">(args...);
+	}
 	void PLAY_VOICE_LINE(StringId64 npc, StringId64 voiceLineID);// from vox-igc
 	void AUDIO_GAMEPLAY_EVENT(StringId64 eventId, uint64_t position, StringId64 causeEntity); // causeEntity = entity that caused the event
 	void PLAY_MUSIC_PLAYLIST(StringId64 playlistId);
@@ -489,6 +498,8 @@ namespace PLAYER
 namespace CAMERA
 {
 	uint64_t GET_CAMERA_LOCATOR();
+	// The game camera's vertical FOV in degrees (0 when the native refuses).
+	float GET_FOV_DEGREES();
 	void SET_OVERLAY(StringId64 overlay);
 	void OVERRIDE_FOV(float fov);
 	void SET_CAMERA_POSITION(Vector3 pos, Quaternion rot);

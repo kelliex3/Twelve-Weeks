@@ -1,9 +1,9 @@
 #include "lms.hpp"
+#include "net/match/match.hpp"
 
 #include "lms-core.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "match.hpp"
 #include "net/game/net-replication.hpp"
 #include "net/interrogation/interrogation.hpp"
@@ -43,7 +43,7 @@ namespace net::match::lms {
         Runtime g;
 
         bool Off() { return engine::flag::Present("t2r-no-lms.txt"); }
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
         bool IntMode() { return net::interrogation::Active(); }
         int MySlot() { return net::session::MySlot(); }
 

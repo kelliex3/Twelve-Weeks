@@ -208,7 +208,7 @@ namespace net::audio::intvox {
                 "sfx-unarmed-finisher-headslam-skin", "sfx-wall-impact-sweetener"
             };
             for (const char* name : kEvents) {
-                const uint64_t r = DC::Call<"play-sound-at-joint">(
+                const uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(
                     SID(name), ent, SID("headb"), 0, 0);
                 TO1_LOG("[INTVOX] old slam %s%s -> %llx\n", name,
                         cue.second ? " (final)" : "",

@@ -3,6 +3,7 @@
 // seams stay here.
 
 #include "weather.hpp"
+#include "net/match/match.hpp"
 
 #include "weather-data.hpp"
 
@@ -10,9 +11,8 @@
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/render/render-camera.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "net/online/net-config.hpp"
 #include "net/online/net-session.hpp"
@@ -131,10 +131,7 @@ namespace net::match::weather {
         // through the same map table the vote uses.
         const char* CurrentMapName() noexcept
         {
-            uint8_t* lc = engine::lobby::RawObject();
-            if (!lc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(lc), 0x20))
-                return nullptr;
-            const int idx = lc[0x18];
+            const int idx = net::match::Get().MapIndex();
             if (idx < 0 || idx >= net::config::MapCount())
                 return nullptr;
             return net::config::Map(idx).name;
@@ -616,7 +613,7 @@ namespace net::match::weather {
         if (ExtOwns())
             return;
 
-        const bool inMatch = engine::lobby::InMatch();
+        const bool inMatch = net::match::Get().InLiveMatch();
         const float dt = core::FrameDt(now, g.lastMs, g.haveMs);
         if (!inMatch || engine::flag::Present(core::kOff, 120)) {
             BedTick(now);                  // due fade-out kills before the bed goes dark

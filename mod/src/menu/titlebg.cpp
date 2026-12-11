@@ -3,17 +3,17 @@
 // write count as the boot-cover readiness signal. Pure pose / sway / boot /
 // layer parsing rules live in titlebg-core.hpp.
 #include "titlebg.hpp"
+#include "net/online/net-session.hpp"
 #include "titlebg-core.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"          // TO1_LOG before script.hpp
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 
 #include <algorithm>
 #include <array>
@@ -141,7 +141,7 @@ namespace menu::titlebg {
         }
 
         const uint64_t frame = engine::frame::Count();
-        const int sub = engine::lobby::Substate();
+        const int sub = net::session::MenuSubstate();
         const bool titleUp = sub == 0
             && engine::widget::TopPage(MenuStack::main) != 0;
         const bool baseOk = frame > 5 && sub == 0;

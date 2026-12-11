@@ -12,12 +12,12 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/downed-state.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/skills.hpp"
@@ -1212,7 +1212,7 @@ namespace gameplay::melee_duel_parry {
     {
         // ext esfx_play: the event at the body's joint.
         if (!ev || !ent || ent == ~0ULL) return false;
-        const uint64_t r = DC::Call<"play-sound-at-joint">(SID(ev), ent, SID(joint ? joint : "spined"), 0, 0);
+        const uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(SID(ev), ent, SID(joint ? joint : "spined"), 0, 0);
         return r != ~0ULL;
     }
 

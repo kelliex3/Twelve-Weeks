@@ -1,10 +1,10 @@
 #include "medkits.hpp"
+#include "net/match/match.hpp"
 
 #include "medkits-table.hpp"
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
@@ -37,7 +37,7 @@ namespace net::match::medkits {
         bool g_shared = false;
 
         bool Off() { return engine::flag::Present("t2r-no-medkit-respawn.txt"); }
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
         int Me() { return net::session::MySlot(); }
         uint64_t Now() { return ::GetTickCount64(); }
 
@@ -128,7 +128,7 @@ namespace net::match::medkits {
         if (!g.liveMs) {
             g.liveMs = now; g.active = true; g.n = 0;
             // `MK_TAB` added-map kits (engine `to1-healthkit-N` spawners take precedence)
-            const int map = engine::lobby::MapIndex();
+            const int map = net::match::Get().MapIndex();
             g.map = map;
             for (size_t t = 0; t < sizeof(MK_TAB)/sizeof(*MK_TAB); ++t)
                 if (MK_TAB[t].map == map)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/types/process.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdint>
@@ -17,6 +18,7 @@ namespace engine::transform {
 
     // true = out filled. false = `process` is null / unreadable, or the engine returned nothing.
     bool ProcessWorld(uintptr_t process, float out[8]);
+    bool ProcessWorld(const types::Process* process, float out[8]);
 
     // Convenience wrappers over ProcessWorld.
     bool ProcessPosition(uintptr_t process, Vector3& out);

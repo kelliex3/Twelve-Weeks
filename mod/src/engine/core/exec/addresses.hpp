@@ -22,6 +22,9 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kDrawControlHideMesh   = 0x1482a30;  // (dc, sid, -1, 0)
     inline constexpr std::uintptr_t kDrawControlShowMesh   = 0x1488380;  // (dc, sid, -1, 0)
 
+    // ---- render / highlight (engine/render/highlight.cpp) -----------------------------
+    inline constexpr std::uintptr_t kCharacterHighlight = 0xBD50;  // character-highlight
+
     // ---- throwable spawn chain (engine/spawn.cpp; ext throwtest.c) ----------------------
     inline constexpr std::uintptr_t kSpawnThrowable       = 0x654cd0;   // DC throw-projectile wrapper
     inline constexpr std::uintptr_t kCastThrowable        = 0x11c7070;  // spawned object -> projectile
@@ -60,11 +63,18 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kWidgetCorners = 0x20029c0;  // 4-corner reader
 
     // ---- lobby (engine/lobby.cpp) -----------------------------------------------------
-    inline constexpr std::uintptr_t kLobbyNetPlayers = 0x4BF70;   // kFnNetPlayersCtx
-    inline constexpr std::uintptr_t kLobbyBySlot = 0x50FD0;       // kFnBySlot
-    inline constexpr std::uintptr_t kLobbyTeamOf = 0x4C030;       // kFnTeamOf
-    inline constexpr std::uintptr_t kLobbyNetCtx = 0x135388;      // kNetCtx 0x180135388
-    inline constexpr std::uintptr_t kLobbyPartyStatus = 0x167968; // kPartyStatus 0x180167968
+    // These five are the ext's kFnNetPlayersCtx / kFnBySlot / kFnTeamOf / kNetCtx /
+    // kPartyStatus. In the ext they are WINMM-MODULE symbols (tools/ext/
+    // t2r-engine-symbols.def lists them in the 0x180000000 image; VMA() rebases
+    // them onto g_winmm), NOT game-exe RVAs. engine/script/lobby.cpp currently
+    // applies them to engine::exe::GameModule(), which is a known defect: migrate
+    // each to the mod's own native state before trusting it.
+    inline constexpr std::uintptr_t kLobbyNetPlayers = 0x4BF70;   // kFnNetPlayersCtx (mod module)
+    inline constexpr std::uintptr_t kLobbyBySlot = 0x50FD0;       // kFnBySlot (mod module)
+    inline constexpr std::uintptr_t kLobbyTeamOf = 0x4C030;       // kFnTeamOf (mod module)
+    inline constexpr std::uintptr_t kLobbyNetCtx = 0x135388;      // kNetCtx (mod module)
+    inline constexpr std::uintptr_t kLobbyPartyStatus = 0x167968; // kPartyStatus (mod module)
+    inline constexpr std::uintptr_t kLobbyUiRefreshFlag = 0x180162914; // the UI refresh flag (mod image VA)
 
     // ---- mesh ray (engine/meshray.cpp) ------------------------------------------------
     inline constexpr std::uintptr_t kMeshRayCasterPtr = 0x8E04A10;   // g_meshRayCaster
@@ -93,7 +103,7 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kClipfxSjfMode2 = 0x1ddc557;
     inline constexpr std::uintptr_t kClipfxCullLogger = 0x1a92110; // cull logger mid-hook
     inline constexpr std::uintptr_t kClipfxOptionsTable = 0x1270a80; // options table getter (0xb, 0)
-    inline constexpr std::uintptr_t kClipfxMixerGroup = 0x1a8fa70;   // mixer group volume getter
+    inline constexpr std::uintptr_t kClipfxVoicePlaying = 0x1a8fa70; // (mgr, voice) -> is the voice playing
 
     // ---- pad (engine/pad.cpp) ---------------------------------------------------------
     inline constexpr std::uintptr_t kPadNoFocus = 0x08E03F65;  // "Enable Joypad w/o Focus"

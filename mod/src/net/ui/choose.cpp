@@ -22,7 +22,7 @@
 #include "engine/input/menu-input.hpp"
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/base/net-account.hpp"
 #include "net/online/clan-state.hpp"

@@ -7,7 +7,7 @@
 #include "log.hpp"
 #include "engine/render/draw.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/interrogation/interrogation.hpp"
 #include "net/match/nametag.hpp"
 

@@ -5,7 +5,6 @@
 #include "log.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"        // DC::Call<"match-end">
 #include "net/interrogation/interrogation.hpp"
 #include "net/match/match.hpp"
@@ -46,7 +45,7 @@ namespace net::match::overtime {
         bool KeepEmpty() { return engine::flag::Present("t2r-test-keep-empty-team.txt"); }
 
         bool IntMode() { return net::interrogation::Active(); }   // no overtime in Interrogation
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
         bool IsHost() { return net::session::IsHost(); }          // overtime decision is host's
         uint64_t Now() { return ::GetTickCount64(); }
 
@@ -79,7 +78,7 @@ namespace net::match::overtime {
             g.state = core::kReleased;
             if (g.left >= 0) g.left = 0;
             if (run && rem > core::kOtReleaseRemaining) {
-                engine::lobby::SetClock(duration, core::kOtReleaseRemaining, nullptr, nullptr);
+                net::match::Get().SetClock(duration, core::kOtReleaseRemaining);
             }
         }
 
@@ -94,9 +93,10 @@ namespace net::match::overtime {
 
     void Tick(uint64_t now)
     {
-        float duration = 0.0f, remaining = 0.0f;
-        bool run = false, expired = false;
-        if (!engine::lobby::ClockState(duration, remaining, run, expired)) { if (g.state) Reset(); return; }
+        auto& mt = net::match::Get();
+        const NetTimerSync clk = mt.MatchSnapshot();
+        float duration = clk.duration, remaining = clk.remaining;
+        const bool run = clk.running != 0, expired = mt.MatchExpired();
         if (!InMatch() || expired) { if (g.state) Reset(); return; }
 
         // ---- dev match length --------------------------------------------
@@ -106,7 +106,7 @@ namespace net::match::overtime {
             const float want = devMin * 60.0f;
             if (duration < want) {
                 const float add = want - duration;
-                engine::lobby::SetClock(duration + add, remaining + add, nullptr, nullptr);
+                mt.SetClock(duration + add, remaining + add);
                 duration += add;
                 remaining += add;
             }
@@ -131,7 +131,7 @@ namespace net::match::overtime {
             // hold the clock at kOtFloor; keep elapsed unchanged
             if (run && remaining < core::kOtFloor) {
                 const float d = core::kOtFloor - remaining;
-                engine::lobby::SetClock(duration + d, remaining + d, nullptr, nullptr);
+                mt.SetClock(duration + d, remaining + d);
                 duration += d; remaining += d;
             }
 
@@ -158,7 +158,7 @@ namespace net::match::overtime {
 
         // keep holding the clock
         if (run && remaining < core::kOtFloor)
-            engine::lobby::SetClock(duration, core::kOtFloor, nullptr, nullptr);
+            mt.SetClock(duration, core::kOtFloor);
 
         if (FixedCap()) {
             const uint64_t e = now - g.t0;

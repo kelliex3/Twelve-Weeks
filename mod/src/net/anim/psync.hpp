@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/types/bound-frame.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -77,24 +79,15 @@ namespace net::anim::psync {
 #pragma pack(pop)
     static_assert(sizeof(Wire) == 84, "psync_wire is 84 bytes");
 
-    // ext `psync_bf` BoundFrame 0x50.
-    struct alignas(16) BoundFrame {
-        uint32_t magic[2];  // 0x7fcccccc
-        uint64_t binding;   // 0 = unbound world
-        float    parent[8];
-        float    local[8];
-    };
-    static_assert(sizeof(BoundFrame) == 0x50, "BoundFrame is 0x50 bytes");
-    inline constexpr uint32_t kBfMagic = 0x7fccccccu;
+    // ext `psync_bf` BoundFrame 0x50: the one shared view (engine/types/bound-frame.hpp).
+    using BoundFrame = engine::types::BoundFrame;
+    inline constexpr uint32_t kBfMagic = engine::types::kBoundFrameMagic;
 
     inline void BfMake(BoundFrame& bf, const float ap7[7]) noexcept
     {
-        bf.magic[0] = bf.magic[1] = kBfMagic;
-        bf.binding = 0;
-        for (int i = 0; i < 8; ++i) bf.parent[i] = 0.0f;
-        bf.parent[7] = 1.0f;
-        bf.local[0] = ap7[0]; bf.local[1] = ap7[1]; bf.local[2] = ap7[2]; bf.local[3] = 1.0f;
-        bf.local[4] = ap7[3]; bf.local[5] = ap7[4]; bf.local[6] = ap7[5]; bf.local[7] = ap7[6];
+        const float local[8] = { ap7[0], ap7[1], ap7[2], 1.0f,
+                                 ap7[3], ap7[4], ap7[5], ap7[6] };
+        engine::types::BfMakeUnbound(bf, local);
     }
     void BfFromLoc(BoundFrame& bf, const float loc8[8]) noexcept;   // psync_bf_from_loc
 

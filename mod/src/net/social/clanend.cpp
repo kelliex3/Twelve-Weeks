@@ -23,7 +23,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp" // MENU2 / MenuStack
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/social/clan-page-core.hpp"  // T_JR
 #include "net/social/clan-page-data.hpp"

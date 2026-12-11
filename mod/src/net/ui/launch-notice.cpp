@@ -12,7 +12,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "menu/loadseq.hpp"
 #include "log.hpp"

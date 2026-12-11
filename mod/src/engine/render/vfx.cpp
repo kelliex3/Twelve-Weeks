@@ -4,8 +4,10 @@
 #include "engine/core/exec/exe.hpp"
 
 #include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
@@ -87,6 +89,57 @@ namespace engine::vfx {
             "glass-shards-decal-dispatcher"
         };
 
+        // ---- the particle compute-entry table --------------------------------------
+        // kComputeEntries records of 0x240 bytes at manager + 0x5840.
+        struct EntryHandle {
+            uint8_t** slot;    // +0x00  the root object is *slot
+            uint32_t  id;      // +0x08
+            uint32_t  reserved;
+        };
+        static_assert(sizeof(EntryHandle) == 16);
+
+        struct ComputeEntry {
+            EntryHandle handle;         // +0x00  (also the 16-byte kill handle)
+            uint8_t     reserved10[0x30 - 0x10];
+            uint8_t     ownerPresent;   // +0x30
+            uint8_t     reserved31[0x240 - 0x31];
+        };
+        static_assert(sizeof(ComputeEntry) == 0x240);
+        static_assert(offsetof(ComputeEntry, ownerPresent) == 0x30);
+
+        struct ComputeTable {
+            uint8_t      reserved0000[0x5840];
+            ComputeEntry entries[kComputeEntries];   // +0x5840
+        };
+        static_assert(offsetof(ComputeTable, entries) == 0x5840);
+
+        // The entry's root object.
+        struct EntryRoot {
+            uint32_t id;              // +0x00
+            uint8_t  reserved04[0x30 - 0x04];
+            uint64_t groupName;       // +0x30
+            uint8_t  reserved38[0x48 - 0x38];
+            uint8_t* group;           // +0x48
+        };
+        static_assert(sizeof(EntryRoot) == 0x50);
+        static_assert(offsetof(EntryRoot, groupName) == 0x30);
+        static_assert(offsetof(EntryRoot, group) == 0x48);
+
+        struct GroupObject {
+            uint8_t  reserved00[8];
+            uint64_t name;            // +0x08
+        };
+        static_assert(sizeof(GroupObject) == 0x10);
+
+        const ComputeEntry& EntryAt(const uint8_t* m, int i)
+        {
+            return reinterpret_cast<const ComputeTable*>(m)->entries[i];
+        }
+
+        // The two self-pulsing blood streams.
+        constexpr uint64_t kBloodRibbonPulseEff = SID("blood-ribbon-pulse-eff");
+        constexpr uint64_t kBloodRibbonSplurtEff = SID("blood-ribbon-splurt-eff");
+
         const char* GroupName(uint64_t s)
         {
             for (const char* n : kDressing)
@@ -109,21 +162,18 @@ namespace engine::vfx {
         // Group name sid of entry i's owner (0 = entry free / owner gone / layout check failed).
         uint64_t Owner(const uint8_t* m, int i)
         {
-            const uint8_t* e = m + 0x5840 + static_cast<size_t>(i) * 0x240;
-            if (!e[0x30])
+            const ComputeEntry& e = EntryAt(m, i);
+            if (!e.ownerPresent)
                 return 0;
-            uint8_t** hp = *reinterpret_cast<uint8_t***>(const_cast<uint8_t*>(e));
-            const uint32_t id = *reinterpret_cast<const uint32_t*>(e + 8);
-            if (!hp || !id || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(hp), 8))
+            uint8_t** slot = e.handle.slot;
+            if (!slot || !e.handle.id || !engine::ptr::Readable(slot))
                 return 0;
-            uint8_t* root = *hp;
-            if (!root || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(root), 0x50)
-                || *reinterpret_cast<const uint32_t*>(root) != id)
+            const auto* root = reinterpret_cast<const EntryRoot*>(*slot);
+            if (!root || !engine::ptr::Readable(root) || root->id != e.handle.id)
                 return 0;
-            const uint64_t s = *reinterpret_cast<const uint64_t*>(root + 0x30);
-            uint8_t* grp = *reinterpret_cast<uint8_t**>(root + 0x48);
-            if (!grp || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(grp), 0x10)
-                || *reinterpret_cast<const uint64_t*>(grp + 8) != s)
+            const uint64_t s = root->groupName;
+            const auto* grp = reinterpret_cast<const GroupObject*>(root->group);
+            if (!grp || !engine::ptr::Readable(grp) || grp->name != s)
                 return 0;
             return s;
         }
@@ -133,7 +183,7 @@ namespace engine::vfx {
             uint64_t sid[kComputeEntries];
             int cnt[kComputeEntries], ng = 0, gone = 0;
             for (int i = 0; i < kComputeEntries; i++) {
-                if (!m[0x5870 + i * 0x240])
+                if (!EntryAt(m, i).ownerPresent)
                     continue;
                 const uint64_t s = Owner(m, i);
                 if (!s) { gone++; continue; }
@@ -169,7 +219,7 @@ namespace engine::vfx {
             if (nl < 20) {
                 nl++;
                 TO1_LOG("[VFX] blood stream %s at %s: %s - slash ribbon + drops instead -> %llx\n",
-                    particle == 0xdc2d31c03c7cded8ULL ? "blood-ribbon-pulse-eff" : "blood-ribbon-splurt-eff",
+                    particle == kBloodRibbonPulseEff ? "blood-ribbon-pulse-eff" : "blood-ribbon-splurt-eff",
                     joint, why, static_cast<unsigned long long>(r));
             }
         }
@@ -185,8 +235,8 @@ namespace engine::vfx {
 
     bool Stream(uint64_t particle)
     {
-        return particle == 0xdc2d31c03c7cded8ULL      // pulse
-            || particle == 0x4fac22f779791381ULL;     // splurt
+        return particle == kBloodRibbonPulseEff
+            || particle == kBloodRibbonSplurtEff;
     }
 
     uint8_t* Rtmgr()
@@ -194,14 +244,11 @@ namespace engine::vfx {
         static int ok = -1;
         uint8_t* exe = engine::exe::Bytes();
         if (ok < 0) {
-            static const uint8_t lea_inuse[7] = { 0x49, 0x8d, 0x87, 0x70, 0x58, 0x00, 0x00 };   // 141b44933
-            static const uint8_t cmp_n[4]     = { 0x48, 0x83, 0xfe, 0x17 };                     // 141b44951
-            static const uint8_t kill_pro[8]  = { 0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x08, 0x48 }; // 141b59010
-            static const uint8_t call_cce[5]  = { 0xe8, 0xab, 0x3b, 0xfe, 0xff };               // 141b60d30
-            ok = (!std::memcmp(exe + addresses::kVfxLeaInuse, lea_inuse, sizeof lea_inuse)
-                  && !std::memcmp(exe + addresses::kVfxCmpN, cmp_n, sizeof cmp_n)
-                  && !std::memcmp(exe + addresses::kVfxKillPro, kill_pro, sizeof kill_pro)
-                  && !std::memcmp(exe + addresses::kVfxCallCce, call_cce, sizeof call_cce)) ? 1 : 0;
+            const uintptr_t base = reinterpret_cast<uintptr_t>(exe);
+            ok = (engine::scan::Pinned(Patterns::VfxRtmgrLeaInuse, base + addresses::kVfxLeaInuse)
+                  && engine::scan::Pinned(Patterns::VfxRtmgrCmpN, base + addresses::kVfxCmpN)
+                  && engine::scan::Pinned(Patterns::VfxKillPrologue, base + addresses::kVfxKillPro)
+                  && engine::scan::Pinned(Patterns::VfxCallCreateComputeEntry, base + addresses::kVfxCallCce)) ? 1 : 0;
             if (!ok)
                 TO1_LOG("[VFX] particle compute entries: exe code differs - table not read, "
                     "streams keep the slash-ribbon fallback\n");
@@ -215,7 +262,7 @@ namespace engine::vfx {
             return 0;
         int n = 0;
         for (int i = 0; i < kComputeEntries; i++)
-            n += m[0x5870 + i * 0x240] != 0;
+            n += EntryAt(m, i).ownerPresent != 0;
         return n;
     }
 
@@ -230,7 +277,7 @@ namespace engine::vfx {
             if (!s || !IsDressing(s))
                 continue;
             uint8_t h[16];
-            std::memcpy(h, m + 0x5840 + static_cast<size_t>(i) * 0x240, 16);
+            std::memcpy(h, &EntryAt(m, i).handle, sizeof h);   // the entry's kill handle
             reinterpret_cast<KillFn>(exe + addresses::kVfxKillPro)(exe + addresses::kVfxGetMgr, h, 1);
             TO1_LOG("[VFX] particle compute entries: ended %s (entry %d) to free an entry for "
                 "the blood stream\n", GroupName(s), i);
@@ -327,7 +374,7 @@ namespace engine::vfx {
                 if (nl < 20) {
                     nl++;
                     TO1_LOG("[VFX] blood stream %s at %s spawned after the entry came back -> %llx\n",
-                        p == 0xdc2d31c03c7cded8ULL ? "blood-ribbon-pulse-eff" : "blood-ribbon-splurt-eff",
+                        p == kBloodRibbonPulseEff ? "blood-ribbon-pulse-eff" : "blood-ribbon-splurt-eff",
                         j, static_cast<unsigned long long>(r));
                 }
             } else if (engine::frame::T60() >= g_q[q].until) {

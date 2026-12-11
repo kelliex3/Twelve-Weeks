@@ -2,6 +2,9 @@
 // The ext module is the behavioural reference; this is native C++ in the mod's idiom.
 
 #include "friends13.hpp"
+#include "net/online/net-session.hpp"
+#include "net/base/net-common.hpp"
+#include "net/match/match.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -12,11 +15,10 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/locale.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
@@ -2274,8 +2276,8 @@ namespace net::friends13 {
                             lpn = social::Presence(g_state.m[i].status);
                 const uint64_t pFm2 = PageId("find-match-menu");
                 if (lp == 3 && lpn >= 0 && lpn < 3 && top == pFm2
-                    && engine::lobby::PartyStatus() == 3
-                    && !engine::lobby::InMatch()
+                    && net::requeue::TicketHeld()
+                    && !net::match::Get().InLiveMatch()
                     && !net::ui::postmatch::MmBackActive()
                     && MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, pFm2)) {
                     PopPage();
@@ -2425,7 +2427,8 @@ namespace net::friends13 {
             if (found <= 0) return;
             for (int k = 0; k < found; k++) {
                 char nm[49];
-                if (!engine::lobby::RosterName(idx[k], nm, sizeof nm) || !nm[0]) continue;
+                std::snprintf(nm, sizeof nm, "%s", net::match::Get().RosterName(idx[k]));
+                if (!nm[0]) continue;
                 const int row = k + 1;
                 char p[112];
                 LobbyPath(p, sizeof p, row, "nameLabel");
@@ -2621,7 +2624,10 @@ namespace net::friends13 {
             const uint64_t pFm = PageId("find-match-menu");
             if (top != pMain && top != pFm) return;
 
-            const int st = engine::lobby::PartyStatus();
+            // native stand-in for the engine's party-status byte: in a match 4,
+            // searching 3, otherwise connected 2.
+            const int st = net::match::Get().InLiveMatch() ? 4
+                : net::requeue::TicketHeld() ? 3 : 2;
             if (st < 0) {
                 g_lobbyDecor = LobbyDecorState{};
                 g_lobbyDecor.top = top;
@@ -2640,14 +2646,14 @@ namespace net::friends13 {
             const bool lobby = st == 3 && top == pFm && back + post > 0;
             search_rows::SetLobbyUi(lobby);
 
-            int idx[engine::lobby::kRosterMax]{};
-            int en[engine::lobby::kRosterMax]{};
+            int idx[kMaxNetPlayers]{};
+            int en[kMaxNetPlayers]{};
             int found = -1;
             // build-202: MATCH FOUND only (st==4); state 3 searching keeps the
             // daemon's relative [T1]/[T2], never a stale match roster.
-            if (st == 4 && top != pMain && engine::lobby::Ready())
-                found = engine::lobby::RosterSorted(idx, en);
-            const bool enemy[engine::lobby::kRosterMax] = {
+            if (st == 4 && top != pMain && net::session::IsRunning())
+                found = net::match::Get().RosterSorted(idx, en);
+            const bool enemy[kMaxNetPlayers] = {
                 en[0] != 0, en[1] != 0, en[2] != 0, en[3] != 0,
                 en[4] != 0, en[5] != 0, en[6] != 0, en[7] != 0
             };
@@ -2659,8 +2665,8 @@ namespace net::friends13 {
                 used = found + 1;
                 me[0] = true;
                 for (int k = 0; k < found; k++)
-                    engine::lobby::RosterName(idx[k], names[k + 1],
-                        sizeof names[0]);
+                    std::snprintf(names[k + 1], sizeof names[0], "%s",
+                        net::match::Get().RosterName(idx[k]));
             } else if (st >= 3 && top == pFm) {
                 used = lcore::kRows;
                 me[0] = true;

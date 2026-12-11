@@ -1,9 +1,9 @@
 #include "nametag.hpp"
+#include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/render/render-camera.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "net/helpcall/helpcall.hpp"
 #include "net/match/net-player.hpp"
@@ -136,7 +136,7 @@ namespace net::match::nametag {
     void Tick(uint64_t now)
     {
         (void)now;
-        if (NoTags() || engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return;
+        if (NoTags() || !net::match::Get().InLiveMatch()) return;
         for (uint32_t s = 0; s < kMaxNetPlayers; ++s) {
             float pulse = 0.0f; bool help = false;
             (void)net::helpcall::GlowOf(static_cast<uint8_t>(s), pulse, help);

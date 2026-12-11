@@ -23,6 +23,18 @@ namespace engine::exe {
         return self;
     }
 
+    bool InImage(std::uintptr_t p) noexcept
+    {
+        const std::uintptr_t base = GameModule();
+        if (!base || p < base)
+            return false;
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+            return false;
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+        return p < base + nt->OptionalHeader.SizeOfImage;
+    }
+
     std::uint8_t* Bytes() noexcept
     {
         return reinterpret_cast<std::uint8_t*>(GameModule());

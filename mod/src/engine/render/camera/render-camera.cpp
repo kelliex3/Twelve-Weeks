@@ -1,11 +1,14 @@
 // ported from tools/ext/t2r-ext.c (InstallIntroCamHook / t2r_icam_thunk / icam_filter /
 // rcam_capture / RcamGet / CamPosDir / SfxSpatial listener)
 
-#include "engine/render/render-camera.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>
@@ -23,16 +26,25 @@ namespace engine::render_camera {
         // Pinned to the ext's exact RVAs (image base 0x140000000).
         constexpr uintptr_t kRvaRcamSet   = addresses::kRenderCameraSet;   // FUN_141477750
         constexpr uintptr_t kRvaCallSite  = addresses::kRenderCameraCallSite;   // lea rcx,[rdi+130h]; call FUN_141477750
-        constexpr uintptr_t kManagerSlot  = addresses::kRenderCameraManagerSlot;   // FUN_141b207b0(0) slot
-        constexpr uintptr_t kManagerGen   = addresses::kRenderCameraManagerGen;
-        constexpr uintptr_t kMainCamera   = 0x130;       // main view dst offset in the manager
-        constexpr uintptr_t kManagerSize  = 0x1300;
+
+        // The camera manager the engine reaches through the icam slot.
+        constexpr uintptr_t kMainCamera  = 0x130;    // main view destination in the manager
+        struct CameraManager {
+            uint8_t reserved000[0x94];
+            int     generation;              // +0x94
+            uint8_t reserved098[kMainCamera - 0x98];
+        };
+        static_assert(offsetof(CameraManager, generation) == 0x94);
 
         // The ext writes a 15-byte prologue detour; our observer hooks the byte right
         // after it so it sees RDX = icam_filter's final camera when ext is loaded, or
         // RDX = the engine's blended location when it is not. We never touch f..f+15,
         // so installation order relative to ext does not matter.
-        constexpr uintptr_t kObserverRva = kRvaRcamSet + 15;
+        constexpr uintptr_t kExtDetourBytes = 15;
+        constexpr uintptr_t kObserverRva = kRvaRcamSet + kExtDetourBytes;
+
+        // Seqlock read attempts before giving up.
+        constexpr int kGetTries = 4;
 
         std::atomic<uint32_t> g_seq{ 0 };   // even = stable, odd = write in progress
         float                 g_pos[3] = {};
@@ -41,43 +53,22 @@ namespace engine::render_camera {
         safetyhook::MidHook   g_hook;
         bool                  g_installed = false;
 
-        // = ext IcamManager(): local player's camera manager, without the asserts.
-        uint8_t* IcamManager(uint8_t* base)
-        {
-            uint8_t* slot = *reinterpret_cast<uint8_t**>(base + kManagerSlot);
-            const int gen = *reinterpret_cast<int*>(base + kManagerGen);
-            if (!slot || !gen || IsBadReadPtr(slot, 16))
-                return nullptr;
-            uint8_t* m = *reinterpret_cast<uint8_t**>(slot + 8);
-            if (!m || IsBadReadPtr(m, kManagerSize)
-                || *reinterpret_cast<int*>(m + 0x94) != gen)
-                return nullptr;
-            return m;
-        }
-
         // Render thread. Read-only: never modify dst or the camera block.
         void OnRenderCameraSet(SafetyHookContext& ctx)
         {
-            uint8_t* base = engine::exe::Bytes();
-            if (!base)
-                return;
-            uint8_t* mgr = IcamManager(base);
-            if (!mgr || reinterpret_cast<uint8_t*>(ctx.rcx) != mgr + kMainCamera)
+            if (!IsMainView(reinterpret_cast<void*>(ctx.rcx)))
                 return;                         // main view only (ext rcam_capture)
 
-            const float* r = reinterpret_cast<const float*>(ctx.rdx);
-            if (!r || IsBadReadPtr(r, 32))
+            const auto* r = reinterpret_cast<const float*>(ctx.rdx);
+            if (!r || !engine::ptr::Readable(r, 32))
                 return;
             const float q[4] = { r[4], r[5], r[6], r[7] };
-            if (!QuaternionOk(q)
-                || !std::isfinite(r[0] + r[1] + r[2])
-                || std::fabs(r[0]) > 1e6f || std::fabs(r[1]) > 1e6f
-                || std::fabs(r[2]) > 1e6f)
+            if (!QuaternionOk(q) || !engine::math::Bounded3(r))
                 return;
 
             float fwd[3];
             ForwardFromQuaternion(q, fwd);
-            if (!std::isfinite(fwd[0] + fwd[1] + fwd[2]))
+            if (!engine::math::Finite3(fwd))
                 return;
 
             // Seqlock publish.
@@ -92,6 +83,28 @@ namespace engine::render_camera {
 
     } // namespace
 
+    // = ext IcamManager(): local player's camera manager, without the asserts.
+    uint8_t* Manager()
+    {
+        uint8_t* const base = engine::exe::Bytes();
+        if (!base)
+            return nullptr;
+        uint8_t* slot = *reinterpret_cast<uint8_t**>(base + addresses::kRenderCameraManagerSlot);
+        const int gen = *reinterpret_cast<int*>(base + addresses::kRenderCameraManagerGen);
+        if (!slot || !gen || !engine::ptr::Readable(slot, 16))
+            return nullptr;
+        auto* m = *reinterpret_cast<CameraManager**>(slot + 8);
+        if (!m || !engine::ptr::Readable(m) || m->generation != gen)
+            return nullptr;
+        return reinterpret_cast<uint8_t*>(m);
+    }
+
+    bool IsMainView(const void* dst)
+    {
+        uint8_t* m = Manager();
+        return m && dst == m + kMainCamera;
+    }
+
     bool Install()
     {
         if (g_installed)
@@ -102,12 +115,11 @@ namespace engine::render_camera {
 
         // Stable build check: the call site is the same bytes ext verifies, and our
         // hook never patches it. (The callee prologue at f may already be ext's detour.)
-        static const uint8_t kSite[8] = {
-            0x48, 0x8D, 0x8F, 0x30, 0x01, 0x00, 0x00, 0xE8
-        };
-        if (std::memcmp(base + kRvaCallSite, kSite, sizeof(kSite)) != 0
-            || *reinterpret_cast<int32_t*>(base + kRvaCallSite + 8)
-                   != static_cast<int32_t>(kRvaRcamSet - (kRvaCallSite + 12))) {
+        constexpr std::size_t kCallRel32At = 8;   // the operand inside the lea+call sequence
+        if (!engine::scan::Pinned(Patterns::RenderCameraCallSite,
+                reinterpret_cast<uintptr_t>(base) + kRvaCallSite)
+            || !engine::scan::Rel32Targets(reinterpret_cast<uintptr_t>(base) + kRvaCallSite,
+                   kCallRel32At, reinterpret_cast<uintptr_t>(base) + kRvaRcamSet)) {
             TO1_LOG("[RCAM] call-site signature mismatch at 0x%llx; render camera not hooked\n",
                 static_cast<unsigned long long>(kRvaCallSite));
             return false;
@@ -131,7 +143,7 @@ namespace engine::render_camera {
         if (!engine::flag::Absent("t2r-no-render-camera.txt"))
             return false;
         const uint64_t now = ::GetTickCount64();
-        for (int tries = 0; tries < 4; ++tries) {
+        for (int tries = 0; tries < kGetTries; ++tries) {
             const uint32_t s0 = g_seq.load(std::memory_order_acquire);
             if (s0 & 1)
                 continue;

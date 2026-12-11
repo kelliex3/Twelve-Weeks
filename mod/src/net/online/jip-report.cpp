@@ -2,6 +2,8 @@
 // g_srvTestFlags read in the 0xE5 reply section). Wire / clock / server settings only.
 
 #include "jip-report.hpp"
+#include "net/online/net-session.hpp"
+#include "net/match/match.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -9,7 +11,6 @@
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "net-protocol.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/anim.hpp"
 #include "daemon-rpc.hpp"
@@ -28,6 +29,8 @@
 namespace net::jip {
 
     namespace {
+
+        constexpr size_t kEntryBytes = 0x32;   // one engine roster entry
 
         // ---- wire (tools/daemon.py) ------------------------------------------------
         constexpr uint8_t  kOpClock = static_cast<uint8_t>(NetDaemonOp::kJipClockReport);
@@ -92,9 +95,9 @@ namespace net::jip {
         // engine state is touched until kWriteLobby is flipped.
         struct RosterShadow {
             int     count = 0;
-            uint8_t entry[engine::lobby::kRosterMax][engine::lobby::kEntryBytes]{};
+            uint8_t entry[kMaxNetPlayers][kEntryBytes]{};
         } g_shadow;
-        uint8_t  g_own[engine::lobby::kEntryBytes]{}; // our saved roster entry
+        uint8_t  g_own[kEntryBytes]{}; // our saved roster entry
         bool     g_ownHave = false;
         uint32_t g_listedMask = 0;                    // slots in the newest server roster
         uint64_t g_listedAt = 0;
@@ -214,8 +217,9 @@ namespace net::jip {
 
         void LateQuery(uint64_t now)
         {
-            const uint8_t st = engine::lobby::Substate();
-            if (st != 4 && st != 5 && st != 6) {
+            // native stand-in for engine substates 4/5/6: matchmaking, loading or live.
+            const auto& mt = net::match::Get();
+            if (!mt.InLiveMatch() && mt.lobbyPhase < 0) {
                 // ext also calls this BETWEEN matches: a "yes" from a JIP match must not
                 // leak into the next, normal match.
                 g_lateTries = 0;
@@ -240,7 +244,7 @@ namespace net::jip {
         }
 
         // ---- 0xE5 roster shadow (ext merge / TeamSwapSeen / TeamSwapApply) -----------
-        constexpr size_t kEntry = engine::lobby::kEntryBytes; // 0x32
+        constexpr size_t kEntry = kEntryBytes; // 0x32
 
         void SeedShadow()
         {
@@ -248,11 +252,14 @@ namespace net::jip {
             // our shadow. A menu-time / unreadable lobby yields an empty shadow.
             g_shadow.count = 0;
             std::memset(g_shadow.entry, 0, sizeof g_shadow.entry);
-            const int n = engine::lobby::RosterCount();
-            for (int i = 0; i < n; ++i) {
-                const uint8_t* e = engine::lobby::RosterEntry(i);
-                if (e)
-                    std::memcpy(g_shadow.entry[g_shadow.count++], e, kEntry);
+            const auto& mt = net::match::Get();
+            for (int s = 0; s < kMaxNetPlayers && g_shadow.count < kMaxNetPlayers; ++s) {
+                const auto& p = mt.players[s];
+                if (!p.active) continue;
+                uint8_t* e = g_shadow.entry[g_shadow.count++];
+                e[0] = static_cast<uint8_t>(s);
+                std::snprintf(reinterpret_cast<char*>(e) + 1, kEntry - 1, "%s", p.name);
+                e[0x31] = static_cast<uint8_t>(p.team & 1);
             }
         }
 
@@ -300,8 +307,8 @@ namespace net::jip {
         void ApplyRoster(int n)
         {
             const int me = net::session::MySlot();
-            if (n > static_cast<int>(engine::lobby::kRosterMax))
-                n = static_cast<int>(engine::lobby::kRosterMax);
+            if (n > static_cast<int>(kMaxNetPlayers))
+                n = static_cast<int>(kMaxNetPlayers);
             if (n < 0 || g_repN < 2 + static_cast<size_t>(n) * kEntry)
                 return;
 
@@ -316,7 +323,7 @@ namespace net::jip {
             g_listedMask = n > 0 ? mask : 0;
             g_listedAt = n > 0 ? GetTickCount64() : 0;
 
-            if (me >= 0 && me < static_cast<int>(engine::lobby::kRosterMax)) {
+            if (me >= 0 && me < static_cast<int>(kMaxNetPlayers)) {
                 for (int k = 0; k < g_shadow.count; ++k) {
                     if (g_shadow.entry[k][0] == static_cast<uint8_t>(me)) {
                         std::memcpy(g_own, g_shadow.entry[k], kEntry);
@@ -326,7 +333,7 @@ namespace net::jip {
                 }
             }
 
-            if (me >= 0 && me < static_cast<int>(engine::lobby::kRosterMax) && n > 0) {
+            if (me >= 0 && me < static_cast<int>(kMaxNetPlayers) && n > 0) {
                 for (int k = 0; k < g_shadow.count;) {
                     const uint8_t sl = g_shadow.entry[k][0];
                     bool listed = sl == static_cast<uint8_t>(me)
@@ -351,11 +358,11 @@ namespace net::jip {
 
             for (int i = 0; i < n; ++i) {
                 const uint8_t* e = g_rep + 2 + static_cast<size_t>(i) * kEntry;
-                if (e[0] >= engine::lobby::kRosterMax || e[0] == static_cast<uint8_t>(me))
+                if (e[0] >= kMaxNetPlayers || e[0] == static_cast<uint8_t>(me))
                     continue;
                 int at = FindSlot(e[0]);
                 if (at < 0) {
-                    if (g_shadow.count >= static_cast<int>(engine::lobby::kRosterMax))
+                    if (g_shadow.count >= static_cast<int>(kMaxNetPlayers))
                         continue;
                     at = g_shadow.count++;
                     TO1_LOG("jip: roster +slot %u '%.24s' team %u (%d entries now)\n",
@@ -388,7 +395,7 @@ namespace net::jip {
             // Put our own entry back if an early / partial reply removed it.
             if (g_ownHave && g_own[0] == static_cast<uint8_t>(me)
                 && FindSlot(me) < 0
-                && g_shadow.count < static_cast<int>(engine::lobby::kRosterMax)) {
+                && g_shadow.count < static_cast<int>(kMaxNetPlayers)) {
                 std::memcpy(g_shadow.entry[g_shadow.count++], g_own, kEntry);
                 TO1_LOG("jip: our own entry (slot %u '%.24s' team %u) was missing - "
                         "put back (%d entries now)\n", me,
@@ -400,8 +407,8 @@ namespace net::jip {
         // to the three places winmm keeps our team; all three writes stay gated here.
         void ParseSwap(int n)
         {
-            if (n > static_cast<int>(engine::lobby::kRosterMax))
-                n = static_cast<int>(engine::lobby::kRosterMax);
+            if (n > static_cast<int>(kMaxNetPlayers))
+                n = static_cast<int>(kMaxNetPlayers);
             const size_t at = 2 + static_cast<size_t>(n) * kEntry + 1; // after the wave byte
             if (g_repN < at + 2 || g_rep[at] != kOpSwap)
                 return;
@@ -412,8 +419,8 @@ namespace net::jip {
                 return;
 
             const int me = net::session::MySlot();
-            if (me < 0 || me >= static_cast<int>(engine::lobby::kRosterMax)
-                || engine::lobby::MatchOver())
+            if (me < 0 || me >= static_cast<int>(kMaxNetPlayers)
+                || net::match::Get().MatchExpired())
                 return;                         // teams stay as they ended
             const uint8_t* blk = g_rep + at + 2;
             for (int i = 0; i < k; ++i) {
@@ -422,11 +429,10 @@ namespace net::jip {
                 if (slot != me || (team != 0 && team != 1))
                     continue;
                 const int pos = FindSlot(me);
-                uint8_t* rec = engine::lobby::PeerRecord(me);
-                const int have = rec ? *reinterpret_cast<int32_t*>(rec + 0x48) : -2;
-                const int oldCtx = static_cast<int>(engine::lobby::OwnTeam());
+                const int oldCtx = static_cast<int>(net::match::Get().MyTeam());
                 const int oldRos = pos >= 0 ? g_shadow.entry[pos][0x31] : -1;
-                const int to0 = engine::lobby::TeamOf(me);
+                const int have = oldRos;   // the peer record mirrored the roster team
+                const int to0 = oldCtx;
                 if (oldCtx == team && (pos < 0 || oldRos == team)
                     && (have < 0 || have == team))
                     return;                     // already on that team
@@ -436,7 +442,7 @@ namespace net::jip {
                 if (g_ownHave && g_own[0] == static_cast<uint8_t>(me))
                     g_own[0x31] = static_cast<uint8_t>(team);
                 g_swapOwnTeam = team;
-                const int to1 = engine::lobby::TeamOf(me);
+                const int to1 = static_cast<int>(net::match::Get().MyTeam());
                 TO1_LOG("jip team swap: WE moved to team %d (slot %u): ctx+0x1c %d -> %u, "
                         "roster[%d][0x31] %d -> %d, record +0x48 %d -> %d, TeamOf %d -> %d"
                         "%s\n", team, me, oldCtx, kWriteLobby ? team : oldCtx, pos, oldRos,
@@ -444,12 +450,8 @@ namespace net::jip {
                     to0, to1, kWriteLobby ? "" : " [engine writes gated]");
                 if (!kWriteLobby)
                     continue;
-                if (uint8_t* lo = engine::lobby::Object())
-                    lo[0x1C] = static_cast<uint8_t>(team);
                 if (pos >= 0)
                     g_shadow.entry[pos][0x31] = static_cast<uint8_t>(team);
-                if (rec && have >= 0)
-                    *reinterpret_cast<int32_t*>(rec + 0x48) = team;
                 if (oldCtx != team)
                     HUD::SHOW_NOTIFICATION("YOU WERE MOVED TO THE OTHER TEAM", 5.0f);
             }
@@ -460,8 +462,8 @@ namespace net::jip {
         {
             static int off = -1;
             static uint64_t check = 0;
-            static uint64_t since[engine::lobby::kRosterMax]{};
-            static uint32_t lastStamp[engine::lobby::kRosterMax]{};
+            static uint64_t since[kMaxNetPlayers]{};
+            static uint32_t lastStamp[kMaxNetPlayers]{};
             static uint32_t reaped = 0;
 
             if (now - check > 2000) {
@@ -474,12 +476,12 @@ namespace net::jip {
                 }
             }
             if (off || !g_listedAt || now - g_listedAt > kListedMaxMs
-                || !engine::lobby::InMatch()) {
+                || !net::match::Get().InLiveMatch()) {
                 std::memset(since, 0, sizeof since);
                 return;
             }
             const int me = net::session::MySlot();
-            for (int s = 0; s < static_cast<int>(engine::lobby::kRosterMax); ++s) {
+            for (int s = 0; s < static_cast<int>(kMaxNetPlayers); ++s) {
                 if (s == me)
                     continue;
                 const bool listed = (g_listedMask >> s) & 1u;
@@ -550,8 +552,8 @@ namespace net::jip {
             // against a native shadow (seeded from the read-only engine view), then parse
             // the optional in-match team-swap block after the wave byte.
             SeedShadow();
-            const int rosterN = n > static_cast<int>(engine::lobby::kRosterMax)
-                ? static_cast<int>(engine::lobby::kRosterMax) : n;
+            const int rosterN = n > static_cast<int>(kMaxNetPlayers)
+                ? static_cast<int>(kMaxNetPlayers) : n;
             ApplyRoster(rosterN);
             ParseSwap(rosterN);
         }

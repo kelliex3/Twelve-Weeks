@@ -151,8 +151,41 @@ namespace net::match {
         NetTimerSync MatchSnapshot() const                 { return matchTimer.Snapshot(); }
         void         ApplyMatchSync(const NetTimerSync& s) { matchTimer.ApplySync(s); }
 
+        // Write the local countdown (duration / remaining) without disturbing
+        // the running flag. The native replacement for the engine lobby clock.
+        void SetClock(float duration, float remaining)
+        {
+            NetTimerSync s = matchTimer.Snapshot();
+            s.duration = duration;
+            s.remaining = remaining;
+            matchTimer.ApplySync(s);
+        }
+
         float NowSec() const { return nowSec; }
         int MapIndex() const;
+
+        // The ext's match-flow stage code, from the native lobby phase:
+        // 100..129 loadout, 130..159 booster, 160..199 map vote, 200+ loading.
+        // 0 when there is no matchmaking flow.
+        int FlowCode() const
+        {
+            if (phase == Phase::Live)
+                return 0;
+            switch (lobbyPhase) {
+            case 0:  return 100;   // match found -> loadout
+            case 1:  return 160;   // map vote
+            case 2:  return 200;   // countdown -> loading
+            default: return 0;
+            }
+        }
+
+        // ---- roster (the native replacement for engine::lobby's roster) ----
+        // Active players as a compact 0..n-1 list.
+        int         RosterCount() const;
+        const char* RosterName(int i) const;              // "" out of range
+        // Our team first, then the enemy, each in slot order, our own slot
+        // skipped. idx holds compact roster indices, enemy their side.
+        int         RosterSorted(int idx[kMaxNetPlayers], int enemy[kMaxNetPlayers]) const;
         void ClearMatchmade();
         int SpawnCount() const;
         void TickRelayHandoff();

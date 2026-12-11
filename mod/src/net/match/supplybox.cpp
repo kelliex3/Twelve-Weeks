@@ -1,7 +1,7 @@
 #include "supplybox.hpp"
+#include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/match/lms.hpp"
 #include "net/match/skill-sync.hpp"
 #include "sid/sid.hpp"
@@ -28,7 +28,7 @@ namespace net::match::supplybox {
         State g;
         net::match::skills::core::BoxMods g_mods;
 
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
 
     } // namespace
 

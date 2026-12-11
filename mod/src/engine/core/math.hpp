@@ -8,6 +8,12 @@
 // own shape); nothing here allocates or touches engine state.
 namespace engine::math {
 
+    inline constexpr float kDegToRad = 0.017453292519943295f;
+    inline constexpr float kRadToDeg = 57.29577951308232f;
+
+    constexpr float DegToRad(float deg) noexcept { return deg * kDegToRad; }
+    constexpr float RadToDeg(float rad) noexcept { return rad * kRadToDeg; }
+
     // The splitmix64 step constant.
     inline constexpr std::uint64_t kGolden64 = 0x9E3779B97F4A7C15ull;
 
@@ -18,6 +24,22 @@ namespace engine::math {
         x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
         x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
         return x ^ (x >> 31);
+    }
+
+    // The identity transform locator {position xyz + pad, quaternion xyzw}.
+    inline constexpr float kIdentityXf[8] = { 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f };
+
+    // Wrap an angle to (-180, 180].
+    inline float WrapDegrees(float deg) noexcept
+    {
+        if (deg > 180.0f || deg < -180.0f) {
+            deg = std::fmod(deg, 360.0f);
+            if (deg > 180.0f)
+                deg -= 360.0f;
+            else if (deg < -180.0f)
+                deg += 360.0f;
+        }
+        return deg;
     }
 
     inline float Clamp(float v, float lo, float hi) noexcept
@@ -64,6 +86,11 @@ namespace engine::math {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     }
 
+    inline float Dot4(const float a[4], const float b[4]) noexcept
+    {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    }
+
     // ---- rotations / transforms (xyzw quaternions, {pos4, quat4} transforms) ----
 
     // Rotate v by quaternion q: o = q * v * q^-1.
@@ -100,6 +127,17 @@ namespace engine::math {
         o[4] = q[0]; o[5] = q[1]; o[6] = q[2]; o[7] = q[3];
     }
 
+    // Normalise a quaternion in place. Returns false (unchanged) when degenerate.
+    inline bool QNormalize(float q[4]) noexcept
+    {
+        const float n = std::sqrt(Dot4(q, q));
+        if (!(n > 1e-4f))
+            return false;
+        for (int i = 0; i < 4; ++i)
+            q[i] /= n;
+        return true;
+    }
+
     // Is q a usable unit quaternion?
     inline bool UnitQuat(const float q[4], float tolerance = 0.02f) noexcept
     {
@@ -110,6 +148,76 @@ namespace engine::math {
     inline bool Finite3(const float v[3]) noexcept
     {
         return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
+    }
+
+    // Every component within +-limit (the engine's "plausible position" test).
+    inline bool Bounded3(const float v[3], float limit = 1e6f) noexcept
+    {
+        return std::fabs(v[0]) < limit && std::fabs(v[1]) < limit && std::fabs(v[2]) < limit;
+    }
+
+    // Quaternion from an orthonormal basis given as columns X, Y, Z (xyzw out).
+    inline void QuatFromBasis(const float X[3], const float Y[3], const float Z[3],
+                              float q[4]) noexcept
+    {
+        const float m00 = X[0], m10 = X[1], m20 = X[2];
+        const float m01 = Y[0], m11 = Y[1], m21 = Y[2];
+        const float m02 = Z[0], m12 = Z[1], m22 = Z[2];
+        const float tr = m00 + m11 + m22;
+        float s = 0.0f;
+        if (tr > 0.0f) {
+            s = std::sqrt(tr + 1.0f) * 2.0f;
+            q[3] = 0.25f * s;
+            q[0] = (m21 - m12) / s; q[1] = (m02 - m20) / s; q[2] = (m10 - m01) / s;
+        } else if (m00 > m11 && m00 > m22) {
+            s = std::sqrt(1.0f + m00 - m11 - m22) * 2.0f;
+            q[3] = (m21 - m12) / s; q[0] = 0.25f * s;
+            q[1] = (m01 + m10) / s; q[2] = (m02 + m20) / s;
+        } else if (m11 > m22) {
+            s = std::sqrt(1.0f + m11 - m00 - m22) * 2.0f;
+            q[3] = (m02 - m20) / s; q[0] = (m01 + m10) / s;
+            q[1] = 0.25f * s; q[2] = (m12 + m21) / s;
+        } else {
+            s = std::sqrt(1.0f + m22 - m00 - m11) * 2.0f;
+            q[3] = (m10 - m01) / s; q[0] = (m02 + m20) / s;
+            q[1] = (m12 + m21) / s; q[2] = 0.25f * s;
+        }
+        const float n = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+        if (n > 1e-4f)
+            for (int i = 0; i < 4; ++i)
+                q[i] /= n;
+    }
+
+    // Orthonormal camera basis from a forward vector (up biased to world +Y).
+    inline void BasisFromForward(const float f[3], float fwd[3], float up[3],
+                                 float right[3]) noexcept
+    {
+        float n = Length(f);
+        if (n < 1e-4f) { fwd[0] = 0; fwd[1] = 0; fwd[2] = 1; n = 1.0f; }
+        else for (int i = 0; i < 3; ++i) fwd[i] = f[i] / n;
+        up[0] = -fwd[1] * fwd[0];
+        up[1] = 1.0f - fwd[1] * fwd[1];
+        up[2] = -fwd[1] * fwd[2];
+        n = Length(up);
+        if (n < 1e-3f) { up[0] = 0; up[1] = 1; up[2] = 0; n = 1.0f; }
+        else for (int i = 0; i < 3; ++i) up[i] /= n;
+        right[0] = up[1] * fwd[2] - up[2] * fwd[1];
+        right[1] = up[2] * fwd[0] - up[0] * fwd[2];
+        right[2] = up[0] * fwd[1] - up[1] * fwd[0];
+    }
+
+    // Rodrigues rotation of v about a unit axis by `rad` radians, in place.
+    inline void RotateAxisAngle(float v[3], const float axis[3], float rad) noexcept
+    {
+        const float c = std::cos(rad), s = std::sin(rad);
+        const float k[3] = {
+            axis[1] * v[2] - axis[2] * v[1],
+            axis[2] * v[0] - axis[0] * v[2],
+            axis[0] * v[1] - axis[1] * v[0]
+        };
+        const float d = Dot(axis, v);
+        for (int i = 0; i < 3; ++i)
+            v[i] = v[i] * c + k[i] * s + axis[i] * d * (1.0f - c);
     }
 
 } // namespace engine::math

@@ -1,9 +1,9 @@
 #include "gunlimit.hpp"
+#include "net/match/match.hpp"
 #include "gunlimit-core.hpp"
 
 #include "loader/boot.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "log.hpp"                  // TO1_LOG / AUDIO::PLAY_SOUND before engine/script.hpp
 #include "engine/script/script.hpp"
 #include "net/base/net-account.hpp"
@@ -193,7 +193,7 @@ void Say(uint32_t blocked, int to)
     g_held.secs = secs;
     g_held.until = ::GetTickCount64() + 20000;
     TO1_LOG("gunlimit: notice held for the loadout page (substate %d)\n",
-        static_cast<int>(engine::lobby::Substate()));
+        net::match::Get().InLiveMatch() ? 6 : 0);
 }
 
 void SayHeldTick(uint64_t now)
@@ -241,7 +241,7 @@ void ApplyReplyNow(uint64_t now)
     g_gl.limits = core::ApplyReply(reply, g_gl.limits, g_reqmask);
     g_gl.at = now;
 
-    if (reply.on && reply.deny && engine::lobby::MatchPhase() == 2)
+    if (reply.on && reply.deny && net::match::Get().lobbyPhase == 2)
         TO1_LOG("gunlimit: pre-match - the server refused our claim (mask %u, team %d)\n",
             reply.deny, reply.team);
     if (reply.on && prevFull != g_gl.limits.full)
@@ -266,14 +266,14 @@ bool ActiveAt(uint64_t now)
     const postmatch::LoState lo = postmatch::Lo();
     return !Off() && g_gl.limits.on && now - g_gl.at < 8000
         && ((lo != postmatch::LoState::List && lo != postmatch::LoState::Edit)
-            || (lo == postmatch::LoState::List && engine::lobby::MatchPhase() == 2));
+            || (lo == postmatch::LoState::List && net::match::Get().lobbyPhase == 2));
 }
 
 bool InMatchContext()
 {
     const postmatch::LoState lo = postmatch::Lo();
     return lo == postmatch::LoState::Choose || lo == postmatch::LoState::Match
-        || engine::lobby::Substate() >= 3 || engine::lobby::MatchPhase() == 2;
+        || (net::match::Get().InLiveMatch() || net::match::Get().lobbyPhase >= 0) || net::match::Get().lobbyPhase == 2;
 }
 
 } // namespace
@@ -325,7 +325,7 @@ void Tick(uint64_t now)
         || postmatch::Lo() == postmatch::LoState::Match;
     uint64_t every = (g_gl.limits.pend & want) ? 250
         : listOpen ? 500
-        : engine::lobby::MatchPhase() == 2 ? 1000 : 2000;
+        : net::match::Get().lobbyPhase == 2 ? 1000 : 2000;
     if (g_gl.fails >= 3) {
         const uint64_t backoff = net::daemon::BackoffMs(g_gl.fails - 2, 2000, 10000);
         if (every < backoff) every = backoff;
@@ -337,7 +337,7 @@ void Tick(uint64_t now)
 
     // No native spawn-kit producer exists; drive the pre-match spawn fix from
     // the once-a-frame tick when the match is forming but not live yet.
-    if (!engine::lobby::InMatch() && engine::lobby::MatchPhase() == 2)
+    if (!net::match::Get().InLiveMatch() && net::match::Get().lobbyPhase == 2)
         SpawnFix();
 }
 
@@ -346,7 +346,7 @@ void SpawnFix()
     if (Off()) return;
     const bool inCtx = postmatch::Lo() == postmatch::LoState::Choose
         || postmatch::Lo() == postmatch::LoState::Match
-        || engine::lobby::Substate() >= 3;
+        || (net::match::Get().InLiveMatch() || net::match::Get().lobbyPhase >= 0);
     if (!inCtx) return;
     const uint32_t want = gui::IntendedLimitMask();
     if (!want) return;

@@ -10,10 +10,10 @@
 #include "uidump.hpp"
 
 #include "engine/core/config/exe_side.hpp"
-#include "engine/script/gui2-low.hpp"
+#include "engine/script/ui/gui2-low.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 

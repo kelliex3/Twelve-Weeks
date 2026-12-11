@@ -5,14 +5,14 @@
 // The ext's 0x94 wire layout is kept byte-for-byte for peer compatibility.
 
 #include "kill-feed-icons.hpp"
+#include "net/match/match.hpp"
 #include "kill-feed-core.hpp"
 
 #include "boot.hpp"
 #include "engine/render/draw.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net-player.hpp"
 #include "net/ui/death-ui.hpp"
 #include "net/ui/net-gui2.hpp"
@@ -608,7 +608,7 @@ namespace net::ui::killfeed {
     void Tick(uint64_t now)
     {
         if (boot::ExtLoaded()) return;
-        if (!engine::lobby::InMatch()) {
+        if (!net::match::Get().InLiveMatch()) {
             for (int r = 0; r < core::kRows; ++r) Hide(r);
             {
                 std::lock_guard<std::mutex> lk(gLock);
@@ -634,7 +634,7 @@ namespace net::ui::killfeed {
     void Draw()
     {
         if (boot::ExtLoaded() || !gOk || !Active() || gPaused) return;
-        if (!engine::lobby::InMatch()) return;
+        if (!net::match::Get().InLiveMatch()) return;
         for (int r = 0; r < core::kRows; ++r) {
             const Row& s = gRows[r];
             if (s.st != 2 || s.a <= 0.0f) continue;
@@ -659,7 +659,7 @@ namespace net::ui::killfeed {
     bool Active()
     {
         return gOk && !engine::flag::Present("t2r-old-killfeed.txt")
-            && engine::lobby::InMatch();
+            && net::match::Get().InLiveMatch();
     }
 
     void Reset()

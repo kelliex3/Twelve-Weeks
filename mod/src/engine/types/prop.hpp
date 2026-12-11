@@ -49,9 +49,8 @@ namespace engine::types {
     struct ProcessRef {
         std::uint8_t* table;       // +0x00
         std::uint32_t id;          // +0x08
-        std::uint32_t reserved0C;
     };
-    static_assert(sizeof(ProcessRef) == 0x10);
+    static_assert(sizeof(ProcessRef) == 0x10);   // 0xc modelled + ABI padding to 8
     static_assert(offsetof(ProcessRef, id) == 0x08);
 
     // One attach point of a prop (stride 0x40).

@@ -5,7 +5,7 @@
 
 #include "engine/character/armor-rig.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "log.hpp"
 
 #include <windows.h>

@@ -12,12 +12,11 @@
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "log.hpp"             // TO1_LOG must precede engine/script.hpp
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "menu/loadseq.hpp"
 #include "net/match/match.hpp"
@@ -182,13 +181,13 @@ namespace net::ui::customize {
 
         int CurrentFaction()
         {
-            const uint8_t team = engine::lobby::OwnTeam();
+            const uint8_t team = net::match::Get().MyTeam();
             return team == 0xFF ? -1 : (team != 0 ? 1 : 0);
         }
 
         bool MenuIdle(uint64_t now)
         {
-            if (engine::lobby::MatchPhase() == 2) return false;
+            if (net::match::Get().lobbyPhase == 2) return false;
             if (menu::loadseq::HoldActive()) return false;
             if (net::match::Get().GetPhase() == net::match::Phase::FrontEndLoading) return false;
             const uint64_t ready = DC::Call<"task-want-load-levels-fully-spawned?">();
@@ -847,7 +846,7 @@ namespace net::ui::customize {
         void MatchFoundClose(uint64_t top, uint64_t now)
         {
             const bool ours = top == Page() || top == ChallengesPage();
-            if (!ours || engine::lobby::MatchPhase() != 2) {
+            if (!ours || net::match::Get().lobbyPhase != 2) {
                 if (g.matchPoppedTop && top != g.matchPoppedTop) {
                     g.matchPoppedTop = 0;
                     g.matchPopAt = 0;

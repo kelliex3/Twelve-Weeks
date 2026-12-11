@@ -7,11 +7,11 @@
 // Yields while t2r-ext is loaded; no sidecar is written.
 
 #include "sbteam.hpp"
+#include "net/base/net-common.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/locale.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/net-session.hpp"
@@ -36,17 +36,12 @@ namespace net::ui::sbteam {
         bool WantsSwap(bool& known)
         {
             known = false;
-            const uint8_t me = engine::lobby::LocalSlot();
-            if (me >= engine::lobby::kRosterMax) return false;
-            const int n = engine::lobby::RosterCount();
-            for (int i = 0; i < n; ++i) {
-                const uint8_t* e = engine::lobby::RosterEntry(i);
-                if (e && e[0] == me) {
-                    known = true;
-                    return core::WantsPhysicalSwap(e[0x31]);
-                }
-            }
-            return false;
+            const int me = net::session::MySlot();
+            if (me < 0 || me >= kMaxNetPlayers) return false;
+            const auto& p = net::match::Get().players[me];
+            if (!p.active) return false;
+            known = true;
+            return core::WantsPhysicalSwap(static_cast<uint8_t>(p.team & 1));
         }
 
         void Shift(int team, const char* leaf, float dy, int& moved)
@@ -94,7 +89,7 @@ namespace net::ui::sbteam {
             const int side = net::clan::Get().fac;   // ext clan_side_now: 1 WLF, 2 Seraphites
             if (side) return side == 1 ? 0 : 1;
             int me = net::session::MySlot();
-            if (me < 0) me = engine::lobby::LocalSlot();
+            if (me < 0) me = net::session::MySlot();
             const int team = net::match::Get().TeamOf(me);
             return team == 1 ? 0 : 1;                 // team 1 WLF pool -> 0, else 1 (Seraphites)
         }

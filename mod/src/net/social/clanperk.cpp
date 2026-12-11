@@ -16,7 +16,6 @@
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
@@ -77,12 +76,9 @@ namespace net::clan::perk {
         // functions (exe+0x4C120 / +0x4C150), 0 when either answer is unusable.
         int TeamGap()
         {
-            uint8_t* lo = engine::lobby::Object();
-            if (!lo)
-                return 0;
-            static auto allies  = GameFn<int(__fastcall*)(uint8_t*)>(0x4C120);
-            static auto enemies = GameFn<int(__fastcall*)(uint8_t*)>(0x4C150);
-            const int al = allies(lo), en = enemies(lo);
+            const auto& mt = net::match::Get();
+            const int al = mt.BlueLives();   // our side
+            const int en = mt.RedLives();
             if (al < 0 || al >= 250 || en < 0 || en >= 250)
                 return 0;
             return en - al;

@@ -1,7 +1,7 @@
 #include "placed-bomb.hpp"
+#include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
@@ -40,7 +40,7 @@ namespace net::match::placed_bomb {
         RemoveFn g_remove = nullptr;
         BlastFn g_blast = nullptr;
 
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
         int Me() { return net::session::MySlot(); }
         uint64_t Now() { return ::GetTickCount64(); }
 

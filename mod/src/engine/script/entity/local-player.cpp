@@ -1,6 +1,6 @@
 // ported from tools/ext/t2r-ext.c (kFnLocalPlayer, SglScoped, LocalHp)
 
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/memory/ptr.hpp"

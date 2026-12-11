@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include "engine/core/time/perf.hpp"
 
@@ -221,12 +222,50 @@ namespace engine::ptr {
         return p && Readable(reinterpret_cast<uintptr_t>(p), bytes);
     }
 
+    // Typed array convenience: `count` elements of T at p. Callers clamp the
+    // count first, so the product cannot overflow.
+    template <typename T>
+    inline bool ReadableArray(const T* p, size_t count)
+    {
+        return p && Readable(reinterpret_cast<uintptr_t>(p), count * sizeof(T));
+    }
+
+    // Typed, validated load: T{} when [p, p+sizeof(T)) is not readable.
+    // The one load used by every module (no per-file LoadU32/Load64 copies).
+    template <typename T>
+    inline T Load(const void* p)
+    {
+        T v{};
+        if (p && Readable(reinterpret_cast<uintptr_t>(p), sizeof(T)))
+            std::memcpy(&v, p, sizeof v);
+        return v;
+    }
+
     // Is [p, p+bytes) committed and writable? The ext's IsBadWritePtr: the engine's own
     // allocations (script arrays) are written through directly, and a read-only or guard
     // page must be refused before the write (the ext's AllocEntryBad).
     inline bool Writable(uintptr_t p, size_t bytes)
     {
         return detail::Cached(p, bytes, true);
+    }
+
+
+    // Typed, validated store: writes T only when [p, p+sizeof(T)) is writable.
+    // The write-side twin of Load.
+    template <typename T>
+    inline bool Store(void* p, const T& value)
+    {
+        if (!p || !Writable(reinterpret_cast<uintptr_t>(p), sizeof(T)))
+            return false;
+        std::memcpy(p, &value, sizeof value);
+        return true;
+    }
+
+    // Typed convenience: is this object pointer writable for `bytes`?
+    template <typename T>
+    inline bool Writable(T* p, size_t bytes = sizeof(T))
+    {
+        return p && Writable(reinterpret_cast<uintptr_t>(p), bytes);
     }
 
     // Is [p, p+bytes) committed executable memory? The one "is this code?" answer

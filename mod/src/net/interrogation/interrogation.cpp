@@ -3,6 +3,7 @@
 // See interrogation.hpp for the seam list and the documented inert gaps.
 
 #include "interrogation.hpp"
+#include "net/match/match.hpp"
 #include "interrogation-core.hpp"
 #include "lockbox-data.hpp"
 
@@ -10,7 +11,7 @@
 #include "log.hpp"              // TO1_LOG before engine/script.hpp (template)
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/audio/pcm.hpp"
 #include "lb-sting.hpp"
 #include "lb-spin.hpp"
@@ -18,7 +19,6 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "engine/script/lobby.hpp"
 #include "sid/sid.hpp"
 #include "net/anim/paired.hpp"
 #include "net/base/net-account.hpp"
@@ -500,7 +500,7 @@ namespace net::interrogation {
         if (ExtOwns()) return false;
         if (engine::flag::Present("t2r-no-interrogation.txt")) return false;
         return g_int.ok && g_int.on
-            && engine::lobby::Substate() == engine::lobby::kSubstateInMatch;
+            && net::match::Get().InLiveMatch();
     }
 
     void Tick(uint64_t now)
@@ -512,7 +512,7 @@ namespace net::interrogation {
 
         // Not yet in a match: if we were live, bump the generation so any
         // in-flight reply belongs to the match we just left, then clear.
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) {
+        if (!net::match::Get().InLiveMatch()) {
             if (g_live_frame) {
                 ++g_gen;
                 g_live_frame = 0;
@@ -591,28 +591,28 @@ namespace net::interrogation {
         // (SetWinningMap pattern); the ext lobby +0x2b84 lives top-up + the
         // tie-break clock-end writes are now applied when the object is writable.
         // (FEATURES noted no seam; seam present. Honest: live-unverified.)
-        uint8_t* lo = engine::lobby::Object();
-        if (lo && engine::ptr::Writable(reinterpret_cast<uintptr_t>(lo) + 0x2b84, 8)
-            && !(engine::frame::Count() % 30)) {
-            int32_t* lv = reinterpret_cast<int32_t*>(lo + 0x2b84);
+        auto& mt = net::match::Get();
+        // Respawn on: keep both teams' lives above the floor (same amount each).
+        if (!(engine::frame::Count() % 30)) {
+            int lv[2] = { mt.teamLives[0], mt.teamLives[1] };
             if (lv[0] >= 0 && lv[1] >= 0 && lv[0] < 10000 && lv[1] < 10000
                 && (lv[0] < core::kLivesFloor || lv[1] < core::kLivesFloor)) {
                 lv[0] += core::kLivesAdd; lv[1] += core::kLivesAdd;
+                mt.SetLivesAbsolute(lv[0], lv[1]);
                 TO1_LOG("interrogation: team lives topped up -> %d / %d\n", lv[0], lv[1]);
             }
         }
         // Tie-break clock-end: last seconds -> lives reflect progress verdict.
-        if (lo && !g_int.ended && g_int.win < 0 && lo[0x2b94] && !lo[0x2ca4]
-            && engine::ptr::Writable(reinterpret_cast<uintptr_t>(lo) + 0x2b84, 8)) {
-            float* tm = reinterpret_cast<float*>(lo + 0x2b8c);
-            if (tm[0] > 0.0f && tm[1] <= 3.0f) {
-                int32_t* lv = reinterpret_cast<int32_t*>(lo + 0x2b84);
+        if (!g_int.ended && g_int.win < 0 && mt.MatchRunning() && !mt.MatchExpired()) {
+            const float tm0 = mt.matchTimer.Duration(), tm1 = mt.matchTimer.Remaining();
+            if (tm0 > 0.0f && tm1 <= 3.0f) {
+                int lv[2] = { mt.teamLives[0], mt.teamLives[1] };
                 const int need = core::Need(g_int);
                 int s0 = g_int.st[0], s1 = g_int.st[1];
                 int p0 = g_int.p[0] > need ? need : g_int.p[0], p1 = g_int.p[1] > need ? need : g_int.p[1];
                 int w = s0 != s1 ? (s0 > s1 ? 0 : 1) : p0 != p1 ? (p0 > p1 ? 0 : 1) : -1;
                 int want0 = w < 0 ? 50 : w == 0 ? 51 : 50, want1 = w < 0 ? 50 : w == 1 ? 51 : 50;
-                if (lv[0] != want0 || lv[1] != want1) { lv[0] = want0; lv[1] = want1; }
+                if (lv[0] != want0 || lv[1] != want1) mt.SetLivesAbsolute(want0, want1);
             }
         }
 
@@ -803,7 +803,7 @@ namespace net::interrogation {
         if (ExtOwns()) return;
         if (engine::flag::Present("t2r-no-interrogation.txt")) return;
         if (senderSlot >= kMaxNetPlayers) return;
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return;
+        if (!net::match::Get().InLiveMatch()) return;
 
         const int me = MySlot();
 
@@ -952,7 +952,7 @@ namespace net::interrogation {
     bool DefenseBonus(int actorSlot, int victimSlot, const float actorPos[3])
     {
         if (!Active() || actorSlot < 0 || actorSlot >= kMaxNetPlayers) return false;
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return false;
+        if (!net::match::Get().InLiveMatch()) return false;
         if (victimSlot >= 0 && victimSlot < kMaxNetPlayers
             && NetPlayers::SlotIsFriendly(actorSlot)
                 == NetPlayers::SlotIsFriendly(victimSlot)) return false;   // same team

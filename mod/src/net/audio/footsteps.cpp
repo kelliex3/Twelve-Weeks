@@ -9,7 +9,7 @@
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "gameplay/melee.hpp"
 #include "gameplay/slowdown.hpp"

@@ -4,7 +4,7 @@
 
 #include "boot.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

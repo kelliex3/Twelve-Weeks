@@ -1,6 +1,6 @@
 // ported from tools/ext/t2r-ext.c (ProcWorld)
 
-#include "engine/script/transform.hpp"
+#include "engine/script/entity/transform.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "log.hpp"
@@ -15,22 +15,30 @@ namespace engine::transform {
 
     namespace {
 
+        constexpr int kLocatorFloats = 16;   // the engine locator read's buffer
+        constexpr int kOutFloats     = 8;    // position xyz + quaternion xyzw
 
+        using FnLoc = const float* (__fastcall*)(void*, float*);
+
+    }
+
+    bool ProcessWorld(const types::Process* process, float out[8])
+    {
+        if (!process || !out || !engine::ptr::Readable(&process->world))
+            return false;
+
+        float locator[kLocatorFloats] = {};
+        const float* l = engine::exe::Function<FnLoc>(addresses::kProcessWorld)(
+            const_cast<types::WorldTransform*>(&process->world), locator);
+        if (!l)
+            return false;
+        std::memcpy(out, l, kOutFloats * sizeof(float));
+        return true;
     }
 
     bool ProcessWorld(uintptr_t process, float out[8])
     {
-        if (!engine::ptr::Readable(process + 0x100, 0x50))
-            return false;
-
-        using FnLoc = const float* (__fastcall*)(void*, float*);
-        const auto fn = reinterpret_cast<FnLoc>(engine::exe::GameModule() + addresses::kProcessWorld);
-        float b[16];
-        const float* l = fn(reinterpret_cast<void*>(process + 0x100), b);
-        if (!l)
-            return false;
-        std::memcpy(out, l, 32);
-        return true;
+        return ProcessWorld(reinterpret_cast<const types::Process*>(process), out);
     }
 
     bool ProcessPosition(uintptr_t process, Vector3& out)

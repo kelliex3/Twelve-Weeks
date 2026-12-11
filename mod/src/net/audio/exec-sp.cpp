@@ -50,7 +50,7 @@ namespace net::audio::exec_sp {
         {
             if (!ent || ent == ~0ULL || !cue.name || !cue.joint)
                 return ~0ULL;
-            return DC::Call<"play-sound-at-joint">(
+            return AUDIO::PLAY_SOUND_AT_JOINT(
                 SID(cue.name), ent, SID(cue.joint), 0ull, 0ull);
         }
 

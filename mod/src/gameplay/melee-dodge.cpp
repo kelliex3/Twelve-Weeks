@@ -514,7 +514,7 @@ void MdgWhiffWhoosh(uint64_t ent, uint64_t weapon, int slot)
     }
     if (net::match::bloodbuild::core::IsKnife(weapon)) ev = "sfx-weapon-switchblade-whoosh";
     uint64_t a[5] = { SID(ev), ent, SID("r_wrist"), 0, 0 };
-    DC::Call<"play-sound-at-joint">(5, a);
+    AUDIO::PLAY_SOUND_AT_JOINT(5, a);
 }
 
 void JoypadDisable(uint64_t command, bool disable) noexcept

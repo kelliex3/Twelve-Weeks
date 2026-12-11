@@ -1,10 +1,10 @@
 // Native debug FREE CAMERA (ext g_fcam_on), see free-camera.hpp.
 
-#include "engine/render/free-camera.hpp"
+#include "engine/render/camera/free-camera.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/render/render-camera.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "engine/input/pad/pad.hpp"

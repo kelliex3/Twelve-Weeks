@@ -1,7 +1,7 @@
 #include "stockpickup.hpp"
+#include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/match/supplybox.hpp"
 #include "sid/sid.hpp"
 
@@ -29,7 +29,7 @@ namespace net::match::stockpickup {
         SpawnFn g_spawn = nullptr;
         PosFn g_pos = nullptr;
 
-        bool InMatch() { return engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool InMatch() { return net::match::Get().InLiveMatch(); }
 
         bool IsAmmo(uint64_t id)
         {

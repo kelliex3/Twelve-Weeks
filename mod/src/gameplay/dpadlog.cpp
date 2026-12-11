@@ -15,7 +15,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/gui2-low.hpp"
+#include "engine/script/ui/gui2-low.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"

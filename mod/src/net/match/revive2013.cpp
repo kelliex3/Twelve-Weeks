@@ -1,7 +1,7 @@
 #include "revive2013.hpp"
+#include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"
@@ -54,7 +54,7 @@ namespace net::match::revive2013 {
         if (Off()) return false;
         if (vic >= kMaxNetPlayers) return false;
         if (net::match::downed::IsDown()) return false;                 // reviver can't be downed
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return false;
+        if (!net::match::Get().InLiveMatch()) return false;
 
         // kneel help-up chain when `revive_nr` clips are loaded; native table seam.
         g.rvnr = ReviveNr();
@@ -108,7 +108,7 @@ namespace net::match::revive2013 {
     {
         if (Off() || slot >= kMaxNetPlayers) return false;
         if (!net::match::downed::IsDown()) return false;                // lying downed, alive
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return false;
+        if (!net::match::Get().InLiveMatch()) return false;
         g.vic = 1;
         return true;                                                    // `paired` victim half; no raw `uc4_stop`
     }

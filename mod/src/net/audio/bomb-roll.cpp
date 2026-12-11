@@ -10,7 +10,7 @@
 #include "boot.hpp"
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/flag.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/script/script.hpp"     // DcValue, DC::GetFunctionAddress / DC::Call
 
 #include <safetyhook.hpp>
@@ -389,7 +389,7 @@ namespace net::audio::bomb_roll {
                 else if (p.kind == static_cast<int>(core::Kind::PipeBomb))
                     ev = "sfx-pipe-bomb-imp";
                 if (ev) {
-                    const uint64_t r = DC::Call<"play-sound-at-joint">(
+                    const uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(
                         SID(ev), p.h, 0ull, 0ull, 0ull);
                     acceptedByEngine = r != ~0ULL;
                     if (LogCapped())

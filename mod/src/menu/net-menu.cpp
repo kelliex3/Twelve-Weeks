@@ -1,7 +1,7 @@
 #include "menu/net-menu.hpp"
 #include "anim.hpp"
 #include "engine/render/debugdraw.hpp"
-#include "engine/script/meshray.hpp"
+#include "engine/script/world/meshray.hpp"
 #include "gameplay/barrel-check.hpp"
 #include "log.hpp"
 #include "net-hooks.hpp"

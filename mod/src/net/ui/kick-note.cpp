@@ -3,6 +3,7 @@
 // notice 0xBB producer; this module owns the MP-menu page that must be closed.
 
 #include "kick-note.hpp"
+#include "net/online/net-session.hpp"
 #include "kick-note-core.hpp"
 
 #include "boot.hpp"
@@ -10,10 +11,9 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/ui/notice.hpp"
 #include "menu/loadseq.hpp"
 #include "net/ui/launch-notice.hpp"
@@ -198,7 +198,7 @@ namespace net::ui::kick_note {
         g.pushes = 0;
         if (g.st != State::Up) g.st = State::Due;
         TO1_LOG("kick note: \"%.120s\" -> due (substate %d)\n", text,
-            static_cast<int>(engine::lobby::Substate()));
+            net::session::MenuSubstate());
         return true;
     }
 
@@ -217,7 +217,7 @@ namespace net::ui::kick_note {
         g.pushes = 0;
         g.st = State::Due;
         TO1_LOG("kick note: note \"%s\" -> due (substate %d)\n", title,
-            static_cast<int>(engine::lobby::Substate()));
+            net::session::MenuSubstate());
         return true;
     }
 

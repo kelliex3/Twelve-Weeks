@@ -7,7 +7,7 @@
 #include "stun-cough-pcm.hpp"
 
 #include "boot.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "gameplay/stun-lock.hpp"
 #include "log.hpp"

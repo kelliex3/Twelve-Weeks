@@ -6,7 +6,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/math.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/types/draw-control.hpp"
 #include "log.hpp"
 

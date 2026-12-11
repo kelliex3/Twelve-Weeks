@@ -12,7 +12,7 @@
 #include "net-player.hpp"
 #include "net-debug.hpp"
 #include "engine/core/time/framecap.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/input/pad/pad.hpp"

@@ -1,8 +1,8 @@
 #include "privlobby.hpp"
+#include "net/match/match.hpp"
 
 #include "log.hpp"                  // TO1_LOG must precede engine/script.hpp
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"        // MENU2
 #include "net/base/net-account.hpp"
 #include "net/match/match-liveness.hpp"
@@ -52,7 +52,7 @@ namespace net::ui::privlobby {
         Runtime g;
         PrivateRules g_pv;
 
-        bool PvLive() { return g_pv.on && engine::lobby::Substate() == engine::lobby::kSubstateInMatch; }
+        bool PvLive() { return g_pv.on && net::match::Get().InLiveMatch(); }
 
     } // namespace
 
@@ -179,7 +179,7 @@ namespace net::ui::privlobby {
         }
 
         // in-match rules (op 0xF8 sub 9), once
-        if (engine::lobby::Substate() == engine::lobby::kSubstateInMatch && !g_pv.asked) {
+        if (net::match::Get().InLiveMatch() && !g_pv.asked) {
             Ask(core::kRulesSub, "");
             g_pv.asked = 1;
         }

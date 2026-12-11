@@ -4,6 +4,7 @@
 
 #include "exe.hpp"
 #include "engine/core/memory/memory.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 #include <windows.h>
 
@@ -64,6 +65,24 @@ namespace engine::scan {
         std::sort(sites.begin(), sites.end());
         sites.erase(std::unique(sites.begin(), sites.end()), sites.end());
         return sites;
+    }
+
+    bool Pinned(const Patterns::Pattern& pat, std::uintptr_t at)
+    {
+        Utility::memory::Pattern p(pat);
+        auto* bytes = reinterpret_cast<std::uint8_t*>(at);
+        if (!bytes || !engine::ptr::Readable(bytes, pat.size))
+            return false;
+        return p.find(bytes, pat.size) == bytes;
+    }
+
+    bool Rel32Targets(std::uintptr_t at, std::size_t rel32Offset, std::uintptr_t target)
+    {
+        const std::uintptr_t operand = at + rel32Offset;
+        if (!engine::ptr::Readable(operand, sizeof(std::int32_t)))
+            return false;
+        const auto rel = engine::ptr::Load<std::int32_t>(reinterpret_cast<const void*>(operand));
+        return operand + sizeof(std::int32_t) + static_cast<std::int64_t>(rel) == target;
     }
 
 } // namespace engine::scan

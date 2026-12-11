@@ -1,8 +1,8 @@
 #include "engine/input/keybind.hpp"
+#include "net/match/match.hpp"
 
 #include "log.hpp"
 
-#include "engine/script/lobby.hpp"
 #include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
@@ -66,7 +66,7 @@ namespace engine::keybind {
         const bool down = vk
             && engine::window::Focused()
             && engine::text_input::Holder() != engine::text_input::Owner::Chat
-            && engine::lobby::Substate() == engine::lobby::kSubstateInMatch
+            && net::match::Get().InLiveMatch()
             && (::GetAsyncKeyState(vk) & engine::window::kAsyncDownBit);
 
         if (down && !g_was) {

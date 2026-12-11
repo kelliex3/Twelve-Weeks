@@ -3,7 +3,7 @@
 #include "melee-bridge.hpp"
 
 #include "engine/core/time/frame.hpp"
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
@@ -274,7 +274,7 @@ namespace net::match::melee_bridge {
                 if (strength < 2 && body == lastEnt && now - lastMs < 1500) { alt ^= 1; if (alt) pn = "sfx-unarmed-breaker-face-skin"; }
                 else alt = 0;
                 lastEnt = body; lastMs = now;
-                DC::Call<"play-sound-at-joint">(SID(pn), body, SID("headb"), 0, 0);
+                AUDIO::PLAY_SOUND_AT_JOINT(SID(pn), body, SID("headb"), 0, 0);
             }
             void HitFxConfirm(uint8_t) override {}  // blade / blunt FX confirm needs the contact FX
             bool PredBlocked(uint8_t slot) override

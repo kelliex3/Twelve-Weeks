@@ -28,6 +28,8 @@
 // camera *modification* or a track evaluator (that larger gap is in PHASE1.md §5).
 // FOV is not captured here; the ext reads it separately from camera-get-fov-degrees.
 
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstdint>
 
@@ -43,19 +45,14 @@ namespace engine::render_camera {
     // Quaternion::rotate(Vector3(0,0,1)) in sid.hpp.
     inline void ForwardFromQuaternion(const float q[4], float out[3]) noexcept
     {
-        const float tx = 2.0f * q[1];       // 2 * (q.y*vz - q.z*vy), v = +Z
-        const float ty = -2.0f * q[0];      // 2 * (q.z*vx - q.x*vz)
-        const float tz = 0.0f;              // 2 * (q.x*vy - q.y*vx)
-        out[0] = q[3] * tx + (q[1] * tz - q[2] * ty);
-        out[1] = q[3] * ty + (q[2] * tx - q[0] * tz);
-        out[2] = 1.0f + q[3] * tz + (q[0] * ty - q[1] * tx);
+        const float axis[3] = { 0.0f, 0.0f, 1.0f };
+        engine::math::QRotate(q, axis, out);
     }
 
     // ext rcam_capture: the captured quaternion must be finite and near unit length.
     inline bool QuaternionOk(const float q[4]) noexcept
     {
-        const float n = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
-        return std::isfinite(n) && n > 0.9f && n < 1.1f;
+        return engine::math::UnitQuat(q, 0.1f);
     }
 
     // A published (timestamp != 0) snapshot younger than kMaxAgeMs.
@@ -65,6 +62,12 @@ namespace engine::render_camera {
     }
 
     // ---- engine-facing API --------------------------------------------------------
+
+    // The local player's camera manager (ext IcamManager), or nullptr.
+    uint8_t* Manager();
+
+    // Does `dst` point at the manager's main view?
+    bool IsMainView(const void* dst);
 
     // Install the read-only observer. Safe to call more than once; logs and returns
     // false if this exe build does not match the ext's pinned call-site signature.

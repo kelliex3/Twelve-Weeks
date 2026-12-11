@@ -23,6 +23,9 @@ namespace net::session {
 
     bool     IsRunning();
     bool     IsConnected();
+    // Menu-world stand-in for the engine's 0/1/2 substate: 0 idle, 1 connecting,
+    // 2 connected (what loadseq / titlebg used the raw byte for).
+    int      MenuSubstate();
     bool     IsHost();
     NetRole  Role();
     int      MySlot();

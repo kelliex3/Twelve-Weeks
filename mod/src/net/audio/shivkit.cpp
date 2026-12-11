@@ -272,7 +272,7 @@ namespace gameplay::shivkit {
             if (!ent) continue;
             uint64_t r = 0;
             if (R->kind == 0) {           // sound at a joint
-                r = DC::Call<"play-sound-at-joint">(R->sid, ent, R->joint, 0, 0);
+                r = AUDIO::PLAY_SOUND_AT_JOINT(R->sid, ent, R->joint, 0, 0);
             } else if (R->kind == 2) {    // voice: one per speaker, tiered
                 const int sp = qe.role ? 1 : 0;
                 const int tier = VoxTier(R->name);

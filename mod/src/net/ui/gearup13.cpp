@@ -6,17 +6,17 @@
 // never pushed twice.
 
 #include "gearup13.hpp"
+#include "net/match/match.hpp"
 #include "gearup13-core.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "gameplay/loadout/weapons.hpp"
 #include "log.hpp"             // TO1_LOG must be visible before engine/script.hpp
@@ -637,25 +637,21 @@ static Loadout Current() noexcept
 {
     Loadout l;
     DefaultCustom(l);
-    uint8_t* o = engine::lobby::RawObject();
-    if (o && engine::ptr::Readable(reinterpret_cast<uintptr_t>(o) + 0x2c58, 0x30)) {
-        std::memcpy(l.w, o + 0x2c58, 12);
-        std::memcpy(l.k, o + 0x2c78, 24);
+    const int slot = SlotOfIndex(g_store.active);
+    if (slot >= 0) {
+        l = g_store.custom[slot];
+        l.s4 = g_store.s4[slot];
+    } else {
+        l.s4 = g_s4Current;
     }
-    l.s4 = g_s4Current;
     return l;
 }
 static bool WriteLobby(const Loadout& l, bool forced) noexcept
 {
     if (!forced && !ValidLoadout(l)) return false;
-    uint8_t* o = engine::lobby::RawObject();
-    if (!o || !engine::ptr::Writable(reinterpret_cast<uintptr_t>(o) + 0x2c58, 0x30)) return false;
-    std::memcpy(o + 0x2c58, l.w, 12);
-    std::memcpy(o + 0x2c78, l.k, 24);
-    *reinterpret_cast<uint64_t*>(o + 0x2c70) = l.k[0] | l.k[1] | l.k[2];
     g_s4Current = l.s4;
     const int slot = SlotOfIndex(g_store.active);
-    if (slot >= 0) { g_store.s4[slot] = l.s4; SkillsSave(); }
+    if (slot >= 0) { g_store.custom[slot] = l; g_store.s4[slot] = l.s4; SkillsSave(); }
     return true;
 }
 
@@ -668,16 +664,17 @@ static int g_pending = 0;   // loadout index + 1, 0 = none
 static void SnapTake()
 {
     g_snap = Snapshot{};
-    uint8_t* o = engine::lobby::RawObject();
-    if (!o || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(o) + 0x2c58, 0x30)) return;
-    std::memcpy(g_snap.w, o + 0x2c58, 12);
-    std::memcpy(g_snap.k, o + 0x2c78, 24);
-    g_snap.mask = *reinterpret_cast<uint64_t*>(o + 0x2c70);
+    const int slot = SlotOfIndex(g_store.active);
+    if (slot < 0) return;
+    const Loadout& c = g_store.custom[slot];
+    std::memcpy(g_snap.w, c.w, sizeof g_snap.w);
+    std::memcpy(g_snap.k, c.k, sizeof g_snap.k);
+    g_snap.mask = c.k[0] | c.k[1] | c.k[2];
     g_snap.ok = true;
 }
 static void SnapTick()
 {
-    if (g_pending && !engine::lobby::InMatch()) {
+    if (g_pending && !net::match::Get().InLiveMatch()) {
         const int idx = g_pending - 1;
         uint64_t s4 = 0;
         const Loadout& l = SavedLoadout(idx, s4);
@@ -690,13 +687,13 @@ static void SnapTick()
         return;
     }
     if (!g_snap.ok || !g_pending) return;
-    uint8_t* o = engine::lobby::RawObject();
-    if (!o || !engine::ptr::Writable(reinterpret_cast<uintptr_t>(o) + 0x2c58, 0x30)) return;
-    if (std::memcmp(g_snap.w, o + 0x2c58, 12) || std::memcmp(g_snap.k, o + 0x2c78, 24)
-        || g_snap.mask != *reinterpret_cast<uint64_t*>(o + 0x2c70)) {
-        std::memcpy(o + 0x2c58, g_snap.w, 12);
-        std::memcpy(o + 0x2c78, g_snap.k, 24);
-        *reinterpret_cast<uint64_t*>(o + 0x2c70) = g_snap.mask;
+    const int slot = SlotOfIndex(g_store.active);
+    if (slot < 0) return;
+    Loadout& c = g_store.custom[slot];
+    if (std::memcmp(g_snap.w, c.w, 12) || std::memcmp(g_snap.k, c.k, 24)
+        || g_snap.mask != (c.k[0] | c.k[1] | c.k[2])) {
+        std::memcpy(c.w, g_snap.w, 12);
+        std::memcpy(c.k, g_snap.k, 24);
     }
 }
 
@@ -1455,9 +1452,6 @@ static OptView ViewOption(const Option& o, const Loadout& cur)
 static void Commit()
 {
     Loadout cur = Current();
-    uint8_t* o = engine::lobby::RawObject();
-    if (o && engine::ptr::Writable(reinterpret_cast<uintptr_t>(o) + 0x2c70, 8))
-        *reinterpret_cast<uint64_t*>(o + 0x2c70) = cur.k[0] | cur.k[1] | cur.k[2];
     UserEdit();                          // ext gu_commit: this edit supersedes a pending launcher file
     const int slot = SlotOfIndex(g_store.active);
     if (slot >= 0 && ValidLoadout(cur)) {
@@ -2758,8 +2752,8 @@ void Tick(uint64_t now)
     // The countdown ended (or the match was cancelled): ext lo_choose() pops
     // the list so the level start sees the usual page stack.
     if (postmatch::Lo() == postmatch::LoState::Choose) {
-        const int phase = engine::lobby::MatchPhase();
-        const int code = engine::lobby::FlowCode();
+        const int phase = net::match::Get().lobbyPhase;
+        const int code = net::match::Get().FlowCode();
         if (code >= 0 && (phase != 2 || code < 100 || code >= 130)) {
             postmatch::NoteLoadoutClose();
             LeavePage();
@@ -2811,7 +2805,7 @@ void Tick(uint64_t now)
     if (g.view == 1) {
         LoadoutNameText(g_store.active, head, sizeof head);
     } else if (lo == postmatch::LoState::Choose) {
-        const int code = engine::lobby::FlowCode();
+        const int code = net::match::Get().FlowCode();
         int left = code >= 100 ? code - 100 : (code >= 0 ? code : 0);
         if (left > 99) left = 99;
         std::snprintf(head, sizeof head,

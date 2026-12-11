@@ -10,10 +10,16 @@ namespace engine::vtable_slots {
 
     // The Player / Character interface.
     namespace character {
-        inline constexpr std::size_t kLook       = 0x390;  // look-sid getter
-        inline constexpr std::size_t kPropSet    = 0x620;  // prop-set table getter
-        inline constexpr std::size_t kUsesAmmo   = 0xBF8;  // uses-ammo? vfunc
-        inline constexpr std::size_t kHeldWeapon = 0xD38;  // held-weapon getter
+        inline constexpr std::size_t kLook            = 0x390;  // look-sid getter
+        inline constexpr std::size_t kEffectInfoBuilder = 0x508; // the character's effect-info builder
+        inline constexpr std::size_t kPropSet         = 0x620;  // prop-set table getter
+        inline constexpr std::size_t kUsesAmmo        = 0xBF8;  // uses-ammo? vfunc
+        inline constexpr std::size_t kHeldWeapon      = 0xD38;  // held-weapon getter
+    }
+
+    // The EffectControl (the object a character's effect events go through).
+    namespace effect_control {
+        inline constexpr std::size_t kFireEffect = 0x48;
     }
 
     // The TAB backpack anim controller.

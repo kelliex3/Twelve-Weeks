@@ -3,10 +3,10 @@
 #include "engine/types/body.hpp"
 
 #include "engine/types/draw-control.hpp"
-#include "engine/script/joints.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/joints.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/script/transform.hpp"
+#include "engine/script/entity/transform.hpp"
 
 #include <cmath>
 

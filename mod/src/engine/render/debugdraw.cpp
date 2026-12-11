@@ -6,6 +6,7 @@
 #include "engine/core/config/gameinfo.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 #include "log.hpp"
@@ -115,10 +116,7 @@ namespace engine::debugdraw {
 		}
 		const uintptr_t allocFromContext = callSite + 5 +
 			*reinterpret_cast<const int32_t*>(callSite + 1);
-		static const unsigned char kAllocPrologue[] = {
-			0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x8B, 0x02 };
-		if (memcmp(reinterpret_cast<const void*>(allocFromContext), kAllocPrologue,
-				sizeof(kAllocPrologue)) != 0) {
+		if (!engine::scan::Pinned(Patterns::Memory_AllocFromContext_Prologue, allocFromContext)) {
 			TO1_LOG("[debugdraw] Memory_AllocFromContext prologue mismatch @ 0x%llx; leaving init gate untouched.\n",
 				static_cast<unsigned long long>(allocFromContext - s_base));
 			return false;

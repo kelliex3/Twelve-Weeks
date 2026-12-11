@@ -1,4 +1,6 @@
 #include "match.hpp"
+
+#include "net/online/net-session.hpp"
 #include "anim.hpp"
 #include "net-common.hpp"
 #include "net-session.hpp"
@@ -84,6 +86,53 @@ namespace net::match {
     // Blue = OUR side, red = theirs
     int Match::BlueLives() const { return teamLives[(MyTeam() == 1) ? 1 : 0]; }
     int Match::RedLives() const  { return teamLives[(MyTeam() == 1) ? 0 : 1]; }
+
+    namespace {
+        // Active slots as a compact list.
+        int CompactSlots(const Match& m, int out[kMaxNetPlayers])
+        {
+            int n = 0;
+            for (int s = 0; s < kMaxNetPlayers; ++s)
+                if (m.players[s].active)
+                    out[n++] = s;
+            return n;
+        }
+    }
+
+    int Match::RosterCount() const
+    {
+        int slots[kMaxNetPlayers];
+        return CompactSlots(*this, slots);
+    }
+
+    const char* Match::RosterName(int i) const
+    {
+        int slots[kMaxNetPlayers];
+        const int n = CompactSlots(*this, slots);
+        return i >= 0 && i < n ? players[slots[i]].name : "";
+    }
+
+    int Match::RosterSorted(int idx[kMaxNetPlayers], int enemy[kMaxNetPlayers]) const
+    {
+        int slots[kMaxNetPlayers];
+        const int n = CompactSlots(*this, slots);
+        const int me = net::session::MySlot();
+        const int mine = MyTeam() & 1;
+        int r = 0;
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < n && r < kMaxNetPlayers - 1; ++i) {
+                const int s = slots[i];
+                if (s == me)
+                    continue;
+                const bool en = (players[s].team & 1) != mine;
+                if (en != (pass != 0))
+                    continue;
+                idx[r] = i;
+                enemy[r] = en ? 1 : 0;
+                ++r;
+            }
+        return r;
+    }
 
     int Match::MapIndex() const
     {

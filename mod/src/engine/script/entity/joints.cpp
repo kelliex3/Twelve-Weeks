@@ -1,6 +1,6 @@
 // joints.cpp - get-joint-locator + the locator reader (ext gx_joint_pos).
 
-#include "engine/script/joints.hpp"
+#include "engine/script/entity/joints.hpp"
 
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"

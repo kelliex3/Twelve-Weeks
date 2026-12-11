@@ -26,8 +26,8 @@
 #include "gameplay/melee-duel-parry.hpp"
 #include "gameplay/ctxdown.hpp"
 #include "gameplay/dcounter.hpp"
-#include "engine/script/local-player.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/local-player.hpp"
+#include "engine/script/entity/object.hpp"
 #include "net/match/match-liveness.hpp"
 
 #include <algorithm>

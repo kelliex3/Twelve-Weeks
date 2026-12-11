@@ -2,7 +2,7 @@
 
 #include "ctxdown.hpp"
 
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "sid/sid.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/pairshift.hpp"

@@ -4,9 +4,9 @@
 
 #include "engine/core/math.hpp"
 
-#include "engine/render/render-camera.hpp"
-#include "engine/script/object.hpp"
-#include "engine/script/raycast.hpp"
+#include "engine/render/camera/render-camera.hpp"
+#include "engine/script/entity/object.hpp"
+#include "engine/script/world/raycast.hpp"
 #include "engine/script/script.hpp"
 
 #include <windows.h>

@@ -7,7 +7,7 @@
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"
 #include "music-hold.hpp"

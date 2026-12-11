@@ -3,15 +3,15 @@
 // stinger goes through the data-guarded sink in loadseq-sting.hpp.
 
 #include "loadseq.hpp"
+#include "net/online/net-session.hpp"
 #include "loadseq-core.hpp"
 #include "loadseq-sting.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/ui/launch-notice.hpp"
 #include "log.hpp"
 
@@ -245,7 +245,7 @@ namespace menu::loadseq {
             bool resumeOut = false;
             if (g.resume) {
                 const float bfv = HUD::GET_BLACK_FADE();
-                const uint8_t sub = engine::lobby::Substate();
+                const uint8_t sub = net::session::MenuSubstate();
                 const bool released = (bfv < 0.02f && sub != 1) || sub == 2;
                 if ((released && bfv < 0.02f)
                     || (g.rsT0 && now - g.rsT0 > kResumeCapMs)) {
@@ -327,7 +327,7 @@ namespace menu::loadseq {
 
         if (!found) {
             if (g.active && g.t0 && !g.resume && !g.outAt && !g.disabled
-                && engine::lobby::Substate() == 1) {
+                && net::session::MenuSubstate() == 1) {
                 // The engine popped the page during a menu-world load: push it
                 // back on the title stack for the hand-off fade.
                 DC::Call<"menu2-page-stack-enable-sounds">(MenuStack::main, 0);

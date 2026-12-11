@@ -12,7 +12,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/online/requeue.hpp"
 
 #include <safetyhook.hpp>

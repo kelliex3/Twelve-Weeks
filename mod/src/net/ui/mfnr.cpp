@@ -8,6 +8,8 @@
 // matchflow_widgets.py / nr_style.py (engine::widget::Page returns 0).
 
 #include "mfnr.hpp"
+#include "net/online/net-session.hpp"
+#include "net/match/match.hpp"
 #include "mfnr-core.hpp"
 #include "nrui.hpp"
 
@@ -21,13 +23,12 @@
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "sid/sid.hpp"
 
@@ -41,6 +42,9 @@
 namespace net::ui::mfnr {
 
     namespace {
+
+        int g_voteMap = -1;   // the vote's winning map (was written into the lobby object)
+
 
         namespace core = net::ui::mfnr::core;
         namespace nrcore = net::ui::nrui::core;
@@ -306,7 +310,7 @@ namespace net::ui::mfnr {
             }
 
             if (core::Decided(g.m)) {
-                engine::lobby::SetWinningMap(g.m.w);
+                g_voteMap = g.m.w;
                 if (g.loggedW != g.m.w) {
                     g.loggedW = g.m.w;
                     TO1_LOG("mfnr: vote closed, map %d (%s) -> lobby map byte\n",
@@ -472,21 +476,18 @@ namespace net::ui::mfnr {
         int TeamTab(const char* name)
         {
             if (!name || !name[0]) return 0;
-            const int n = engine::lobby::RosterCount();
-            if (n <= 0 || n > static_cast<int>(core::kPlayers)) return 0;
-            const uint8_t local = engine::lobby::LocalSlot();
+            auto& mt = net::match::Get();
+            const int local = net::session::MySlot();
             int mine = -1, who = -1;
-            for (int i = 0; i < n; ++i) {
-                const uint8_t* e = engine::lobby::RosterEntry(i);
-                if (!e) continue;
-                if (i == static_cast<int>(local)) mine = e[0x31] & 1;
-                char nm[48];
-                if (engine::lobby::RosterName(i, nm, sizeof nm)
-                    && std::strncmp(nm, name, 20) == 0)
-                    who = e[0x31] & 1;
+            for (int s = 0; s < kMaxNetPlayers; ++s) {
+                const auto& p = mt.players[s];
+                if (!p.active) continue;
+                if (s == local) mine = p.team & 1;
+                if (std::strncmp(p.name, name, 20) == 0)
+                    who = p.team & 1;
             }
             if (mine < 0) {
-                const uint8_t t = engine::lobby::OwnTeam();
+                const int t = mt.MyTeam();
                 if (t != 0xFF) mine = t & 1;
             }
             return who < 0 ? 0 : (who == mine ? 1 : 2);
@@ -663,11 +664,9 @@ namespace net::ui::mfnr {
         // byte the vote wrote (ext mf_backdrop(o[0x18])).
         int LobbyMap() noexcept
         {
-            const uint8_t* o = engine::lobby::Object();
-            if (!o) return 0;
-            const uintptr_t p = reinterpret_cast<uintptr_t>(o) + 0x18;
-            return engine::ptr::Readable(p, 1)
-                ? static_cast<int>(*reinterpret_cast<const volatile uint8_t*>(p)) : 0;
+            if (g_voteMap >= 0) return g_voteMap;
+            const int m = net::match::Get().MapIndex();
+            return m >= 0 ? m : 0;
         }
 
         void Backdrop()
@@ -682,11 +681,12 @@ namespace net::ui::mfnr {
         // 5 ready sent, 6 started. The ext uses this for the loading hold.
         int LobbyMatchState() noexcept
         {
-            const uint8_t* o = engine::lobby::Object();
-            if (!o) return -1;
-            const uintptr_t p = reinterpret_cast<uintptr_t>(o) + 0x2b80;
-            return engine::ptr::Readable(p, 1)
-                ? static_cast<int>(*reinterpret_cast<const volatile uint8_t*>(p)) : -1;
+            // native mapping of the engine's 2..6 states: searching/lobby, countdown, live.
+            const auto& mt = net::match::Get();
+            if (mt.InLiveMatch()) return 6;
+            if (mt.lobbyPhase == 2) return 4;   // countdown / waiting for players
+            if (mt.lobbyPhase >= 0) return 2;   // lobby / searching
+            return -1;
         }
 
         void PadHint()
@@ -1328,9 +1328,9 @@ namespace net::ui::mfnr {
         int Code()
         {
             if (Disabled()) return 0;
-            if (engine::lobby::MatchPhase() != 2 || engine::lobby::InMatch())
+            if (net::match::Get().lobbyPhase != 2 || net::match::Get().InLiveMatch())
                 return 0;
-            return engine::lobby::FlowCode();
+            return net::match::Get().FlowCode();
         }
 
         void Pop(uint64_t top)
@@ -1381,7 +1381,7 @@ namespace net::ui::mfnr {
         EnsureLsHook();
 
         const int code = Code();
-        const int phase = engine::lobby::MatchPhase();
+        const int phase = net::match::Get().lobbyPhase;
         const int sub = LobbyMatchState();
         const bool preload = phase == 2 && (sub == 2 || sub == 3);
         const uint64_t frame = engine::frame::Count();

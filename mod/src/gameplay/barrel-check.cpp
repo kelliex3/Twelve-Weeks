@@ -2,7 +2,7 @@
 #include "engine/script/script.hpp"
 #include "engine/render/draw.hpp"
 #include "engine/render/debugdraw.hpp"
-#include "engine/script/meshray.hpp"
+#include "engine/script/world/meshray.hpp"
 #include "sid/sid.hpp"
 #include "sid/sidbase.hpp"
 #include "net-gui2.hpp"

@@ -5,6 +5,7 @@
 // deliberately NOT ported: see name-rim.hpp for why.
 
 #include "name-rim.hpp"
+#include "net/match/match.hpp"
 #include "name-rim-core.hpp"
 
 #include <windows.h>
@@ -13,8 +14,7 @@
 #include "loader/boot.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/net-session.hpp"
 #include "net/ui/net-gui2.hpp"
@@ -109,13 +109,15 @@ namespace net::name_rim {
                 std::snprintf(buf, cap, "%s", local);
                 return buf;
             }
-            if (r > 0 && engine::lobby::Ready()) {
-                int idx[engine::lobby::kRosterMax]{};
-                int en[engine::lobby::kRosterMax]{};
-                const int n = engine::lobby::RosterSorted(idx, en);
-                if (n > 0 && r - 1 < n
-                    && engine::lobby::RosterName(idx[r - 1], buf, cap) && buf[0])
-                    return buf;
+            if (r > 0 && net::session::IsRunning()) {
+                int idx[kMaxNetPlayers]{};
+                int en[kMaxNetPlayers]{};
+                const int n = net::match::Get().RosterSorted(idx, en);
+                if (n > 0 && r - 1 < n) {
+                    std::snprintf(buf, cap, "%s", net::match::Get().RosterName(idx[r - 1]));
+                    if (buf[0])
+                        return buf;
+                }
             }
             buf[0] = 0;
             return buf;
@@ -140,7 +142,7 @@ namespace net::name_rim {
 
         // Lobby rows (MP menu / find match). In a match the page is gone; a new
         // page instance starts over (new handles, Apply's gen check).
-        if (!engine::lobby::InMatch()) {
+        if (!net::match::Get().InLiveMatch()) {
             for (int r = 0; r < core::kRows; ++r) {
                 char name[48];
                 const char* shown = RowName(r, name, sizeof name, local);

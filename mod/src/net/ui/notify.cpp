@@ -12,7 +12,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net-common.hpp"
 #include "net-gui2.hpp"
 

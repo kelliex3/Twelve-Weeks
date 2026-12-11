@@ -10,7 +10,7 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
 #include "net-protocol.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
 

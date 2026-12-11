@@ -14,11 +14,19 @@
 // never abbreviated to "base". Include this instead of a local GetModuleHandle.
 namespace engine::exe {
 
+    // The exe's preferred (link-time) image base. Runtime pointers are
+    // GameModule() + rva; a legacy image VA subtracts this.
+    inline constexpr std::uintptr_t kPreferredImageBase = 0x140000000;
+
     // The game exe image base (the host process). Stable for the process.
     std::uintptr_t GameModule() noexcept;
 
     // The mod's own module base (where our code is mapped).
     std::uintptr_t OwnModule() noexcept;
+
+    // Is `p` inside the game image's mapped range? Uses the PE header's real
+    // SizeOfImage, so a vtable / code-pointer bound needs no magic constant.
+    bool InImage(std::uintptr_t p) noexcept;
 
     // The game image as a byte pointer (patch / memcmp sites).
     std::uint8_t* Bytes() noexcept;

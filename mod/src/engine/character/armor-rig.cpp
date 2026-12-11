@@ -11,7 +11,7 @@
 #include "net/ui/customize-compose.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/types/draw-control.hpp"
 
 #include "log.hpp"

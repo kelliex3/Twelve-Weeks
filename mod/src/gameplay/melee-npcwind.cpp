@@ -9,7 +9,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "log.hpp"

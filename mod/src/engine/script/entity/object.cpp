@@ -1,15 +1,16 @@
 // ported from tools/ext/t2r-ext.c (XbxLoc / GvisDc / ObjLook / LookName / SetObjLoc)
 
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "engine/core/exec/addresses.hpp"
 #include "engine/types/draw-control.hpp"
 #include "engine/types/process.hpp"
+#include "engine/core/vtable.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/transform.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/transform.hpp"
+#include "engine/script/entity/local-player.hpp"
 
 #include "log.hpp"
 
@@ -98,14 +99,17 @@ namespace engine::object {
 
     uint8_t* DrawControlOfProc(uintptr_t p)
     {
-        if (!p || !engine::ptr::Readable(p, sizeof(types::Process)))
-            return nullptr;
-        const uint64_t vt = *reinterpret_cast<const uint64_t*>(p);
-        if (vt < 0x100000000ULL || !engine::ptr::Readable(static_cast<uintptr_t>(vt), 8))
-            return nullptr;     // released block (the ext's dead-puppet guard)
+        // The ext's dead-puppet guard: a released block's vtable is not a
+        // plausible user-space pointer.
+        constexpr std::uintptr_t kMinVtableAddress = 0x100000000ULL;
         const auto* proc = reinterpret_cast<const types::Process*>(p);
-        uint8_t* dc = reinterpret_cast<uint8_t*>(proc->drawControl);
-        return dc && engine::ptr::Readable(reinterpret_cast<uintptr_t>(dc), 0x18) ? dc : nullptr;
+        if (!proc || !engine::ptr::Readable(proc))
+            return nullptr;
+        const auto vt = reinterpret_cast<std::uintptr_t>(engine::vtable::Of(proc));
+        if (vt < kMinVtableAddress)
+            return nullptr;
+        auto* dc = reinterpret_cast<types::DrawControl*>(proc->drawControl);
+        return engine::ptr::Readable(dc) ? reinterpret_cast<uint8_t*>(dc) : nullptr;
     }
 
     // ---- draw-control mesh visibility (ext BpDcFind / BpDcHidden / BpDcHide / BpDcShow) --

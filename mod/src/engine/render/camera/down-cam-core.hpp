@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -7,7 +9,8 @@
 
 // Pure rules of the downed ("downcam") render camera, ported from
 // tools/ext/downcam.c (and the render filter / xv_body helpers in t2r-ext.c).
-// No engine headers, no Windows, no IO, no hooks: standalone C++17.
+// No engine runtime headers, no Windows, no IO, no hooks: standalone C++17
+// apart from the header-only engine/core/math.hpp (pure numeric helpers).
 //
 // The camera is only authored while the local player is down: a front-first
 // candidate cut chosen by two async rays, a hold, then a smoothstep hand-back
@@ -27,7 +30,7 @@ namespace engine::down_cam::core {
     inline constexpr float    kEaseSpanS       = 1.6f;      // lens ease-out span
     inline constexpr float    kPitchMinDeg     = -75.0f;
     inline constexpr float    kPitchMaxDeg     = 35.0f;
-    inline constexpr float    kDegToRad        = 0.0174532925f;
+    inline constexpr float    kDegToRad        = engine::math::kDegToRad;
     inline constexpr float    kDefaultGameFov  = 73.74f;    // XCAM_T2_DEFAULT_FOV
     inline constexpr float    kFovCapDeg       = 80.0f;     // downcam's attacker-framing cap
     inline constexpr float    kFovScaleMin     = 15.0f;     // mf_scale guard
@@ -47,6 +50,13 @@ namespace engine::down_cam::core {
     inline constexpr float kArmOutK      = 0.08f;  // per-60fps push-out
     inline constexpr float kAimElevMin   = 0.21f;  // 12 deg
     inline constexpr float kAimElevMax   = 0.42f;  // 24 deg
+
+    // Shared numeric helpers from engine/core/math.hpp.
+    using engine::math::Clamp;
+    using engine::math::DegToRad;
+    using engine::math::Dot;
+    using engine::math::Length;
+    using engine::math::RadToDeg;
 
     // Generated-track key / track layout (tools/dcam_gen.py -> dcam_tracks.h).
     // Positions are (left, up, forward) in the player's ALIGN frame at the hit.
@@ -185,8 +195,7 @@ namespace engine::down_cam::core {
 
     inline float EaseOutCubic(float seconds) noexcept
     {
-        float e = seconds / kEaseSpanS;
-        e = e < 0.0f ? 0.0f : e > 1.0f ? 1.0f : e;
+        const float e = Clamp(seconds / kEaseSpanS, 0.0f, 1.0f);
         const float r = 1.0f - e;
         return 1.0f - r * r * r;
     }
@@ -201,17 +210,17 @@ namespace engine::down_cam::core {
     {
         if (!(ratio > 0.0f) || std::fabs(ratio - 1.0f) < 0.002f)
             return f;
-        const float rad = f * 0.5f * 3.14159265f / 180.0f;
-        float r = 2.0f * std::atan(std::tan(rad) * ratio) * 180.0f / 3.14159265f;
-        return r < kFovScaleMin ? kFovScaleMin : r > kFovScaleMax ? kFovScaleMax : r;
+        const float rad = DegToRad(f) * 0.5f;
+        const float r = RadToDeg(2.0f * std::atan(std::tan(rad) * ratio));
+        return Clamp(r, kFovScaleMin, kFovScaleMax);
     }
 
     inline float FovRatio(float gameFov) noexcept
     {
         if (!(gameFov > 0.0f))
             return 1.0f;
-        return std::tan(gameFov * 0.5f * 3.14159265f / 180.0f)
-             / std::tan(kDefaultGameFov * 0.5f * 3.14159265f / 180.0f);
+        return std::tan(DegToRad(gameFov) * 0.5f)
+             / std::tan(DegToRad(kDefaultGameFov) * 0.5f);
     }
 
     // ext's render-basis guard: -75 deg (down) .. +35 deg (up), with the
@@ -219,15 +228,14 @@ namespace engine::down_cam::core {
     inline void ClampPitch(float f[3], float fallbackX, float fallbackZ) noexcept
     {
         if (!f) return;
-        float h = std::sqrt(f[0] * f[0] + f[2] * f[2]);
+        float h = std::hypot(f[0], f[2]);
         if (h < 1e-4f) {
             f[0] = fallbackX; f[2] = fallbackZ;
-            h = std::sqrt(f[0] * f[0] + f[2] * f[2]);
+            h = std::hypot(f[0], f[2]);
             if (h < 1e-4f) { f[0] = 0.0f; f[2] = 1.0f; h = 1.0f; }
         }
         float p = std::atan2(f[1], h);
-        const float lo = kPitchMinDeg * kDegToRad, hi = kPitchMaxDeg * kDegToRad;
-        p = p < lo ? lo : p > hi ? hi : p;
+        p = Clamp(p, DegToRad(kPitchMinDeg), DegToRad(kPitchMaxDeg));
         const float c = std::cos(p);
         f[0] = f[0] / h * c;
         f[2] = f[2] / h * c;
@@ -238,13 +246,12 @@ namespace engine::down_cam::core {
     {
         const float ab[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
         const float ap[3] = { p[0] - a[0], p[1] - a[1], p[2] - a[2] };
-        const float l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
-        float u = l2 > 1e-6f ? (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / l2 : 0.0f;
-        u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u;
-        const float dx = p[0] - (a[0] + ab[0] * u);
-        const float dy = p[1] - (a[1] + ab[1] * u);
-        const float dz = p[2] - (a[2] + ab[2] * u);
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float l2 = Dot(ab, ab);
+        const float u = Clamp(l2 > 1e-6f ? Dot(ab, ap) / l2 : 0.0f, 0.0f, 1.0f);
+        const float d[3] = { p[0] - (a[0] + ab[0] * u),
+                            p[1] - (a[1] + ab[1] * u),
+                            p[2] - (a[2] + ab[2] * u) };
+        return Length(d);
     }
 
     // dlg_filter's wall limit: 0.25 m off the wall, never closer than 0.35 m
@@ -277,7 +284,7 @@ namespace engine::down_cam::core {
                         float k, float lead, float dt) noexcept
     {
         const float d[3] = { target[0] - cur[0], target[1] - cur[1], target[2] - cur[2] };
-        const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const float l = Length(d);
         const float m = l < lead ? l : lead;
         const float led[3] = {
             cur[0] + (l > 1e-6f ? d[0] / l * m : 0.0f),
@@ -303,15 +310,53 @@ namespace engine::down_cam::core {
     inline int DirAround(const float loc[8], const float pt[3]) noexcept
     {
         if (!loc || !pt) return -1;
-        const float qx = loc[4], qy = loc[5], qz = loc[6], qw = loc[7];
-        const float fx = 2.0f * (qx * qz + qw * qy);
-        const float fz = 1.0f - 2.0f * (qx * qx + qy * qy);
+        const float axis[3] = { 0.0f, 0.0f, 1.0f };
+        float f3[3];
+        engine::math::QRotate(loc + 4, axis, f3);
         const float dx = pt[0] - loc[0], dz = pt[2] - loc[2];
-        const float fwd = fx * dx + fz * dz;
-        const float side = fz * dx - fx * dz;       // >0: their left
+        const float fwd = f3[0] * dx + f3[2] * dz;
+        const float side = f3[2] * dx - f3[0] * dz;   // >0: their left
         return fwd >= std::fabs(side) ? 0
              : -fwd >= std::fabs(side) ? 1
              : side > 0.0f ? 2 : 3;
+    }
+
+    // The downed-camera shake at t seconds: a decaying kick plus two slow sines
+    // per Maya axis (right / up / back), in the ext's units.
+    inline void ShakeAt(float t, float out[3]) noexcept
+    {
+        const float kick = 2.2f * std::exp(-t * 4.0f);
+        const float hs = 0.35f;
+        out[0] = kick * std::sin(t * 31.0f)
+               + hs * (std::sin(t * 1.7f) * 0.6f + std::sin(t * 2.9f + 1.3f) * 0.4f);
+        out[1] = kick * 0.6f * std::sin(t * 27.0f + 0.7f)
+               + hs * (std::sin(t * 1.3f + 0.4f) * 0.6f + std::sin(t * 2.3f + 2.1f) * 0.4f);
+        out[2] = kick * 0.4f * std::sin(t * 23.0f + 1.9f) + hs * 0.5f * std::sin(t * 1.1f + 0.9f);
+    }
+
+    // Rotate a camera basis by the shake, about its right / up / back axes.
+    inline void ApplyShake(float fwd[3], float up[3], const float shake[3]) noexcept
+    {
+        if (shake[0] == 0.0f && shake[1] == 0.0f && shake[2] == 0.0f)
+            return;
+        float right[3];
+        engine::math::BasisFromForward(fwd, fwd, up, right);   // re-derive right from the basis
+        const float back[3] = { -fwd[0], -fwd[1], -fwd[2] };
+        const float axes[3][3] = {
+            { right[0], right[1], right[2] },
+            { up[0], up[1], up[2] },
+            { back[0], back[1], back[2] },
+        };
+        for (int a = 0; a < 3; ++a) {
+            const float rad = shake[a] * kDegToRad;
+            if (rad == 0.0f) continue;
+            engine::math::RotateAxisAngle(fwd, axes[a], rad);
+            engine::math::RotateAxisAngle(up, axes[a], rad);
+        }
+        const float d = engine::math::Dot(up, fwd);
+        for (int i = 0; i < 3; ++i) up[i] -= fwd[i] * d;
+        const float n = engine::math::Length(up);
+        if (n > 1e-4f) for (int i = 0; i < 3; ++i) up[i] /= n;
     }
 
     enum class HoldDecision : uint8_t { Keep = 0, BlendControl, BlendAbort, HardStop };

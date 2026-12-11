@@ -21,6 +21,7 @@
 #include "engine/types/process.hpp"
 #include "engine/types/prop.hpp"
 #include "log.hpp"
+#include "sid/sid-name.hpp"
 #include "sid/sid.hpp"
 
 #include <safetyhook.hpp>
@@ -135,6 +136,14 @@ namespace engine::backpack_prop::attach {
             return FindAp(owner, ap).entry;
         }
 
+        // The known attach-point name, else the SID database's name or a clearly
+        // prefixed unknown.
+        const char* ApLabel(uint64_t ap, char* buf, size_t cap)
+        {
+            const char* n = ApName(ap);
+            return n[0] == '?' ? engine::sid::NameOrUnknown(ap, buf, cap) : n;
+        }
+
         // Once per attach point: where the gun sits on the bag (log only).
         void LogApDef(void* owner, uint64_t ap)
         {
@@ -152,14 +161,16 @@ namespace engine::backpack_prop::attach {
                 return;
             if (r) {
                 const float* l = r.entry->local;
-                TO1_LOG("bp: prop attach point %llx (#%u of %u): local pos %.3f %.3f %.3f quat %.3f %.3f %.3f %.3f, +0x28 %08x %08x %08x %08x\n",
-                    static_cast<unsigned long long>(ap), r.index, r.count,
+                char label[64];
+                TO1_LOG("bp: prop attach point %s (#%u of %u): local pos %.3f %.3f %.3f quat %.3f %.3f %.3f %.3f, +0x28 %08x %08x %08x %08x\n",
+                    ApLabel(ap, label, sizeof label), r.index, r.count,
                     l[0], l[1], l[2], l[4], l[5], l[6], l[7],
                     r.entry->tail[0], r.entry->tail[1], r.entry->tail[2], r.entry->tail[3]);
                 return;
             }
-            TO1_LOG("bp: prop attach point %llx is not among the prop's %u attach points - the engine's attach fails there\n",
-                static_cast<unsigned long long>(ap), r.count);
+            char label[64];
+            TO1_LOG("bp: prop attach point %s is not among the prop's %u attach points - the engine's attach fails there\n",
+                ApLabel(ap, label, sizeof label), r.count);
         }
 
         // The prop point carries its own locator on the joint; undo it so the weapon

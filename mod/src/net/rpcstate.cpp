@@ -1,9 +1,9 @@
 #include "rpcstate.hpp"
+#include "net/online/requeue.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/interrogation/interrogation.hpp"
 #include "net/match/match.hpp"
 #include "net/match/match-liveness.hpp"
@@ -71,31 +71,32 @@ namespace net::rpcstate {
             char b[kCap];
             b[0] = 0;
 
-            uint8_t* lo = engine::lobby::Object();
-            const bool rec = lo && lo[0x1b0] == 2;                    // match record valid
-            const bool inMatch = engine::lobby::Substate() == 6 && lo;
-            const int ss = engine::lobby::Substate();
+            const auto& mt = net::match::Get();
+            const bool inMatch = mt.InLiveMatch();
+            const bool rec = inMatch || mt.lobbyPhase >= 0;            // match record valid
+            const int ss = inMatch ? 6 : 0;                            // ext substate 6 = live
             const char* pg = PageName();
             const int flow = 0;                                       // `g_mf_*` native seam
 
             const char* st;
-            if (ss == 6 && lo)              st = lo[0x2ca4] ? "post" : lo[0x2c44] ? "spec" : "match";
-            else if (ss >= 3 && ss <= 5)    st = "load";
+            if (inMatch)                   st = mt.MatchExpired() ? "post" : mt.local.elimSpec ? "spec" : "match";
+            else if (mt.lobbyPhase >= 0 && mt.lobbyPhase < 2) st = "load";
             else if (flow == 1)             st = "vote";
             else if (flow == 2)             st = "gearup";
             else if (flow == 3)             st = "load";
             else if (pg && !std::strcmp(pg, "clan-postmatch") && g.lastMapn[0]) st = "post";
-            else if (rec && lo && *(int*)(lo + 0x1b4) == 2) st = "lobby";
-            else if (engine::lobby::PartyStatus() == 3 || !std::strcmp(pg, "matchmaking-menu")) st = "search";
+            else if (rec && mt.lobbyPhase == 2) st = "lobby";
+            else if (net::requeue::TicketHeld() || (pg && !std::strcmp(pg, "matchmaking-menu"))) st = "search";
             else                            st = "menu";
 
             // match start / end edges; stable elapsed timer
-            if (ss == 6 && lo) {
+            if (inMatch) {
                 const int64_t now = (int64_t)std::time(nullptr);
-                const float dur = *(float*)(lo + 0x2b8c);
-                const float rem = *(float*)(lo + 0x2b90);
+                const NetTimerSync clk = mt.MatchSnapshot();
+                const float dur = clk.duration;
+                const float rem = clk.remaining;
                 int64_t el = -1;
-                if (lo[0x2b94] && dur > 0 && dur < 36000 && rem >= 0 && rem <= dur + 1) el = (int64_t)(dur - rem);
+                if (clk.running && dur > 0 && dur < 36000 && rem >= 0 && rem <= dur + 1) el = (int64_t)(dur - rem);
                 const int64_t t0 = el >= 0 ? now - el : (g.t0 ? g.t0 : now);
                 if (!g.t0 || std::llabs(t0 - g.t0) > 5) g.t0 = t0;
             } else if (std::strcmp(st, "post")) {
@@ -108,7 +109,7 @@ namespace net::rpcstate {
             // map / mapn
             if (inMatch || !std::strcmp(st, "lobby") || !std::strcmp(st, "gearup") || !std::strcmp(st, "load")) {
                 int mi = -1;
-                if (rec) mi = lo[0x18];                               // `mf_map_name`/`mf_map_img` seam; no generated table
+                if (rec) mi = mt.MapIndex();                               // `mf_map_name`/`mf_map_img` seam; no generated table
                 (void)mi;
             } else if (!std::strcmp(st, "post")) {
                 Kv(b, sizeof b, "map", g.lastMap);

@@ -6,12 +6,12 @@
 // read-only here; no toggle is created or flipped.
 
 #include "radar-box.hpp"
+#include "net/match/match.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "log.hpp"
 #include "net/ui/net-gui2.hpp"
 
@@ -58,7 +58,7 @@ namespace net::ui::radar_box {
         {
             bool base = boot::ExtLoaded() ||
                    engine::flag::Present("t2r-old-radar-box.txt") ||
-                   engine::lobby::Substate() != 6 || !net::gui2::InMatch();   // ext match_substate() != 6
+                   !net::match::Get().InLiveMatch() || !net::gui2::InMatch();   // ext match_substate() != 6
 #ifndef TO1_RADAR_BOX_WIDGETS
             base = true;   // no generated t2rRbx pak: native dots stay
 #endif

@@ -186,7 +186,7 @@ namespace net::audio::vintage {
         // it is a stock gun), used whenever the Part I wave was not loaded.
         bool StockShot(uint64_t ent, bool own) noexcept
         {
-            const uint64_t r = DC::Call<"play-sound-at-joint">(
+            const uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(
                 SID(own ? "sfx-rifle-remington-bolt-player" : "sfx-rifle-remington-bolt-npc"),
                 ent, SID("root"), 0ull, 0ull);
             return r != ~0ULL;

@@ -6,7 +6,7 @@
 
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

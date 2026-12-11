@@ -4,11 +4,13 @@
 // SEARCHING-row writes instead of only the mod's.
 
 #include "search-rows.hpp"
+#include "net/online/net-session.hpp"
+#include "net/match/match.hpp"
+#include "net/base/net-common.hpp"
 #include "search-rows-core.hpp"
 
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -56,26 +58,26 @@ namespace net::social::search_rows {
         // order; a placeholder ("PLAYER n") stays. The lobby is only read here.
         const char* MatchFoundName(int row, const char* text, char* buf, size_t cap)
         {
-            if (row < 1 || engine::lobby::PartyStatus() < 3 || !engine::lobby::Ready())
+            auto& mt = net::match::Get();
+            if (row < 1 || !net::session::IsRunning())
                 return text;
-            int idx[engine::lobby::kRosterMax]{};
-            int enemy[engine::lobby::kRosterMax]{};
-            const int n = engine::lobby::RosterSorted(idx, enemy);
+            int idx[kMaxNetPlayers]{};
+            int enemy[kMaxNetPlayers]{};
+            const int n = mt.RosterSorted(idx, enemy);
             if (n <= 0 || row - 1 >= n)
                 return text;
             bool known = false;
-            for (int i = 0; i < engine::lobby::RosterCount(); ++i) {
-                char nm[49];
-                if (engine::lobby::RosterName(i, nm, sizeof nm)
-                    && !std::strncmp(nm, text, 0x30)) {
+            for (int i = 0; i < mt.RosterCount(); ++i) {
+                const char* nm = mt.RosterName(i);
+                if (nm[0] && !std::strncmp(nm, text, 0x30)) {
                     known = true;
                     break;
                 }
             }
             if (!known)
                 return text;
-            char nm[49];
-            if (!engine::lobby::RosterName(idx[row - 1], nm, sizeof nm) || !nm[0])
+            const char* nm = mt.RosterName(idx[row - 1]);
+            if (!nm[0])
                 return text;
             std::snprintf(buf, cap, "%s", nm);
             return buf;

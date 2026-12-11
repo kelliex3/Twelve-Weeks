@@ -6,7 +6,7 @@
 #include "log.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/render/vfx.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/match/hit-rel.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/bloodbuild-core.hpp"

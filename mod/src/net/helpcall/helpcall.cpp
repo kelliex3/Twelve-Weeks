@@ -2,14 +2,14 @@
 // teammate, notice text) live in helpcall-core.hpp.
 
 #include "helpcall.hpp"
+#include "net/match/match.hpp"
 #include "helpcall-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp"                 // TO1_LOG / AUDIO before engine/script.hpp
 #include "engine/core/config/flag.hpp"
 #include "engine/core/config/locale.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
@@ -146,7 +146,7 @@ namespace net::helpcall {
         // Our own body may call for help: downed, not dying, no paired move, hp left.
         bool CanCall()
         {
-            if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return false;
+            if (!net::match::Get().InLiveMatch()) return false;
             if (!downed::IsDown() || downed::LocalDying()) return false;
             if (engine::local_player::Health() <= 0.0f) return false;
             return !net::anim::paired::Active();
@@ -240,7 +240,7 @@ namespace net::helpcall {
     {
         pulse = 0.0f; help = false;
         if (ExtOwns() || slot >= kMaxNetPlayers) return false;
-        const bool inMatch = engine::lobby::Substate() == engine::lobby::kSubstateInMatch;
+        const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch) return false;
         const uint64_t now = ::GetTickCount64();
         const MarkState& m = g_mark[slot];
@@ -273,7 +273,7 @@ namespace net::helpcall {
         g_lastPoll = now;
 
         // Markers end with the down (revived / dead / left) or the match.
-        const bool inMatch = engine::lobby::Substate() == engine::lobby::kSubstateInMatch;
+        const bool inMatch = net::match::Get().InLiveMatch();
         for (int s = 0; s < kMaxNetPlayers; ++s) {
             if (!g_mark[s].until) continue;
             if (now >= g_mark[s].until || !inMatch || !DownedMate(s))
@@ -315,7 +315,7 @@ namespace net::helpcall {
     {
         if (ExtOwns()) return;
         if (senderSlot >= kMaxNetPlayers) return;
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) return;
+        if (!net::match::Get().InLiveMatch()) return;
 
         const int me = MySlot();
         if (static_cast<int>(senderSlot) == me || !Teammate(senderSlot)) {
@@ -371,7 +371,7 @@ namespace net::helpcall {
     bool SendPing(uint8_t slot)
     {
         if (ExtOwns() || slot >= kMaxNetPlayers) return false;
-        const bool inMatch = engine::lobby::Substate() == engine::lobby::kSubstateInMatch;
+        const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch || PingOff() || downed::IsDown()) return false;
         if (!DownedMate(slot)) return false;
         const uint64_t now = ::GetTickCount64();
@@ -388,7 +388,7 @@ namespace net::helpcall {
     bool RushTowards(float vx, float vz)
     {
         if (ExtOwns() || g_rush < 0) return false;
-        const bool inMatch = engine::lobby::Substate() == engine::lobby::kSubstateInMatch;
+        const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch || !DownedMate(static_cast<uint32_t>(g_rush))) { g_rush = -1; return false; }
         float me[3], dp[3];
         if (!LocalPos(me) || !PeerPos(static_cast<uint32_t>(g_rush), dp)) return false;

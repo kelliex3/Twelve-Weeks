@@ -26,11 +26,10 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
 #include "engine/core/config/locale.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
-#include "engine/script/gui2-low.hpp"
-#include "engine/script/lobby.hpp"
+#include "engine/script/ui/widget.hpp"
+#include "engine/script/ui/gui2-low.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "net-gui2.hpp"
@@ -56,6 +55,8 @@
 #include <cstring>
 
 namespace net::ui::death_ui {
+
+    namespace { constexpr float kSpecPeriodSecs = 3.1f; }
 
     namespace {
         float g_lastBlack = 0.0f;
@@ -365,10 +366,8 @@ namespace net::ui::death_ui {
         {
             if (g_notes.spectateSlotCount <= 0) return;
 
-            bool on = false;
-            float timer = 0.0f;
-            int target = -1;
-            engine::lobby::SpectateState(on, timer, target);
+            const auto& mt = net::match::Get();
+            const int target = mt.local.specTargetSlot;
 
             int idx = -1;
             for (int i = 0; i < g_notes.spectateSlotCount; ++i) {
@@ -381,7 +380,8 @@ namespace net::ui::death_ui {
             const int nextSlot = g_notes.spectateSlots[next];
 
             if (nextSlot != target && nextSlot >= 0) {
-                engine::lobby::SpectateSetTarget(nextSlot);
+                net::match::Get().local.specTargetSlot = nextSlot;
+                net::match::Get().local.elimSpecTime = kSpecPeriodSecs;   // past the engine's period
                 // Update the presentation on the next frame via the spectate
                 // owner; also nudge it now so the spec bar names the new target.
                 const NetPlayer& p = NetPlayers::BySlot(nextSlot);
@@ -470,17 +470,10 @@ namespace net::ui::death_ui {
             if (g_rw.t0 != g_state.t0) { g_rw.t0 = g_state.t0; g_rw.step = 0; g_rw.n = 0; }
             if (g_rw.step == 3) return real;
 
-            // ext lobby_obj() + readability (IsBadReadPtr); engine::lobby::Object().
-            uint8_t* lc = engine::lobby::Object();
-            const uintptr_t base = reinterpret_cast<uintptr_t>(lc);
-            if (!lc ||
-                !engine::ptr::Readable(base + kRespTimerOff, 12) ||   // ext +0x2bf8 (12)
-                !engine::ptr::Readable(base + kMatchOverOff, 1))      // ext +0x2ca4 (1)
-                return real;
 
             // ext lc[0x2bf8+8] || g_resp_timer_ms >= g_du.t0 -> countdown ran this
             // death; native respawnTimer.Running()/NoteRespawn == wave_timer_start.
-            if (lc[kRespRunningOff] != 0 || g_notes.respawnRunning) {
+            if (g_notes.respawnRunning) {
                 if (g_rw.step != 0)
                     TO1_LOG("[death-ui] respawn watchdog: respawn countdown started after %d forced tick(s) - off for this death\n", g_rw.n);
                 g_rw.step = 3;
@@ -489,7 +482,7 @@ namespace net::ui::death_ui {
 
             // ext lc[0x2ca4] || local_hp() > 0 || now - t0 < 1500 -> real.
             // hp via engine::local_player::Health(); native match-over byte +0x2ca4.
-            if (lc[kMatchOverOff] != 0 ||
+            if (net::match::Get().MatchExpired() ||
                 engine::local_player::Health() > 0.0f ||
                 nowMs - g_state.t0 < kRespawnWatchDelayMs)
                 return real;
@@ -702,13 +695,11 @@ namespace net::ui::death_ui {
             net::audio::death_theme::Arm(shivStingMs, execution);
         }
 
-        // ---- spectate lobby fields ----------------------------------------
-        if (out.spectateOn) {
-            engine::lobby::SpectateBegin();
-        }
-        if (out.spectateOff) {
-            engine::lobby::SpectateEnd();
-        }
+        // ---- spectate state ----------------------------------------------
+        if (out.spectateOn)
+            net::match::Get().local.elimSpec = true;
+        if (out.spectateOff)
+            net::match::Get().local.elimSpec = false;
         if (out.spectateSwitchDir != 0 && g_notes.spectateSlotCount > 0) {
             DoSpectateSwitch(out.spectateSwitchDir);
         }

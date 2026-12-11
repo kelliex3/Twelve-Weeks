@@ -1,9 +1,9 @@
 #include "nrbox.hpp"
+#include "net/match/match.hpp"
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 
@@ -54,7 +54,7 @@ namespace net::match::nrbox {
         KinematicFn g_kin = nullptr;
 
         // match_substate >= 5 (boxes usable)
-        bool InMatch5() { return engine::lobby::Substate() >= 5; }
+        bool InMatch5() { return net::match::Get().InLiveMatch(); }
         uint64_t Now() { return ::GetTickCount64(); }
 
         void Animate(uint64_t obj, const char* clip)

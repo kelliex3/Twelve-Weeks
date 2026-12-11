@@ -15,7 +15,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp"    // MENU2 / DC / MenuStack / AUDIO
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/denynote.hpp"

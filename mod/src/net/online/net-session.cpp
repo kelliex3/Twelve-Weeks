@@ -921,6 +921,13 @@ namespace net::session {
     }
 
     bool    IsRunning() { return g_role != NetRole::None; }
+
+    int MenuSubstate()
+    {
+        if (IsConnected()) return 2;
+        if (IsRunning()) return 1;
+        return 0;
+    }
     bool    IsHost() { return g_role == NetRole::Host; }
     NetRole Role() { return g_role; }
     int     MySlot() { return g_mySlot; }

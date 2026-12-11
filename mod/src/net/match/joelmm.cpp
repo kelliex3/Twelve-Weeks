@@ -2,6 +2,7 @@
 // in joelmm-core.hpp; the process scan and the guarded writes are here.
 
 #include "joelmm.hpp"
+#include "net/match/match.hpp"
 
 #if __has_include("joelmm_built.h")
 #  include "joelmm_built.h"
@@ -12,7 +13,6 @@
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/memory/ptr.hpp"
 
 #include <windows.h>
@@ -156,8 +156,9 @@ namespace net::match::joelmm {
         if (frame < g_nextCheck)
             return;
         g_nextCheck = frame + 30;
-        const uint8_t st = engine::lobby::Substate();
-        if (st < 3 || st > 6) {
+        // native stand-in for engine substates 3..6: matchmaking, loading or live.
+        const auto& mt = net::match::Get();
+        if (!mt.InLiveMatch() && mt.lobbyPhase < 0) {
             g_state = -1;
             return;                         // the DC is rewritten per level anyway
         }

@@ -11,9 +11,9 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "engine/core/memory/memory.hpp"
-#include "engine/script/raycast.hpp"
+#include "engine/script/world/raycast.hpp"
 #include "engine/script/script.hpp"
 #include "gameplay/melee-dodge.hpp"
 #include "gameplay/melee-duel.hpp"

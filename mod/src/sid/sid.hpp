@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
@@ -76,6 +78,14 @@ struct Vector3 {
         return std::sqrt(_x * _x + _z * _z);
     }
 
+    inline float lengthSquared() const {
+        return engine::math::SqLength(&x);
+    }
+
+    inline float length() const {
+        return engine::math::Length(&x);
+    }
+
     inline float distance(const Vector3& other) const {
         const float _x = x - other.x;
         const float _y = y - other.y;
@@ -90,21 +100,17 @@ struct Quaternion {
     Quaternion() : x(0), y(0), z(0), w(1) {}
     Quaternion(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
 
+    // The formulae live in engine/core/math.hpp; these are the members.
     Quaternion operator*(const Quaternion& other) const {
-        return {
-            w * other.x + x * other.w + y * other.z - z * other.y,
-            w * other.y - x * other.z + y * other.w + z * other.x,
-            w * other.z + x * other.y - y * other.x + z * other.w,
-            w * other.w - x * other.x - y * other.y - z * other.z
-        };
+        Quaternion r;
+        engine::math::QMul(&x, &other.x, &r.x);
+        return r;
     }
 
     Vector3 rotate(const Vector3& v) const {
-        Quaternion vecQuat(v.x, v.y, v.z, 0.0f);
-        Quaternion conj(-x, -y, -z, w);
-        Quaternion result = (*this) * vecQuat * conj;
-
-        return { result.x, result.y, result.z };
+        Vector3 r;
+        engine::math::QRotate(&x, &v.x, &r.x);
+        return r;
     }
 
     static Quaternion Identity() {

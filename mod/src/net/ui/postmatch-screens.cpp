@@ -16,7 +16,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp" // MENU2 / MenuStack / DC::Call
-#include "engine/script/widget.hpp" // PageId / Page / SetText
+#include "engine/script/ui/widget.hpp" // PageId / Page / SetText
 #include "engine/core/config/window.hpp" // KeyDown (F / Esc)
 #include "fac13-core.hpp"
 #include "net/audio/pmsfx.hpp"

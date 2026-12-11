@@ -4,7 +4,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp"        // MENU2 / AUDIO
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/online/daemon-rpc.hpp"

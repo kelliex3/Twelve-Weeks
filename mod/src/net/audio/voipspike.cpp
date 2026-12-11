@@ -3,7 +3,7 @@
 #include "voipspike-core.hpp"
 
 #include "engine/core/config/exe_side.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
@@ -318,7 +318,7 @@ namespace {
     uint64_t PlayAtJoint(uint64_t sid, uint64_t ent, const char* joint)
     {
         uint64_t a[5] = {sid, ent, core::Fnv64Rt(joint), 0, 0};
-        return DC::Call<"play-sound-at-joint">(a[0], a[1], a[2], a[3], a[4]);
+        return AUDIO::PLAY_SOUND_AT_JOINT(a[0], a[1], a[2], a[3], a[4]);
     }
 
     void Tick(uint64_t now)
@@ -396,7 +396,7 @@ namespace {
                         nm, tgt, (unsigned long long)g_ent, (unsigned long long)r, g_vsp_flags);
                 if (!r || r == ~0ULL) {
                     uint64_t b[5] = {core::Fnv64Rt(nm), g_ent, core::Fnv64Rt("spined"), 0, 0};
-                    r = DC::Call<"play-sound-at-joint">(b[0], b[1], b[2], b[3], b[4]);
+                    r = AUDIO::PLAY_SOUND_AT_JOINT(b[0], b[1], b[2], b[3], b[4]);
                     TO1_LOG("voip spike: native burst retry %s on %s %llx/spined -> %llx\n",
                             nm, tgt, (unsigned long long)g_ent, (unsigned long long)r);
                 }
@@ -501,7 +501,7 @@ namespace {
         }
         uint64_t a[5] = {core::Fnv64Rt("sfx-switchblade-hit-face-skin"), g_ent,
                          core::Fnv64Rt("spined"), 0, 0};
-        uint64_t r = DC::Call<"play-sound-at-joint">(a[0], a[1], a[2], a[3], a[4]);
+        uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(a[0], a[1], a[2], a[3], a[4]);
         TO1_LOG("voip spike: control sfx-switchblade-hit-face-skin on %s %llx -> %llx "
                 "(peer handle %llx)\n",
                 tgt, (unsigned long long)g_ent, (unsigned long long)r,

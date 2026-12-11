@@ -2,6 +2,7 @@
 // material-table / render-setting / file / look seams stay here.
 
 #include "mp-snow.hpp"
+#include "net/match/match.hpp"
 
 #if __has_include("mp_snow_built.h")
 #  include "mp_snow_built.h"
@@ -14,7 +15,6 @@
 #include "engine/character/armor-rig.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"     // log.hpp must precede script.hpp
 #include "net/online/net-config.hpp"
@@ -55,10 +55,7 @@ namespace net::match::mp_snow {
         // authoritative name comes from the same map table the vote uses.
         bool WinterMap() noexcept
         {
-            uint8_t* lc = engine::lobby::RawObject();
-            if (!lc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(lc), 0x20))
-                return false;
-            const int idx = lc[0x18];
+            const int idx = net::match::Get().MapIndex();
             if (idx < 0 || idx >= net::config::MapCount())
                 return false;
             return core::WinterMap(net::config::Map(idx).name);
@@ -124,13 +121,13 @@ namespace net::match::mp_snow {
         // wanted on the last slow tick (ext mpsnow_melt_frame). It is what makes
         // a body under a roof melt while one in the open is re-fed by snowfall.
         if (g.onWinter && !engine::flag::Present(core::kOff, 120)
-            && engine::lobby::InMatch())
+            && net::match::Get().InLiveMatch())
             HoldMeltRegion();
 
         if (frame % core::kSlowEvery)
             return;
         const bool off = engine::flag::Present(core::kOff, 120);
-        const bool inMatch = engine::lobby::InMatch();
+        const bool inMatch = net::match::Get().InLiveMatch();
         float want = 0.0f;
         const char* why = off ? "off" : inMatch ? "" : "no match";
         if (!off && inMatch) {

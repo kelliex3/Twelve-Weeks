@@ -24,17 +24,17 @@
 // packet / filter / JSON core is chat-core.hpp with its own standalone test.
 
 #include "chat.hpp"
+#include "net/match/match.hpp"
 #include "chat-core.hpp"
 
 #include "log.hpp"          // TO1_LOG / AUDIO::PLAY_SOUND must see it before engine/script.hpp
 #include "net-protocol.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
@@ -588,12 +588,11 @@ namespace net::chat {
             // Session state 4 = matched (the STARTING MATCH IN countdown): typing in
             // the lobby chat stays allowed - the lobby stays the same until the level
             // loads; the server keys a launched lobby's match to the lobby's chat
-            // (5c1f540 ch_in_lobby; engine::lobby::PartyStatus 3 searching / 4 in match).
+            // (5c1f540 ch_in_lobby; native: search ticket or the matchmaking flow).
             const bool onFindMatch = engine::widget::TopPage()
                 == engine::widget::PageId("find-match-menu");
-            const int st = engine::lobby::PartyStatus();
             return net::requeue::TicketHeld()
-                || (onFindMatch && (st == 3 || st == 4));
+                || (onFindMatch && net::match::Get().lobbyPhase >= 0);
         }
 
         void LobbyLines(const core::PartyReply& d, uint64_t now)

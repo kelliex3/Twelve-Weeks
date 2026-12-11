@@ -6,10 +6,10 @@
 
 #include "engine/core/config/flag.hpp"
 #include "log.hpp"                 // TO1_LOG must precede engine/script.hpp (template helper)
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "engine/script/raycast.hpp"
-#include "engine/render/render-camera.hpp" // ext's primary camera source (final render camera)
+#include "engine/script/world/raycast.hpp"
+#include "engine/render/camera/render-camera.hpp" // ext's primary camera source (final render camera)
 #include "engine/script/script.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/match.hpp"

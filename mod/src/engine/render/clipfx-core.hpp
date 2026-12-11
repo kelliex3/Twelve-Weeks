@@ -36,6 +36,18 @@ namespace engine::clipfx::core {
         0x1e3a41d7311e70e2ULL, // gear-upper-pistol-unholster
         0x10b18d989a75115fULL  // gear-upper-pistol-holster
     };
+    inline constexpr int kSidearmKindCount =
+        static_cast<int>(sizeof kSidearmSids / sizeof *kSidearmSids);
+
+    // The sidearm kind = the index into kSidearmSids (the event the foley is for).
+    enum SidearmKind : int {
+        kSidearmPistolUnholster = 0,
+        kSidearmPistolHolster   = 1,
+        kSidearmLegUnholster    = 2,
+        kSidearmLegHolster      = 3,
+        kSidearmUpperUnholster  = 4,
+        kSidearmUpperHolster    = 5,
+    };
 
     // ---- caps and timings from the ext ---------------------------------------
 
@@ -199,22 +211,31 @@ namespace engine::clipfx::core {
             if (type == t) { typed = true; break; }
         if (!typed)
             return -1;
-        for (int k = 0; k < 6; ++k)
+        for (int k = 0; k < kSidearmKindCount; ++k)
             if (kSidearmSids[k] == name)
                 return k;
         return -1;
     }
 
     // ext sfxd_cull_why (AudioManager::IsSfxParamsCulled codes).
+    enum CullCode : uint32_t {
+        kCullRange    = 1,   // out of range
+        kCullHeight   = 2,   // out of vertical range
+        kCullQuiet    = 3,   // below the stem-LOD threshold
+        kCullAudioOff = 5,
+        kCullNoInfo   = 8,   // no sfx-info / params
+        kCullOwnerGone = 0xb,
+    };
+
     inline const char* CullReason(uint32_t code) noexcept
     {
         switch (code) {
-        case 1:  return "out of range (distance m / max range + 3 m)";
-        case 2:  return "out of vertical range (height m / range m)";
-        case 3:  return "too quiet (level dB / the category's stem-LOD threshold dB)";
-        case 5:  return "audio off";
-        case 8:  return "no sfx-info / params";
-        case 0xb: return "owner object gone";
+        case kCullRange:  return "out of range (distance m / max range + 3 m)";
+        case kCullHeight: return "out of vertical range (height m / range m)";
+        case kCullQuiet:  return "too quiet (level dB / the category's stem-LOD threshold dB)";
+        case kCullAudioOff: return "audio off";
+        case kCullNoInfo: return "no sfx-info / params";
+        case kCullOwnerGone: return "owner object gone";
         default: return "other";
         }
     }

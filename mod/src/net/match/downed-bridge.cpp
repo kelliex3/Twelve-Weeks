@@ -6,9 +6,9 @@
 
 #include "boot.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/input/pad/pad.hpp"
-#include "engine/script/raycast.hpp"
+#include "engine/script/world/raycast.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"

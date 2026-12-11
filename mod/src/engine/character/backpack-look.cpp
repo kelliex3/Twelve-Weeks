@@ -9,7 +9,7 @@
 #include "engine/character/armor-rig.hpp"
 #include "engine/core/vtable.hpp"
 #include "engine/types/vtables.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/object.hpp"
 
 #include <atomic>
 #include <cstdio>

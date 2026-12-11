@@ -4,6 +4,7 @@
 // seams stay here. The near-miss row stays in near-miss.cpp.
 
 #include "immersion.hpp"
+#include "net/match/match.hpp"
 
 #include "immersion-pcm.hpp"
 
@@ -13,9 +14,8 @@
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
-#include "engine/script/local-player.hpp"
-#include "engine/script/object.hpp"
+#include "engine/script/entity/local-player.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
@@ -96,16 +96,13 @@ namespace net::audio::immersion {
         // end hold runs. The engine drops the per-frame override when calls stop.
         void ApplyEndDuck(uint64_t now) noexcept
         {
-            if (!engine::lobby::InMatch() || !engine::lobby::MatchOver()
+            const auto& mt = net::match::Get();
+            if (!mt.InLiveMatch() || !mt.MatchExpired()
                 || engine::flag::Present("t2r-no-end-duck.txt", 180))
                 return;
-            uint8_t* lc = engine::lobby::RawObject();
-            if (!lc || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(lc) + 0x2ca8, 8))
-                return;
-            const uint64_t endMs = *reinterpret_cast<const uint64_t*>(lc + 0x2ca8);
-            if (endMs == 0 || now < endMs)
-                return;
-            if (!feel::EndDuckActive(now - endMs))
+            const float sinceEnd = mt.NowSec() - mt.finalSeconds;
+            if (!(sinceEnd >= 0.0f)
+                || !feel::EndDuckActive(static_cast<uint64_t>(sinceEnd * 1000.0f)))
                 return;
             const uint64_t r = DC::Call<"set-per-frame-mixer-override">(
                 SID("mix-rl-post-match-ducking"));
@@ -234,7 +231,7 @@ namespace net::audio::immersion {
         if (ExtOwns())
             return;
 
-        const bool inMatch = engine::lobby::InMatch();
+        const bool inMatch = net::match::Get().InLiveMatch();
         ApplyEndDuck(now);
 
         const bool downed = net::player_status::LocalDowned()

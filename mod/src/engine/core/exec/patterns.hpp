@@ -248,18 +248,48 @@ namespace Patterns {
 	TO1_PATTERN(NdDevMenu_DMENU_ItemSubmenu, L"48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 49 8b d9 49 8b f0 48 8b f9 e8 ?? ?? ?? ?? 48 8b 44 24 50 33 c9 48 89 47 60 48 8b 44 24 58");
 	TO1_PATTERN(NdDevMenu_DMENU_ItemBool, L"48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 49 8b d9 49 8b f8 48 8b f1 e8 ?? ?? ?? ?? 33 c9 48 89 9e 80 00 00 00 48 8b 5c 24 30 48 8d 05 ?? ?? ?? ?? 48 89 06 48 8d 05 ?? ?? ?? ?? 48 89 86 b0 00 00 00 48 89 8e a0 00 00 00 48 89 4e 60 c7 86 a8 00 00 00 03 00 00 00 0f b6 07 88 86 b8 00 00 00 48 8b c6 48 89 7e 60 48 89 4e 58 c7 86 a0 00 00 00 01 00 00 00 48 8b 74 24 38 48 83 c4 20 5f c3");
 	TO1_PATTERN(ScriptManagerPrints, L"4C 89 44 24 18 4C 89 4C 24 20 C3 CC CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 49 8B C8 49 8B D8");
-
-	// Virtual pad. The ext pinned these two prologues to tlou-ii.exe 1.6.10721 and patched
-	// every rel32 call site; we find the functions by prologue and then scan executable
-	// pages for calls/jmps that target them, so a call-site list is not needed.
 	TO1_PATTERN(Joypad_Update, L"40 53 41 55 48 81 ec 68 01 00 00");
 	TO1_PATTERN(Joypad_CommandReader, L"48 89 5c 24 18 55 56 57 41 54 41 55");
-	// The Steam Input command reader (ext PADINJ_SI_RVA). Pinned at addresses::kPadSteam.
 	TO1_PATTERN(SteamInputCommandReader, L"48 8b c4 48 89 58 18 55 56 57 41 54");
-	//	static inline const Pattern PlayerCameraFade = { L"c7 84 24 fc 00 00 00 01 00 00 00 4c 8b cb c6 86 be 00 00 00 01 c5 fa 11 b4 24 e0 00 00 00 c5 fa 11 b4 24 e4 00 00 00 c5 fa 11 bc 24 e8 00 00 00 c5 fa 11 b4 24 f0 00 00 00 c5 fa 11 b4 24 f4 00 00 00 c5 fa 11 bc 24 f8 00 00 00 c5 f8 77" };
 #ifdef TO1_DEBUG
 	TO1_PATTERN(DebugDrawSystemInit_Gate, L"48 89 85 b0 00 00 00 33 c9 e8 ?? ?? ?? ?? 84 c0 0f 84 aa 01 00 00 33 d2 41 b8 20 01 00 00", +0x10);
 	TO1_PATTERN(Memory_AllocFromContext_CallSite, L"8b 44 24 40 89 44 24 30 41 b8 80 00 00 00 48 8d 54 24 30 48 8b ce e8 ?? ?? ?? ?? 48 8b e8 48 85 c0 75 71", +0x16);
+	TO1_PATTERN(Memory_AllocFromContext_Prologue, L"48 89 5c 24 08 57 48 83 ec 30 8b 02");
+#endif
+
+	TO1_PATTERN(ClipfxFireEffect, L"40 53 57 41 54 41 55 41 56 41 57 48 81 ec b8 04 00");
+	TO1_PATTERN(ClipfxEffectAnimInfoCtor, L"48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48 89 7c 24 20 41 54 41 56");
+#ifdef T2R_EXE_L
+	TO1_PATTERN(ClipfxHandleEventDefault, L"33 d2 48 8d 4d 50 41 b8 b0 03 00 00 e8 6b 13 d8");
+#else
+	TO1_PATTERN(ClipfxHandleEventDefault, L"33 d2 48 8d 4d 50 41 b8 b0 03 00 00 e8 6b cc d6");
+#endif
+	TO1_PATTERN(ClipfxBaseEffectInfo, L"48 83 ec 48 48 8b 81 c8 01 00 00 4d 8b d8");
+	// The final render-camera setter and the call site that reaches it (down-cam / render-camera).
+	TO1_PATTERN(RenderCameraSet, L"48 8b c4 48 89 58 18 48 89 68 20 56 57 41 56");
+	TO1_PATTERN(RenderCameraCallSite, L"48 8d 8f 30 01 00 00 e8");
+	// The character-highlight function engine/render/highlight.cpp hooks.
+	TO1_PATTERN(CharacterHighlightPrologue, L"56 57 48 81 ec 68 02 00 00 44 0f 29 84 24 50 02 00 00");
+	// VFX: the compute-entry table code Rtmgr validates before reading it.
+	TO1_PATTERN(VfxRtmgrLeaInuse, L"49 8d 87 70 58 00 00");
+	TO1_PATTERN(VfxRtmgrCmpN, L"48 83 fe 17");
+	TO1_PATTERN(VfxKillPrologue, L"48 8b c4 48 89 58 08 48");
+	TO1_PATTERN(VfxCallCreateComputeEntry, L"e8 ab 3b fe ff");
+	// The widget 4-corner reader (engine/script/widget.cpp), pinned at addresses::kWidgetCorners.
+	TO1_PATTERN(WidgetCornersPrologue, L"48 89 5c 24 18 57 48");
+	// GUI2 low-level surface (gui2-low), pinned at addresses::kGui2*.
+	TO1_PATTERN(Gui2GetSystem, L"8b c1 48 8d 0d 27 01 fe 02");
+	TO1_PATTERN(Gui2Find, L"40 53 48 83 ec 20 33 db 48 b8");
+	TO1_PATTERN(Gui2Walk, L"48 89 5c 24 08 57 48 83 ec 30");   // child and sibling share it
+	TO1_PATTERN(Gui2SetAlpha, L"c5 fa 10 91 bc 03 00 00");
+	TO1_PATTERN(ClipfxSjfSite, L"45 84 ff 74 63 41 b8 80 00 00 00");
+	TO1_PATTERN(ClipfxSjfLocator, L"48 8d 8f 00 01 00 00 48 8d 54 24 30");
+	TO1_PATTERN(ClipfxSjfOwner, L"48 8b 83 98 01 00 00 48 85 c0");
+	TO1_PATTERN(ClipfxSjfMode, L"8b 93 c0 01 00 00");
+#ifdef T2R_EXE_L
+	TO1_PATTERN(ClipfxSjfMode2, L"85 d2 0f 84 58 02 00 00");
+#else
+	TO1_PATTERN(ClipfxSjfMode2, L"85 d2 0f 84 50 02 00 00");
 #endif
 
 }

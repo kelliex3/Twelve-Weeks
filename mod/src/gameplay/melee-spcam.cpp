@@ -16,8 +16,8 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/raycast.hpp"
-#include "engine/render/render-camera.hpp"
+#include "engine/script/world/raycast.hpp"
+#include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/match/downed-state.hpp"

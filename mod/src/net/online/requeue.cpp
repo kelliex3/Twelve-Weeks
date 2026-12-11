@@ -10,9 +10,8 @@
 #include "boot.hpp"
 #include "net-protocol.hpp"
 #include "engine/core/config/flag.hpp"
-#include "engine/script/lobby.hpp"
 #include "engine/script/script.hpp"
-#include "engine/script/widget.hpp"
+#include "engine/script/ui/widget.hpp"
 #include "daemon-rpc.hpp"
 #include "menu/loadseq.hpp"
 #include "net-account.hpp"
@@ -268,7 +267,7 @@ namespace net::requeue {
             (void)what;                          // release builds compile TO1_LOG out
             // ext: in a match, once. A failed notice clears the latch so WM_CLOSE
             // (which follows SC_CLOSE on Alt+F4) gets one more try.
-            if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch
+            if (!net::match::Get().InLiveMatch()
                 || !g_cwTok[0]) {
                 return;
             }
@@ -417,7 +416,7 @@ namespace net::requeue {
 
         // Build 201: check the ticket while the post-match screens are still up,
         // so the push after the settle window needs no round trip of its own.
-        if (!off && g_rq.armed && !g_rq.pushed && sub != engine::lobby::kSubstateInMatch
+        if (!off && g_rq.armed && !g_rq.pushed && !net::match::Get().InLiveMatch()
             && !g_busy.load() && !g_have.load() && now >= g_rq.preAt && Ask()) {
             g_rq.preAt = now + kPreMs;
         }
@@ -435,7 +434,7 @@ namespace net::requeue {
         // our own page push, decides whether the daemon is holding the lobby.
         const bool onFm = !off && top == pFm
             && st == net::matchmaking::State::Searching
-            && sub != engine::lobby::kSubstateInMatch
+            && !net::match::Get().InLiveMatch()
             && ((g_rq.pushed && now - g_rq.pushed < kArmMs)
                 || (g_rq.endAt && now - g_rq.endAt < kArmMs));
         if (onFm && !g_busy.load() && now >= g_rq.pollAt) {

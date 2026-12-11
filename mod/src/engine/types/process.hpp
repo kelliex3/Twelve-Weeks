@@ -12,6 +12,18 @@
 // object size). Every field carries its offset and a static_assert pins it, so
 // a wrong layout fails the build instead of corrupting a read at runtime.
 //
+// Several views can describe the SAME engine object at different offsets
+// (Process, Player, BackpackPropProcess, PropProcess, SfxParams, CharacterView).
+// They are alternatives, never composed: the fields interleave (e.g. id at
+// +0x94 is inside Process's modelled prefix), so pick the view that covers the
+// range you read.
+//
+// And they must not INHERIT from each other either. Inheritance of binary views
+// makes offsetof conditionally supported (the derived type is no longer
+// standard-layout) and lets a base-layout change silently shift every derived
+// offset. Player below composes Process as its first member instead: identical
+// layout, standard-layout offsets, and every field is static_assert-pinned.
+//
 // Consumers must validate a pointer with engine::ptr::Readable() before
 // dereferencing; these types do no validation themselves.
 //
@@ -51,12 +63,11 @@ namespace engine::types {
         DrawEntry*   entries;                   // +0x140
         std::uint8_t reserved148[0x170 - 0x148];
         std::uint32_t entryCountAndFlags;       // +0x170  (low 17 bits = count)
-        std::uint8_t reserved174[0xc];
 
         int EntryCount() const noexcept { return static_cast<int>(entryCountAndFlags & 0x1ffffu); }
         DrawEntry* Entry(int i) const noexcept { return entries + i; }
     };
-    static_assert(sizeof(RenderMesh) == 0x180);
+    static_assert(sizeof(RenderMesh) == 0x178);   // 0x174 modelled + ABI padding to 8
     static_assert(offsetof(RenderMesh, entries) == 0x140);
     static_assert(offsetof(RenderMesh, entryCountAndFlags) == 0x170);
 
@@ -136,18 +147,28 @@ namespace engine::types {
     static_assert(offsetof(DrawControl, visible0) == 0x48);
     static_assert(offsetof(DrawControl, hideUntil) == 0x50);
 
+    // The world-transform sub-object a Process carries at +0x100. Opaque:
+    // only the engine's locator reader interprets its contents.
+    struct WorldTransform {
+        std::uint8_t opaque[0x50];
+    };
+    static_assert(sizeof(WorldTransform) == 0x50);
+
     // ---- Process: the prefix every body / prop object shares ---------------------------
     struct Process {
-        std::uint8_t  reserved000[0x32];
-        std::uint8_t  handleResolved;           // +0x32  set by the engine's handle resolve
-        std::uint8_t  reserved033[0x94 - 0x33];
-        std::uint32_t id;                      // +0x94  process id
-        std::uint8_t  reserved098[0x1b0 - 0x98];
-        DrawControl*  drawControl;             // +0x1b0
+        std::uint8_t   reserved000[0x32];
+        std::uint8_t   handleResolved;          // +0x32  set by the engine's handle resolve
+        std::uint8_t   reserved033[0x94 - 0x33];
+        std::uint32_t  id;                      // +0x94  process id
+        std::uint8_t   reserved098[0x100 - 0x98];
+        WorldTransform world;                  // +0x100
+        std::uint8_t   reserved150[0x1b0 - 0x150];
+        DrawControl*   drawControl;            // +0x1b0
     };
     static_assert(sizeof(Process) == 0x1b8);    // modelled prefix only
     static_assert(offsetof(Process, handleResolved) == 0x32);
     static_assert(offsetof(Process, id) == 0x94);
+    static_assert(offsetof(Process, world) == 0x100);
     static_assert(offsetof(Process, drawControl) == 0x1b0);
 
     // ---- Player: the local / remote body prefix features read --------------------------
@@ -178,9 +199,8 @@ namespace engine::types {
         std::uint8_t  reserved194[0x198 - 0x194];
         void*         handleSlot;              // +0x198
         std::uint32_t handleId;                // +0x1a0
-        std::uint8_t  reserved1A4[0x1f0 - 0x1a4];
     };
-    static_assert(sizeof(BackpackAnimCtrl) == 0x1f0);
+    static_assert(sizeof(BackpackAnimCtrl) == 0x1a8);   // 0x1a4 modelled + ABI padding to 8
     static_assert(offsetof(BackpackAnimCtrl, owner) == 0x118);
     static_assert(offsetof(BackpackAnimCtrl, active) == 0x190);
     static_assert(offsetof(BackpackAnimCtrl, handleSlot) == 0x198);

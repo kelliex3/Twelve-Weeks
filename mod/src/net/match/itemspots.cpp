@@ -1,9 +1,9 @@
 #include "itemspots.hpp"
+#include "net/match/match.hpp"
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
-#include "engine/script/lobby.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "match.hpp"
@@ -187,7 +187,7 @@ namespace net::match::itemspots {
     void Tick(uint64_t now)
     {
         if (Off()) return;
-        if (engine::lobby::Substate() != engine::lobby::kSubstateInMatch) { g.active = false; return; }
+        if (!net::match::Get().InLiveMatch()) { g.active = false; return; }
         if (!g.active) { g.active = true; g.liveMs = now; }
         if (!g.seedKnown) {
             if (IsHost()) { g.seed = static_cast<uint32_t>(now ^ 0x9E3779B9u); g.seedKnown = true; SendSeed(); }

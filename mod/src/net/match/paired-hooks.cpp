@@ -5,7 +5,7 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (TO1_LOG in templates)
 #include "boot.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "net-player.hpp"
 #include "net/anim/paired.hpp"

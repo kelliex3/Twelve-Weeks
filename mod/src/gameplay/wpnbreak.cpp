@@ -19,7 +19,7 @@
 #include "melee-hit-react.hpp"
 #include "melee-duel-parry.hpp"
 
-#include "engine/script/anim-prims.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "engine/character/backpack-prop.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -30,7 +30,7 @@
 #include "net/anim/psync.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/match-liveness.hpp"
-#include "engine/script/local-player.hpp"
+#include "engine/script/entity/local-player.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
@@ -130,7 +130,7 @@ namespace gameplay::wpnbreak {
         uint64_t EsfxPlay(const char* ev, uint64_t ent, const char* joint)
         {
             if (!ev || !ent || ent == ~0ULL) return ~0ULL;
-            return DC::Call<"play-sound-at-joint">(SID(ev), ent, SID(joint), 0, 0);
+            return AUDIO::PLAY_SOUND_AT_JOINT(SID(ev), ent, SID(joint), 0, 0);
         }
 
         // ext wb_gesture: SP's drop-broken-weapon gesture on a body.
