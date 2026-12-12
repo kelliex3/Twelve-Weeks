@@ -32,8 +32,9 @@ use std::collections::BTreeMap;
 
 /// sequence gap the reviewer's client sees for a sender after a seek (a short loss, well inside its 1024 wrap window)
 pub const SEEK_GAP: u32 = 8;
-/// the anim clock step (ms) the reviewer's client sees for a sender after a seek (about one sender frame)
-pub const SEEK_GAP_MS: u32 = 33;
+/// the outgoing anim clock goes to wall time at once when it is further off than this (ms), else by CLOCK_SLEW per frame
+const CLOCK_SNAP_MS: f64 = 40.0;
+const CLOCK_SLEW: f64 = 0.15;
 /// ext faction look (t2r-ext.c MSG_FACTION_LOOK): the outfit of a player's current life
 pub const MSG_FACTION_LOOK: u8 = 0x58;
 /// frame mode: frames per wall second to the reviewer (the recorded States' own rate)
@@ -95,6 +96,8 @@ pub struct Hooks {
     /// playback speed: the clock the reviewer gets runs at wall time, so a recorded step of 33 ms is 132 ms at 1/4 speed. Its client plays
     /// the poses and places on that clock; with the recorded steps it ran out of samples and held / jumped at any speed but 1x.
     pub rate: f64,
+    /// the wall time (ms) the frame being fed should go out at: the pass over the loop minus how far the cursor is already past it
+    pub wall_ms: f64,
     /// after a seek: no anim section goes out for that slot until its next keyframe
     ms_need_k: [bool; W::MAX_SLOTS],
 }
@@ -118,6 +121,7 @@ impl Hooks {
             ms_prev: [None; W::MAX_SLOTS],
             ms_acc: [0.0; W::MAX_SLOTS],
             rate: 1.0,
+            wall_ms: 0.0,
             ms_need_k: [false; W::MAX_SLOTS],
         }
     }
@@ -137,8 +141,7 @@ impl Hooks {
         };
     }
 
-    /// The frame going to the reviewer: its anim clock moved by the slot's offset (set at the first frame after a seek so the clock
-    /// goes on SEEK_GAP_MS after the last value the reviewer got). false = leave this frame's anim section out (a delta before the
+    /// The frame going to the reviewer: its anim clock on wall time (clock_out). false = leave this frame's anim section out (a delta before the
     /// first keyframe after a seek).
     pub fn anim_out(&mut self, slot: u8, sec: &mut [u8]) -> bool {
         let i = slot as usize;
@@ -158,19 +161,32 @@ impl Hooks {
             self.ms_rebase[i] = false;
             self.ms_prev[i] = None;
         }
-        self.ms_acc[i] = match (self.ms_prev[i], self.ms_last_out[i]) {
-            (Some(p), Some(_)) => self.ms_acc[i] + full.wrapping_sub(p) as i32 as f64 / self.rate.max(0.05),
-            (None, Some(_)) => self.ms_acc[i] + SEEK_GAP_MS as f64,
-            _ => full as f64,
-        };
+        let step = self.ms_prev[i].map(|p| full.wrapping_sub(p) as i32 as f64 / self.rate.max(0.05));
         self.ms_prev[i] = Some(full);
-        let o = self.ms_acc[i].round() as i64 as u32;
-        self.ms_last_out[i] = Some(o);
+        let o = self.clock_out(i, step, self.wall_ms);
         sec[1..3].copy_from_slice(&(o as u16).to_le_bytes());
         if key && sec.len() >= 10 {
             sec[8..10].copy_from_slice(&((o >> 16) as u16).to_le_bytes());
         }
         true
+    }
+
+    /// The clock value the reviewer gets: the last one + `step` (the recorded step at the playback speed; None = after a seek, pause or
+    /// speed change), held to wall time. Steps alone lost up to one frame at every such change; the losses added up, and the client took
+    /// the sum for link jitter (its delay went to 190 ms, with frames extrapolated, for seconds after a few clicks).
+    fn clock_out(&mut self, i: usize, step: Option<f64>, wall: f64) -> u32 {
+        let last = self.ms_last_out[i].map(|_| self.ms_acc[i]);
+        let mut v = match (last, step) {
+            (Some(l), Some(s)) if (wall - l - s).abs() <= CLOCK_SNAP_MS => l + s + (wall - l - s) * CLOCK_SLEW,
+            _ => wall,
+        };
+        if let Some(l) = last {
+            v = v.max(l + 1.0);
+        }
+        self.ms_acc[i] = v;
+        let o = v.round() as i64 as u32;
+        self.ms_last_out[i] = Some(o);
+        o
     }
 
     /// a recorded respawn grant (server event 12): that slot lives again
@@ -235,14 +251,10 @@ impl Hooks {
         o
     }
 
-    /// frame mode: the next anim sender clock the reviewer gets for `slot` (`step` ms past the last; its client keeps a list only when
-    /// the clock is newer than its newest)
-    pub fn ms_next(&mut self, slot: u8, step: f64) -> u32 {
-        let i = slot as usize;
-        self.ms_acc[i] = if self.ms_last_out[i].is_some() { self.ms_acc[i] + step } else { 1000.0 };
-        let o = self.ms_acc[i].round() as i64 as u32;
-        self.ms_last_out[i] = Some(o);
-        o
+    /// frame mode: the next anim sender clock the reviewer gets for `slot` (`step` ms past the last, on wall time `wall`; its client keeps
+    /// a list only when the clock is newer than its newest)
+    pub fn ms_next(&mut self, slot: u8, step: f64, wall: f64) -> u32 {
+        self.clock_out(slot as usize, Some(step), wall)
     }
 
     /// back from frame mode to the recording's own frames at the same point: sequences and anim clock rebased like after a seek
@@ -628,7 +640,10 @@ impl Replay {
             }
         }
         if let Some(h) = self.m.replay.as_mut() {
-            h.rate = self.speed;
+            if h.rate != self.speed {
+                h.rate = self.speed;
+                h.ms_rebase = [true; W::MAX_SLOTS];
+            }
         }
         self.feed_to(self.cursor, now);
         self.resync_send(now);
@@ -752,7 +767,7 @@ impl Replay {
             f.kid[s as usize] = (f.kid[s as usize] + 1) & 15;
             let kid = f.kid[s as usize];
             let ms = match self.m.replay.as_mut() {
-                Some(h) => h.ms_next(s, 1000.0 / FRAME_HZ),
+                Some(h) => h.ms_next(s, 1000.0 / FRAME_HZ, now * 1000.0),
                 None => continue,
             };
             if let Some(b) = frames.body(&self.recs, s, i, kid, ms) {
@@ -806,6 +821,9 @@ impl Replay {
         self.fed = t;
         let lim = (t * 1000.0).round() as u64;
         while self.idx < self.recs.len() && self.recs[self.idx].t_ms as u64 <= lim {
+            if let Some(h) = self.m.replay.as_mut() {
+                h.wall_ms = (now - (t - self.recs[self.idx].t_ms as f64 / 1000.0).max(0.0) / self.speed.max(0.05)) * 1000.0;
+            }
             let live = self.live_packet(self.idx);
             let r = std::mem::replace(&mut self.recs[self.idx], Rec { kind: 0, slot: 0, t_ms: 0, data: Vec::new() });
             match live {

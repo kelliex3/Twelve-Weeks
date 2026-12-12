@@ -194,10 +194,15 @@ fn pace_check(bytes: &[u8], args: &[String]) {
     let mut seen: std::collections::BTreeMap<u8, Vec<(f64, f64)>> = Default::default();
     let mut kinds: std::collections::BTreeMap<u8, u32> = Default::default();
     let n = (span / speed * 1000.0) as u64;
+    let clicks = args.iter().any(|a| a == "--clicks"); // a speed change, pause, skip or scrub every 700 ms
     for k in 1..=n {
         let now = 1000.0 + k as f64 / 1000.0;
         if k % 1000 == 1 {
             rp.reviewer_packet(&W::packet_v(W::HELLO, 0, 1, W::PROTO_NETPACK, &body), now); // the reviewer's link stays alive
+        }
+        if clicks && k % 700 == 0 {
+            const C: [&str; 10] = ["speed 0.5", "speed 1", "toggle", "toggle", "speed 0.25", "skip 5", "speed 1", "scrub -1", "scrub end", "play"];
+            rp.command(C[(k / 700) as usize % C.len()], now);
         }
         rp.step(0.001, now);
         rp.flush_due(now);
