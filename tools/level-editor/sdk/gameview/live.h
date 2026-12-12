@@ -1,7 +1,7 @@
 // Everything the editor adds while the game view runs: models drawn with the game's shaders (packs + copies of their pieces),
 // and the editor's own marker meshes and lines, drawn over the finished picture with a depth test.
 #define NPC 512      /* cut-out pieces of level meshes: the last template slots */
-static void upd(ID3D12Resource*r,u64 off,const void*p,u64 n){if(!n)return;u8*m;ID3D12Resource*u=buf(n+16,2,(void**)&m,0);memcpy(m,p,n);ID3D12GraphicsCommandList_CopyBufferRegion(ul,r,off,u,0,n);flush();ID3D12Resource_Release(u);}
+static void upd(ID3D12Resource*r,u64 off,const void*p,u64 n){if(!n)return;u8*m;ID3D12Resource*u=buf(n+16,2,(void**)&m,0);memcpy(m,p,n);cbr(r,off,u,0,n);flush();ID3D12Resource_Release(u);}
 static void objup(void){upd(OBR,0,OB,16ull*nd);}
 // geometry memory that is still free: grows in steps (the old contents are copied on the card)
 static u64 gadd(const void*p,u64 n){u64 at=(gn+255)&~255ull;if(at+n+1024>gcap){u64 c=(at+n+(48u<<20)+65535)&~65535ull;ID3D12Resource*o=GB;GB=buf(c,1,0,0);ID3D12GraphicsCommandList_CopyBufferRegion(ul,GB,0,o,0,at<gcap?at:gcap);flush();ID3D12Resource_Release(o);gcap=c;geoviews();}upd(GB,at,p,n);gn=(at+n+255)&~255ull;return at;}
@@ -31,8 +31,8 @@ static void lightat(const float*ob,float*o){
  if(n>10)n=10;float t=0;for(u32 j=0;j<n;j++){t+=w[j];for(int c=0;c<28;c++)o[c]+=LPP[43*id[j]+15+c]*w[j];}
  if(t>1e-4f)for(int c=0;c<28;c++)o[c]/=t;else if(LPN)memcpy(o,LPP+43*(LPN-1)+15,112);}
 static u8 gzu[GLC];
-static void glasslight(u32 i,u32 src){float sh_[32];if(tsh[src])memcpy(sh_,tsh[src],128);else lightat(OB[i],sh_);u8*mp;ID3D12Resource*up=buf(8*256,2,(void**)&mp,0);memset(mp,0,2048);
- for(int k=0;k<8;k++){float*o=(float*)(mp+256*k);if(k==7)o[0]=o[1]=o[2]=o[3]=1;else memcpy(o,sh_+4*k,16);D3D12_TEXTURE_COPY_LOCATION a,t;memset(&a,0,sizeof a);memset(&t,0,sizeof t);a.pResource=up;a.Type=1;a.PlacedFootprint.Offset=256*k;a.PlacedFootprint.Footprint.Format=DXGI_FORMAT_R32G32B32A32_FLOAT;a.PlacedFootprint.Footprint.Width=a.PlacedFootprint.Footprint.Height=a.PlacedFootprint.Footprint.Depth=1;a.PlacedFootprint.Footprint.RowPitch=256;t.pResource=V3[k];
+static void glasslight(u32 i,u32 src){float sh_[32];if(tsh[src])memcpy(sh_,tsh[src],128);else lightat(OB[i],sh_);u8*mp;ID3D12Resource*up=buf(8*512,2,(void**)&mp,0);memset(mp,0,4096);
+ for(int k=0;k<8;k++){float*o=(float*)(mp+512*k);if(k==7)o[0]=o[1]=o[2]=o[3]=1;else memcpy(o,sh_+4*k,16);D3D12_TEXTURE_COPY_LOCATION a,t;memset(&a,0,sizeof a);memset(&t,0,sizeof t);a.pResource=up;a.Type=1;a.PlacedFootprint.Offset=512*k;a.PlacedFootprint.Footprint.Format=DXGI_FORMAT_R32G32B32A32_FLOAT;a.PlacedFootprint.Footprint.Width=a.PlacedFootprint.Footprint.Height=a.PlacedFootprint.Footprint.Depth=1;a.PlacedFootprint.Footprint.RowPitch=256;t.pResource=V3[k];
   bar(ul,V3[k],D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);ID3D12GraphicsCommandList_CopyTextureRegion(ul,&t,0,0,GZ[i],&a,0);bar(ul,V3[k],D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);}
  flush();ID3D12Resource_Release(up);}
 // copy of a model piece (or of a piece of the map): slot, source piece, matrix; source 0xffffffff takes the copy away
@@ -81,7 +81,7 @@ static u32 live(void){
   else if(op==11){if(4+sizeof(LTI)*(u64)q[0]<=n){litset(q[0],q+1);r|=2;}}
   // posed characters: new points, normals, tangents of template pieces (one upload for all of them)
   else if(op==13){u8*m;ID3D12Resource*u=buf(n+16,2,(void**)&m,0);memcpy(m,q,n);u64 a=4;for(u32 i=0;i<q[0]&&a+24<=n;i++){u32*h=(u32*)((u8*)q+a),id=h[0],nv=h[1];a+=24;if(a+48ull*nv>n)break;
-   if(id>=nd0&&id<nd0+ntp&&nv){for(int k=0;k<3;k++){u32*w=(u32*)(dr[id].tab+48*(k?4+k:0));if(!w[1]&&(w[3]&0x7fffff)==nv)ID3D12GraphicsCommandList_CopyBufferRegion(ul,GB,16ull*w[0],u,a+16ull*nv*k,16ull*nv);}
+   if(id>=nd0&&id<nd0+ntp&&nv){for(int k=0;k<3;k++){u32*w=(u32*)(dr[id].tab+48*(k?4+k:0));if(!w[1]&&(w[3]&0x7fffff)==nv)cbr(GB,16ull*w[0],u,a+16ull*nv*k,16ull*nv);}
     memcpy(OB0[id],h+2,16);for(u32 j=cl0;j<nd;j++)if(dr[j].ic&&tbi[j]==id){memcpy(OB0[j],h+2,16);moved(j,(float*)(imm+192ull*j));}}
    a+=48ull*nv;}flush();ID3D12Resource_Release(u);r|=2;}
   else if(op==12){if(q[0]<=NLL&&4+128ull*q[0]<=n){livelamps(q[0],(float*)(q+1));r|=4;}}}
