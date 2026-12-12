@@ -32,6 +32,7 @@
 use matchd::json::{self, Json};
 use matchd::log::Log;
 use matchd::replay::{info, info_json, Replay};
+use matchd::wire as W;
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::mpsc;
@@ -65,6 +66,7 @@ fn main() {
         "mkcap" => mkcap(&bytes, &args),
         "compare" => compare(&bytes, &args),
         "frames" => frames_check(&bytes),
+        "pace" => pace_check(&bytes, &args),
         _ => {
             eprintln!("unknown command '{}'", verb);
             std::process::exit(2);
@@ -168,6 +170,78 @@ fn frames_check(bytes: &[u8]) {
     println!("verify: {} frames, {} list mismatches, {} bad bodies, largest body {} B  ({:.2} s)", n, bad, bb, big, t0.elapsed().as_secs_f64() - built);
     if bad > 0 || bb > 0 {
         std::process::exit(1);
+    }
+}
+
+/// test: play `span` recording seconds from `from` at `speed` in simulated time and measure what the reviewer's client has to buffer: how
+/// late each new pose arrives against its own clock (the client's least-delay rule over 4 s), and the step of that clock in wall ms
+fn pace_check(bytes: &[u8], args: &[String]) {
+    let num = |k: &str, d: f64| arg_val(args, k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
+    let (speed, from, span) = (num("--speed", 1.0), num("--from", 120.0), num("--span", 30.0));
+    let slot = arg_val(args, "--slot").and_then(|v| v.parse::<u8>().ok());
+    let mut rp = Replay::load(bytes, slot, 0, Log::Null).unwrap_or_else(|e| {
+        eprintln!("{}", e);
+        std::process::exit(1);
+    });
+    let mut body = b"REVIEWER".to_vec();
+    body.resize(64, 0);
+    rp.reviewer_packet(&W::packet_v(W::HELLO, 0, 1, W::PROTO_NETPACK, &body), 1000.0);
+    rp.step(0.01, 1000.0);
+    rp.seek(from, 1000.0);
+    rp.command(&format!("speed {}", speed), 1000.0);
+    rp.out.clear();
+    let sp = rp.spectator;
+    let mut seen: std::collections::BTreeMap<u8, Vec<(f64, f64)>> = Default::default();
+    let mut kinds: std::collections::BTreeMap<u8, u32> = Default::default();
+    let n = (span / speed * 1000.0) as u64;
+    for k in 1..=n {
+        let now = 1000.0 + k as f64 / 1000.0;
+        if k % 1000 == 1 {
+            rp.reviewer_packet(&W::packet_v(W::HELLO, 0, 1, W::PROTO_NETPACK, &body), now); // the reviewer's link stays alive
+        }
+        rp.step(0.001, now);
+        rp.flush_due(now);
+        if k % 16 == 0 {
+            rp.tick(now);
+        }
+        let mut states: Vec<(u8, Vec<u8>)> = Vec::new();
+        for pkt in rp.out.drain(..) {
+            let Some((_, ptype, sender, _)) = W::parse_header(&pkt) else { continue };
+            *kinds.entry(ptype).or_insert(0u32) += 1;
+            let body = &pkt[W::HDR_LEN..];
+            match ptype {
+                W::STATE => states.push((sender, body.to_vec())),
+                W::BUNDLE => states.extend(matchd::wire_s3::bundle_parse(body).into_iter().map(|(s, _, b)| (s, b))),
+                _ => {}
+            }
+        }
+        for (sender, b) in states {
+            let Some(p) = matchd::wire_s3::parse(&b) else { continue };
+            if p.a_len < 10 {
+                continue;
+            }
+            let s = &b[p.a_off..p.a_off + p.a_len];
+            let ms = (u16::from_le_bytes([s[1], s[2]]) as u32 | (u16::from_le_bytes([s[8], s[9]]) as u32) << 16) as f64;
+            let v = seen.entry(sender).or_default();
+            if v.last().map_or(true, |l| ms > l.1) {
+                v.push((k as f64, ms));
+            }
+        }
+    }
+    println!("spectator {} cursor {:.2} paused {} players {:?} packets {:?}", sp, rp.cursor, rp.paused, seen.iter().map(|(s, v)| (*s, v.len())).collect::<Vec<_>>(), kinds);
+    for (s, v) in &seen {
+        let mut late: Vec<f64> = Vec::new();
+        for (i, x) in v.iter().enumerate().filter(|(_, x)| x.0 > 4000.0 / speed.max(1.0)) {
+            let best = v[..=i].iter().rev().take_while(|y| x.0 - y.0 < 4000.0).map(|y| y.1 - y.0).fold(f64::MIN, f64::max);
+            late.push(best - (x.1 - x.0));
+        }
+        if late.len() < 10 {
+            continue;
+        }
+        late.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let q = |p: f64| late[((late.len() - 1) as f64 * p) as usize];
+        let step = (v[v.len() - 1].1 - v[0].1) / (v.len() - 1) as f64;
+        println!("  slot {} x{}: {} poses, clock step {:.1} ms, clock/wall {:.3}, late p50 {:.0} p95 {:.0} max {:.0} ms", s, speed, v.len(), step, (v[v.len() - 1].1 - v[0].1) / (v[v.len() - 1].0 - v[0].0), q(0.5), q(0.95), q(1.0));
     }
 }
 

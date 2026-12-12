@@ -87,9 +87,14 @@ pub struct Hooks {
     /// anim section clock (anim-codec2: u16 sendMs low at 1, a keyframe's u16 high at 8): the recording's full value per slot, and the
     /// offset / last value the reviewer got (renumbered after a seek like the sequence)
     ms_rec: [Option<u32>; W::MAX_SLOTS],
-    ms_off: [u32; W::MAX_SLOTS],
     ms_last_out: [Option<u32>; W::MAX_SLOTS],
     ms_rebase: [bool; W::MAX_SLOTS],
+    /// the recorded clock of the last frame sent, and the exact (fractional) value of `ms_last_out`
+    ms_prev: [Option<u32>; W::MAX_SLOTS],
+    ms_acc: [f64; W::MAX_SLOTS],
+    /// playback speed: the clock the reviewer gets runs at wall time, so a recorded step of 33 ms is 132 ms at 1/4 speed. Its client plays
+    /// the poses and places on that clock; with the recorded steps it ran out of samples and held / jumped at any speed but 1x.
+    pub rate: f64,
     /// after a seek: no anim section goes out for that slot until its next keyframe
     ms_need_k: [bool; W::MAX_SLOTS],
 }
@@ -108,9 +113,11 @@ impl Hooks {
             dead: Default::default(),
             down: Default::default(),
             ms_rec: [None; W::MAX_SLOTS],
-            ms_off: [0; W::MAX_SLOTS],
             ms_last_out: [None; W::MAX_SLOTS],
             ms_rebase: [false; W::MAX_SLOTS],
+            ms_prev: [None; W::MAX_SLOTS],
+            ms_acc: [0.0; W::MAX_SLOTS],
+            rate: 1.0,
             ms_need_k: [false; W::MAX_SLOTS],
         }
     }
@@ -149,12 +156,15 @@ impl Hooks {
         let Some(full) = self.ms_rec[i] else { return true };
         if self.ms_rebase[i] {
             self.ms_rebase[i] = false;
-            self.ms_off[i] = match self.ms_last_out[i] {
-                Some(l) => l.wrapping_add(SEEK_GAP_MS).wrapping_sub(full),
-                None => 0,
-            };
+            self.ms_prev[i] = None;
         }
-        let o = full.wrapping_add(self.ms_off[i]);
+        self.ms_acc[i] = match (self.ms_prev[i], self.ms_last_out[i]) {
+            (Some(p), Some(_)) => self.ms_acc[i] + full.wrapping_sub(p) as i32 as f64 / self.rate.max(0.05),
+            (None, Some(_)) => self.ms_acc[i] + SEEK_GAP_MS as f64,
+            _ => full as f64,
+        };
+        self.ms_prev[i] = Some(full);
+        let o = self.ms_acc[i].round() as i64 as u32;
         self.ms_last_out[i] = Some(o);
         sec[1..3].copy_from_slice(&(o as u16).to_le_bytes());
         if key && sec.len() >= 10 {
@@ -227,9 +237,10 @@ impl Hooks {
 
     /// frame mode: the next anim sender clock the reviewer gets for `slot` (`step` ms past the last; its client keeps a list only when
     /// the clock is newer than its newest)
-    pub fn ms_next(&mut self, slot: u8, step: u32) -> u32 {
+    pub fn ms_next(&mut self, slot: u8, step: f64) -> u32 {
         let i = slot as usize;
-        let o = self.ms_last_out[i].map_or(1000, |l| l.wrapping_add(step));
+        self.ms_acc[i] = if self.ms_last_out[i].is_some() { self.ms_acc[i] + step } else { 1000.0 };
+        let o = self.ms_acc[i].round() as i64 as u32;
         self.ms_last_out[i] = Some(o);
         o
     }
@@ -491,8 +502,11 @@ impl Replay {
     /// `spectator`: the reviewer's slot (None = the lowest slot the recording never uses; a full recording needs one given, and that
     /// slot's player is then not shown).
     pub fn load(bytes: &[u8], spectator: Option<u8>, team: i64, log: Log) -> Result<Replay, String> {
-        let recs = crate::import::load_any(bytes)?;
+        let mut recs = crate::import::load_any(bytes)?;
         let inf = info(&recs)?;
+        if std::env::var("T2R_REPLAY_ARRIVAL").is_err() {
+            crate::scrub::even_times(&mut recs);
+        }
         let used: Vec<u8> = inf.slots.keys().copied().chain(inf.meta.roster.keys().copied()).collect();
         let sp = match spectator {
             Some(s) if (s as usize) < W::MAX_SLOTS => s,
@@ -612,6 +626,9 @@ impl Replay {
             if self.cursor >= self.dur {
                 self.paused = true;
             }
+        }
+        if let Some(h) = self.m.replay.as_mut() {
+            h.rate = self.speed;
         }
         self.feed_to(self.cursor, now);
         self.resync_send(now);
@@ -735,7 +752,7 @@ impl Replay {
             f.kid[s as usize] = (f.kid[s as usize] + 1) & 15;
             let kid = f.kid[s as usize];
             let ms = match self.m.replay.as_mut() {
-                Some(h) => h.ms_next(s, (1000.0 / FRAME_HZ).round() as u32),
+                Some(h) => h.ms_next(s, 1000.0 / FRAME_HZ),
                 None => continue,
             };
             if let Some(b) = frames.body(&self.recs, s, i, kid, ms) {

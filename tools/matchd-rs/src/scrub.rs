@@ -83,6 +83,57 @@ struct SlotRx {
     ms: Option<u32>,
 }
 
+/// Each sample's place is at most this far from where it was recorded (ms), so shots and deaths stay with the motion.
+const EVEN_MAX: i64 = 150;
+/// frames each side in the sliding median of (arrival - sender clock)
+const EVEN_WIN: usize = 30;
+
+/// Move every recorded State from the time it reached the recorder to the time its sender made it (sender clock + the sliding median of
+/// the link delay), and put the records back in time order. Link jitter is stretched with everything else in slow motion (30 ms is 120 ms
+/// at 1/4 speed), more than the reviewer's client can buffer. Order within a player stays; a HELLO is never crossed.
+pub fn even_times(recs: &mut Vec<Rec>) {
+    let f = Frames::build(recs, &|_| true);
+    let end = recs.iter().map(|r| r.t_ms).max().unwrap_or(0) as i64;
+    for (slot, v) in f.slots.iter().enumerate() {
+        let hellos: Vec<(u32, i64)> = recs
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.kind == rec::K_UP && r.slot as usize == slot && W::parse_header(&r.data).is_some_and(|h| h.1 == W::HELLO))
+            .map(|(i, r)| (i as u32, r.t_ms as i64))
+            .collect();
+        let off = |fr: &Frame| fr.t_ms as i64 - fr.ms as i64;
+        let (mut a, mut last) = (0usize, 0i64);
+        while a < v.len() {
+            // a run on one sender clock, between two HELLOs
+            let next = hellos.iter().find(|h| h.0 > v[a].rec);
+            let floor = hellos.iter().rev().find(|h| h.0 < v[a].rec).map_or(0, |h| h.1);
+            let ceil = next.map_or(end, |h| h.1);
+            let mut b = a + 1;
+            while b < v.len() && next.map_or(true, |h| v[b].rec < h.0) && (v[b].ms != 0) == (v[a].ms != 0) && (v[a].ms == 0 || (off(&v[b]) - off(&v[b - 1])).abs() < 1000) {
+                b += 1;
+            }
+            for i in a..b {
+                let t0 = v[i].t_ms as i64;
+                let mut t = t0;
+                if v[i].ms != 0 {
+                    let (lo, hi) = (i.saturating_sub(EVEN_WIN).max(a), (i + EVEN_WIN + 1).min(b));
+                    let mut o: Vec<i64> = v[lo..hi].iter().map(&off).collect();
+                    let m = o.len() / 2;
+                    let med = *o.select_nth_unstable(m).1;
+                    t = (v[i].ms as i64 + med).clamp(t0 - EVEN_MAX, t0 + EVEN_MAX);
+                }
+                t = t.clamp(floor, ceil.max(floor)).max(last);
+                last = t;
+                recs[v[i].rec as usize].t_ms = t as u32;
+            }
+            a = b;
+        }
+    }
+    if recs.len() > 1 {
+        recs[1..].sort_by_key(|r| r.t_ms); // stable; META stays first
+    }
+}
+
 impl Frames {
     /// Decode every recorded State (K_UP, msg 5) of every slot `keep` accepts, in order, as each receiver did.
     pub fn build(recs: &[Rec], keep: &dyn Fn(u8) -> bool) -> Frames {

@@ -300,7 +300,7 @@ fn replay_plays_like_live() {
     assert!(v.events.iter().any(|e| e.0 == W::EV_TIMER_SYNC && e.1 == W::SERVER_SLOT), "recorded clock syncs, sender 0");
     assert!(v.max_gap() < 1.2, "host link never quiet: max gap {:.2} s", v.max_gap());
     assert!(rp.paused, "stops at the end");
-    assert!(rp.status().starts_with("T2RR t=10"), "{}", rp.status());
+    assert!(rp.dur - rp.cursor < 0.001 && rp.status().starts_with(&format!("T2RR t={:.3} ", rp.dur)), "{}", rp.status());
 }
 
 #[test]
