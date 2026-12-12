@@ -18,13 +18,21 @@ void onb(float3 n,out float3 a,out float3 b){float s=n.z>=0?1:-1,k=-1/(s+n.z),c=
 float3 cosdir(float3 n,float2 u){float r=sqrt(u.x),p=6.2831853*u.y;float3 a,b;onb(n,a,b);return normalize(a*(r*cos(p))+b*(r*sin(p))+n*sqrt(max(0,1-u.x)));}
 struct HIT{uint t;float d;float2 b;};
 bool trace(float3 o,float3 d,float tmax,out HIT h){RayQuery<RAY_FLAG_NONE> q;RayDesc r={o,0,d,tmax};q.TraceRayInline(SC,0,255,r);
- while(q.Proceed()){if(q.CandidateType()==CANDIDATE_NON_OPAQUE_TRIANGLE){uint t=GBASE[q.CandidateGeometryIndex()]+q.CandidatePrimitiveIndex();if(!hole(t,q.CandidateTriangleBarycentrics()))q.CommitNonOpaqueTriangleHit();}}
- h.t=0;h.d=tmax;h.b=0;if(q.CommittedStatus()!=COMMITTED_TRIANGLE_HIT)return false;h.t=GBASE[q.CommittedGeometryIndex()]+q.CommittedPrimitiveIndex();h.d=q.CommittedRayT();h.b=q.CommittedTriangleBarycentrics();return true;}
+ while(q.Proceed()){if(q.CandidateType()==CANDIDATE_NON_OPAQUE_TRIANGLE){uint t=GBASE[q.CandidateInstanceID()]+q.CandidatePrimitiveIndex();if(!hole(t,q.CandidateTriangleBarycentrics()))q.CommitNonOpaqueTriangleHit();}}
+ h.t=0;h.d=tmax;h.b=0;if(q.CommittedStatus()!=COMMITTED_TRIANGLE_HIT)return false;h.t=GBASE[q.CommittedInstanceID()]+q.CommittedPrimitiveIndex();h.d=q.CommittedRayT();h.b=q.CommittedTriangleBarycentrics();return true;}
 bool blocked(float3 o,float3 d,float tmax){RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;RayDesc r={o,0,d,tmax};q.TraceRayInline(SC,0,255,r);
- while(q.Proceed()){if(q.CandidateType()==CANDIDATE_NON_OPAQUE_TRIANGLE){uint t=GBASE[q.CandidateGeometryIndex()]+q.CandidatePrimitiveIndex();if(!hole(t,q.CandidateTriangleBarycentrics()))q.CommitNonOpaqueTriangleHit();}}
+ while(q.Proceed()){if(q.CandidateType()==CANDIDATE_NON_OPAQUE_TRIANGLE){uint t=GBASE[q.CandidateInstanceID()]+q.CandidatePrimitiveIndex();if(!hole(t,q.CandidateTriangleBarycentrics()))q.CommitNonOpaqueTriangleHit();}}
  return q.CommittedStatus()==COMMITTED_TRIANGLE_HIT;}
 float3 gnorm(uint t,float3 d){float3 a=v3(t,0),n=cross(v3(t,1)-a,v3(t,2)-a);float l=max(abs(n.x),max(abs(n.y),abs(n.z)));if(!(l>1e-18))return -d;n=normalize(n/l);return dot(n,d)>0?-n:n;}
 '''
+PIECE=1000000
+def near(V,k):
+    """triangle numbers k in an order that keeps neighbours together (4 m cells along a Z curve), so that the pieces of the scene hardly overlap"""
+    if len(k)<=PIECE: return k
+    c=V[k].reshape(-1,3,3).mean(1); lo=np.percentile(c[::97],.1,0); q=np.clip((c-lo)/4,0,1023).astype('<u4'); z=np.zeros(len(k),'<u4')
+    for j in range(3):
+        x=q[:,j]; x=(x|x<<16)&0x030000ff; x=(x|x<<8)&0x0300f00f; x=(x|x<<4)&0x030c30c3; x=(x|x<<2)&0x09249249; z|=x<<np.uint32(j)
+    return k[np.argsort(z,kind='stable')]
 class World:
     """the map's triangles on the card.  drop: draw numbers to leave out, add: list of (triangles (n,3,3), colour words (n,4))"""
     def __init__(s,S,mat,drop=None,add=None,albf=None):
@@ -32,16 +40,16 @@ class World:
         if drop is not None and len(drop): k=np.zeros(len(S.dr),bool); k[drop]=True; ok&=~k[S.tdraw]
         big=np.abs(S.V).reshape(n,9).max(1)>20000; ok&=~big&np.isfinite(S.V).reshape(n,9).all(1)
         cov=mat[:,0]>>24; ok&=cov>0
-        solid=cov==FULL*255//36; w=np.where(ok&solid)[0]; c=np.where(ok&~solid)[0]; od=np.concatenate([w,c]); s.order=od
+        solid=cov==FULL*255//36; w=np.where(ok&solid)[0]; c=np.where(ok&~solid)[0]; od=np.concatenate([near(S.V,w),near(S.V,c)]); s.order=od
         V=S.V[od].astype('<f4'); met=1-(mat[:,4]&255)/255.; m=mat[od][:,:4].copy()
         a=np.stack([((m[:,0]>>(8*k))&255)/255. for k in range(3)],1)**2*met[od][:,None]; a=np.clip(albf(a),0,1) if albf else a; m[:,0]=(m[:,0]&0xff000000)|sum((np.round(np.sqrt(a[:,k])*255).astype('<u4')<<(8*k)) for k in range(3)); s.rg=[(0,len(w),1),(len(w),len(c),0)]
         for (t,q) in add or ():
             V=np.concatenate([V,t.astype('<f4')]); m=np.concatenate([m,q.astype('<u4')]); s.rg.append((s.rg[-1][0]+s.rg[-1][1],len(t),0))
         s.rg=[x for x in s.rg if x[1]]
-        # pieces of at most 4 million triangles
+        # pieces of at most a million triangles, each built in a job of its own (a map of 19 million in one job made Windows reset the card)
         rg=[]
         for a_,n_,o_ in s.rg:
-            for k in range(0,n_,4000000): rg.append((a_+k,min(4000000,n_-k),o_))
+            for k in range(0,n_,PIECE): rg.append((a_+k,min(PIECE,n_-k),o_))
         s.n=len(V); s.vb=G.Buf(V); s.mb=G.Buf(m); s.gb=G.Buf(np.array([x[0] for x in rg],'<u4')); t=time.time(); s.mbytes=G.accel(s.vb,rg); print('scene: %d triangles, %d with holes, %d MB, %.1f s'%(s.n,len(c),s.mbytes,time.time()-t))
 RASTER='''
 RWStructuredBuffer<float2> UV:register(u0);RWStructuredBuffer<uint> KEY:register(u1);cbuffer C:register(b0){uint W,H,N,B;};

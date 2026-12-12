@@ -63,11 +63,12 @@ def run(name,jf,spp=192):
     json.dump(J,open(out+'job.json','w'),indent=1); say(100,'done')
 if __name__=='__main__':
     if os.environ.get('LB_CHILD'): run(sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 192)
-    else:   # the graphics card can be reset under us by another program: try again (the lights found so far are kept)
-        for k in range(4):
+    else:   # the graphics card can be reset under us by another program: try once more (the lights found so far are kept).  Not more often: every reset hits all programs on the screen
+        for k in range(2):
             p=subprocess.Popen([sys.executable,'-u']+sys.argv,env=dict(os.environ,LB_CHILD='1'),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8'); import threading; err=[]; th=threading.Thread(target=lambda:err.append(p.stderr.read())); th.start()
             for l in p.stdout: print(l,end='',flush=True)
             p.wait(); th.join()
             if p.returncode==0: break
-            if not any(x in err[0] for x in ('887a00','out of memory')) or k==3: sys.stderr.write(err[0]); sys.exit(1)
-            say(1,'the graphics card was reset, trying again'); time.sleep(5)
+            gpu=any(x in err[0] for x in ('887a00','8007000e','out of memory'))
+            if not gpu or k: sys.stderr.write(err[0]+('\nThe graphics card was reset or ran out of memory twice, so the bake stopped. Nothing was changed. Close other programs that use the graphics card (video editor, recorder, game) and bake again.\n' if gpu else '')); sys.exit(1)
+            say(1,'the graphics card was reset, trying once more'); time.sleep(5)
