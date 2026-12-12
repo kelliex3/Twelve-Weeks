@@ -163,13 +163,43 @@ pub fn pack_groups(paths_sizes: &[(&str, u64)]) -> Vec<(usize, usize)> {
     out
 }
 
-fn xz_group(items: &[&Item]) -> Res<(Vec<u8>, u64)> {
-    use liblzma::stream::{Check, Filters, LzmaOptions, MatchFinder, Stream, PRESET_EXTREME};
+// A group's xz bytes depend only on its raw bytes (same settings, one thread per group): with --cache, a group whose bytes were
+// packed before is read back from <cache>/xzg/<sha256 of the raw bytes>-v1.xz instead of compressed again. One changed pak then
+// costs its own group(s), not all ~490 (204.4.2: 400 s on 4 threads for every build).
+fn xz_group_cached(items: &[&Item], cache: Option<&Path>) -> Res<(Vec<u8>, u64, bool)> {
     let mut raw = Vec::new();
     for it in items {
         let mut f = io_ctx(File::open(&it.fp), || format!("cannot read {}", it.fp.display()))?;
         f.read_to_end(&mut raw)?;
     }
+    let key = cache.map(|c| c.join("xzg").join(format!("{}-v1.xz", sha_hex(&raw))));
+    if let Some(k) = &key {
+        if let Ok(b) = fs::read(k) {
+            if verify_xz(&b, &raw) {
+                return Ok((b, raw.len() as u64, true));
+            }
+        }
+    }
+    let (b, n) = xz_raw(&raw)?;
+    if let Some(k) = &key {
+        let _ = fs::create_dir_all(k.parent().unwrap());
+        let tmp = k.with_extension(format!("tmp{}", std::process::id()));
+        if fs::write(&tmp, &b).is_ok() {
+            let _ = fs::rename(&tmp, k);
+        }
+    }
+    Ok((b, n, false))
+}
+
+// a cached group is used only when it decodes to exactly the raw bytes (a damaged cache file is compressed again)
+fn verify_xz(xz: &[u8], raw: &[u8]) -> bool {
+    use liblzma::read::XzDecoder;
+    let mut out = Vec::with_capacity(raw.len());
+    XzDecoder::new(xz).read_to_end(&mut out).is_ok() && out == raw
+}
+
+fn xz_raw(raw: &[u8]) -> Res<(Vec<u8>, u64)> {
+    use liblzma::stream::{Check, Filters, LzmaOptions, MatchFinder, Stream, PRESET_EXTREME};
     let mut dict = 1u32 << 20;
     while (dict as u64) < raw.len() as u64 && dict < (64 << 20) {
         dict <<= 1;
@@ -180,15 +210,15 @@ fn xz_group(items: &[&Item]) -> Res<(Vec<u8>, u64)> {
     filters.lzma2(&opts);
     let stream = Stream::new_stream_encoder(&filters, Check::Crc64).map_err(|e| Fail { code: EXIT_INTERNAL, msg: format!("xz: {}", e) })?;
     let mut enc = liblzma::write::XzEncoder::new_stream(Vec::with_capacity(raw.len() / 3 + 4096), stream);
-    enc.write_all(&raw)?;
+    enc.write_all(raw)?;
     Ok((enc.finish()?, raw.len() as u64))
 }
 
-fn pack_stream(items: &[&Item], dst: &Path, threads: u32) -> Res<u64> {
+fn pack_stream(items: &[&Item], dst: &Path, threads: u32, cache: Option<&Path>) -> Res<u64> {
     let ps: Vec<(&str, u64)> = items.iter().map(|it| (it.path.as_str(), it.size)).collect();
     let groups = pack_groups(&ps);
     let next = AtomicUsize::new(0);
-    let results: Vec<std::sync::Mutex<Option<Res<(Vec<u8>, u64)>>>> = groups.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let results: Vec<std::sync::Mutex<Option<Res<(Vec<u8>, u64, bool)>>>> = groups.iter().map(|_| std::sync::Mutex::new(None)).collect();
     std::thread::scope(|sc| {
         for _ in 0..threads.max(1) {
             sc.spawn(|| loop {
@@ -197,20 +227,22 @@ fn pack_stream(items: &[&Item], dst: &Path, threads: u32) -> Res<u64> {
                     break;
                 }
                 let (a, b) = groups[g];
-                *results[g].lock().unwrap() = Some(xz_group(&items[a..b]));
+                *results[g].lock().unwrap() = Some(xz_group_cached(&items[a..b], cache));
             });
         }
     });
     let f = io_ctx(File::create(dst), || format!("cannot create {}", dst.display()))?;
     let mut w = BufWriter::with_capacity(1 << 22, f);
     let mut total = 0u64;
+    let mut hits = 0usize;
     for r in results {
-        let (bytes, usz) = r.into_inner().unwrap().unwrap_or_else(|| fail(EXIT_INTERNAL, "xz group not done"))?;
+        let (bytes, usz, hit) = r.into_inner().unwrap().unwrap_or_else(|| fail(EXIT_INTERNAL, "xz group not done"))?;
         w.write_all(&bytes)?;
         total += usz;
+        hits += hit as usize;
     }
     w.flush()?;
-    eprintln!("t2r-slim make: pack in {} independent groups", groups.len());
+    eprintln!("t2r-slim make: pack in {} independent groups ({} from the cache, {} compressed)", groups.len(), hits, groups.len() - hits);
     Ok(total)
 }
 
@@ -344,7 +376,7 @@ pub fn make(o: &MakeOpts) -> Res<()> {
     tmp_os.push(".pack.tmp");
     let pack_tmp = PathBuf::from(tmp_os);
     let pack_items: Vec<&Item> = pack_idx.iter().map(|&i| &items[i]).collect();
-    let pack_usz = if pack_items.is_empty() { 0 } else { pack_stream(&pack_items, &pack_tmp, o.xz_threads)? };
+    let pack_usz = if pack_items.is_empty() { 0 } else { pack_stream(&pack_items, &pack_tmp, o.xz_threads, o.cache.as_deref())? };
     let pack_len = if pack_items.is_empty() { 0 } else { fs::metadata(&pack_tmp)?.len() };
     lap(&format!("pack stream: {:.1} MB -> {:.1} MB", pack_usz as f64 / 1e6, pack_len as f64 / 1e6));
 
@@ -502,6 +534,39 @@ mod tests {
 #[cfg(test)]
 mod group_tests {
     use super::*;
+
+    #[test]
+    fn group_cache_hit_equals_fresh_and_damage_is_redone() {
+        let d = std::env::temp_dir().join(format!("slim-xzg-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let mut items = Vec::new();
+        for k in 0..3u8 {
+            let fp = d.join(format!("f{}", k));
+            let data: Vec<u8> = (0..200_000u32).map(|i| ((i * 7 + k as u32) % 251) as u8).collect();
+            fs::write(&fp, &data).unwrap();
+            items.push(Item { path: format!("a/f{}", k), fp, size: data.len() as u64, chunks: vec![], game: None });
+        }
+        let refs: Vec<&Item> = items.iter().collect();
+        let cache = d.join("cache");
+        let (fresh, n0, hit0) = xz_group_cached(&refs, Some(&cache)).unwrap();
+        assert!(!hit0);
+        let (again, n1, hit1) = xz_group_cached(&refs, Some(&cache)).unwrap();
+        assert!(hit1);
+        assert_eq!((fresh.clone(), n0), (again, n1));
+        assert_eq!(xz_raw(&fs::read(&items[0].fp).unwrap().iter().chain(fs::read(&items[1].fp).unwrap().iter()).chain(fs::read(&items[2].fp).unwrap().iter()).copied().collect::<Vec<u8>>()).unwrap().0, fresh);
+        for e in fs::read_dir(cache.join("xzg")).unwrap() {
+            let p = e.unwrap().path();
+            let mut b = fs::read(&p).unwrap();
+            let m = b.len() / 2;
+            b[m] ^= 0xff;
+            fs::write(&p, &b).unwrap();
+        }
+        let (redone, _, hit2) = xz_group_cached(&refs, Some(&cache)).unwrap();
+        assert!(!hit2);
+        assert_eq!(redone, fresh);
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn groups_cover_all_in_order() {
