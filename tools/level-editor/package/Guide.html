@@ -47,7 +47,7 @@ a{color:var(--white)}
 <a href="#remove">7. Remove something from the map</a>
 <a href="#shape">8. Reshape the ground, add snow</a>
 <a href="#coll">9. Fix invisible walls and holes</a>
-<a href="#climb">10. Make a ledge climbable</a>
+<a href="#climb">10. Make a ledge climbable, squeeze through a gap</a>
 <a href="#prefab">11. Cut out a house and reuse it</a>
 <a href="#light">12. Make a moved house look right</a>
 <a href="#game">13. See it as in the game</a>
@@ -260,13 +260,21 @@ a{color:var(--white)}
 <div class="warn"><b>Careful:</b> some invisible collision is a floor or a stair you walk on. Before you delete, look at it from the side. Only delete walls, not slopes you stand on.</div>
 
 <!-- ================================================================ -->
-<h2 id="climb">10. Make a ledge climbable <a class="top" href="#">top</a></h2>
+<h2 id="climb">10. Make a ledge climbable, squeeze through a gap <a class="top" href="#">top</a></h2>
 <ol>
 <li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd>. Climb edges show: yours green, the map's own orange.</li>
 <li><kbd>Alt</kbd> + click points along the top of the ledge.</li>
 <li><kbd>Enter</kbd> ends this edge and starts the next. <kbd>Enter</kbd> twice (or <kbd>Esc</kbd>) = done.</li>
 <li>The arrow shows the side the player climbs from. <kbd>F</kbd> flips it.</li>
 </ol>
+<h3>Let players squeeze through a gap</h3>
+<ol>
+<li>Make the gap first: two walls, cars or shelves about <b>0.6 m</b> apart. Both sides must have collision.</li>
+<li>Look through the gap, then choose <b>GameObject &gt; Create Squeeze-Through</b>. Two posts and an arrow appear.</li>
+<li>Put it on the floor at the narrowest point. The gap should be as wide as the two posts, and the arrow must point through it.</li>
+<li>Is the gap deeper than a thin wall? Set <b>half-meter-depth</b> or <b>full-meter-depth</b> to 1 in the Inspector.</li>
+</ol>
+<p>Only the Factions II maps build them so far, campaign levels do not. Players cannot run or shoot inside, so do not make it the only way to a place.</p>
 
 <!-- ================================================================ -->
 <h2 id="prefab">11. Cut out a house and reuse it <a class="top" href="#">top</a></h2>
@@ -450,7 +458,7 @@ a{color:var(--white)}
 <li><b>Parts of the map are missing:</b> a yellow bar says some parts were skipped. Press <b>Load the rest</b>.</li>
 <li><b>A change did not stick:</b> look in the Console (bottom) for a message.</li>
 <li><b>The editor closed by itself:</b> your last autosave is in <b>editor\autosave</b>.</li>
-<li><b>It still does not work:</b> send us the newest file in <b>editor\logs</b> (Help &gt; Open Log Folder), and write what you did before it happened.</li>
+<li><b>It still does not work:</b> send us the newest <b>crash-(date).log</b> in <b>editor\logs</b> (Help &gt; Open Log Folder). No crash file there? Send <b>editor.prev.log</b> and <b>last-phase.prev.txt</b>. Write what you did before it happened.</li>
 </ul>
 <p>Credits: see NOTICE.txt.</p>
 </main></body></html>

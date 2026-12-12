@@ -28,6 +28,12 @@ public class App : Application
 	[DllImport("kernel32.dll")]
 	private static extern bool AttachConsole(int processId);
 
+	protected override void OnExit(ExitEventArgs e)
+	{
+		Log.Closed();
+		base.OnExit(e);
+	}
+
 	protected override void OnStartup(StartupEventArgs e)
 	{
 		if (((ReadOnlySpan<string>)e.Args).Contains("--selftest") || ((ReadOnlySpan<string>)e.Args).Contains("--repack") || ((ReadOnlySpan<string>)e.Args).Contains("--make-nav-test"))

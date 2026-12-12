@@ -42,6 +42,8 @@ public sealed partial class ViewportHost : IDisposable
 
 	private LocalTinyFfrFactory _factory;
 
+	private NameSweep? _nameSweep;
+
 	private Scene _scene;
 
 	private Scene _overlayScene;
@@ -444,6 +446,7 @@ public sealed partial class ViewportHost : IDisposable
 			EnableVSync = _settings.VSync
 		});
 		PrivatePool.Install(_factory);
+		_nameSweep = NameSweep.For(_factory);
 		Log.Phase("viewport: factory created; creating scenes + camera");
 		_scene = _factory.SceneBuilder.CreateScene(ColorVect.FromRgb24(2303534), "Main Scene".AsSpan());
 		_overlayScene = _factory.SceneBuilder.CreateScene(null, "Gizmo Overlay Scene".AsSpan());
@@ -636,6 +639,7 @@ public sealed partial class ViewportHost : IDisposable
 		{
 			Log.Phase($"render: frame {_frameCount} begin (compositor.RenderAll)");
 		}
+		_nameSweep?.Tick();
 		GroupTick();
 		long frameStart = _frameClock.ElapsedTicks;
 		if (!TickGameView() || _frameCount % 30 == 0)
@@ -2982,11 +2986,54 @@ public sealed partial class ViewportHost : IDisposable
 		return result;
 	}
 
+	/// <summary>Two posts as far apart as the gap of the game's own squeeze-throughs (0.6 m) and a double arrow on the floor for the way through (z).</summary>
+	private static MeshData SqueezeMarker()
+	{
+		MeshData m = new MeshData { Name = "squeeze-through" };
+		void Prism(Vector2[] xz, float y0, float y1)   // outline counter-clockwise seen from above (x right, z up)
+		{
+			int b = m.Vertices.Count, n = xz.Length;
+			foreach (float y in new[] { y0, y1 })
+			{
+				foreach (Vector2 p in xz)
+				{
+					m.Vertices.Add(new Vector3(p.X, y, p.Y));
+				}
+			}
+			void Tri(int i, int j, int k)
+			{
+				m.Indices.AddRange(new[] { b + i, b + j, b + k, b + i, b + k, b + j });   // seen from both sides
+			}
+			for (int i = 1; i + 1 < n; i++)
+			{
+				Tri(0, i, i + 1);
+				Tri(n, n + i, n + i + 1);
+			}
+			for (int i = 0; i < n; i++)
+			{
+				int j = (i + 1) % n;
+				Tri(i, j, n + j);
+				Tri(i, n + j, n + i);
+			}
+		}
+		Vector2[] Box(float x0, float x1, float z0, float z1) => new[] { new Vector2(x0, z0), new Vector2(x1, z0), new Vector2(x1, z1), new Vector2(x0, z1) };
+		Prism(Box(-0.36f, -0.3f, -0.03f, 0.03f), 0f, 1.9f);
+		Prism(Box(0.3f, 0.36f, -0.03f, 0.03f), 0f, 1.9f);
+		Prism(Box(-0.04f, 0.04f, -0.6f, 0.6f), 0.02f, 0.06f);
+		Prism(new[] { new Vector2(-0.14f, 0.6f), new Vector2(0.14f, 0.6f), new Vector2(0f, 0.85f) }, 0.02f, 0.06f);
+		Prism(new[] { new Vector2(0.14f, -0.6f), new Vector2(-0.14f, -0.6f), new Vector2(0f, -0.85f) }, 0.02f, 0.06f);
+		return m;
+	}
+
 	private Mesh? ResolvePlaceholderMesh(T2RProcessTypes processType)
 	{
 		if (_placeholderMeshCache.TryGetValue(processType, out var value))
 		{
 			return value;
+		}
+		if (processType == T2RProcessTypes.SqueezeThrough)
+		{
+			return _placeholderMeshCache[processType] = MeshBuilding.BuildMergedMesh(_factory, new[] { SqueezeMarker() }, "squeeze-through marker");
 		}
 		Mesh? mesh = null;
 		string text = Path.Combine(AppPaths.ResourcesDirectory, "process-placeholders", processType.ToString() + ".obj");

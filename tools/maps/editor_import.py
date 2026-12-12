@@ -80,7 +80,7 @@ def read_pak(path):
 
 
 def classify(sp):
-    c = {"player": None, "camera": None, "intro": {0: {}, 1: {}}, "resp": {}, "box": {}, "items": [], "props": [], "kits": [], "random": [], "spot_m": {}, "spot_i": [], "cars": [], "levelpf": [], "lockbox": [], "unknown": []}
+    c = {"player": None, "camera": None, "intro": {0: {}, 1: {}}, "resp": {}, "box": {}, "items": [], "props": [], "kits": [], "random": [], "spot_m": {}, "spot_i": [], "cars": [], "levelpf": [], "lockbox": [], "squeeze": [], "unknown": []}
     for s in sp:
         n, art = s["name"], (s.get("art") or "")
         m = None
@@ -103,6 +103,8 @@ def classify(sp):
             c["levelpf"].append(s)
         elif RX_CAR.match(n):
             c["cars"].append(s)
+        elif s.get("type") == "SqueezeThrough":
+            c["squeeze"].append(s)
         elif RX_SPOT_M.match(n):
             c["spot_m"][int(RX_SPOT_M.match(n).group(1))] = s
         elif RX_SPOT_I.match(n):
@@ -157,6 +159,19 @@ def r6(v):
 
 def pose(s):
     return {"pos": r3(s["pos"]), "quat": r6(s["quat"])}
+
+
+# ------------------------------------------------------------------ squeeze-throughs
+def diff_squeeze(df, old, new):
+    """gaps the player squeezes through (process SqueezeThrough), by name: the saved pak of a stock map carries them, this only notes the change"""
+    o, n = {s["name"]: s for s in old}, {s["name"]: s for s in new}
+    for k in sorted(n):
+        if k not in o:
+            df.add("squeeze", f"squeeze-through {k} ADDED at {fmt(n[k])}")
+        elif not same(o[k], n[k]):
+            df.add("squeeze", f"squeeze-through {k} moved to {fmt(n[k])}")
+    for k in sorted(set(o) - set(n)):
+        df.add("squeeze", f"squeeze-through {k} REMOVED")
 
 
 # ------------------------------------------------------------------ diff
@@ -799,6 +814,8 @@ def run(key, pak_path, spec_path=None, data_dir=None):
     plan["spots"] = diff_item_spots(df, cl, dk, json.load(open(is_path)) if os.path.exists(is_path) else None)
     st_path = os.path.join(data_dir, f"{dk}-satchels.json")
     plan["satchels"] = diff_spots(df, cl, dk, json.load(open(st_path)) if os.path.exists(st_path) else None, sat=True)
+    for s in cl["squeeze"]:
+        df.note(f"squeeze-through {s['name']} at {fmt(s)} is NOT built: only the Factions II maps build squeeze-throughs so far (kept in the pak you saved)")
     for s in cl["unknown"]:
         df.note(f"UNRECOGNISED (kept in the pak you saved, not imported): {s['name']} type {s['type']} art '{s['art']}' at {fmt(s)}")
     if len(cl["items"]) != 12 * len(cl["box"]) and cl["box"]:

@@ -1480,7 +1480,28 @@ public partial class MainWindow
 		case "ssprocess":
 			RunWithTicksSuspended(() => AddPreset(SpawnerPresets.SsProcess));
 			break;
+		case "squeeze":
+			RunWithTicksSuspended(() => AddPreset(SqueezeAlongView));
+			NoticeKit("Squeeze-through: put it on the floor at the narrowest point, arrow through the gap. The gap should be as wide as the two posts (0.6 m).");
+			break;
 		}
+	}
+
+	/// <summary>A squeeze-through whose way through is the way the camera looks.</summary>
+	private Spawner SqueezeAlongView(Vector3 at, Func<string, string> name)
+	{
+		Spawner s = SpawnerPresets.SqueezeThrough(at, name);
+		if (_viewport != null)
+		{
+			var (_, f) = _viewport.CameraController.ViewPose();
+			if (f.X * f.X + f.Z * f.Z > 1e-4f)
+			{
+				Quaternion q = LookRotation(new Vector3(f.X, 0f, f.Z));
+				s.RotationEuler = EulerMath.QuaternionToEulerDegrees(q);
+				s.SourceRotationQuaternion = q;
+			}
+		}
+		return s;
 	}
 
 	private void HierarchyCommand(string cmd)
@@ -1570,6 +1591,7 @@ public partial class MainWindow
 				"preset:empty" => SpawnerPresets.PositionMarker,
 				"preset:navblocker" => SpawnerPresets.ProcessNavBlocker,
 				"preset:ssprocess" => SpawnerPresets.SsProcess,
+				"preset:squeeze" => SqueezeAlongView,
 				_ => SpawnerPresets.SimpleObject
 			};
 			s = f(at, n => _document.GenerateSpawnerName(n));

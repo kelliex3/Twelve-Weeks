@@ -2,6 +2,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace TLOUSceneEditor.Core;
 
@@ -30,6 +31,7 @@ public static class Log
 				// keep the previous run's log: a crashed run is exactly the one we need to read
 				if (File.Exists(_logFilePath))
 				{
+					KeepCrashLog(directory, _logFilePath);
 					File.Copy(_logFilePath, Path.Combine(directory, "editor.prev.log"), overwrite: true);
 				}
 				if (File.Exists(_phasePath))
@@ -40,11 +42,51 @@ public static class Log
 			catch
 			{
 			}
-			File.WriteAllText(_logFilePath, $"Twelve Weeks Level Editor log - {DateTime.Now}\r\n");
+			File.WriteAllText(_logFilePath, $"Twelve Weeks Level Editor log - {DateTime.Now}\r\n{PidLine}{Environment.ProcessId}\r\n");
 		}
 		catch
 		{
 			_logFilePath = null;
+		}
+	}
+
+	private const string PidLine = "process ";
+
+	private const string ClosedLine = "editor closed normally";
+
+	/// <summary>Last line of a run that ended as it should; a log without it is kept as a crash log by the next start.</summary>
+	public static void Closed()
+	{
+		Write("INFO", ClosedLine, isError: false);
+	}
+
+	/// <summary>editor.log and editor.prev.log are gone after two more starts: the log of a run that did not close normally stays as crash-(date).log (the newest 10).</summary>
+	private static void KeepCrashLog(string directory, string log)
+	{
+		string[] lines = File.ReadAllLines(log);
+		if (lines.Length < 3 || lines.Skip(Math.Max(0, lines.Length - 20)).Any(l => l.EndsWith(ClosedLine, StringComparison.Ordinal)))
+		{
+			return;
+		}
+		if (!lines[1].StartsWith(PidLine, StringComparison.Ordinal) || !int.TryParse(lines[1].AsSpan(PidLine.Length), out int pid))
+		{
+			return;   // written by an older version, which did not note a normal end
+		}
+		try
+		{
+			using Process other = Process.GetProcessById(pid);
+			if (other.ProcessName == Process.GetCurrentProcess().ProcessName)
+			{
+				return;   // that editor is still open
+			}
+		}
+		catch (ArgumentException)
+		{
+		}
+		File.Copy(log, Path.Combine(directory, $"crash-{File.GetLastWriteTime(log):yyyy-MM-dd-HHmmss}.log"), overwrite: true);
+		foreach (string old in Directory.GetFiles(directory, "crash-*.log").OrderByDescending(f => f, StringComparer.Ordinal).Skip(10))
+		{
+			File.Delete(old);
 		}
 	}
 

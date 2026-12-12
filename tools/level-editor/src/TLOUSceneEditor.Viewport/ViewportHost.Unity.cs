@@ -316,6 +316,8 @@ public sealed partial class ViewportHost
 
 	private readonly List<ScenePrimitive> _brushRing = new List<ScenePrimitive>();
 
+	private (Vector3 At, float Radius, bool Erase)? _brushRingLast;
+
 	private static readonly PrimitivePaintbrush BrushRingGreen = new PrimitivePaintbrush(ColorVect.FromRgb24(0x7CE05A), null, null);
 
 	private static readonly PrimitivePaintbrush BrushRingRed = new PrimitivePaintbrush(ColorVect.FromRgb24(0xE85A4A), null, null);
@@ -323,6 +325,11 @@ public sealed partial class ViewportHost
 	/// <summary>grass painter: a ring on the ground around the brush (null = none); red while erasing.</summary>
 	public void SetBrushRing(Vector3? centre, float radius, bool erase)
 	{
+		if (centre is Vector3 at && _brushRing.Count > 0 && _brushRingLast is (Vector3 was, float r0, bool e0) && r0 == radius && e0 == erase && Vector3.DistanceSquared(at, was) < 1e-4f)
+		{
+			return;   // the mouse moved less than a centimetre on the ground
+		}
+		_brushRingLast = centre is Vector3 now ? (now, radius, erase) : null;
 		foreach (ScenePrimitive p in _brushRing)
 		{
 			p.Dispose();

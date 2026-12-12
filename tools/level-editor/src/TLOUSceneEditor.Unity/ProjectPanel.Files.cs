@@ -572,6 +572,7 @@ public sealed partial class ProjectPanel
 		Add(go, "Simple Object (prop)", () => PlaceRequested?.Invoke("preset:simple"));
 		Add(go, "Nav Blocker", () => PlaceRequested?.Invoke("preset:navblocker"));
 		Add(go, "SS Process", () => PlaceRequested?.Invoke("preset:ssprocess"));
+		Add(go, "Squeeze-Through", () => PlaceRequested?.Invoke("preset:squeeze"));
 		m.Items.Add(go);
 	}
 

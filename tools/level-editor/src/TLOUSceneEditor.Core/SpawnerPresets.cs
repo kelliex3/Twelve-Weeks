@@ -96,6 +96,31 @@ public static class SpawnerPresets
 		return obj;
 	}
 
+	/// <summary>A gap the player squeezes through sideways (the game's own SqueezeThrough, with the settings of the two in multiplayer Shipyard).
+	/// Origin = the floor at the narrowest point, z = the way through; the gap there is about 0.6 m wide.</summary>
+	public static Spawner SqueezeThrough(Vector3 position, Func<string, string> generateName)
+	{
+		Spawner s = new Spawner
+		{
+			SpawnerName = generateName("squeeze-through-1"),
+			ProcessType = T2RProcessTypes.SqueezeThrough,
+			ArtGroup = "script-icon",
+			AutoSpawn = true,
+			Position = position
+		};
+		s.SpawnerProperties = new List<SpawnerProperty>
+		{
+			new SpawnerProperty { PropertyName = "charter-proxy-artgroup", DataType = "String", DataValue = "gap-dodge-guide" },
+			new SpawnerProperty { PropertyName = "high-contrast-mode-type", DataType = "StringId64", DataValue = "Background" },
+			new SpawnerProperty { PropertyName = "NavBlockerType", DataType = "Int32", DataValue = "1" }
+		};
+		foreach (string off in new[] { "half-meter-depth", "full-meter-depth", "force-crouched", "force-stand", "force-relaxed", "force-mirrored", "start-disabled", "no-collision", "no-camera-remaps", "use-animated-camera", "allow-blocker-when-disabled", "traversal-assist-force-crouch" })
+		{
+			s.SpawnerProperties.Add(new SpawnerProperty { PropertyName = off, DataType = "Int32", DataValue = "0" });
+		}
+		return s;
+	}
+
 	public static Spawner PositionMarker(Vector3 position, Func<string, string> generateName)
 	{
 		Spawner obj = new Spawner

@@ -110,6 +110,7 @@ def run(key, pak):
     plan["satchels"] = EI.diff_spots(df, cl, key, json.load(open(st_path)) if os.path.exists(st_path) else None, sat=True)
     for s in cl["levelpf"]:
         df.note(f"level prefab {s['art'][len(EI.PREFAB_ART):]} at {EI.fmt(s)} is NOT built: a stock map has no sp_maps.json entry (the marker is left out of the level pak)")
+    EI.diff_squeeze(df, co["squeeze"], cl["squeeze"])
     known = {s["name"] for s in co["unknown"]}
     for s in cl["unknown"]:
         if s["name"] not in known:
@@ -184,7 +185,7 @@ def pak_ops(key, plan):
 
 def apply(key, df, plan, pak, dest=None):
     dest = dest or level_pak(key)
-    cats = ("player", "intro0", "intro1", "respawns", "boxes", "props", "medkits")
+    cats = ("player", "intro0", "intro1", "respawns", "boxes", "props", "medkits", "squeeze")
     if any(df.lines.get(c) for c in cats):
         ops = pak_ops(key, plan)
         tmp = dest + ".new"

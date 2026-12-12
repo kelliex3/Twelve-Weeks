@@ -763,7 +763,8 @@ public sealed partial class ProjectPanel : DockPanel
 			new AssetEntry { Id = "preset:empty", Name = "Empty (position marker)", Detail = "no art, ProcessType None", Kind = AssetKind.Empty, Folder = DirPresets },
 			new AssetEntry { Id = "preset:simple", Name = "Simple Object (prop)", Detail = "SimpleObject, barrel-wood-hvk", Kind = AssetKind.Prop, Folder = DirPresets },
 			new AssetEntry { Id = "preset:navblocker", Name = "Nav Blocker", Detail = "ProcessNavBlocker", Kind = AssetKind.NavBlocker, Folder = DirPresets },
-			new AssetEntry { Id = "preset:ssprocess", Name = "SS Process", Detail = "script process", Kind = AssetKind.Script, Folder = DirPresets }
+			new AssetEntry { Id = "preset:ssprocess", Name = "SS Process", Detail = "script process", Kind = AssetKind.Script, Folder = DirPresets },
+			new AssetEntry { Id = "preset:squeeze", Name = "Squeeze-Through", Detail = "a narrow gap the player squeezes through", Kind = AssetKind.Script, Folder = DirPresets }
 		};
 		Task.Run(() =>
 		{

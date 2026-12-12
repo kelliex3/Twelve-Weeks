@@ -132,6 +132,7 @@ public partial class MainWindow
 		r.Add("go.empty", "GameObject", "Create Empty", "Ctrl+Shift+N", () => { CreateFromHierarchy("empty"); RenameNew(); });
 		r.Add("go.emptychild", "GameObject", "Create Empty Child", "Alt+Shift+N", () => { CreateEmptyChild(); RenameNew(); });
 		r.Add("go.emptyparent", "GameObject", "Create Empty Parent", "Ctrl+Alt+G", () => { CreateEmptyParent(); RenameNew(); });
+		r.Add("go.squeeze", "GameObject", "Create Squeeze-Through", "", () => CreateFromHierarchy("squeeze"), () => _stage == null);
 		r.Add("go.movetoview", "GameObject", "Move To View", "Ctrl+Alt+F", () => MoveToView_Click(this, null!));
 		r.Add("go.alignwithview", "GameObject", "Align With View", "Ctrl+Shift+F", AlignWithView, () => _stage == null);
 		r.Add("go.pastechild", "GameObject", "Paste as Child", "Ctrl+Shift+V", PasteAsChild);
@@ -221,6 +222,7 @@ public partial class MainWindow
 		go.Items.Add(Cmd("go.empty"));
 		go.Items.Add(Cmd("go.emptychild"));
 		go.Items.Add(Cmd("go.emptyparent"));
+		go.Items.Add(Cmd("go.squeeze"));
 		go.Items.Add(new Separator());
 		go.Items.Add(Cmd("go.movetoview"));
 		go.Items.Add(Cmd("go.alignwithview"));
