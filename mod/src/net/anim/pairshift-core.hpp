@@ -1,3 +1,4 @@
+#include "sid/sid.hpp"
 #pragma once
 
 #include <algorithm>
@@ -35,12 +36,6 @@ namespace net::anim::pairshift::core {
     inline constexpr int   kSlots  = 8;
 
     // `pws_key`: att/vic clip name hash pair.
-    inline uint64_t Fnv64(const char* s) noexcept
-    {
-        uint64_t h = 14695981039346656037ull;
-        for (; s && *s; ++s) { h ^= static_cast<unsigned char>(*s); h *= 1099511628211ull; }
-        return h;
-    }
 
     inline uint64_t Key(const char* att, const char* vic) noexcept
     {

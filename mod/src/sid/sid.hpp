@@ -22,6 +22,16 @@ constexpr uint64_t Fnv1aStep(uint64_t h, uint64_t v)
     return kFnvPrime64 * (h ^ v);
 }
 
+// FNV-1a 64 of a C string, bytes taken as unsigned (the form the mod's local
+// hashes used; ToStringId64 keeps the engine's own char conversion instead).
+constexpr uint64_t Fnv64(const char* s)
+{
+    uint64_t h = kFnvOffset64;
+    for (; s && *s; ++s)
+        h = Fnv1aStep(h, static_cast<unsigned char>(*s));
+    return h;
+}
+
 constexpr StringId64 ToStringId64(const char* str)
 {
     uint64_t base = kFnvOffset64;

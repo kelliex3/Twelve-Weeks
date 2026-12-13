@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "gameplay/melee/mv3/types.hpp"
+#include "net/audio/vox-effort-core.hpp"
 
 // mv3_fx.c: melee v3 presentation - every sim event becomes SP-faithful sound /
 // voice / camera feel at its frame, rollback-safe. Every screen runs the same sim,
@@ -37,7 +38,7 @@ namespace gameplay::mv3_fx {
     uint8_t  WsetOf(int idx, int move) noexcept;
     uint64_t WeaponOf(int idx, uint8_t wset) noexcept;
     void     WhiffWhoosh(uint64_t ent, uint64_t weapon, int slot) noexcept;
-    void     Say(uint64_t ent, const char* vox) noexcept;
+    void     Say(uint64_t ent, const char* vox, net::audio::effort::core::Kind vxe) noexcept;
     uint64_t PunchAt(uint64_t ent, int strength, const char* who) noexcept;
     void     CameraKick(float amp, float roll, float pitch, float yaw) noexcept;
     void     VictimJolt(uint32_t slot, uint64_t weapon, float dmg, float hpBefore, float hpAfter) noexcept;

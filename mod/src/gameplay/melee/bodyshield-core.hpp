@@ -19,7 +19,8 @@ namespace gameplay::bodyshield::core {
 
     inline constexpr int kLevels = 3;
 
-    // LP cost per level: dearer than every other skill level I (ties only with Jack II).
+    // LP cost per level: above every other skill level I except Jack of All Trades I
+    // (5), and dearer per tier than any other skill.
     inline constexpr uint8_t kCost[kLevels] = { 4, 6, 8 };
 
     // ---- timings -------------------------------------------------------------------------
@@ -425,27 +426,52 @@ namespace gameplay::bodyshield::core {
     static_assert(sizeof(StartWire) == 10, "StartWire layout");
 
     // ---- move word -----------------------------------------------------------------------
-    inline constexpr uint64_t kMoveTag = 0xB500000000000000ull;
+    // The move word psync carries for a grab, as one bitfield over the packed
+    // value: [tag u8][reserved][level u4][set u4][dir u4].
     enum Dir : int { kDirBack = 0, kDirLeft = 1, kDirRight = 2 };
     enum Set : int { kSetEllie = 0, kSetAbby = 1 };
 
+    inline constexpr uint8_t kMoveTagByte = 0xB5;
+
+    union MoveWordBits {
+        uint64_t raw;
+        struct {
+            uint64_t dir   : 4;   // Dir
+            uint64_t set   : 4;   // Set
+            uint64_t level : 4;   // 1..3
+            uint64_t rest  : 44;
+            uint64_t tag   : 8;   // kMoveTagByte
+        };
+        static constexpr MoveWordBits From(uint64_t m) noexcept
+        {
+            MoveWordBits w{};
+            w.raw = m;
+            return w;
+        }
+    };
+    static_assert(sizeof(MoveWordBits) == 8, "move word");
+
     inline uint64_t MoveWord(int lv, int set, int dir) noexcept
     {
-        return kMoveTag | (static_cast<uint64_t>(lv & 0xf) << 8)
-            | (static_cast<uint64_t>(set & 0xf) << 4)
-            | static_cast<uint64_t>(dir & 0xf);
+        MoveWordBits w{};
+        w.tag = kMoveTagByte;
+        w.level = static_cast<uint64_t>(lv & 0xf);
+        w.set = static_cast<uint64_t>(set & 0xf);
+        w.dir = static_cast<uint64_t>(dir & 0xf);
+        return w.raw;
     }
 
     inline bool MoveOk(uint64_t m) noexcept
     {
-        return (m & 0xff00000000000000ull) == kMoveTag
-            && ((m >> 4) & 0xf) <= kSetAbby
-            && (m & 0xf) <= kDirRight;
+        const MoveWordBits w = MoveWordBits::From(m);
+        return w.tag == kMoveTagByte
+            && w.set <= static_cast<uint64_t>(kSetAbby)
+            && w.dir <= static_cast<uint64_t>(kDirRight);
     }
 
-    inline int MoveLevel(uint64_t m) noexcept { return ClampLevel(static_cast<int>((m >> 8) & 0xf)); }
-    inline int MoveSet(uint64_t m) noexcept { return static_cast<int>((m >> 4) & 0xf); }
-    inline int MoveDir(uint64_t m) noexcept { return static_cast<int>(m & 0xf); }
+    inline int MoveLevel(uint64_t m) noexcept { return ClampLevel(static_cast<int>(MoveWordBits::From(m).level)); }
+    inline int MoveSet(uint64_t m) noexcept { return static_cast<int>(MoveWordBits::From(m).set); }
+    inline int MoveDir(uint64_t m) noexcept { return static_cast<int>(MoveWordBits::From(m).dir); }
 
     // ---- clips ---------------------------------------------------------------------------
     // All from the SP melee DC player-meatshield-* sets. A grab is refused when any of these is

@@ -33,7 +33,7 @@ namespace net::ui::gearup13::core {
     inline constexpr int      kMaxOptions  = 80;
     inline constexpr int      kNameMax     = 20;
     inline constexpr int      kNameBytes   = 38;
-    inline constexpr int      kSkillCount  = 33;      // SK_NONE + 32 (skills.h)
+    inline constexpr int      kSkillCount  = 34;      // SK_NONE + 32 + BODYSHIELD (skills.h)
     inline constexpr uint32_t kEmptyRow    = 0xffffffffu;
     inline constexpr uint64_t kSkillTag    = 0x4000000000000000ULL;
 
@@ -423,7 +423,7 @@ namespace net::ui::gearup13::core {
             "SK_MARATHON", "SK_COLLECTOR", "SK_EXEC", "SK_DMGMARK", "SK_GUNSLINGER",
             "SK_BOMB", "SK_SCAV", "SK_AWARE", "SK_FORT", "SK_AGILITY", "SK_LONEWOLF",
             "SK_SECOND", "SK_JACK", "SK_LUCKY", "SK_LETHAL", "SK_RIPOSTE", "SK_GRIP",
-            "SK_BLADE", "SK_HEAVY", "SK_STEADY", "SK_FOOTWORK"
+            "SK_BLADE", "SK_HEAVY", "SK_STEADY", "SK_FOOTWORK", "SK_BODYSHIELD"
         };
         return id > 0 && id < kSkillCount ? tokens[id] : nullptr;
     }

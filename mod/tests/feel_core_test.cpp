@@ -23,8 +23,8 @@ namespace {
 
     void TestConstants()
     {
-        assert(kFnvOffset == 0xcbf29ce484222325ULL && kFnvPrime == 0x100000001B3ULL);
-        assert(Hash("") == kFnvOffset);
+        assert(kFnvOffset64 == 0xcbf29ce484222325ULL && kFnvPrime64 == 0x100000001B3ULL);
+        assert(Hash("") == kFnvOffset64);
         assert(Hash("blood-pool-01") == RefHash("blood-pool-01"));
         assert(Hash("a") == 0xaf63dc4c8601ec8cULL);
         assert(kFxMax == 8 && kFxKinds == 3 && kFxNameCap == 40);

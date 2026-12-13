@@ -472,7 +472,7 @@ namespace gameplay::melee_duel_pin {
                     const float hx = g.wallFrom[0] + (g.wallTo[0] - g.wallFrom[0]) * t;
                     const float hz = g.wallFrom[2] + (g.wallTo[2] - g.wallFrom[2]) * t;
                     const float dx = g.wallTo[0] - g.wallFrom[0], dz = g.wallTo[2] - g.wallFrom[2];
-                    const float dl = std::sqrt(dx * dx + dz * dz);
+                    const float dl = engine::math::HDistance(dx, dz);
                     const float yaw = dl > 0.01f ? std::atan2(-dx / dl, -dz / dl) : 0.0f;
                     float ap[7] = { hx, g.wallFrom[1], hz, 0.0f,
                                     std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };

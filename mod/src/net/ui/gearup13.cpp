@@ -99,6 +99,11 @@ static const SkillInfo kSkills[kSkillCount] = {
     { "HEAVY HANDS", "heavy", 2, {2, 6}, 3, {"Enemies you down with fists or a blunt weapon bleed out 30% faster.", "Enemies you down with fists or a blunt weapon bleed out 30% faster. A blunt weapon finisher kills outright."} },
     { "STEADY STANCE", "steady", 2, {1, 2}, 3, {"You recover at once when your blow is parried: the parrier's head start is gone.", "You recover at once when your blow is parried. Contextual weapon takedowns do not wear your weapon."} },
     { "BOXER'S FOOTWORK", "footwork", 3, {2, 4, 6}, 7, {"Your dodge is ready again 10% sooner.", "Your dodge is ready again 15% sooner.", "Your dodge is ready again 20% sooner."} },
+    // tools/ext/skills_bodyshield.h: the ext's T2R_BODYSHIELD picker row
+    { "BODYSHIELD", "bodyshield", 3, {4, 6, 8}, 7,
+        {"Press |gen:interact| behind or beside an enemy to grab them. Choke them out, or aim to hold them as a human shield. Break free: 2.5 s of mashing.",
+         "Grab an enemy, choke them out or hold them as a human shield. Breaking free takes longer: 3 s of mashing.",
+         "Grab an enemy, choke them out or hold them as a human shield. Breaking free takes even longer: 3.5 s of mashing."} },
 };
 
 static SkillDef g_defs[kSkillCount];
@@ -135,7 +140,7 @@ enum SkillKey {
     SK_HAWK, SK_CRAFTER, SK_FAT, SK_SHARP, SK_MARATHON, SK_COLLECTOR, SK_EXEC,
     SK_DMGMARK, SK_GUNSLINGER, SK_BOMB, SK_SCAV, SK_AWARE, SK_FORT, SK_AGILITY,
     SK_LONEWOLF, SK_SECOND, SK_JACK, SK_LUCKY, SK_LETHAL, SK_RIPOSTE, SK_GRIP,
-    SK_BLADE, SK_HEAVY, SK_STEADY, SK_FOOTWORK,
+    SK_BLADE, SK_HEAVY, SK_STEADY, SK_FOOTWORK, SK_BODYSHIELD,
 };
 
 static constexpr uintptr_t kPreferredBase = 0x180000000ULL;
@@ -1162,10 +1167,7 @@ static void FadeTick(uint64_t now)
 // Keep the paths for the fader table without changing the frame key.
 static void FadePath(const char* path, bool on, uint64_t now)
 {
-    uint64_t key = 1469598103934665603ULL;
-    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(path); *p; ++p) {
-        key ^= *p; key *= 1099511628211ULL;
-    }
+    const uint64_t key = Fnv64(path);
     for (size_t i = 0; i < g_faders.size(); ++i) {
         if (g_faders[i].key != key) continue;
         g_faders[i].seen = now;

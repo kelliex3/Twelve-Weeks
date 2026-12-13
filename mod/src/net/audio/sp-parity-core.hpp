@@ -1,3 +1,4 @@
+#include "sid/sid.hpp"
 #pragma once
 
 #include <cmath>
@@ -36,15 +37,6 @@ namespace net::audio::sp_parity::core {
     inline constexpr std::size_t  kReloadMax     = 128;
     inline constexpr uint64_t     kBpEffect      = 0x0f65d48cdf39b41bULL;   // fnv64("bp-effect")
 
-    constexpr uint64_t Fnv64(const char* s) noexcept
-    {
-        uint64_t h = 0xCBF29CE484222325ULL;
-        if (!s)
-            return h;
-        while (*s)
-            h = 0x100000001B3ULL * (h ^ static_cast<unsigned char>(*s++));
-        return h;
-    }
 
     // A config's prefix is a NUL-terminated char* at +0x10. whole=false is the
     // ext's "starts with" test; whole=true is the exact name test used for

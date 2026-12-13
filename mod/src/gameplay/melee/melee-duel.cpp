@@ -1,6 +1,7 @@
 // ported from tools/ext/melee_duel.c (the fair-window / dodge-window core + the duel wire)
 
 #include "gameplay/melee/melee-duel.hpp"
+#include "sid/sid.hpp"
 
 #include "gameplay/melee/melee-dodge.hpp"
 #include "gameplay/melee/melee-beat.hpp"
@@ -171,7 +172,7 @@ namespace gameplay::melee_duel {
     namespace {
         DuelState g_mdu;
         bool g_pressLatched = false;
-        uint64_t Fnv(const char* s) noexcept { uint64_t h=14695981039346656037ull; for(;s&&*s;++s){h^=(unsigned char)*s;h*=1099511628211ull;} return h; }
+        uint64_t Fnv(const char* s) noexcept { return Fnv64(s); }
     }
 
     DuelState& State() noexcept { return g_mdu; }

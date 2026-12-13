@@ -12,9 +12,12 @@ namespace engine::anim {
     bool PsLocOk(const float l[8]) noexcept;
     void PsCompose(const float a[8], const float b[8], float out[8]) noexcept;   // ps_compose
     void PsInverse(const float a[8], float out[8]) noexcept;                     // ps_inverse
-    void PsAp8(const float ap7[7], float out[8]) noexcept;                       // ps_ap8
-    float Uc4Yaw(const float loc8[8]) noexcept;                                  // uc4_yaw (deg)
-    float Uc4Wrap(float deg) noexcept;                                           // uc4_wrap
+    // ap7 (pos xyz + quat xyzw) -> 8-float locator (pos xyzw + quat xyzw).
+    void ApToLoc8(const float ap7[7], float out[8]) noexcept;                     // ps_ap8
+    // Heading of a locator, degrees.
+    float YawDeg(const float loc8[8]) noexcept;                                    // uc4_yaw
+    // Wrap an angle to (-180, 180]; 0 for NaN / absurd input.
+    float WrapDeg(float deg) noexcept;                                            // uc4_wrap
 
     // `psync_expected` native root-channel read: `sid` clip, `phase`, identity ap.
     bool PsyncExpected(uint64_t ent, uint64_t sid, float phase, float out[8]) noexcept;

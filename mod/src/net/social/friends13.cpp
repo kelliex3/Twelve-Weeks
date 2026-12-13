@@ -2,6 +2,7 @@
 // The ext module is the behavioural reference; this is native C++ in the mod's idiom.
 
 #include "friends13.hpp"
+#include "sid/sid.hpp"
 #include "net/online/net-session.hpp"
 #include "net/base/net-common.hpp"
 #include "net/match/match.hpp"
@@ -706,9 +707,9 @@ namespace net::friends13 {
 
         uint64_t Hash(const char* kind, const char* id)
         {
-            uint64_t h = 1469598103934665603ULL;
-            for (const char* p = kind; *p; ++p) h = (h ^ static_cast<uint8_t>(*p)) * 1099511628211ULL;
-            for (const char* p = id; *p; ++p) h = (h ^ static_cast<uint8_t>(*p)) * 1099511628211ULL;
+            uint64_t h = kFnvOffset64;
+            for (const char* p = kind; *p; ++p) h = Fnv1aStep(h, static_cast<uint8_t>(*p));
+            for (const char* p = id; *p; ++p) h = Fnv1aStep(h, static_cast<uint8_t>(*p));
             return h;
         }
         bool SeenBefore(uint64_t h)

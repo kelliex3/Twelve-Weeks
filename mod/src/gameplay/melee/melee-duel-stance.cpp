@@ -12,6 +12,7 @@
 #include "gameplay/melee/melee-duel-stance.hpp"
 
 #include "engine/core/config/flag.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/core/memory/memory.hpp"
@@ -76,12 +77,6 @@ namespace gameplay::melee_duel_stance {
     float LocalHp() { return engine::local_player::Health(); }
     bool MatchLive() { return net::match::liveness::Live(); }
     bool Downed() { return net::match::downed::IsDown(); }
-    float Uc4Yaw(const float loc8[8]) noexcept
-    {
-        const float fx = 2.0f*(loc8[4]*loc8[6] + loc8[7]*loc8[5]);
-        const float fz = 1.0f - 2.0f*(loc8[4]*loc8[4] + loc8[5]*loc8[5]);
-        return ::atan2f(fx, fz) * 57.29578f;    // `uc4_yaw`
-    }
     bool MduSwingOn() { return gameplay::melee_duel::State().swOn; } // `g_mdu.sw_on`
     uint64_t MduPressMs() { return gameplay::melee_dodge::CadenceState().atkLockUntil; } // `g_mdg.press_ms`
     // `g_dtl`, `g_mhr.pd`, `g_mdg.pd`, `g_mdu.vsw_at` dtl/reaction seams.
@@ -227,10 +222,10 @@ namespace gameplay::melee_duel_stance {
         const float dx = them[0] - me[0], dz = them[2] - me[2];
         if (dx*dx + dz*dz < 0.04f) return;
         const float want = ::atan2f(dx, dz);
-        const float cur = Uc4Yaw(me) / 57.29578f;
-        float dy = std::remainder(want - cur, 6.2831853f);
+        const float cur = engine::anim::YawDeg(me) * engine::math::kDegToRad;
+        float dy = std::remainder(want - cur, engine::math::kTwoPi);
         if (std::fabs(dy) < 0.12f) return;                       // ~7 deg
-        const float mx = kTurnDps / 57.29578f * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
+        const float mx = kTurnDps * engine::math::kDegToRad * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
         const float yaw = cur + dy;
         float l8[8] = { me[0], me[1], me[2], 1.0f, 0.0f, ::sinf(yaw*0.5f), 0.0f, ::cosf(yaw*0.5f) };
         MoWriteFace(SID("player"), l8, yaw);                     // `psync_bf_from_loc` + `mo_write`

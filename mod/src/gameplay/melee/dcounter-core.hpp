@@ -1,3 +1,4 @@
+#include "sid/sid.hpp"
 #pragma once
 
 #include <algorithm>
@@ -89,15 +90,6 @@ namespace gameplay::dcounter::core {
     inline bool Seg0Hold(int kind, int nseg) noexcept { return kind == 3 && nseg > 1; }
 
     // Hash helper matching ctxdown's FNV-1a-64 row names so a `move` word can find its row.
-    inline uint64_t Fnv64(const char* s) noexcept
-    {
-        uint64_t h = 14695981039346656037ull;
-        for (; s && *s; ++s) {
-            h ^= static_cast<unsigned char>(*s);
-            h *= 1099511628211ull;
-        }
-        return h;
-    }
 
     inline bool IsHaymakerName(const char* name) noexcept
     {

@@ -32,12 +32,14 @@
 #include "gameplay/world-prompt.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
+#include "net/audio/vox-effort.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
 #include "net/audio/xcam.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-hooks.hpp"
 #include "net/match/match-liveness.hpp"
+#include "net/match/downed-state.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/skill-sync-core.hpp"
 #include "net/match/skills.hpp"
@@ -505,7 +507,13 @@ namespace gameplay::dcounter {
                 saidUid = g_uid;
                 const uint64_t ae = g_onAtt ? SID("player") : PuppetHandle(g_slot);
                 if (ae && !engine::flag::Present("t2r-no-dodge-vox.txt"))
-                    DC::Call<"dm_say">(ae, SID("vox-eff-gen-fight-give-med"), 2);
+                    {
+                        // ext dm_say: [body][vox][2][0] with a female speaker's own take
+                        uint64_t sid = SID("vox-eff-gen-fight-give-med");
+                        const uint64_t fem = net::audio::effort::EffortSid(ae, net::audio::effort::core::Kind::kGive);
+                        if (fem) sid = fem;
+                        DC::Call<"say">(ae, sid, 2, 0);
+                    }
             }
         }
 

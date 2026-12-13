@@ -1,3 +1,4 @@
+#include "sid/sid.hpp"
 #pragma once
 
 #include <cmath>
@@ -262,13 +263,6 @@ namespace net::ui::death_ui {
 
         // FNV-1a 64, the engine's SID()/ext fnv64. Kept local so the pure core has no
         // dependency on the game's string-id helper.
-        constexpr uint64_t Fnv64(const char* s) noexcept
-        {
-            uint64_t h = 14695981039346656037ULL;
-            if (!s) return h;
-            for (; *s; ++s) { h ^= static_cast<unsigned char>(*s); h *= 1099511628211ULL; }
-            return h;
-        }
 
         inline bool Streq(const char* a, const char* b) noexcept
         {

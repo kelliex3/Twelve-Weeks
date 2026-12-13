@@ -48,7 +48,29 @@ namespace gameplay::melee_drop {
     uint64_t KillBodyLocator(int slot);                                                    // kill_body_locator
     int MeleeDurName(const char* name);                                                    // melee_dur_name
     bool MeleeDurW(uint64_t w);                                                            // melee_dur_w
-    int DisClass(uint64_t w, const char** nm);                                             // cd_dis_class
+    // The SP disarm rows' defender weapon mask (mduel_fin.h MDF_META): one bit
+    // per weapon family. The drop pool reads it as a style.
+    union DisMask {
+        uint64_t raw;
+        struct {
+            uint64_t reserved0   : 10;
+            uint64_t oneHBlunt   : 1;    // bit 10 (0x400)
+            uint64_t reserved1   : 9;
+            uint64_t hatchet     : 1;    // bit 20 (0x100000)
+            uint64_t reserved2   : 2;
+            uint64_t hatchetVarA : 1;    // bit 23 (0x800000)
+            uint64_t hatchetVarB : 1;    // bit 24 (0x1000000)
+            uint64_t reserved3   : 3;
+            uint64_t twoHBlunt   : 1;    // bit 28 (0x10000000)
+            uint64_t reserved4   : 35;
+        };
+    };
+    static_assert(sizeof(DisMask) == 8, "disarm mask");
+
+    DisMask DisClass(uint64_t w, const char** nm);                                          // cd_dis_class
+    // cd_dis_drop_style: the MELEE_DROP_POOL style of a disarm mask
+    // (0 1h blunt, 1 hatchet, 2 2h blunt, -1 not a droppable melee family).
+    int DisDropStyle(DisMask m) noexcept;
     uint64_t BaseWeapon(uint64_t w);                                                       // base_weapon
     bool SendTramp(uint8_t type, const uint8_t* b, uint64_t n, uint8_t target);            // g_send_tramp
 

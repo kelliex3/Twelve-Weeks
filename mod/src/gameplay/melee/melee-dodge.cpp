@@ -9,6 +9,7 @@
 #include "net/anim/paired.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/core/math.hpp"
 #include "engine/input/pad/padinject.hpp"
 #include "sid/sid.hpp"
 
@@ -30,6 +31,8 @@ namespace gameplay::melee_dodge {
 
         // ext mdg_stick_dir. kb -> pad-engine -> XInput -> (dev #ifndef TO1_RELEASE padinj_bot_stick).
         // out sx,sy; returns 0 up/W,1 left/A,2 right/D,3 back/S or stick<0.3.
+        constexpr float kStickDead = 0.3f;   // ext stick deadzone
+
         int MdgStickDir(float* sx, float* sy)
         {
             float x = 0.0f, y = 0.0f;
@@ -39,16 +42,17 @@ namespace gameplay::melee_dodge {
             }
             float ex = 0.0f, ey = 0.0f;
             if (x == 0.0f && y == 0.0f && engine::window::Focused()
-                && engine::pad::LeftStick(ex, ey) && ex * ex + ey * ey >= 0.3f * 0.3f) { x = ex; y = ey; }
+                && engine::pad::LeftStick(ex, ey) && engine::math::SqLen2(ex, ey) >= kStickDead * kStickDead) { x = ex; y = ey; }
             // XInput pad_state fallback: engine::pad raw left stick already covered by LeftStick.
 #ifndef TO1_RELEASE
             if (x == 0.0f && y == 0.0f && engine::pad::NofocusOn()) {
                 float bx = 0.0f, by = 0.0f;
-                if (engine::pad::BotStick(&bx, &by) && bx * bx + by * by >= 0.3f * 0.3f) { x = bx; y = by; }
+                if (engine::pad::BotStick(&bx, &by) && engine::math::SqLen2(bx, by) >= kStickDead * kStickDead) { x = bx; y = by; }
             }
 #endif
-            if (sx) *sx = x; if (sy) *sy = y;
-            if (x * x + y * y < 0.3f * 0.3f) return 3;
+            if (sx) *sx = x;
+            if (sy) *sy = y;
+            if (engine::math::SqLen2(x, y) < kStickDead * kStickDead) return 3;
             if (std::fabs(x) > std::fabs(y)) return x > 0 ? 2 : 1;
             return y > 0 ? 0 : 3;
         }
@@ -110,7 +114,7 @@ namespace gameplay::melee_dodge {
                 return false;
         const float dx = self.pos[0] - peer.pos[0];
         const float dz = self.pos[2] - peer.pos[2];
-        const float d = std::sqrt(dx * dx + dz * dz);
+        const float d = engine::math::HDistance(self.pos, peer.pos);
         if (d > (loose ? kLooseReachM : kReachM)
             || std::fabs(self.pos[1] - peer.pos[1]) > kHeightTolM)
             return false;
@@ -119,9 +123,10 @@ namespace gameplay::melee_dodge {
         if (d < kNearDistM)
             return true;
         const float* q = peer.rot;    // ext q = locator + 4, quaternion x,y,z,w
-        const float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]);
-        const float fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]);
-        const float fl = std::sqrt(fx * fx + fz * fz);
+        float fwd[2];
+        engine::math::QForwardXZ(q, fwd);
+        const float fx = fwd[0], fz = fwd[1];
+        const float fl = engine::math::Len2(fx, fz);
         if (!(fl > 1e-3f))
             return false;
         const float cosv = (fx * dx + fz * dz) / (fl * d);

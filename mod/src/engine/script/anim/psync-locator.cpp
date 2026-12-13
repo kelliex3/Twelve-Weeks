@@ -131,11 +131,11 @@ namespace engine::anim {
 
     void PsInverse(const float a[8], float out[8]) noexcept { Inverse(a, out); }
 
-    void PsAp8(const float ap7[7], float out[8]) noexcept { Ap8(ap7, out); }
+    void ApToLoc8(const float ap7[7], float out[8]) noexcept { Ap8(ap7, out); }
 
-    float Uc4Yaw(const float loc8[8]) noexcept { return Yaw(loc8); }
+    float YawDeg(const float loc8[8]) noexcept { return Yaw(loc8); }
 
-    float Uc4Wrap(float deg) noexcept { return Wrap(deg); }
+    float WrapDeg(float deg) noexcept { return Wrap(deg); }
 
     bool PsyncExpected(uint64_t ent, uint64_t sid, float phase, float out[8]) noexcept
     {

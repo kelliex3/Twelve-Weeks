@@ -7,6 +7,8 @@
 
 #include "gameplay/melee/melee-beat.hpp"
 
+#include "melee-beat-internal.hpp"
+
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/input/pad/padinject.hpp"
@@ -42,48 +44,7 @@ namespace {
 
 namespace gameplay::melee_beat {
 
-    namespace {
-
-        // ---- the beat record (ext g_bq) ---------------------------------------------
-        struct Qent { int8_t slot = 0, kind = 0, row = 0, step = 0; int32_t stamp = 0; int16_t tce = 0, dir = 0; };
-        struct Consent { int8_t slot = 0, kind = 0; int32_t stamp = 0; uint64_t at = 0; };
-        struct Resend { uint8_t b[14] = {}; uint64_t at = 0; int used = 0; };
-        struct Result2 { uint8_t b[37] = {}; int n = 0; uint64_t at = 0; int used = 0; };
-        struct Align { int valid = 0, att = 0, vic = 0, logged = 0; float x = 0, z = 0, yaw = 0; uint64_t until = 0; };
-
-        struct Record {
-            int valid = 0, partner = -1, ownerSelf = 0, active = 0;
-            uint16_t uid = 0;
-            uint64_t t0 = 0, born = 0, lastAct = 0, idleLog = 0, fbUntil = 0;
-            Qent q[kQN] = {};
-            int nq = 0;
-            Consent cons[kCN] = {};
-            int ci = 0;
-            Resend rs[2] = {};
-            Result2 r2 = {};
-            Align al = {};
-            int16_t ridSeen[8] = {};
-            int ridI = 0;
-            int swPending = 0, cr = 0;
-            uint64_t swT0 = 0, goAt = 0, expectBy = 0, parryAt = 0, shiftUntil = 0;
-            int32_t swStamp = 0;
-            int shiftSlot = -1;
-            int parryKind = 0, parryBset = 0, parrySw = 0, parryRel = 0;
-            int vfSlot = -1, nfSlot = -1;
-            uint64_t vfUntil = 0, nfUntil = 0;
-            int wuOn = 0;
-            uint64_t wuClip = 0, wuLast = 0;
-            float wuBase = 0, wuRel = 0, wuProg = 0, wuTce = 0;
-            int wuN = 0;
-            uint8_t rid = 0;
-            int deadN = 0, nlog = 0;
-        };
-        Record g;
-
-        // smooth:windup rate band (ext BQ_WU_*)
-        inline constexpr float kWuSlowI = 0.8f, kWuFastI = 1.25f, kWuMinI = 0.6f;
-
-        inline bool Off() { return !engine::flag::Present("t2r-melee-beat-on.txt"); } // bq_off: OFF by default
+    namespace detail {
 
         uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         uint64_t Frame() { return engine::frame::Count(); }
@@ -132,6 +93,14 @@ namespace gameplay::melee_beat {
         }
         float MduSwSp() { return 1.0f; }
 
+    } // namespace detail
+
+    using namespace detail;   // the shared seam's names
+
+    namespace {
+
+        inline bool Off() { return !engine::flag::Present("t2r-melee-beat-on.txt"); } // bq_off: OFF by default
+
         bool Ready0()
         {
             return g.valid && g.active && !Fb(NowMs()) && MduOn() &&
@@ -155,6 +124,7 @@ namespace gameplay::melee_beat {
 
         void RecEnd0(const char* why)
         {
+            (void)why;   // logged only
             if (!g.valid) return;
             TO1_LOG("beat: duel ended (%s) with slot %d, owner %s, record age %llu s",
                 why, g.partner, g.ownerSelf ? "us" : "them",
@@ -297,76 +267,23 @@ namespace gameplay::melee_beat {
                 QAdd(net::session::MySlot(), kind, stamp, row, step, tce, dir);
                 return;
             }
-            uint8_t b[14] = { static_cast<uint8_t>(kBqMexFamily), static_cast<uint8_t>(kBqoIntent),
-                              static_cast<uint8_t>(g.uid), static_cast<uint8_t>(g.uid >> 8),
-                              static_cast<uint8_t>(kind) };
-            std::memcpy(b + 5, &stamp, 4);
-            b[9] = static_cast<uint8_t>(row); b[10] = static_cast<uint8_t>(step);
-            b[11] = static_cast<uint8_t>(tce); b[12] = static_cast<uint8_t>(tce >> 8);
-            b[13] = static_cast<uint8_t>(dir);
-            Send(static_cast<uint32_t>(g.partner), b, 14);
+            IntentWire w{};
+            w.family = static_cast<uint8_t>(kBqMexFamily);
+            w.op = static_cast<uint8_t>(kBqoIntent);
+            w.uid = g.uid;
+            w.kind = static_cast<uint8_t>(kind);
+            w.stamp = stamp;
+            w.row = static_cast<uint8_t>(row);
+            w.step = static_cast<uint8_t>(step);
+            w.tce = static_cast<uint16_t>(tce);
+            w.dir = static_cast<uint8_t>(dir);
+            Send(static_cast<uint32_t>(g.partner), reinterpret_cast<const uint8_t*>(&w), sizeof w);
             if (kind == kAttack || kind == kDodge) {
                 const int k = kind == kAttack ? 0 : 1;
-                std::memcpy(g.rs[k].b, b, 14);
+                g.rs[k].w = w;
                 g.rs[k].at = now + static_cast<uint64_t>(ClampI(2 * OnewayMs(g.partner), 120, 500));
                 g.rs[k].used = 1;
             } else g.rs[0].used = 0;
-        }
-
-        // ---- smooth:windup -----------------------------------------------------------
-        void WuSpeed(float rel, const char* why)
-        {
-            if (!g.wuOn) return;
-            melee_dodge::MstagSpeed(g.wuClip, g.wuBase * rel);
-            if (g.wuN++ < 12)
-                TO1_LOG("smooth: windup speed x%.2f (clip %.0f of %.0f ms done, %s)",
-                    static_cast<double>(g.wuBase * rel), static_cast<double>(g.wuProg),
-                    static_cast<double>(g.wuTce), why);
-            g.wuRel = rel;
-        }
-
-        void WuEnd(const char* why)
-        {
-            if (!g.wuOn) return;
-            melee_dodge::MstagSpeed(g.wuClip, 1.0f);
-            TO1_LOG("smooth: windup stretch ends (%s): clip at %.0f of %.0f ms, speed back to x1.00",
-                why, static_cast<double>(g.wuProg), static_cast<double>(g.wuTce));
-            g.wuOn = 0;
-        }
-
-        void WuBegin(int tce, uint64_t now)
-        {
-            WuEnd("new swing");
-            if (engine::flag::Present("t2r-smooth-windup-off.txt") || tce < 120) return;
-            uint64_t clip = 0;   // mstag_clip_of(g_mdu_sw_move) native seam
-            if (!clip) return;
-            g.wuOn = 1; g.wuClip = clip; g.wuLast = now;
-            g.wuBase = MduSwClip() == clip ? MduSwSp() : 1.0f;
-            g.wuRel = 1.0f; g.wuProg = 0.0f; g.wuTce = static_cast<float>(tce); g.wuN = 0;
-        }
-
-        void WuTick(uint64_t now)
-        {
-            if (!g.wuOn) return;
-            if (!g.swPending || g.swT0 != MduSwT0() || !MduSwOn()) { WuEnd("swing over"); return; }
-            g.wuProg += static_cast<float>(now - g.wuLast) * g.wuRel;
-            g.wuLast = now;
-            float want = 1.0f;
-            const char* why = "clip's first half";
-            if (g.cr == kNoneR) {
-                if (g.wuProg >= 0.5f * g.wuTce) { want = kWuSlowI; why = "contact waits for the RESULT"; }
-            } else if (g.cr == kHitR || g.cr == kDodgedR || g.cr == kPairR) {
-                const uint64_t tgt = g.cr == kPairR ? g.parryAt : g.goAt;
-                const float R = g.wuTce - g.wuProg;
-                const int64_t W = static_cast<int64_t>(tgt) - static_cast<int64_t>(now);
-                why = "RESULT: contact retimed to PLAY_AT";
-                if (R > 5.0f && W > 5) {
-                    want = R / static_cast<float>(W);
-                    if (want > kWuFastI) want = kWuFastI;
-                    if (want < kWuMinI) want = kWuMinI;
-                } else why = "RESULT: contact frame reached / PLAY_AT due";
-            }
-            if (want - g.wuRel > 0.04f || g.wuRel - want > 0.04f) WuSpeed(want, why);
         }
 
         // ---- our presses ------------------------------------------------------------
@@ -391,71 +308,6 @@ namespace gameplay::melee_beat {
             const int32_t st = Dt(now);
             TO1_LOG("beat: press DODGE stamped %d ms (beat %d), %s", st, st / kBeatMs, g.ownerSelf ? "queued (we own)" : "sent to the owner");
             Intent(kDodge, st, 0, 0, 0, 0, now);
-        }
-
-        // ---- smooth:align -----------------------------------------------------------
-        bool LocXz0(int slot, float* x, float* z)
-        {
-            // native locator seam: world position of the slot's entity.
-            float out[8] = {};
-            uint64_t ent = slot == net::session::MySlot() ? SID("player") : 0;
-            if (!engine::object::EntityWorld(static_cast<StringId64>(ent), out)) return false;
-            *x = out[0]; *z = out[2];
-            return true;
-        }
-
-        bool AlignPick0(int a, int o, float* x, float* z, float* yaw)
-        {
-            if (engine::flag::Present("t2r-smooth-align-off.txt")) return false;
-            float ax = 0, az = 0, vx = 0, vz = 0;
-            if (!LocXz0(a, &ax, &az) || !LocXz0(o, &vx, &vz)) return false;
-            const float dx = ax - vx, dz = az - vz;
-            if (dx * dx + dz * dz < 0.09f || dx * dx + dz * dz > 25.0f) return false;
-            float y = ::atan2f(dx, dz);
-            if (y < 0.0f) y += 6.2831853f;
-            *x = vx; *z = vz; *yaw = y;
-            return true;
-        }
-
-        void AlignArm(int a, int o, float x, float z, float yaw, uint64_t until)
-        {
-            g.al.valid = 1; g.al.att = a; g.al.vic = o;
-            g.al.x = x; g.al.z = z; g.al.yaw = yaw; g.al.until = until; g.al.logged = 0;
-            TO1_LOG("smooth: align point agreed for slot %d -> slot %d: x %.2f z %.2f, bearing %.0f deg",
-                a, o, static_cast<double>(x), static_cast<double>(z), static_cast<double>(yaw * 57.29578f));
-        }
-
-        bool AlignFit(int vicSlot, const float* vl, const float* me, float* vlOut, float* meOut)
-        {
-            if (!g.valid || !g.al.valid || !vl || !me) return false;
-            if (NowMs() > g.al.until) { g.al.valid = 0; return false; }
-            if (g.al.att != net::session::MySlot() || g.al.vic != vicSlot ||
-                engine::flag::Present("t2r-smooth-align-off.txt")) return false;
-            const float dx = me[0] - vl[0], dz = me[2] - vl[2];
-            float d = ::sqrtf(dx * dx + dz * dz);
-            d = d < 0.7f ? 0.7f : d > 1.6f ? 1.6f : d;
-            std::memcpy(vlOut, vl, 8 * sizeof(float));
-            std::memcpy(meOut, me, 8 * sizeof(float));
-            vlOut[0] = g.al.x; vlOut[2] = g.al.z;
-            meOut[0] = g.al.x + d * ::sinf(g.al.yaw);
-            meOut[2] = g.al.z + d * ::cosf(g.al.yaw);
-            if (!g.al.logged) {
-                g.al.logged = 1;
-                TO1_LOG("smooth: align - the pair is placed on the agreed point: victim spot moved %.2f m from our view of it, attacker bearing %+.0f deg from ours",
-                    static_cast<double>(::sqrtf((vl[0]-vlOut[0])*(vl[0]-vlOut[0]) + (vl[2]-vlOut[2])*(vl[2]-vlOut[2]))),
-                    static_cast<double>(::atan2f(dx, dz) * 57.29578f - (g.al.yaw - ::atan2f(dx, dz)) * 57.29578f));
-            }
-            return true;
-        }
-
-        bool AlignVic(int attSlot)
-        {
-            if (!g.valid || !g.al.valid || engine::flag::Present("t2r-smooth-align-off.txt")) return false;
-            if (NowMs() > g.al.until) { g.al.valid = 0; return false; }
-            if (g.al.vic != net::session::MySlot() || g.al.att != attSlot) return false;
-            g.al.valid = 0;
-            TO1_LOG("smooth: align - the pair on us keeps the agreed ap (no refit on our own view of the two bodies)");
-            return true;
         }
 
     } // namespace
@@ -511,6 +363,7 @@ namespace gameplay::melee_beat {
             if (atkO >= 0) { so = g.q[atkO].stamp; ro = g.q[atkO].row; }
             int outcome = kHit, perfect = 0;
             const char* why = "attack, no answer";
+            (void)why;   // logged only
             if (dod >= 0) {
                 outcome = kDodged;
                 perfect = cv - g.q[dod].stamp <= kPerfect ? 1 : 0;
@@ -549,25 +402,32 @@ namespace gameplay::melee_beat {
             const int32_t nd = static_cast<int32_t>(ndt);
             float alx = 0.0f, alz = 0.0f, aly = 0.0f;
             const bool hasAl = (outcome == kHit || outcome == kTrade) && AlignPick0(a, o, &alx, &alz, &aly);
-            uint8_t b[37] = { static_cast<uint8_t>(kBqMexFamily), static_cast<uint8_t>(kBqoResult),
-                              static_cast<uint8_t>(g.uid), static_cast<uint8_t>(g.uid >> 8), static_cast<uint8_t>(++g.rid),
-                              static_cast<uint8_t>(outcome), static_cast<uint8_t>(a), static_cast<uint8_t>(o),
-                              static_cast<uint8_t>(ra), static_cast<uint8_t>(ro < 0 ? 255 : ro), static_cast<uint8_t>(perfect) };
-            std::memcpy(b + 11, &pa, 4);
-            std::memcpy(b + 15, &sa, 4);
-            std::memcpy(b + 19, &so, 4);
-            std::memcpy(b + 23, &nd, 4);
-            int blen = 27;
+            ResultWire r{};
+            r.family = static_cast<uint8_t>(kBqMexFamily);
+            r.op = static_cast<uint8_t>(kBqoResult);
+            r.uid = g.uid;
+            r.rid = ++g.rid;
+            r.outcome = static_cast<uint8_t>(outcome);
+            r.a = static_cast<uint8_t>(a);
+            r.o = static_cast<uint8_t>(o);
+            r.row = static_cast<uint8_t>(ra);
+            r.otherRow = static_cast<uint8_t>(ro < 0 ? 255 : ro);
+            r.perfect = static_cast<uint8_t>(perfect);
+            r.playAt = pa;
+            r.stampA = sa;
+            r.stampO = so;
+            r.nowDt = nd;
+            int blen = static_cast<int>(offsetof(ResultWire, alignX));
             if (hasAl) {
-                const uint16_t yq = static_cast<uint16_t>(static_cast<int>(aly * (65536.0f / 6.2831853f) + 0.5f));
-                std::memcpy(b + 27, &alx, 4);
-                std::memcpy(b + 31, &alz, 4);
-                std::memcpy(b + 35, &yq, 2);
-                blen = 37;
+                r.alignX = alx;
+                r.alignZ = alz;
+                r.alignYawQ = static_cast<uint16_t>(
+                    static_cast<int>(aly * (65536.0f / engine::math::kTwoPi) + 0.5f));
+                blen = sizeof r;
                 AlignArm(a, o, alx, alz, aly, now + static_cast<uint64_t>(send) + 600);
             }
-            Send(0xff, b, blen);
-            std::memcpy(g.r2.b, b, blen);
+            Send(0xff, reinterpret_cast<const uint8_t*>(&r), blen);
+            g.r2.w = r;
             g.r2.n = blen; g.r2.at = now + 60; g.r2.used = 1;   // second copy (lossy; receivers dedupe by rid)
             Apply0(outcome, a, o, ra, ro, perfect, send, sa, so, now);
         }
@@ -660,10 +520,10 @@ namespace gameplay::melee_beat {
             for (int k = 0; k < 2; ++k)
                 if (g.rs[k].used && now >= g.rs[k].at) {
                     g.rs[k].used = 0;
-                    Send(static_cast<uint32_t>(g.partner), g.rs[k].b, 14);
+                    Send(static_cast<uint32_t>(g.partner), reinterpret_cast<const uint8_t*>(&g.rs[k].w), sizeof g.rs[k].w);
                     TO1_LOG("beat: no RESULT yet - the %s INTENT is sent once more", k ? "DODGE" : "ATTACK");
                 }
-            if (g.r2.used && now >= g.r2.at) { g.r2.used = 0; Send(0xff, g.r2.b, g.r2.n); }
+            if (g.r2.used && now >= g.r2.at) { g.r2.used = 0; Send(0xff, reinterpret_cast<const uint8_t*>(&g.r2.w), g.r2.n); }
             if (g.swPending && (!MduSwOn() || g.swT0 != MduSwT0()) && now > g.swT0 + 60 && g.cr == kNoneR) {
                 TO1_LOG("beat: our swing ended before its RESULT - intent WITHDRAWN");
                 Intent(kWithdraw, g.swStamp, 0, 0, 0, 0, now);
@@ -733,14 +593,15 @@ namespace gameplay::melee_beat {
             if (slot >= kMaxPeers || !buf || len < 4 || Off()) return;
             const int op = buf[1];
             const uint64_t now = NowMs();
-            const uint16_t uid = static_cast<uint16_t>(buf[2] | (buf[3] << 8));
-            if (op == kBqoResult && len >= 23) {
-                int32_t pa = 0, sa = 0, so = kNone, od = kNone;
-                std::memcpy(&pa, buf + 11, 4);
-                std::memcpy(&sa, buf + 15, 4);
-                std::memcpy(&so, buf + 19, 4);
-                if (len >= 27) std::memcpy(&od, buf + 23, 4);
-                const int outcome = buf[5], a = buf[6], o = buf[7];
+            if (op == kBqoResult && len >= offsetof(ResultWire, nowDt)) {
+                // the fixed prefix, then the optional clock / align tail
+                ResultWire r{};
+                r.stampO = kNone;
+                r.nowDt = kNone;
+                std::memcpy(&r, buf, offsetof(ResultWire, nowDt));
+                if (len >= offsetof(ResultWire, nowDt) + sizeof r.nowDt)
+                    std::memcpy(&r.nowDt, buf + offsetof(ResultWire, nowDt), sizeof r.nowDt);
+                const int outcome = r.outcome, a = r.a, o = r.o;
                 const int me = net::session::MySlot();
                 if (outcome < kHit || outcome > kTrade || a >= kMaxPeers || o >= kMaxPeers || a == o) return;
                 if (!(g.valid && g.partner == static_cast<int>(slot) && !g.ownerSelf && g.active) || (a != me && o != me)) {
@@ -748,53 +609,53 @@ namespace gameplay::melee_beat {
                         OutcomeName(outcome), a, o, slot);
                     return;
                 }
-                if (uid != g.uid) { TO1_LOG("beat: RESULT with duel uid u%04x ignored (ours u%04x)", uid, g.uid); return; }
-                for (int i = 0; i < 8; ++i) if (g.ridSeen[i] == static_cast<int16_t>(buf[4] + 1)) return;
-                g.ridSeen[g.ridI++ & 7] = static_cast<int16_t>(buf[4] + 1);
+                if (r.uid != g.uid) { TO1_LOG("beat: RESULT with duel uid u%04x ignored (ours u%04x)", r.uid, g.uid); return; }
+                for (int i = 0; i < 8; ++i) if (g.ridSeen[i] == static_cast<int16_t>(r.rid + 1)) return;
+                g.ridSeen[g.ridI++ & 7] = static_cast<int16_t>(r.rid + 1);
                 int inMs = 0;
-                if (od != kNone) {
-                    inMs = static_cast<int>(static_cast<int64_t>(pa) - static_cast<int64_t>(od) - OnewayMs(static_cast<int>(slot)));
-                    const int64_t est = static_cast<int64_t>(now) - OnewayMs(static_cast<int>(slot)) - static_cast<int64_t>(od);
+                if (r.nowDt != kNone) {
+                    inMs = static_cast<int>(static_cast<int64_t>(r.playAt) - static_cast<int64_t>(r.nowDt) - OnewayMs(static_cast<int>(slot)));
+                    const int64_t est = static_cast<int64_t>(now) - OnewayMs(static_cast<int>(slot)) - static_cast<int64_t>(r.nowDt);
                     const int64_t d = est - static_cast<int64_t>(g.t0);
                     g.t0 = static_cast<uint64_t>(static_cast<int64_t>(g.t0) + ClampI(static_cast<int>(d / 4), -30, 30));
-                } else inMs = static_cast<int>(static_cast<int64_t>(g.t0) + pa - static_cast<int64_t>(now));
-                if (len >= 37 && (outcome == kHit || outcome == kTrade) && !engine::flag::Present("t2r-smooth-align-off.txt")) {
-                    float ax = 0.0f, az = 0.0f; uint16_t yq = 0;
-                    std::memcpy(&ax, buf + 27, 4);
-                    std::memcpy(&az, buf + 31, 4);
-                    std::memcpy(&yq, buf + 35, 2);
+                } else inMs = static_cast<int>(static_cast<int64_t>(g.t0) + r.playAt - static_cast<int64_t>(now));
+                if (len >= sizeof r && (outcome == kHit || outcome == kTrade) && !engine::flag::Present("t2r-smooth-align-off.txt")) {
+                    const float ax = r.alignX, az = r.alignZ;
                     if (std::isfinite(ax) && std::isfinite(az) && ax > -1e5f && ax < 1e5f && az > -1e5f && az < 1e5f)
-                        AlignArm(a, o, ax, az, static_cast<float>(yq) * (6.2831853f / 65536.0f),
+                        AlignArm(a, o, ax, az,
+                                 static_cast<float>(r.alignYawQ) * (engine::math::kTwoPi / 65536.0f),
                                  now + static_cast<uint64_t>(inMs > 0 ? inMs : 0) + 600);
                 }
-                Apply0(outcome, a, o, buf[8], buf[9] == 255 ? -1 : buf[9], buf[10], inMs, sa, so, now);
-            } else if (op == kBqoIntent && len >= 14) {
+                Apply0(outcome, a, o, r.row, r.otherRow == 255 ? -1 : r.otherRow, r.perfect, inMs, r.stampA, r.stampO, now);
+            } else if (op == kBqoIntent && len >= sizeof(IntentWire)) {
+                IntentWire w;
+                std::memcpy(&w, buf, sizeof w);
                 if (!(g.valid && g.ownerSelf && g.partner == static_cast<int>(slot))) return;
-                if (uid != g.uid) return;
-                int32_t st = 0;
-                std::memcpy(&st, buf + 5, 4);
-                const int tce = buf[11] | (buf[12] << 8);
-                const int kind = buf[4];
-                const int64_t age = static_cast<int64_t>(Dt(now)) - st;
-                if (kind < kAttack || kind > kWithdraw || age <= -1000 || age >= 2000 || tce < 0 || tce > 3000 ||
-                    (kind == kAttack && buf[9] >= DuelRowCount())) {
+                if (w.uid != g.uid) return;
+                const int kind = w.kind;
+                const int tce = w.tce;
+                const int64_t age = static_cast<int64_t>(Dt(now)) - w.stamp;
+                if (kind < kAttack || kind > kWithdraw || age <= -1000 || age >= 2000 || tce > 3000 ||
+                    (kind == kAttack && w.row >= DuelRowCount())) {
                     TO1_LOG("beat: intent kind %d from slot %u rejected (stamp %d is %lld ms old, tce %d, row %d)",
-                        kind, slot, st, static_cast<long long>(age), tce, buf[9]);
+                        kind, slot, w.stamp, static_cast<long long>(age), tce, w.row);
                     return;
                 }
                 if (!g.active) { g.active = 1; TO1_LOG("beat: first INTENT from slot %u - beat mode on", slot); }
                 TO1_LOG("beat: intent %s from slot %u stamp %d (arrived %lld ms later), row %d tce %d",
-                    kind == kAttack ? "ATTACK" : kind == kDodge ? "DODGE" : "WITHDRAW", slot, st,
-                    static_cast<long long>(age), buf[9], tce);
-                QAdd(static_cast<int>(slot), kind, st, buf[9], buf[10], tce, buf[13]);
+                    kind == kAttack ? "ATTACK" : kind == kDodge ? "DODGE" : "WITHDRAW", slot, w.stamp,
+                    static_cast<long long>(age), w.row, tce);
+                QAdd(static_cast<int>(slot), kind, w.stamp, w.row, w.step, tce, w.dir);
                 g.lastAct = now;
-            } else if (op == kBqoCap && len >= 5) {
+            } else if (op == kBqoCap && len >= sizeof(CapWire)) {
+                CapWire cp;
+                std::memcpy(&cp, buf, sizeof cp);
                 if (!g.valid || g.partner != static_cast<int>(slot)) return;
-                if (g.ownerSelf && (buf[4] & 1) && !g.active) {
+                if (g.ownerSelf && (cp.bits & kCapOwner) && !g.active) {
                     g.active = 1;
                     TO1_LOG("beat: CAP from slot %u - both duelists run the beat queue, beat mode on (we own)", slot);
-                } else if (!g.ownerSelf && (buf[4] & 2)) {
-                    g.uid = uid;
+                } else if (!g.ownerSelf && (cp.bits & kCapPeer)) {
+                    g.uid = cp.uid;
                     if (!g.active) {
                         g.t0 = now - static_cast<uint64_t>(OnewayMs(static_cast<int>(slot)));
                         g.active = 1;

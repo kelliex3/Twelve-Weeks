@@ -31,6 +31,7 @@
 #include "gameplay/melee/melee-hitfx.hpp"
 #include "gameplay/melee/melee-spcam.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
+#include "net/audio/vox-effort.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/net-player.hpp"
 #include "sid/sid.hpp"
@@ -236,7 +237,7 @@ namespace gameplay::mv3_fx {
                 ok = ea != 0 && !(lastVox && now - lastVox < kVoxGapMs);
                 what = (c->kind == kCtrVox || ws == MV3_WS_FIST) ? "vox-eff-gen-fight-give-med" : "vox-eff-gen-fight-give-wpn-med";
                 on = "attacker";
-                if (ok) { lastVox = now; Say(ea, what); }
+                if (ok) { lastVox = now; Say(ea, what, net::audio::effort::core::Kind::kGive); }
                 break;
             }
             case kImpact: {
@@ -250,9 +251,23 @@ namespace gameplay::mv3_fx {
             case kPain: {
                 static uint64_t lastPain = 0;
                 const uint64_t now = NowMs();
-                ok = eb != 0 && !(lastPain && now - lastPain < kPainGapMs);
-                what = "pain grunt"; on = "victim";
-                if (ok) { lastPain = now; Say(eb, (ws == MV3_WS_1HBLADE || ws == MV3_WS_KNIFE) ? "vox-pain-take-shrp" : "vox-pain-take-med"); }
+                ok = eb != 0 && !(lastPain && now - lastPain < kPainGapMs)
+                    && !engine::flag::Present("t2r-no-melee-pain-vox.txt");
+                // SP traces: a blade cut -> -take-shrp; fists / blunt -> -take-face, the
+                // heavy blow -> -take-lrg-blnt (melee_hitreact.c mhr_pain_say).
+                static const char* const kSharp[3] = {
+                    "vox-eff-gen-fight-take-sml-shrp", "vox-eff-gen-fight-take-med-shrp",
+                    "vox-eff-gen-fight-take-med-shrp",
+                };
+                static const char* const kBlunt[3] = {
+                    "vox-eff-gen-fight-take-face", "vox-eff-gen-fight-take-face",
+                    "vox-eff-gen-fight-take-lrg-blnt",
+                };
+                const bool sharp = ws == MV3_WS_1HBLADE || ws == MV3_WS_KNIFE;
+                const int s3 = str < 0 ? 0 : str > 2 ? 2 : str;
+                what = sharp ? kSharp[s3] : kBlunt[s3];
+                on = "victim";
+                if (ok) { lastPain = now; Say(eb, what, net::audio::effort::core::Kind::kPain); }
                 break;
             }
             case kKickAtk: {
@@ -294,9 +309,10 @@ namespace gameplay::mv3_fx {
             case kDodgeVox: {
                 static uint64_t last = 0;
                 const uint64_t now = NowMs();
-                ok = ea != 0 && !(last && now - last < kDodgeGapMs);
+                ok = ea != 0 && !(last && now - last < kDodgeGapMs)
+                    && !engine::flag::Present("t2r-no-dodge-vox.txt");
                 what = "dodge grunt"; on = "dodger";
-                if (ok) { last = now; Say(ea, "vox-eff-gen-fight-dodge"); }
+                if (ok) { last = now; Say(ea, "vox-eff-gen-fight-dodge", net::audio::effort::core::Kind::kGive); }
                 break;
             }
             case kDodgeSwish:
@@ -517,10 +533,16 @@ namespace gameplay::mv3_fx {
     {
         melee_dodge::MdgWhiffWhoosh(ent, weapon, slot);
     }
-    void Say(uint64_t ent, const char* vox) noexcept
+    // The ext's dm_say: the `say` native with [body][vox][2][0], the vox swapped
+    // for a female speaker's own effort take. `vxe` is the effort kind
+    // (VXE_GIVE / VXE_PAIN / ...), not a native argument.
+    void Say(uint64_t ent, const char* vox, net::audio::effort::core::Kind vxe) noexcept
     {
         if (!ent || !vox) return;
-        DC::Call<"dm_say">(ent, SID(vox), 2);
+        uint64_t sid = SID(vox);
+        const uint64_t fem = net::audio::effort::EffortSid(ent, vxe);
+        if (fem) sid = fem;
+        DC::Call<"say">(ent, sid, 2, 0);
     }
     uint64_t PunchAt(uint64_t ent, int strength, const char* who) noexcept
     {

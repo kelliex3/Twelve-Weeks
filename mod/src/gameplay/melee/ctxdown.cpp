@@ -151,8 +151,7 @@ namespace gameplay::ctxdown {
         const uint64_t vicSid = vicSlot >= 0 && vicSlot < kMaxNetPlayers
             ? NetPlayers::BySlot(vicSlot).npcSid : 0;
         const float killS = ChainTotal(row);
-        uint64_t mv = 14695981039346656037ull;
-        for (const char* c = p.name; c && *c; ++c) { mv ^= static_cast<unsigned char>(*c); mv *= 1099511628211ull; }
+        const uint64_t mv = p.name ? SID(p.name) : 0;   // the move's clip name, the ext's fnv64
 
         net::anim::paired::BeginCtxdown(net::session::MySlot(), vicSlot, vicSid, mv, killS);
         const bool ok = net::anim::psync::Start(static_cast<int>(net::anim::psync::kCtxdown),
@@ -179,25 +178,30 @@ namespace gameplay::ctxdown {
         return engine::anim::PsyncExpected(ent, sid, p0 / L, c);
     }
 
-    Spots SpotsAt(int pair, uint64_t h, const float ap7[7], const float V[3], const float me[3], float p0) noexcept
+    Spots SpotsAt(int pair, uint64_t h, const float ap7[7], const float V[3],
+                  const float me[3], float p0) noexcept
     {
         Spots r;
-        if (pair < 0 || pair >= Count()) return r;
+        if (pair < 0 || pair >= Count())
+            return r;
         const Pair& p = At(pair);
         const char* vicClip = p.nseg > 0 ? p.seg[0].vic : p.name;
         const char* attClip = p.nseg > 0 ? p.seg[0].att : p.name;
         float cv[8], ca[8], a8[8], sv[8], sa[8];
-        if (!OffsetAt(h, vicClip, p0, cv)) return r;
-        if (!OffsetAt(SID("player"), attClip, p0, ca)) return r;
-        engine::anim::PsAp8(ap7, a8);
+        if (!OffsetAt(h, vicClip, p0, cv))
+            return r;
+        if (!OffsetAt(SID("player"), attClip, p0, ca))
+            return r;
+        engine::anim::ApToLoc8(ap7, a8);
         engine::anim::PsCompose(a8, cv, sv);
         engine::anim::PsCompose(a8, ca, sa);
-        const float mvdx = sv[0]-V[0], mvdz = sv[2]-V[2];
-        const float dadx = sa[0]-me[0], dadz = sa[2]-me[2];
-        r.mv = std::sqrt(mvdx*mvdx + mvdz*mvdz);
-        r.da = std::sqrt(dadx*dadx + dadz*dadz);
-        r.sa[0]=sa[0]; r.sa[1]=sa[1]; r.sa[2]=sa[2];
-        r.vyaw = engine::anim::Uc4Yaw(sv);
+        // horizontal distances only: the pair is placed on the ground plane
+        r.mv = engine::math::HDistance(sv, V);
+        r.da = engine::math::HDistance(sa, me);
+        r.sa[0] = sa[0];
+        r.sa[1] = sa[1];
+        r.sa[2] = sa[2];
+        r.vyaw = engine::anim::YawDeg(sv);
         r.ok = true;
         return r;
     }

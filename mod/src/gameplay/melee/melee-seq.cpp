@@ -180,8 +180,7 @@ namespace gameplay::melee_seq {
             const auto& p = gameplay::ctxdown::At(i);
             if (p.kind != 6 || !p.name) continue;
             // fnv64 of the row name (same hash the engine/psync uses for move ids)
-            uint64_t h = 14695981039346656037ull;
-            for (const char* s = p.name; *s; ++s) { h ^= static_cast<unsigned char>(*s); h *= 1099511628211ull; }
+            const uint64_t h = Fnv64(p.name);
             if (h == move) return true;
         }
         return false;
@@ -356,8 +355,7 @@ namespace gameplay::melee_seq {
         const auto& p = gameplay::ctxdown::At(row);
         const char* attClip = p.nseg > 0 ? p.seg[0].att : p.name;
         const char* vicClip = p.nseg > 0 ? p.seg[0].vic : p.name;
-        uint64_t moveHash = 14695981039346656037ull;
-        for (const char* s = p.name; s && *s; ++s) { moveHash ^= static_cast<unsigned char>(*s); moveHash *= 1099511628211ull; }
+        const uint64_t moveHash = Fnv64(p.name);
 
         // our swing is cancelled at the contact: the pair's attacker half continues it
         const uint64_t cr = melee_duel_parry::CancelMeleeAction();

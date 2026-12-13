@@ -10,21 +10,21 @@
 // here; the native owner pins kMsgHitReact locally and sends the 2-byte body
 // with SendEventRaw(0x73, ..., kBroadcastSlot).
 
+#include "sid/sid.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 
 namespace net::match::feel::core {
 
-    constexpr uint64_t kFnvOffset = 0xCBF29CE484222325ULL;
-    constexpr uint64_t kFnvPrime = 0x100000001B3ULL;
 
     constexpr uint64_t Hash(const char* s) noexcept
     {
-        uint64_t h = kFnvOffset;
+        uint64_t h = kFnvOffset64;
         if (s)
             while (*s)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*s++));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*s++));
         return h;
     }
 
@@ -78,9 +78,9 @@ namespace net::match::feel::core {
             if (p == start) break;
             const std::size_t len = static_cast<std::size_t>(p - start);
             if (!(len == 1 && start[0] == '-')) {
-                uint64_t h = kFnvOffset;
+                uint64_t h = kFnvOffset64;
                 for (std::size_t i = 0; i < len; ++i)
-                    h = kFnvPrime * (h ^ static_cast<unsigned char>(start[i]));
+                    h = kFnvPrime64 * (h ^ static_cast<unsigned char>(start[i]));
                 out.id[out.n] = h;
                 detail::Copy(out.name[out.n], start, len);
                 ++out.n;

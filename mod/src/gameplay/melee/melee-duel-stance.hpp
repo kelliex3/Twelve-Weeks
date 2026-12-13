@@ -51,6 +51,5 @@ namespace gameplay::melee_duel_stance {
     bool PuppetLocator(uint64_t h, float out8[8]); // puppet_locator
     bool PlayerLocator(float out8[8]); // player_locator
     float LocalHp(); bool MatchLive(); bool Downed(); // match_substate/local_hp/g_downed
-    float Uc4Yaw(const float loc8[8]) noexcept; // uc4_yaw
 
 } // namespace gameplay::melee_duel_stance

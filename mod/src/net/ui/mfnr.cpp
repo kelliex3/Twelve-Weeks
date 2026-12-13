@@ -1049,13 +1049,7 @@ namespace net::ui::mfnr {
 
         uint64_t HashText(const char* s)
         {
-            uint64_t h = 1469598103934665603ULL;
-            for (const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
-                 s && *p; ++p) {
-                h ^= *p;
-                h *= 1099511628211ULL;
-            }
-            return h;
+            return Fnv64(s);
         }
 
         void LsDbText(DbSlot& slot, const char* aName, const char* bName,

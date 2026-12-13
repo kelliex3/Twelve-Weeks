@@ -8,6 +8,8 @@
 // is available. The deep sound-engine muting (snd group user scale) is a declared seam: it needs the
 // settings object which this tree does not expose, so it is compiled out unless provided.
 
+#include "sid/sid.hpp"
+
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -28,16 +30,14 @@ namespace net::audio::voipspike::core {
     inline constexpr uint64_t VSP_WAVEOUT_MS  = 6000;           // stage 2 -> stage 3
     inline constexpr int      VSP_CEV_N       = 16;             // cull event ring
 
-    inline constexpr uint64_t kFnvOffset = 0xCBF29CE484222325ULL;
-    inline constexpr uint64_t kFnvPrime  = 0x100000001B3ULL;
 
     // Runtime FNV-1a 64 (ext fnv64_rt): hashes runtime strings such as the sidecar sound name.
     inline uint64_t Fnv64Rt(const char* s) noexcept
     {
-        uint64_t h = kFnvOffset;
+        uint64_t h = kFnvOffset64;
         if (s)
             while (*s)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*s++));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*s++));
         return h;
     }
 

@@ -288,6 +288,17 @@ namespace engine::math {
         return std::sqrt(SqHDistance(a, b));
     }
 
+    // 2D (xy) squared length / length, for stick and screen vectors.
+    inline float SqLen2(float x, float y) noexcept { return x * x + y * y; }
+    inline float Len2(float x, float y) noexcept { return std::sqrt(SqLen2(x, y)); }
+
+    // Forward (+Z) direction of a yaw-bearing xyzw quaternion, horizontal plane.
+    inline void QForwardXZ(const float q[4], float o[2]) noexcept
+    {
+        o[0] = 2.0f * (q[0] * q[2] + q[3] * q[1]);
+        o[1] = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]);
+    }
+
     inline float Dot(const float a[3], const float b[3]) noexcept
     {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -345,6 +356,78 @@ namespace engine::math {
         return true;
     }
 
+
+    // Normalise only when the length is a plausible unit quaternion
+    // (minLen, maxLen): the gate for engine-supplied rotations.
+    inline bool QNormalize(float q[4], float minLen, float maxLen) noexcept
+    {
+        const float n = std::sqrt(Dot4(q, q));
+        if (!(n > minLen) || !(n < maxLen))
+            return false;
+        for (int i = 0; i < 4; ++i)
+            q[i] /= n;
+        return true;
+    }
+
+    // The conjugate (inverse of a unit quaternion).
+    inline void QConj(const float q[4], float o[4]) noexcept
+    {
+        o[0] = -q[0]; o[1] = -q[1]; o[2] = -q[2]; o[3] = q[3];
+    }
+
+    // The rotation angle (radians, 0..pi) a quaternion represents.
+    inline float QuatAngle(const float q[4]) noexcept
+    {
+        const float v = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
+        return 2.0f * std::atan2(v, std::fabs(q[3]));
+    }
+
+    // The angle (radians, 0..pi) between two rotations: 2 acos(|a . b|).
+    inline float QuatAngleBetween(const float a[4], const float b[4]) noexcept
+    {
+        float d = std::fabs(Dot4(a, b));
+        if (d > 1.0f)
+            d = 1.0f;
+        return 2.0f * std::acos(d);
+    }
+
+    // Quaternion <-> rotation vector (unit axis times angle, radians).
+    inline void QuatToRotVec(const float q0[4], float rv[3]) noexcept
+    {
+        float q[4] = { q0[0], q0[1], q0[2], q0[3] };
+        if (q[3] < 0.0f)
+            for (int i = 0; i < 4; ++i) q[i] = -q[i];
+        const float v = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
+        if (v < 1e-7f) { rv[0] = rv[1] = rv[2] = 0.0f; return; }
+        const float a = 2.0f * std::atan2(v, q[3]) / v;
+        rv[0] = q[0] * a; rv[1] = q[1] * a; rv[2] = q[2] * a;
+    }
+    inline void RotVecToQuat(const float rv[3], float q[4]) noexcept
+    {
+        const float a = std::sqrt(rv[0] * rv[0] + rv[1] * rv[1] + rv[2] * rv[2]);
+        if (a < 1e-7f) {
+            q[0] = rv[0] * 0.5f; q[1] = rv[1] * 0.5f; q[2] = rv[2] * 0.5f; q[3] = 1.0f;
+            QNormalize(q);
+            return;
+        }
+        const float s = std::sin(a * 0.5f) / a;
+        q[0] = rv[0] * s; q[1] = rv[1] * s; q[2] = rv[2] * s; q[3] = std::cos(a * 0.5f);
+    }
+
+    // Spherical interpolation a -> b (s 0..1) along the shortest arc.
+    inline void QSlerp(const float a[4], const float b[4], float s, float o[4]) noexcept
+    {
+        float ac[4], d[4], rv[3];
+        QConj(a, ac);
+        QMul(b, ac, d);
+        QNormalize(d);
+        QuatToRotVec(d, rv);
+        for (int i = 0; i < 3; ++i) rv[i] *= s;
+        RotVecToQuat(rv, d);
+        QMul(d, a, o);
+        QNormalize(o);
+    }
+
     // Is q a usable unit quaternion?
     inline bool UnitQuat(const float q[4], float tolerance = 0.02f) noexcept
     {
@@ -355,6 +438,23 @@ namespace engine::math {
     inline bool Finite3(const float v[3]) noexcept
     {
         return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
+    }
+
+    // Critically damped spring pulling a 3-vector to zero: `omega` (rad/s) is
+    // the response, `vmax` the speed cap. x and v update in place.
+    inline void SpringToZero(float x[3], float v[3], float dt, float omega, float vmax) noexcept
+    {
+        int n = static_cast<int>(dt * 120.0f) + 1;   // substeps: stable for the big frame times
+        if (n > 32) n = 32;
+        const float h = dt / static_cast<float>(n);
+        for (int s = 0; s < n; ++s) {
+            for (int i = 0; i < 3; ++i)
+                v[i] += (-2.0f * omega * v[i] - omega * omega * x[i]) * h;
+            const float vl = Length(v);
+            if (vl > vmax)
+                for (int i = 0; i < 3; ++i) v[i] *= vmax / vl;
+            for (int i = 0; i < 3; ++i) x[i] += v[i] * h;
+        }
     }
 
     // Every component within +-limit (the engine's "plausible position" test).

@@ -134,6 +134,10 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kFallHealthApplyDamage    = 0x1feb9a0;
     inline constexpr std::uintptr_t kFallHealthVtableCodeSpan = 0x3000000;
 
+    // ---- melee autodraw (gameplay/melee/melee-autodraw.cpp) ---------------------------
+    inline constexpr std::uintptr_t kPlayerCannotSwitch    = 0xbe0190;  // "cannot switch weapon?" gate (ext xr_cannot_switch)
+    inline constexpr std::uintptr_t kPlayerDrawWeapon      = 0xbde7c0;  // PlayerItemController::DrawWeapon (ext xr_draw_forced)
+
     // ---- holster tracer (gameplay/diag/holster-trace*) ---------------------------------
     // The eight engine entries it mid-hooks (trace only; the function runs unchanged).
     // The ReparentWeapons site is kWeaponReparent above, not duplicated here.

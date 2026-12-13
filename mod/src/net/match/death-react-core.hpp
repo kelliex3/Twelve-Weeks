@@ -9,6 +9,8 @@
 // here; the native owner pins kMsgDeathReact locally and sends it with
 // SendEventRaw(0x72, ..., kBroadcastSlot).
 
+#include "sid/sid.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <math.h>
@@ -57,28 +59,26 @@ namespace net::match::death_react::core {
 
     // ---- weapon class (ext dr_wclass) -----------------------------------------
 
-    constexpr uint64_t kFnvOffset = 0xCBF29CE484222325ULL;
-    constexpr uint64_t kFnvPrime = 0x100000001B3ULL;
 
     constexpr uint64_t Hash(const char* s) noexcept
     {
-        uint64_t h = kFnvOffset;
+        uint64_t h = kFnvOffset64;
         if (s)
             while (*s)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*s++));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*s++));
         return h;
     }
 
     // fnv64("<name>-supp"): the ext's CLONED_BASE[] suffix.
     constexpr uint64_t HashSupp(const char* base) noexcept
     {
-        uint64_t h = kFnvOffset;
+        uint64_t h = kFnvOffset64;
         if (base)
             while (*base)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*base++));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*base++));
         const char suffix[] = "-supp";
         for (const char* p = suffix; *p; ++p)
-            h = kFnvPrime * (h ^ static_cast<unsigned char>(*p));
+            h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*p));
         return h;
     }
 

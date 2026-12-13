@@ -1,3 +1,4 @@
+#include "sid/sid.hpp"
 #pragma once
 
 #include <cstdint>
@@ -22,17 +23,6 @@ namespace net::audio::music_hold {
     constexpr uint64_t kNoPlaylist = 0;      // ext: MusicCurrent() maps ~0ULL to 0
 
     // FNV-1a 64, same value as the mod's SID()/ToStringId64 and the ext's fnv64_rt.
-    constexpr uint64_t Fnv64(const char* s) noexcept
-    {
-        uint64_t h = 0xCBF29CE484222325ULL;
-        if (s) {
-            while (*s) {
-                h ^= static_cast<unsigned char>(*s++);
-                h *= 0x100000001B3ULL;
-            }
-        }
-        return h;
-    }
 
     // ext MusicSid: the sid of "*name*" (music-settings.bin keys the starred name).
     uint64_t MusicSid(const char* name) noexcept;

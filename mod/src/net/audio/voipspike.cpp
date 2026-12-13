@@ -207,7 +207,7 @@ namespace {
         using FnHash = uint32_t (*)(uint8_t*, const char*, uint64_t);
         using FnSfx = uint8_t* (*)(uint8_t*, uint32_t);
         uint64_t hs = reinterpret_cast<FnHash>(*reinterpret_cast<uintptr_t*>(exe + 0x2674fd0))
-            (nullptr, name, 0xCBF29CE484222325ULL);
+            (nullptr, name, kFnvOffset64);
         int found = 0, nb = 0;
         for (int li = 0; li < 2; li++) {
             uint8_t* bank = *reinterpret_cast<uint8_t**>(exe + (li ? 0x9626dc8 : 0x9626de0));

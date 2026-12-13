@@ -30,12 +30,6 @@ namespace net::anim::psync {
             return ms > 0.0 ? static_cast<uint32_t>(ms) : 0u;
         }
 
-        uint64_t Fnv64(const char* s) noexcept
-        {
-            uint64_t h = 14695981039346656037ull;
-            for (; s && *s; ++s) { h ^= static_cast<unsigned char>(*s); h *= 1099511628211ull; }
-            return h;
-        }
 
         // `sid` lookup. `SID(...)`. We store clip sids as fnv64.
         uint64_t ClipSid(const char* name) { return name ? Fnv64(name) : 0; }

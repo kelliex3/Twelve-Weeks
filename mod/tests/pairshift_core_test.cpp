@@ -26,8 +26,8 @@ int main()
     Check(core::kStep == 0.10f && core::kRounds == 3 && core::kSlots == 8, "PWS_STEP / 3 rounds / 8 slots");
 
     // key hash
-    Check(core::Fnv64("") == 14695981039346656037ull, "FNV basis");
-    Check(core::Key("a", "b") == core::Fnv64("a") * 31ull + core::Fnv64("b"), "pws_key att*31+vic");
+    Check(Fnv64("") == 14695981039346656037ull, "FNV basis");
+    Check(core::Key("a", "b") == Fnv64("a") * 31ull + Fnv64("b"), "pws_key att*31+vic");
 
     // pws_add dedupe / merge
     core::Points q;

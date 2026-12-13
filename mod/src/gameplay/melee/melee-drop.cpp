@@ -13,6 +13,7 @@
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/match/bloodbuild-core.hpp"
+#include "engine/script/entity/object.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
@@ -87,12 +88,29 @@ namespace gameplay::melee_drop {
         return false;
     }
     uint64_t BaseWeapon(uint64_t w);   // forward (defined below)
-    int DisClass(uint64_t w, const char** nm)
+    namespace {
+        constexpr DisMask MakeMask(bool oneH, bool hatchet, bool twoH)
+        {
+            DisMask m{};
+            m.oneHBlunt = oneH ? 1 : 0;
+            m.hatchet = hatchet ? 1 : 0;
+            m.hatchetVarA = hatchet ? 1 : 0;   // the variants ride with the hatchet
+            m.hatchetVarB = hatchet ? 1 : 0;
+            m.twoHBlunt = twoH ? 1 : 0;
+            return m;
+        }
+        constexpr DisMask kDis1HBlunt = MakeMask(true, false, false);
+        constexpr DisMask kDisHatchet = MakeMask(false, true, false);
+        constexpr DisMask kDis2HBlunt = MakeMask(false, false, true);
+
+    } // namespace
+
+    DisMask DisClass(uint64_t w, const char** nm)
     {
         // cd_dis_class: SP's defender weapon bits of a held melee item (0 = none / not a melee / the machete).
         const char* n = nullptr;
         if (nm) *nm = nullptr;
-        if (!w || w == ~0ULL) return 0;
+        if (!w || w == ~0ULL) return {};
         // melee_class_of(w, &n): use the native melee table
         int cls = -1;
         for (const TabRow& r : kMeleeTab)
@@ -100,23 +118,36 @@ namespace gameplay::melee_drop {
         if (cls < 0 || !n) {
             const uint64_t bw = BaseWeapon(w);
             n = nullptr;
-            if (bw == w) return 0;
+            if (bw == w) return {};
             for (const TabRow& r : kMeleeTab)
                 if (SID(r.n) == bw) { cls = r.c; n = r.n; break; }
-            if (cls < 0 || !n) return 0;
+            if (cls < 0 || !n) return {};
         }
         if (nm) *nm = n;
-        struct DisRow { const char* n; uint64_t m; };
+        struct DisRow { const char* n; DisMask m; };
         static const DisRow T[] = {
-            { "crowbar", 0x400 }, { "short-pipe", 0x400 }, { "pipe-wrench", 0x400 }, { "hammer-modern", 0x400 }, { "hammer-scar", 0x400 },
-            { "club-1h-police", 0x400 }, { "club-1h-scar", 0x400 },
-            { "tomahawk", 0x100000 | 0x1800000 }, { "hatchet-modern", 0x100000 | 0x1800000 }, { "hatchet", 0x100000 | 0x1800000 },
-            { "lead-pipe", 0x10000000 }, { "two-by-four", 0x10000000 }, { "baseball-bat", 0x10000000 },
-            { "fireman-axe", 0x10000000 },
+            { "crowbar", kDis1HBlunt }, { "short-pipe", kDis1HBlunt },
+            { "pipe-wrench", kDis1HBlunt }, { "hammer-modern", kDis1HBlunt },
+            { "hammer-scar", kDis1HBlunt }, { "club-1h-police", kDis1HBlunt },
+            { "club-1h-scar", kDis1HBlunt },
+            { "tomahawk", kDisHatchet },
+            { "hatchet-modern", kDisHatchet },
+            { "hatchet", kDisHatchet },
+            { "lead-pipe", kDis2HBlunt }, { "two-by-four", kDis2HBlunt },
+            { "baseball-bat", kDis2HBlunt }, { "fireman-axe", kDis2HBlunt },
         };
         for (const DisRow& r : T)
-            if (std::strcmp(r.n, n) == 0) return static_cast<int>(r.m);
-        return 0;
+            if (std::strcmp(r.n, n) == 0) return r.m;
+        return {};
+    }
+
+    // cd_dis_drop_style: the drop-pool style, probed in the ext's order.
+    int DisDropStyle(DisMask m) noexcept
+    {
+        if (m.oneHBlunt) return 0;
+        if (m.hatchet) return 1;
+        if (m.twoHBlunt) return 2;
+        return -1;
     }
     uint64_t BaseWeapon(uint64_t w) { return net::match::bloodbuild::core::BaseWeapon(w); }
     int MeleeTabCount() { return static_cast<int>(sizeof kMeleeTab / sizeof kMeleeTab[0]); }
@@ -147,7 +178,7 @@ namespace gameplay::melee_drop {
         // Query the net player's puppet handle, then its world position.
         if (slot < 0 || slot >= kMaxPeers) return 0;
         auto& np = NetPlayers::BySlot(slot);
-        uint64_t h = static_cast<uint64_t>(np.puppetSid);
+        uint64_t h = static_cast<uint64_t>(np.npcSid);
         if (!h || h == ~0ULL) return 0;
         float out[8] = {};
         if (!engine::object::EntityWorld(static_cast<StringId64>(h), out)) return 0;
@@ -158,7 +189,7 @@ namespace gameplay::melee_drop {
     bool Droppable(uint64_t w, const char** nm)
     {
         const char* n = nullptr;
-        const bool ok = w && w != ~0ULL && DisClass(w, &n) != 0 && n;
+        const bool ok = w && w != ~0ULL && DisDropStyle(DisClass(w, &n)) >= 0 && n;
         if (nm) *nm = ok ? n : nullptr;
         return ok;
     }

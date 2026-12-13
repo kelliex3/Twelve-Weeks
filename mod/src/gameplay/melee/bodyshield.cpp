@@ -47,13 +47,14 @@ namespace gameplay::bodyshield {
 
         uint64_t ClockMs()
         {
-            const double ms = engine::frame::NowMs();
-            return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
+            return engine::frame::Ms();
         }
 
+        // The grab is a native owner now: the ext's bodyshield is compile-gated
+        // off in the public ext (T2R_BODYSHIELD), so we do not stand down for it.
         bool NativeOwner()
         {
-            return kEnabled && !boot::ExtLoaded() && net::match::liveness::Live();
+            return kEnabled && net::match::liveness::Live();
         }
 
         bool Off()   // opt-out sidecar: the grab is off when the file is present
@@ -277,7 +278,7 @@ namespace gameplay::bodyshield {
             g.segmentAt = 0;
         }
 
-        void PlayEnd(int reason)
+        void PlayEnd(int reason, bool finPending)
         {
             if (g.ended || g.segment == 2)
                 return;
@@ -293,7 +294,7 @@ namespace gameplay::bodyshield {
                 vic = s.dies[1];
                 g.final = true;
             }
-            else if (reason == core::kEndDamage && g.killAt) {
+            else if (reason == core::kEndDamage && finPending) {
                 att = s.killAbort[0];
                 vic = s.killAbort[1];
             }
@@ -306,6 +307,7 @@ namespace gameplay::bodyshield {
 
         void Clear(const char* why)
         {
+            (void)why;   // logged only
             if (g.role != kNone)
                 TO1_LOG("[bodyshield] u%08x cleared (%s), role %d", g.uid,
                         why ? why : "?", g.role);
@@ -404,6 +406,10 @@ namespace gameplay::bodyshield {
                 if (slot < 0 || slot >= kMaxNetPlayers || NetPlayers::SlotIsFriendly(slot) ||
                     !PeerValid(slot) || now < gCool[slot])
                     continue;
+                if (net::match::downed::PeerState(static_cast<uint8_t>(slot)) != net::match::downed::kStateUp)
+                    continue;
+                if (net::anim::psync::BusySlot(slot))
+                    continue;
                 const Transform them = LOCATOR::GET_TRANSFORM(p.npcSid);
                 const float dx = me.Position.x - them.Position.x;
                 const float dz = me.Position.z - them.Position.z;
@@ -481,8 +487,8 @@ namespace gameplay::bodyshield {
                 const core::ClipSet& cs = core::Clips(core::MoveSet(g.move));
                 net::anim::psync::Start(static_cast<int>(net::anim::psync::kBodyShield),
                     static_cast<uint32_t>(slot), cs.enter[core::MoveDir(g.move)][0],
-                    cs.enter[core::MoveDir(g.move)][1], ap7, cs.killS, 0,
-                    net::anim::psync::kPairNone, 0, g.move);
+                    cs.enter[core::MoveDir(g.move)][1], ap7, -1.0f,
+                    net::anim::psync::kFAnchorVic, net::anim::psync::kPairNone, 0, g.move);
             }
             SendStart(slot);   // bodyshield's own grab-start on NEVT_BS
 
@@ -496,12 +502,13 @@ namespace gameplay::bodyshield {
                 return;
             core::StartWire s;
             std::memcpy(&s, body, sizeof s);
-            const uint64_t move = core::MoveWord(s.level,
-                s.set > core::kSetAbby ? core::kSetAbby : s.set,
-                s.dir > core::kDirRight ? core::kDirRight : s.dir);
-            if (!core::MoveOk(move))
+            const uint64_t move = core::MoveWord(s.level, s.set, s.dir);
+            if (!core::MoveOk(move)) {
+                TO1_LOG("[bodyshield] START from slot %u with a bad move word %016llx - refused",
+                        sender, static_cast<unsigned long long>(move));
                 return;
-            if (!Alive() || !PeerValid(sender))
+            }
+            if (!Alive() || net::match::downed::LocalDying() || !PeerValid(sender))
                 return;
             const int set = core::MoveSet(move);
             const int dir = core::MoveDir(move);
@@ -526,14 +533,18 @@ namespace gameplay::bodyshield {
             SendOp(static_cast<uint8_t>(core::kOpAcc), 0,
                    static_cast<uint16_t>(g.v.tier.kbMs), static_cast<uint8_t>(sender));
 
-            TO1_LOG("[bodyshield] u%08x GRABBED by slot %u (level %d) - escape at %d ms",
-                    g.uid, sender, core::MoveLevel(move), g.v.openMs);
+            TO1_LOG("[bodyshield] u%08x GRABBED by slot %u (level %d, set %d, dir %d) - escape prompt at %d ms for %d ms (Iron Grip %d), kill block %d ms",
+                    g.uid, sender, core::MoveLevel(move), set, dir, g.v.openMs,
+                    g.v.tier.qteZoneMs, net::match::skills::Skl(net::match::skill_sync::core::kGrip),
+                    g.v.tier.kbMs);
         }
 
         // ---- end ----------------------------------------------------------------------
-        void FinishEnd(int reason)
+        // finPending: the finisher was running and is broken by damage -> its
+        // abort pair (the ext's bs_end_for reason == DAMAGE && fin_pending).
+        void FinishEnd(int reason, bool finPending = false)
         {
-            PlayEnd(reason);
+            PlayEnd(reason, finPending);
         }
 
         void AttackerFrame()
@@ -559,7 +570,7 @@ namespace gameplay::bodyshield {
                 g.killAt = 0;
                 PostOp(static_cast<uint8_t>(core::kOpEnd),
                        static_cast<uint8_t>(core::kEndDamage));
-                FinishEnd(core::kEndDamage);
+                FinishEnd(core::kEndDamage, true);   // the finisher was running
                 return;
             }
             if (g.ended)
@@ -640,7 +651,8 @@ namespace gameplay::bodyshield {
             if (g.ended)
                 return;
 
-            if (g.v.state == core::kGrabShield && !Alive()) {
+            if (g.v.state == core::kGrabShield
+                && (!Alive() || net::match::downed::LocalDying())) {
                 PostOp(static_cast<uint8_t>(core::kOpEnd),
                        static_cast<uint8_t>(core::kEndShotDead));
                 FinishEnd(core::kEndShotDead);
@@ -734,7 +746,7 @@ namespace gameplay::bodyshield {
     {
         if constexpr (!kEnabled)
             return;
-        if (g_installed || boot::ExtLoaded())
+        if (g_installed)
             return;
         g_installed = true;
         TO1_LOG("[bodyshield] native owner installed");
@@ -762,7 +774,8 @@ namespace gameplay::bodyshield {
             return;
         }
 
-        if (Off() || !Alive() || net::anim::paired::Active())
+        if (Off() || !Alive() || net::match::downed::LocalDying()
+            || net::anim::psync::Active() || net::anim::paired::Active())
             return;
         if (net::match::skills::Skl(net::match::skill_sync::core::kBodyShield) <= 0)
             return;
@@ -843,7 +856,8 @@ namespace gameplay::bodyshield {
                     gCool[g.slot] = ClockMs() + core::kRegrabCoolMs;
             }
             else {
-                if (g.killed || (g.ended && !g.killAt))
+                const bool pend = g.killAt != 0;
+                if (g.killed || (g.ended && !pend))
                     break;
                 g.v.state = core::kGrabEnd;
                 g.v.end = w.reason;
@@ -852,6 +866,8 @@ namespace gameplay::bodyshield {
                     g.ffUntil = ClockMs() + core::kFfTailMs;
                 if (w.reason == core::kEndStopAim)
                     g.msg = "BROKE FREE!", g.msgUntil = ClockMs() + 1200;
+                FinishEnd(w.reason, pend && w.reason == core::kEndDamage);
+                break;
             }
             FinishEnd(w.reason);
             break;
@@ -894,7 +910,7 @@ namespace gameplay::bodyshield {
 
     bool Installed() noexcept
     {
-        return g_installed && !boot::ExtLoaded();
+        return g_installed;
     }
 
 } // namespace gameplay::bodyshield

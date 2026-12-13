@@ -330,6 +330,11 @@ namespace Patterns {
 	TO1_PATTERN(CrashVc160, L"48 8b 41 10 48 89 43 20 48 8b 01 ff 50 18 48 8b 4b 10 33 d2 48 8b 01 ff 10 33 c0");
 	TO1_PATTERN(CrashVc129, L"48 8b 4d 08 48 85 c9 0f 84 11 04 00 00 48 8b 01 ff 50 18 84 c0");
 
+	// melee autodraw: the "cannot switch weapon?" gate, pinned at
+	// addresses::kPlayerCannotSwitch (ext xr_cannot_switch).
+	TO1_PATTERN(PlayerCannotSwitch, L"40 53 48 83 ec 20 80");
+	TO1_PATTERN(PlayerDrawWeapon, L"48 89 5c 24 08 57 48 83 ec 50");
+
 	// holster tracer: the eight engine entries it mid-hooks, pinned at their RVAs
 	// (addresses::kHolster*). Each is a prologue, not a whole function; the rel32
 	// of a leading jcc is a wildcard.

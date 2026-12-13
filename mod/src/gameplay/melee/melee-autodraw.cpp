@@ -11,6 +11,10 @@
 #include "gameplay/melee/melee-autodraw.hpp"
 
 #include "engine/character/backpack-prop.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
@@ -19,6 +23,7 @@
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
+#include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/backpack.hpp"
@@ -82,30 +87,45 @@ namespace gameplay::melee_autodraw {
         // ext xr_force_draw_off: t2r-no-xr-force-draw.txt
         bool XrForceDrawOff() { return engine::flag::Present("t2r-no-xr-force-draw.txt"); }
 
-        // ext xr_cannot_switch: exe+0xBE0190, 1 = the engine would refuse an unforced draw,
-        // 0 = it would not, -1 = the code differs from the pinned prologue.
+        // ext xr_cannot_switch: 1 = the engine would refuse an unforced draw, 0 = it
+        // would not, -1 = the code differs from the pinned prologue.
+        using XrCannotSwitchFn = uint8_t (*)(void*);
         int XrCannotSwitch(uint8_t* ctrl)
         {
-            static const uint8_t pro[7] = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80 };
-            uint8_t* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
-            if (!ctrl || !exe || std::memcmp(exe + 0xBE0190, pro, sizeof pro) != 0) return -1;
-            return reinterpret_cast<uint8_t (*)(void*)>(exe + 0xBE0190)(ctrl) & 1;
+            if (!ctrl || !engine::scan::Pinned(Patterns::PlayerCannotSwitch,
+                    engine::exe::GameModule() + engine::addresses::kPlayerCannotSwitch))
+                return -1;
+            const XrCannotSwitchFn fn =
+                engine::exe::Function<XrCannotSwitchFn>(engine::addresses::kPlayerCannotSwitch);
+            return fn(ctrl) & 1;
         }
 
-        // ext xr_draw_forced: the engine's own forced draw behind CannotSwitchWeapon.
+        // PlayerItemController::DrawWeapon(ctrl, weapon, time, force, force2,
+        // arg3): the script native player-instant-draw-weapon-by-name calls it
+        // with force = 0; the forced draw passes 1 so CannotSwitchWeapon is
+        // bypassed. ext xr_draw_forced.
+        using XrDrawWeaponFn = void (*)(void*, uint64_t, float, int, int, int);
+        constexpr uintptr_t kControllerBytes = 0x130;   // the controller prefix the call reads
+        constexpr float     kNoBlendTime     = 0.0f;     // time: 0 = start the clip now
+        constexpr int       kForceGate      = 1;         // force: pass the busy gate
+
         // 1 = drawn through the forced call (the caller checks the hand afterwards).
         uint64_t XrDrawForced(uint64_t w, int* busy)
         {
-            static const uint8_t pro[10] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x50 };
-            uint8_t* exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+            if (!busy)
+                return 0;
             uint8_t* c = reinterpret_cast<uint8_t*>(engine::local_player::Controller());
             *busy = -1;
-            if (XrForceDrawOff() || !c || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(c), 0x130) ||
-                !exe || std::memcmp(exe + 0xBDE7C0, pro, sizeof pro) != 0)
+            if (XrForceDrawOff() || !c
+                || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(c), kControllerBytes)
+                || !engine::scan::Pinned(Patterns::PlayerDrawWeapon,
+                       engine::exe::GameModule() + engine::addresses::kPlayerDrawWeapon))
                 return 0;
             *busy = XrCannotSwitch(c);
             if (*busy != 1) return 0;   // not the gate: nothing to force
-            reinterpret_cast<void (*)(void*, uint64_t, float, int, int, int)>(exe + 0xBDE7C0)(c, w, 0.0f, 1, 1, 1);
+            const XrDrawWeaponFn fn =
+                engine::exe::Function<XrDrawWeaponFn>(engine::addresses::kPlayerDrawWeapon);
+            fn(c, w, kNoBlendTime, kForceGate, kForceGate, kForceGate);
             return 1;
         }
         uint64_t XrMeleeWeapon(uint64_t cw)

@@ -68,8 +68,8 @@ int main()
     Check(core::HitRow(0.0f, 0.3f) == 0.3f && core::HitRow(0.47f, 0.3f) == 0.47f, "hit at contact or trail");
 
     // FNV-1a-64 helper matches ctxdown naming
-    Check(core::Fnv64("") == 14695981039346656037ull, "FNV offset basis");
-    Check(core::Fnv64("dc-fist-haymaker") == 0xdc18a96c25dc1536ull, "FNV of haymaker name");
+    Check(Fnv64("") == 14695981039346656037ull, "FNV offset basis");
+    Check(Fnv64("dc-fist-haymaker") == 0xdc18a96c25dc1536ull, "FNV of haymaker name");
 
     if (g_fails == 0)
         std::printf("dcounter: all pass\n");

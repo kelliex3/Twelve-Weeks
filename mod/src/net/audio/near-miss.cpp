@@ -102,17 +102,15 @@ namespace net::audio::near_miss {
 
         // ext base_weapon(): "<base>-supp" clones map back to their base, and Dragon's
         // Buckshot maps to the Double Barrel. SID() computes the same FNV-1a at compile time.
-        constexpr StringId64 kFnvOffset = 0xCBF29CE484222325ULL;
-        constexpr StringId64 kFnvPrime  = 0x100000001B3ULL;
 
         constexpr StringId64 SidSupp(const char* base) noexcept
         {
-            StringId64 h = kFnvOffset;
+            StringId64 h = kFnvOffset64;
             for (const char* p = base; *p; ++p)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*p));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*p));
             const char suffix[] = "-supp";
             for (const char* p = suffix; *p; ++p)
-                h = kFnvPrime * (h ^ static_cast<unsigned char>(*p));
+                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*p));
             return h;
         }
 

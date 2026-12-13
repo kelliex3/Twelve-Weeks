@@ -725,7 +725,7 @@ namespace gameplay::melee_duel_tl {
             else {
                 const float nx = net[0] - me[0], nz = net[2] - me[2], nl = ::sqrtf(nx*nx + nz*nz);
                 if (nl > 0.02f) { ux = nx / nl; uz = nz / nl; }
-                else { const float y = Uc4Yaw(me) * 0.01745329f; ux = ::sinf(y); uz = ::cosf(y); }
+                else { const float y = YawDeg(me) * 0.01745329f; ux = ::sinf(y); uz = ::cosf(y); }
             }
             const float push = kMinSep - dist, st0 = kSepV * dt;
             const float st = st0 > push ? push : st0;
@@ -805,18 +805,18 @@ namespace gameplay::melee_duel_tl {
                 } else ++f.jumps;
             } else f.nv[0] = f.nv[1] = f.nv[2] = 0.0f;
             std::memcpy(f.np, net, 12); f.npOk = 1;
-            const float ny = Uc4Yaw(net);
+            const float ny = YawDeg(net);
             if (!f.ok) {
                 float l8[8];
                 const bool have = PsyncLoc(h, l8);
                 if (!have || !PsLocOk(l8)) return false;
                 std::memcpy(f.d, l8, 12);
                 std::memcpy(f.v, f.nv, 12);
-                f.yaw = Uc4Yaw(l8); f.ok = 1; f.n = 0; f.maxe = 0.0f;
+                f.yaw = YawDeg(l8); f.ok = 1; f.n = 0; f.maxe = 0.0f;
                 const float e0 = ::sqrtf((net[0]-l8[0])*(net[0]-l8[0]) + (net[2]-l8[2])*(net[2]-l8[2]));
                 DtLog("dtl: slot %d puppet position owned by the timeline (%s%s): starts %.2f m / %.0f deg off the net, spring %.1f rad/s, drift <= %.1f m/s",
                       s, duel ? "duel" : "tail", f.hb ? ", psync release" : "", static_cast<double>(e0),
-                      static_cast<double>(::fabsf(Uc4Wrap(ny - f.yaw))), static_cast<double>(kOmega),
+                      static_cast<double>(::fabsf(WrapDeg(ny - f.yaw))), static_cast<double>(kOmega),
                       static_cast<double>(body ? kDriftMax : kDrift));
                 f.hb = 0;
                 if (e0 > kTeleport) { std::memcpy(f.d, net, 12); f.yaw = ny; }
@@ -833,10 +833,10 @@ namespace gameplay::melee_duel_tl {
                     f.d[0] = ppx; f.d[2] = ppz;
                     if (dt > 0.0f) {
                         f.d[1] += (net[1] - f.d[1]) * (1.0f - ::expf(-dt / 0.08f));
-                        const float dy = Uc4Wrap(pyaw - f.yaw), mx = kYawRate * dt;
+                        const float dy = WrapDeg(pyaw - f.yaw), mx = kYawRate * dt;
                         float st = dy * (1.0f - ::expf(-dt / 0.08f));
                         if (st > mx) st = mx; else if (st < -mx) st = -mx;
-                        f.yaw = Uc4Wrap(f.yaw + st);
+                        f.yaw = WrapDeg(f.yaw + st);
                     }
                     ++f.n;
                     return true;
@@ -865,14 +865,14 @@ namespace gameplay::melee_duel_tl {
                 const float cy = f.v[1]-f.nv[1];
                 if (cy > 4.0f) f.v[1] = f.nv[1] + 4.0f; else if (cy < -4.0f) f.v[1] = f.nv[1] - 4.0f;
                 for (int i = 0; i < 3; ++i) f.d[i] += f.v[i] * dt;
-                const float dy = Uc4Wrap(ny - f.yaw), mx = kYawRate * dt;
+                const float dy = WrapDeg(ny - f.yaw), mx = kYawRate * dt;
                 float st = dy * (1.0f - ::expf(-dt / 0.05f));
                 if (st > mx) st = mx; else if (st < -mx) st = -mx;
-                f.yaw = Uc4Wrap(f.yaw + st);
+                f.yaw = WrapDeg(f.yaw + st);
                 if (body) Sep(s, f, dt, net);
             }
             ++f.n;
-            if (!duel && el < 0.05f && (!body || (::fabsf(Uc4Wrap(ny - f.yaw)) < 3.0f))) {
+            if (!duel && el < 0.05f && (!body || (::fabsf(WrapDeg(ny - f.yaw)) < 3.0f))) {
                 DtLog("dtl: slot %d puppet back on the net position after the duel (%u frames, max offset %.2f m, %u net jumps absorbed)",
                       s, f.n, static_cast<double>(f.maxe), f.jumps);
                 f.ok = 0; f.tailUntil = 0;
