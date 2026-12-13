@@ -807,8 +807,8 @@ AIM_2013 = {
     # fire stayed at the standing .23 deg. Now .5 s: paced (>= .5 s) shots stay at .23, full speed adds ~.08 deg per shot (base) to the 1.05 cap.
     # Nerf: bloom per shot .20 -> .28, one shot's bloom gone in .65 s (> the .36 s interval): paced shots stay at the standing
     # .23, full-speed fire opens up about twice as fast as before. Standing / move / turn curves stay 2013's.
-    # Some moving spread, softer than the Semi-Auto's: moving .60 -> .80 deg (the Semi-Auto has 1.25)
-    "rifle-vepr":             ("variable-rifle",   0.20, 0.3, 20, [(0, .23), (1.5, .80), (1000, .90)], [(0, 0), (5, 0), (40, .50), (1000, .66)],
+    # Some moving spread, softer than the Semi-Auto's: standing .23 -> .28 deg, moving .60 -> .85 (the Semi-Auto: standing .25, moving 1.35)
+    "rifle-vepr":             ("variable-rifle",   0.20, 0.3, 20, [(0, .28), (1.5, .85), (1000, .95)], [(0, 0), (5, 0), (40, .50), (1000, .66)],
                                {"bloom": 0.28, "gone": 0.65}),
     # Semi-Auto Rifle (the crosshair got rather large when shooting consecutively): the straight 2013 port (shot .25, cap
     # = worst move .70 + the 2013 +0x10 delay .4 = 1.10 deg, one shot gone in 1.36 s x .25/.85 = .4 s) let spam fire climb to 4.4x the standing .25 deg
@@ -818,10 +818,10 @@ AIM_2013 = {
     # Three body shots to down, but hard to land while moving: moving 1.60 deg (was .70, 2013's),
     # camera turn .80 (was .357), bloom per shot .35 (was .25), cap 1.90 (was .80) so the moving value is not cut off. Standing still stays .25:
     # stop to land shots. With the ext kick x1.9 (t2r-ext.c GUN_LEVELS row).
-    # Then eased, so stepping in and out of cover works: moving 1.60 -> 1.25, turn .80 -> .65, cap 1.90 -> 1.55, and the moving / turning part drains in .5 s (cap -> standing) instead of the
-    # Vepr def's 1.0 s: a run's spread is gone .38 s after the stop (was .82 s).
-    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, 1.25), (1000, 1.25)], [(0, 0), (5, 0), (40, .65), (1000, .65)],
-                               {"bloom": 0.35, "cap": 1.55, "gone": 0.6, "settle": 0.5}),   # earlier nerf (too precise under spam fire): was bloom .15 / gone .3
+    # Then eased, so stepping in and out of cover works: moving 1.60 -> 1.35, turn .80 -> .65, cap 1.90 -> 1.65, and the moving / turning part drains in .64 s (cap -> standing) instead of the
+    # Vepr def's 1.0 s: a run's spread is gone .5 s after the stop (was .82 s).
+    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, 1.35), (1000, 1.35)], [(0, 0), (5, 0), (40, .65), (1000, .65)],
+                               {"bloom": 0.35, "cap": 1.65, "gone": 0.6, "settle": 0.64}),   # earlier nerf (too precise under spam fire): was bloom .15 / gone .3
                                # = every shot at the .4 s interval started from the standing .25; now .25 (2013) and .6 s: paced (>= .6 s) shots stay at
                                # .25, full-speed fire adds ~.08 deg per shot (base) up to the .80 cap. The vz58 shares this row (AIM_2013[VZ58]).
     "rifle-mpx5":             ("ak-74 (FAR)",      0.25, 0.4, 30, [(0, .25), (1.5, .50), (1000, .50)], [(0, 0), (5, 0), (40, .40), (1000, .40)]),
@@ -4098,7 +4098,7 @@ if P1_GUNS:
     # Part I El Diablo: in the Beretta pak (default) or the hunting pistol's (T2R_P1_DIABLO_HOST=xcal, p1_guns.DIABLO_HOST)
     DIABLO_ACTOR = "pistol-diablo-x" if os.environ.get("T2R_P1_DIABLO_HOST", "xcal") == "xcal" else "pistol-diablo1"
     SHORTY_ACTOR = "pistol-shorty1"
-DIABLO_STATS = (0.75, 6, 340.0, 390.0, 52.0)     # faster but harder kick: 1.00 -> 0.75 s, kick x1.3 (was 260-300 / 40;
+DIABLO_STATS = (0.85, 6, 340.0, 390.0, 52.0)     # faster but harder kick: 1.00 -> 0.85 s, kick x1.3 (was 260-300 / 40;
                                                  # 2013 pistol-uber 0.5 s, 120 / 20)
 SHORTY_STATS = (1.05, 2, 230.0, 230.0, 20.0)
 assert {M14, ENFORCER, TAC, DIABLO, SHORTY, BURST} <= set(AIM_2013), "AIM_2013: clone names changed"

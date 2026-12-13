@@ -56004,13 +56004,13 @@ static void lo_list_page(char entered) {
 // every bar from ROF_IV and checks ROF_IV against the real tables (WEAPON_STATS, dc_data_patches); gen-gamedata.py reads this table for the launcher.
 // The reload / damage / accuracy bars are the 2013 stats (not derived).
 static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS[] = {
-    {"rifle-vepr", 5, 5, 5, 6},  {"rifle-remington-bolt", 3, 3, 9, 10}, {"rifle-mpx5", 7, 6, 3, 5},
+    {"rifle-vepr", 5, 5, 5, 5},  {"rifle-remington-bolt", 3, 3, 9, 10}, {"rifle-mpx5", 7, 6, 3, 5},
     {"shotgun-baserri-over-under", 2, 3, 10, 2}, {"shotgun-remington-pump", 6, 3, 10, 3},
-    {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
+    {"bow-ellie", 1, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
     {"rifle-m14-semi", 4, 5, 5, 5}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 3, 3, 7, 2}, {"shotgun-tactical", 2, 4, 8, 6},
-    {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 3, 4, 9, 9},     // El Diablo 0.75 s (was 1.0 s)
+    {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 0.85 s (was 1.0 s)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)
     {"rifle-galil", 10, 6, 2, 4},       // 2013 Specter: .10 s, clip 20, 17 dmg
@@ -56023,12 +56023,12 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
 // Real sustained interval T per gun (the input of the rate-of-fire formula above); test_stat_display.py checks each against its source.
 static const struct { const char *weapon; float t; } ROF_IV[] = {
     {"rifle-vepr", 0.36f}, {"rifle-remington-bolt", 0.75f}, {"rifle-mpx5", 0.214f}, {"shotgun-baserri-over-under", 0.90f}, {"shotgun-remington-pump", 0.30f},
-    {"bow-ellie", 0.75f}, {"crossbow", 0.90f}, {EXPBOW_ID, 0.30f},
+    {"bow-ellie", 1.154f}, {"crossbow", 0.90f}, {EXPBOW_ID, 0.30f},
     {"pistol-beretta", 0.23f}, {"pistol-glock", 0.2333f},             // glock: (2 x .11 + .48 gap) / 3
     {"pistol-revolver-taurus", 0.50f}, {"rifle-m14-semi", 0.40f},
     {VZ58_ID, 0.33f},                                                // vz58: semi-auto 0.33 s (dc_data_patches.VZ58_STATS)
     {"rifle-burst", 0.24f},                                          // (2 x .11 + .5 gap) / 3
-    {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.80f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 0.75f},
+    {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.80f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 0.85f},
     {"rifle-frontier", 1.29f}, {ASSAULT_ID, 0.125f}, {"rifle-galil", 0.10f}, {"rifle-milsniper", 0.75f}, {FLAME_ID, 0.10f},
     {VINTAGE_ID, 0.85f},                                             // Vintage Rifle level 0 bolt cycle (WEAPON_STATS iv[0])
     {LAUNCHER_ID, 0.30f},                                            // net10 grenade-launcher def +0x0 (dc_data_patches LAUNCHER_INTERVAL)

@@ -490,7 +490,7 @@ const GAMEDATA = {
      5,
      5,
      5,
-     6
+     5
     ]
    },
    {
@@ -517,7 +517,7 @@ const GAMEDATA = {
     "supp": 0,
     "desc": "Silent and lethal. Arrows can be recovered.",
     "stats": [
-     3,
+     1,
      5,
      8,
      6
@@ -771,7 +771,7 @@ const GAMEDATA = {
     "supp": 0,
     "desc": "Handgun that comes with a scope. Two body shots to down.",
     "stats": [
-     3,
+     2,
      4,
      9,
      9

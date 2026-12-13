@@ -78,6 +78,8 @@ DEFTAB = DEFTAB[:DEFTAB.index("\n}")]
 for m in re.finditer(r'^\s*"([a-z0-9-]+)":\s*\("[^"]+",\s*([0-9.]+),', DEFTAB, re.M):
     g, t = m.group(1), float(m.group(2))
     if g in iv and (g not in ws or not ws[g][1]):
+        if g == "bow-ellie":               # the slower draw counts in the bar
+            t /= float(re.search(r"#define BOW_DRAW_MUL ([0-9.]+)f", ext).group(1))
         check(abs(iv[g] - t) < 0.002, "%s: ROF_IV %.4f == dc_data_patches interval %.2f" % (g, iv[g], t))
 for name, g in (("GALIL_INTERVAL", "rifle-galil"), ("EXPBOW_INTERVAL", "bow-explosive"), ("LAUNCHER_INTERVAL", "t2r-launcher")):
     m = re.search(r"^%s = ([0-9.]+)" % name, dc, re.M)
