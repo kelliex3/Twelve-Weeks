@@ -38,7 +38,7 @@ namespace engine::pad {
     // lastMs covers both real-pad activity and Steam Input answer flips; the counters are
     // kept separate so a flip does not masquerade as a new pad source.
     struct PadActivity {
-        uint64_t lastMs = 0;             // GetTickCount64() of the last real pad / SI input
+        uint64_t lastMs = 0;             // ::engine::frame::Ms() of the last real pad / SI input
         int      sourceSlot = -1;        // padact slot of the last real pad input
         uint32_t activityCount = 0;      // padact activity calls (button edges / sticks)
         uint32_t sourcesSeen = 0;        // distinct (joypad, Pad) pairs tracked
@@ -66,7 +66,7 @@ namespace engine::pad {
     // learned command bits and the pending-injection heartbeat.
     void Tick();
 
-    // GetTickCount64() of the last REAL pad input (button edge / stick past 0.3 on ANY
+    // ::engine::frame::Ms() of the last REAL pad input (button edge / stick past 0.3 on ANY
     // joypad, or a changed Steam Input command answer), taken before injection.
     uint64_t ActivityMs();
 
@@ -117,7 +117,7 @@ namespace engine::pad {
     // The primary pad's real left stick from the last 30 frames (x, y > 0 = forward).
     bool LeftStick(float& x, float& y);
 
-    // Hide a command's input bit from the engine until an absolute GetTickCount64 time
+    // Hide a command's input bit from the engine until an absolute engine::frame::Ms() time
     // (0 = stop). Used by melee pace locks so a buffered press cannot chain a combo.
     bool SetBlock(const char* name, uint64_t untilMs);
     bool BlockedRaw();     // the real button behind an armed block

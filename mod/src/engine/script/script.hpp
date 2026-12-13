@@ -216,6 +216,15 @@ namespace DcManager
 
 namespace DC
 {
+	// The native call ABI: (argc, argv, secondary) -> the boxed answer.
+	using DcCallFunc = DcValue(__fastcall*)(int argc, DcValue* argvFirst, uint64_t argvSecond);
+
+	// Call a resolved interpreter entry (a record's val[SCRIPT_FUNC_INDEX]).
+	inline DcValue Invoke(DcValue* entry, int argc, DcValue* argvFirst, uint64_t argvSecond = 0)
+	{
+		return reinterpret_cast<DcCallFunc>(entry)(argc, argvFirst, argvSecond);
+	}
+
 	namespace detail
 	{
 		template<fixed_string functionName>
@@ -227,10 +236,9 @@ namespace DC
 				return -1;
 
 			uintptr_t FuncAddr = funcLookupPtr->val[SCRIPT_FUNC_INDEX];
-			FUNCTION_PTR(DcValue, DcCallFunc, FuncAddr, int argc, DcValue* argv_first, uint64_t argv_sec);
 			LARGE_INTEGER a_, b_;
 			QueryPerformanceCounter(&a_);
-			DcValue ret = DcCallFunc(argCount, &args, 0);
+			const DcValue ret = DC::Invoke(reinterpret_cast<DcValue*>(FuncAddr), argCount, &args);
 			QueryPerformanceCounter(&b_);
 			engine::perf::DcCost(static_cast<uint64_t>(funcHash), b_.QuadPart - a_.QuadPart);
 			return ret.val[0];
@@ -353,6 +361,14 @@ namespace DC
 	// Invoke a native by its numeric SID, for the few whose name string is not
 	// known (e.g. the text lookup behind localisation). Same call shape as Call.
 	uint64_t CallRaw(StringId64 funcHash, int argCount, DcValue& args);
+
+	// A DC answer's boolean low byte (the engine packs bool answers there).
+	inline bool AnswerBool(uint64_t a) noexcept { return (a & 0xff) != 0; }
+	// True only when the native answered (not -1) and its bool is set.
+	inline bool AnswerTrue(uint64_t a) noexcept
+	{
+		return a != static_cast<uint64_t>(-1) && AnswerBool(a);
+	}
 
 }
 

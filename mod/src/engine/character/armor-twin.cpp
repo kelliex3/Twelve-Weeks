@@ -5,6 +5,7 @@
 #include "engine/character/armor-rig.hpp"
 
 #include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net/ui/customize-compose.hpp"
 #include "log.hpp"
 
@@ -113,7 +114,7 @@ namespace engine::armor_rig {
             AR_LOG("armor rig: OFF (t2r-no-armor-rig.txt) - rigid attach\n");
             return false;
         }
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (now < g_nextTry)
             return false;
         g_nextTry = now + 2000;

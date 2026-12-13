@@ -9,7 +9,7 @@
 //
 // `t2r-memmap.txt` style opt-outs are not part of this module (it is always on,
 // as the ext); `.t2rlh` in our own module reports the level-heap patch state.
-namespace gameplay::loadheap {
+namespace engine::loadheap {
 
     // One heap report (start state, a new high, or a crash note).
     void Note(const char* why);
@@ -17,4 +17,4 @@ namespace gameplay::loadheap {
     void Tick();
     void Reset();
 
-} // namespace gameplay::loadheap
+} // namespace engine::loadheap

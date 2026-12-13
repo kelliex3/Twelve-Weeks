@@ -69,7 +69,7 @@ namespace gameplay::bot::cmd {
                 const uint64_t mid = SID(m);
                 if (mid == sid) continue;
                 const uint64_t has = PLAYER::HAS_WEAPON(mid);
-                if (has != ~0ULL && (has & 0xff)) {
+                if (DC::AnswerTrue(has)) {
                     DC::Call<"remove-player-weapon">(mid);
                     took++;
                 }
@@ -144,7 +144,7 @@ namespace gameplay::bot::cmd {
         }
         if (std::strcmp(c.cmd, "crouch") == 0) {
             const uint64_t cr = PLAYER::IS_CROUCHED();
-            if (cr != ~0ULL && (cr & 0xff)) {
+            if (DC::AnswerTrue(cr)) {
                 std::snprintf(c.why, c.wn, "crouched");
                 return 1;
             }
@@ -154,9 +154,9 @@ namespace gameplay::bot::cmd {
         if (std::strcmp(c.cmd, "prone") == 0) {
             DC::Call<"player-force-prone">();
             const uint64_t pr = PLAYER::IS_PRONE();
-            if (!(pr & 0xff) && c.el < 2000) return 0;
-            std::snprintf(c.why, c.wn, "prone %s", (pr & 0xff) ? "yes" : "no");
-            return (pr & 0xff) ? 1 : -1;
+            if (!DC::AnswerBool(pr) && c.el < 2000) return 0;
+            std::snprintf(c.why, c.wn, "prone %s", DC::AnswerBool(pr) ? "yes" : "no");
+            return DC::AnswerBool(pr) ? 1 : -1;
         }
         if (std::strcmp(c.cmd, "proneidle") == 0) {
             static uint64_t last = 0;
@@ -168,7 +168,7 @@ namespace gameplay::bot::cmd {
             if (BotReady() && !net::anim::paired::Active() && c.now - last >= 1000) {
                 last = c.now;
                 const uint64_t pr = PLAYER::IS_PRONE();
-                if (!(pr != ~0ULL && (pr & 0xff))) {
+                if (!DC::AnswerTrue(pr)) {
                     DC::Call<"player-force-prone">();
                     TO1_LOG("bot: proneidle - prone again");
                 }

@@ -21,6 +21,13 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kDrawControlMeshHidden = 0x1483960;  // (dc, idx, -1) -> hidden
     inline constexpr std::uintptr_t kDrawControlHideMesh   = 0x1482a30;  // (dc, sid, -1, 0)
     inline constexpr std::uintptr_t kDrawControlShowMesh   = 0x1488380;  // (dc, sid, -1, 0)
+    inline constexpr std::uintptr_t kRegionManager         = 0x4250be0;  // pointer global -> engine::types::RegionManager
+
+    // ---- load heap / render buffer (gameplay/diag/loadheap.cpp) ------------------------
+    inline constexpr std::uintptr_t kLoadHeapLevel        = 0x4896760;  // LoadingHeap (level)
+    inline constexpr std::uintptr_t kLoadHeapPso          = 0x48963b0;  // LoadingHeap (PSO pre-loading)
+    inline constexpr std::uintptr_t kRenderBufferObject   = 0x45280b0;  // allocator object
+    inline constexpr std::uintptr_t kRenderBufferBase     = 0x45284e8;  // CPU base pointer slot
 
     // ---- render / highlight (engine/render/highlight.cpp) -----------------------------
     inline constexpr std::uintptr_t kCharacterHighlight = 0xBD50;  // character-highlight
@@ -63,18 +70,6 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kWidgetCorners = 0x20029c0;  // 4-corner reader
 
     // ---- lobby (engine/lobby.cpp) -----------------------------------------------------
-    // These five are the ext's kFnNetPlayersCtx / kFnBySlot / kFnTeamOf / kNetCtx /
-    // kPartyStatus. In the ext they are WINMM-MODULE symbols (tools/ext/
-    // t2r-engine-symbols.def lists them in the 0x180000000 image; VMA() rebases
-    // them onto g_winmm), NOT game-exe RVAs. engine/script/lobby.cpp currently
-    // applies them to engine::exe::GameModule(), which is a known defect: migrate
-    // each to the mod's own native state before trusting it.
-    inline constexpr std::uintptr_t kLobbyNetPlayers = 0x4BF70;   // kFnNetPlayersCtx (mod module)
-    inline constexpr std::uintptr_t kLobbyBySlot = 0x50FD0;       // kFnBySlot (mod module)
-    inline constexpr std::uintptr_t kLobbyTeamOf = 0x4C030;       // kFnTeamOf (mod module)
-    inline constexpr std::uintptr_t kLobbyNetCtx = 0x135388;      // kNetCtx (mod module)
-    inline constexpr std::uintptr_t kLobbyPartyStatus = 0x167968; // kPartyStatus (mod module)
-    inline constexpr std::uintptr_t kLobbyUiRefreshFlag = 0x180162914; // the UI refresh flag (mod image VA)
 
     // ---- mesh ray (engine/meshray.cpp) ------------------------------------------------
     inline constexpr std::uintptr_t kMeshRayCasterPtr = 0x8E04A10;   // g_meshRayCaster
@@ -110,6 +105,73 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kPadUpdate = 0x1593350;    // Joypad::Update
     inline constexpr std::uintptr_t kPadReader = 0x158EB70;    // command reader
     inline constexpr std::uintptr_t kPadSteam = 0x1591190;     // Steam Input command reader
+
+    // ---- lethal-fall probe / fix (gameplay/diag/fallprobe*) ----------------------------
+    // The four mid-hooked engine entries, the kill-threshold instructions we repoint,
+    // and the shared G the fall-height query compares against.
+    inline constexpr std::uintptr_t kFallDieProbe          = 0xb56500;  // lethal-fall probe entry
+    inline constexpr std::uintptr_t kFallController        = 0xb8acb0;  // fall controller update
+    inline constexpr std::uintptr_t kFallToGroundDie       = 0xb55d40;  // fall-to-ground-die Enter
+    inline constexpr std::uintptr_t kFallControlUpdate     = 0xb89360;  // control update (+0x24 fall timer)
+    inline constexpr std::uintptr_t kFallLandingChooser    = 0xe0abd0;  // landing record chooser (not hooked: xmm args)
+
+    inline constexpr std::uintptr_t kFallDieDistanceSite   = 0xb8ba37;  // vcomiss xmm1, [rip+..]
+    inline constexpr std::uintptr_t kFallDieDistanceConst  = 0x2b0a788; // stock 6.0 m predicted-drop kill distance
+    inline constexpr std::uintptr_t kFallDieSpeedSite      = 0xb8bb8c;  // vmovups xmm0, [rip+..]
+    inline constexpr std::uintptr_t kFallDieSpeedConst     = 0x2c06480; // stock -10 m/s x4 fast-fall kill speed
+    inline constexpr std::uintptr_t kFallHeightSite        = 0xb876d3;  // vcomiss xmm2, [rip+..]
+    inline constexpr std::uintptr_t kFallGravity           = 0x4103e9c; // global G, stock 5.9 m
+
+    // The G readers the bisect switch repoints at our cave.
+    inline constexpr std::uintptr_t kFallGReaderHeightQuery   = 0xb8779a; // q280 (exe+b876f0) lethal height
+    inline constexpr std::uintptr_t kFallGReaderCtlLatch      = 0xb8b26a; // fall controller lethal latch
+    inline constexpr std::uintptr_t kFallGReaderLanding       = 0xe07037; // landing function (exe+e06c90)
+    inline constexpr std::uintptr_t kFallGReaderLanding2      = 0xe07ae9; // landing function 2 (exe+e07780)
+    inline constexpr std::uintptr_t kFallGReaderHeightCompare = 0xb87604; // fall height > G query
+
+    // Player health apply-damage (vtable slot 3) and the code span the slot before it
+    // must point into before a .rdata table is accepted as a health vtable.
+    inline constexpr std::uintptr_t kFallHealthApplyDamage    = 0x1feb9a0;
+    inline constexpr std::uintptr_t kFallHealthVtableCodeSpan = 0x3000000;
+
+    // ---- holster tracer (gameplay/diag/holster-trace*) ---------------------------------
+    // The eight engine entries it mid-hooks (trace only; the function runs unchanged).
+    // The ReparentWeapons site is kWeaponReparent above, not duplicated here.
+    inline constexpr std::uintptr_t kHolsterPutIn              = 0x1168060;  // PutInHolster
+    inline constexpr std::uintptr_t kHolsterPutWeapon          = 0xbdd9d0;   // PutWeaponInHolster
+    inline constexpr std::uintptr_t kHolsterNpcHolster         = 0x680f90;   // npc-grip-holster/unholster
+    inline constexpr std::uintptr_t kHolsterNpcGrip            = 0x67e230;   // npc-grip-set
+    inline constexpr std::uintptr_t kHolsterNpcGestureHolster  = 0x67f230;   // npc-holster-gesture
+    inline constexpr std::uintptr_t kHolsterNpcGestureUnholster = 0x67f890;  // npc-unholster-gesture
+    inline constexpr std::uintptr_t kHolsterNpcQuick           = 0x6800a0;   // npc-quick/slow-holster-gesture
+
+    // ---- level def collection (gameplay/diag/ldcwatch.cpp) ----------------------------
+    // The global that holds LevelDefCollection*, and the collection's own find /
+    // insert / init. The table layout is engine/types/level-def.hpp.
+    inline constexpr std::uintptr_t kLevelDefCollection = 0x360e590;  // LevelDefCollection* global
+    inline constexpr std::uintptr_t kLevelDefFind       = 0x1c31a70;  // (table, out, key) -> entry
+    inline constexpr std::uintptr_t kLevelDefInsert     = 0x1c32970;  // (table, out, key, def)
+    inline constexpr std::uintptr_t kLevelDefInit       = 0x1c31f00;  // table init (header layout check)
+
+    // ---- settings pool probe / fail-soft / guard (engine/core/diag/settings-*) ---------
+    // The control global and the code/data sites the three halves touch. The
+    // object layout is engine/types/settings.hpp; the assert block and NewSetting
+    // prologue are Patterns:: entries checked with engine::scan::Pinned.
+    inline constexpr std::uintptr_t kSettingsControl         = 0x8d60110;  // SettingsControl global
+    inline constexpr std::uintptr_t kSettingsAllocAssert     = 0x1552a6c;  // AllocSetting assert block, first insn (redirected)
+    inline constexpr std::uintptr_t kSettingsAllocEpilogue   = 0x1552b94;  // AllocSetting's own epilogue
+    inline constexpr std::uintptr_t kSettingsNewSetting      = 0x15534f0;  // NewSetting prologue (guarded)
+    inline constexpr std::uintptr_t kSettingsValueRangeBegin = 0x834fb70;  // value address range start (+0x791a priority)
+    inline constexpr std::uintptr_t kSettingsValueRangeEnd   = 0x83541b0;  // value address range end
+
+    // ---- subtitle diagnostics (engine/core/diag/sub-diag.cpp) --------------------------
+    // The Subtitles singleton (its line queue and mode byte are fields of the typed
+    // view in sub-diag.cpp) and the three functions the diagnostic hooks. Their
+    // prologues are Patterns::Subtitles* checked with engine::scan::Pinned.
+    inline constexpr std::uintptr_t kSubtitles              = 0x8D38010;  // Subtitles singleton
+    inline constexpr std::uintptr_t kSubtitlesClear         = 0x153B920;  // Subtitles::Clear
+    inline constexpr std::uintptr_t kSubtitlesClearUniqueId = 0x153BDF0;  // Subtitles::ClearUniqueId
+    inline constexpr std::uintptr_t kSubtitlesShow          = 0x153EA30;  // Subtitles::Show
 
     // ---- the shipped exe identity (version guards for pinned data addresses) -----------
     inline constexpr std::uint32_t kExeTimestamp = 0x687DF976u;   // tlou-ii.exe 1.6.10721

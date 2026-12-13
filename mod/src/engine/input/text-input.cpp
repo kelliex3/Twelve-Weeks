@@ -6,6 +6,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/input/ktdedupe-core.hpp"
+#include "engine/core/time/frame.hpp"
 #include "loader/boot.hpp"
 
 #include <windows.h>
@@ -46,7 +47,7 @@ namespace engine::text_input {
 
         bool KtOld()
         {
-            const uint64_t n = ::GetTickCount64();
+            const uint64_t n = ::engine::frame::Ms();
             if (g_ktOld < 0 || n - g_ktOldAt > 2000) {
                 g_ktOldAt = n;
                 g_ktOld = engine::exe_side::Exists("t2r-kt-dedupe-old.txt") ? 1 : 0;
@@ -72,7 +73,7 @@ namespace engine::text_input {
             while (g_hookRingLock.test_and_set(std::memory_order_acquire))
                 ::YieldProcessor();
             // build-202 ktdedupe: drop a duplicate seen by the other producer.
-            if (!KtOld() && g_ktd.Drop(src, vk, ::GetTickCount64())) {
+            if (!KtOld() && g_ktd.Drop(src, vk, ::engine::frame::Ms())) {
                 g_hookRingLock.clear(std::memory_order_release);
                 return;
             }
@@ -120,7 +121,7 @@ namespace engine::text_input {
 
         bool Fresh()
         {
-            return ::GetTickCount64() - g_seen.load(std::memory_order_relaxed) < kPollTimeoutMs;
+            return ::engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) < kPollTimeoutMs;
         }
 
         bool CaptureReady()
@@ -257,7 +258,7 @@ namespace engine::text_input {
             MSG m;
             while (::GetMessageW(&m, nullptr, 0, 0) > 0) {
                 if (m.message == WM_TIMER
-                    && ::GetTickCount64() - g_seen.load(std::memory_order_relaxed) > kThreadStopMs)
+                    && ::engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) > kThreadStopMs)
                     break;
                 ::TranslateMessage(&m);
                 ::DispatchMessageW(&m);
@@ -271,7 +272,7 @@ namespace engine::text_input {
 
         void KeepAlive()
         {
-            g_seen.store(::GetTickCount64(), std::memory_order_relaxed);
+            g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
             int expected = 0;
             if (!g_threadOn.compare_exchange_strong(expected, 1, std::memory_order_relaxed)) {
                 if (expected != 0)
@@ -426,7 +427,7 @@ namespace engine::text_input {
         const bool active = Capturing();
         const bool hooked = active && CaptureReady();
         if (active)
-            g_seen.store(::GetTickCount64(), std::memory_order_relaxed);
+            g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
         if (hooked) {
             HookKey hk;
             while (TakeHook(hk))
@@ -504,7 +505,7 @@ namespace engine::text_input {
         if (!g_owner.compare_exchange_strong(expected, static_cast<int>(owner)))
             return false;
         ClearHooks();
-        g_seen.store(::GetTickCount64(), std::memory_order_relaxed);
+        g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
         KeepAlive();
         return true;
     }

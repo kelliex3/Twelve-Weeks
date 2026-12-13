@@ -90,9 +90,8 @@ namespace DC
         const DcValue* rec = DcManager::Lookup(funcHash);
         if (!rec || !rec->val[SCRIPT_FUNC_INDEX])
             return -1;
-        using Fn = DcValue (*)(int, DcValue*, uint64_t);
-        const auto fn = reinterpret_cast<Fn>(rec->val[SCRIPT_FUNC_INDEX]);
-        return fn(argCount, &args, 0).val[0];
+        return DC::Invoke(reinterpret_cast<DcValue*>(rec->val[SCRIPT_FUNC_INDEX]),
+            argCount, &args).val[0];
     }
 
 }

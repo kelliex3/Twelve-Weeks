@@ -4,8 +4,7 @@
 
 #include <cmath>
 #include <cstring>
-#include <windows.h>
-
+//#include <windows.h>
 #include "engine/core/time/frame.hpp"
 #include "engine/core/math.hpp"
 #include "engine/script/entity/object.hpp"

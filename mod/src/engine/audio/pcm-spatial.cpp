@@ -8,6 +8,7 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/script/world/raycast.hpp"
 #include "engine/script/script.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
@@ -137,7 +138,7 @@ namespace engine::pcm {
                 }
             }
             g_lastSeen[i].ent = ent;
-            g_lastSeen[i].at = GetTickCount64();
+            g_lastSeen[i].at = ::engine::frame::Ms();
             std::memcpy(g_lastSeen[i].pos, pos, sizeof g_lastSeen[i].pos);
         }
 

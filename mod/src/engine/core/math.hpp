@@ -30,6 +30,16 @@ namespace engine::math {
         return x ^ (x >> 31);
     }
 
+    // The 32-bit halves of a 64-bit word, and their inverse. The engine hands
+    // many answers as a packed pair of u32s (two floats, a count + a value, a
+    // handle pair), so name the split instead of shifting at each site.
+    constexpr std::uint32_t Lo32(std::uint64_t v) noexcept { return static_cast<std::uint32_t>(v); }
+    constexpr std::uint32_t Hi32(std::uint64_t v) noexcept { return static_cast<std::uint32_t>(v >> 32); }
+    constexpr std::uint64_t Pack32(std::uint32_t hi, std::uint32_t lo) noexcept
+    {
+        return (static_cast<std::uint64_t>(hi) << 32) | lo;
+    }
+
     // The identity transform locator {position xyz + pad, quaternion xyzw}.
     inline constexpr float kIdentityXf[8] = { 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f };
 
@@ -54,9 +64,58 @@ namespace engine::math {
         return rad;
     }
 
+    // Integer ceiling division and round-up to a multiple (0 divisor = no-op).
+    template <typename T>
+    constexpr T CeilDiv(T a, T b) noexcept { return b ? static_cast<T>((a + b - 1) / b) : T{ 0 }; }
+    template <typename T>
+    constexpr T RoundUp(T v, T m) noexcept { return m ? static_cast<T>(CeilDiv(v, m) * m) : v; }
+
     inline float Clamp(float v, float lo, float hi) noexcept
     {
         return v < lo ? lo : v > hi ? hi : v;
+    }
+
+    // The game's gravity (the engine and the ext use 9.8, not the physical
+    // 9.80665). Falls and ballistic arcs share it.
+    inline constexpr float kGravity = 9.8f;
+
+    // The launch velocity that carries a projectile from `start` to `target`
+    // in `flightSec` seconds under constant downward acceleration `gravity`:
+    //   v = (target - start) / t, with v.y += 0.5 * g * t
+    // so the vertical drop over the flight is exactly 0.5 * g * t^2.
+    inline void BallisticVelocity(const float start[3], const float target[3],
+                                  float flightSec, float gravity, float vel[3]) noexcept
+    {
+        if (!(flightSec > 0.0f)) {
+            vel[0] = vel[1] = vel[2] = 0.0f;
+            return;
+        }
+        vel[0] = (target[0] - start[0]) / flightSec;
+        vel[1] = (target[1] - start[1] + 0.5f * gravity * flightSec * flightSec) / flightSec;
+        vel[2] = (target[2] - start[2]) / flightSec;
+    }
+
+    // ---- layered sine envelopes (flicker / pulse / shake) ----
+    // Phase accumulators stay in double: a t in seconds times a 50 rad/s term
+    // loses too much in float after a few minutes.
+    struct SineLayer { double amp; double freq; double phase; };
+
+    // base + sum(l.amp * sin(t * l.freq + l.phase * phaseScale)) for `count` layers.
+    inline double SineSum(double t, double phaseScale, const SineLayer* layers,
+                          int count, double base = 0.0) noexcept
+    {
+        double s = base;
+        for (int i = 0; i < count; ++i)
+            s += layers[i].amp * std::sin(t * layers[i].freq + layers[i].phase * phaseScale);
+        return s;
+    }
+
+    // amp * sin(t * freqA + phaseA) * sin(t * freqB + phaseB): the modulated
+    // term that makes an envelope irregular instead of periodic.
+    inline double SineProduct(double t, double amp, double freqA, double phaseA,
+                              double freqB, double phaseB) noexcept
+    {
+        return amp * std::sin(t * freqA + phaseA) * std::sin(t * freqB + phaseB);
     }
 
     inline float SqLength(const float v[3]) noexcept

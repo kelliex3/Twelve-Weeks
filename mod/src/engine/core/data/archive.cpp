@@ -1,6 +1,7 @@
 #include "engine/core/data/archive.hpp"
 #include "engine/core/config/gameinfo.hpp"
 #include "engine/core/memory/memory.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/data/psarc-cipher.hpp"
 #include "engine/core/data/psarc-verify.hpp"
@@ -138,6 +139,7 @@ namespace engine::archive {
 
 		constexpr uint32_t kDsarMagic = 0x52415344;
 		constexpr uint32_t kDsarVersion = 0x10003;
+		constexpr uint32_t kDsarVersionMask = 0x7FFFFFFF;  // low 31 bits; bit 31 is a container flag
 		constexpr uint32_t kRecordStateRaw = 0;
 		constexpr uint32_t kRecordStateDsar = 1;
 		constexpr uint8_t kGDeflate = 3;
@@ -354,8 +356,8 @@ namespace engine::archive {
 					void* res = VirtualAlloc(nullptr, total, MEM_RESERVE, PAGE_NOACCESS);
 					if (!res) break;
 					VirtualFree(res, 0, MEM_RELEASE);
-					void* v1 = MapViewOfFileEx(mapDll, FILE_MAP_READ, static_cast<DWORD>(fileOfs >> 32),
-						static_cast<DWORD>(fileOfs & 0xFFFFFFFFu), view1Len, res);
+					void* v1 = MapViewOfFileEx(mapDll, FILE_MAP_READ, engine::math::Hi32(fileOfs),
+						engine::math::Lo32(fileOfs), view1Len, res);
 					if (!v1) continue;
 					void* hole = VirtualAlloc(static_cast<uint8_t*>(v1) + view1Len, total - view1Len,
 						MEM_RESERVE, PAGE_NOACCESS);
@@ -450,8 +452,8 @@ namespace engine::archive {
 					return;
 				}
 				VirtualFree(res, 0, MEM_RELEASE);
-				void* v1 = MapViewOfFileEx(mapDll, FILE_MAP_READ, static_cast<DWORD>(fileOfs >> 32),
-					static_cast<DWORD>(fileOfs & 0xFFFFFFFFu), view1Len, res);
+				void* v1 = MapViewOfFileEx(mapDll, FILE_MAP_READ, engine::math::Hi32(fileOfs),
+					engine::math::Lo32(fileOfs), view1Len, res);
 				if (!v1) continue;
 				void* v2 = MapViewOfFileEx(mapSide, FILE_MAP_READ, 0, 0, 0,
 					static_cast<uint8_t*>(v1) + view1Len);
@@ -483,7 +485,7 @@ namespace engine::archive {
 			DsarHeader header{};
 			if (s_psarcSize < sizeof(DsarHeader)) return nullptr;
 			DecryptCopy(&header, 0, sizeof(header));
-			if (header.magic != kDsarMagic || (header.version & 0x7FFFFFFF) != kDsarVersion) {
+			if (header.magic != kDsarMagic || (header.version & kDsarVersionMask) != kDsarVersion) {
 				TO1_LOG("[psarc] embedded archive is not a DSAR container (magic %08X version %08X)\n", header.magic, header.version);
 				return nullptr;
 			}

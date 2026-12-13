@@ -1,4 +1,5 @@
 #include "engine/core/config/exe_side.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
@@ -102,7 +103,7 @@ namespace engine::exe_side {
         if (!name || !*name)
             return false;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         {
             std::lock_guard<std::mutex> lock(cacheLock());
             auto it = cache().find(name);
@@ -118,6 +119,18 @@ namespace engine::exe_side {
         std::lock_guard<std::mutex> lock(cacheLock());
         cache()[name] = Entry{ present, now };
         return present;
+    }
+
+    uint64_t WriteStamp(const char* name)
+    {
+        if (!name || !*name)
+            return 0;
+        const std::wstring w = fullPathW(name);
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (w.empty() || !GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &fad))
+            return 0;
+        return (static_cast<uint64_t>(fad.ftLastWriteTime.dwHighDateTime) << 32)
+            | fad.ftLastWriteTime.dwLowDateTime;
     }
 
     FILE* Open(const char* name, const char* mode)

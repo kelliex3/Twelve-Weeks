@@ -14,6 +14,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/ui/widget.hpp"
+#include "engine/types/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 
@@ -33,76 +34,110 @@ namespace gameplay::uidump {
         constexpr int kMaxDepth    = 28;
         constexpr int kMaxChildren = 600;
 
-        // A native's answer: a readable C string pointer is quoted, else hex.
-        void Val(char* o, size_t on, uint64_t v)
+        // Raw bytes after the widget's vtable copied into each line.
+        constexpr int kRawBytes = 0x40;
+        // A native's string answer is shown up to this many characters.
+        constexpr int kStrMax = 120;
+        // The ext's "no answer" sentinel (a missing native).
+        constexpr uint64_t kNoAnswer = ~0ULL;
+
+        // The printable C string at v, or nullptr: v must be a plausible user
+        // pointer to at least kStrMax readable bytes, NUL-terminated or exactly
+        // kStrMax long, and every byte printable (newline / tab allowed).
+        const char* AsString(uint64_t v)
         {
-            if (v == ~0ULL) { std::snprintf(o, on, "-"); return; }
-            if (v > 0x10000 && v < 0x7fffffffffffULL && engine::ptr::Readable(static_cast<uintptr_t>(v), 1)) {
-                const char* s = reinterpret_cast<const char*>(v);
-                int n = 0, ok = 1;
-                while (n < 120 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(s + n), 1) && s[n]) {
-                    const unsigned char c = static_cast<unsigned char>(s[n]);
-                    if (c < 0x20 && c != '\n' && c != '\t') { ok = 0; break; }
-                    n++;
-                }
-                if (ok && n > 0 && (n == 120 || engine::ptr::Readable(reinterpret_cast<uintptr_t>(s + n), 1))) {
-                    char t[128];
-                    int k = 0;
-                    for (int i = 0; i < n && k < 120; i++)
-                        t[k++] = s[i] == '\n' ? '|' : s[i] == '"' ? '\'' : s[i];
-                    t[k] = 0;
-                    std::snprintf(o, on, "\"%s%s\"", t, n == 120 ? "..." : "");
-                    return;
-                }
+            if (v <= 0x10000 || v >= 0x7fffffffffffULL)
+                return nullptr;
+            const char* s = reinterpret_cast<const char*>(v);
+            for (int n = 0; n < kStrMax; ++n) {
+                if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(s + n), 1))
+                    return nullptr;
+                if (!s[n])
+                    return n > 0 ? s : nullptr;
+                const unsigned char c = static_cast<unsigned char>(s[n]);
+                if (c < 0x20 && c != '\n' && c != '\t')
+                    return nullptr;
             }
-            std::snprintf(o, on, "%llx", static_cast<unsigned long long>(v));
+            return s;   // exactly kStrMax: shown as a prefix
         }
 
-        // dc_call for a native addressed by name at run time (the ext's uid_dc caches
-        // the sid; the mod's DC::Call is compile-time only).
-        uint64_t Dc(const char* nm, uint64_t id)
+        // A native's answer: a readable printable string pointer is quoted, else hex.
+        void Val(char* o, size_t on, uint64_t v)
         {
-            const DcValue* rec = DcManager::Lookup(SID(nm));
-            if (!rec || !rec->val[SCRIPT_FUNC_INDEX]) return ~0ULL;
-            DcValue args{};
-            args.val[0] = id;
-            FUNCTION_PTR(DcValue, DcCallFunc, rec->val[SCRIPT_FUNC_INDEX], int, DcValue*, uint64_t);
-            DcValue ret = DcCallFunc(1, &args, 0);
-            return ret.val[0];
+            if (v == kNoAnswer) {
+                std::snprintf(o, on, "-");
+                return;
+            }
+            const char* s = AsString(v);
+            if (!s) {
+                std::snprintf(o, on, "%llx", static_cast<unsigned long long>(v));
+                return;
+            }
+            char t[kStrMax + 1];
+            int k = 0;
+            while (k < kStrMax && s[k]) {
+                t[k] = s[k] == '\n' ? '|' : s[k] == '"' ? '\'' : s[k];
+                ++k;
+            }
+            t[k] = 0;
+            std::snprintf(o, on, "\"%s%s\"", t, k == kStrMax ? "..." : "");
+        }
+
+        // One widget on the walk's stack: its id and depth.
+        struct Frame { uint64_t id; int depth; };
+
+        // The direct children of `id`, in order, up to `cap`. Stops on a null,
+        // a self-sibling or a cycle guard hit. Returns the count in `out`.
+        int Children(uint64_t id, uint64_t* out, int cap)
+        {
+            int n = 0;
+            uint64_t c = 0;
+            engine::gui2_low::FirstChild(id, &c);
+            for (; c && n < cap; ++n) {
+                out[n] = c;
+                uint64_t next = 0;
+                engine::gui2_low::NextSibling(c, &next);
+                if (!next || next == c) break;
+                c = next;
+            }
+            return n;
         }
 
         int Walk(FILE* f, uint64_t root, int maxn)
         {
             const uintptr_t exe = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-            static uint64_t st[kMaxWidgets];
-            static uint8_t sd[kMaxWidgets];
+            static Frame stack[kMaxWidgets];
             int sp = 0, n = 0;
-            st[sp] = root; sd[sp++] = 0;
+            stack[sp++] = { root, 0 };
             while (sp > 0 && n < maxn) {
-                const uint64_t id = st[--sp];
-                const int d = sd[sp];
+                const Frame fr = stack[--sp];
+                const uint64_t id = fr.id;
+                const int d = fr.depth;
                 const uintptr_t w = engine::gui2_low::Widget(id);
-                const uint64_t vt = w && engine::ptr::Readable(w, 8)
-                    ? static_cast<uint64_t>(reinterpret_cast<uintptr_t>(*reinterpret_cast<uint8_t**>(w)) - exe) : 0;
+                const engine::types::WidgetBase head = w
+                    ? engine::ptr::Load<engine::types::WidgetBase>(reinterpret_cast<const void*>(w))
+                    : engine::types::WidgetBase{};
+                const uint64_t vt = head.vtable ? static_cast<uint64_t>(head.vtable - exe) : 0;
                 float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
                 const int rok = w ? (engine::widget::WidgetRect(id, &x0, &y0, &x1, &y1) ? 1 : 0) : 0;
-                char raw[0x40 * 3 + 1] = {0};
-                if (w && engine::ptr::Readable(w + 8, 0x40))
-                    for (int i = 0; i < 0x40; i++)
-                        std::snprintf(raw + i * 3, 4, "%02x ", *reinterpret_cast<uint8_t*>(w + 8 + i));
+                char raw[kRawBytes * 3 + 1] = {0};
+                if (w && engine::ptr::Readable(w + sizeof(engine::types::WidgetBase), kRawBytes))
+                    for (int i = 0; i < kRawBytes; i++)
+                        std::snprintf(raw + i * 3, 4, "%02x ",
+                            *reinterpret_cast<uint8_t*>(w + sizeof(engine::types::WidgetBase) + i));
                 char cls[160] = "-", txt[160] = "-", img[160] = "-", sta[160] = "-", flg[40] = "-", z[40] = "-", vis[40] = "-";
                 if (w) {
-                    Val(cls, sizeof cls, Dc("gui2-get-widget-class", id));
-                    Val(txt, sizeof txt, Dc("gui2-get-widget-text", id));
-                    Val(img, sizeof img, Dc("gui2-get-widget-image", id));
-                    Val(sta, sizeof sta, Dc("gui2-get-widget-state", id));
-                    std::snprintf(flg, sizeof flg, "%llx", static_cast<unsigned long long>(Dc("gui2-get-widget-flags", id)));
+                    Val(cls, sizeof cls, DC::Call<"gui2-get-widget-class">(id));
+                    Val(txt, sizeof txt, DC::Call<"gui2-get-widget-text">(id));
+                    Val(img, sizeof img, DC::Call<"gui2-get-widget-image">(id));
+                    Val(sta, sizeof sta, DC::Call<"gui2-get-widget-state">(id));
+                    std::snprintf(flg, sizeof flg, "%llx", static_cast<unsigned long long>(DC::Call<"gui2-get-widget-flags">(id)));
                     {
-                        const uint64_t zv = Dc("gui2-get-widget-z", id);
+                        const uint64_t zv = DC::Call<"gui2-get-widget-z">(id);
                         union { uint32_t u; float f; } zz = { static_cast<uint32_t>(zv) };
                         std::snprintf(z, sizeof z, "%llx/%.2f", static_cast<unsigned long long>(zv), static_cast<double>(zz.f));
                     }
-                    std::snprintf(vis, sizeof vis, "%llx", static_cast<unsigned long long>(Dc("gui2-widget-visible", id)));
+                    std::snprintf(vis, sizeof vis, "%llx", static_cast<unsigned long long>(DC::Call<"gui2-widget-visible">(id)));
                 }
                 std::fprintf(f, "%2d %*s%s %016llx exe+%llx a%.2f", d, d * 2, "",
                     w ? engine::gui2_low::Name(w) : "-",
@@ -118,18 +153,10 @@ namespace gameplay::uidump {
                 n++;
                 if (d >= kMaxDepth) continue;
                 uint64_t kids[kMaxChildren];
-                int nk = 0;
-                uint64_t c = 0;
-                engine::gui2_low::FirstChild(id, &c);
-                for (int guard = 0; c && guard < kMaxChildren; guard++) {
-                    kids[nk++] = c;
-                    uint64_t nx = 0;
-                    engine::gui2_low::NextSibling(c, &nx);
-                    if (!nx || nx == c) break;
-                    c = nx;
-                }
+                const int nk = Children(id, kids, kMaxChildren);
                 // children pushed in reverse so the walk prints them in order
-                for (int i = nk - 1; i >= 0 && sp < kMaxWidgets; i--) { st[sp] = kids[i]; sd[sp++] = static_cast<uint8_t>(d + 1); }
+                for (int i = nk - 1; i >= 0 && sp < kMaxWidgets; i--)
+                    stack[sp++] = { kids[i], d + 1 };
             }
             return n;
         }
@@ -182,7 +209,7 @@ namespace gameplay::uidump {
             if (g_on) TO1_LOG("uidump: on (t2r-ui-dump.txt): every new menu / title page and F6 -> t2r-ui-dump-NNN.txt");
         }
         if (!g_on) return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const uint64_t m = engine::widget::TopPage(MenuStack::hudMenuStack);
         const uint64_t t = engine::widget::TopPage(MenuStack::main);
         if (m != g_lastM || t != g_lastT) { g_lastM = m; g_lastT = t; if (m || t) g_due = now + 800; }

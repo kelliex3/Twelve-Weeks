@@ -468,7 +468,7 @@ namespace engine::locale {
 
     int CurrentIndex()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (now - g_at >= kRecheckMs) {
             g_at = now;
             const int want = Detect();
@@ -546,6 +546,11 @@ namespace engine::locale {
         g_built = -2;
     }
 
+    // The two translation caches index different bit slices of one hash.
+    constexpr uint64_t kMissMask = 1023;   // 10-bit miss table
+    constexpr unsigned kHitShift = 7;
+    constexpr unsigned kHitMask = 511;     // 9-bit hit table
+
     const char* Translate(const char* s)
     {
         const int lang = CurrentIndex();
@@ -553,10 +558,10 @@ namespace engine::locale {
         if (g_built != lang) return s;
         const size_t n = std::strlen(s);
         if (n >= kRingBuf / 2) return s;
-        const uint64_t h = ToStringId64(s, n) | 1;
-        if (g_miss[h & 1023] == h) return s;
+        const uint64_t h = ToStringId64(s, n) | 1;   // odd: 0 stays "empty"
+        if (g_miss[h & kMissMask] == h) return s;
         char* out = RingNext();
-        const unsigned hi = static_cast<unsigned>(h >> 7) & 511;
+        const unsigned hi = static_cast<unsigned>(h >> kHitShift) & kHitMask;
         if (g_hit[hi].h == h) {
             std::memcpy(out, g_hit[hi].t, g_hit[hi].n + 1u);
             return out;

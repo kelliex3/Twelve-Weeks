@@ -11,6 +11,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/math.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 
@@ -43,7 +44,7 @@ namespace engine::widget {
         if (!w)
             return;
         union { float f; uint32_t u; } qx = { x }, qy = { y };
-        const uint64_t key = (static_cast<uint64_t>(qx.u) << 32) | qy.u;
+        const uint64_t key = engine::math::Pack32(qx.u, qy.u);
         if (OnR3() && !Due(1, w, key))
             return;
         const WidgetTransform* xf = TransformOf(w);

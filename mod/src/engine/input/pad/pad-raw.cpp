@@ -122,7 +122,7 @@ namespace engine::pad::raw {
     {
         static int old = -1;
         static uint64_t checked = 0;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (old < 0 || now - checked > 2000) {
             checked = now;
             const int v = !engine::flag::Absent("t2r-dodge-pad-ps53-old.txt") ? 1 : 0;

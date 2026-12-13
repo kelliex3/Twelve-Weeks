@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <windows.h>
-#include <io.h>
 
 #include "log.hpp"
 #include "engine/core/config/exe_side.hpp"
@@ -142,18 +141,15 @@ namespace gameplay::bot {
                 g.god = 0;
                 StickOff();
             }
-            g.mtimeLo = g.mtimeHi = 0;
+            g.mtime = 0;
             return;
         }
-        HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
-        FILETIME ft = {};
-        if (h != INVALID_HANDLE_VALUE) GetFileTime(h, nullptr, nullptr, &ft);
-        if (ft.dwLowDateTime == g.mtimeLo && ft.dwHighDateTime == g.mtimeHi && g.started) {
+        const uint64_t stamp = engine::exe_side::WriteStamp("t2r-bot.txt");
+        if (stamp == g.mtime && g.started) {
             std::fclose(f);
             return;
         }
-        g.mtimeLo = ft.dwLowDateTime;
-        g.mtimeHi = ft.dwHighDateTime;
+        g.mtime = stamp;
         g.n = 0;
         g.cur = 0;
         g.ph = 0;

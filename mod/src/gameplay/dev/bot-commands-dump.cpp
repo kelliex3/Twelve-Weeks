@@ -33,7 +33,7 @@ namespace gameplay::bot::cmd {
             const uint64_t wid = engine::backpack_prop::CurrentWeapon();
             uint64_t none = 0;
             const uint64_t aimRaw = PLAYER::IS_AIMING(0, &none);
-            const bool aiming = aimRaw != ~0ULL && (aimRaw & 0xff);
+            const bool aiming = DC::AnswerTrue(aimRaw);
             std::fprintf(f, "{"tag": "%s", "weapon_id": "%016llx", "aiming": %d, "joint_format": "x y z qx qy qz qw (world)",\n", tag,
                 static_cast<unsigned long long>(wid), aiming ? 1 : 0);
             float lb[16];
@@ -66,7 +66,7 @@ namespace gameplay::bot::cmd {
         if (std::strcmp(c.cmd, "bpstance") == 0) {
             const uint64_t pr = PLAYER::IS_PRONE(), su = DC::Call<"player-is-supine?">(), cr = PLAYER::IS_CROUCHED();
             std::snprintf(c.why, c.wn, "prone %d supine %d crouched %d",
-                pr != ~0ULL && (pr & 0xff), su != ~0ULL && (su & 0xff), cr != ~0ULL && (cr & 0xff));
+                DC::AnswerTrue(pr), DC::AnswerTrue(su), DC::AnswerTrue(cr));
             return 1;
         }
         if (std::strcmp(c.cmd, "cmdcount") == 0) {

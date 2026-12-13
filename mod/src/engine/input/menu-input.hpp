@@ -32,7 +32,7 @@ namespace engine::menu_input {
     // ext gu_rep() (gearup13.c): the first press fires at once, then a held
     // command repeats after 260 ms and every 75 ms. `next` is the caller's
     // absolute next-fire tick; initialise it to ~0ULL on page entry. The `now`
-    // passed by boot::FrameTick is the same GetTickCount64 clock the ext used.
+    // passed by boot::FrameTick is the same engine::frame::Ms() clock the ext used.
     bool CommandActive(StringId64 command);
     bool CommandRepeat(StringId64 command, bool& held, uint64_t& next, uint64_t now);
 

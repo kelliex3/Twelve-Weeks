@@ -1,6 +1,7 @@
 #include "engine/input/pad/padinject.hpp"
 
 #include "engine/script/script.hpp"
+#include "engine/core/time/frame.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>
@@ -44,7 +45,7 @@ namespace engine::padinject {
         if (!s)
             return false;
         s->on = true;
-        s->until = ::GetTickCount64() + ms;
+        s->until = ::engine::frame::Ms() + ms;
         std::snprintf(s->cmd, sizeof s->cmd, "%s", command);
         return true;
     }
@@ -55,7 +56,7 @@ namespace engine::padinject {
             return false;
         if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID(command)))
             return true;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         for (Slot& s : g_slots)
             if (s.on && !std::strcmp(s.cmd, command))
                 return now < s.until;

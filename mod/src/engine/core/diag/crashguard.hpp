@@ -11,7 +11,7 @@
 // Sites are found by their bytes (the 201 RVA first, else a unique .text
 // search), recoveries are counted per site and logged (the first 6 per site with
 // registers, the rest summed). Opt-out t2r-no-crash-guard.txt.
-namespace gameplay::crashguard {
+namespace engine::crashguard {
 
     // Find / arm the sites and register the vectored exception handler (once).
     void Install();
@@ -19,4 +19,4 @@ namespace gameplay::crashguard {
     void Tick();
     void Reset();
 
-} // namespace gameplay::crashguard
+} // namespace engine::crashguard

@@ -10,7 +10,7 @@
 //             "every N frames" pacing and short intra-frame deadlines (a hitch stretches
 //             wall time but not the frame count). Note: this is the ext's own counter,
 //             NOT the engine's get-current-frame-count -- the two are unrelated.
-//   T60()     real time in 1/60 s units (g_t60 = GetTickCount64() * 60 / 1000). Stored
+//   T60()     real time in 1/60 s units (g_t60 = Ms() * 60 / 1000). Stored
 //             on deadlines that must last the same wall time at 30, 60 or 144 fps and
 //             across hitches: keep-alives, TTLs, back-offs.
 //   DeltaMs() smoothed real frame time in ms (g_frameMs), used to convert an authored
@@ -25,6 +25,12 @@ namespace engine::frame {
     uint64_t Count();      // frame counter              (ext: g_frame)
     uint64_t T60();        // wall clock in 1/60 s units (ext: g_t60)
     float    DeltaMs();    // smoothed frame time, ms    (ext: g_frameMs)
+
+    // The wall-clock millisecond counter (GetTickCount64), the clock the ext's
+    // features read directly and the one T60() is derived from. Engine code
+    // calls this instead of GetTickCount64 so every module shares one epoch;
+    // NowMs() is QPC and must not be mixed into deadlines kept on this clock.
+    uint64_t Ms();
 
     // A monotonic millisecond clock (QueryPerformanceCounter), the ext's BpMs(). T60() is
     // 16.7 ms-quantised; features that carry sub-frame phase timings on the wire (the TAB

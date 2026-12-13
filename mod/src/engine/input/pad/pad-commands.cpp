@@ -5,7 +5,9 @@
 #include "engine/input/pad/pad.hpp"
 
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/math.hpp"
 #include "engine/script/script.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 #include "sid/sid.hpp"
 
@@ -145,7 +147,7 @@ namespace engine::pad {
             w->mask.store(best, std::memory_order_relaxed);
             w->kind = kind;
             w->joypad.store(jp, std::memory_order_relaxed);
-            w->learnedMs = GetTickCount64();
+            w->learnedMs = ::engine::frame::Ms();
             w->learnLog.store(1, std::memory_order_relaxed);
             if (best)
                 NotePrimaryJoypad(jp, w->learnedMs);
@@ -185,7 +187,7 @@ namespace engine::pad {
                     q += std::snprintf(buf + q, sizeof buf - static_cast<size_t>(q),
                         " [kind %u thr %.2f mask %08x%08x]", w.entries[i].kind,
                         w.entries[i].threshold,
-                        static_cast<uint32_t>(mask >> 32), static_cast<uint32_t>(mask));
+                        engine::math::Hi32(mask), engine::math::Lo32(mask));
                     if (q < 0) q = 0;
                 }
                 std::snprintf(buf + q, sizeof buf - static_cast<size_t>(q),

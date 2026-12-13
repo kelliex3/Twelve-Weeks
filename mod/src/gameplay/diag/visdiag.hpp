@@ -11,7 +11,9 @@
 //
 // The ext's draw-control / mesh-entry internals need engine offsets that have no
 // owner in this checkout; the identity / position / pose / context signals are
-// native here.
+// native here. The file is split into visdiag.cpp (change log, pose pop, public
+// API), visdiag-torso.cpp (the torso keep pass) and visdiag-visor.cpp (the
+// broken-helmet visor hide).
 // t2r-no-visdiag.txt next to the exe = off. Log "visdiag:" (at most 4000 lines).
 namespace gameplay::visdiag {
 

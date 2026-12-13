@@ -7,6 +7,7 @@
 #include "engine/input/pad/pad-commands.hpp"
 
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
@@ -144,7 +145,7 @@ namespace engine::pad::apply {
                 return false;
         }
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         const uint64_t until = now + static_cast<uint64_t>(ms < 20 ? kMinPressMs : ms);
         const uint64_t hard = until + kPressGraceMs;
         for (InjectSlot& s : g_slots) {
@@ -179,7 +180,7 @@ namespace engine::pad::apply {
         g_stick[2].store(rx, std::memory_order_relaxed);
         g_stick[3].store(ry, std::memory_order_relaxed);
         g_stickSwap.store(swap ? 1 : 0, std::memory_order_relaxed);
-        const uint64_t until = GetTickCount64()
+        const uint64_t until = ::engine::frame::Ms()
             + static_cast<uint64_t>(ms < 20 ? kMinPressMs : ms);
         g_stickUntil.store(until, std::memory_order_relaxed);
         OpenWindow(until);

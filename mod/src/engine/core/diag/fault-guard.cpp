@@ -2,12 +2,14 @@
 
 #include "engine/core/diag/fault-guard.hpp"
 #include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/scan.hpp"
 
 #include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 
@@ -25,15 +27,20 @@ namespace engine::fault_guard {
         constexpr unsigned kUserAddressBits = 47;    // canonical x64 user addresses
         constexpr ULONG_PTR kExecuteFault = 8;       // ExceptionInformation[0]: 8 = execute
 
+        // The VEH must never take a lock (it can run on a thread that already
+        // holds one): the counters must be lock-free atomics.
+        static_assert(std::atomic<long long>::is_always_lock_free,
+            "the VEH counters must be lock-free");
+
         struct ArmedSite {
             const Site* spec;
             std::uint64_t at;
-            volatile LONG64 hits;
+            std::atomic<long long> hits{ 0 };   // recovered count (atomic, hook threads increment)
         };
         struct ArmedCall {
             const CallSite* spec;
             std::uint64_t at;
-            volatile LONG64 hits;
+            std::atomic<long long> hits{ 0 };
         };
 
         ArmedSite g_sites[kMaxSites];
@@ -43,66 +50,15 @@ namespace engine::fault_guard {
         const char* g_logTag = "fault-guard";
         PVOID g_veh = nullptr;
 
-        struct TextSection {
-            const std::uint8_t* at = nullptr;
-            std::size_t size = 0;
-        };
-
-        TextSection Text()
+        // The pinned RVA when its pattern still matches, else the unique match.
+        std::uint64_t Find(const Patterns::Pattern* pat, std::uint32_t rvaHint)
         {
-            static const TextSection text = [] {
-                TextSection t;
-                auto* exe = engine::exe::Bytes();
-                if (!exe)
-                    return t;
-                auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(exe);
-                if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-                    return t;
-                auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(exe + dos->e_lfanew);
-                auto* sec = IMAGE_FIRST_SECTION(nt);
-                for (int i = 0; i < nt->FileHeader.NumberOfSections; ++i)
-                    if (!std::memcmp(sec[i].Name, ".text", 5)) {
-                        t.at = exe + sec[i].VirtualAddress;
-                        t.size = sec[i].Misc.VirtualSize;
-                        break;
-                    }
-                return t;
-            }();
-            return text;
-        }
-
-        // The 201 RVA first (fast, exact), else the unique .text match. 0 = not found / not unique.
-        std::uint64_t Find(std::uint32_t rvaHint, const std::uint8_t* sig, int len)
-        {
-            if (!sig || len <= 0)
+            if (!pat)
                 return 0;
-            auto* exe = engine::exe::Bytes();
-            if (!exe)
-                return 0;
-            const auto n = static_cast<std::size_t>(len);
-            const std::uint8_t* cand = exe + rvaHint;
-            if (engine::ptr::Readable(reinterpret_cast<std::uintptr_t>(cand), n)
-                && !std::memcmp(cand, sig, n))
-                return reinterpret_cast<std::uint64_t>(cand);
-            const TextSection text = Text();
-            if (!text.at || text.size <= n)
-                return 0;
-            const std::uint8_t* p = text.at;
-            const std::uint8_t* end = text.at + text.size - n;
-            const std::uint8_t* at = nullptr;
-            while (p < end) {
-                const void* hit = std::memchr(p, sig[0], static_cast<std::size_t>(end - p));
-                if (!hit)
-                    break;
-                const auto* q = static_cast<const std::uint8_t*>(hit);
-                if (!std::memcmp(q, sig, n)) {
-                    if (at)
-                        return 0;   // not unique
-                    at = q;
-                }
-                p = q + 1;
-            }
-            return reinterpret_cast<std::uint64_t>(at);
+            std::uint8_t* const pinned = engine::exe::At(rvaHint);
+            if (engine::scan::Pinned(*pat, reinterpret_cast<std::uintptr_t>(pinned)))
+                return reinterpret_cast<std::uint64_t>(pinned);
+            return reinterpret_cast<std::uint64_t>(engine::scan::Unique(*pat));
         }
 
         // Is `rip` outside every loaded module? Fast reject for the low range and
@@ -185,7 +141,7 @@ namespace engine::fault_guard {
                 for (int k = 0; k < st.faultCount; ++k) {
                     if (rip != armed.at + static_cast<std::uint64_t>(st.faults[k].offset))
                         continue;
-                    const LONG n = static_cast<LONG>(InterlockedIncrement64(&armed.hits));
+                    const long long n = armed.hits.fetch_add(1, std::memory_order_relaxed) + 1;
                     if (n <= kRegisterLogs)
                         TO1_LOG("%s: %s recovered #%ld (%s): rip %llx rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx r8 %llx r9 %llx mode %d",
                             g_logTag, st.name, static_cast<long>(n), st.description,
@@ -234,7 +190,7 @@ namespace engine::fault_guard {
                 // the call's target must be outside every module (no callee code ran)
                 if (!OutsideEveryModule(rip))
                     return EXCEPTION_CONTINUE_SEARCH;
-                const LONG64 n = InterlockedIncrement64(&armed.hits);
+                const long long n = armed.hits.fetch_add(1, std::memory_order_relaxed) + 1;
                 if (n <= kRegisterLogs)
                     TO1_LOG("%s: %s recovered #%lld (%s): call to %llx returned 0 at +%x, rax %llx rcx %llx rbx %llx rsi %llx rdi %llx",
                         g_logTag, cv.name, static_cast<long long>(n), cv.description,
@@ -263,12 +219,14 @@ namespace engine::fault_guard {
     {
         if (g_siteCount >= kMaxSites)
             return 0;
-        const std::uint64_t at = Find(site.rvaHint, site.signature, site.signatureLength);
+        const std::uint64_t at = Find(site.pattern, site.rvaHint);
         if (!at) {
             TO1_LOG("%s: %s not armed (bytes missing / not unique)", g_logTag, site.name);
             return 0;
         }
-        g_sites[g_siteCount] = ArmedSite{ &site, at, 0 };
+        g_sites[g_siteCount].spec = &site;
+        g_sites[g_siteCount].at = at;
+        g_sites[g_siteCount].hits.store(0, std::memory_order_relaxed);
         ++g_siteCount;
         return 1;
     }
@@ -277,30 +235,32 @@ namespace engine::fault_guard {
     {
         if (g_callCount >= kMaxCalls)
             return 0;
-        const std::uint64_t at = Find(site.rvaHint, site.signature, site.signatureLength);
+        const std::uint64_t at = Find(site.pattern, site.rvaHint);
         if (!at) {
             TO1_LOG("%s: %s not armed (bytes missing / not unique)", g_logTag, site.name);
             return 0;
         }
-        g_calls[g_callCount] = ArmedCall{ &site, at, 0 };
+        g_calls[g_callCount].spec = &site;
+        g_calls[g_callCount].at = at;
+        g_calls[g_callCount].hits.store(0, std::memory_order_relaxed);
         ++g_callCount;
         return 1;
     }
 
     void Tick()
     {
-        static LONG64 seenSites[kMaxSites];
+        static long long seenSites[kMaxSites];
         for (int i = 0; i < g_siteCount; ++i) {
-            const LONG64 n = g_sites[i].hits;
+            const long long n = g_sites[i].hits.load(std::memory_order_relaxed);
             if (n <= kRegisterLogs || n == seenSites[i])
                 continue;
             TO1_LOG("%s: %s %lld recoveries total", g_logTag, g_sites[i].spec->name,
                 static_cast<long long>(n));
             seenSites[i] = n;
         }
-        static LONG64 seenCalls[kMaxCalls];
+        static long long seenCalls[kMaxCalls];
         for (int i = 0; i < g_callCount; ++i) {
-            const LONG64 n = g_calls[i].hits;
+            const long long n = g_calls[i].hits.load(std::memory_order_relaxed);
             if (n <= kRegisterLogs || n == seenCalls[i])
                 continue;
             TO1_LOG("%s: %s %lld recoveries total", g_logTag, g_calls[i].spec->name,

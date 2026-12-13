@@ -11,6 +11,7 @@
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net/audio/voipspike.hpp"
 #include "log.hpp"
 
@@ -49,7 +50,7 @@ namespace engine::clipfx {
     {
         static int cache = -1;
         static uint64_t at = 0;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (cache < 0 || now - at > core::kSidecarMs) {
             at = now;
             cache = engine::exe_side::Exists("t2r-sfx-joint-fallback-off.txt") ? 1 : 0;

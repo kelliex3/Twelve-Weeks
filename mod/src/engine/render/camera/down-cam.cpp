@@ -18,6 +18,7 @@
 #include "engine/script/world/raycast.hpp"
 #include "log.hpp"
 #include "engine/script/script.hpp"
+#include "engine/core/time/frame.hpp"
 #include "loader/boot.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/downed-state.hpp"
@@ -426,7 +427,7 @@ namespace {
             || std::fabs(loc[4]) > 1.01f)
             return;
         const uint64_t prone = PLAYER::IS_PRONE();
-        if (prone != ~0ULL && (prone & 0xff))
+        if (DC::AnswerTrue(prone))
             return;
 
                 const float axis[3] = { 0.0f, 0.0f, 1.0f };
@@ -559,7 +560,7 @@ void Tick()
         return;
     }
 
-    const uint64_t now = ::GetTickCount64();
+    const uint64_t now = ::engine::frame::Ms();
     float loc[8];
     if (engine::object::LocalPlayerWorld(loc) && engine::math::Bounded3(loc))
         SampleSpeed(loc, now);

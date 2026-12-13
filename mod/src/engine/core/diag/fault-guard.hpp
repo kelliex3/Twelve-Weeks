@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/exec/patterns.hpp"
+
 #include <cstdint>
 
 // Fail-soft recovery for engine faults at known instructions (ported from
@@ -27,8 +29,7 @@ namespace engine::fault_guard {
     struct Site {
         const char* name = nullptr;
         std::uint32_t rvaHint = 0;
-        const std::uint8_t* signature = nullptr;
-        int signatureLength = 0;
+        const Patterns::Pattern* pattern = nullptr;
         FaultPoint faults[4] = {};
         int faultCount = 0;
         Recovery recovery = Recovery::kReturnValue;
@@ -43,8 +44,7 @@ namespace engine::fault_guard {
     struct CallSite {
         const char* name = nullptr;
         std::uint32_t rvaHint = 0;
-        const std::uint8_t* signature = nullptr;
-        int signatureLength = 0;
+        const Patterns::Pattern* pattern = nullptr;
         int returnOffsets[2] = {};
         int returnCount = 0;
         const char* description = nullptr;

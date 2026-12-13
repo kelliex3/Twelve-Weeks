@@ -8,6 +8,7 @@
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/exec/scan.hpp"
 #include "engine/script/script.hpp"
+#include "engine/types/color.hpp"
 #include "sid/sid.hpp"
 #include "log.hpp"
 
@@ -69,10 +70,11 @@ namespace engine::debugdraw {
 		{
 			const uint64_t p1 = MEMORY::ALLOC_POINT(from.x, from.y, from.z, 0);
 			const uint64_t p2 = MEMORY::ALLOC_POINT(to.x, to.y, to.z, 0);
+			const engine::types::Color32 c = engine::types::Color32::From(color);
 			const uint64_t col = MEMORY::ALLOC_VECTOR({
-				static_cast<float>(color & 0xFF) / 255.0f,
-				static_cast<float>((color >> 8) & 0xFF) / 255.0f,
-				static_cast<float>((color >> 16) & 0xFF) / 255.0f });
+				static_cast<float>(c.r) / 255.0f,
+				static_cast<float>(c.g) / 255.0f,
+				static_cast<float>(c.b) / 255.0f });
 			if (!ValidDcHandle(p1) || !ValidDcHandle(p2) || !ValidDcHandle(col))
 				return;
 

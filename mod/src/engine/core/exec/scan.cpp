@@ -76,6 +76,23 @@ namespace engine::scan {
         return p.find(bytes, pat.size) == bytes;
     }
 
+    std::uint8_t* Unique(const Patterns::Pattern& pat)
+    {
+        std::uint8_t* const base = engine::exe::Bytes();
+        if (!base)
+            return nullptr;
+        const auto size = Utility::memory::get_module_size(
+            reinterpret_cast<HMODULE>(base)).value_or(0);
+        if (size < pat.size)
+            return nullptr;
+        Utility::memory::Pattern p(pat);
+        std::uint8_t* hit = p.find(base, size);
+        if (!hit)
+            return nullptr;
+        std::uint8_t* const rest = hit + 1;
+        return p.find(rest, size - static_cast<std::size_t>(rest - base)) ? nullptr : hit;
+    }
+
     bool Rel32Targets(std::uintptr_t at, std::size_t rel32Offset, std::uintptr_t target)
     {
         const std::uintptr_t operand = at + rel32Offset;

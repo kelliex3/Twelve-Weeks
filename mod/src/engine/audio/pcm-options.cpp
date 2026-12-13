@@ -6,6 +6,7 @@
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <cstdint>
 
@@ -46,7 +47,7 @@ namespace engine::pcm {
         {
             static Snapshot cached;
             static uint64_t at = 0;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             if (at && now - at < 2000)
                 return cached;
             at = now;

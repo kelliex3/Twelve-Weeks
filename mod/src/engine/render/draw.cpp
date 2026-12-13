@@ -2,6 +2,7 @@
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "sid/sid.hpp"
+#include "engine/types/color.hpp"
 #include "loader/config.hpp"
 #include "log.hpp"
 
@@ -127,10 +128,10 @@ namespace {
 					if (color_iter != color_map.end()) {
 						// Multiply tag color's alpha by defaultColor's alpha (master opacity)
 						// This lets callers fade tagged text by passing a faded defaultColor.
-						uint8_t defaultAlpha = (defaultColor >> 24) & 0xFF;
-						uint8_t tagAlpha = (color_iter->second >> 24) & 0xFF;
-						uint8_t finalAlpha = (tagAlpha * defaultAlpha) / 255;
-						currentColor = (color_iter->second & 0x00FFFFFF) | (uint32_t(finalAlpha) << 24);
+						const engine::types::Color32 def = engine::types::Color32::From(defaultColor);
+						const engine::types::Color32 tag = engine::types::Color32::From(color_iter->second);
+						const uint8_t finalAlpha = (tag.a * def.a) / 255;
+						currentColor = tag.WithAlpha(finalAlpha).rgba;
 					}
 					color_stack.push_back(currentColor);
 					text = close_tag + 1;

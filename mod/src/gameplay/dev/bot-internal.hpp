@@ -20,8 +20,7 @@ namespace gameplay::bot {
             uint64_t t0 = 0, cmdMs = 0, pollMs = 0, a0 = 0, a1 = 0;
             int      i0 = 0, i1 = 0;
             float    f0 = 0.0f, f1 = 0.0f;
-            uint64_t mtimeLo = 0;
-            unsigned mtimeHi = 0;
+            uint64_t mtime = 0;   // t2r-bot.txt last-write stamp
             float    maxhp = 0.0f;
             // pad steering
             float    pv[2] = {};

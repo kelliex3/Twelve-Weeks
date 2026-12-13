@@ -225,7 +225,7 @@ namespace engine::backpack_prop {
     {
         static int v = -1;
         static uint64_t next = 0;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (v < 0 || now >= next) {
             next = now + 3000;
             int nv = 150;

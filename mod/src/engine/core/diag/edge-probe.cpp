@@ -19,6 +19,7 @@
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 
 #ifndef T2R_RELEASE
@@ -93,7 +94,7 @@ namespace engine::edge_probe {
         {
             static uint64_t at = 0;
             static int v = 0;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             if (!at || now - at > 60) {
                 at = now;
                 v = engine::flag::Present("t2r-edgeprobe.txt") ? 1 : 0;
@@ -164,7 +165,7 @@ namespace engine::edge_probe {
         void HookBody(SafetyHookContext& ctx)
         {
             if (!EpOn()) return;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             if (now < g_last + kReportMs || InterlockedCompareExchange(&g_busy, 1, 0) != 0) return;
 
             const auto* list = reinterpret_cast<const uint8_t*>(ctx.rsi);
@@ -174,7 +175,7 @@ namespace engine::edge_probe {
                 ? reinterpret_cast<const float*>(ctx.rsp + 0x30) : nullptr;
             Gather(list, set, sph, static_cast<uint32_t>(ctx.r15), static_cast<uint32_t>(ctx.r13));
 
-            g_last = GetTickCount64();
+            g_last = ::engine::frame::Ms();
             if (g_last - now > 50) TO1_LOG("edgeprobe: report took %u ms", static_cast<unsigned>(g_last - now));
             InterlockedExchange(&g_busy, 0);
         }

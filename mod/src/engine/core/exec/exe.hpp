@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // The two module images the mod runs in, and the typed view onto them.
@@ -44,5 +45,17 @@ namespace engine::exe {
     {
         return reinterpret_cast<T*>(GameModule() + rva);
     }
+
+    // One mapped section of the game image.
+    struct Section {
+        std::uint8_t* base = nullptr;  // section virtual address
+        std::size_t   size = 0;        // VirtualSize
+    };
+
+    // The section named `name` (e.g. ".rdata"), or an empty Section. The one
+    // place a feature asks the PE header about the image layout.
+    Section FindSection(const char* name) noexcept;
+    // The same for an explicit module image (e.g. OwnModule()).
+    Section FindSection(const char* name, std::uintptr_t module) noexcept;
 
 } // namespace engine::exe

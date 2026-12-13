@@ -15,6 +15,13 @@ typedef uint64_t StringId64;
 inline constexpr uint64_t kFnvOffset64 = 0xCBF29CE484222325ull;
 inline constexpr uint64_t kFnvPrime64 = 0x100000001B3ull;
 
+// One FNV-1a 64 step: fold `v` (a byte, or any packed value) into `h`.
+// `v` is uint64_t so a char argument converts exactly as `h ^ c` did.
+constexpr uint64_t Fnv1aStep(uint64_t h, uint64_t v)
+{
+    return kFnvPrime64 * (h ^ v);
+}
+
 constexpr StringId64 ToStringId64(const char* str)
 {
     uint64_t base = kFnvOffset64;
@@ -22,7 +29,7 @@ constexpr StringId64 ToStringId64(const char* str)
     {
         while (*str)
         {
-            base = kFnvPrime64 * (base ^ *str++);
+            base = Fnv1aStep(base, *str++);
         }
     }
     return base;
@@ -35,7 +42,7 @@ constexpr StringId64 ToStringId64(const char* str, size_t len)
 {
     uint64_t base = kFnvOffset64;
     for (size_t i = 0; i < len; ++i)
-        base = kFnvPrime64 * (base ^ str[i]);
+        base = Fnv1aStep(base, str[i]);
     return base;
 }
 

@@ -330,7 +330,7 @@ namespace engine::clipfx {
     {
         if (!name || !cache || !chk)
             return false;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (*cache < 0 || now - *chk > core::kSidecarMs) {
             *chk = now;
             *cache = engine::exe_side::Exists(name) ? 1 : 0;

@@ -18,6 +18,9 @@ namespace engine::scan {
     // known); it never scans. Use it instead of local memcmp arrays.
     bool Pinned(const Patterns::Pattern& pat, std::uintptr_t at);
 
+    // The UNIQUE match of `pat` in the game image, or nullptr (none / not unique).
+    std::uint8_t* Unique(const Patterns::Pattern& pat);
+
     // Does the rel32 operand at `at + rel32Offset` resolve to `target`?
     // (The next instruction is at `at + rel32Offset + 4`.) One named home for
     // call-site displacement checks.

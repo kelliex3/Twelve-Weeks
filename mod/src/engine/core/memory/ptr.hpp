@@ -6,8 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 #include "engine/core/time/perf.hpp"
+#include "engine/core/time/frame.hpp"
 
 // Ported from tools/ext/t2r-ext.c's IsBadReadPtr guards, which every feature used before
 // touching an engine pointer it did not own. VirtualQuery answers the same question
@@ -20,8 +22,19 @@
 // A worker thread proactively re-validates every region a caller used in the last
 // BW_IDLE_MS once its answer is BW_REFRESH_MS old, so a used region never ages into
 // a synchronous query. Its detail counters feed perf30b.
+//
+// This is a guard, not a lock: the region can be freed or re-protected between the
+// answer and the dereference (TOCTOU). It fails closed for the common case; the
+// reactive layer for the races it cannot catch is engine/core/diag/fault-guard.
 
 namespace engine::ptr {
+
+    // Is [p, p+bytes) inside [base, base+size)? Subtracts instead of adding,
+    // so neither p + bytes nor base + size can wrap around.
+    inline bool SpanWithin(uintptr_t p, size_t bytes, uintptr_t base, size_t size)
+    {
+        return p >= base && p - base <= size && bytes <= size - (p - base);
+    }
 
     namespace bw {
 
@@ -46,7 +59,7 @@ namespace engine::ptr {
         {
             for (;;) {
                 Sleep(100);
-                const uint64_t now = GetTickCount64();
+                const uint64_t now = ::engine::frame::Ms();
                 const int n = g_n.load(std::memory_order_relaxed);
                 for (int i = 0; i < n; ++i) {
                     Entry& e = g_e[i];
@@ -61,7 +74,7 @@ namespace engine::ptr {
                     bool ok = false;
                     if (VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
                         ok = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
-                          && q <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+                          && SpanWithin(q, 0, reinterpret_cast<uintptr_t>(mbi.BaseAddress), mbi.RegionSize);
                     e.ok.store(ok, std::memory_order_relaxed);
                     e.at.store(now, std::memory_order_relaxed);
                     e.busy.store(0, std::memory_order_release);
@@ -83,13 +96,13 @@ namespace engine::ptr {
         inline Hit Serve(uintptr_t p, size_t n, bool* ok)
         {
             EnsureWorker();
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             const int cnt = g_n.load(std::memory_order_relaxed);
             for (int i = 0; i < cnt; ++i) {
                 Entry& e = g_e[i];
                 const uintptr_t lo = e.lo.load(std::memory_order_relaxed);
                 const uintptr_t hi = e.hi.load(std::memory_order_relaxed);
-                if (p < lo || p + n > hi) continue;
+                if (p < lo || p > hi || n > hi - p) continue;
                 const uint64_t at = e.at.load(std::memory_order_relaxed);
                 if (!at || now - at > kIdleMs) continue;
                 e.use.store(now, std::memory_order_relaxed);
@@ -102,11 +115,13 @@ namespace engine::ptr {
 
         inline void Store(uintptr_t p, size_t n, bool ok)
         {
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             const int cnt = g_n.load(std::memory_order_relaxed);
             for (int i = 0; i < cnt; ++i) {
                 Entry& e = g_e[i];
-                if (p >= e.lo.load(std::memory_order_relaxed) && p + n <= e.hi.load(std::memory_order_relaxed)) {
+                const uintptr_t lo = e.lo.load(std::memory_order_relaxed);
+                const uintptr_t hi = e.hi.load(std::memory_order_relaxed);
+                if (p >= lo && p <= hi && n <= hi - p) {
                     e.ok.store(ok, std::memory_order_relaxed);
                     e.at.store(now, std::memory_order_relaxed);
                     e.use.store(now, std::memory_order_relaxed);
@@ -135,8 +150,7 @@ namespace engine::ptr {
             bool res = false;
             if (VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi))) {
                 if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
-                    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-                    res = p + bytes <= regionEnd;
+                    res = SpanWithin(p, bytes, reinterpret_cast<uintptr_t>(mbi.BaseAddress), mbi.RegionSize);
                     if (res && write)
                         res = (mbi.Protect & (PAGE_READONLY | PAGE_EXECUTE_READ)) == 0;
                 }
@@ -156,7 +170,9 @@ namespace engine::ptr {
         // and write checks.
         inline bool Cached(uintptr_t p, size_t bytes, bool write)
         {
-            if (!p) return false;
+            // A span that wraps around the address space can never be valid;
+            // rejecting it also keeps p + n safe when the end is stored.
+            if (!p || bytes > UINTPTR_MAX - p) return false;
             bool ok = false;
             switch (bw::Serve(p, bytes, &ok)) {
             case bw::Hit::kFresh: engine::perf::BwNote(engine::perf::kBwFresh); return ok;
@@ -205,7 +221,7 @@ namespace engine::ptr {
 
         inline bool Covers(const Region& r, uintptr_t p, size_t bytes)
         {
-            return r.ok && p + bytes <= r.base + r.size;
+            return r.ok && SpanWithin(p, bytes, r.base, r.size);
         }
 
     } // namespace detail
@@ -215,6 +231,29 @@ namespace engine::ptr {
         return detail::Cached(p, bytes, false);
     }
 
+    // What the page table says about the region holding `p` (diagnostics only).
+    struct RegionFacts {
+        std::uintptr_t base = 0;
+        std::size_t    size = 0;
+        std::uintptr_t allocationBase = 0;
+        DWORD          state = 0, protect = 0, type = 0;
+    };
+    inline RegionFacts RegionOf(std::uintptr_t p)
+    {
+        RegionFacts f;
+        if (!p) return f;
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof(mbi)))
+            return f;
+        f.base = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
+        f.size = mbi.RegionSize;
+        f.allocationBase = reinterpret_cast<std::uintptr_t>(mbi.AllocationBase);
+        f.state = mbi.State;
+        f.protect = mbi.Protect;
+        f.type = mbi.Type;
+        return f;
+    }
+
     // Typed convenience: is this object pointer readable for `bytes`?
     template <typename T>
     inline bool Readable(const T* p, size_t bytes = sizeof(T))
@@ -222,12 +261,14 @@ namespace engine::ptr {
         return p && Readable(reinterpret_cast<uintptr_t>(p), bytes);
     }
 
-    // Typed array convenience: `count` elements of T at p. Callers clamp the
-    // count first, so the product cannot overflow.
+    // Typed array convenience: `count` elements of T at p. The count is checked
+    // against the largest representable span first, so the product cannot
+    // overflow (callers may still clamp the count for their own reasons).
     template <typename T>
     inline bool ReadableArray(const T* p, size_t count)
     {
-        return p && Readable(reinterpret_cast<uintptr_t>(p), count * sizeof(T));
+        return p && count <= (std::numeric_limits<size_t>::max)() / sizeof(T)
+            && Readable(reinterpret_cast<uintptr_t>(p), count * sizeof(T));
     }
 
     // Typed, validated load: T{} when [p, p+sizeof(T)) is not readable.
@@ -259,13 +300,6 @@ namespace engine::ptr {
             return false;
         std::memcpy(p, &value, sizeof value);
         return true;
-    }
-
-    // Typed convenience: is this object pointer writable for `bytes`?
-    template <typename T>
-    inline bool Writable(T* p, size_t bytes = sizeof(T))
-    {
-        return p && Writable(reinterpret_cast<uintptr_t>(p), bytes);
     }
 
     // Is [p, p+bytes) committed executable memory? The one "is this code?" answer

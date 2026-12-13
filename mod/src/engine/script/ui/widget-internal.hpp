@@ -8,6 +8,7 @@
 
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
@@ -69,7 +70,7 @@ namespace engine::widget {
         // restarted when the top page changes. Returns true when the write should go out.
         bool Due(int kind, uint64_t w, uint64_t v)
         {
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             const uint64_t tp  = TopPage();
             if (tp != g_duePage) {
                 g_duePage = tp;

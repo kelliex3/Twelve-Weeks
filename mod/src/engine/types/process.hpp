@@ -93,6 +93,18 @@ namespace engine::types {
     static_assert(offsetof(SubMesh, renderMesh) == 0x1e0);
 
     // ---- MeshInstance (stride 0x390): one mesh of the draw control --------------------
+    // +0x38a mode-hide bits: bit 0 applies when DrawControl's mode selector
+    // (drawFlags bit 2) is set, bit 1 when it is clear.
+    union ModeHideBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t hideInModeA : 1;   // selected when the mode selector is set
+            std::uint8_t hideInModeB : 1;   // selected when it is clear
+            std::uint8_t reserved    : 6;
+        };
+    };
+    static_assert(sizeof(ModeHideBits) == 1);
+
     struct MeshInstance {
         std::uint8_t reserved00[0x28];
         StringId64   sid;                       // +0x28
@@ -104,7 +116,7 @@ namespace engine::types {
         std::uint8_t scriptVisible2;            // +0x386
         std::uint8_t scriptVisible3;            // +0x387
         std::uint8_t reserved388[2];
-        std::uint8_t modeHideFlags;             // +0x38a
+        ModeHideBits modeHideFlags;             // +0x38a
         std::uint8_t reserved38B[5];
 
         // The script mask pair the engine ANDs for the draw decision.
@@ -112,7 +124,7 @@ namespace engine::types {
         // The per-piece "hide in this mode" bit, selected by the control's mode flag.
         bool ModeHidden(bool modeFlagBit2) const noexcept
         {
-            return modeFlagBit2 ? (modeHideFlags & 1) != 0 : ((modeHideFlags >> 1) & 1) != 0;
+            return modeFlagBit2 ? modeHideFlags.hideInModeA : modeHideFlags.hideInModeB;
         }
     };
     static_assert(sizeof(MeshInstance) == 0x390);
@@ -122,13 +134,27 @@ namespace engine::types {
     static_assert(offsetof(MeshInstance, modeHideFlags) == 0x38a);
 
     // ---- DrawControl: the per-process mesh visibility table ----------------------------
+    // +0x40 draw flags. Only bit 2 is understood: it selects which mode-hide bit
+    // of MeshInstance applies. The low two bits are folded into visdiag's own
+    // signature; the rest are engine-owned.
+    union DrawFlagBits {
+        std::uint32_t raw;
+        struct {
+            std::uint32_t low0       : 1;
+            std::uint32_t low1       : 1;
+            std::uint32_t modeSelect : 1;   // bit 2
+            std::uint32_t reserved   : 29;
+        };
+    };
+    static_assert(sizeof(DrawFlagBits) == 4);
+
     struct DrawControl {
         std::uint8_t  reserved00[8];
         MeshInstance* instances;                // +0x08
         std::uint8_t  reserved10[4];
         std::uint32_t instanceCount;            // +0x14
         std::uint8_t  reserved18[0x40 - 0x18];
-        std::uint32_t drawFlags;                // +0x40  (bit 2 selects the mode-hide bit)
+        DrawFlagBits  drawFlags;                // +0x40
         std::uint8_t  reserved44[0x48 - 0x44];
         std::uint8_t  visible0;                 // +0x48
         std::uint8_t  visible1;                 // +0x49
@@ -138,7 +164,7 @@ namespace engine::types {
 
         bool Visible() const noexcept { return visible0 && visible1 && visible2; }
         bool HidePending() const noexcept { return hideUntil != -1; }
-        bool ModeFlagBit2() const noexcept { return (drawFlags & 4) != 0; }
+        bool ModeFlagBit2() const noexcept { return drawFlags.modeSelect; }
     };
     static_assert(sizeof(DrawControl) == 0x58);
     static_assert(offsetof(DrawControl, instances) == 0x08);

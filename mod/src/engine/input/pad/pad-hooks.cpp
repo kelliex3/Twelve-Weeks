@@ -11,6 +11,7 @@
 #include "engine/input/pad/pad-raw.hpp"
 
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 
 #include <windows.h>
@@ -37,7 +38,7 @@ namespace engine::pad {
         {
             void* jp = reinterpret_cast<void*>(ctx.rcx);
             uint8_t* pad = reinterpret_cast<uint8_t*>(ctx.rdx);
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
 
             // Every Joypad::Update call is a real-input source, whatever joypad it is
             // for. Read the device BEFORE Apply() so a dev bot's injected press never
@@ -73,7 +74,7 @@ namespace engine::pad {
                 return;
 
             found->readsAll.fetch_add(1, std::memory_order_relaxed);
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             if (now - found->seenMs.load(std::memory_order_relaxed) > 1000 ||
                 jp != found->joypad.load(std::memory_order_relaxed)) {
                 found->seenMs.store(now, std::memory_order_relaxed);
@@ -103,7 +104,7 @@ namespace engine::pad {
         {
             const uint8_t answer = g_steamHook.fastcall<uint8_t>(jp, cmd, sid, r9);
             CommandWatch* w = commands::Find(sid);
-            track::NoteSteamRead(jp, w ? &w->si : nullptr, answer != 0, GetTickCount64());
+            track::NoteSteamRead(jp, w ? &w->si : nullptr, answer != 0, ::engine::frame::Ms());
             if (!w)
                 return answer;
             w->readsAll.fetch_add(1, std::memory_order_relaxed);

@@ -11,6 +11,7 @@
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/exec/scan.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net/helpcall/helpcall.hpp"
 #include "net/match/net-player.hpp"
 #include "log.hpp"
@@ -110,7 +111,7 @@ namespace engine::highlight {
     {
         static float v = kLevTintDefault;
         static uint64_t at = 0;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (at && now - at < 2000)
             return v;
         at = now;

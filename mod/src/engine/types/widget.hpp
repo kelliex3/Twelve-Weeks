@@ -1,0 +1,68 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// The GUI2 widget object prefix the mod reads. The engine's widget is larger;
+// these are the fields the mod touches, at the ext's offsets. Every reader
+// validates the extent it needs before loading a field, so a game update that
+// moves the layout fails closed instead of reading garbage.
+//
+// The icon scan range sits past this prefix: DpwTex probes the widget's pointer
+// fields there for the first string that names an image (the item's icon).
+namespace engine::types {
+
+    // The icon scan: pointer fields starting at +0x3c0, one pointer apart,
+    // running to +0x680 (the widget is at least this large).
+    inline constexpr std::size_t kWidgetIconFirst = 0x3c0;
+    inline constexpr std::size_t kWidgetIconSlots = 0x58;   // (0x680 - 0x3c0) / 8
+    inline constexpr std::size_t kWidgetIconLast  = kWidgetIconFirst + kWidgetIconSlots * sizeof(std::uint64_t);
+    // How many pointers one candidate field may hold.
+    inline constexpr int         kWidgetIconArray = 4;
+
+    // The widget's base prefix: the vtable pointer every widget starts with.
+    struct WidgetBase {
+        std::uintptr_t vtable;                          // +0x00
+    };
+    static_assert(sizeof(WidgetBase) == sizeof(std::uintptr_t));
+
+    // +0x229 widget flags. Bit 4 is the only one the mod reads: the widget is
+    // visible. The rest are engine-owned.
+    union WidgetFlagBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t reserved0 : 4;
+            std::uint8_t visible   : 1;   // bit 4
+            std::uint8_t reserved5 : 3;
+        };
+    };
+    static_assert(sizeof(WidgetFlagBits) == 1);
+
+    struct WidgetView {
+        std::uint8_t  reserved000[0x229];
+        WidgetFlagBits flags;                           // +0x229: bit 4 = visible
+        std::uint8_t  reserved22a[0x2d4 - 0x22a];
+        float         drawAlpha;                        // +0x2d4
+        std::uint8_t  reserved2d8[0x3bc - 0x2d8];
+        float         ownAlpha;                         // +0x3bc
+        std::uint64_t icons[kWidgetIconSlots];          // +0x3c0 .. +0x680
+    };
+    static_assert(offsetof(WidgetView, flags) == 0x229);
+    static_assert(offsetof(WidgetView, drawAlpha) == 0x2d4);
+    static_assert(offsetof(WidgetView, ownAlpha) == 0x3bc);
+    static_assert(offsetof(WidgetView, icons) == kWidgetIconFirst);
+    static_assert(sizeof(WidgetView) == kWidgetIconLast);
+
+    // The hover byte sits INSIDE the icon scan range, so it is an overlay view.
+    struct WidgetHover {
+        std::uint8_t reserved000[0x410];
+        std::uint8_t hovered;                           // +0x410: nonzero = under the cursor
+    };
+    static_assert(offsetof(WidgetHover, hovered) == 0x410);
+
+    inline bool WidgetHovered(const WidgetView* w) noexcept
+    {
+        return w && reinterpret_cast<const WidgetHover*>(w)->hovered != 0;
+    }
+
+} // namespace engine::types

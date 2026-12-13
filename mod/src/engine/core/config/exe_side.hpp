@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <cstdio>
 
 // Ported from tools/ext/t2r-ext.c (ExeSideOpen + the fa_poll "not there" cache).
@@ -20,6 +21,11 @@ namespace engine::exe_side {
 
     // Read-only cached existence check (no fopen).
     bool Exists(const char* name);
+
+    // Last-write time of `name` next to the exe (FILETIME ticks), 0 when absent
+    // or unreadable. A feature only asks "did the file change?"; the Win32
+    // file-info details stay here.
+    uint64_t WriteStamp(const char* name);
 
     // fopen() of `name` next to the exe. Read opens consult the presence cache; write
     // opens invalidate it. nullptr on failure (missing file / unbuildable path).

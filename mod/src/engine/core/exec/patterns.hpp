@@ -22,6 +22,7 @@ namespace Patterns {
 		constexpr uint64_t kSeed = 0x2545F4914F6CDD1Dull;
 #endif
 		constexpr uint16_t kWildcard = 0x100;
+		constexpr uint16_t kStoredMask = 0x1FF;   // 8 value bits + the wildcard bit
 
 		constexpr uint16_t Mask(size_t index) {
 			const uint64_t x = engine::math::Mix64(
@@ -79,7 +80,7 @@ namespace Patterns {
 		}
 
 		constexpr int32_t Decode(uint16_t stored, size_t index) {
-			const uint16_t value = static_cast<uint16_t>((stored ^ Mask(index)) & 0x1FF);
+			const uint16_t value = static_cast<uint16_t>((stored ^ Mask(index)) & kStoredMask);
 			return (value & kWildcard) ? -1 : static_cast<int32_t>(value);
 		}
 	}
@@ -122,6 +123,11 @@ namespace Patterns {
 	TO1_PATTERN(SkelOverrideHook_2, L"48 83 EC 38 ?? ?? ?? ?? 06 ?? ?? ?? ?? 74 49");
 	TO1_PATTERN(TestTasksMenu, L"48 89 5c 24 08 48 89 74 24 10 48 89 7c 24 18 55 41 54 41 55 41 56 41 57 48 8b ec 48 83 ec 70 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 f8 b9 e0 00 00 00", +0x92);
 	TO1_PATTERN(LevelDefDebugBreak, L"e8 81 ad 77 ff cc 48 85 f6 0f 84 93 00 00 00 33 c9 ff d6 e9 8a 00 00 00 48 85 db 75 68 e8 e4 b3 77");
+	// LevelDefCollection's own hash-table entries, pinned at addresses::kLevelDef*.
+	// Only the prologues the rebuild relies on (probing order / occupancy bitmap).
+	TO1_PATTERN(LevelDefFind,   L"48 89 5c 24 08 48 89 6c");
+	TO1_PATTERN(LevelDefInsert, L"4c 8b dc 49 89 5b");
+	TO1_PATTERN(LevelDefInit,   L"48 89 5c 24 18");
 	TO1_PATTERN(FileSystem_MountArchiveSync, L"40 53 55 56 57 41 54 41 56 41 57 48 81 ec 40 08 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 30 08 00 00 48 8b bc 24 a0 08 00 00 49 8b e8 4d 8b f9 4c 8b f2 48 8b cd 48 8d 54 24 30 45 33 c9 41 b8 ff 03 00 00");
 	TO1_PATTERN(StorageCore_OpenFileUtf8, L"40 53 48 81 ec 50 02 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 84 24 40 02 00 00 48 8b d9 c7 44 24 28 04 01 00 00 48 8d 44 24 30 4c 8b c2 33 d2 48 89 44 24 20 b9 e9 fd 00 00 41 b9 ff ff ff ff");
 	TO1_PATTERN(FileSystem_ArchiveSystem_Add, L"40 55 53 56 57 41 54 41 55 41 56 41 57 48 8d ac 24 f8 fb ff ff 48 81 ec 08 05 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 85 f0 03 00 00 45 8b e1 49 8b f8 4c 8b f2 48 8b f1 48 85 d2 0f 84 c4 03 00 00 4d 85 c0 0f 84 bb 03 00 00 48 c7");
@@ -291,5 +297,70 @@ namespace Patterns {
 #else
 	TO1_PATTERN(ClipfxSjfMode2, L"85 d2 0f 84 50 02 00 00");
 #endif
+
+	TO1_PATTERN(CrashReloc, L"49 8b 0c 24 49 03 cf 48 8b 01 4c 8b cf 4c 8b c6 49 8b d6 ff 50 60 48 ff c3 4c 03 fd");
+	TO1_PATTERN(CrashReloc48, L"48 8b 41 48 48 83 c1 48 48 ff 60 08 cc");
+	TO1_PATTERN(CrashAnimRing, L"49 8b cf 49 8b 07 ff 50 08 8b 08 89 8c fd 90 05 00 00");
+	TO1_PATTERN(CrashParent, L"48 8b 81 80 00 00 00 48 85 c0 74 0e 48 8b 40 30 48 85 c0 74 05 48 8b 40 08 c3");
+	TO1_PATTERN(CrashStateChk, L"48 8b 81 98 00 00 00 48 85 c0 74 14 48 8b 00 48 85 c0 74 0c 48 8b 40 10 48 39 50 18 0f 94 c0 c3 32 c0 c3");
+	TO1_PATTERN(CrashLegIk, L"48 8b 00 48 83 c4 28 48 ff a0 80 00 00 00 33 c0 48 83 c4 28 c3");
+	TO1_PATTERN(CrashJoint, L"48 8b 89 c0 01 00 00 b8 ff ff ff ff 48 85 c9 74 08 45 33 c0");
+	TO1_PATTERN(CrashAnimCtl, L"48 8b 81 c0 01 00 00 c3 cc cc cc cc cc cc cc cc");
+	TO1_PATTERN(CrashCBody, L"48 8b 81 b0 01 00 00 c3 cc cc cc cc cc cc cc cc");
+	TO1_PATTERN(CrashLegFlag, L"48 8b 81 98 08 00 00 48 85 c0 74 0c 48 8b 80 40 01 00 00 0f b6 40 44 c3 c3");
+	TO1_PATTERN(CrashLyrReloc, L"41 8b cf 4c 8b ce 48 c1 e1 09 4c 8b c5 48 03 8b 48 06 00 00 49 8b d6 48 8b 01 ff 50 50 41 ff c7");
+	TO1_PATTERN(CrashPhoto, L"e8 b0 eb 80 00 cc 48 85 db 74 04 33 c9 ff d3");
+	TO1_PATTERN(CrashLyrList, L"49 8b e8 33 db 48 8b f2 48 8b f9 39 99 40 06 00 00 76 2b");
+	TO1_PATTERN(CrashCtlBit, L"39 88 94 00 00 00 75 09 4c 8b f0 90 c6 40 32 01 90 49 8b ae a8 04 00 00");
+	TO1_PATTERN(CrashCtlArr, L"48 8b 84 fc a0 00 00 00 48 8b b0 a8 04 00 00 48 8b ce e8");
+	TO1_PATTERN(CrashFgJoint, L"48 81 c6 90 04 00 00 0f 84 db 00 00 00 88 9e 80 00 00 00 48 89 6c 24 78 8b eb 41 39 18 0f");
+	TO1_PATTERN(CrashFgInst, L"48 8b 5c 24 48 eb 04 4c 8d 77 30 41 f6 06 03 4c 8d 6f 30");
+	TO1_PATTERN(CrashKeyWalk, L"49 8b 3c 24 49 03 fe 49 8b 07 48 8d 55 b7 49 8b cf ff 50 08 8b 08 39 4f");
+	TO1_PATTERN(CrashFseA, L"49 8b 46 08 48 8d 0c 76 48 c1 e1 05 40 88 7c 01 4d eb 31 48");
+	TO1_PATTERN(CrashFseB, L"44 89 3c b0 4d 85 f6 74 11 49 8b 46 08 48 8d 0c 76 48 c1 e1 05 44 88 7c 01 4d");
+	TO1_PATTERN(CrashRelMem, L"48 8b 8b b8 06 00 00 48 85 c9 74 30 48 8b 01 4c 8b cf 4c 8b c6 48 8b d5 ff 50 08 48 8b 8b b8 06 00 00 48 85 c9 74 15 48");
+	TO1_PATTERN(CrashCtlLis, L"48 8b 8b f0 00 00 00 48 85 c9 74 29 48 8b 01 ff 50 08 a8 01 74 1f 48");
+	TO1_PATTERN(CrashMelee, L"48 85 c0 74 12 48 8b 10 48 8b c8 ff 92 90 0e 00 00 48 85 c0 0f 95 c3 48 89 1f 48");
+	TO1_PATTERN(CrashAnimKey, L"48 85 c0 74 2e 48 8b 08 48 8d 54 24 60 4c 8b 41 08 48 8b c8 41 ff d0 48 8b 0e");
+	TO1_PATTERN(CrashVRead, L"48 8b 4d 08 48 85 c9 0f 84 11 04 00 00 48 8b 01 ff 50 18 84 c0");
+	TO1_PATTERN(CrashVc662, L"48 8b 01 4c 8b cf 4c 8b c6 48 8b d5 ff 50 38 48 8b 4b 18 48 85 c9 74 12");
+	TO1_PATTERN(CrashVc16b, L"48 8b 01 ff 50 28 48 8b 07 48 8b cf ff 50 28 48 8b 4f 50");
+	TO1_PATTERN(CrashVc20e, L"48 83 38 00 75 46 48 8b 07 48 8b cf ff 50 30");
+	TO1_PATTERN(CrashVc119, L"48 8b 07 48 8b 98 98 02 00 00 48 8b 06 ff 90 a0 02 00 00 c5 f8 28 c8 48 8b cf ff d3");
+	TO1_PATTERN(CrashVc160, L"48 8b 41 10 48 89 43 20 48 8b 01 ff 50 18 48 8b 4b 10 33 d2 48 8b 01 ff 10 33 c0");
+	TO1_PATTERN(CrashVc129, L"48 8b 4d 08 48 85 c9 0f 84 11 04 00 00 48 8b 01 ff 50 18 84 c0");
+
+	// holster tracer: the eight engine entries it mid-hooks, pinned at their RVAs
+	// (addresses::kHolster*). Each is a prologue, not a whole function; the rel32
+	// of a leading jcc is a wildcard.
+	TO1_PATTERN(HolsterSitePutIn,             L"4d 85 c0 0f 84 ?? ?? ?? ?? 4c 8b dc 56 57");
+	TO1_PATTERN(HolsterSitePutWeapon,         L"48 85 d2 0f 84 ?? ?? ?? ?? 55 56 57 48 8d ac 24 60 ff ff ff");
+	TO1_PATTERN(HolsterSiteReparent,          L"40 53 56 57 41 54 41 56 41 57 48 81 ec f8 03 00 00");
+	TO1_PATTERN(HolsterSiteNpcHolster,        L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
+	TO1_PATTERN(HolsterSiteNpcGrip,           L"48 89 5c 24 18 48 89 74 24 20 57 41 56 41 57");
+	TO1_PATTERN(HolsterSiteNpcGestureHolster, L"40 53 56 57 41 54 41 56 48 81 ec 00 01 00 00");
+	TO1_PATTERN(HolsterSiteNpcGestureUnholster, L"40 53 56 57 41 54 41 56 48 81 ec 00 01 00 00");
+	TO1_PATTERN(HolsterSiteNpcQuick,          L"48 89 5c 24 10 48 89 6c 24 18 56 57 41 56");
+
+	// settings probe / fail-soft / guard: the AllocSetting assert block and its
+	// epilogue, and NewSetting's prologue, pinned at addresses::kSettings*.
+	TO1_PATTERN(SettingsAllocAssertBlock, L"48 3b f8 0f 82 f5 00 00 00 33 d2 48 89 5c 24 50");
+	TO1_PATTERN(SettingsAllocEpilogue, L"48 83 c4 30 41 5f 5f 5e c3");
+	TO1_PATTERN(SettingsNewSettingPrologue, L"48 89 5c 24 10 55 56 57 41 54 41 55 41 56 41 57");
+
+	// fallprobe: the rip-relative instruction forms the fall-fix repoints. Each is
+	// pinned at its RVA (addresses::kFall*Site) and checked to still resolve to the
+	// expected operand, so the pattern is a form, not a whole function.
+	TO1_PATTERN(FallVcomissXmm1Rip,  L"c5 f8 2f 0d");   // vcomiss xmm1,  [rip+..]
+	TO1_PATTERN(FallVmovupsXmm0Rip,  L"c5 f8 10 05");   // vmovups xmm0,  [rip+..]
+	TO1_PATTERN(FallVcomissXmm2Rip,  L"c5 f8 2f 15");   // vcomiss xmm2,  [rip+..]
+	TO1_PATTERN(FallVmovssXmm0Rip,   L"c5 fa 10 05");   // vmovss  xmm0,  [rip+..]
+	TO1_PATTERN(FallVcomissXmm12Rip, L"c5 78 2f 25");   // vcomiss xmm12, [rip+..]
+
+	// sub-diag: the prologues of the three Subtitles entries it hooks, pinned at
+	// addresses::kSubtitles* (the whole prologue the inline hook overwrites).
+	TO1_PATTERN(SubtitlesClearPrologue,         L"48 89 5c 24 10 48 89 6c 24 18 56 57 41 56");
+	TO1_PATTERN(SubtitlesClearUniqueIdPrologue, L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
+	TO1_PATTERN(SubtitlesShowPrologue,          L"48 89 5c 24 18 55 56 57 41 54 41 55 41 56 41 57");
 
 }

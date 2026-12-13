@@ -19,7 +19,7 @@ namespace engine::frame {
     void Tick()
     {
         ++g_count;
-        g_t60 = GetTickCount64() * 60 / 1000;
+        g_t60 = Ms() * 60 / 1000;
 
         // Smoothed frame time: a load / alt-tab hitch counts as one 50 ms frame, so a
         // duration converted right after it does not come out short.
@@ -40,6 +40,7 @@ namespace engine::frame {
     uint64_t Count()   { return g_count; }
     uint64_t T60()     { return g_t60; }
     float    DeltaMs() { return g_deltaMs; }
+    uint64_t Ms()      { return GetTickCount64(); }
 
     double NowMs()
     {

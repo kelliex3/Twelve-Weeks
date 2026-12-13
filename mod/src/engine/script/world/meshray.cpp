@@ -6,6 +6,7 @@
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/math.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "log.hpp"
 #include "sid/sid.hpp"
@@ -137,7 +138,7 @@ namespace engine::meshray {
         if (!caster)
             return false;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (now - s_lastKickMs < kMinKickIntervalMs)
             return false;
         if (s_rayPending.load(std::memory_order_acquire) &&

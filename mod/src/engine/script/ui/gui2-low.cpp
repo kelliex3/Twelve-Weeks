@@ -7,6 +7,7 @@
 #include "engine/script/ui/gui2-low.hpp"
 
 #include "engine/core/exec/addresses.hpp"
+#include "engine/types/widget.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/exec/patterns.hpp"
 #include "engine/core/exec/scan.hpp"
@@ -20,16 +21,12 @@
 
 namespace engine::gui2_low {
 
+    using types::WidgetView;
+
     namespace {
 
         constexpr int kGui2SystemId = 23;   // the system the script wrapper resolves paths through
 
-        // The widget object prefix this module reads.
-        struct WidgetView {
-            uint8_t reserved000[0x3bc];
-            float   alpha;                  // +0x3bc
-        };
-        static_assert(offsetof(WidgetView, alpha) == 0x3bc);
 
         // The vtable slot of the engine-side widget name function.
         constexpr std::size_t kVtName = 5 * sizeof(uintptr_t);
@@ -92,7 +89,7 @@ namespace engine::gui2_low {
     float Alpha(uintptr_t widget)
     {
         const auto* w = reinterpret_cast<const WidgetView*>(widget);
-        return engine::ptr::Readable(&w->alpha) ? w->alpha : 0.0f;
+        return engine::ptr::Readable(&w->ownAlpha) ? w->ownAlpha : 0.0f;
     }
 
     void SetAlpha(uintptr_t widget, float alpha)

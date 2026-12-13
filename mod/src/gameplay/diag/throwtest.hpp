@@ -7,9 +7,11 @@
 // bombs or places a bomb near the target player B; nothing runs without the
 // command file and no player is ever moved.
 //
-// This module is the data/parse half (jobs, target position, slot pick,
-// direction) plus the file poll. The throw itself spools through the engine's
-// own spawn / velocity / send wrappers in the next pass.
+// This module is split by concern: throwtest.cpp (the harness state machine,
+// the 8-direction probe and the public data API), throwtest-file.cpp (the job
+// file poll / parser), throwtest-target.cpp (the target side and the verdict
+// lines) and throwtest-throw.cpp (the real throw / placed-bomb commit through
+// the engine's own spawn / velocity / send wrappers).
 namespace gameplay::throwtest {
 
     enum Kind : int { kNail = 1, kMolo, kStun, kSmoke, kPlaced };

@@ -13,6 +13,7 @@
 #include "engine/core/time/perf.hpp"
 
 #include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 #include "net/match/match-liveness.hpp"
 
@@ -168,14 +169,14 @@ namespace engine::perf {
     void FrameBegin()
     {
         Init();
-        OneWayTick(GetTickCount64());
+        OneWayTick(::engine::frame::Ms());
         const int64_t now = Qpc();
         if (g_lastQpc) {
             const double ms = static_cast<double>(now - g_lastQpc) * MsPerTick();
             const bool in = net::match::liveness::Live();
-            if (in && !g_wasIn) g_matchAt = GetTickCount64();
+            if (in && !g_wasIn) g_matchAt = ::engine::frame::Ms();
             g_wasIn = in;
-            g_counting = in && g_matchAt && GetTickCount64() - g_matchAt >= 15000;
+            g_counting = in && g_matchAt && ::engine::frame::Ms() - g_matchAt >= 15000;
             if (g_counting) {
                 g_frSum += ms;
                 g_frN++;
@@ -202,7 +203,7 @@ namespace engine::perf {
                 g_prevD = ms;
                 // the stall ring (5 min)
                 Stall& st = g_stalls[g_stallSeq++ % kStallRing];
-                st.t = GetTickCount64();
+                st.t = ::engine::frame::Ms();
                 st.ms = static_cast<uint16_t>(ms > 65535.0 ? 65535 : ms);
             }
         }
@@ -323,7 +324,7 @@ namespace engine::perf {
     void ReportTick()
     {
         Init();
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (!g_nextAt) { g_nextAt = now + 30000; return; }
         if (now < g_nextAt) return;
         g_nextAt = now + 30000;
@@ -475,7 +476,7 @@ namespace engine::perf {
         static uint64_t last = 0;
         static int64_t frames = 0;
         ++frames;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (!last) { last = now; return; }
         if (now - last < 10000) return;
         last = now;
@@ -614,7 +615,7 @@ namespace engine::perf {
         if (!out || cap < 15) return 0;
         // stalls in the last 5 minutes from the stall ring
         unsigned c250 = 0, c1000 = 0, worst = 0;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         for (int i = 0; i < kStallRing; ++i) {
             const Stall& st = g_stalls[i];
             if (!st.t || now - st.t > 300000ull) continue;

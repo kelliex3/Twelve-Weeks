@@ -9,6 +9,7 @@
 #include "engine/core/exec/scan.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>
@@ -77,7 +78,7 @@ namespace engine::render_camera {
             std::atomic_thread_fence(std::memory_order_release);
             g_pos[0] = r[0]; g_pos[1] = r[1]; g_pos[2] = r[2];
             g_fwd[0] = fwd[0]; g_fwd[1] = fwd[1]; g_fwd[2] = fwd[2];
-            g_stampMs = ::GetTickCount64();
+            g_stampMs = ::engine::frame::Ms();
             g_seq.store(s + 2, std::memory_order_release);
         }
 
@@ -142,7 +143,7 @@ namespace engine::render_camera {
     {
         if (!engine::flag::Absent("t2r-no-render-camera.txt"))
             return false;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         for (int tries = 0; tries < kGetTries; ++tries) {
             const uint32_t s0 = g_seq.load(std::memory_order_acquire);
             if (s0 & 1)
