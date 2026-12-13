@@ -7,7 +7,7 @@ then) read foreign memory: the GEAR UP edit page showed "955046544 | 13" with th
 Checks:
 1. No sidearm read goes to winmm's old table outside small_tab() / the table install.
 2. Every LP read of a loadout row (lo_cost, the lo_valid log, the skills.c mirror) uses the live table of its slot.
-3. A model of the live sidearm table built from the ext's own install code: the Snubby is row 2 at 0 LP. A loadout with a free pick in each
+3. A model of the live sidearm table built from the ext's own install code: the Snubby is row 2 at 1 LP. A loadout with a free pick in each
    slot (no primary, each free sidearm, no purchasable) costs only its skills, and every sidearm row's LP is that row's own value.
 4. The T2RLO8 remap of older t2r-loadout.txt sidearm rows (files saved with the Snubby last, and without it).
 Run: python tools/tests/test_lp_sidearm.py"""
@@ -64,8 +64,8 @@ rows = GAME + added
 snub_row = int(re.search(r"#define SNUB_ROW (\d+)u", ext).group(1))
 if re.search(r"memmove\(small \+ \(SNUB_ROW \+ 1\) \* 0x38, small \+ SNUB_ROW \* 0x38", inst):
     rows.insert(snub_row, rows.pop())
-check(rows[snub_row] == ("pistol-snubby", 0), "the Snubby is sidearm row %d (3rd) at 0 LP" % snub_row)
-check([lp for _, lp in rows[:3]] == [0, 0, 0], "the first three sidearms are the free ones (9mm, revolver, Snubby)")
+check(rows[snub_row] == ("pistol-snubby", 1), "the Snubby is sidearm row %d (3rd) at 1 LP" % snub_row)
+check([lp for _, lp in rows[:2]] == [0, 0], "the first two sidearms are the free ones (9mm, revolver)")
 supp = re.search(r'SMALL_SUPP\[\] = \{([^}]*)\}', ext).group(1)
 for sid in re.findall(r'"([a-z0-9-]+)"', supp):
     lp = dict(rows)[sid]

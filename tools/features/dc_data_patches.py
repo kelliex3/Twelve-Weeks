@@ -803,20 +803,25 @@ FACTIONS_2013 = {
 #   None = 2013 has no reticle-bloom-def for that gun (bolt rifle, Shorty): no deviation at all.
 # Shotgun pump / bow / crossbow: no 2013 def and TLOU2's is already 0 - untouched.
 AIM_2013 = {
-    # Variable Rifle spam fix: one shot's bloom took .3 s to go = the .30 s interval, so full-speed fire stayed at the standing .23 deg.
-    # Now .5 s: paced (>= .5 s) shots stay at .23, full speed adds ~.08 deg per shot (base) to the 1.05 cap.
-    "rifle-vepr":             ("variable-rifle",   0.20, 0.3, 20, [(0, .23), (1.5, .60), (1000, .75)], [(0, 0), (5, 0), (40, .50), (1000, .66)],
-                               {"bloom": 0.28, "gone": 0.65}),   # nerf: bloom per shot .20 -> .28, one shot gone in .65 s (> the .36 s interval)
+    # Variable Rifle spam fix: one shot's bloom took .3 s to go = the .30 s interval, so full-speed
+    # fire stayed at the standing .23 deg. Now .5 s: paced (>= .5 s) shots stay at .23, full speed adds ~.08 deg per shot (base) to the 1.05 cap.
+    # Nerf: bloom per shot .20 -> .28, one shot's bloom gone in .65 s (> the .36 s interval): paced shots stay at the standing
+    # .23, full-speed fire opens up about twice as fast as before. Standing / move / turn curves stay 2013's.
+    # Some moving spread, softer than the Semi-Auto's: moving .60 -> .80 deg (the Semi-Auto has 1.25)
+    "rifle-vepr":             ("variable-rifle",   0.20, 0.3, 20, [(0, .23), (1.5, .80), (1000, .90)], [(0, 0), (5, 0), (40, .50), (1000, .66)],
+                               {"bloom": 0.28, "gone": 0.65}),
     # Semi-Auto Rifle (the crosshair got rather large when shooting consecutively): the straight 2013 port (shot .25, cap
     # = worst move .70 + the 2013 +0x10 delay .4 = 1.10 deg, one shot gone in 1.36 s x .25/.85 = .4 s) let spam fire climb to 4.4x the standing .25 deg
     # (38 cm at 20 m) because TLOU2 holds the bloom while the player-state check is true.  Last element = overrides: shot .15 (between the auto .13 and
     # the Variable .20, 2013's 'mild' bloom), cap .80 (worst move .70 + .10, not + the delay: spam never opens wider than a run), a shot's bloom gone in
     # .3 s (< the .4 s interval, so paced shots start from the standing .25).  Standing / move / turn stay 2013's.
-    # Semi-Auto Rifle: three body shots to down, but hard to land while moving: moving spread 1.60 deg (was .70, 2013's), camera turn .80
-    # (was .357), bloom per shot .35 (was .25), cap 1.90 (was .80) so the moving value is not cut off. Standing still stays .25: stop to land
-    # shots. With the ext kick x1.9 (t2r-ext.c GUN_LEVELS row).
-    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, 1.60), (1000, 1.60)], [(0, 0), (5, 0), (40, .80), (1000, .80)],
-                               {"bloom": 0.35, "cap": 1.90, "gone": 0.6}),   # earlier nerf (too precise under spam fire): was bloom .15 / gone .3
+    # Three body shots to down, but hard to land while moving: moving 1.60 deg (was .70, 2013's),
+    # camera turn .80 (was .357), bloom per shot .35 (was .25), cap 1.90 (was .80) so the moving value is not cut off. Standing still stays .25:
+    # stop to land shots. With the ext kick x1.9 (t2r-ext.c GUN_LEVELS row).
+    # Then eased, so stepping in and out of cover works: moving 1.60 -> 1.25, turn .80 -> .65, cap 1.90 -> 1.55, and the moving / turning part drains in .5 s (cap -> standing) instead of the
+    # Vepr def's 1.0 s: a run's spread is gone .38 s after the stop (was .82 s).
+    "rifle-m14-semi":         ("semi-auto rifle",  0.25, 0.4, 30, [(0, .25), (1.5, 1.25), (1000, 1.25)], [(0, 0), (5, 0), (40, .65), (1000, .65)],
+                               {"bloom": 0.35, "cap": 1.55, "gone": 0.6, "settle": 0.5}),   # earlier nerf (too precise under spam fire): was bloom .15 / gone .3
                                # = every shot at the .4 s interval started from the standing .25; now .25 (2013) and .6 s: paced (>= .6 s) shots stay at
                                # .25, full-speed fire adds ~.08 deg per shot (base) up to the .80 cap. The vz58 shares this row (AIM_2013[VZ58]).
     "rifle-mpx5":             ("ak-74 (FAR)",      0.25, 0.4, 30, [(0, .25), (1.5, .50), (1000, .50)], [(0, 0), (5, 0), (40, .40), (1000, .40)]),
@@ -829,9 +834,9 @@ AIM_2013 = {
     "pistol-revolver-taurus": ("pistol-revolver",  0.45, 0.3, 30, [(0, .55), (1.5, .85), (1000, .85)], [(0, 0), (5, 0), (40, .80), (1000, .80)]),
     "pistol-cz75-enforcer":   ("deagle (Enforcer)", 0.20, 0.3, 20, [(0, .23), (1.5, .60), (1000, .75)], [(0, 0), (5, 0), (40, .50), (1000, .66)]),
     "pistol-el-diablo":       ("pistol-uber",      0.30, 0.3, 30, [(0, .26), (1.5, .65), (1000, .65)], [(0, 0), (5, 0), (40, .65), (1000, .75)]),
-    # Snubby (no 2013 gun): spec "low recoil, wide spread, high ROF" - wider than the revolver at rest and moving, the same bloom per shot
-    # (the low kick keeps follow-ups on target; the spread is what keeps it a close-range gun, with t2r-ext SNUBBY_FALL past 8 m)
-    "pistol-snubby":          ("snubby (no 2013)", 0.45, 0.3, 30, [(0, .85), (1.5, 1.10), (1000, 1.10)], [(0, 0), (5, 0), (40, .90), (1000, .90)]),
+    # Snubby (no 2013 gun): slow, 2 shots to down, strong up close and inaccurate past that: standing .85 -> 1.20 deg (17 cm at 8 m, 42 cm at 20 m), moving 1.10 -> 1.70, camera turn .90 -> 1.30, bloom per shot .45 -> .60; cap 2.00 =
+    # a ~175 unit ring in the circle reticle's 250 unit root. With t2r-ext SNUBBY_FALL past 8 m.
+    "pistol-snubby":          ("snubby (no 2013)", 0.60, 0.3, 30, [(0, 1.20), (1.5, 1.70), (1000, 1.70)], [(0, 0), (5, 0), (40, 1.30), (1000, 1.30)]),
     # 0f7c554d (Double Barrel): shotgun-bloom-settings 59a98 - standing .40, moving .95, camera turn 0 under 5 deg/s, 1.0 from
     # 40 deg/s (these were the Tactical Shotgun's shotgun-hunting .30 flat)
     "shotgun-baserri-over-under": ("0f7c554d", 6.0, 0.3, 30, [(0, .40), (1.5, .95), (1000, .95)], [(0, 0), (5, 0), (40, 1.0), (1000, 1.0)]),
@@ -968,7 +973,7 @@ def aim_dev_2013(f, fa, spec):
         struct.pack_into("<ff", d, 0xc, 0.0, 0.0)
     else:
         _, bloom, delay, _speed, move, turn = spec[:6]
-        tune = spec[6] if len(spec) > 6 else {}          # optional per-gun overrides: bloom / cap / gone (s for one shot's bloom to decay)
+        tune = spec[6] if len(spec) > 6 else {}          # optional per-gun overrides: bloom / cap / gone (s for one shot's bloom to decay) / settle (s for the movement and turn parts, cap -> min)
         bloom = tune.get("bloom", bloom)
         base = move[0][1]
         # cap: 2013's +0x10 is either the recovery delay (s) or a bloom cap (deg) - both readings
@@ -980,6 +985,8 @@ def aim_dev_2013(f, fa, spec):
         curve(0x14, [(0.0, 0.0), (1.0, (_curve_at(move, 1.5) - base) / cap)])
         curve(0x98, [(x, max(0.0, y - base) / cap) for x, y in turn])
         struct.pack_into("<f", d, 0x238, min((cap - base) * tune.get("gone", delay) / bloom, 10.0))
+        # +0x23c movement / +0x240 camera decay time, always written (-1, the stock value = the def's +0x234): a clone of a tuned gun does not inherit it
+        struct.pack_into("<ff", d, 0x23c, tune.get("settle", -1.0), tune.get("settle", -1.0))
     f.data[at:at + 0x244] = d
     f.set_ptr(fa + 0xd0, at)
     return at
@@ -4091,7 +4098,8 @@ if P1_GUNS:
     # Part I El Diablo: in the Beretta pak (default) or the hunting pistol's (T2R_P1_DIABLO_HOST=xcal, p1_guns.DIABLO_HOST)
     DIABLO_ACTOR = "pistol-diablo-x" if os.environ.get("T2R_P1_DIABLO_HOST", "xcal") == "xcal" else "pistol-diablo1"
     SHORTY_ACTOR = "pistol-shorty1"
-DIABLO_STATS = (1.00, 6, 260.0, 300.0, 40.0)     # Was too strong: 1.0 s a shot (2013 pistol-uber 0.5 s), kick 260-300 / yaw 40 (2013 120 / 20)
+DIABLO_STATS = (0.75, 6, 340.0, 390.0, 52.0)     # faster but harder kick: 1.00 -> 0.75 s, kick x1.3 (was 260-300 / 40;
+                                                 # 2013 pistol-uber 0.5 s, 120 / 20)
 SHORTY_STATS = (1.05, 2, 230.0, 230.0, 20.0)
 assert {M14, ENFORCER, TAC, DIABLO, SHORTY, BURST} <= set(AIM_2013), "AIM_2013: clone names changed"
 assert {M14, ENFORCER, TAC, DIABLO, SHORTY} <= set(AIM_2013), "AIM_2013: clone names changed"
@@ -4336,8 +4344,8 @@ if FACTION_GUNS:
 SNUBBY = "pistol-snubby"
 SNUBBY_ACTOR = "pistol-snubby-revolver"             # same length as pistol-revolver-taurus (rename_pak)
 SNUBBY_ON = FACTION_GUNS and P1_GUNS and os.environ.get("T2R_SNUBBY", "1") != "0"
-# (interval, magazine, pitch min / max, yaw): 0.25 s, 5 rounds, kick 70 / yaw 10 - the WEAPON_STATS level-1 row of t2r-ext
-SNUBBY_STATS = (0.28, 5, 70.0, 70.0, 10.0)            # 0.25 -> 0.28 s (t2r-ext WEAPON_STATS 0.28 / 0.26 / 0.24)
+# (interval, magazine, pitch min / max, yaw) = level 0 of the WEAPON_STATS row of t2r-ext; the kick here is the real one (the ext row is a per-level ratio)
+SNUBBY_STATS = (0.80, 5, 200.0, 200.0, 25.0)          # slow and heavy (was 0.28 s, kick 70 / 10 x1.3 in the ext); revolver 150 / 20
 SNUBBY_SFX = {"sfx-pistol-revolver-taurus-player": "sfx-pistol-revolver-scar-npc",
               "sfx-pistol-revolver-taurus-npc": "sfx-pistol-revolver-scar-npc",
               "sfx-pistol-revolver-taurus-owen-player": "sfx-pistol-revolver-scar-npc",

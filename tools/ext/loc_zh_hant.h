@@ -247,7 +247,7 @@ static const loc_ent_t LOC_ZH_HANT[] = {
     {"A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.", "消音全自動步槍，在暗處悄無聲息地擊殺敵人。中距離傷害穩定，彈匣容量大。"},
     {"A versatile pistol with great range and accuracy.", "用途廣泛的手槍，射程遠、準確度高。"},
     {"A widespread shotgun. Downs in two shots up close.", "散布範圍廣的散彈槍。近距離兩發即可擊倒。"},
-    {"A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.", "短管左輪手槍。輕巧快速，但難以瞄準。近距離射擊軀幹四發即可擊倒。"},
+    {"A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.", "短管左輪手槍。射速慢但威力大，難以瞄準。近距離兩發即可擊倒。"},
     {"Reliable sidearm with a fast draw.", "可靠的手槍，拔槍速度快。"},
     {"Larger magazine, lighter per shot.", "彈匣容量較大，每發威力較低。"},
     {"Precision sidearm, huge stopping power.", "精準的手槍，擊停力極強。"},

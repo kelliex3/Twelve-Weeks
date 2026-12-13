@@ -247,7 +247,7 @@ static const loc_ent_t LOC_IT[] = {
     {"A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.", "Fucile automatico con silenziatore che uccide dall'ombra. Danni costanti a media distanza, caricatore capiente."},
     {"A versatile pistol with great range and accuracy.", "Pistola versatile con grande gittata e precisione."},
     {"A widespread shotgun. Downs in two shots up close.", "Fucile dalla dispersione ampia. Stende con due colpi da vicino."},
-    {"A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.", "Revolver a canna corta. Veloce e leggero, difficile da mirare. Quattro colpi al corpo per stendere da vicino."},
+    {"A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.", "Revolver a canna corta. Lento e pesante, difficile da mirare. Stende con due colpi da vicino."},
     {"Reliable sidearm with a fast draw.", "Pistola affidabile con estrazione rapida."},
     {"Larger magazine, lighter per shot.", "Caricatore più capiente, colpi più leggeri."},
     {"Precision sidearm, huge stopping power.", "Pistola di precisione, enorme potenza d'arresto."},

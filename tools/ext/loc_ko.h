@@ -247,7 +247,7 @@ static const loc_ent_t LOC_KO[] = {
     {"A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.", "소음 완전 자동 소총. 어둠 속에서 적을 처치합니다. 중거리에서 꾸준한 대미지, 큰 탄창."},
     {"A versatile pistol with great range and accuracy.", "사거리와 정확도가 뛰어난 다목적 권총."},
     {"A widespread shotgun. Downs in two shots up close.", "넓게 퍼지는 산탄총. 근거리에서 두 발이면 쓰러뜨립니다."},
-    {"A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.", "짧은 총신의 리볼버. 빠르고 가볍지만 조준이 어렵습니다. 근거리에서 몸통 네 발이면 쓰러뜨립니다."},
+    {"A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.", "짧은 총신의 리볼버. 느리지만 묵직하고 조준이 어렵습니다. 근거리에서 두 발이면 쓰러뜨립니다."},
     {"Reliable sidearm with a fast draw.", "믿음직한 권총. 빠르게 뽑아 쓸 수 있습니다."},
     {"Larger magazine, lighter per shot.", "탄창이 더 크고 발당 대미지는 낮습니다."},
     {"Precision sidearm, huge stopping power.", "정밀 권총. 저지력이 매우 높습니다."},

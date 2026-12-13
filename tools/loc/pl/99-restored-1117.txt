@@ -6,7 +6,7 @@
 %d / %d %s => {3}: {1} / {2}
 3 MATCHES => 3 MECZE
 A downed teammate can be revived. Stay close and watch their back. => Powalonego towarzysza można ożywić. Trzymaj się blisko i osłaniaj mu plecy.
-A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close. => Krótki rewolwer. Szybki i lekki, trudny w celowaniu. Cztery strzały w tułów powalają z bliska.
+A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close. => Krótki rewolwer. Wolny i ciężki, trudny w celowaniu. Dwa strzały z bliska powalają.
 All intel gathered! Locating lockbox... => Zebrano wszystkie informacje! Lokalizowanie skrytki...
 CAMPAIGNS COMPLETED %d - CLANS LOST %d - LARGEST CLAN %d => UKOŃCZONE KAMPANIE: {1} - UTRACONE KLANY: {2} - NAJWIĘKSZY KLAN: {3}
 Enemy team has 1 interrogation => Wrogia druzyna ma 1 przesluchanie

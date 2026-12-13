@@ -1888,11 +1888,11 @@ static const struct { const char *weapon; uint32_t def; int burst; int mag[3]; f
     {"pistol-beretta", 0, 0, {7, 9, 11}, {0}, {1, 1.5f, 2.0f}, {105, 90, 75}, {105, 90, 75}, {12, 10, 8}, 14},                          // 9mm: no rate row in 2013
     {"pistol-revolver-taurus", 0, 0, {6, 7, 8}, {0.5f, 0.45f, 0.4f}, {1, 1.33f, 1.66f}, {150, 135, 120}, {150, 135, 120}, {20, 18, 15}, 12},
     {"pistol-cz75-enforcer", 0, 0, {7, 9, 11}, {0.3f, 0.26f, 0.24f}, {1, 1.2f, 1.8f}, {120, 107, 85}, {120, 107, 85}, {15, 12, 10.5f}, 14},
-    // Snubby (re/weapons-1117.md 3.6; a revolver clone on Part I's .357 with snub sights): fast and light, 5 rounds, 0.25 s a shot
-    // (TTK 4 body = 0.75 s inside SNUBBY_FALL's full-damage range), low kick (the revolver's 150 -> 70, the 9mm's 105), reserve cap 15 (3 cylinders)
-    // 0.25 / 0.23 / 0.21 -> 0.28 / 0.26 / 0.24 s, just under the Enforcer's 0.30 / 0.26 / 0.24 (same 4 body
-    // shots up close; the Snubby keeps the edge only inside 8 m): TTK 4 body 0.84 / 0.78 / 0.72 s (was 0.75 / 0.69 / 0.63)
-    {"pistol-snubby", 0, 0, {5, 6, 7}, {0.28f, 0.26f, 0.24f}, {1, 1.2f, 1.5f}, {70, 62, 55}, {70, 62, 55}, {10, 9, 8}, 15},
+    // Snubby (a revolver clone on Part I's .357 with snub sights): slow and heavy, 1 LP, 2 shots to down to 8 m, body or head
+    // (FACTIONS_DMG 50 / 52, SNUBBY_FALL unchanged), 0.80 / 0.75 / 0.70 s a shot (revolver .50 / .45 / .40, Shorty 1.05 / .95 / .80) = the second shot
+    // downs after 0.80 / 0.75 / 0.70 s (revolver, 3 shots: 1.00 / .90 / .80). Reload rate = 65% of the revolver's x1 / 1.33 / 1.66. Kick above the
+    // revolver's 150 / 20: the def base is dc_data_patches.SNUBBY_STATS (200 / 200 / 25), the row here is the per-level ratio (the revolver's steps).
+    {"pistol-snubby", 0, 0, {5, 6, 7}, {0.80f, 0.75f, 0.70f}, {0.65f, 0.865f, 1.08f}, {200, 180, 160}, {200, 180, 160}, {25, 22, 19}, 15},
     // Tactical Shotgun: 2013 .85 / .8 / .8.  Previously the interval stayed .85 on every level because the rack held the real rate:
     // the rack clip (shotgun-remington-pump-aim-rechamber, 21 frames = 0.67 s) played at the MP def's +0x2c 0.75 x the reload level
     // (0.89 / 0.74 / 0.74 s).  +0x2c is now the 2013 reload x ABSOLUTE (RELOAD_2013 below): the rack takes 0.67 / 0.56 / 0.56 s, inside
@@ -2146,6 +2146,7 @@ static DWORD WINAPI snd_find(void *arg) {          // the Full Auto Rifle's shot
 // never slower than the TLOU2 timing already in place (the TLOU2 clip 1.333 s / full draw 1.75 s are already faster than 0.6 x the 2013 clips);
 // t2r-bow-speed.txt = another factor.
 #define BOW_2013_DRAW_S 2.4f
+#define BOW_DRAW_MUL 0.65f            // draw speed 35% slower on every level: full draw 1.75 / 1.17 / 1.00 -> 2.69 / 1.79 / 1.54 s (the reload stays)
 #define BOW_2013_RELOAD_S 1.233f
 static float bow_speed_factor(void) {
     static float f;
@@ -2346,14 +2347,6 @@ static void weapon_stats_apply(void) {
         // The Burst Pistol is meant for close range - extra kick on top of the
         // 2013 row at levels 0 / 1 (x2.25 / x1.5, like the Burst Rifle's tier-0 change); level 2 keeps today's feel exactly
         if (!strcmp(ws->weapon, "pistol-glock") && lv < 2) { static const float GB[2] = {2.25f, 1.5f}; rmin *= GB[lv]; rmax *= GB[lv]; ryaw *= GB[lv]; }
-        // The Snubby needed more recoil (kick was the def's 70 / yaw 10, below the 9mm's 105 / 12 and the Enforcer's 120 / 15): x1.3 at every level on top
-        // of its row (70 -> 91, level 2 55 -> 71.5 - still lighter than the 9mm). No 2013 source (the Snubby is our clone): the factor is a judgement, kept under the 9mm's 105.
-        // t2r-no-snubby-kick.txt next to the exe = the old kick.
-        if (!strcmp(ws->weapon, "pistol-snubby")) {
-            static int koff = -1; static uint64_t kchk; uint64_t kn = GetTickCount64();
-            if (koff < 0 || kn - kchk > 3000) { kchk = kn; FILE *kf = exe_side_open("t2r-no-snubby-kick.txt", "r"); koff = kf != NULL; if (kf) fclose(kf); }
-            if (!koff) { rmin *= 1.3f; rmax *= 1.3f; ryaw *= 1.3f; }
-        }
         if (spring && base_kick[k][1] > 0) {
             float cm = crouched ? CROUCH_KICK : 1.0f;
             *(float *)(spring + 4) = base_kick[k][0] * rmin * cm;
@@ -2370,7 +2363,7 @@ static void weapon_stats_apply(void) {
         // duration / this value, the per-round (rechamber-reload-anims: revolver rounds, shotgun shells, bolt) durations
         // included - one field drives the whole reload of every gun (re/factions2013/upgrades-2013-table.md).
         float rl = ws->rl[lv];
-        if (!strcmp(ws->weapon, "bow-ellie")) bow_draw_apply(def, rl, lv);     // 2013: the bow's "draw speed" upgrade (same x1 / 1.5 / 1.75 row)
+        if (!strcmp(ws->weapon, "bow-ellie")) bow_draw_apply(def, rl * BOW_DRAW_MUL, lv);     // 2013: the bow's "draw speed" upgrade (same x1 / 1.5 / 1.75 row)
         if (!strcmp(ws->weapon, "shotgun-baserri-over-under")) {           // Double Barrel: configurable (default the row's 1.0)
             static float dbs = -1.0f;
             if (dbs < 0) {
@@ -11011,20 +11004,14 @@ static const struct { const char *gun; float body, head, table; } FACTIONS_DMG[]
     {VZ58_ID, 34, 68, 35},              // vz58 (re/vburst-1128.md): the Semi-Auto Rifle's 34 / 68 - 3 body or 1 head + 1 body
     {"rifle-burst", 20, 60, 35},        // 2013 Burst Rifle = the 9mm per bullet (wiki: 5 body, 2 head, or 1 head + 2 body - one burst can down); was 17 / 40 (6 body, 3 head)
     {"pistol-cz75-enforcer", 25, 50, 20},   // 2013 Enforcer: 4 body; 2 head / 1 head + 2 body
-    {"pistol-snubby", 25, 34, 20},          // Snubby: 4 body inside 8 m; snubby_range_damage cuts it past that. 3 headshots to down (was 2 with head 50): head 34 = 100 hp / 3 rounded up, 2 heads 68, 3 heads 102 (fd_head: t2r-no-snubby-head.txt = the old 50)
+    {"pistol-snubby", 50, 52, 20},          // Snubby: 2 shots to down inside 8 m, body or head (was 25 / 34); snubby_range_damage cuts it past that. Head 52, not 50: factions_head_hit needs a value of its own
     {"pistol-el-diablo", 65, 110, 35},      // 2013 El Diablo (net10 pistol-uber 'player' 65): 2 body, 1 head
     {"rifle-frontier", 66, 92, 55},         // 2013 Frontier Rifle (net10 rifle-short 'player' 64): 2 body; NO headshot multiplier (head = body 64; was 110 = a one-shot down)
     {"rifle-milsniper", 55, 110, 55},       // 2013 Military Sniper (net10 rifle-mil-sniper 'player' 55): 2 body, 1 head
     {VINTAGE_ID, 66, 92, 55},               // Vintage Rifle: the Frontier's (2 body shots to down like the lever rifle; no one-shot head; 1 head + 1 9mm / Snubby body downs); vintage_range_damage cuts it past 20 m
 };
 #define N_FACTIONS_DMG (sizeof FACTIONS_DMG / sizeof *FACTIONS_DMG)
-static float fd_head(unsigned i) {      // the row's head damage; the Snubby's old 50 (2 heads) with t2r-no-snubby-head.txt
-    if (strcmp(FACTIONS_DMG[i].gun, "pistol-snubby")) return FACTIONS_DMG[i].head;
-    static int off = -1; static uint64_t chk;
-    uint64_t now = GetTickCount64();
-    if (off < 0 || now - chk > 3000) { chk = now; FILE *f = exe_side_open("t2r-no-snubby-head.txt", "r"); off = f != NULL; if (f) fclose(f); }
-    return off ? 50.0f : FACTIONS_DMG[i].head;
-}
+static float fd_head(unsigned i) { return FACTIONS_DMG[i].head; }      // the row's head damage
 #define TAC_PELLET 0.55f
 // A helmet shot with an arrow did not break: all four arrows of the session came in as zone 0 / 38-60 engine
 // damage (a headshot arrow is zone 9 / 270-300), so the helmet was never asked. For the bows only: a hit entry on a head joint is a headshot
@@ -11214,9 +11201,9 @@ static void burst_range_damage(uint8_t *di, uint8_t *peer) {
     static int n;
     if (LOGCAP(n, 200)) xlog("burst range: %.1f m x%.2f, %.1f -> %.1f", dist, k, was, was * k);
 }
-// Snubby range falloff (steep falloff past ~8-10 m): full 25 / 50 to 8 m, then down to 60% at 14 m, 45% at 20 m, 35% from 30 m
-// (body 25 -> 15 / 11 / 9: 4 body shots to down inside 8 m, 7 at 14 m, 9 at 20 m, 12 past 30 m; head 50 -> 30 / 23 / 18).  After the armour soak
-// (which keys on the table's head value), like the Burst Rifle's old falloff.
+// Snubby range falloff (steep falloff past ~8-10 m): full 50 / 52 to 8 m, then down to 60% at 14 m, 45% at 20 m, 35% from 30 m
+// (body 50 -> 30 / 22.5 / 17.5: 2 shots to down inside 8 m, 3 to 13 m, 4 at 14 m, 5 at 20 m, 6 past 30 m). After the armour soak (which keys on
+// the table's head value), like the Burst Rifle's old falloff.
 static const float SNUBBY_FALL[][2] = {{0, 1.0f}, {8, 1.0f}, {14, 0.60f}, {20, 0.45f}, {30, 0.35f}};
 static float snubby_range_scale(float d) {
     int n = (int)(sizeof SNUBBY_FALL / sizeof *SNUBBY_FALL);
@@ -41166,7 +41153,7 @@ static uint8_t *small_tab(void) { return g_small_tab ? g_small_tab : (uint8_t *)
 // Every LP / row read of a sidearm goes through small_tab(): winmm's own table at 0x1800A0E90 holds only the game's 3 rows since the sidearm
 // list moved to ours, so a read there for a later row (Enforcer, Shorty, Snubby, suppressed) is foreign memory (the Snubby
 // as sidearm showed "955046544 | 13" loadout points).
-#define SNUB_ROW 2u                     // the Snubby's sidearm row (3rd: after the 9mm and the revolver, the other free guns)
+#define SNUB_ROW 2u                     // the Snubby's sidearm row (3rd: after the 9mm and the revolver, the free guns)
 static int g_snub_row_on;               // 1: the sidearm list has the Snubby at SNUB_ROW (T2R_SNUBBY_BUILT and the revolver row found)
 static uint8_t *lo_purch_tab(void) { return g_purch_tab ? g_purch_tab : (uint8_t *)VMA(0x1800A0F40); }
 static void repoint_lea(uint64_t at, void *target) {
@@ -41704,8 +41691,8 @@ static void install_weapon_tables(void) {
             nsmall++;
             break;
         }
-    // Snubby (dc_data_patches.SNUBBY: the revolver's clone on Part I's .357 with snub sights): a base sidearm after the Shorty, FREE
-    // like the revolver (arguably worse than the revolver), the revolver's ammo price / rounds; only in builds that carry it
+    // Snubby (dc_data_patches.SNUBBY: the revolver's clone on Part I's .357 with snub sights): a base sidearm after the Shorty, 1 LP
+    // (with the slow / 2-shot rework; was free), the revolver's ammo price / rounds; only in builds that carry it
     // (T2R_SNUBBY_BUILT, generated header)
     for (uint32_t i = 0; T2R_SNUBBY_BUILT && i < nsmall; i++)
         if (!strcmp(*(const char **)(small + i * 0x38 + 0x10), "pistol-revolver-taurus")) {
@@ -41714,10 +41701,10 @@ static void install_weapon_tables(void) {
             *(const char **)e = "SNUBBY";
             *(const char **)(e + 0x10) = "pistol-snubby";
             *(const char **)(e + 0x08) = "streaming/t2r/icons/snubby.png";
-            *(uint32_t *)(e + 0x18) = 0;
-            *(const char **)(e + 0x28) = "A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.";
+            *(uint32_t *)(e + 0x18) = 1;
+            *(const char **)(e + 0x28) = "A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.";
             nsmall++;
-            // the Snubby is the 3rd sidearm, after the two free guns (9mm, revolver), not last. The rows behind move down one;
+            // the Snubby is the 3rd sidearm, after the 9mm and the revolver (the free guns), not last. The rows behind move down one;
             // saved t2r-loadout.txt files before T2RLO8 are remapped in lo_load (SNUB_ROW). The suppressed variants are added below by id.
             if (nsmall - 1 > SNUB_ROW) {
                 uint8_t row[0x38];
@@ -51282,11 +51269,11 @@ static void lo_save(void) {
     fclose(f);
 }
 static void sk4_fit_budget(loadout_t *l, int idx);   // skills.c
-// A saved custom that is over 13 LP only because the bow or the machete went from 2 to 3 LP: keep it, drop what costs least to lose
+// A saved custom that is over 13 LP only because the bow or the machete went from 2 to 3 LP, or the Snubby from 0 to 1: keep it, drop what costs least to lose
 // (see sk4_fit_budget).
 static void lo_migrate_budget(loadout_t *l, int idx) {
     const uint32_t *cnt = (const uint32_t *)VMA(0x1800A0DA4);
-    int bow = 0, machete = 0;
+    int bow = 0, machete = 0, snub = g_snub_row_on && l->w[1] == SNUB_ROW;
     if (g_large_tab && l->w[0] != 0xffffffffu && l->w[0] < cnt[0]) {
         const char *id = *(const char **)(g_large_tab + l->w[0] * 0x38 + 0x10);
         bow = id && !strcmp(id, "bow-ellie");
@@ -51295,7 +51282,7 @@ static void lo_migrate_budget(loadout_t *l, int idx) {
         const char *id = *(const char **)(g_purch_tab + l->w[2] * 0x40 + 0x10);
         machete = id && !IsBadReadPtr(id, 8) && !strcmp(id, "machete");
     }
-    if (bow || machete) sk4_fit_budget(l, idx);
+    if (bow || machete || snub) sk4_fit_budget(l, idx);
 }
 // No small firearm is a choice: GEAR UP has the NOTHING row for it (gearup13.c gu_build_opts) and the launcher may send a null small
 // firearm (loadjson.c lj_pick_w allow_none 1). A new / RESET custom still starts with the free 9mm.
@@ -51372,7 +51359,7 @@ static void lo_load(void) {
             const uint32_t *pc = (const uint32_t *)VMA(0x1800A0DA4);
             if (l.w[2] != 0xffffffffu && l.w[2] >= pc[2]) { xlog("loadout: custom %d's purchasable row %u is not in the list (%u rows) - set to none", i, l.w[2], pc[2]); l.w[2] = 0xffffffffu; }
         }
-        if (i < N_CUSTOM_MAX) lo_migrate_budget(&l, i); // bow / machete 2 -> 3 LP: a saved custom now over 13 keeps its guns and loses its cheapest skill
+        if (i < N_CUSTOM_MAX) lo_migrate_budget(&l, i); // bow / machete 2 -> 3 LP, Snubby 0 -> 1: a saved custom now over 13 keeps its guns and loses its cheapest skill
                                                         // (every custom slot: slots 7..12 exist since CREATE LOADOUT; g_sk4 is N_CUSTOM_MAX long)
         if (lo_valid(&l)) g_lo[i] = l;
         if (i == N_CUSTOM - 1 && v7) nlo = N_CUSTOM + 1;                 // try one more: a MORE line may follow
@@ -56022,8 +56009,8 @@ static const struct { const char *weapon; int rof, reload, dmg, acc; } GUN_STATS
     {"bow-ellie", 3, 5, 8, 6}, {"crossbow", 2, 3, 8, 7},
     {EXPBOW_ID, 6, 3, 9, 3},            // Explosive Bow = 2013 Launcher: the def's .3 s (the draw / reload bound the real cadence), area damage, a lobbed arc (least accurate)
     {"pistol-beretta", 7, 8, 3, 5}, {"pistol-glock", 7, 7, 3, 4}, {"pistol-revolver-taurus", 4, 4, 5, 6},
-    {"rifle-m14-semi", 4, 5, 5, 5}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 6, 4, 4, 3}, {"shotgun-tactical", 2, 4, 8, 6},
-    {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 2, 4, 9, 9},     // El Diablo 1.0 s (nerfed)
+    {"rifle-m14-semi", 4, 5, 5, 5}, {"rifle-burst", 7, 6, 4, 4}, {VZ58_ID, 6, 5, 5, 7}, {"pistol-cz75-enforcer", 6, 7, 4, 7}, {"pistol-snubby", 3, 3, 7, 2}, {"shotgun-tactical", 2, 4, 8, 6},
+    {"shotgun-shorty", 2, 3, 10, 1}, {"pistol-el-diablo", 3, 4, 9, 9},     // El Diablo 0.75 s (was 1.0 s)
     {"rifle-frontier", 1, 4, 9, 8},     // 1.29 s lever cycle (1.45, was 1.10), clip 4, reload x1, 66 dmg (2 body), accuracy 8 = the 2013 rifle-short spread
     {ASSAULT_ID, 9, 6, 3, 5},      // 2013 Assault Rifle: .125 s, clip 20, 22 dmg (5 body)
     {"rifle-galil", 10, 6, 2, 4},       // 2013 Specter: .10 s, clip 20, 17 dmg
@@ -56041,7 +56028,7 @@ static const struct { const char *weapon; float t; } ROF_IV[] = {
     {"pistol-revolver-taurus", 0.50f}, {"rifle-m14-semi", 0.40f},
     {VZ58_ID, 0.33f},                                                // vz58: semi-auto 0.33 s (dc_data_patches.VZ58_STATS)
     {"rifle-burst", 0.24f},                                          // (2 x .11 + .5 gap) / 3
-    {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.28f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 1.00f},
+    {"pistol-cz75-enforcer", 0.30f}, {"pistol-snubby", 0.80f}, {"shotgun-tactical", 1.00f}, {"shotgun-shorty", 1.05f}, {"pistol-el-diablo", 0.75f},
     {"rifle-frontier", 1.29f}, {ASSAULT_ID, 0.125f}, {"rifle-galil", 0.10f}, {"rifle-milsniper", 0.75f}, {FLAME_ID, 0.10f},
     {VINTAGE_ID, 0.85f},                                             // Vintage Rifle level 0 bolt cycle (WEAPON_STATS iv[0])
     {LAUNCHER_ID, 0.30f},                                            // net10 grenade-launcher def +0x0 (dc_data_patches LAUNCHER_INTERVAL)

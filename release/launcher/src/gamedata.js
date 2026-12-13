@@ -648,16 +648,16 @@ const GAMEDATA = {
    {
     "id": "pistol-snubby",
     "name": "SNUBBY",
-    "lp": 0,
+    "lp": 1,
     "icon": "snubby",
     "supIcon": null,
     "supp": 0,
-    "desc": "A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.",
+    "desc": "A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.",
     "stats": [
-     6,
-     4,
-     4,
-     3
+     3,
+     3,
+     7,
+     2
     ]
    },
    {
@@ -771,7 +771,7 @@ const GAMEDATA = {
     "supp": 0,
     "desc": "Handgun that comes with a scope. Two body shots to down.",
     "stats": [
-     2,
+     3,
      4,
      9,
      9

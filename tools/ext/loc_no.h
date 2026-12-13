@@ -247,7 +247,7 @@ static const loc_ent_t LOC_NO[] = {
     {"A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.", "Et helautomatisk gevær med lyddemper som dreper fra skyggene. Jevn skade på mellomlang avstand og stort magasin."},
     {"A versatile pistol with great range and accuracy.", "En allsidig pistol med stor rekkevidde og god treffsikkerhet."},
     {"A widespread shotgun. Downs in two shots up close.", "En hagle med bred spredning. Slår ned med to skudd på nært hold."},
-    {"A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.", "En revolver med kort løp. Rask og lett, men vanskelig å sikte med. Fire skudd i kroppen for å slå ned på nært hold."},
+    {"A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.", "En revolver med kort løp. Treg og tung, vanskelig å sikte med. Slår ned med to skudd på nært hold."},
     {"Reliable sidearm with a fast draw.", "Pålitelig pistol med rask trekk."},
     {"Larger magazine, lighter per shot.", "Større magasin, mindre kraft per skudd."},
     {"Precision sidearm, huge stopping power.", "Presisjonspistol med enorm stoppkraft."},

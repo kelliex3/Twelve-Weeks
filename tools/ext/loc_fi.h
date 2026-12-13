@@ -247,7 +247,7 @@ static const loc_ent_t LOC_FI[] = {
     {"A silenced fully automatic rifle that kills from the shadows. Steady damage at mid range, a deep magazine.", "Vaimennettu täysautomaattikivääri, joka tappaa varjoista. Tasainen vahinko keskietäisyydellä, suuri lipas."},
     {"A versatile pistol with great range and accuracy.", "Monipuolinen pistooli, jolla on suuri kantama ja tarkkuus."},
     {"A widespread shotgun. Downs in two shots up close.", "Laajalle levittävä haulikko. Tyrmää kahdella laukauksella läheltä."},
-    {"A snub-nose revolver. Fast and light, hard to aim. Four body shots to down up close.", "Lyhytpiippuinen revolveri. Nopea ja kevyt, vaikea tähdätä. Läheltä neljä osumaa vartaloon tyrmää."},
+    {"A snub-nose revolver. Slow and heavy, hard to aim. Two shots to down up close.", "Lyhytpiippuinen revolveri. Hidas ja raskas, vaikea tähdätä. Tyrmää kahdella laukauksella läheltä."},
     {"Reliable sidearm with a fast draw.", "Luotettava pistooli nopealla vetonopeudella."},
     {"Larger magazine, lighter per shot.", "Suurempi lipas, kevyempi laukaus kohti."},
     {"Precision sidearm, huge stopping power.", "Tarkka pistooli, valtava pysäytysteho."},
