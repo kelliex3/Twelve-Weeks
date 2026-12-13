@@ -19,6 +19,7 @@
 #include "gameplay/melee/mv3/mv3-fx.hpp"
 
 #include "engine/character/backpack-prop.hpp"
+#include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
@@ -47,6 +48,27 @@ namespace gameplay::mv3_fx {
         enum CueKind : uint8_t { kSwish = 1, kEffort, kWhoosh, kImpact, kPain, kKickAtk, kKickVic, kWhiff, kDodgeVox, kDodgeSwish, kCtrVox };
         enum CueState : uint8_t { kPend = 0, kPlayed, kCancelled, kExpired, kFiltered };
 
+        // Timing (the ext's numbers, named):
+        // a move without hit data is assumed to hit 19 frames in (the 320 ms tell)
+        constexpr int      kTellFrames      = 19;
+        // a blow at / above this hp x10 is a downing / one-shot: the heavy takes
+        constexpr int16_t  kDownHp10       = 1500;
+        // a cue older than its stale window is dropped instead of played late
+        constexpr int      kStaleSwishMs   = 100;
+        constexpr int      kStaleVoxMs     = 120;
+        constexpr int      kStaleCamMs     = 120;
+        constexpr int      kStaleDodgeMs   = 150;
+        constexpr uint32_t kRecLifeMs      = 2000;   // a finished record is reused after this
+        constexpr uint32_t kCounterOpenMs  = 120;    // a counter event opens the window this long
+        constexpr uint32_t kSummaryMs      = 5000;   // the stats line
+        constexpr int      kGraceMaxMs     = 150;    // t2r-mv3-fx-grace.txt clamp
+        constexpr uint32_t kVoxGapMs       = 300;
+        constexpr uint32_t kPainGapMs      = 350;
+        constexpr uint32_t kDodgeGapMs     = 600;
+        constexpr uint32_t kKickGapMs      = 140;
+        constexpr uint32_t kWhiffGapMs     = 300;
+        constexpr uint64_t kNoHandle       = UINT64_MAX;
+
         const char* const kCueName[] = { "-", "swish", "effort", "whoosh", "impact", "pain", "attacker kick", "victim jolt", "whiff follow-through", "dodge grunt", "dodge swish", "counter grunt" };
         const char* const kEvName[] = { "SWING", "HIT", "WHIFF", "DODGE", "DODGED", "REACT", "COUNTER", "DOWN" };
 
@@ -70,10 +92,12 @@ namespace gameplay::mv3_fx {
             } s;
         } g;
 
+        // One clock for every cue time: the GetTickCount64 epoch Tick's nowMs
+        // comes from (engine::frame::Ms), truncated to 32 bits for the records.
+        // Mixing it with the QPC NowMs() would compare two different epochs.
         uint32_t NowMs()
         {
-            const double m = engine::frame::NowMs();
-            return m > 0.0 ? static_cast<uint32_t>(m) : 0u;
+            return static_cast<uint32_t>(engine::frame::Ms());
         }
 
         bool Off()
@@ -92,10 +116,10 @@ namespace gameplay::mv3_fx {
             if (g.cfgAt && now - g.cfgAt < 2000) return;
             g.cfgAt = now ? now : 1;
             int gr = kGrace;
-            std::FILE* f = std::fopen("t2r-mv3-fx-grace.txt", "r");
+            std::FILE* f = engine::exe_side::Open("t2r-mv3-fx-grace.txt", "r");
             if (f) {
                 int v = 0;
-                if (std::fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 150) gr = v;
+                if (std::fscanf(f, "%d", &v) == 1 && v >= 0 && v <= kGraceMaxMs) gr = v;
                 std::fclose(f);
             }
             if (gr != g.grace) TO1_LOG("mv3fx: grace %d ms (a cue of a still-predicted event waits this long; t2r-mv3-fx-grace.txt)", gr);
@@ -138,7 +162,7 @@ namespace gameplay::mv3_fx {
             for (int i = 0; i < kRec; ++i) {
                 const Rec* r = &g.r[i];
                 if (r->used && r->type == MV3_E_COUNTER && r->a == a && r->b == b
-                    && frame >= r->frame && frame - r->frame < 120) return true;
+                    && frame >= r->frame && frame - r->frame < kCounterOpenMs) return true;
             }
             return false;
         }
@@ -146,7 +170,7 @@ namespace gameplay::mv3_fx {
         void Schedule(Rec* r, const Mv3Evbuf* ev)
         {
             const Mv3Move* mv = MoveOf(r->move);
-            const int hit0 = mv && mv->hit0_f ? mv->hit0_f : 19;   // no data: the 320 ms tell
+            const int hit0 = mv && mv->hit0_f ? mv->hit0_f : kTellFrames;
             const int li = mv3_glue::LocalIdx();
             switch (r->type) {
             case MV3_E_SWING: {
@@ -187,14 +211,14 @@ namespace gameplay::mv3_fx {
         void Play(Rec* r, Cue* c, int pred)
         {
             static int nl = 0;
-            uint32_t whoA = 255, whoB = 255;
+            uint32_t whoA = MV3_NO_SLOT, whoB = MV3_NO_SLOT;
             const uint64_t ea = BodyOf(r->a, &whoA);
             const uint64_t eb = (r->type == MV3_E_HIT || r->type == MV3_E_COUNTER) ? BodyOf(r->b, &whoB) : 0;
             const uint8_t ws = WsetOf(r->a, r->move);
             const int li = mv3_glue::LocalIdx();
             const Mv3Move* mv = MoveOf(r->move);
             int str = mv ? (mv->strength > 2 ? 2 : mv->strength) : 1;
-            if (r->x >= 1500 || r->ctr) str = 2;   // a downing / one-shot or counter blow: the heavy takes
+            if (r->x >= kDownHp10 || r->ctr) str = 2;   // a downing / one-shot or counter blow: the heavy takes
             const char* what = "";
             const char* on = "";
             bool ok = true;
@@ -209,7 +233,7 @@ namespace gameplay::mv3_fx {
             case kCtrVox: {
                 static uint64_t lastVox = 0;
                 const uint64_t now = NowMs();
-                ok = ea != 0 && !(lastVox && now - lastVox < 300);
+                ok = ea != 0 && !(lastVox && now - lastVox < kVoxGapMs);
                 what = (c->kind == kCtrVox || ws == MV3_WS_FIST) ? "vox-eff-gen-fight-give-med" : "vox-eff-gen-fight-give-wpn-med";
                 on = "attacker";
                 if (ok) { lastVox = now; Say(ea, what); }
@@ -226,7 +250,7 @@ namespace gameplay::mv3_fx {
             case kPain: {
                 static uint64_t lastPain = 0;
                 const uint64_t now = NowMs();
-                ok = eb != 0 && !(lastPain && now - lastPain < 350);
+                ok = eb != 0 && !(lastPain && now - lastPain < kPainGapMs);
                 what = "pain grunt"; on = "victim";
                 if (ok) { lastPain = now; Say(eb, (ws == MV3_WS_1HBLADE || ws == MV3_WS_KNIFE) ? "vox-pain-take-shrp" : "vox-pain-take-med"); }
                 break;
@@ -235,7 +259,7 @@ namespace gameplay::mv3_fx {
                 static uint64_t last = 0;
                 static int flip = 0, nk = 0;
                 const uint64_t now = NowMs();
-                ok = r->a == static_cast<uint8_t>(li) && !(last && now - last < 140);
+                ok = r->a == static_cast<uint8_t>(li) && !(last && now - last < kKickGapMs);
                 if (ok) {
                     last = now;
                     flip ^= 1;
@@ -262,7 +286,7 @@ namespace gameplay::mv3_fx {
             case kWhiff: {
                 const int att = r->type == MV3_E_DODGED ? r->b : r->a;
                 const uint32_t t = NowMs();
-                ok = att == li && att < MV3_MAX_F && t - g.whiffMs[att] > 300;
+                ok = att == li && att < MV3_MAX_F && t - g.whiffMs[att] > kWhiffGapMs;
                 if (ok) { g.whiffMs[att] = t; WhiffFollow(); }
                 what = "whiff follow-through"; on = "our camera";
                 break;
@@ -270,7 +294,7 @@ namespace gameplay::mv3_fx {
             case kDodgeVox: {
                 static uint64_t last = 0;
                 const uint64_t now = NowMs();
-                ok = ea != 0 && !(last && now - last < 600);
+                ok = ea != 0 && !(last && now - last < kDodgeGapMs);
                 what = "dodge grunt"; on = "dodger";
                 if (ok) { last = now; Say(ea, "vox-eff-gen-fight-dodge"); }
                 break;
@@ -347,7 +371,7 @@ namespace gameplay::mv3_fx {
                 continue;
             }
             r = &g.r[g.next++ % kRec];
-            std::memset(r, 0, sizeof *r);
+            *r = Rec{};
             r->used = 1; r->type = e.type; r->a = e.a; r->b = e.b; r->move = e.move; r->x = e.x; r->frame = e.frame;
             r->evMs = mv3_glue::FrameMs(e.frame);
             if (!r->evMs) r->evMs = now;
@@ -375,7 +399,7 @@ namespace gameplay::mv3_fx {
         const uint32_t now = static_cast<uint32_t>(nowMs);
         Cfg();
         if (Off()) {
-            if (g.next) { std::memset(g.r, 0, sizeof g.r); g.next = 0; }
+            if (g.next) { for (Rec& r : g.r) r = Rec{}; g.next = 0; }
             return;
         }
         const Mv3World* w = mv3_glue::World();
@@ -393,7 +417,7 @@ namespace gameplay::mv3_fx {
         for (int i = 0; i < kRec; ++i) {
             Rec* r = &g.r[i];
             if (!r->used) continue;
-            if (r->dead) { if (static_cast<int>(now - r->evMs) > 2000) r->used = 0; continue; }
+            if (r->dead) { if (static_cast<int>(now - r->evMs) > static_cast<int>(kRecLifeMs)) r->used = 0; continue; }
             int pend = 0;
             const int pred = r->frame > conf;
             const int ripe = !pred || static_cast<int>(now - r->evMs) >= g.grace;
@@ -401,15 +425,15 @@ namespace gameplay::mv3_fx {
                 Cue* c = &r->c[k];
                 if (!c->kind || c->st != kPend) continue;
                 if (static_cast<int>(now - c->at) < 0 || !ripe) { pend = 1; continue; }
-                int stale = kExpired;
-                if (c->kind == kSwish || c->kind == kWhoosh) stale = 100;
-                else if (c->kind == kEffort || c->kind == kCtrVox) stale = 120;
-                else if (c->kind == kKickAtk || c->kind == kKickVic || c->kind == kWhiff) stale = 120;
-                else if (c->kind == kDodgeVox || c->kind == kDodgeSwish) stale = 150;
+                int stale = kStale;   // impact / pain: a late blow is still a blow
+                if (c->kind == kSwish || c->kind == kWhoosh) stale = kStaleSwishMs;
+                else if (c->kind == kEffort || c->kind == kCtrVox) stale = kStaleVoxMs;
+                else if (c->kind == kKickAtk || c->kind == kKickVic || c->kind == kWhiff) stale = kStaleCamMs;
+                else if (c->kind == kDodgeVox || c->kind == kDodgeSwish) stale = kStaleDodgeMs;
                 if (static_cast<int>(now - c->at) > stale) { c->st = kExpired; g.s.stale++; continue; }
                 Play(r, c, pred);
             }
-            if (!pend && static_cast<int>(now - r->evMs) > 2000) r->used = 0;
+            if (!pend && static_cast<int>(now - r->evMs) > static_cast<int>(kRecLifeMs)) r->used = 0;
         }
 
         // SP melee framing while we fight in a bubble
@@ -418,7 +442,7 @@ namespace gameplay::mv3_fx {
             FramingEvent();
 
         if (!g.sumMs) g.sumMs = nowMs;
-        if (nowMs - g.sumMs >= 5000) {
+        if (nowMs - g.sumMs >= kSummaryMs) {
             g.sumMs = nowMs;
             if (g.s.evNew || g.s.rb) {
                 static int nl = 0;
@@ -427,16 +451,16 @@ namespace gameplay::mv3_fx {
                         g.s.evNew, g.s.evDedup, g.s.evShift, g.s.played, g.s.pred, g.s.cancelled, g.s.stopped,
                         g.s.left, g.s.stale, g.s.filtered, g.s.rb, g.s.rbMax, g.grace);
             }
-            std::memset(&g.s, 0, sizeof g.s);
+            g.s = decltype(g.s){};
         }
     }
 
     void Reset()
     {
-        std::memset(g.r, 0, sizeof g.r);
+        for (Rec& r : g.r) r = Rec{};
         g.next = 0; g.rbPending = 0; g.sumMs = 0; g.cfgAt = 0; g.offAt = 0; g.off = 0;
         std::memset(g.whiffMs, 0, sizeof g.whiffMs);
-        std::memset(&g.s, 0, sizeof g.s);
+        g.s = decltype(g.s){};
     }
 
     bool HitRecent(uint32_t who, uint32_t ms) noexcept
@@ -445,7 +469,7 @@ namespace gameplay::mv3_fx {
         for (int i = 0; i < kRec; ++i) {
             const Rec* r = &g.r[i];
             if (!r->used || r->dead || r->type != MV3_E_HIT || now - r->evMs > ms) continue;
-            uint32_t wb = 255;
+            uint32_t wb = MV3_NO_SLOT;
             BodyOf(r->b, &wb);
             if (wb == who) return true;
         }
@@ -455,13 +479,13 @@ namespace gameplay::mv3_fx {
     // ---- native cue seams -----------------------------------------------
     uint64_t BodyOf(int idx, uint32_t* who) noexcept
     {
-        if (who) *who = 255;
+        if (who) *who = MV3_NO_SLOT;
         if (idx < 0 || idx >= MV3_MAX_F) return 0;
         if (idx == mv3_glue::LocalIdx()) return SID("player");
         const uint32_t sl = mv3_glue::SlotOfIdx(idx);
         if (sl >= mv3_glue::kMaxPeers) return 0;
         const uint64_t h = NetPlayers::BySlot(static_cast<int>(sl)).npcSid;
-        if (!h || h == ~0ULL) return 0;
+        if (!h || h == kNoHandle) return 0;
         if (who) *who = sl;
         return h;
     }
@@ -470,7 +494,7 @@ namespace gameplay::mv3_fx {
     {
         if (const Mv3Move* m = MoveOf(move)) return m->wset;
         const Mv3World* w = mv3_glue::World();
-        return w && idx >= 0 && idx < w->n ? w->f[idx].wset : MV3_WS_FIST;
+        return w && idx >= 0 && idx < w->n ? w->f[idx].wset : static_cast<uint8_t>(MV3_WS_FIST);
     }
 
     uint64_t WeaponOf(int idx, uint8_t wset) noexcept
@@ -481,7 +505,7 @@ namespace gameplay::mv3_fx {
             const uint32_t sl = mv3_glue::SlotOfIdx(idx);
             if (sl < mv3_glue::kMaxPeers) w = NetPlayers::BySlot(static_cast<int>(sl)).puppetWeapon;
         }
-        if (w == ~0ULL) w = 0;
+        if (w == kNoHandle) w = 0;
         namespace bb = net::match::bloodbuild::core;
         if (wset == MV3_WS_FIST) return SID("abby-unarmed");
         if (wset == MV3_WS_KNIFE) return w && bb::IsKnife(w) ? w : SID("knife-survival-mel-player");

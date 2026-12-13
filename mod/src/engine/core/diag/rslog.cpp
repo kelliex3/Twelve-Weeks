@@ -62,7 +62,6 @@ namespace engine::rslog {
         constexpr int kN = static_cast<int>(sizeof kNames / sizeof *kNames);
         constexpr int kVis0 = 24;   // RSL_VIS0
 
-        constexpr std::uint64_t kArgMix = 0xC2B2AE3D27D4EB4Full;
         constexpr int kSlots = 48;
         constexpr std::uint64_t kWindowMs = 1000;
         constexpr std::uint64_t kRecentMs = 2000;
@@ -161,10 +160,12 @@ namespace engine::rslog {
         {
             const std::uint64_t a0 = argc > 0 && argv ? argv->val[0] : 0;
             const int who = (g_tickTid.load() == GetCurrentThreadId()) ? kWhoTick : kWhoScript;
-            std::uint64_t key = (g_sid[idx] * engine::math::kGolden64)
-                ^ (a0 * kArgMix) ^ ra ^ static_cast<std::uint64_t>(who);
-            if (!key)
-                key = 1;
+            // The repeat-table key: native, first arg, caller and who, hashed
+            // together (bit 0 forced on: 0 means "no key").
+            struct Key { std::uint64_t sid, a0, ra, who; };   // no padding: every byte is hashed
+            const Key keyIn{ g_sid[idx], a0, static_cast<std::uint64_t>(ra),
+                static_cast<std::uint64_t>(who) };
+            const std::uint64_t key = engine::math::XxHash64(&keyIn, sizeof keyIn) | 1;
 
             const std::uint64_t now = ::engine::frame::Ms();
             bool fresh = false;
@@ -411,6 +412,7 @@ namespace engine::rslog {
                     continue;
                 const std::uint8_t old = g_vis.prev[k];
                 const char* nm = (e->name && engine::ptr::Readable(e->name, 8)) ? e->name : "?";
+                (void)old; (void)nm;   // logged only
                 float cam[3] = { 0.0f, 0.0f, 0.0f };
                 engine::rsz::Camera(cam);
                 TO1_LOG("vislog: level %s %s%s%s -> %s%s%s (loaded/spawned/visible) cam=%.1f,%.1f,%.1f\n",

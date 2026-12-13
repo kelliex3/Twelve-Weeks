@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 // The common formulae the mod keeps re-deriving inline. One home so a fix or a
 // new helper is shared, not copy-pasted. Points are xyz arrays (the engine's
@@ -20,6 +22,128 @@ namespace engine::math {
 
     // The splitmix64 step constant.
     inline constexpr std::uint64_t kGolden64 = 0x9E3779B97F4A7C15ull;
+
+    // The 32-bit golden-ratio multipliers used by multiplicative hash mixes.
+    inline constexpr std::uint32_t kGolden32 = 0x9E3779B9u;   // floor(phi * 2^32)
+    inline constexpr std::uint32_t kKnuth32  = 0x9E3779B1u;   // Knuth's multiplicative hash
+
+    // FNV-1a 32 (the local 32-bit string hashes; the 64-bit one is in sid.hpp).
+    inline constexpr std::uint32_t kFnv32Offset = 2166136261u;
+    inline constexpr std::uint32_t kFnv32Prime  = 16777619u;
+
+    // ---- xxHash64 ----
+    // The primes xxHash64 mixes with (the engine's hash mixes borrow them).
+    inline constexpr std::uint64_t kXxPrime64_1 = 0x9E3779B185EBCA87ull;
+    inline constexpr std::uint64_t kXxPrime64_2 = 0xC2B2AE3D27D4EB4Full;
+    inline constexpr std::uint64_t kXxPrime64_3 = 0x165667B19E3779F9ull;
+    inline constexpr std::uint64_t kXxPrime64_4 = 0x85EBCA77C2B2AE63ull;
+    inline constexpr std::uint64_t kXxPrime64_5 = 0x27D4EB2F165667C5ull;
+
+    // Rotate left (the hash rounds use it).
+    constexpr std::uint64_t Rotl64(std::uint64_t x, int r) noexcept
+    {
+        return (x << r) | (x >> (64 - r));
+    }
+
+    // One xxHash64 accumulate round on `acc`.
+    constexpr std::uint64_t XxRound(std::uint64_t acc, std::uint64_t input) noexcept
+    {
+        acc += input * kXxPrime64_2;
+        return Rotl64(acc, 31) * kXxPrime64_1;
+    }
+
+    // The xxHash64 avalanche (final mix).
+    constexpr std::uint64_t XxAvalanche(std::uint64_t h) noexcept
+    {
+        h ^= h >> 33;
+        h *= kXxPrime64_2;
+        h ^= h >> 29;
+        h *= kXxPrime64_3;
+        return h ^ (h >> 32);
+    }
+
+    namespace detail {
+        // Little-endian loads (the engine runs on x64 Windows).
+        inline std::uint64_t Read64(const std::uint8_t* p) noexcept
+        {
+            std::uint64_t v;
+            std::memcpy(&v, p, sizeof v);
+            return v;
+        }
+        inline std::uint32_t Read32(const std::uint8_t* p) noexcept
+        {
+            std::uint32_t v;
+            std::memcpy(&v, p, sizeof v);
+            return v;
+        }
+        constexpr std::uint64_t MergeRound(std::uint64_t acc, std::uint64_t v) noexcept
+        {
+            acc ^= XxRound(0, v);
+            return acc * kXxPrime64_1 + kXxPrime64_4;
+        }
+    } // namespace detail
+
+    // xxHash64 of a byte range: the published algorithm, so any xxHash64
+    // implementation agrees on a given buffer and seed.
+    inline std::uint64_t XxHash64(const void* data, std::size_t len,
+                                  std::uint64_t seed = 0) noexcept
+    {
+        if (!data || !len)
+            return XxAvalanche(seed + kXxPrime64_5);
+        const auto* p = static_cast<const std::uint8_t*>(data);
+        const std::uint8_t* const end = p + len;
+        std::uint64_t h;
+        if (len >= 32) {
+            std::uint64_t v1 = seed + kXxPrime64_1 + kXxPrime64_2;
+            std::uint64_t v2 = seed + kXxPrime64_2;
+            std::uint64_t v3 = seed;
+            std::uint64_t v4 = seed - kXxPrime64_1;
+            const std::uint8_t* const limit = end - 32;
+            do {
+                v1 = XxRound(v1, detail::Read64(p)); p += 8;
+                v2 = XxRound(v2, detail::Read64(p)); p += 8;
+                v3 = XxRound(v3, detail::Read64(p)); p += 8;
+                v4 = XxRound(v4, detail::Read64(p)); p += 8;
+            } while (p <= limit);
+            h = Rotl64(v1, 1) + Rotl64(v2, 7) + Rotl64(v3, 12) + Rotl64(v4, 18);
+            h = detail::MergeRound(h, v1);
+            h = detail::MergeRound(h, v2);
+            h = detail::MergeRound(h, v3);
+            h = detail::MergeRound(h, v4);
+        } else {
+            h = seed + kXxPrime64_5;
+        }
+        h += static_cast<std::uint64_t>(len);
+        while (p + 8 <= end) {
+            h ^= XxRound(0, detail::Read64(p));
+            h = Rotl64(h, 27) * kXxPrime64_1 + kXxPrime64_4;
+            p += 8;
+        }
+        if (p + 4 <= end) {
+            h ^= static_cast<std::uint64_t>(detail::Read32(p)) * kXxPrime64_1;
+            h = Rotl64(h, 23) * kXxPrime64_2 + kXxPrime64_3;
+            p += 4;
+        }
+        while (p < end) {
+            h ^= static_cast<std::uint64_t>(*p) * kXxPrime64_5;
+            h = Rotl64(h, 11) * kXxPrime64_1;
+            ++p;
+        }
+        return XxAvalanche(h);
+    }
+
+    // Knuth's multiplicative hash: the top `bits` bits of x * the golden ratio
+    // (bits >= the width returns the full product).
+    constexpr std::uint64_t KnuthHash64(std::uint64_t x, int bits) noexcept
+    {
+        const std::uint64_t h = x * kGolden64;
+        return bits <= 0 ? 0 : bits >= 64 ? h : h >> (64 - bits);
+    }
+    constexpr std::uint32_t KnuthHash32(std::uint32_t x, int bits) noexcept
+    {
+        const std::uint32_t h = x * kKnuth32;
+        return bits <= 0 ? 0u : bits >= 32 ? h : h >> (32 - bits);
+    }
 
     // The splitmix64 finalizer: a cheap, well-distributed 64-bit mixer used for
     // hashing and seeded RNG (patterns masking, psarc keystream, core RNGs).
@@ -301,6 +425,16 @@ namespace engine::math {
         const float d = Dot(axis, v);
         for (int i = 0; i < 3; ++i)
             v[i] = v[i] * c + k[i] * s + axis[i] * d * (1.0f - c);
+    }
+
+    // Heading (yaw about +Y, radians) of an xyzw quaternion: the direction its
+    // forward (+Z) axis points. 0 for a degenerate rotation.
+    inline float YawFromQuat(const float q[4]) noexcept
+    {
+        const float x = q[0], y = q[1], z = q[2], w = q[3];
+        const float fx = 2.0f * (x * z + w * y);
+        const float fz = 1.0f - 2.0f * (x * x + y * y);
+        return (fx * fx + fz * fz > 1e-6f) ? std::atan2(fx, fz) : 0.0f;
     }
 
 } // namespace engine::math

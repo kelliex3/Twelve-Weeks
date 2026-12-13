@@ -7,8 +7,6 @@
 
 namespace melee::mv3 {
 
-#include <cstdint>
-
 #define MV3_HZ          60      // the sim step (frames per second, fixed)
 #define MV3_MAX_F       8       // fighters in one bubble
 #define MV3_HIST        96      // rollback history (frames kept) - 1.6 s
@@ -22,21 +20,23 @@ enum { MV3_WS_FIST, MV3_WS_1HBLUNT, MV3_WS_1HBLADE, MV3_WS_2H,
 
 // ---- input: one per fighter per frame, sent by its owner. The owner's own pose rides along (locomotion stays the engine's: the sim takes the owner's
 // position / yaw as truth while the fighter is in MV3_IDLE, and moves it by root motion itself in every other state)
+enum { MV3_IN_CAN_MELEE = 1, MV3_IN_SPRINT = 2 };   // Mv3In::flags
+enum { MV3_NO_SLOT = 0xff };                        // empty fighter / peer slot (and BodyOf's "none")
 enum { MV3_B_ATK = 1, MV3_B_DODGE = 2, MV3_B_HEAVY =
         4 /* reserved */ , MV3_B_BLOCK = 8 /* reserved: parry */  };
-typedef struct {
+struct Mv3In {
     uint8_t btn;                // MV3_B_* held this frame (edges are derived by the sim from the previous frame's input)
     int8_t sx, sy;              // left stick, -127..127, in the body frame: sy+ forward, sx+ right (the glue rotates the camera-relative stick)
     uint8_t wset;               // MV3_WS_* of the weapon in hand
     int32_t px, pz, py;         // owner position, millimetres
     int16_t yaw;                // owner facing, 1/100 degree (-18000..18000)
     uint16_t flags;             // bit0 can-melee (not downed / not in a paired move / not reloading etc., from the engine), bit1 sprinting
-} Mv3In;
+};
 
 // ---- fighter + world (all plain data: memcpy = snapshot)
 enum { MV3_S_IDLE, MV3_S_SWING, MV3_S_DODGE, MV3_S_REACT, MV3_S_COUNTER,
         MV3_S_COUNTERED, MV3_S_MISS, MV3_S_OUT };
-typedef struct {
+struct Mv3Fighter {
     uint8_t slot;               // network slot (T2R slot), 0xff = empty
     uint8_t team;
     uint8_t state;              // MV3_S_*
@@ -57,14 +57,14 @@ typedef struct {
     int16_t hp;                 // hit points x10, mirrored from the engine at bubble start / resync (damage itself is applied by the victim's engine)
     uint8_t prev_btn;           // last frame's buttons (edge detection)
     uint8_t pad[3];
-} Mv3Fighter;
-typedef struct {
+};
+struct Mv3World {
     uint32_t frame;             // shared world frame
     uint32_t rng;               // deterministic rng (xorshift32), advanced only by the sim
     uint8_t n;                  // fighters in use
     uint8_t pad[3];
     Mv3Fighter f[MV3_MAX_F];
-} Mv3World;
+};
 
 // ---- events (presentation + damage). Key for rollback dedupe = (frame, type, a, move).
 enum {
@@ -77,21 +77,21 @@ enum {
     MV3_E_COUNTER,              // a = counterer, b = victim, move = counter pair row
     MV3_E_DOWN                  // a = victim (its hp reached the down threshold in the sim: the glue hands it to the engine's downed flow)
 };
-typedef struct {
+struct Mv3Ev {
     uint32_t frame;
     uint8_t type, a, b, pad;
     int16_t move;
     int16_t x;
-} Mv3Ev;
-typedef struct {
+};
+struct Mv3Evbuf {
     int n;
     Mv3Ev e[MV3_EV_MAX];
-} Mv3Evbuf;
+};
 
 // ---- move data (generated: tools/mv3/gen_moves.py -> mv3_moves.h)
 enum { MV3_K_SWING1, MV3_K_SWING2, MV3_K_SWING3, MV3_K_DODGE, MV3_K_MISS,
         MV3_K_REACT, MV3_K_COUNTER, MV3_K_COUNTERED };
-typedef struct {
+struct Mv3Move {
     const char *name;           // clip name (SP)
     uint64_t sid;               // fnv64 of the name (the engine's clip id)
     const char *pair;           // the partner's clip for paired moves (counter: victim half), NULL otherwise
@@ -111,7 +111,7 @@ typedef struct {
     int16_t dmg;                // damage x10 at contact (the engine's melee table, melee_dmg_now)
     uint8_t sfx_n;              // sound events (ctx_sfx_events.h style), see mv3_moves.h
     uint8_t pad;
-} Mv3Move;
+};
 
 // ---- sim API (mv3_sim.c, pure)
 void Mv3SimInit(Mv3World * w, uint32_t seed);

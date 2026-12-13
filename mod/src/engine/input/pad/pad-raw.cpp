@@ -46,13 +46,13 @@ namespace engine::pad::raw {
     void Observe(void* jp, uint8_t* pad, uint64_t now)
     {
         if (!jp || jp != g_primaryJoypad.load(std::memory_order_relaxed)
-            || !engine::ptr::Readable(pad, kPadSize))
+            || !engine::ptr::Readable(pad, sizeof(Pad)))
             return;
 
-        const uint64_t bm = LoadU64(pad + kBtnOffset);
-        const float* f = reinterpret_cast<const float*>(pad);
-        g_rawLx.store(f[0], std::memory_order_relaxed);
-        g_rawLy.store(f[1], std::memory_order_relaxed);
+        const Pad* pd = reinterpret_cast<const Pad*>(pad);
+        const uint64_t bm = engine::ptr::Load<uint64_t>(&pd->buttons);
+        g_rawLx.store(pd->stick[0], std::memory_order_relaxed);
+        g_rawLy.store(pd->stick[1], std::memory_order_relaxed);
         g_rawStickFrame.store(engine::frame::Count(), std::memory_order_relaxed);
         g_rawBtnMask.store(bm, std::memory_order_relaxed);
         g_rawBtnFrame.store(engine::frame::Count(), std::memory_order_relaxed);

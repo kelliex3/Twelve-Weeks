@@ -54,13 +54,46 @@ namespace gameplay::mv3_glue {
 
         using namespace melee::mv3;
 
+        // ---- shared values -----------------------------------------------------
+        constexpr uint64_t kNoHandle    = UINT64_MAX;
+        constexpr uint8_t  kNoAttacker  = 99;      // no peer slot for the attacking fighter
+        constexpr uint64_t kSwitchMs    = 2000;    // t2r-melee-v3.txt re-read
+        constexpr uint64_t kProposeMs   = 250;     // per-enemy propose rate limit
+        constexpr uint64_t kOutSyncMs   = 500;     // OUT in the sim but standing in the engine
+        constexpr float    kFloorM      = 1.5f;    // another floor is no melee
+        constexpr float    kStickMax    = 127.0f;
+        constexpr float    kStickDead   = 0.3f;
+        constexpr float    kMmPerM      = 1000.0f;
+        constexpr float    kHpScale     = 10.0f;   // hp x10 on the sim/wire
+        constexpr float    kHpMax       = 3000.0f;
+        constexpr float    kDirEpsSq    = 1e-4f;
+        constexpr int      kYawLimit    = 18000;   // 180 deg in 1/100 deg
+        constexpr int      kStoodMax    = 48;
+        constexpr int      kProposeLogMax = 120;
+        constexpr int      kHitLogMax    = 40;
+        constexpr std::size_t kHitBytes = 0x16;
+        constexpr int          kMaxPacket = 255;   // one-byte wire length
+
+        // winmm's type-3 hit payload (NEVT_TAKE_DAMAGE):
+        // [u64 weapon][u64 ammo][f32 dmg][u8 lethal][u8 head].
+#pragma pack(push, 1)
+        struct Hit {
+            uint64_t weapon;
+            uint64_t ammo;
+            float    dmg;
+            uint8_t  lethal;
+            uint8_t  head;
+        };
+#pragma pack(pop)
+        static_assert(sizeof(Hit) == kHitBytes);
+
         // ---- switch ------------------------------------------------------------
         int g_on = -1;
         uint64_t g_onAt = 0;
 
         bool SwitchOn(uint64_t now)
         {
-            if (g_on < 0 || now - g_onAt >= 2000) {
+            if (g_on < 0 || now - g_onAt >= kSwitchMs) {
                 g_onAt = now ? now : 1;
                 const int o = engine::flag::Present("t2r-melee-v3.txt") ? 1 : 0;
                 if (o != g_on)
@@ -78,9 +111,17 @@ namespace gameplay::mv3_glue {
         bool    g_init = false;
 
         Mv3In   g_in{};
+        // What io.user carries: the netcore instance and the latest input.
+        // The ext's C glue ignores `u` and reaches globals; the offline test
+        // binds it to its endpoint. The callbacks here use it where the
+        // callback's data lives in this context.
+        struct IoContext {
+            Mv3nCtx* net;
+            Mv3In*   in;
+        };
+        IoContext g_ioCtx{ &g_net, &g_in };
         uint32_t g_inFrame = 0;
         uint8_t g_prevBtn = 0;
-        bool    g_havePrev = false;
 
         struct Pend { uint32_t frame; uint8_t a; int16_t move, x; };
         Pend g_pend[kPendN];
@@ -95,31 +136,51 @@ namespace gameplay::mv3_glue {
         uint64_t g_startMs = 0;
         int      g_hitsIn = 0, g_dropped = 0;
         int16_t  g_hpSent = -1;
-        uint32_t g_appliedFrame = 0;
         uint64_t g_downWf = 0;
         bool     g_downLogged = false;
         float    g_prevPx[kMaxPeers] = {}, g_prevPy[kMaxPeers] = {}, g_prevPz[kMaxPeers] = {};
         bool     g_havePrevPos[kMaxPeers] = {};
-        const char* g_stood[48];
+        const char* g_stood[kStoodMax];
         int      g_nstood = 0;
         uint32_t g_mem[kMaxPeers];   // last frame's bubble members (anim / suppression release)
         int      g_nmem = 0;
 
-        uint64_t NowMs()
+        // The netcore runs on QPC microseconds (the reference's mv3n_qpc_us):
+        // the GetTickCount64 ms the presentation uses is too coarse for the
+        // RTT / frame clock. Both clocks are only used in their own domain;
+        // the one bridge is GtcOfFrame() below.
+        uint64_t NowUs()
         {
             const double m = engine::frame::NowMs();
-            return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
+            return m > 0.0 ? static_cast<uint64_t>(m * 1000.0) : 0ull;
         }
-        uint64_t SelfSlot8()
+        // GetTickCount64 ms * 1000 - QPC us. GetTickCount lags up to 15.6 ms, so
+        // the largest offset seen is the best estimate (the reference's
+        // g_mv3n_gtc_off); re-seeded after 10 s in case the clocks drift.
+        int64_t  g_gtcOff = 0;
+        uint64_t g_gtcAt = 0;
+        void SyncGtc()
+        {
+            const uint64_t us = NowUs();
+            const int64_t d = static_cast<int64_t>(engine::frame::Ms()) * 1000
+                - static_cast<int64_t>(us);
+            if (!g_gtcAt || d > g_gtcOff || us - g_gtcAt > 10000000)
+            {
+                g_gtcOff = d;
+                g_gtcAt = us;
+            }
+        }
+        // Our peer slot, kNoSlot when we are not a peer (spectator / menu).
+        uint8_t SelfSlot()
         {
             const int s = net::session::MySlot();
-            return (s < 0 || s >= kMaxPeers) ? 255u : static_cast<uint32_t>(s);
+            return (s < 0 || s >= kMaxPeers) ? static_cast<uint8_t>(MV3_NO_SLOT) : static_cast<uint8_t>(s);
         }
 
         // ext mv3_net_slot_of_idx: the peer slot of a fighter index (0xff = none)
         uint8_t SlotOfIdx(const Mv3World& w, uint8_t idx)
         {
-            return idx < w.n ? w.f[idx].slot : 0xff;
+            return idx < w.n ? w.f[idx].slot : static_cast<uint8_t>(MV3_NO_SLOT);
         }
 
         uint8_t WsetOf(uint64_t w);   // (defined with the input build below)
@@ -131,7 +192,7 @@ namespace gameplay::mv3_glue {
             if (ws == MV3_WS_FIST) return SID("abby-unarmed");
             uint64_t w = 0;
             if (att < kMaxPeers) w = NetPlayers::BySlot(static_cast<int>(att)).puppetWeapon;
-            if (w && w != ~0ULL && WsetOf(w) == ws) return w;
+            if (w && w != kNoHandle && WsetOf(w) == ws) return w;
             switch (ws) {
             case MV3_WS_KNIFE:   return SID("knife-survival-mel-player");
             case MV3_WS_1HBLADE: return SID("machete");
@@ -172,8 +233,8 @@ namespace gameplay::mv3_glue {
         {
             DonePush(frame, a, move);
             const int si = static_cast<int>(SlotOfIdx(g_net.w, a));
-            const uint32_t att = si < 0 ? 99u : static_cast<uint32_t>(si);
-            const uint32_t self = static_cast<uint32_t>(SelfSlot8());
+            const uint32_t att = si < 0 ? kNoAttacker : static_cast<uint32_t>(si);
+            const uint32_t self = SelfSlot();
             const float dmg = static_cast<float>(x) / 10.0f;
             const char* skip = nullptr;
             if (att >= kMaxPeers || att == self) skip = "the attacker fighter has no peer slot";
@@ -182,19 +243,20 @@ namespace gameplay::mv3_glue {
             else if (!(dmg > 0.0f && dmg < 200.0f)) skip = "damage out of range";
             if (skip) {
                 static int ns;
-                if (ns++ < 40)
+                if (ns++ < kHitLogMax)
                     TO1_LOG("mv3: hit by fighter %u (slot %d) at frame %u, move %d, dmg %.1f NOT applied - %s",
                         a, si, frame, move, static_cast<double>(dmg), skip);
                 return;
             }
             const Mv3Fighter* f = a < g_net.w.n ? &g_net.w.f[a] : nullptr;
-            const uint8_t ws = f ? f->wset : MV3_WS_FIST;
+            const uint8_t ws = f ? f->wset : static_cast<uint8_t>(MV3_WS_FIST);
             const uint64_t wid = AttWeapon(att, ws);
-            uint8_t hit[0x16] = { 0 };   // winmm's type-3 hit: [u64 weapon][u64 ammo][f32 dmg][u8 lethal][u8 head]
-            std::memcpy(hit, &wid, 8);
-            std::memcpy(hit + 0x10, &dmg, 4);
+            Hit hit{};
+            hit.weapon = wid;
+            hit.dmg = dmg;
             const float hp0 = LocalHp();
-            ApplyHit(att, hit);
+            (void)hp0;   // logged only
+            ApplyHit(att, reinterpret_cast<const uint8_t*>(&hit));
             ++g_hitsIn;
             TO1_LOG("mv3: hit applied - slot %u -> us, move %d, weapon %llx, dmg %.1f, hp %.1f -> %.1f (frame %u, confirmed %u)",
                 att, move, static_cast<unsigned long long>(wid), static_cast<double>(dmg),
@@ -221,7 +283,7 @@ namespace gameplay::mv3_glue {
         uint8_t WsetOf(uint64_t w)
         {
             namespace bb = net::match::bloodbuild::core;
-            if (!w || w == ~0ULL || w == SID("abby-unarmed")) return MV3_WS_FIST;
+            if (!w || w == kNoHandle || w == SID("abby-unarmed")) return MV3_WS_FIST;
             if (bb::IsKnife(w)) return MV3_WS_KNIFE;
             if (bb::IsGun(bb::BaseWeapon(w))) return MV3_WS_FIST;   // a gun in hand: the bash is a fist-set swing
             const int c = bb::MeleeClassOf(bb::BaseWeapon(w));
@@ -256,30 +318,29 @@ namespace gameplay::mv3_glue {
 
             const Transform ml = LOCATOR::GET_TRANSFORM(SID("player"));
             if (std::isfinite(ml.Position.x) && std::isfinite(ml.Position.y) && std::isfinite(ml.Position.z)) {
-                in.px = static_cast<int32_t>(std::lround(ml.Position.x * 1000.0f));
-                in.pz = static_cast<int32_t>(std::lround(ml.Position.z * 1000.0f));
-                in.py = static_cast<int32_t>(std::lround(ml.Position.y * 1000.0f));
-                const float fx = 2.0f * (ml.Rotation.x * ml.Rotation.z + ml.Rotation.w * ml.Rotation.y);
-                const float fz = 1.0f - 2.0f * (ml.Rotation.x * ml.Rotation.x + ml.Rotation.y * ml.Rotation.y);
-                float yaw = (fx * fx + fz * fz > 1e-6f) ? std::atan2(fx, fz) * 5729.578f : 0.0f;   // 1/100 deg
-                if (yaw > 18000.0f) yaw = 18000.0f;
-                if (yaw < -18000.0f) yaw = -18000.0f;
-                in.yaw = static_cast<int16_t>(std::lround(yaw));
+                in.px = static_cast<int32_t>(std::lround(ml.Position.x * kMmPerM));
+                in.pz = static_cast<int32_t>(std::lround(ml.Position.z * kMmPerM));
+                in.py = static_cast<int32_t>(std::lround(ml.Position.y * kMmPerM));
+                const float yawRad = engine::math::YawFromQuat(&ml.Rotation.x);
+                const float yawC = engine::math::Clamp(
+                    yawRad * engine::math::kRadToDeg * 100.0f,           // 1/100 deg
+                    -static_cast<float>(kYawLimit), static_cast<float>(kYawLimit));
+                in.yaw = static_cast<int16_t>(std::lround(yawC));
 
                 // screen stick -> body frame (ext mv3g_stick_body)
                 const float m = std::sqrt(x * x + y * y);
-                if (m < 0.3f) { in.sx = 0; in.sy = 0; }
+                if (m < kStickDead) { in.sx = 0; in.sy = 0; }
                 else {
-                    const float mm = m > 1.0f ? 1.0f : m;
+                    const float mm = engine::math::Clamp(m, 0.0f, 1.0f);
                     const float by = static_cast<float>(in.yaw) * 0.01f;
                     float cy = by;
                     float cp[3], cd[3];
-                    if (engine::render_camera::Get(cp, cd) && cd[0] * cd[0] + cd[2] * cd[2] > 1e-4f)
-                        cy = std::atan2(cd[0], cd[2]) * 57.29578f;
-                    const float world = cy + std::atan2(-x, y) * 57.29578f;
-                    const float r = (world - by) * 0.0174533f;   // relative to the body (+ = toward its left)
-                    in.sx = static_cast<int8_t>(std::lround(-std::sin(r) * mm * 127.0f));   // sx+ = right
-                    in.sy = static_cast<int8_t>(std::lround(std::cos(r) * mm * 127.0f));
+                    if (engine::render_camera::Get(cp, cd) && engine::math::SqHLength(cd) > kDirEpsSq)
+                        cy = std::atan2(cd[0], cd[2]) * engine::math::kRadToDeg;
+                    const float world = cy + std::atan2(-x, y) * engine::math::kRadToDeg;
+                    const float r = (world - by) * engine::math::kDegToRad;   // relative to the body (+ = toward its left)
+                    in.sx = static_cast<int8_t>(std::lround(-std::sin(r) * mm * kStickMax));   // sx+ = right
+                    in.sy = static_cast<int8_t>(std::lround(std::cos(r) * mm * kStickMax));
                 }
             } else {
                 in.px = g_in.px; in.pz = g_in.pz; in.py = g_in.py; in.yaw = g_in.yaw;
@@ -291,7 +352,7 @@ namespace gameplay::mv3_glue {
                 && LocalHp() > 0.0f && !GunRaised();
             uint16_t flags = static_cast<uint16_t>(can ? 1 : 0);
             const NetPlayer* lp = NetPlayers::Local();
-            if (lp && lp->IsSprinting()) flags |= 2;
+            if (lp && lp->IsSprinting()) flags |= MV3_IN_SPRINT;
             in.flags = flags;
             g_in = in;
         }
@@ -299,13 +360,13 @@ namespace gameplay::mv3_glue {
         // ---- bubble decisions --------------------------------------------------
         bool EnemyInRange(uint32_t slot, float* dOut)
         {
-            if (slot >= kMaxPeers || slot == SelfSlot8() || !EnemyAlive(static_cast<uint8_t>(slot))) return false;
+            if (slot >= kMaxPeers || slot == SelfSlot() || !EnemyAlive(static_cast<uint8_t>(slot))) return false;
             const NetPlayer& p = NetPlayers::BySlot(static_cast<int>(slot));
             if (!p.npcSid) return false;
             const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
             const Transform t = LOCATOR::GET_TRANSFORM(p.npcSid);
             if (!std::isfinite(me.Position.x) || !std::isfinite(t.Position.x)) return false;
-            if (std::fabs(t.Position.y - me.Position.y) > 1.5f) return false;   // another floor is no melee
+            if (std::fabs(t.Position.y - me.Position.y) > kFloorM) return false;   // another floor is no melee
             const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
             if (dOut) *dOut = std::sqrt(dx * dx + dz * dz);
             return true;
@@ -313,7 +374,7 @@ namespace gameplay::mv3_glue {
 
         void Bubble(uint64_t now)
         {
-            const uint32_t self = static_cast<uint32_t>(SelfSlot8());
+            const uint32_t self = SelfSlot();
             if (Mv3nActive(&g_net)) {
                 const char* why = nullptr;
                 if (!net::match::liveness::Live()) why = "the match is not running";
@@ -336,14 +397,14 @@ namespace gameplay::mv3_glue {
                     bool outUp = false;
                     for (int i = 0; i < g_net.w.n && i < MV3_MAX_F; ++i) {
                         const Mv3Fighter& f = g_net.w.f[i];
-                        if (f.slot == 0xff || f.state != MV3_S_OUT) continue;
+                        if (f.slot == MV3_NO_SLOT || f.state != MV3_S_OUT) continue;
                         if (f.slot == self) { if (!net::match::downed::IsDown() && LocalHp() > 0.0f) outUp = true; }
                         else if (EnemyAlive(f.slot)) outUp = true;
                     }
                     if (!outUp) g_outSince = 0;
                     else if (!g_outSince) g_outSince = now;
                     if (!up) why = "no standing enemy left in the bubble (downed / dead / gone)";
-                    else if (g_outSince && now - g_outSince >= 500) why = "a fighter is OUT in the sim but stands in the engine for 0.5 s (sim hp out of sync) - a fresh bubble re-reads hp";
+                    else if (g_outSince && now - g_outSince >= kOutSyncMs) why = "a fighter is OUT in the sim but stands in the engine for 0.5 s (sim hp out of sync) - a fresh bubble re-reads hp";
                     else if (nd > kKeepR) {
                         if (!g_farSince) g_farSince = now;
                         else if (now - g_farSince >= kFarMs) why = "more than 4 m from every enemy for 1 s";
@@ -351,7 +412,7 @@ namespace gameplay::mv3_glue {
                 }
                 if (why) {
                     TO1_LOG("mv3: bubble end requested - %s", why);
-                    Mv3nEnd(&g_net, why, now * 1000);
+                    Mv3nEnd(&g_net, why, NowUs());
                     g_farSince = 0;
                     return;
                 }
@@ -359,7 +420,7 @@ namespace gameplay::mv3_glue {
                 g_farSince = 0;
             }
 
-            if (!(g_in.flags & 1)) return;
+            if (!(g_in.flags & MV3_IN_CAN_MELEE)) return;
             const int edge = (g_in.btn & MV3_B_ATK) && !(g_prevBtn & MV3_B_ATK);
             for (uint32_t s = 0; s < kMaxPeers; ++s) {
                 if (s == self || !EnemyInRange(s, nullptr)) continue;
@@ -368,11 +429,12 @@ namespace gameplay::mv3_glue {
                 const uint64_t sw = gameplay::melee_dodge::SwingMs(static_cast<int>(s));
                 const bool swing = sw && now - sw <= kSwingMs;
                 if (!edge && !swing) continue;
-                if (g_propMs[s] && now - g_propMs[s] < 250) continue;   // no per-frame spam
+                if (g_propMs[s] && now - g_propMs[s] < kProposeMs) continue;   // no per-frame spam
                 g_propMs[s] = now;
-                const int r = Mv3nPropose(&g_net, s, now * 1000);
+                const int r = Mv3nPropose(&g_net, s, NowUs());
+                (void)r;   // logged only
                 static int np;
-                if (np++ < 120)
+                if (np++ < kProposeLogMax)
                     TO1_LOG("mv3: propose bubble with slot %u (%s) -> %s", s,
                         edge ? "our melee press" : "it swings", r ? "started / joined" : "not (yet)");
             }
@@ -382,8 +444,8 @@ namespace gameplay::mv3_glue {
         {
             if (!Mv3nActive(&g_net)) return;
             const float hp = LocalHp();
-            if (!(hp >= 0.0f && hp < 3000.0f)) return;
-            const int16_t hp10 = static_cast<int16_t>(std::lround(hp * 10.0f));
+            if (!(hp >= 0.0f && hp < kHpMax)) return;
+            const int16_t hp10 = static_cast<int16_t>(std::lround(hp * kHpScale));
             if (hp10 == g_hpSent) return;
             g_hpSent = hp10;
             Mv3nSetHp(&g_net, hp10);
@@ -396,7 +458,7 @@ namespace gameplay::mv3_glue {
             int nc = 0;
             if (act)
                 for (int i = 0; i < g_net.w.n && i < MV3_MAX_F; ++i)
-                    if (g_net.w.f[i].slot != 0xff) cur[nc++] = g_net.w.f[i].slot;
+                    if (g_net.w.f[i].slot != MV3_NO_SLOT) cur[nc++] = g_net.w.f[i].slot;
             for (int i = 0; i < g_nmem; ++i) {
                 bool still = false;
                 for (int j = 0; j < nc; ++j) if (cur[j] == g_mem[i]) { still = true; break; }
@@ -428,14 +490,14 @@ namespace gameplay::mv3_glue {
         }
 
         // ---- Mv3nIo callbacks --------------------------------------------------
-        void IoInput(void* /*user*/, Mv3In* out)
+        void IoInput(void* user, Mv3In* out)
         {
-            if (out) *out = g_in;
+            if (out) *out = *static_cast<IoContext*>(user)->in;
         }
         void EventsCtx(Mv3nCtx* c, const Mv3Evbuf* ev, int resim)
         {
             if (!ev) return;
-            const int li = Mv3nIdxOf(&c->w, static_cast<uint32_t>(SelfSlot8()));
+            const int li = Mv3nIdxOf(&c->w, SelfSlot());
             for (int i = 0; i < ev->n && i < MV3_EV_MAX; ++i) {
                 const Mv3Ev& e = ev->e[i];
                 if (e.type == MV3_E_HIT && li >= 0 && e.b == static_cast<uint8_t>(li)) {
@@ -443,6 +505,7 @@ namespace gameplay::mv3_glue {
                 } else if (e.type == MV3_E_DOWN && (!g_downLogged || e.frame > g_downWf)) {
                     g_downLogged = true; g_downWf = e.frame;
                     const int s = static_cast<int>(SlotOfIdx(c->w, e.a));
+                    (void)s;   // logged only
                     TO1_LOG("mv3: sim DOWN of fighter %u (slot %d%s) at frame %u%s - the engine's downed flow takes it",
                         e.a, s, li >= 0 && e.a == static_cast<uint8_t>(li) ? ", us" : "", e.frame,
                         resim ? " (re-simulated)" : "");
@@ -452,36 +515,47 @@ namespace gameplay::mv3_glue {
         }
         void IoEvents(void* user, const Mv3Evbuf* ev, int resim)
         {
-            EventsCtx(static_cast<Mv3nCtx*>(user), ev, resim);
+            EventsCtx(static_cast<IoContext*>(user)->net, ev, resim);
         }
-        void IoRolledBack(void* /*user*/, uint32_t toFrame) { OnRolledBack(toFrame); }
-        void IoFrame(void* /*user*/, const Mv3World* w) { OnFrame(w); }
-        int16_t IoHp(void* /*user*/)
+        // The glue keeps its rollback bookkeeping in TU state, so these two only
+        // need the instance for nothing beyond identity; they take `user` for the
+        // signature and ignore it.
+        void IoRolledBack(void* user, uint32_t toFrame) { (void)user; OnRolledBack(toFrame); }
+        void IoFrame(void* user, const Mv3World* w) { (void)user; OnFrame(w); }
+        int16_t IoHp(void* user)
         {
+            (void)user;   // engine hp, not netcore data
             const float hp = LocalHp();
-            return (hp >= 0.0f && hp < 3000.0f) ? static_cast<int16_t>(std::lround(hp * 10.0f)) : -1;
+            return (hp >= 0.0f && hp < kHpMax) ? static_cast<int16_t>(std::lround(hp * kHpScale)) : -1;
         }
-        int IoTeamOf(void* /*user*/, uint32_t slot)
+        int IoTeamOf(void* user, uint32_t slot)
         {
+            (void)user;   // engine roster, not netcore data
             return slot < kMaxPeers && NetPlayers::SlotIsFriendly(static_cast<int>(slot)) ? 1 : 0;
         }
-        float IoRttMs(void* /*user*/, uint32_t slot)
+        float IoRttMs(void* user, uint32_t slot)
         {
+            // Prefer the netcore's own measured RTT, then the engine ping.
+            const Mv3nCtx* c = static_cast<IoContext*>(user)->net;
+            if (slot < MV3N_SLOTS && c->p[slot].have_d && c->p[slot].rtt_us > 0)
+                return static_cast<float>(c->p[slot].rtt_us) / 1000.0f;
             return slot < kMaxPeers ? static_cast<float>(PingMs(static_cast<uint8_t>(slot))) : 0.0f;
         }
-        void IoLog(void* /*user*/, const char* msg)
+        void IoLog(void* user, const char* msg)
         {
+            (void)user;   // one log sink
             if (msg) TO1_LOG("%s", msg);
         }
-        void IoSend(void* /*user*/, uint32_t to, const uint8_t* b, int len)
+        void IoSend(void* user, uint32_t to, const uint8_t* b, int len)
         {
+            (void)user;   // the session owns the route
             NetSend(static_cast<uint8_t>(to), b, len);
         }
 
         void InitIo()
         {
             std::memset(&g_io, 0, sizeof g_io);
-            g_io.user = &g_net;   // the callbacks' context (the netcore instance)
+            g_io.user = &g_ioCtx;   // the callbacks' context
             g_io.send = IoSend;
             g_io.input = IoInput;
             g_io.events = IoEvents;
@@ -491,25 +565,26 @@ namespace gameplay::mv3_glue {
             g_io.team_of = IoTeamOf;
             g_io.rtt_ms = IoRttMs;
             g_io.log = IoLog;
-            Mv3nInit(&g_net, &g_io, static_cast<uint8_t>(SelfSlot8()));
+            Mv3nInit(&g_net, &g_io, SelfSlot());
             g_init = true;
         }
 
     } // namespace
 
-    bool On() noexcept { return SwitchOn(NowMs()); }
+    bool On() noexcept { return SwitchOn(engine::frame::Ms()); }
 
     void Tick(uint64_t nowMs)
     {
         if (!On()) {
-            if (g_init && Mv3nActive(&g_net)) Mv3nEnd(&g_net, "melee v3 switched off", nowMs * 1000);
+            if (g_init && Mv3nActive(&g_net)) Mv3nEnd(&g_net, "melee v3 switched off", NowUs());
             if (g_active) Track(nowMs, false);
             return;
         }
         if (!g_init) InitIo();
+        SyncGtc();
         ReadInput();
         Bubble(nowMs);
-        Mv3nTick(&g_net, nowMs * 1000);
+        Mv3nTick(&g_net, NowUs());
         ApplyConfirmed();
         mv3_fx::Tick(nowMs);
         const bool act = Mv3nActive(&g_net) != 0;
@@ -533,12 +608,12 @@ namespace gameplay::mv3_glue {
         if (g_init) Mv3nSessionClear(&g_net);
         g_init = false;
         g_in = Mv3In{};
-        g_inFrame = 0; g_prevBtn = 0; g_havePrev = false;
+        g_inFrame = 0; g_prevBtn = 0;
         g_npend = 0; g_ndone = 0;
         std::memset(g_propMs, 0, sizeof g_propMs);
         g_farSince = g_gunSince = g_outSince = 0;
         g_active = false; g_startMs = 0; g_hitsIn = g_dropped = 0; g_hpSent = -1;
-        g_appliedFrame = 0; g_downWf = 0; g_downLogged = false;
+        g_downWf = 0; g_downLogged = false;
         std::memset(g_prevPx, 0, sizeof g_prevPx); std::memset(g_prevPy, 0, sizeof g_prevPy);
         std::memset(g_prevPz, 0, sizeof g_prevPz); std::memset(g_havePrevPos, 0, sizeof g_havePrevPos);
         g_nmem = 0;
@@ -550,7 +625,7 @@ namespace gameplay::mv3_glue {
     {
         if (!On() || !buf || !len) return;
         if (!g_init) InitIo();
-        Mv3nRecv(&g_net, from, buf, len, NowMs() * 1000);
+        Mv3nRecv(&g_net, from, buf, len, NowUs());
     }
 
     void Input(melee::mv3::Mv3In* out)
@@ -576,13 +651,13 @@ namespace gameplay::mv3_glue {
         TO1_LOG("mv3: '%s' stands down for slot %u (melee bubble member; first time this session)", layer ? layer : "?", slot);
         return true;
     }
-    bool StandMe(const char* layer) noexcept { return Stand(layer, static_cast<uint32_t>(SelfSlot8())); }
+    bool StandMe(const char* layer) noexcept { return Stand(layer, SelfSlot()); }
     bool StandBlow(const char* layer, uint32_t att, uint64_t weapon) noexcept
     {
         // a melee blow (not a gun / explosion / thrown item) between bubble members:
         // melee_stagger::IsBlow is the ported mhs_is_blow (thrown items excluded).
         if (att >= kMaxPeers || !gameplay::melee_stagger::IsBlow(weapon)) return false;
-        if (!Owns(static_cast<uint32_t>(SelfSlot8()))) return false;
+        if (!Owns(SelfSlot())) return false;
         return Stand(layer, att);
     }
 
@@ -611,10 +686,9 @@ namespace gameplay::mv3_glue {
     void OnFrame(const melee::mv3::Mv3World* w)
     {
         if (!w) return;
-        g_appliedFrame = static_cast<uint32_t>(engine::frame::Count());
         for (int i = 0; i < w->n && i < MV3_MAX_F; ++i) {
             const Mv3Fighter& f = w->f[i];
-            if (f.slot == 0xff) continue;
+            if (f.slot == MV3_NO_SLOT) continue;
             const uint64_t ent = BodyOf(f.slot);
             if (!ent) continue;
             if (f.state == MV3_S_OUT) continue;
@@ -625,17 +699,17 @@ namespace gameplay::mv3_glue {
                 const int s = static_cast<int>(f.slot);
                 float root[3] = { 0, 0, 0 };
                 if (s < kMaxPeers && g_havePrevPos[s]) {
-                    const float dx = (f.px / 1000.0f) - g_prevPx[s];
-                    const float dy = (f.py / 1000.0f) - g_prevPy[s];
-                    const float dz = (f.pz / 1000.0f) - g_prevPz[s];
-                    const float yaw = static_cast<float>(f.yaw) * 0.01f * 0.0174533f;
+                    const float dx = (f.px / kMmPerM) - g_prevPx[s];
+                    const float dy = (f.py / kMmPerM) - g_prevPy[s];
+                    const float dz = (f.pz / kMmPerM) - g_prevPz[s];
+                    const float yaw = static_cast<float>(f.yaw) * 0.01f * engine::math::kDegToRad;
                     // world delta -> body frame (forward = +z rotated by yaw)
                     root[0] = dx * std::cos(yaw) - dz * std::sin(yaw);
                     root[1] = dy;
                     root[2] = dx * std::sin(yaw) + dz * std::cos(yaw);
                 }
                 if (s < kMaxPeers) {
-                    g_prevPx[s] = f.px / 1000.0f; g_prevPy[s] = f.py / 1000.0f; g_prevPz[s] = f.pz / 1000.0f;
+                    g_prevPx[s] = f.px / kMmPerM; g_prevPy[s] = f.py / kMmPerM; g_prevPz[s] = f.pz / kMmPerM;
                     g_havePrevPos[s] = true;
                 }
                 mv3_anim::ApplySim(ent, m.sid, phase, root);
@@ -645,8 +719,8 @@ namespace gameplay::mv3_glue {
 
     uint64_t NetSend(uint8_t dest, const uint8_t* b, int len)
     {
-        if (!b || len <= 0) return ~0ULL;
-        if (len > 255) len = 255;
+        if (!b || len <= 0) return kNoHandle;
+        if (len > kMaxPacket) len = kMaxPacket;
         net::session::SendEventRaw(static_cast<uint8_t>(NEVT_MV3), b, static_cast<uint8_t>(len), dest);
         return 0;
     }
@@ -654,20 +728,23 @@ namespace gameplay::mv3_glue {
     // ---- netcore state accessors --------------------------------------------
     bool NetActive() noexcept { return g_init && Mv3nActive(&g_net) != 0; }
     const melee::mv3::Mv3World* World() noexcept { return g_init ? &g_net.w : nullptr; }
-    int LocalIdx() noexcept { return g_init ? Mv3nIdxOf(&g_net.w, static_cast<uint32_t>(SelfSlot8())) : -1; }
+    int LocalIdx() noexcept { return g_init ? Mv3nIdxOf(&g_net.w, SelfSlot()) : -1; }
     uint32_t Confirmed() noexcept { return g_init ? g_net.conf : 0u; }
-    uint8_t SlotOfIdx(int idx) noexcept { return g_init ? SlotOfIdx(g_net.w, static_cast<uint8_t>(idx < 0 ? 0 : idx)) : 0xff; }
+    uint8_t SlotOfIdx(int idx) noexcept { return g_init ? SlotOfIdx(g_net.w, static_cast<uint8_t>(idx < 0 ? 0 : idx)) : static_cast<uint8_t>(MV3_NO_SLOT); }
     uint32_t FrameMs(uint32_t frame) noexcept
     {
-        if (!g_init) return 0;
-        const uint64_t us = Mv3nFrameLocalUs(&g_net, frame);
-        return static_cast<uint32_t>(us / 1000ull);
+        // The world frame on the GetTickCount64 clock the FX layer compares
+        // against (the reference's mv3_net_frame_ms).
+        if (!g_init || !Mv3nActive(&g_net) || !g_gtcAt)
+            return static_cast<uint32_t>(engine::frame::Ms());
+        return static_cast<uint32_t>(
+            (static_cast<int64_t>(Mv3nFrameLocalUs(&g_net, frame)) + g_gtcOff) / 1000);
     }
 
     // ---- native seams --------------------------------------------------------
     uint64_t BodyOf(uint8_t slot) noexcept
     {
-        if (slot == 255) return SID("player");
+        if (slot == MV3_NO_SLOT) return SID("player");
         if (slot >= kMaxPeers) return 0;
         return NetPlayers::BySlot(static_cast<int>(slot)).npcSid;
     }

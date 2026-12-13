@@ -63,11 +63,11 @@ namespace engine::pad::apply {
 
     void Apply(void* jp, uint8_t* pad, uint64_t now, bool primary)
     {
-        if (!jp || !primary || !engine::ptr::Readable(pad, kPadSize))
+        if (!jp || !primary || !engine::ptr::Readable(pad, sizeof(Pad)))
             return;
         g_updatePrimary.fetch_add(1, std::memory_order_relaxed);
 
-        uint64_t* btn = reinterpret_cast<uint64_t*>(pad + kBtnOffset);
+        uint64_t* btn = &reinterpret_cast<Pad*>(pad)->buttons;
         const uint64_t block = g_blockMask.load(std::memory_order_relaxed);
         const uint64_t blockUntil = g_blockUntil.load(std::memory_order_relaxed);
         if (block && now < blockUntil) {

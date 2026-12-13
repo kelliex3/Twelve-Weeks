@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <cstring>
 
 #include <safetyhook.hpp>
 
@@ -22,12 +21,5 @@ namespace engine::pad {
     // Update-hook counter for calls on a joypad that is not the learned one
     // (defined by pad-hooks.cpp, read by the heartbeat).
     extern std::atomic<uint32_t> g_updateOther;
-
-    inline uint64_t LoadU64(const void* p)
-    {
-        uint64_t v{};
-        std::memcpy(&v, p, sizeof v);
-        return v;
-    }
 
 } // namespace engine::pad

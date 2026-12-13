@@ -43,10 +43,10 @@ namespace engine::pad {
             // Every Joypad::Update call is a real-input source, whatever joypad it is
             // for. Read the device BEFORE Apply() so a dev bot's injected press never
             // masquerades as player pad activity.
-            if (jp && engine::ptr::Readable(pad, kPadSize)) {
-                const uint64_t bm = LoadU64(pad + kBtnOffset);
-                const float* f = reinterpret_cast<const float*>(pad);
-                track::NotePad(jp, pad, bm, f, now);
+            if (jp && engine::ptr::Readable(pad, sizeof(Pad))) {
+                const Pad* pd = reinterpret_cast<const Pad*>(pad);
+                const uint64_t bm = engine::ptr::Load<uint64_t>(&pd->buttons);
+                track::NotePad(jp, pad, bm, pd->stick, now);
             }
 
             raw::Observe(jp, pad, now);

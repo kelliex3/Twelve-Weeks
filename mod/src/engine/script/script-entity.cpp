@@ -271,9 +271,10 @@ namespace ENTITY
 
 namespace ANIMATION
 {
+    // The engine exposes animate_ under both namespaces; one implementation.
     uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray)
     {
-        return DC::Call<"animate_">(entity, animation, allocArray);
+        return ENTITY::ANIMATE(entity, animation, allocArray);
     }
 
     void GESTURE(StringId64 entity, StringId64 gesture)
@@ -394,7 +395,7 @@ namespace GAMEPLAY
     {
         uint64_t enemyArray = SID("all-enemy-npcs");
         uint64_t enemyCount = DC::Call<"darray-count">(enemyArray);
-        for (int i = 0; i < enemyCount; i++) {
+        for (uint64_t i = 0; i < enemyCount; i++) {
             uint64_t enemyAddr = DC::Call<"darray-at">(enemyArray, i);
             uint64_t enemySid = *(uint64_t*)enemyAddr;
 

@@ -6,10 +6,18 @@
 // rollback core stay gated (see FEATURES.md / PHASE1.md).
 
 #include "types.hpp"
+#include "engine/core/math.hpp"
 
 #include <cstring>
 
 namespace melee::mv3 {
+
+// Angles are 1/100 degree; the sine table has one entry per degree.
+static constexpr int32_t kCentiDeg = 100;
+static constexpr int32_t kQuarterTurn = 9000;
+static constexpr int32_t kHalfTurn = 18000;
+// FNV-1a 32 (the local string hash below; the 64-bit one is in sid.hpp).
+
 
 // ---- generated move table -------------------------------------------------------------
 #define MV3_MOVES_COUNT 156
@@ -1739,7 +1747,7 @@ static inline int Mv3DodgeFind(int dir, int ang, int side, int variant)
 #define MV3B_DCANCEL     6      // swings: dodge-cancel this many frames after the contact window when the table has no dodge_cancel_f (100 ms)
 // SP soft lock (re/sp-melee-1027/report.md: swings started at 2.6-3.8 m closed to ~1.0 m by impact, turn-180 starts): players could not hit each other when facing different directions - the pick reaches 4 m all around, the windup turns fully and lunges to contact range
 #define MV3B_LOCK_EXTRA  2400   // mm past the swing's reach that the soft lock still picks a target at swing start (4 m with fists)
-#define MV3B_LOCK_ARC    18000  // 1/100 deg half-angle of the soft lock pick: all around (front preferred, see mv3b_nearest's score)
+#define MV3B_LOCK_ARC    18000  // 1/100 deg half-angle of the soft lock pick: all around (front preferred, see Mv3bNearest's score)
 #define MV3B_TURN        1500   // 1/100 deg per frame max turn toward the target during windup (900 deg/s: a 180 in 12 frames)
 #define MV3B_LUNGE_TO    1000   // mm: the windup closes the gap to this (SP impact distance ~0.9-1.0 m)
 #define MV3B_LUNGE_MAX   110    // mm per frame max lunge (6.6 m/s)
@@ -1759,7 +1767,7 @@ static inline int Mv3DodgeFind(int dir, int ang, int side, int variant)
 #endif
 
 // ---- integer trig: sin in Q14 per whole degree, linear in between (error < 0.0002); atan2 by 16-step CORDIC in 1/10000 deg
-static const int16_t mv3b_sin_t[91] = {
+static const int16_t Mv3bSinTable[91] = {
     0, 286, 572, 857, 1143, 1428, 1713, 1997, 2280, 2563, 2845, 3126, 3406,
         3686, 3964, 4240, 4516, 4790, 5063, 5334, 5604, 5872, 6138, 6402,
         6664, 6924, 7182, 7438,
@@ -1772,7 +1780,7 @@ static const int16_t mv3b_sin_t[91] = {
     15749, 15826, 15897, 15964, 16026, 16083, 16135, 16182, 16225, 16262,
         16294, 16322, 16344, 16362, 16374, 16382, 16384
 };
-static const int32_t mv3b_atan_t[16] =
+static const int32_t Mv3bAtanTable[16] =
     { 450000, 265651, 140362, 71250, 35763, 17899, 8952, 4476, 2238, 1119,
 560, 280, 140, 70, 35, 17 };
 
@@ -1792,17 +1800,17 @@ static int32_t Mv3bSin(int32_t a)
     if (a < 0)
         a += 36000;
     int neg = 0;
-    if (a >= 18000) {
-        a -= 18000;
+    if (a >= kHalfTurn) {
+        a -= kHalfTurn;
         neg = 1;
     }
-    if (a > 9000)
-        a = 18000 - a;
-    int32_t i = a / 100, fr = a % 100;
+    if (a > kQuarterTurn)
+        a = kHalfTurn - a;
+    int32_t i = a / kCentiDeg, fr = a % kCentiDeg;
     int32_t s =
-        mv3b_sin_t[i] + (i <
-                         90 ? (mv3b_sin_t[i + 1] -
-                               mv3b_sin_t[i]) * fr / 100 : 0);
+        Mv3bSinTable[i] + (i <
+                         90 ? (Mv3bSinTable[i + 1] -
+                               Mv3bSinTable[i]) * fr / kCentiDeg : 0);
     return neg ? -s : s;
 }
 
@@ -1829,11 +1837,11 @@ static int32_t Mv3bAtan2(int64_t x, int64_t z) // yaw of the vector (x, z), 1/10
         if (Y > 0) {
             nx = X + (Y >> i);
             Y -= X >> i;
-            ang += mv3b_atan_t[i];
+            ang += Mv3bAtanTable[i];
         } else {
             nx = X - (Y >> i);
             Y += X >> i;
-            ang -= mv3b_atan_t[i];
+            ang -= Mv3bAtanTable[i];
         }
         X = nx;
     }
@@ -1842,7 +1850,7 @@ static int32_t Mv3bAtan2(int64_t x, int64_t z) // yaw of the vector (x, z), 1/10
 
 static int64_t Mv3bIsqrt(uint64_t v)
 {
-    uint64_t r = 0, b = (uint64_t) 1 << 62;
+    uint64_t r = 0, b = static_cast<uint64_t>( 1) << 62;
     while (b > v)
         b >>= 2;
     while (b) {
@@ -1853,7 +1861,7 @@ static int64_t Mv3bIsqrt(uint64_t v)
             r >>= 1;
         b >>= 2;
     }
-    return (int64_t) r;
+    return static_cast<int64_t>( r);
 }
 
 // ---- move table access (only MV3_MOVES / MV3_MOVES_N and the kind / wset / dir / strength fields: works with mv3_moves.h or the stub)
@@ -1864,7 +1872,7 @@ static const Mv3Move *Mv3bMv(int m)
 
 static int32_t Mv3bMm(float m)
 {
-    return (int32_t) (m * 1000.0f + (m >= 0.0f ? 0.5f : -0.5f));
+    return static_cast<int32_t>( (m * 1000.0f + (m >= 0.0f ? 0.5f : -0.5f)));
 }
 
 static int32_t Mv3bReach(const Mv3Move *m, int32_t def)
@@ -1875,7 +1883,7 @@ static int32_t Mv3bReach(const Mv3Move *m, int32_t def)
 
 static int32_t Mv3bArc(const Mv3Move *m)
 {
-    int32_t a = (int32_t) (m->arc_deg * 100.0f + 0.5f);
+    int32_t a = static_cast<int32_t>( (m->arc_deg * 100.0f + 0.5f));
     return a > 0 ? a : MV3B_ARC_DEF;
 }
 
@@ -1911,11 +1919,11 @@ static void Mv3bRm(int mi, int mf, int32_t *fwd, int32_t *right)
     int32_t tf, tr;
     Mv3bRmRaw(mi, MV3_MOVES[mi].dur_f, &tf, &tr);
     int64_t len =
-        Mv3bIsqrt((uint64_t) ((int64_t) tf * tf + (int64_t) tr * tr));
+        Mv3bIsqrt(static_cast<uint64_t>( (static_cast<int64_t>( tf) * tf + static_cast<int64_t>( tr) * tr)));
     if (len <= MV3B_DODGE_MAX_MM)
         return;
-    *fwd = (int32_t) ((int64_t) * fwd * MV3B_DODGE_MAX_MM / len);
-    *right = (int32_t) ((int64_t) * right * MV3B_DODGE_MAX_MM / len);
+    *fwd = static_cast<int32_t>( (static_cast<int64_t>( * fwd) * MV3B_DODGE_MAX_MM / len));
+    *right = static_cast<int32_t>( (static_cast<int64_t>( * right) * MV3B_DODGE_MAX_MM / len));
 }
 
 static void Mv3bRmRaw(int mi, int mf, int32_t *fwd, int32_t *right)
@@ -1933,8 +1941,8 @@ static void Mv3bRmRaw(int mi, int mf, int32_t *fwd, int32_t *right)
         mf = 0;
     if (mf > d)
         mf = d;
-    *fwd = (int32_t) ((int64_t) Mv3bMm(m->root_fwd) * mf / d);
-    *right = (int32_t) ((int64_t) Mv3bMm(m->root_side) * mf / d);
+    *fwd = static_cast<int32_t>( (static_cast<int64_t>( Mv3bMm(m->root_fwd)) * mf / d));
+    *right = static_cast<int32_t>( (static_cast<int64_t>( Mv3bMm(m->root_side)) * mf / d));
 }
 
 static int Mv3bFind(int kind, int wset, int dir)       // first row of this kind; wset / dir < 0 = any
@@ -2008,7 +2016,7 @@ static int Mv3bPick(Mv3World *w, int kind, int wset, int dir,
     for (int pass = 0; pass < 2; pass++) {
         int k = 0, pickn =
             pass ? (cnt >
-                    1 ? (int) (Mv3bRng(w) % (uint32_t) cnt) : 0) : 0;
+                    1 ? static_cast<int>( (Mv3bRng(w) % static_cast<uint32_t>( cnt))) : 0) : 0;
         for (int i = 0; i < MV3_MOVES_N; i++) {
             const Mv3Move *m = &MV3_MOVES[i];
             if (m->kind != kind)
@@ -2051,13 +2059,13 @@ static int Mv3bEnemy(const Mv3Fighter *a, const Mv3Fighter *b)
 
 static int64_t Mv3bDist(const Mv3Fighter *a, const Mv3Fighter *b)
 {
-    int64_t dx = (int64_t) b->px - a->px, dz = (int64_t) b->pz - a->pz;
-    return Mv3bIsqrt((uint64_t) (dx * dx + dz * dz));
+    int64_t dx = static_cast<int64_t>( b->px) - a->px, dz = static_cast<int64_t>( b->pz) - a->pz;
+    return Mv3bIsqrt(static_cast<uint64_t>( (dx * dx + dz * dz)));
 }
 
 static int32_t Mv3bYawTo(const Mv3Fighter *a, const Mv3Fighter *b)
 {
-    return Mv3bAtan2((int64_t) b->px - a->px, (int64_t) b->pz - a->pz);
+    return Mv3bAtan2(static_cast<int64_t>( b->px) - a->px, static_cast<int64_t>( b->pz) - a->pz);
 }
 
 static int32_t Mv3bRel(const Mv3Fighter *a, const Mv3Fighter *b)
@@ -2101,7 +2109,7 @@ static int Mv3bNearest(const Mv3World *w, int i, int32_t range,
             continue;
         if (r < 0)
             r = -r;
-        d += (int64_t) r *15 / 100;     // score: 1.5 m per 100 deg off the facing (someone in front beats someone behind)
+        d += static_cast<int64_t>( r) *15 / 100;     // score: 1.5 m per 100 deg off the facing (someone in front beats someone behind)
         if (best < 0 || d < bd) {
             best = j;
             bd = d;
@@ -2122,7 +2130,7 @@ static int Mv3bThreat(const Mv3World *o, int i)
         const Mv3Move *m = Mv3bMv(b->move);
         if (!m || b->mf > Mv3bHitLast(m))
             continue;
-        int t = (int) m->hit0_f - (int) b->mf;
+        int t = static_cast<int>( m->hit0_f) - static_cast<int>( b->mf);
         if (best < 0 || t < bt) {
             best = j;
             bt = t;
@@ -2147,24 +2155,24 @@ static void Mv3bEv(Mv3Evbuf *ev, uint32_t fr, int type, int a, int b,
         return;
     Mv3Ev *e = &ev->e[ev->n++];
     e->frame = fr;
-    e->type = (uint8_t) type;
-    e->a = (uint8_t) a;
-    e->b = (uint8_t) b;
+    e->type = static_cast<uint8_t>( type);
+    e->a = static_cast<uint8_t>( a);
+    e->b = static_cast<uint8_t>( b);
     e->pad = 0;
-    e->move = (int16_t) move;
-    e->x = (int16_t) x;
+    e->move = static_cast<int16_t>( move);
+    e->x = static_cast<int16_t>( x);
 }
 
 // ---- state starts
 static void Mv3bBegin(Mv3Fighter *f, int state, int move, int target)
 {
-    f->state = (uint8_t) state;
-    f->move = (int16_t) move;
+    f->state = static_cast<uint8_t>( state);
+    f->move = static_cast<int16_t>( move);
     f->mf = 0;
-    f->target = (uint8_t) target;
+    f->target = static_cast<uint8_t>( target);
     f->hit_done = 0;
-    f->buf &= (uint8_t) ~ MV3B_BUF_CHAIN;
-    f->react = state == MV3_S_REACT ? (int16_t) move : -1;
+    f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_CHAIN);
+    f->react = state == MV3_S_REACT ? static_cast<int16_t>( move) : -1;
     if (state != MV3_S_DODGE)
         f->iframe_end = 0;
 }
@@ -2189,8 +2197,8 @@ static int Mv3bStartSwing(Mv3World *w, const Mv3World *o, int i,
                      Mv3bReach(mm, MV3B_REACH_DEF) + MV3B_LOCK_EXTRA,
                      arc > MV3B_LOCK_ARC ? arc : MV3B_LOCK_ARC);
     Mv3bBegin(f, MV3_S_SWING, m, t < 0 ? MV3B_NONE : t);
-    f->chain = (uint8_t) step;
-    f->buf &= (uint8_t) ~ MV3B_BUF_PRESS;
+    f->chain = static_cast<uint8_t>( step);
+    f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_PRESS);
     f->buf_age = 0;
     Mv3bEv(ev, w->frame, MV3_E_SWING, i, t < 0 ? MV3B_NONE : t, m, step);
     return 1;
@@ -2202,19 +2210,19 @@ static int Mv3bStartDodge(Mv3World *w, const Mv3World *o, int i,
     Mv3Fighter *f = &w->f[i];
     int32_t face = Mv3bYawTo(f, &o->f[att]);
     int dir = 3;
-    int32_t mag2 = (int32_t) in->sx * in->sx + (int32_t) in->sy * in->sy;
+    int32_t mag2 = static_cast<int32_t>( in->sx) * in->sx + static_cast<int32_t>( in->sy) * in->sy;
     if (mag2 >= MV3B_STICK_DEAD * MV3B_STICK_DEAD)
-        dir = Mv3bQuad(Mv3bWrap(f->yaw + Mv3bAtan2(-(int32_t) in->sx, in->sy) - face));      // stick world angle (sx+ = right = yaw - 90) vs the attacker
+        dir = Mv3bQuad(Mv3bWrap(f->yaw + Mv3bAtan2(-static_cast<int32_t>( in->sx), in->sy) - face));      // stick world angle (sx+ = right = yaw - 90) vs the attacker
     int m = Mv3bPick(w, MV3_K_DODGE, f->wset, dir, -1, 1);
     if (m < 0)
         return 0;
-    f->yaw = (int16_t) face;
+    f->yaw = static_cast<int16_t>( face);
     Mv3bBegin(f, MV3_S_DODGE, m, att);
     f->iframe_end =
-        (uint16_t) ((w->frame + MV3_MOVES[m].iframe1_f) & 0xffff);
+        static_cast<uint16_t>( w->frame + MV3_MOVES[m].iframe1_f);
     f->chain = 0;
     MV3B_CDIR(f) = MV3_MOVES[m].dir;
-    f->buf &= (uint8_t) ~ MV3B_BUF_PRESS;
+    f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_PRESS);
     f->buf_age = 0;
     Mv3bEv(ev, w->frame, MV3_E_DODGE, i, att, m, dir);
     return 1;
@@ -2273,13 +2281,13 @@ static int Mv3bStartCounter(Mv3World *w, const Mv3World *o, int i,
     if (mc < 0)
         mc = m;                 // the anim plays the row's pair clip on the victim
     int32_t y = Mv3bYawTo(f, v);
-    f->yaw = (int16_t) y;
-    v->yaw = (int16_t) Mv3bWrap(y + 18000);
+    f->yaw = static_cast<int16_t>( y);
+    v->yaw = static_cast<int16_t>( Mv3bWrap(y + 18000));
     Mv3bBegin(f, MV3_S_COUNTER, m, j);
     Mv3bBegin(v, MV3_S_COUNTERED, mc, i);
     f->chain = v->chain = 0;
     f->dodged_by = MV3B_NONE;
-    f->buf &= (uint8_t) ~ MV3B_BUF_PRESS;
+    f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_PRESS);
     f->buf_age = 0;
     Mv3bEv(ev, w->frame, MV3_E_COUNTER, i, j, m, 0);
     return 1;
@@ -2297,20 +2305,20 @@ static void Mv3bAdvance(Mv3World *w, int i, const Mv3In *in)
     }
     if (f->buf & MV3B_BUF_PRESS) {
         if (++f->buf_age > MV3B_BUF_MAX) {
-            f->buf &= (uint8_t) ~ MV3B_BUF_PRESS;
+            f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_PRESS);
             f->buf_age = 0;
         }
     }
     if (f->dodged_by != MV3B_NONE
-        && (int16_t) (uint16_t) (f->counter_end - (uint16_t) w->frame) < 0)
+        && static_cast<int16_t>( static_cast<uint16_t>( (f->counter_end - static_cast<uint16_t>( w->frame)))) < 0)
         f->dodged_by = MV3B_NONE;
     if (f->state == MV3_S_IDLE || f->state == MV3_S_OUT) {
         f->px = in->px;
         f->pz = in->pz;
         f->py = in->py;
-        f->yaw = (int16_t) Mv3bWrap(in->yaw);
+        f->yaw = static_cast<int16_t>( Mv3bWrap(in->yaw));
         if (f->state == MV3_S_IDLE)
-            f->wset = in->wset < MV3_WS_N ? in->wset : MV3_WS_FIST;
+            f->wset = in->wset < MV3_WS_N ? in->wset : static_cast<uint8_t>(MV3_WS_FIST);
     }
 }
 
@@ -2324,13 +2332,13 @@ static void Mv3bInput(Mv3World *w, const Mv3World *o, int i,
         f->buf_age = 0;
         return;
     }
-    uint8_t edge = (uint8_t) (in->btn & ~f->prev_btn);
+    uint8_t edge = static_cast<uint8_t>( (in->btn & ~f->prev_btn));
     if (edge & (MV3_B_ATK | MV3_B_DODGE)) {
         uint8_t p = (edge & MV3_B_DODGE) ? MV3_B_DODGE : MV3_B_ATK;
         if (p == MV3_B_DODGE && Mv3bThreat(o, i) < 0)
             p = (edge & MV3_B_ATK) ? MV3_B_ATK : 0;     // nothing coming: the dodge does nothing
         if (p) {
-            f->buf = (uint8_t) ((f->buf & MV3B_BUF_CHAIN) | p);
+            f->buf = static_cast<uint8_t>( ((f->buf & MV3B_BUF_CHAIN) | p));
             f->buf_age = 0;
         }
     }
@@ -2344,7 +2352,7 @@ static void Mv3bInput(Mv3World *w, const Mv3World *o, int i,
         f->buf = MV3B_BUF_CHAIN;
         f->buf_age = 0;
     }
-    if (!(in->flags & 1))
+    if (!(in->flags & MV3_IN_CAN_MELEE))
         return;                 // engine says no melee now (reload, paired move ...): presses stay buffered
     if (f->state == MV3_S_SWING && m && (f->buf & MV3B_BUF_CHAIN)) {
         int cs = m->chain0_f, hl = Mv3bHitLast(m) + 1;
@@ -2365,7 +2373,7 @@ static void Mv3bInput(Mv3World *w, const Mv3World *o, int i,
                                                Mv3bDodgeCancel(f->move));
         int att = Mv3bThreat(o, i);
         if (att < 0) {
-            f->buf &= (uint8_t) ~ MV3B_BUF_PRESS;
+            f->buf &= static_cast<uint8_t>( ~ MV3B_BUF_PRESS);
             f->buf_age = 0;
             return;
         }                       // the threat passed: drop, never pre-arm
@@ -2425,8 +2433,8 @@ static void Mv3bContacts(Mv3World *w, Mv3Evbuf *ev)
             int t = f->target;
             if (t < w->n && w->f[t].state == MV3_S_COUNTERED
                 && w->f[t].target == i)
-                c[nc++] = (Mv3bContact) {
-                (uint8_t) i, (uint8_t) t, MV3B_C_HIT, f->move, m->dmg};
+                c[nc++] = Mv3bContact{
+                static_cast<uint8_t>( i), static_cast<uint8_t>( t), MV3B_C_HIT, f->move, m->dmg};
             else
             f->hit_done = 1;    // the pair broke (third-party hit): no contact
             continue;
@@ -2439,31 +2447,31 @@ static void Mv3bContacts(Mv3World *w, Mv3Evbuf *ev)
         if (t == MV3B_NONE) {
             t = Mv3bNearest(w, i, reach, arc);
             if (t >= 0)
-                f->target = (uint8_t) t;
+                f->target = static_cast<uint8_t>( t);
         }
         if (t >= 0 && t < w->n && Mv3bEnemy(f, &w->f[t])) {
             Mv3Fighter *v = &w->f[t];
             if (Mv3bInvuln(v)) {
-                c[nc++] = (Mv3bContact) {
-                (uint8_t) i, (uint8_t) t, MV3B_C_DODGED, f->move, 0};
+                c[nc++] = Mv3bContact{
+                static_cast<uint8_t>( i), static_cast<uint8_t>( t), MV3B_C_DODGED, f->move, 0};
                 continue;
             }
             int32_t r = Mv3bRel(f, v);
             if (Mv3bDyOk(f, v) && Mv3bDist(f, v) <= reach && r <= arc
                 && r >= -arc) {
-                c[nc++] = (Mv3bContact) {
-                (uint8_t) i, (uint8_t) t, MV3B_C_HIT, f->move, m->dmg};
+                c[nc++] = Mv3bContact{
+                static_cast<uint8_t>( i), static_cast<uint8_t>( t), MV3B_C_HIT, f->move, m->dmg};
                 continue;
             }
             if (f->mf == hl && v->state == MV3_S_DODGE && v->target == i) {     // dodged out of reach: still the dodger's win
-                c[nc++] = (Mv3bContact) {
-                (uint8_t) i, (uint8_t) t, MV3B_C_DODGED, f->move, 0};
+                c[nc++] = Mv3bContact{
+                static_cast<uint8_t>( i), static_cast<uint8_t>( t), MV3B_C_DODGED, f->move, 0};
                 continue;
             }
         }
         if (f->mf == hl)
-            c[nc++] = (Mv3bContact) {
-            (uint8_t) i, (uint8_t) (t < 0 ? MV3B_NONE : t), MV3B_C_WHIFF,
+            c[nc++] = Mv3bContact{
+            static_cast<uint8_t>( i), static_cast<uint8_t>( (t < 0 ? MV3B_NONE : t)), MV3B_C_WHIFF,
                 f->move, 0};
     }
     if (!nc)
@@ -2494,7 +2502,7 @@ static void Mv3bContacts(Mv3World *w, Mv3Evbuf *ev)
                 && w->frame - d->mf + dm->chain1_f > ce)
                 ce = w->frame - d->mf + dm->chain1_f;   // the dodge's own window
             d->dodged_by = c[k].a;
-            d->counter_end = (uint16_t) (ce & 0xffff);
+            d->counter_end = static_cast<uint16_t>( ce);
             int mm = Mv3bFindWs(MV3_K_MISS, f->wset);
             if (mm >= 0) {
                 Mv3bBegin(f, MV3_S_MISS, mm, c[k].b);
@@ -2506,9 +2514,9 @@ static void Mv3bContacts(Mv3World *w, Mv3Evbuf *ev)
         Mv3Fighter *v = &w->f[c[k].b];
         Mv3bEv(ev, w->frame, MV3_E_HIT, c[k].a, c[k].b, c[k].move,
                 c[k].dmg);
-        v->hp = (int16_t) (v->hp - c[k].dmg);
+        v->hp = static_cast<int16_t>( (v->hp - c[k].dmg));
         if (first[c[k].b] == MV3B_NONE)
-            first[c[k].b] = (uint8_t) k;
+            first[c[k].b] = static_cast<uint8_t>( k);
     }
     // victims in index order: DOWN or REACT (the counterer's own scripted contact plays no reaction: the countered clip is the reaction)
     for (int v = 0; v < w->n; v++) {
@@ -2551,17 +2559,17 @@ static void Mv3bMotion(Mv3World *w, int i)
             d = MV3B_TURN;
         else if (d < -MV3B_TURN)
             d = -MV3B_TURN;
-        f->yaw = (int16_t) Mv3bWrap(f->yaw + d);
+        f->yaw = static_cast<int16_t>( Mv3bWrap(f->yaw + d));
         int64_t gap = Mv3bDist(f, &w->f[t]) - MV3B_LUNGE_TO;   // lunge: close the gap evenly over the frames left to contact
         if (gap > 0) {
-            int64_t step = gap / ((int64_t) m->hit0_f - f->mf + 1);
+            int64_t step = gap / (static_cast<int64_t>( m->hit0_f) - f->mf + 1);
             if (step > MV3B_LUNGE_MAX)
                 step = MV3B_LUNGE_MAX;
-            int64_t dx = (int64_t) w->f[t].px - f->px, dz =
-                (int64_t) w->f[t].pz - f->pz, dd = Mv3bDist(f, &w->f[t]);
+            int64_t dx = static_cast<int64_t>( w->f[t].px) - f->px, dz =
+                static_cast<int64_t>( w->f[t].pz) - f->pz, dd = Mv3bDist(f, &w->f[t]);
             if (dd > 0 && step > 0) {
-                f->px += (int32_t) (dx * step / dd);
-                f->pz += (int32_t) (dz * step / dd);
+                f->px += static_cast<int32_t>( (dx * step / dd));
+                f->pz += static_cast<int32_t>( (dz * step / dd));
             }
         }
     }
@@ -2572,8 +2580,8 @@ static void Mv3bMotion(Mv3World *w, int i)
     if (!df && !dr)
         return;
     int64_t s = Mv3bSin(f->yaw), c = Mv3bCos(f->yaw); // forward = (sin, cos); right = yaw - 90 = (-cos, sin)
-    int32_t nx = f->px + (int32_t) ((df * s - dr * c + 8192) >> 14);
-    int32_t nz = f->pz + (int32_t) ((df * c + dr * s + 8192) >> 14);
+    int32_t nx = f->px + static_cast<int32_t>( ((df * s - dr * c + 8192) >> 14));
+    int32_t nz = f->pz + static_cast<int32_t>( ((df * c + dr * s + 8192) >> 14));
     if ((f->state == MV3_S_SWING || f->state == MV3_S_COUNTER) && t >= 0
         && w->f[t].slot != MV3B_NONE) {
         Mv3Fighter moved = *f;
@@ -2591,7 +2599,7 @@ static void Mv3bMotion(Mv3World *w, int i)
 void Mv3SimInit(Mv3World *w, uint32_t seed)
 {
     memset(w, 0, sizeof *w);
-    w->rng = seed ? seed : 0x9e3779b9u;
+    w->rng = seed ? seed : engine::math::kGolden32;
     for (int i = 0; i < MV3_MAX_F; i++) {
         w->f[i].slot = MV3B_NONE;
         w->f[i].move = -1;
@@ -2620,12 +2628,12 @@ int Mv3SimAdd(Mv3World *w, uint8_t slot, uint8_t team, const Mv3In *in)
             f->px = in->px;
             f->pz = in->pz;
             f->py = in->py;
-            f->yaw = (int16_t) Mv3bWrap(in->yaw);
-            f->wset = in->wset < MV3_WS_N ? in->wset : MV3_WS_FIST;
+            f->yaw = static_cast<int16_t>( Mv3bWrap(in->yaw));
+            f->wset = in->wset < MV3_WS_N ? in->wset : static_cast<uint8_t>(MV3_WS_FIST);
             f->prev_btn = in->btn;      // a button already held on join is not a press
         }
         if (i >= w->n)
-            w->n = (uint8_t) (i + 1);
+            w->n = static_cast<uint8_t>( (i + 1));
         return i;
     }
     return -1;
@@ -2676,44 +2684,44 @@ void Mv3SimStep(Mv3World *w, const Mv3In in[MV3_MAX_F], Mv3Evbuf *ev)
             w->f[i].prev_btn = in[i].btn;
 }
 
-static uint32_t mv3b_h(uint32_t h, uint32_t v, int bytes)
+static uint32_t Mv3bH(uint32_t h, uint32_t v, int bytes)
 {
     for (int k = 0; k < bytes; k++) {
-        h ^= (v >> (8 * k)) & 0xff;
-        h *= 16777619u;
+        h ^= static_cast<uint8_t>(v >> (8 * k));
+        h *= engine::math::kFnv32Prime;
     } return h;
 }
 
 uint32_t Mv3SimHash(const Mv3World *w)
 {
     uint32_t h = 2166136261u;
-    h = mv3b_h(h, w->frame, 4);
-    h = mv3b_h(h, w->rng, 4);
-    h = mv3b_h(h, w->n, 1);
+    h = Mv3bH(h, w->frame, 4);
+    h = Mv3bH(h, w->rng, 4);
+    h = Mv3bH(h, w->n, 1);
     for (int i = 0; i < w->n; i++) {
         const Mv3Fighter *f = &w->f[i];
-        h = mv3b_h(h, f->slot, 1);
-        h = mv3b_h(h, f->team, 1);
-        h = mv3b_h(h, f->state, 1);
-        h = mv3b_h(h, f->wset, 1);
-        h = mv3b_h(h, (uint16_t) f->move, 2);
-        h = mv3b_h(h, f->mf, 2);
-        h = mv3b_h(h, (uint32_t) f->px, 4);
-        h = mv3b_h(h, (uint32_t) f->pz, 4);
-        h = mv3b_h(h, (uint32_t) f->py, 4);
-        h = mv3b_h(h, (uint16_t) f->yaw, 2);
-        h = mv3b_h(h, f->iframe_end, 2);
-        h = mv3b_h(h, f->chain, 1);
-        h = mv3b_h(h, f->buf, 1);
-        h = mv3b_h(h, f->buf_age, 1);
-        h = mv3b_h(h, f->target, 1);
-        h = mv3b_h(h, f->hit_done, 1);
-        h = mv3b_h(h, f->dodged_by, 1);
-        h = mv3b_h(h, f->counter_end, 2);
-        h = mv3b_h(h, (uint16_t) f->react, 2);
-        h = mv3b_h(h, (uint16_t) f->hp, 2);
-        h = mv3b_h(h, f->prev_btn, 1);
-        h = mv3b_h(h, MV3B_CDIR(f), 1);
+        h = Mv3bH(h, f->slot, 1);
+        h = Mv3bH(h, f->team, 1);
+        h = Mv3bH(h, f->state, 1);
+        h = Mv3bH(h, f->wset, 1);
+        h = Mv3bH(h, static_cast<uint16_t>( f->move), 2);
+        h = Mv3bH(h, f->mf, 2);
+        h = Mv3bH(h, static_cast<uint32_t>( f->px), 4);
+        h = Mv3bH(h, static_cast<uint32_t>( f->pz), 4);
+        h = Mv3bH(h, static_cast<uint32_t>( f->py), 4);
+        h = Mv3bH(h, static_cast<uint16_t>( f->yaw), 2);
+        h = Mv3bH(h, f->iframe_end, 2);
+        h = Mv3bH(h, f->chain, 1);
+        h = Mv3bH(h, f->buf, 1);
+        h = Mv3bH(h, f->buf_age, 1);
+        h = Mv3bH(h, f->target, 1);
+        h = Mv3bH(h, f->hit_done, 1);
+        h = Mv3bH(h, f->dodged_by, 1);
+        h = Mv3bH(h, f->counter_end, 2);
+        h = Mv3bH(h, static_cast<uint16_t>( f->react), 2);
+        h = Mv3bH(h, static_cast<uint16_t>( f->hp), 2);
+        h = Mv3bH(h, f->prev_btn, 1);
+        h = Mv3bH(h, MV3B_CDIR(f), 1);
     }
     return h;
 }
