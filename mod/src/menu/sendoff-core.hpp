@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "engine/core/math.hpp"
+
 namespace menu::sendoff::core {
 
     inline constexpr int kWlf = 1, kSer = 2;
@@ -44,12 +46,12 @@ namespace menu::sendoff::core {
         const auto& d = scene == kWlf ? kWlfPose : kSerPose;
         CamBasis b;
         for (int k = 0; k < 3; ++k) b.c[k] = d[k];
-        const float fx = d[3] - d[0], fy = d[4] - d[1], fz = d[5] - d[2];
-        const float l = std::sqrt(fx * fx + fy * fy + fz * fz);
-        b.f[0] = l > 1e-4f ? fx / l : 0.0f;
-        b.f[1] = l > 1e-4f ? fy / l : 0.0f;
-        b.f[2] = l > 1e-4f ? fz / l : 1.0f;
-        const float rl = std::sqrt(b.f[2] * b.f[2] + b.f[0] * b.f[0]);
+        const float fv[3] = { d[3] - d[0], d[4] - d[1], d[5] - d[2] };
+        const float l = engine::math::Length(fv);
+        b.f[0] = l > 1e-4f ? fv[0] / l : 0.0f;
+        b.f[1] = l > 1e-4f ? fv[1] / l : 0.0f;
+        b.f[2] = l > 1e-4f ? fv[2] / l : 1.0f;
+        const float rl = engine::math::Len2(b.f[2], b.f[0]);
         if (rl > 1e-4f) {
             b.r[0] = -b.f[2] / rl;
             b.r[2] = b.f[0] / rl;
@@ -63,7 +65,7 @@ namespace menu::sendoff::core {
             b.r[2] = -b.r[2];
         }
         const float fov = scene == kWlf ? kWlfFov : kSerFov;
-        b.th = std::tan((fov > 1.0f ? fov : kDefaultFov) * 0.5f * kRad);
+        b.th = std::tan(engine::math::DegToRad((fov > 1.0f ? fov : kDefaultFov) * 0.5f));
         return b;
     }
 
@@ -71,24 +73,18 @@ namespace menu::sendoff::core {
     inline void QuatDir(const float v[3], float q[4]) noexcept
     {
         if (!v || !q) return;
-        const float h = std::sqrt(v[0] * v[0] + v[2] * v[2]);
+        const float h = engine::math::Len2(v[0], v[2]);
         const float yaw = std::atan2(v[0], v[2]);
         const float pit = -std::atan2(v[1], h > 1e-4f ? h : 1e-4f);
-        const float cy = std::cos(yaw * 0.5f), sy = std::sin(yaw * 0.5f);
-        const float cp = std::cos(pit * 0.5f), sp = std::sin(pit * 0.5f);
-        q[0] = cy * sp;
-        q[1] = sy * cp;
-        q[2] = -sy * sp;
-        q[3] = cy * cp;
+        const float qy[4] = { 0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
+        const float qp[4] = { std::sin(pit * 0.5f), 0.0f, 0.0f, std::cos(pit * 0.5f) };
+        engine::math::QMul(qy, qp, q);
     }
 
     // xorshift32: the ext's so_rng / so_rf, kept deterministic.
     [[nodiscard]] inline uint32_t NextRand(uint32_t& s) noexcept
     {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        return s;
+        return engine::math::XorShift32(s);
     }
 
     [[nodiscard]] inline float Rand01(uint32_t& s) noexcept
@@ -101,7 +97,7 @@ namespace menu::sendoff::core {
     {
         const float x = t >= kDipMs ? 1.0f : static_cast<float>(t) / static_cast<float>(kDipMs);
         const float low = std::pow(10.0f, kDipDb / 20.0f);
-        return 1.0f + (low - 1.0f) * (0.5f - 0.5f * std::cos(3.14159265f * x));
+        return 1.0f + (low - 1.0f) * (0.5f - 0.5f * std::cos(engine::math::kPi * x));
     }
 
     [[nodiscard]] inline float BlackFade(uint64_t t) noexcept

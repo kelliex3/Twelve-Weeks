@@ -145,6 +145,16 @@ namespace engine::math {
         return bits <= 0 ? 0u : bits >= 32 ? h : h >> (32 - bits);
     }
 
+    // xorshift32 (13/17/5): the small generator several ext ports replay
+    // deterministically.
+    inline std::uint32_t XorShift32(std::uint32_t& s) noexcept
+    {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        return s;
+    }
+
     // The splitmix64 finalizer: a cheap, well-distributed 64-bit mixer used for
     // hashing and seeded RNG (patterns masking, psarc keystream, core RNGs).
     constexpr std::uint64_t Mix64(std::uint64_t x) noexcept

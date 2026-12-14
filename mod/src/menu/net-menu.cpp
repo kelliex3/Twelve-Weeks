@@ -157,24 +157,24 @@ void NetMenuTick() {
     bool key2 = DC::Call<"debug-joypad-command-active?">(SID("debug-script-press-down"), 0);
 
     if (key1) {
-    s_comboKey1 = true;
-    s_comboTimeout = kComboWindowFrames;
+        s_comboKey1 = true;
+        s_comboTimeout = kComboWindowFrames;
     }
     if (key2) {
-    s_comboKey2 = true;
-    s_comboTimeout = kComboWindowFrames;
+        s_comboKey2 = true;
+        s_comboTimeout = kComboWindowFrames;
     }
 
     if (s_comboKey1 && s_comboKey2) {
-    ToggleMenu();
-    s_comboKey1 = s_comboKey2 = false;
-    s_comboTimeout = 0;
+        ToggleMenu();
+        s_comboKey1 = s_comboKey2 = false;
+        s_comboTimeout = 0;
     }
 
     if (s_comboTimeout > 0)
-    s_comboTimeout--;
+        s_comboTimeout--;
     else {
-    s_comboKey1 = s_comboKey2 = false;
+        s_comboKey1 = s_comboKey2 = false;
     }
 
     // Keyboard toggle.
