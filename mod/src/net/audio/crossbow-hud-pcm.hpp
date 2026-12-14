@@ -21,8 +21,7 @@
 // engine::pcm::Play applies the SFX slider itself, so the owner passes the ext's
 // raw 0.8 / 0.55 gains. Without the macro no voice starts, the pulse cooldown and
 // hit_seen are not consumed and no log claims playback. The owner is the native
-// sole owner of this sub-feature when the ext is absent; the ext is yielded via
-// boot::ExtLoaded().
+// sole owner of this sub-feature.
 
 #include "crossbow-hud-core.hpp"
 

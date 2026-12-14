@@ -19,7 +19,7 @@ namespace engine::feature {
 
     enum class Phase : uint8_t {
         kPreNet,      // installs + pre-net ticks (before NetTick)
-        kNet,         // after NetTick; hook installs that need ExtLoaded()
+        kNet,         // after NetTick; hook installs that need the session state
         kHudAndStun,  // menu / HUD owners
         kAudio,       // audio producers / consumers
         kSession,     // session / gameplay / 2013 owners

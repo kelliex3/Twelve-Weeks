@@ -56,8 +56,7 @@ namespace net::ui::radar_box {
 
         bool Disabled()
         {
-            bool base = boot::ExtLoaded() ||
-                   engine::flag::Present("t2r-old-radar-box.txt") ||
+            bool base = engine::flag::Present("t2r-old-radar-box.txt") ||
                    !net::match::Get().InLiveMatch() || !net::gui2::InMatch();   // ext match_substate() != 6
 #ifndef TO1_RADAR_BOX_WIDGETS
             base = true;   // no generated t2rRbx pak: native dots stay

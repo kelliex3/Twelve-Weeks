@@ -63,7 +63,7 @@ namespace net::match::flame2013 {
         uint64_t g_lastLookupMs = 0;
         int  g_installLogN = 0;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
         bool NpcFireLogCap() noexcept { return g_npcFireLogN < kNpcFireLogCap ? (++g_npcFireLogN, true) : false; }
 

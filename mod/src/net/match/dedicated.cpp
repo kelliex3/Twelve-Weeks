@@ -420,7 +420,7 @@ namespace {
 
     void Tick()
     {
-        if (boot::ExtLoaded()) return;   // the legacy ext owns the dedicated client
+           // the legacy ext owns the dedicated client
         const uint64_t now = ::GetTickCount64();
         Latch();
         HostHold();

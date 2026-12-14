@@ -17,7 +17,7 @@
 // TO1_DEATH_DRONE_PCM (death-theme-pcm.hpp); with the macro off no voice starts
 // and Arm logs once. The ext's two sidecars (t2r-no-death-drone.txt, legacy
 // t2r-no-death-theme.txt) are only checked in Arm, 120-frame cache, and every
-// public entry yields while boot::ExtLoaded(). Logs are tagged "death drone:".
+// Logs are tagged "death drone:".
 // Pure rules: death-theme-core.hpp, covered by death_theme_core_test.cpp.
 
 #include "death-theme-core.hpp"

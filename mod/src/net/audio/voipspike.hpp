@@ -21,7 +21,7 @@
 // Private / engine-internal parts that this tree does not expose (bank-walk grain patching,
 // master-volume group user scale) are declared as seams returning "not available" defaults so the
 // feature compiles and its structure is ported; they are not fabricated.
-// Opt-out: none beyond t2r-voip-spike.txt presence (dev builds only). Yields to boot::ExtLoaded().
+// Opt-out: none beyond t2r-voip-spike.txt presence (dev builds only).
 
 namespace net::audio::voipspike {
 

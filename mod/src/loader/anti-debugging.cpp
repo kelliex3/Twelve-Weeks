@@ -1,7 +1,10 @@
 #include "anti-debugging.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/types/peb.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>
+#include <winternl.h>
 #include <tlhelp32.h>
 #include <intrin.h>
 
@@ -15,10 +18,12 @@ namespace antidebug {
         using NtQueryInformationProcessFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
         using NtQuerySystemInformationFn  = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
 
-        constexpr ULONG kProcessDebugPort         = 7;
-        constexpr ULONG kProcessDebugObjectHandle = 0x1E;
-        constexpr ULONG kProcessDebugFlags        = 0x1F;
-        constexpr ULONG kSystemKernelDebuggerInformation = 0x23;
+        // The PROCESSINFOCLASS / SYSTEM_INFORMATION_CLASS values come from
+        // winternl.h where it has them; the kernel-debugger class is not in the
+        // user-mode SDK headers.
+        constexpr ULONG kSystemKernelDebuggerInformation = 0x23;   // SystemKernelDebuggerInformation
+        // FLG_HEAP_ENABLE_TAIL_CHECK | FLG_HEAP_ENABLE_FREE_CHECK | FLG_HEAP_VALIDATE_PARAMETERS
+        constexpr uint32_t kHeapDebugFlags = 0x70;
 
         struct NtApi {
             NtQueryInformationProcessFn queryProcess = nullptr;
@@ -107,26 +112,31 @@ namespace antidebug {
         const NtApi& api = Nt();
         if (api.queryProcess) {
             ULONG_PTR port = 0;
-            if (api.queryProcess(GetCurrentProcess(), kProcessDebugPort, &port, sizeof(port), nullptr) >= 0 && port != 0)
+            if (api.queryProcess(GetCurrentProcess(), static_cast<ULONG>(ProcessDebugPort), &port, sizeof(port), nullptr) >= 0 && port != 0)
                 flags |= kDbgPort;
 
             HANDLE dbgObj = nullptr;
-            const LONG st = api.queryProcess(GetCurrentProcess(), kProcessDebugObjectHandle, &dbgObj, sizeof(dbgObj), nullptr);
+            const LONG st = api.queryProcess(GetCurrentProcess(), static_cast<ULONG>(ProcessDebugObjectHandle), &dbgObj, sizeof(dbgObj), nullptr);
             if (st >= 0 && dbgObj != nullptr) {
                 flags |= kDbgObjectHandle;
                 CloseHandle(dbgObj);
             }
 
             ULONG dbgFlags = 1;
-            if (api.queryProcess(GetCurrentProcess(), kProcessDebugFlags, &dbgFlags, sizeof(dbgFlags), nullptr) >= 0 && dbgFlags == 0)
+            if (api.queryProcess(GetCurrentProcess(), static_cast<ULONG>(ProcessDebugFlags), &dbgFlags, sizeof(dbgFlags), nullptr) >= 0 && dbgFlags == 0)
                 flags |= kDbgFlagsCleared;
         }
 
-        const uint8_t* peb = reinterpret_cast<const uint8_t*>(__readgsqword(0x60));
-        if (peb) {
-            uint32_t ntGlobalFlag = 0;
-            memcpy(&ntGlobalFlag, peb + 0xBC, sizeof(ntGlobalFlag));
-            if (ntGlobalFlag & 0x70) flags |= kDbgGlobalFlag;
+        // The PEB pointer from the Windows API, the fields from the pinned view.
+        PROCESS_BASIC_INFORMATION pbi{};
+        if (api.queryProcess && api.queryProcess(GetCurrentProcess(),
+                static_cast<ULONG>(ProcessBasicInformation), &pbi, sizeof pbi, nullptr) >= 0
+            && pbi.PebBaseAddress) {
+            const PEB* peb = pbi.PebBaseAddress;   // winternl's PEB
+            const auto* dbg = reinterpret_cast<const engine::types::PebDebugFields*>(peb);
+            if (engine::ptr::Readable(&dbg->ntGlobalFlag, sizeof dbg->ntGlobalFlag)
+                && (dbg->ntGlobalFlag & kHeapDebugFlags) != 0)
+                flags |= kDbgGlobalFlag;
         }
 
         if (HardwareBreakpointsArmed()) flags |= kDbgHardwareBreak;

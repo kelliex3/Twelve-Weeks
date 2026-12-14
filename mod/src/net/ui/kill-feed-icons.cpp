@@ -575,19 +575,17 @@ namespace net::ui::killfeed {
                 uint64_t weaponSID, const char*, const char*,
                 bool, bool)
     {
-        if (boot::ExtLoaded()) return;
         NoteKillAt(victimSlot, killerSlot, haveKiller, weaponSID, GetTickCount64());
     }
 
     void NoteDownBegin(uint8_t victim, uint8_t downer)
     {
-        if (boot::ExtLoaded()) return;
         NoteDown(victim, downer, 0, false, GetTickCount64());
     }
 
     void NoteDownEnd(uint8_t victim)
     {
-        if (boot::ExtLoaded() || victim >= kMaxNetPlayers) return;
+        if (victim >= kMaxNetPlayers) return;
         gClose[victim] = GetTickCount64();
     }
 
@@ -600,14 +598,12 @@ namespace net::ui::killfeed {
     // until that separate module has a live producer.
     void NoteLocalDown(uint8_t downer, uint64_t weapon)
     {
-        if (boot::ExtLoaded()) return;
         const uint8_t me = static_cast<uint8_t>(net::session::MySlot());
         NoteDown(me, downer, weapon, true, GetTickCount64());
     }
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded()) return;
         if (!net::match::Get().InLiveMatch()) {
             for (int r = 0; r < core::kRows; ++r) Hide(r);
             {
@@ -633,7 +629,7 @@ namespace net::ui::killfeed {
 
     void Draw()
     {
-        if (boot::ExtLoaded() || !gOk || !Active() || gPaused) return;
+        if (!gOk || !Active() || gPaused) return;
         if (!net::match::Get().InLiveMatch()) return;
         for (int r = 0; r < core::kRows; ++r) {
             const Row& s = gRows[r];

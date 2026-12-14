@@ -8,8 +8,7 @@
 // All timings, hysteresis, envelopes and line picks live in immersion-core.hpp
 // and immersion-feel-core.hpp; this header is only the feed / query surface.
 // boot::FrameTick() calls Tick() in the Audio phase; net-replication.cpp calls
-// Reset() on session reset. boot::ExtLoaded() yields every entry point while the
-// legacy ext is the bridge.
+// Reset() on session reset.
 //
 // Sinks that exist in this tree are live: `say` on SID("player") for the voice,
 // override-render-settings for the health screen / stun blur and

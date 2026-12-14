@@ -30,7 +30,7 @@
 //  - Data: alert_sting.h / alert_sting.pcm are private generated data. The sink is guarded by
 //    TO1_ALERT_STING_PCM (alertsting-pcm.hpp); without a private data header Play() starts no
 //    voice and does not consume the 6 s gap clock. The state machine itself is always live.
-//  - Yield: boot::ExtLoaded() makes every entry a no-op while the legacy ext is loaded.
+
 //
 // Opt-out: t2r-no-alert-sting.txt next to the exe (read-only). Logs "[ALERTSTING] ...".
 // Pure rules live in alertsting-core.hpp and are covered by alertsting_core_test.cpp.

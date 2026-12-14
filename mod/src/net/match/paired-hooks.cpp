@@ -334,10 +334,6 @@ namespace net::anim::paired::hold {
     {
         if (g_tried.exchange(true, std::memory_order_acq_rel))
             return;
-        if (boot::ExtLoaded()) {
-            g_tried.store(false, std::memory_order_release);
-            return;
-        }
         uint8_t* exe = Base();
         if (!exe)
             return;
@@ -369,8 +365,6 @@ namespace net::anim::paired::hold {
 
     void Tick()
     {
-        if (boot::ExtLoaded())
-            return;
         ApplyHeldHp();
 
         const State& ps = net::anim::paired::Get();

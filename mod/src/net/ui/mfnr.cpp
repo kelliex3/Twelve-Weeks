@@ -969,9 +969,8 @@ namespace net::ui::mfnr {
         void EnsureLsHook()
         {
             if (gLsHook || gLsHookTried) return;
-            // ExtLoaded() settles a frame or two after boot; never stack a
-            // second detour on the ext's already-patched prologue.
-            if (engine::frame::Count() < 3 || boot::ExtLoaded()) return;
+            // never stack a second detour on an already-patched prologue
+            if (engine::frame::Count() < 3) return;
             gLsHookTried = true;
             const uintptr_t fn = ModuleBase() + kLsSetEnabledRva;
             if (!engine::ptr::Readable(fn, sizeof kLsPrologue)
@@ -1315,8 +1314,7 @@ namespace net::ui::mfnr {
 
         bool Disabled()
         {
-            return boot::ExtLoaded()
-                || engine::flag::Present("t2r-no-matchflow.txt");
+            return engine::flag::Present("t2r-no-matchflow.txt");
         }
 
         int Code()

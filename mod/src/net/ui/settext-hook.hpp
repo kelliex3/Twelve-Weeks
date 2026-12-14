@@ -12,7 +12,7 @@
 // own double-buffered text, so the ext's hidden-twin routing is not copied) and
 // honours the ext's t2r-no-hud-settext-twin.txt opt-out.
 //
-// Install() is called once per frame after NetTick() so ExtLoaded() has settled;
+// Install() is called once per frame after NetTick();
 // it is idempotent. Missing widgets / assets stay inert.
 
 namespace net::ui::settext_hook {

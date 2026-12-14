@@ -917,7 +917,6 @@ namespace {
     // ---------------------------------------------------------------- frame
     void Tick()
     {
-        if (boot::ExtLoaded()) { Reset(); net::direct::SetVoiceSink(nullptr); return; }
         const uint64_t now = ::GetTickCount64();
         if (!g.inited) {
             g.inited = true;

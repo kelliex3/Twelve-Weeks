@@ -99,7 +99,7 @@ namespace net::clan::pageui {
 
         bool Disabled()
         {
-            return boot::ExtLoaded() || cp::Flags().pageOff;
+            return cp::Flags().pageOff;
         }
 
         uint64_t PageId() { return engine::widget::PageId("clan13"); }

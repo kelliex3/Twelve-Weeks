@@ -16,7 +16,7 @@
 //
 // Opt-outs next to the exe (ext): t2r-no-shotray.txt (sender only), t2r-no-near-miss.txt
 // (playback / receiver). The two are independent in ext despite a comment suggesting both.
-// boot::ExtLoaded() makes all three producers yield while the legacy ext is loaded.
+
 // Sidecars next to the exe are read-only here: the flags are only queried, never written.
 //
 // The shot source is now ext's: Tick() polls the held clip for a decrease on the same gun

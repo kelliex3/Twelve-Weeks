@@ -198,7 +198,7 @@ namespace boot::feature_reg {
 
     void RegisterNet()
     {
-        // after NetTick: owners that need the settled ExtLoaded() answer
+        // after NetTick: owners that need the session state settled
         Add(Phase::kNet, engine::text_input::Install, "text_input_install");
         Add(Phase::kNet, net::ui::settext_hook::Install, "settext_hook_install");
         Add(Phase::kNet, engine::clipfx::Install, "clipfx_install");

@@ -35,7 +35,7 @@ namespace net::ui::pmunlock {
 
         bool Disabled()
         {
-            return boot::ExtLoaded() || g_disabled;
+            return g_disabled;
         }
 
         int SexOf(const customize::core::Profile& p, int f)
@@ -297,7 +297,7 @@ namespace net::ui::pmunlock {
         g_snap = core::Snapshot{};
         g_lists = Lists{};
         g_wasLive = false;
-        g_disabled = boot::ExtLoaded();
+        g_disabled = false;
     }
 
 } // namespace net::ui::pmunlock

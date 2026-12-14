@@ -31,7 +31,7 @@ namespace net::audio::downed_vox {
 
         core::State g_state;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool DownedOff() { return engine::flag::Present(kDownedFlag, 120); }
         bool HeadshotOff() { return engine::flag::Present(kHeadshotFlag, 120); }
 

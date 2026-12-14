@@ -366,8 +366,6 @@ namespace net::requeue {
         // The legacy ext ticks requeue first and owns its own scene-busy gate.
         // Running both would push the search page twice and duplicate the 0xBC
         // polls / close watch.
-        if (boot::ExtLoaded())
-            return;
 
         static StringId64 pMm = 0, pFm = 0;
         if (!pMm) {

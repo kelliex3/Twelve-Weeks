@@ -19,7 +19,7 @@
 // and pure rules stay live. The ext has no sidecar opt-out for this sub-feature,
 // so none is invented here.
 //
-// boot::ExtLoaded() yields every entry while the legacy ext is loaded. Logs are
+// Logs are
 // tagged "[XBOWHUD]". Pure state machine: crossbow-hud-core.hpp, covered by
 // mod/tests/stun_audio_core_test.cpp.
 

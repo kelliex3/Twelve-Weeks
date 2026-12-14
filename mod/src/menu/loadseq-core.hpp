@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstdint>
 
@@ -25,14 +27,13 @@ namespace menu::loadseq::core {
 
     inline float Clamp01(float u) noexcept
     {
-        return u <= 0.0f ? 0.0f : u >= 1.0f ? 1.0f : u;
+        return engine::math::Clamp(u, 0.0f, 1.0f);
     }
 
     // ext LdsSmooth: clamped smootherstep (zero first and second derivative at both ends).
     inline float Smooth(float u) noexcept
     {
-        u = Clamp01(u);
-        return u * u * u * (u * (u * 6.0f - 15.0f) + 10.0f);
+        return engine::math::SmootherStep(u);
     }
 
     inline float Fade(uint64_t now, uint64_t t0, uint64_t atMs, uint64_t ms) noexcept

@@ -4,8 +4,7 @@
 // The pure rules live in death-react-core.hpp; locators, clip lengths, frames,
 // wall time, slots, the wire and the engine calls stay in death-react.cpp.
 //
-// Every entry point yields while boot::ExtLoaded(), so the loaded t2r-ext.dll
-// keeps its own announcements, clips and opt-in files. The caller wires
+// Every entry point runs natively. The caller wires
 // Install() once after net::hooks::InstallMultiplayerHooks(), Tick() from the
 // frame tick and Reset() from the session reset. The byte is pinned HERE as
 // kMsgDeathReact (0x72); net-protocol.hpp mirrors it as NEVT_DEATHREACT for dispatch only,

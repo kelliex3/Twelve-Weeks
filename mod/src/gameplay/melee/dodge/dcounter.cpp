@@ -67,7 +67,7 @@ namespace gameplay::dcounter {
 
         bool NativeOwner()
         {
-            return g_installed && !boot::ExtLoaded() && net::match::liveness::Live();
+            return g_installed && net::match::liveness::Live();
         }
 
         // ---- config (re-read every 2 s, ext dc_off) ------------------------------------
@@ -431,7 +431,7 @@ namespace gameplay::dcounter {
 
     void Install()
     {
-        if (g_installed || boot::ExtLoaded()) return;
+        if (g_installed) return;
         g_installed = true;
         TO1_LOG("[dcounter] native owner installed");
     }
@@ -559,7 +559,7 @@ namespace gameplay::dcounter {
 
     void Arm(int slot, uint64_t nowMs)
     {
-        if (boot::ExtLoaded() || Off() || slot < 0 || slot >= kMaxNetPlayers) return;
+        if (Off() || slot < 0 || slot >= kMaxNetPlayers) return;
         if (nowMs < g_coolUntil) return;
         g_arm.on = true;
         g_arm.slot = static_cast<uint32_t>(slot);
@@ -617,6 +617,6 @@ namespace gameplay::dcounter {
         g_hitSent = false;
     }
 
-    bool Installed() noexcept { return g_installed && !boot::ExtLoaded(); }
+    bool Installed() noexcept { return g_installed; }
 
 } // namespace gameplay::dcounter

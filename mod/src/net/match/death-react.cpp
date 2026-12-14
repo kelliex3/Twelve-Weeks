@@ -428,7 +428,7 @@ namespace net::match::death_react {
         char __fastcall HkHealthApplyDamage(uintptr_t health, float amount,
                                             char a3, char a4, char a5, char a6)
         {
-            if (!g_damageHook || boot::ExtLoaded())
+            if (!g_damageHook)
                 return g_damageHook.fastcall<char>(health, amount, a3, a4, a5, a6);
             if (health && amount > 0.0f && amount < 100000.0f
                 && net::session::IsConnected()) {
@@ -464,7 +464,7 @@ namespace net::match::death_react {
 
     void Install()
     {
-        if (g_installed || boot::ExtLoaded()) return;
+        if (g_installed) return;
         g_damageHook = safetyhook::create_inline(
             reinterpret_cast<void*>(g_base + kRvaHealthApplyDamage),
             reinterpret_cast<void*>(HkHealthApplyDamage));
@@ -475,12 +475,11 @@ namespace net::match::death_react {
 
     bool Installed() noexcept
     {
-        return g_installed && !boot::ExtLoaded();
+        return g_installed;
     }
 
     void Tick()
     {
-        if (boot::ExtLoaded()) return;
         if (!net::player_status::MatchLive()) {
             Reset();
             return;
@@ -499,7 +498,7 @@ namespace net::match::death_react {
     void OnOwnDamage(int kind, uint64_t weapon, uint8_t attackerSlot,
                      float damage, bool downed)
     {
-        if (boot::ExtLoaded() || !net::player_status::MatchLive()) return;
+        if (!net::player_status::MatchLive()) return;
         if (kind < core::DR_DOWNED || kind > core::DR_FLAME) return;
         if (!(damage > 0.0f) || damage >= 100000.0f) return;
         const uint8_t wc = core::ClassifyWeapon(
@@ -514,7 +513,7 @@ namespace net::match::death_react {
 
     void Handle(uint8_t sender, const uint8_t* data, uint8_t len)
     {
-        if (boot::ExtLoaded() || sender >= kMaxNetPlayers) return;
+        if (sender >= kMaxNetPlayers) return;
         const uint64_t now = NowMs();
         core::Received& seen = g_peers[sender].seen;
         if (!core::ShouldAcceptWire(seen, data, len, now)) return;
@@ -529,12 +528,12 @@ namespace net::match::death_react {
 
     bool OwnHoldActive() noexcept
     {
-        return !boot::ExtLoaded() && g_own.active && !g_own.released;
+        return g_own.active && !g_own.released;
     }
 
     bool PuppetPreHold(int slot) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers) return false;
+        if (slot < 0 || slot >= kMaxNetPlayers) return false;
         const PeerState& s = g_peers[slot];
         if (!s.active || !s.pre || s.released) return false;
         const uint64_t frame = engine::frame::Count();
@@ -544,7 +543,7 @@ namespace net::match::death_react {
 
     bool PuppetBusy(int slot) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers) return false;
+        if (slot < 0 || slot >= kMaxNetPlayers) return false;
         const PeerState& s = g_peers[slot];
         if (!s.active) return false;
         const uint64_t frame = engine::frame::Count();

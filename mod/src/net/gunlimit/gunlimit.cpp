@@ -257,7 +257,6 @@ void ApplyReplyNow(uint64_t now)
 
 bool Off()
 {
-    if (boot::ExtLoaded()) return true;   // native owner yields to the loaded ext
     return engine::flag::Absent("t2r-no-gunlimit.txt");
 }
 

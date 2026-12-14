@@ -30,7 +30,7 @@ namespace net::audio::stun_tone {
         std::vector<core::Sample> g_bedL, g_bedR;
         bool g_built = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         bool Live() noexcept
         {

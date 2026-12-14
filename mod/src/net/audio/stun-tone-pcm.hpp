@@ -22,7 +22,7 @@
 // Without the macro the sink is inert: no bed vector is built, no voice starts,
 // no burst/confirmation clock is stamped and no log claims playback. The pure
 // rules and the event feeds stay live. The owner is the native sole owner of this
-// sub-feature when the ext is absent; the ext is yielded via boot::ExtLoaded().
+// sub-feature.
 
 #include "stun-tone-core.hpp"
 

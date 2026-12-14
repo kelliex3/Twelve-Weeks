@@ -23,7 +23,7 @@ namespace net::anim::psync {
 
         Callbacks g_cb;   // the melee owners' lifecycle hooks
 
-        bool NativeOwner() { return !boot::ExtLoaded(); }
+        bool NativeOwner() { return true; }
 
         uint32_t ClockMs()
         {

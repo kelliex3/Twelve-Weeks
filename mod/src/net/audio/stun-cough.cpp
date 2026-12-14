@@ -30,7 +30,7 @@ namespace net::audio::stun_cough {
         std::vector<core::Sample> g_muffled;
         bool g_built = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         bool EnsureMuffled()
         {

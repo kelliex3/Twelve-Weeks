@@ -46,7 +46,7 @@ namespace net::report {
         char g_wname[48] = {}, g_wtext[640] = {}, g_wmsg[128] = {};
         uint8_t g_wbits = 0;
 
-        bool ExtOwns() { return boot::ExtLoaded(); }
+        bool ExtOwns() { return false; }
         bool Off() { return engine::flag::Present("t2r-no-report.txt"); }
 
         void Say(uint64_t w, const char* t) { if (w) engine::widget::SetText(w, t); }

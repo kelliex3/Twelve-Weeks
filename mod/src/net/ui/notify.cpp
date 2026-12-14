@@ -214,7 +214,7 @@ namespace net::notify {
         {
             if (!text || !text[0])
                 return false;
-            if (boot::ExtLoaded()) return false;   // legacy ext owns styled notifications while loaded
+               // legacy ext owns styled notifications while loaded
             if (engine::flag::Present("t2r-old-notify.txt", 120))
                 return false;
             // in the match HUD every kind; on the menu pages server notices only
@@ -596,7 +596,7 @@ namespace net::notify {
 
     void Tick()
     {
-        if (boot::ExtLoaded()) return;   // legacy ext owns styled notifications while loaded
+           // legacy ext owns styled notifications while loaded
         const uint64_t now = GetTickCount64();
         const bool hud = net::gui2::InMatch() && !(GetTickCount64() < g_overMenuUntil && net::gui2::PauseMenuOpen());
 

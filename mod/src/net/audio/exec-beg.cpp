@@ -42,7 +42,7 @@ namespace net::audio::exec_beg {
         uint32_t    g_activeUid = 0;              // paired-move dedupe key
         uint64_t    g_finLast[kMaxNetPlayers + 1] = {};
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
         bool MeleeOff()        { return engine::flag::Present(kMeleeOff, 120); }
         bool KeepScream()      { return engine::flag::Present(kKeepScream, 120); }

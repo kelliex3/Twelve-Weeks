@@ -6,8 +6,7 @@
 // feel-core.hpp; locators, frames, particles, script calls, slots, sidecars
 // and the wire stay in feel.cpp.
 //
-// Every entry point yields while boot::ExtLoaded(), so a loaded t2r-ext.dll
-// keeps its own features. The caller wires Install() once (after the other net
+// Every entry point runs natively. The caller wires Install() once (after the other net
 // hooks), Tick() from the frame tick and Reset() from the session reset; the
 // victim-damage producer calls NoteVictimHit(). The byte is pinned HERE as
 // kMsgHitReact (0x73); net-protocol.hpp mirrors it as NEVT_HITREACT for dispatch only,

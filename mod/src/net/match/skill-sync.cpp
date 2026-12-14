@@ -94,7 +94,7 @@ namespace net::match::skill_sync {
 
     void Tick()
     {
-        if (boot::ExtLoaded() || !net::player_status::MatchLive()) {
+        if (!net::player_status::MatchLive()) {
             g_sendAt = 0;                  // send at once on the next match start
             return;
         }
@@ -113,7 +113,7 @@ namespace net::match::skill_sync {
     void OnEvent(uint8_t senderSlot, uint8_t type,
                  const uint8_t* data, uint8_t size)
     {
-        if (boot::ExtLoaded() || type != static_cast<uint8_t>(NEVT_SKILLS)
+        if (type != static_cast<uint8_t>(NEVT_SKILLS)
             || senderSlot >= kMaxNetPlayers)
             return;
         core::Apply(g_peers[senderSlot], data, size, Now());
@@ -121,7 +121,7 @@ namespace net::match::skill_sync {
 
     int AgilityLevel(int slot) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers)
+        if (slot < 0 || slot >= kMaxNetPlayers)
             return 0;
         const core::Peer& p = g_peers[slot];
         return core::Fresh(p, Now()) ? core::Effective(p, core::kAgility) : 0;
@@ -129,33 +129,33 @@ namespace net::match::skill_sync {
 
     int SkillLevel(int slot, int id) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers)
+        if (slot < 0 || slot >= kMaxNetPlayers)
             return 0;
         return core::KnownLevel(g_peers[slot], id, Now());
     }
 
     bool PeerKnown(int slot) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers)
+        if (slot < 0 || slot >= kMaxNetPlayers)
             return false;
         return core::Known(g_peers[slot], Now());
     }
 
     int KnownSkillLevel(int slot, int id) noexcept
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers)
+        if (slot < 0 || slot >= kMaxNetPlayers)
             return 0;
         return core::KnownLevel(g_peers[slot], id, Now());
     }
 
     bool LocalAlone() noexcept
     {
-        return !boot::ExtLoaded() && Alone();
+        return Alone();
     }
 
     int LocalEffectiveLevel(int id) noexcept
     {
-        if (boot::ExtLoaded() || id <= 0 || id >= core::kSkillCount)
+        if (id <= 0 || id >= core::kSkillCount)
             return 0;
         const uint64_t now = Now();
         ReadRows(now);

@@ -27,7 +27,7 @@ namespace net::audio::alertsting {
 
         core::State g_state;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
     }
 

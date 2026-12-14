@@ -426,8 +426,6 @@ namespace net::clan::end {
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded())
-            return;
         if (!net::ui::choose::Active()
             || net::ui::choose::Stage() != kEndScreen
             || !net::ui::choose::SidePageUp())

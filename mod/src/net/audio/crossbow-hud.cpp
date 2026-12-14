@@ -24,7 +24,7 @@ namespace net::audio::crossbow_hud {
         core::State g_state;
         engine::pcm::Voice g_pulse, g_one;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         void PlayOne(sink::Wave wave, float gain, engine::pcm::Voice& voice,
                      const char* what)

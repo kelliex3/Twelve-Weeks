@@ -10,8 +10,7 @@
 // TO1_VINTAGE_BUILT is the cutover, default-off here: the ext still owns this feature
 // until the packaged rifle-vintage data and the generated bolt carrier header
 // (tools/ext/vintage_bolt_built.h, see vintage-data.hpp) have been verified. Building
-// the mod with -DTO1_VINTAGE_BUILT=1 enables the native owner; boot::ExtLoaded()
-// yields every entry to the ext while it is loaded. Logs are tagged "[VINTAGE] ...".
+// the mod with -DTO1_VINTAGE_BUILT=1 enables the native owner. Logs are tagged "[VINTAGE] ...".
 //
 // Pure shot rules live in vintage-core.hpp (untouched); the runtime PCM loader lives in
 // vintage.cpp, with the optional private-data guards in vintage-pcm.hpp /

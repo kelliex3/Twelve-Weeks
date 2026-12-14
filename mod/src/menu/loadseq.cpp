@@ -321,7 +321,7 @@ namespace menu::loadseq {
     void Tick(uint64_t now)
     {
         g.disabled = engine::flag::Present("t2r-no-load-seq.txt");
-        if (boot::ExtLoaded()) return;   // legacy ext owns its own connecting page
+           // legacy ext owns its own connecting page
 
         const bool found = FindPage(now);
 

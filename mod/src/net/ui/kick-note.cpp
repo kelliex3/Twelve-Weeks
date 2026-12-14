@@ -174,7 +174,7 @@ namespace net::ui::kick_note {
     bool Set(const char* text)
     {
         if (!text || core::IsMove(text)) return false;
-        if (boot::ExtLoaded()) return false;   // legacy ext owns this page while loaded
+           // legacy ext owns this page while loaded
         if (!g.page) g.page = engine::widget::PageId("kick-notice");
         if (!g.page) {                          // older gui2-widgets.pak without the page: toast
             TO1_LOG("kick note: no to1/kick-notice page (older gui2-widgets.pak) - toast\n");
@@ -205,7 +205,7 @@ namespace net::ui::kick_note {
     bool Note(const char* title, const char* msg)
     {
         if (!title) return false;
-        if (boot::ExtLoaded()) return false;   // legacy ext owns this page while loaded
+           // legacy ext owns this page while loaded
         if (!g.page) g.page = engine::widget::PageId("kick-notice");
         if (!g.page) return false;             // no page in this build: toast as before
         if (Busy()) return true;               // one box at a time; a kick keeps its place
@@ -223,7 +223,7 @@ namespace net::ui::kick_note {
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded() || g.st == State::None) {
+        if (g.st == State::None) {
             if (g.st == State::None && engine::widget::TopPage() == g.page && g.page) {
                 Alpha("anim-group", 0.0f);
                 Alpha("knDimG", 0.0f);
@@ -273,7 +273,6 @@ namespace net::ui::kick_note {
 
     bool ClickHit()
     {
-        if (boot::ExtLoaded()) return false;
         return engine::widget::MouseOver(engine::widget::Page("anim-group.knBox.knBtn"), true);
     }
 

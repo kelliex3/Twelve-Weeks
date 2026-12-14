@@ -193,7 +193,7 @@ namespace net::ui::prompt_anim {
     void Show(int slot, Kind kind, const char* label, float progress,
               float x, float y)
     {
-        if (slot < 0 || slot >= kSlots || boot::ExtLoaded()) return;
+        if (slot < 0 || slot >= kSlots) return;
         Pending& p = gPending[slot];
         p.valid = true;
         p.kind = kind;
@@ -211,7 +211,6 @@ namespace net::ui::prompt_anim {
     bool Project(float worldX, float worldY, float worldZ,
                  float& x, float& y)
     {
-        if (boot::ExtLoaded()) return false;
         const Vector2* r = DC::Call<"world-space-to-screen-space", const Vector2>(
             0, MEMORY::ALLOC_VECTOR(Vector3{ worldX, worldY, worldZ }));
         if (!r || !std::isfinite(r->x) || !std::isfinite(r->y))
@@ -223,7 +222,6 @@ namespace net::ui::prompt_anim {
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded()) return;
         const bool key = engine::window::KeyDown('E') ||
             engine::window::KeyDown('F') || engine::window::KeyDown('W') ||
             engine::window::KeyDown('A') || engine::window::KeyDown('S') ||
@@ -258,14 +256,14 @@ namespace net::ui::prompt_anim {
 
     void Draw(uint64_t now)
     {
-        if (boot::ExtLoaded() || OldTexts()) return;
+        if (OldTexts()) return;
         DrawSlot(0, now);
         if (RegularSlotEnabled()) DrawSlot(1, now);
     }
 
     bool Active()
     {
-        if (boot::ExtLoaded() || OldTexts()) return false;
+        if (OldTexts()) return false;
         const uint64_t f = engine::frame::Count();
         for (int i = 0; i < kSlots; ++i)
             if (gState[i].vis && (!gState[i].last ||

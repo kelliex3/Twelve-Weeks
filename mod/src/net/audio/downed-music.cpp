@@ -39,7 +39,7 @@ namespace net::audio::downed_music {
         int      g_oldStage = -1;
         uint64_t g_execUntil = 0;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off() { return engine::flag::Present(kOffFlag, 120); }
 
         bool PairLive(const engine::pcm::Voice& l, const engine::pcm::Voice& r) noexcept

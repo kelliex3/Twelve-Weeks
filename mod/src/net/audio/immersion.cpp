@@ -46,7 +46,7 @@ namespace net::audio::immersion {
         uint64_t s_lastBlastMs = 0;
         int      s_logN = 0;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         bool LogCap(int cap) noexcept
         {

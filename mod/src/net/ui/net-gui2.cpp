@@ -1791,7 +1791,6 @@ namespace net::gui2 {
 
     void UpdateMenu()
     {
-        boot::TickExt(); // was tools/features/ext_loader.py (loads t2r-ext.dll, t2r_tick once/frame)
         UpdateMenuMusic(CurPhase() == Phase::FrontEnd);
 
         {

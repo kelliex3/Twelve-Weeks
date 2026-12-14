@@ -132,7 +132,7 @@ namespace net::name_rim {
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded() || !core::ShouldTick(now, g_next)) return;
+        if (!core::ShouldTick(now, g_next)) return;
         g_next = now + core::kTickMs;
 
         const bool off = Off();

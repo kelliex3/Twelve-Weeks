@@ -6,9 +6,8 @@
 // single place that installs its sink and fans the frame tick / net-event dispatch / session
 // reset out to it, mirroring net/match/melee-bridge.*.
 //
-// The bridge is now the NATIVE owner when t2r-ext.dll is absent. boot::ExtLoaded() is the
-// only cutover: every producer, send and engine effect here no-ops while the legacy ext is
-// loaded, so the ext keeps its own wire / state and nothing is sampled or written twice.
+// The bridge is the native owner of the downed flow: every producer, send and
+// engine effect here runs once, with one wire / state owner.
 // No t2r-*.txt toggle is flipped and no low 0..18 net event is touched.
 //
 // Wire IDs are the ext's exact bytes reserved in net-protocol.hpp: NEVT_DOWNED 0x43,

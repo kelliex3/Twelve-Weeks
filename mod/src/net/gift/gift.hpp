@@ -2,9 +2,8 @@
 
 #include <cstdint>
 
-// Native owner of the Crafter gift wire (tools/ext/gift.c) when t2r-ext.dll is
-// absent. boot::ExtLoaded() is the only cutover: every send, inventory write,
-// award and prompt feed here no-ops while the ext is loaded.
+// Native owner of the Crafter gift wire (tools/ext/gift.c): every send,
+// inventory write, award and prompt feed here runs once.
 //
 // Wire bytes are the ext's exact values from net-protocol.hpp:
 //   NEVT_GIFT_STOCK 0x56 [u8 roomMask & 0xF]        to everyone

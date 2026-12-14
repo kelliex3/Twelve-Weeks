@@ -42,8 +42,7 @@ namespace menu::titlebg {
         bool Disabled()
         {
             // t2r-menu-boat.txt is the ext's opt-out: the game's own boat camera.
-            return boot::ExtLoaded()
-                || engine::flag::Present("t2r-menu-boat.txt");
+            return engine::flag::Present("t2r-menu-boat.txt");
         }
 
         void UiAlpha(float a)

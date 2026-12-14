@@ -13,8 +13,7 @@
 // JSON exists; this owner renders the shared header / tab strip / prompts and
 // the mission tab.
 //
-// Native owner yields to a loaded ext (boot::ExtLoaded()) and to the page-off
-// sidecar (t2r-no-clan13.txt). It adopts a to1/clan13 already on the stack
+// Native owner, gated by the page-off sidecar (t2r-no-clan13.txt). It adopts a to1/clan13 already on the stack
 // (e.g. an ext push or clanend::PushJournal) and only pops what it pushed.
 
 #include <cstdint>

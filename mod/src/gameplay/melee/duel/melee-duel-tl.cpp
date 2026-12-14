@@ -55,7 +55,6 @@ namespace gameplay::melee_duel_tl {
 
 
         // ---- engine seams -----------------------------------------------------------
-        bool ExtLoaded() { return false; }
         bool MatchLive() { return net::match::liveness::Live(); }
         int  MatchSubstate() { return MatchLive() ? 6 : 0; }
         bool Downed() { return net::match::downed::IsDown(); }

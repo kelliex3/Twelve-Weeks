@@ -46,7 +46,7 @@ namespace net::match::downed_bridge {
 
         bool NativeOwner()
         {
-            return kEnabled && !boot::ExtLoaded() && net::match::liveness::Live();
+            return kEnabled && net::match::liveness::Live();
         }
 
         void Log(const char* text)
@@ -326,7 +326,7 @@ namespace net::match::downed_bridge {
     {
         if constexpr (!kEnabled)
             return;
-        if (g_installed || boot::ExtLoaded())
+        if (g_installed)
             return;
         static DownedSink s_sink;
         downed::SetSink(&s_sink);
@@ -336,7 +336,7 @@ namespace net::match::downed_bridge {
 
     void Tick()
     {
-        if (!g_installed || boot::ExtLoaded())
+        if (!g_installed)
             return;
         downed::Tick();
         TickReviveProducer();
@@ -344,7 +344,7 @@ namespace net::match::downed_bridge {
 
     void OnEvent(uint8_t sender, uint8_t type, const uint8_t* data, uint8_t size)
     {
-        if (!g_installed || boot::ExtLoaded() || !data ||
+        if (!g_installed || !data ||
             !net::match::liveness::Live())
             return;
         const auto event = static_cast<NetEventType>(type);
@@ -388,7 +388,7 @@ namespace net::match::downed_bridge {
 
     bool Installed() noexcept
     {
-        return g_installed && !boot::ExtLoaded();
+        return g_installed;
     }
 
     DamageDecision NoteLocalDamage(uint8_t attacker, uint64_t weapon, float damage,

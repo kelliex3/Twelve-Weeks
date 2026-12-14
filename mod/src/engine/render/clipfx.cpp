@@ -389,10 +389,6 @@ namespace engine::clipfx {
     {
         if (g_hookTried.exchange(true, std::memory_order_acq_rel))
             return;
-        if (boot::ExtLoaded()) {                 // legacy ext owns the FireEffect slot
-            g_hookTried.store(false, std::memory_order_release);
-            return;
-        }
         InstallSfxJointFallback();               // independent SfxProcess position-update gate
         InstallCullLogger();                     // engine spawn-cull logger -> voipspike cull tap
         uint8_t* exe = engine::exe::Bytes();
@@ -424,8 +420,6 @@ namespace engine::clipfx {
     void Tick()
     {
         Install();
-        if (boot::ExtLoaded())
-            return;
         // native stand-in for engine substates 3..7: matchmaking, loading or live.
         const auto& mt = net::match::Get();
         if (!mt.InLiveMatch() && mt.lobbyPhase < 0)

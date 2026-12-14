@@ -2620,7 +2620,6 @@ namespace net::friends13 {
         // row. Missing widgets stay inert (UiText / UiVisible resolve to 0).
         void LobbyDecorations(uint64_t top)
         {
-            if (boot::ExtLoaded()) return;
             const uint64_t pMain = PageId("main-menu");
             const uint64_t pFm = PageId("find-match-menu");
             if (top != pMain && top != pFm) return;

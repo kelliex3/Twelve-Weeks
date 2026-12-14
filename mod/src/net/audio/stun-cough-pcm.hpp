@@ -21,8 +21,7 @@
 // carries its own 2.5 / 45 m range (the ext temporarily set g_mix_rnear / rfar
 // around pcm_play_at instead). Without the macro no voice starts, no cadence stamp,
 // no RNG value and no per-slot freshness marker is consumed. The owner is the native
-// sole owner of this sub-feature when the ext is absent; the ext is yielded via
-// boot::ExtLoaded().
+// sole owner of this sub-feature.
 
 #include "stun-cough-core.hpp"
 

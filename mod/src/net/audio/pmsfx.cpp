@@ -28,7 +28,7 @@ namespace net::audio::pmsfx {
         engine::pcm::Voice  g_count;
         bool                g_gapped = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
 
         void Gap(const char* what)

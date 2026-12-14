@@ -49,7 +49,7 @@ namespace net::audio::footsteps {
         uint32_t         g_frame = 0;
         bool             g_logged = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool PcmOn() noexcept { return engine::flag::Present(kPcm, 120); }
 
         uint64_t Now() noexcept { return GetTickCount64(); }

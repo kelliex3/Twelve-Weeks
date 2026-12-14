@@ -24,7 +24,7 @@
 // record paths stay inert. The sidecars are read-only and the private
 // vox_beg.h tables stay behind TO1_EXEC_BEG_DATA.
 //
-// boot::ExtLoaded() yields every entry point; state resets with the match.
+// State resets with the match.
 
 #include "exec-beg-core.hpp"
 

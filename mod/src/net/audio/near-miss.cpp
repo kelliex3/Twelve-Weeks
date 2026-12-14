@@ -44,12 +44,12 @@ namespace net::audio::near_miss {
 
         bool SenderOn() noexcept
         {
-            return !boot::ExtLoaded() && engine::flag::Absent("t2r-no-shotray.txt");
+            return engine::flag::Absent("t2r-no-shotray.txt");
         }
 
         bool ReceiverOn() noexcept
         {
-            return !boot::ExtLoaded() && engine::flag::Absent("t2r-no-near-miss.txt");
+            return engine::flag::Absent("t2r-no-near-miss.txt");
         }
 
         // ext SfxSpatial's listener: final render camera first, then the reticle pair,
@@ -360,7 +360,7 @@ namespace net::audio::near_miss {
 
     void OnShotRay(int slot, const ShotRayEvent& evt)
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxNetPlayers)
+        if (slot < 0 || slot >= kMaxNetPlayers)
             return;
         const float o[3] = { evt.origin[0], evt.origin[1], evt.origin[2] };
         const float d[3] = { core::DequantDir(evt.dir[0]),

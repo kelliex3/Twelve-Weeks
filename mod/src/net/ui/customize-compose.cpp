@@ -215,7 +215,7 @@ namespace net::ui::customize::compose {
 
     void NotePeer(int slot, const uint8_t* data, uint8_t len, const char* name)
     {
-        if (boot::ExtLoaded() || slot < 0 || slot >= kMaxPeers || !data) return;
+        if (slot < 0 || slot >= kMaxPeers || !data) return;
         Wire w;
         if (Recv(data, len, w) == 0) {
             TO1_LOG("customize compose: slot %d outfit rejected (len %u)\n", slot, len);
@@ -236,7 +236,6 @@ namespace net::ui::customize::compose {
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded()) return;
         RefreshOff(now);
         for (int i = 0; i < kMaxPeers; ++i) {
             if (!g_wire[i].wire.ok) continue;
@@ -262,7 +261,7 @@ namespace net::ui::customize::compose {
 
     bool WearOff()
     {
-        return boot::ExtLoaded() || RefreshOff(::GetTickCount64());
+        return RefreshOff(::GetTickCount64());
     }
 
     namespace {
@@ -283,7 +282,7 @@ namespace net::ui::customize::compose {
                          bool suppressPushed, char out[kNameLen])
         {
             if (out) out[0] = 0;
-            if (boot::ExtLoaded() || !engine::armor_rig::FactionLooksOn()
+            if (!engine::armor_rig::FactionLooksOn()
                 || !out || !it || body < 0 || body >= kMaxBodies
                 || fac < 0 || fac >= CZ_NFAC || sex < 0 || sex >= CZ_NSEX)
                 return false;
@@ -425,7 +424,7 @@ namespace net::ui::customize::compose {
     bool SpawnLook(int body, const char* poolLook, char out[0x28])
     {
         if (out) out[0] = 0;
-        if (boot::ExtLoaded() || WearOff() || !engine::armor_rig::FactionLooksOn()
+        if (WearOff() || !engine::armor_rig::FactionLooksOn()
             || !out || !poolLook || !poolLook[0]
             || body < 0 || body >= kMaxBodies)
             return false;

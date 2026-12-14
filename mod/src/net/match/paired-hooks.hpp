@@ -18,7 +18,7 @@
 
 namespace net::anim::paired::hold {
 
-    // Idempotent; call after NetTick has settled boot::ExtLoaded().
+    // Idempotent; call after NetTick().
     void Install();
 
     // Once per frame: release the deferred clear-all / ragdoll at the end of

@@ -308,7 +308,6 @@ namespace net::ui::launch_notice {
     void Tick(uint64_t now)
     {
         Init();
-        if (boot::ExtLoaded()) return;
 
         const uint64_t top = engine::widget::TopPage();
         if (g.st == Stage::Done) {
@@ -351,13 +350,12 @@ namespace net::ui::launch_notice {
     bool Busy()
     {
         Init();
-        return !boot::ExtLoaded() && core::Busy(g.st);
+        return core::Busy(g.st);
     }
 
     bool HoldFade(uint64_t now)
     {
         Init();
-        if (boot::ExtLoaded()) return false;
         const bool held = core::HoldFade(g.st, now, g.holdAt);
         if (held && g.holdAt == now)
             TO1_LOG("notice: the title's hand-off fade waits for the notice\n");
@@ -366,7 +364,7 @@ namespace net::ui::launch_notice {
 
     bool ClickHit()
     {
-        if (boot::ExtLoaded() || g.st != Stage::Up) return false;
+        if (g.st != Stage::Up) return false;
         return engine::widget::MouseOver(engine::widget::Page("anim-group.lnBox.lnCheck"), true)
             || engine::widget::MouseOver(engine::widget::Page("anim-group.lnBox.lnBtn0"), true)
             || engine::widget::MouseOver(engine::widget::Page("anim-group.lnBox.lnBtn1"), true);

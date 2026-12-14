@@ -72,8 +72,7 @@ namespace menu::sendoff {
 
         bool Disabled()
         {
-            return boot::ExtLoaded()
-                || engine::flag::Absent("t2r-no-sendoff.txt");
+            return engine::flag::Absent("t2r-no-sendoff.txt");
         }
 
         void KillBirds(const char* why)

@@ -20,7 +20,7 @@
 // generic say keys with net::audio::effort::EffortSid() (ES_VOX[].vxe); DC
 // acceptance is not proof the sound bank is loaded. The sidecars are read-only.
 //
-// boot::ExtLoaded() yields every entry point.
+
 
 #include "exec-sp-core.hpp"
 

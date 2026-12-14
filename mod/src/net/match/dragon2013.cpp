@@ -68,7 +68,7 @@ namespace net::match::dragon2013 {
         bool               g_sendingTick = false;
         int                g_logN = 0;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
         uint64_t NowMs() noexcept

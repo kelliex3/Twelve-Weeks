@@ -17,7 +17,7 @@ namespace net::ui::mfnr {
 
     // Called once from boot::InitCore. Stores the game module; the pinned
     // LoadingScreen::SetEnabled hook is installed on the first settled tick,
-    // after ExtLoaded() has had a chance to resolve the deprecated ext.
+    // after the first frames.
     void Install(void* gameModule);
 
     // Called once per frame from boot::FrameTick after the page writers, so the

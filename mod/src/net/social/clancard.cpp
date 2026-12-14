@@ -241,8 +241,6 @@ namespace net::clan::card {
 
     int Show(const core::Card& c, bool spawnMoment)
     {
-        if (boot::ExtLoaded())
-            return 0;
         if (!core::Allowed(c.kind, net::match::liveness::Live(), spawnMoment))
             return 2;
         if (!PopEnabled() || !Resolve())
@@ -260,12 +258,10 @@ namespace net::clan::card {
         return 1;
     }
 
-    bool Busy() { return !boot::ExtLoaded() && (g.qn != 0 || g.st != 0); }
+    bool Busy() { return (g.qn != 0 || g.st != 0); }
 
     void Tick(uint64_t now)
     {
-        if (boot::ExtLoaded())
-            return;
         if (!net::match::liveness::Live()) {
             g.qn = 0;
             g.st = 0;

@@ -23,7 +23,7 @@ namespace net::audio::exec_music {
         engine::pcm::Voice g_fadeL, g_fadeR; // copies kept while the ext's fade rings
         bool g_noDataLogged = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         // ext exmus_live: g_mix_state == 1 and either slot still on with OUR src.
         // engine::pcm::Live validates both the slot and the source, and the fade

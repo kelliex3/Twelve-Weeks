@@ -25,7 +25,7 @@ namespace net::anim::pairshift {
     float g_endPh = 0.0f;   // ext pg_end_ph: the phase the running pair ends at (0 = full move)
 
     bool NativeOwner() {
-      return g_installed && !boot::ExtLoaded();
+      return g_installed;
     }
     bool Off() {
       return engine::flag::Present("t2r-no-pair-shift.txt");
@@ -207,7 +207,7 @@ namespace net::anim::pairshift {
   } // namespace
 
   void Install() {
-    if (g_installed || boot::ExtLoaded()) return;
+    if (g_installed) return;
     g_installed = true;
     TO1_LOG("[pairshift] native owner installed");
   }
@@ -413,7 +413,7 @@ namespace net::anim::pairshift {
   }
 
   bool Installed() noexcept {
-    return g_installed && !boot::ExtLoaded();
+    return g_installed;
   }
 
 } // namespace net::anim::pairshift

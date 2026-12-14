@@ -119,7 +119,7 @@ namespace net::ui::achieve {
 
         bool Disabled()
         {
-            return boot::ExtLoaded() || engine::flag::Present("t2r-no-achievements.txt");
+            return engine::flag::Present("t2r-no-achievements.txt");
         }
         uint64_t Page() { return engine::widget::PageId("clanach"); }
 

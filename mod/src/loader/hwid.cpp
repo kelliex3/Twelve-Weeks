@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstddef>
 #include <cstring>
 #include <string>
 
@@ -65,39 +66,64 @@ namespace hwid {
 		return HmacComponent(kTagMachineGuid, guid, len, out);
 	}
 
+	// ---- SMBIOS (GetSystemFirmwareTable('RSMB')) ---------------------------------
+	// The raw table header, then the DMI structures it precedes.
+#pragma pack(push, 1)
+	struct RawSmbiosData {
+		uint8_t  used20CallingMethod;
+		uint8_t  majorVersion, minorVersion, dmiRevision;
+		uint32_t length;            // the table bytes after this header
+	};
+	struct SmbiosHeader {
+		uint8_t  type;
+		uint8_t  length;            // of this structure, header included
+		uint16_t handle;
+	};
+	// Type 1 (System Information), through the UUID.
+	struct SmbiosSystemInfo {
+		SmbiosHeader hdr;
+		uint8_t      manufacturer, product, version, serial;
+		uint8_t      uuid[16];      // +0x08
+	};
+#pragma pack(pop)
+	static_assert(sizeof(RawSmbiosData) == 8, "RawSMBIOSData layout");
+	static_assert(sizeof(SmbiosHeader) == 4, "SMBIOS header");
+	static_assert(offsetof(SmbiosSystemInfo, uuid) == 0x08, "UUID offset in type 1");
+
 	static bool CollectSmbiosUuid(ComponentHash& out) {
 		const DWORD size = GetSystemFirmwareTable('RSMB', 0, nullptr, 0);
-		if (size < 8)
+		if (size < sizeof(RawSmbiosData))
 			return false;
 
 		std::vector<uint8_t> buf(size);
 		if (GetSystemFirmwareTable('RSMB', 0, buf.data(), size) != size)
 			return false;
 
-		DWORD tableLen = 0;
-		std::memcpy(&tableLen, buf.data() + 4, sizeof(tableLen));
-		const size_t end = std::min(static_cast<size_t>(8) + tableLen, buf.size());
+		RawSmbiosData raw{};
+		std::memcpy(&raw, buf.data(), sizeof raw);
+		const size_t end = std::min(sizeof(raw) + raw.length, buf.size());
 
-		size_t off = 8;
-		while (off + 4 <= end) {
-			const uint8_t type = buf[off];
-			const uint8_t len = buf[off + 1];
-			if (len < 4)
+		size_t off = sizeof(raw);
+		while (off + sizeof(SmbiosHeader) <= end) {
+			SmbiosHeader hdr{};
+			std::memcpy(&hdr, buf.data() + off, sizeof hdr);
+			if (hdr.length < sizeof hdr)
 				break;
 
-			if (type == 1 && len >= 0x19 && off + 8 + 16 <= end) {
-				const uint8_t* uuid = buf.data() + off + 8;
+			if (hdr.type == 1 && hdr.length >= 0x19 && off + sizeof(SmbiosSystemInfo) <= end) {
+				uint8_t uuid[16] = {};
+				std::memcpy(uuid, buf.data() + off + offsetof(SmbiosSystemInfo, uuid), sizeof uuid);
 				bool all0 = true, allF = true;
-				for (int i = 0; i < 16; i++) {
-					all0 &= uuid[i] == 0x00;
-					allF &= uuid[i] == 0xFF;
+				for (uint8_t b : uuid) {
+					all0 &= b == 0x00;
+					allF &= b == 0xFF;
 				}
 				if (all0 || allF)
 					return false;
-				return HmacComponent(kTagSmbiosUuid, uuid, 16, out);
+				return HmacComponent(kTagSmbiosUuid, uuid, sizeof uuid, out);
 			}
 
-			size_t next = off + len;
+			size_t next = off + hdr.length;
 			while (next + 1 < end && (buf[next] != 0 || buf[next + 1] != 0))
 				next++;
 			off = next + 2;

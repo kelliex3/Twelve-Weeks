@@ -75,7 +75,7 @@ namespace net::ui::customize::challenges {
             uint64_t tLeft = ~uint64_t{ 0 }, tRight = ~uint64_t{ 0 };
         } g;
 
-        bool Disabled() { return boot::ExtLoaded() || engine::flag::Present("t2r-no-customize.txt"); }
+        bool Disabled() { return engine::flag::Present("t2r-no-customize.txt"); }
         uint64_t Page() { return engine::widget::PageId("customize-challenges"); }
 
         void ResetHeld()

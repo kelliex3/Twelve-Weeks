@@ -14,7 +14,7 @@
 // The native feed is NoteBolt(slot, hitMs) / NoteClear(pulledOut) from the crossbow
 // bolt wire (MSG_XBOLT 0x6E, wired in net-replication.cpp). The native owner
 // (crossbow-hud.cpp) is the sole owner of this sub-feature when the ext is absent;
-// boot::ExtLoaded() yields it while the ext is loaded. Tests:
+// Tests:
 // mod/tests/stun_audio_core_test.cpp.
 
 #include <cstdint>

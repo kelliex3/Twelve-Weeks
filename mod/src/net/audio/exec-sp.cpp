@@ -31,7 +31,7 @@ namespace net::audio::exec_sp {
         uint64_t    g_att = 0;
         uint64_t    g_vic = 0;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept { return engine::flag::Present(kOff, 120); }
         bool VoiceOn() noexcept { return engine::flag::Present(kVoice, 120); }
         bool ContactsOn() noexcept { return engine::flag::Present(kContacts, 120); }

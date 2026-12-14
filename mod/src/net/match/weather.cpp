@@ -104,7 +104,7 @@ namespace net::match::weather {
 
         uint8_t* Base() noexcept { return reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr)); }
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         bool LogCap() noexcept { return g_logN < 40 ? (++g_logN, true) : false; }
 

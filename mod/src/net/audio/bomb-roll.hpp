@@ -19,7 +19,7 @@
 //  - Steer(handle) marks the two frames after a trajectory-stream velocity set;
 //    Tick() emits queued cues through the guarded PCM sink; Reset() clears everything.
 //
-// boot::ExtLoaded() yields every public entry while the legacy ext is loaded. All
+// All
 // sidecars next to the exe are read-only: t2r-no-bomb-roll.txt (opt-out),
 // t2r-bomb-roll-native.txt (opt-in SP event probe, A/B) and t2r-bomb-roll-vol.txt
 // (master gain 0..2, 2 s cadence). The flags use a 120-frame cache. When the native

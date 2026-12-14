@@ -8,7 +8,7 @@
 // The wire is [u8 kind 1 ping / 2 help][u8 downed slot]; a call is always sent by
 // the downed player and a ping by a standing teammate. This module handles the
 // receive side (marker state + "needs a revive" notice) and the local call button
-// while downed. It yields to the legacy ext whenever boot::ExtLoaded().
+// while downed.
 //
 // Honest gaps, all documented at the call sites:
 //   - the enemy-mark button latch (exe 0x18013A7D0) has no native seam, so a ping

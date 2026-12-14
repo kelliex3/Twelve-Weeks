@@ -52,7 +52,7 @@ namespace net::helpcall {
         int       g_rush = -1;                       // ext g_hc_rush (ping producer absent)
         int       g_logN = 0;
 
-        bool ExtOwns() { return boot::ExtLoaded(); }
+        bool ExtOwns() { return false; }
 
         bool LogCap()
         {

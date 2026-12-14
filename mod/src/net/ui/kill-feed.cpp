@@ -186,7 +186,7 @@ void DrawRadar()
     // winmm disc, so native drawing yields to it. The draw.cpp DebugDrawCommon
     // path is initialized in every build (engine::debugdraw::Init is the
     // separate, debug-only 3D primitive path).
-    const bool ownRadar = !boot::ExtLoaded();
+    const bool ownRadar = true;
     uint32_t radarBGColor = _rgba(0, 0, 0, 160);
 
     if (ownRadar) {

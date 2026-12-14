@@ -90,7 +90,7 @@ namespace net::audio::effort {
 
     uint64_t EffortSid(uint64_t ent, core::Kind kind) noexcept
     {
-        if (boot::ExtLoaded() || !data::Have || !ent || ent == ~0ULL)
+        if (!data::Have || !ent || ent == ~0ULL)
             return 0;
         const Speaker s = ForEntity(ent);
         if (s.fac < 0)

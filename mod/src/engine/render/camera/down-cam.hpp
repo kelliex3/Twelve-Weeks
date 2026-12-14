@@ -8,8 +8,8 @@
 //
 // Inert by default: the authored track table is private (down-cam-tracks.hpp),
 // t2r-sp-down-cam.txt is the opt-in, t2r-no-down-cam.txt disables, and the
-// native owner yields completely while boot::ExtLoaded() is true. The default
-// shake / torso-dip path remains with the ext / render-camera chain.
+// native owner of the camera. The default shake / torso-dip path remains with
+// the render-camera chain.
 //
 // Install() is safe to call twice. Tick() is called once per gameplay frame;
 // Reset() clears state (level reload / test helper).

@@ -20,7 +20,7 @@
 
 namespace engine::text_input {
 
-    // Install once after NetTick() has settled ExtLoaded() (the caller gates it).
+    // Install once after NetTick() (the caller gates it).
     // Idempotent: the low-level hook thread itself is started lazily by Begin().
     void Install();
 

@@ -412,10 +412,6 @@ namespace engine::text_input {
         bool expected = false;
         if (!g_installTried.compare_exchange_strong(expected, true))
             return;
-        if (boot::ExtLoaded()) {
-            TO1_LOG("[text-input] t2r-ext loaded: its keyboard hook stays authoritative\n");
-            return;
-        }
         InstallRawGate();
         // The low-level hook thread starts from Begin()/KeepAlive(), only while a
         // text field actually owns the keyboard.

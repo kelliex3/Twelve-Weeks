@@ -291,7 +291,6 @@ namespace net::audio::voxchar {
         void TryInstall() noexcept
         {
             if (g_hooked || g_hookTried) return;
-            if (boot::ExtLoaded()) return;
             if (engine::frame::Count() < 3) return;
             g_hookTried = true;
 
@@ -327,7 +326,6 @@ namespace net::audio::voxchar {
 
     void Tick(uint64_t nowMs)
     {
-        if (boot::ExtLoaded()) return;
         TryInstall();
         if (!g_hooked) return;
 
@@ -402,7 +400,6 @@ namespace net::audio::voxchar {
 
     void Reset()
     {
-        if (boot::ExtLoaded()) return;
         SpinGuard guard(g_lock);
         core::Reset(g_state);
         g_femaleModeInit = false;

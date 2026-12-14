@@ -49,7 +49,7 @@ namespace net::audio::intvox {
         int         g_lookN[2] = { 0, 0 };
         bool        g_gapped = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
         bool LookOff()         { return engine::flag::Present(kLookOff, 120); }
         bool OldSlams()        { return engine::flag::Present(kSlamOff, 120); }

@@ -117,7 +117,6 @@ namespace net::ui::sbteam {
     void Tick(uint64_t now)
     {
         (void)now;
-        if (boot::ExtLoaded()) { g.active = false; return; }
         if (!engine::widget::TopPage()) { g.active = false; return; }
 
         bool known = false;
@@ -129,7 +128,7 @@ namespace net::ui::sbteam {
             RewriteFactionNames(want ? 1 : 0);     // ext sbt_live faction rewrite via music_faction(); our=swap
     }
 
-    bool Active() { return g.active && !boot::ExtLoaded(); }
+    bool Active() { return g.active; }
 
     void Reset() { g.active = false; g.name[0][0] = 0; g.name[1][0] = 0; }
 

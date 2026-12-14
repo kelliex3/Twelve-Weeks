@@ -122,7 +122,7 @@ namespace net::interrogation {
                       int sp = 0; int win = 0; uint64_t open_at = 0, warn_at = 0; };
         News g_inn{};
 
-        bool ExtOwns() { return boot::ExtLoaded(); }
+        bool ExtOwns() { return false; }
 
         int MySlot()
         {

@@ -45,7 +45,7 @@ namespace net::audio::explus {
         uint64_t    g_att = 0, g_vic = 0;
         bool        g_shiv = false, g_vicLine = false, g_voxClash = false, g_vicDying = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept { return engine::flag::Present(kOff, 120); }
         bool OptIn(const char* file) noexcept { return engine::flag::Present(file, 120); }
 

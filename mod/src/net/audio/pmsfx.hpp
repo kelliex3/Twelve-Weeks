@@ -8,8 +8,7 @@
 //
 // Who calls it: net/ui/postmatch-screens.cpp's PmTick() reports the same edges
 // the ext's pm_tick used (entered, select-skip, count window, count landed and
-// page advance). boot/reset clears it on a match / replication reset. While
-// t2r-ext.dll is loaded every entry yields to the ext.
+// page advance). boot/reset clears it on a match / replication reset.
 
 #include "pmsfx-core.hpp"
 
@@ -17,13 +16,13 @@
 
 namespace net::audio::pmsfx {
 
-    void OnEnter(uint64_t now);
-    void OnSkip(uint64_t now);
-    void OnTick(uint64_t now, bool ready, int64_t elapsedMs, int countDurMs);
-    void OnFinish(uint64_t now);
-    void OnPage(uint64_t now);
+  void OnEnter(uint64_t now);
+  void OnSkip(uint64_t now);
+  void OnTick(uint64_t now, bool ready, int64_t elapsedMs, int countDurMs);
+  void OnFinish(uint64_t now);
+  void OnPage(uint64_t now);
 
-    void Reset();
-    bool Active() noexcept;
+  void Reset();
+  bool Active() noexcept;
 
 } // namespace net::audio::pmsfx

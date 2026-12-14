@@ -165,7 +165,7 @@ namespace {
     // still runs afterwards and captures exactly what we show.
     void OnRenderCamera(SafetyHookContext& ctx)
     {
-        if (!g_outReady.load(std::memory_order_acquire) || boot::ExtLoaded())
+        if (!g_outReady.load(std::memory_order_acquire))
             return;
         if (!engine::render_camera::IsMainView(reinterpret_cast<void*>(ctx.rcx)))
             return;
@@ -517,10 +517,6 @@ void Install()
 {
     if (g_installed)
         return;
-    if (boot::ExtLoaded()) {
-        TO1_LOG("[DCAM] ext loaded; native down camera yields\n");
-        return;
-    }
     uint8_t* base = engine::exe::Bytes();
     if (!base)
         return;
@@ -545,7 +541,7 @@ void Install()
 
 void Tick()
 {
-    if (!g_installed || boot::ExtLoaded()) {
+    if (!g_installed) {
         if (g.st != core::State::Off) HardReset();
         return;
     }

@@ -20,8 +20,7 @@
 // Timing note: ext stores g_stun_pup_at and g_t60 in 1/60 s units; this core takes
 // wall-clock milliseconds, so its 3200 ms cap is the exact equivalent of
 // S60(3.5f - 0.3f) == 192 frames at 60 Hz. The native owner (stun-cough.cpp) is
-// the sole owner of this sub-feature when the ext is absent; boot::ExtLoaded()
-// yields it while the ext is loaded. Tests: mod/tests/stun_audio_core_test.cpp.
+// the sole owner of this sub-feature. Tests: mod/tests/stun_audio_core_test.cpp.
 
 #include <array>
 #include <cmath>

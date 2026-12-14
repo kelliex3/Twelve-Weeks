@@ -554,7 +554,7 @@ namespace net::match::feel {
 
     void Install()
     {
-        if (g_installed || boot::ExtLoaded()) return;
+        if (g_installed) return;
         // The engine learns the bound command bit when Held()/Watch() asks;
         // no inline hook is needed for either the hold or the toggle mode.
         g_holdWatch = engine::pad::Watch("partial-move-hold");
@@ -565,11 +565,11 @@ namespace net::match::feel {
                 "hit reactions; opcode 0x73 pinned locally)");
     }
 
-    bool Installed() noexcept { return g_installed && !boot::ExtLoaded(); }
+    bool Installed() noexcept { return g_installed; }
 
     void Tick()
     {
-        if (boot::ExtLoaded() || !g_installed) return;
+        if (!g_installed) return;
         const uint64_t frame = engine::frame::Count();
         if (!frame) return;
         const float frameMs = engine::frame::DeltaMs();
@@ -582,7 +582,6 @@ namespace net::match::feel {
 
     void Reset()
     {
-        if (boot::ExtLoaded()) return;
         if (g_wgOn) SetMoveTypes(false);
         if (g_ioOn) DC::Call<"player-clear-injured-overlay">();
         for (BloodState& b : g_blood) b = BloodState{};
@@ -598,7 +597,7 @@ namespace net::match::feel {
     void NoteVictimHit(uint8_t slot, uint64_t weapon, float damage,
                        float hpBefore, float hpAfter)
     {
-        if (boot::ExtLoaded() || !g_installed || !net::player_status::MatchLive()) return;
+        if (!g_installed || !net::player_status::MatchLive()) return;
         if (slot >= kMaxNetPlayers) return;
         if (!core::OwnHitAllowed(weapon, damage, hpBefore, hpAfter)) return;
 
@@ -634,7 +633,7 @@ namespace net::match::feel {
 
     void Handle(uint8_t sender, const uint8_t* data, uint8_t len)
     {
-        if (boot::ExtLoaded() || !g_installed || sender >= kMaxNetPlayers) return;
+        if (!g_installed || sender >= kMaxNetPlayers) return;
         core::Wire wire;
         if (!core::DecodeWire(data, len, wire)) return;
         if (OptOut("t2r-no-hit-react.txt") || OptOut("t2r-hit-react-no-net.txt")) return;

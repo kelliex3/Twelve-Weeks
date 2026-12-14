@@ -30,7 +30,7 @@ namespace net::audio::intfoley {
         double         g_t0 = 0.0;
         bool           g_logged = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept
         {
             return engine::flag::Present(kOff, 120)

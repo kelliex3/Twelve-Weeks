@@ -84,8 +84,8 @@ namespace engine::clipfx {
     // ---- native owner lifecycle ----------------------------------------------
 
     // Install the FireEffect watch with safetyhook::create_inline at the function
-    // entry (exe+0x38a260), after verifying the 17-byte prologue. Yields to the
-    // legacy ext (boot::ExtLoaded()) and never patches a vtable slot directly.
+    // entry (exe+0x38a260), after verifying the 17-byte prologue. Never patches a
+    // vtable slot directly.
     // Safe to call every frame; idempotent.
     void Install();
 

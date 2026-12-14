@@ -125,35 +125,6 @@ namespace boot {
 	}
 
 	static safetyhook::MidHook gFrameHook;
-	static bool s_extLoaded = false;   // set once by TickExt, read by ExtLoaded
-
-	// was tools/features/ext_loader.py: the byte-patch cave hooked the per-frame MP tick
-	// (FUN_180063370 == net::gui2::UpdateMenu) and loaded t2r-ext.dll + called t2r_tick.
-	// In source, UpdateMenu calls this at the same point.
-	void TickExt()
-	{
-		using TickFn = void (*)();
-		static HMODULE s_ext = nullptr;
-		static TickFn  s_tick = nullptr;
-		static bool    s_done = false;
-		if (!s_done) {
-			s_done = true;
-			s_ext = LoadLibraryW(L"t2r-ext.dll");
-			if (s_ext)
-				s_tick = reinterpret_cast<TickFn>(GetProcAddress(s_ext, "t2r_tick"));
-			s_extLoaded = s_tick != nullptr;
-			TO1_LOG("[boot] t2r-ext: dll %s, t2r_tick %s\n",
-				s_ext ? "loaded" : "not found", s_tick ? "resolved" : "missing");
-		}
-		if (s_tick) s_tick();
-	}
-
-	bool ExtLoaded()
-	{
-		// TickExt() runs inside UpdateMenu (from NetTick) before every native
-		// module tick, so this is the settled answer for the current frame.
-		return s_extLoaded;
-	}
 
 	// The ext called stuntone_stunned() / the stun-cough own branch directly from
 	// stun_local. The native stun producer publishes the same start through
@@ -200,9 +171,7 @@ namespace boot {
 #ifdef TO1_DEBUG
 			NetMenuTick();            // net debug menu (toggle/input/render)
 #endif
-			{ engine::perf::Scope sc(engine::perf::PfReg("net::NetTick")); NetTick(); }   // the entire MP driver (also ticks t2r-ext via UpdateMenu)
-			// Owners that need the settled ExtLoaded() answer run here, after NetTick
-			// (UpdateMenu ticks t2r-ext inside it, so PreNet is one frame too early).
+			{ engine::perf::Scope sc(engine::perf::PfReg("net::NetTick")); NetTick(); }   // the entire MP driver
 			engine::feature::RunPhase(engine::feature::Phase::kNet, ::GetTickCount64());
 			// melee camera continuity filter on the final render camera
 			{
@@ -216,25 +185,18 @@ namespace boot {
 						gameplay::melee_camcont::Filter(quat, pos, 1.0f / 60.0f, net::anim::paired::Active() || net::anim::psync::Active(), resPos, resRot);
 						// the continuity residual (rotation vector rad, position m) eases back to 0:
 						// the displayed camera = engine camera o residual^-1
-						const float a = std::sqrt(resRot[0]*resRot[0] + resRot[1]*resRot[1] + resRot[2]*resRot[2]);
-						Quaternion qres;
-						if (a < 1e-6f) qres = Quaternion{ resRot[0]*0.5f, resRot[1]*0.5f, resRot[2]*0.5f, 1.0f };
-						else {
-							const float s = std::sin(a * 0.5f) / a;
-							qres = Quaternion{ resRot[0]*s, resRot[1]*s, resRot[2]*s, std::cos(a * 0.5f) };
-						}
+						const float a = engine::math::Length(resRot);
+						float qresArr[4];
+						engine::math::RotVecToQuat(resRot, qresArr);
+						const Quaternion qres{ qresArr[0], qresArr[1], qresArr[2], qresArr[3] };
 						const Quaternion qout{ quat[0], quat[1], quat[2], quat[3] };
-						// qdisp = qout * conj(qres), conj(r) = (-rx,-ry,-rz,rw)
-						const float x0 = qout.x, y0 = qout.y, z0 = qout.z, w0 = qout.w;
-						const float rx = qres.x, ry = qres.y, rz = qres.z, rw = qres.w;
+						// qdisp = qout * conj(qres)
+						float conj[4];
+						engine::math::QConj(&qres.x, conj);
 						Quaternion qdisp;
-						qdisp.w = w0 * rw + x0 * rx + y0 * ry + z0 * rz;
-						qdisp.x = -w0 * rx + x0 * rw - y0 * rz + z0 * ry;
-						qdisp.y = -w0 * ry + x0 * rz + y0 * rw - z0 * rx;
-						qdisp.z = -w0 * rz - x0 * ry + y0 * rx + z0 * rw;
-						const float n = std::sqrt(qdisp.w*qdisp.w + qdisp.x*qdisp.x + qdisp.y*qdisp.y + qdisp.z*qdisp.z);
-						if (n > 0.0f && (resPos[0] != 0.0f || resPos[1] != 0.0f || resPos[2] != 0.0f || a > 1e-5f)) {
-							qdisp.w /= n; qdisp.x /= n; qdisp.y /= n; qdisp.z /= n;
+						engine::math::QMul(&qout.x, conj, &qdisp.x);
+						if (engine::math::QNormalize(&qdisp.x)
+						    && (resPos[0] != 0.0f || resPos[1] != 0.0f || resPos[2] != 0.0f || a > 1e-5f)) {
 							CAMERA::SET_CAMERA_POSITION(
 								Vector3{ ct.Position.x - resPos[0], ct.Position.y - resPos[1], ct.Position.z - resPos[2] },
 								qdisp);
@@ -270,7 +232,7 @@ namespace boot {
 			static bool initialized = false;
 			if (initialized)
 				return;
-			if (!boot::ExtLoaded()) engine::highlight::Install();   // native highlight_hook
+			engine::highlight::Install();   // native highlight_hook
 			gSkelType1Hook = safetyhook::create_inline(
 				(void*)DcManager::SkeletonOverrideAddr1, (void*)hk_IsCharacterType1);
 			gSkelType2Hook = safetyhook::create_inline(
@@ -331,8 +293,7 @@ namespace boot {
 				return false;
 			}
 
-			// Read-only final render camera observer (ext icam capture). Hooks f+15, past the
-			// ext's 15-byte prologue detour, so install order vs t2r-ext.dll does not matter;
+			// Read-only final render camera observer (ext icam capture). Hooks f+15;
 			// idempotent inside Install().
 			if (!engine::render_camera::Install())
 				TO1_LOG("[boot] WARNING: render-camera observer not installed; audio/sight keep their fallback camera.\n");
@@ -348,7 +309,7 @@ namespace boot {
 			}
 
 			// The stage's compaction hook is deferred until early ticks have let
-			// ExtLoaded() settle; storing the module here keeps that first tick cheap.
+			// The module is stored here so the first tick stays cheap.
 			net::ui::customize::stage::Install(gameModule);
 
 			// The match-flow LOADING hook uses the same settled-tick install; the

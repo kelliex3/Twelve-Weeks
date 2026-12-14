@@ -76,7 +76,7 @@ namespace net::match::exec_gore {
 
     void NoteShot(uintptr_t weapon)
     {
-        if (!g_armed || ::boot::ExtLoaded() || !weapon
+        if (!g_armed || ::!weapon
             || !engine::ptr::Readable(weapon + kOffWeaponSid, sizeof(uint64_t)))
             return;
         const uint64_t sid = *reinterpret_cast<const uint64_t*>(weapon + kOffWeaponSid);
@@ -86,8 +86,6 @@ namespace net::match::exec_gore {
 
     void Tick()
     {
-        if (::boot::ExtLoaded())
-            return;
         const net::anim::paired::State& ps = net::anim::paired::Get();
         if (!GunExec(ps)) {
             g_armed = false;

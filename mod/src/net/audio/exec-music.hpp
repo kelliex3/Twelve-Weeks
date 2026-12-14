@@ -15,7 +15,7 @@
 // Data: exec_music.pcm is private game-derived audio. Every read lives behind
 // TO1_EXEC_MUSIC_PCM (exec-music-pcm.hpp); with the macro off no voice starts and
 // the cue stays state-only. The ext has NO sidecar for this feature: this owner
-// writes no flags. boot::ExtLoaded() yields every public entry to the legacy ext.
+// writes no flags.
 // Logs are tagged "exec music:". Pure rules and their test live in
 // exec-music-core.hpp / mod/tests/exec_music_core_test.cpp.
 

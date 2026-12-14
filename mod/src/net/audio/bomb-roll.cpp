@@ -101,7 +101,7 @@ namespace net::audio::bomb_roll {
         int                                 g_logN = 0;
         bool                                g_configured = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept
         {
             return engine::flag::Present("t2r-no-bomb-roll.txt", 120);

@@ -162,10 +162,6 @@ namespace net::ui::settext_hook {
         if (tried)
             return;
         tried = true;
-        if (boot::ExtLoaded()) {
-            TO1_LOG("[settext] t2r-ext loaded: its pinned settext hooks stay authoritative\n");
-            return;
-        }
         const uintptr_t base = reinterpret_cast<uintptr_t>(::GetModuleHandleW(nullptr));
         if (!base)
             return;

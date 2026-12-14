@@ -222,7 +222,7 @@ namespace gameplay::melee_camcont {
             const float x = S.T > 0.0f ? S.bt / S.T : 1.0f;
             if (x >= 1.0f) { S.bl = false; Op = Ur; Oq = Uqv; }
             else {
-                const float s = x * x * x * (x * (x * 6.0f - 15.0f) + 10.0f);   // smootherstep
+                const float s = engine::math::SmootherStep(x);
                 Op = S.Fp + (Ur - S.Fp) * s;
                 Cam2Slerp(S.Fq, Uqv, s, Oq);
                 const float ol = engine::math::Length(&Op.x);

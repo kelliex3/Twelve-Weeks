@@ -30,7 +30,7 @@
 // LocalInPairedMove(). All of these only affect which line is chosen, not the
 // headshot path.
 //
-// boot::ExtLoaded() yields every entry point. The private VXD_* line table is
+// The private VXD_* line table is
 // read only through downed-vox-data.hpp / TO1_DOWNED_VOX_DATA. Pure rules and
 // the unit test live in downed-vox-core.hpp and
 // mod/tests/downed_vox_core_test.cpp.

@@ -21,7 +21,7 @@ namespace net::interrogation_hud {
 
         namespace ih = net::interrogation_hud::core;
 
-        bool ExtOwns() { return boot::ExtLoaded(); }
+        bool ExtOwns() { return false; }
 
         ProjectFn g_project = nullptr;
 

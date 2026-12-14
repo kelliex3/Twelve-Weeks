@@ -48,7 +48,7 @@ namespace net::audio::pullout_sting {
         engine::pcm::Voice g_riser[2];
         engine::pcm::Voice g_decay[2];
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         bool Off()        { return engine::flag::Present(kOff); }
         bool Riser()      { return engine::flag::Present(kRiser); }

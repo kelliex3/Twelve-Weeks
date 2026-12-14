@@ -23,7 +23,7 @@ namespace net::audio::xcam_bridge {
 
     namespace {
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         struct Bridge final : xcam::Sink {
             void Exec(float killS) override

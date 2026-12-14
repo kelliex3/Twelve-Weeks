@@ -20,8 +20,7 @@
 // the owner passes the impact rate. Samples past a source's declared frame count
 // read as zero, which keeps a shorter private wave safe without changing the ext
 // result when its waves are long enough. The native owner (stun-tone.cpp) is the
-// sole owner of this sub-feature when the ext is absent; boot::ExtLoaded() yields
-// it while the ext is loaded. Tests: mod/tests/stun_audio_core_test.cpp.
+// sole owner of this sub-feature. Tests: mod/tests/stun_audio_core_test.cpp.
 
 #include <cmath>
 #include <cstdint>

@@ -262,7 +262,7 @@ namespace net::audio::vintage {
     bool Enabled() noexcept
     {
 #if TO1_VINTAGE_BUILT
-        return !boot::ExtLoaded() && net::player_status::MatchLive();
+        return net::player_status::MatchLive();
 #else
         (void)0;
         return false;

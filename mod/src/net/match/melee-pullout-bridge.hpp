@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// Native owner of tools/ext/melee_pullout.c when t2r-ext.dll is absent. The
+// Native owner of tools/ext/melee_pullout.c. The
 // ext is the only cutover: every send, damage event, health / state write and
 // prompt feed here no-ops while it is loaded, so the ext keeps its own wire and
 // QTE state. The exact supine hand-off uses two signature-guarded VA detours on
@@ -17,15 +17,15 @@
 
 namespace net::match::melee_pullout_bridge {
 
-    inline constexpr bool kEnabled = true;
+  inline constexpr bool kEnabled = true;
 
-    void Install();
-    void Tick();
-    void PostNetTick();   // camera / pair placement, after replication
-    void OnEvent(uint8_t sender, const uint8_t* body, uint8_t size);
-    void Reset();
-    bool Installed() noexcept;
-    // The SP pull-out camera lease (a real execution-camera source for camcont).
-    bool CameraActive() noexcept;
-    float CameraWeight() noexcept;
+  void Install();
+  void Tick();
+  void PostNetTick();  // camera / pair placement, after replication
+  void OnEvent(uint8_t sender, const uint8_t* body, uint8_t size);
+  void Reset();
+  bool Installed() noexcept;
+  // The SP pull-out camera lease (a real execution-camera source for camcont).
+  bool CameraActive() noexcept;
+  float CameraWeight() noexcept;
 } // namespace net::match::melee_pullout_bridge

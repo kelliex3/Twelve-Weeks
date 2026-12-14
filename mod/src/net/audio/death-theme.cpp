@@ -36,7 +36,7 @@ namespace net::audio::death_theme {
         uint64_t    g_rng = 0;           // owner-owned ext t2r_rand state (clock here)
         bool        g_noDataLogged = false;
 
-        bool ExtOwns() noexcept { return boot::ExtLoaded(); }
+        bool ExtOwns() noexcept { return false; }
 
         uint32_t NextRng() noexcept
         {

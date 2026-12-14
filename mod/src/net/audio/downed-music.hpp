@@ -20,7 +20,7 @@
 // Data is private: downed-music-pcm.hpp / TO1_DOWNED_MUSIC_PCM. Without the
 // macro the state machine still ticks but no voice starts. Opt-out:
 // t2r-no-downed-music.txt next to the exe (read-only, 120-frame cache).
-// boot::ExtLoaded() yields every public entry to the legacy ext. Logs are
+// Logs are
 // prefixed "downed music:". Pure rules and their test live in
 // downed-music-core.hpp / mod/tests/downed_music_core_test.cpp.
 

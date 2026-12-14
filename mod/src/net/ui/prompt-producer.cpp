@@ -54,7 +54,7 @@ namespace net::ui::prompt_producer {
 
         bool CanShow()
         {
-            return !boot::ExtLoaded() && net::match::liveness::Live() &&
+            return net::match::liveness::Live() &&
                    net::gui2::InMatch() && !net::gui2::PauseMenuOpen() &&
                    !net::gui2::ScoreboardShowing();
         }
