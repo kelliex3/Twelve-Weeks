@@ -277,7 +277,7 @@ namespace net::match::weather {
         void ApplyLayer(int i, float strength) noexcept
         {
             const core::Layer& l = core::kLayers[i];
-            DC::Call<"override-render-settings">(SID(l.sym), 0.0f, 0.0f, 0,
+            RENDER::OVERRIDE_SETTINGS(SID(l.sym), 0.0f, 0.0f, 0,
                                                  static_cast<uint64_t>(l.prio),
                                                  0, 1, 0, strength);
         }

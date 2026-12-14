@@ -187,11 +187,11 @@ void NetMenuTick() {
   if (!s_debugMenuOpen)
     return;
 
-  DC::Call<"joypad-disable-all-commands-except">(SID("move"), SID("camera"),
+  PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("move"), SID("camera"),
            SID("debug-cheat"), SID("menu-back"), SID("menu-select"),
            SID("menu-left"), SID("menu-up"), SID("menu-right"),
            SID("menu-down"), SID("menu-up-hold"), SID("menu-down-hold"), 0, 0);
-  DC::Call<"joypad-disable-all-commands-except">(SID("debug-script-press-up"),
+  PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("debug-script-press-up"),
            SID("debug-script-press-down"), SID("debug-script-press-left"),
            SID("debug-script-press-right"), SID("debug-script-press-l1"),
            SID("debug-script-press-r1"), SID("debug-script-press-l2"),

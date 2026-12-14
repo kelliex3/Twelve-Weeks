@@ -134,6 +134,9 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kFallHealthApplyDamage    = 0x1feb9a0;
     inline constexpr std::uintptr_t kFallHealthVtableCodeSpan = 0x3000000;
 
+    // ---- weapon break (gameplay/melee/wpnbreak.cpp) ------------------------------------
+    inline constexpr std::uintptr_t kScriptManagerLookupSymbol = 0x1357810;  // script symbol lookup (ext nae_tick)
+
     // ---- melee autodraw (gameplay/melee/melee-autodraw.cpp) ---------------------------
     inline constexpr std::uintptr_t kPlayerCannotSwitch    = 0xbe0190;  // "cannot switch weapon?" gate (ext xr_cannot_switch)
     inline constexpr std::uintptr_t kPlayerDrawWeapon      = 0xbde7c0;  // PlayerItemController::DrawWeapon (ext xr_draw_forced)

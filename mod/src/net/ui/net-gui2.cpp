@@ -862,14 +862,14 @@ namespace {
         if (!DC::Call<"task-subnode-active?">(taskFind)) return;
 
         DC::Call<"disable-pause-menu/f">();
-        DC::Call<"joypad-disable-all-commands-except">(SID("menu-back"), SID("menu-select"), SID("menu-left"),
+        PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("menu-back"), SID("menu-select"), SID("menu-left"),
             SID("menu-up"), SID("menu-right"), SID("menu-down"),
             SID("debug-script-press-x"), SID("menu-select-vc"), 0, 0, 0);
         // CAMERA::SET_CAMERA_POSITION({ -1.066, 1.174, -3.950 }, { -0.0044, 0.0689, -0.0003, -0.9976 });
         //CAMERA::OVERRIDE_FOV(67);
         CAMERA::SET_CAMERA_POSITION({ 165.728, 52.138, -65.630 }, { -0.0533, 0.8940, 0.1107, 0.4309 });
         CAMERA::OVERRIDE_FOV(75);
-        DC::Call<"override-render-settings">(SID("*med-rs-med-015-ascent-inside*"), 0, 0, 0, 1000, 0, 1, 0, 1.00f);
+        RENDER::OVERRIDE_SETTINGS(SID("*med-rs-med-015-ascent-inside*"), 0, 0, 0, 1000, 0, 1, 0, 1.00f);
     }
 
     bool ScoreboardIsTop()
@@ -1745,7 +1745,7 @@ namespace net::gui2 {
         UpdateEndPeek();
 
         if (ScoreboardIsTop())
-            DC::Call<"joypad-disable-all-commands-except">(SID("move"));
+            PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("move"));
 
         if (GetTickCount64() - TheMatch().scoreboardShownMs >= kScoreboardHoldMs)
         {
@@ -1840,7 +1840,7 @@ namespace net::gui2 {
         }
 
         if (GUI2::WIDGET_EXISTS(w_waiting) && CurPhase() != Phase::Live)
-            DC::Call<"joypad-disable-all-commands-except">(SID("debug-cheat"));
+            PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("debug-cheat"));
 
         if (CurPhase() == Phase::LoadingPlaceSpawn)
         {
@@ -2159,7 +2159,7 @@ namespace net::gui2 {
             }
 
             if (visible && (g_lobby == Lobby::MapShown || g_lobby == Lobby::Countdown))
-                DC::Call<"joypad-disable-commands">(SID("menu-back"));
+                PADINPUT::DISABLE_COMMANDS(SID("menu-back"));
         }
         else if (g_searching)
         {

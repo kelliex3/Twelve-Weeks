@@ -81,13 +81,8 @@ namespace engine::anim {
         // The engine's duration answer decoded to seconds; 0 when refused.
         float DurationRaw(StringId64 entity, StringId64 clipSid)
         {
-            const uint64_t rd = ANIMATION::GET_DURATION(entity, clipSid);
-            if (rd == ~0ULL)
-                return 0.0f;
-            float dur = 0.0f;
-            const uint32_t lo = static_cast<uint32_t>(rd);
-            std::memcpy(&dur, &lo, sizeof dur);
-            return dur;
+            const DC::DcAnswer ans{ ANIMATION::GET_DURATION(entity, clipSid) };
+            return ans.Valid() ? ans.F32() : 0.0f;
         }
 
     } // namespace

@@ -199,6 +199,13 @@ namespace engine::math {
         return v < lo ? lo : v > hi ? hi : v;
     }
 
+    // Smoothstep 0..1 (clamped): 3u^2 - 2u^3.
+    inline float SmoothStep(float u) noexcept
+    {
+        u = Clamp(u, 0.0f, 1.0f);
+        return u * u * (3.0f - 2.0f * u);
+    }
+
     // The game's gravity (the engine and the ext use 9.8, not the physical
     // 9.80665). Falls and ballistic arcs share it.
     inline constexpr float kGravity = 9.8f;

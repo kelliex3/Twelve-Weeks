@@ -43,44 +43,44 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/input/text-input.hpp"
-#include "gameplay/melee/melee-hit-react.hpp"
-#include "gameplay/melee/melee-dodge.hpp"
-#include "gameplay/melee/bodyshield.hpp"
-#include "gameplay/melee/dcounter.hpp"
-#include "gameplay/melee/melee-camcont.hpp"
-#include "gameplay/melee/melee-drop.hpp"
-#include "gameplay/melee/melee-beat.hpp"
-#include "gameplay/melee/melee-autodraw.hpp"
-#include "gameplay/melee/melee-hitfx.hpp"
-#include "gameplay/melee/melee-pace.hpp"
-#include "gameplay/melee/melee-stagger.hpp"
-#include "gameplay/melee/melee-duel-contact.hpp"
-#include "gameplay/melee/melee-duel-parry.hpp"
-#include "gameplay/melee/melee-duel-pin.hpp"
-#include "gameplay/melee/melee-duel-stance.hpp"
-#include "gameplay/melee/melee-duel-tl.hpp"
-#include "gameplay/melee/melee-feel.hpp"
-#include "gameplay/melee/melee-npcwind.hpp"
-#include "gameplay/melee/melee-qte.hpp"
-#include "gameplay/melee/melee-seq.hpp"
-#include "gameplay/melee/melee-spcam.hpp"
-#include "gameplay/melee/meleeenv.hpp"
-#include "gameplay/melee/meleefov.hpp"
+#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "gameplay/melee/dodge/melee-dodge.hpp"
+#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/melee/dodge/dcounter.hpp"
+#include "gameplay/melee/camera/melee-camcont.hpp"
+#include "gameplay/melee/drop/melee-drop.hpp"
+#include "gameplay/melee/duel/melee-beat.hpp"
+#include "gameplay/melee/drop/melee-autodraw.hpp"
+#include "gameplay/melee/hit/melee-hitfx.hpp"
+#include "gameplay/melee/env/melee-pace.hpp"
+#include "gameplay/melee/env/melee-stagger.hpp"
+#include "gameplay/melee/duel/melee-duel-contact.hpp"
+#include "gameplay/melee/duel/melee-duel-parry.hpp"
+#include "gameplay/melee/duel/melee-duel-pin.hpp"
+#include "gameplay/melee/duel/melee-duel-stance.hpp"
+#include "gameplay/melee/duel/melee-duel-tl.hpp"
+#include "gameplay/melee/hit/melee-feel.hpp"
+#include "gameplay/melee/env/melee-npcwind.hpp"
+#include "gameplay/melee/dodge/melee-qte.hpp"
+#include "gameplay/melee/take/melee-seq.hpp"
+#include "gameplay/melee/camera/melee-spcam.hpp"
+#include "gameplay/melee/env/meleeenv.hpp"
+#include "gameplay/melee/camera/meleefov.hpp"
 #include "gameplay/world-prompt.hpp"
-#include "gameplay/melee/motion.hpp"
-#include "gameplay/melee/melee-aimkeep.hpp"
+#include "gameplay/melee/env/motion.hpp"
+#include "gameplay/melee/drop/melee-aimkeep.hpp"
 #include "gameplay/melee/mv3/mv3-anim.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "engine/core/time/perf.hpp"
 #include "gameplay/diag/dpadlog.hpp"
-#include "gameplay/melee/pairtest.hpp"
+#include "gameplay/diag/pairtest.hpp"
 #include "gameplay/levelcull.hpp"
 #include "gameplay/diag/holster-trace.hpp"
 #include "gameplay/diag/fallprobe.hpp"
 #include "gameplay/dev/bot.hpp"
-#include "gameplay/melee/wpnbreak.hpp"
+#include "gameplay/melee/take/wpnbreak.hpp"
 #include "gameplay/armor.hpp"
-#include "gameplay/melee/melee-duel-sptl.hpp"
+#include "gameplay/melee/duel/melee-duel-sptl.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed-bridge.hpp"
@@ -175,8 +175,8 @@
 #include "exec-music.hpp"
 #include "shivsting.hpp"
 #include "xcam-bridge.hpp"
-#include "gameplay/melee/stun-lock.hpp"
-#include "gameplay/melee/slowdown.hpp"
+#include "gameplay/melee/dodge/stun-lock.hpp"
+#include "gameplay/melee/dodge/slowdown.hpp"
 
 #include <cmath>
 #include <chrono>
@@ -241,7 +241,7 @@ namespace net::replication {
         DC::Call<"disable-pause-menu/f">();
         DC::Call<"set-difficulty">(3);   // hard difficulty
 
-        DC::Call<"joypad-disable-commands">(SID("dodge"), SID("evade-start"), SID("flashlight-toggle"), SID("quick-turn"));
+        PADINPUT::DISABLE_COMMANDS(SID("dodge"), SID("evade-start"), SID("flashlight-toggle"), SID("quick-turn"));
 
         // Debug fly while dead breaks the death/respawn flow.
         if (PLAYER::IS_IN_STATE(SID("Death")))
@@ -267,7 +267,7 @@ namespace net::replication {
         out.isJumping = PLAYER::IS_IN_STATE(SID("Jump")) ? 1 : 0;
         out.inDebugFly = PLAYER::IS_IN_STATE(SID("DebugFly")) ? 1 : 0;
         out.inBackpack = PLAYER::IS_IN_STATE(SID("Inventory")) ? 1 : 0;
-        out.isFiring = DC::Call<"player-is-firing?">() ? 1 : 0;
+        out.isFiring = PLAYER::IS_FIRING() ? 1 : 0;
         out.isReloading = DC::Call<"player-is-reloading?">() ? 1 : 0;
         out.inMelee = DC::Call<"character-in-melee-attack?">(SID("player")) ? 1 : 0;
         out.isMnk = DC::Call<"is-mnk-primary-input-device?">() ? 1 : 0;
@@ -1185,7 +1185,7 @@ namespace net::replication {
         {
             // Released, aiming, or spent: disable Listen Mode and recover durability
 
-            DC::Call<"joypad-disable-commands">(SID("listen"), SID("listen-toggle"), SID("listen-hold"));
+            PADINPUT::DISABLE_COMMANDS(SID("listen"), SID("listen-toggle"), SID("listen-hold"));
 
             kListenModeDurability += recoverSpeed * dt;
 
@@ -1871,7 +1871,7 @@ namespace net::replication {
 
             // disable gameplay controls while in menus
             if (net::gui2::PauseMenuOpen() || MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, SID("to1/backpack-menu")))
-                DC::Call<"joypad-disable-all-commands-except">(SID("menu-back"), SID("menu-select"), SID("menu-left"), SID("menu-up"), SID("menu-right"), SID("menu-down"), SID("menu-up-hold"), SID("menu-down-hold"), SID("menu-select-vc"));
+                PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("menu-back"), SID("menu-select"), SID("menu-left"), SID("menu-up"), SID("menu-right"), SID("menu-down"), SID("menu-up-hold"), SID("menu-down-hold"), SID("menu-select-vc"));
         }
 
     } // namespace tick

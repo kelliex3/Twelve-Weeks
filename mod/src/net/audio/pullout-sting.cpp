@@ -116,7 +116,7 @@ namespace net::audio::pullout_sting {
         {
             // SP's script call; still requested first, then the measured PS32
             // curve is replayed on the victim camera by the pull-out bridge.
-            const uint64_t r = DC::Call<"camera-animation-enable">(
+            const uint64_t r = CAMERA::ANIMATION_ENABLE(
                 SID("melee-camera-shake"), SID("camera-shake-melee-hit-b"),
                 0.0f, amp, 0.1f, 1, 1.0f);
             TO1_LOG("[PULLSTING] engine shake %.1f -> %llx\n", amp,
@@ -132,7 +132,7 @@ namespace net::audio::pullout_sting {
 
         void Rumble(const char* name)
         {
-            const uint64_t r = DC::Call<"start-rumble">(SID(name), 0);
+            const uint64_t r = PADINPUT::START_RUMBLE(SID(name), 0);
             TO1_LOG("[PULLSTING] rumble %s -> %llx\n", name,
                     static_cast<unsigned long long>(r));
         }
@@ -142,7 +142,7 @@ namespace net::audio::pullout_sting {
             const char* name = o.event == core::Event::kSpikeRender
                 ? "*zgame-player-damage-struggle-spike*"
                 : "*zgame-player-damage-struggle*";
-            const uint64_t r = DC::Call<"override-render-settings">(
+            const uint64_t r = RENDER::OVERRIDE_SETTINGS(
                 SID(name), 0.0f, 0.0f, 0, 32767, 0, 1, 0, o.strength);
             static int nl;
             if (++nl <= 3)

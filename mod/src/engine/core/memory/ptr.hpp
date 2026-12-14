@@ -231,6 +231,15 @@ namespace engine::ptr {
         return detail::Cached(p, bytes, false);
     }
 
+    // A plausible user-mode pointer: above the null page, inside the 47-bit
+    // user address space (the ext's San()).
+    inline constexpr uintptr_t kMinUserPointer = 0x10000;
+    inline constexpr uintptr_t kMaxUserPointer = 0x7fffffffffffull;
+    inline bool Plausible(uintptr_t p) noexcept
+    {
+        return p >= kMinUserPointer && p <= kMaxUserPointer;
+    }
+
     // What the page table says about the region holding `p` (diagnostics only).
     struct RegionFacts {
         std::uintptr_t base = 0;

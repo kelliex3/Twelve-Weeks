@@ -90,7 +90,7 @@ namespace net::match::mp_snow {
 
         void HoldMeltRegion() noexcept
         {
-            DC::Call<"override-render-settings">(SID(core::kMeltLayer),
+            RENDER::OVERRIDE_SETTINGS(SID(core::kMeltLayer),
                                                  0.0f, 0.0f, 0, 310, 0, 1, 0, 1.0f);
         }
 

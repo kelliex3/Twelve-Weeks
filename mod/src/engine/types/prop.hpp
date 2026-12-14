@@ -72,6 +72,15 @@ namespace engine::types {
     static_assert(offsetof(AttachSystem, count) == 0x04);
     static_assert(offsetof(AttachSystem, entries) == 0x08);
 
+    // A held item process: the item's own id sits at +0x840 (ext pst_sid_of).
+    // Its draw control is the Process prefix's (+0x1b0).
+    struct ItemProcess {
+        Process       process;          // +0x000
+        std::uint8_t  reserved1B8[0x840 - 0x1b8];
+        StringId64    sid;              // +0x840 the held item id
+    };
+    static_assert(offsetof(ItemProcess, sid) == 0x840);
+
     // A prop process prefix with its attach system appended.
     struct PropProcess {
         Process       process;    // +0x000

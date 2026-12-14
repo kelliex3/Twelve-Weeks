@@ -111,7 +111,7 @@ namespace menu::titlebg {
             bool firstOk = false;
             for (int i = 0; i < g.nLayers; ++i) {
                 const core::Layer& l = g.layers[i];
-                const uint64_t r = DC::Call<"override-render-settings">(
+                const uint64_t r = RENDER::OVERRIDE_SETTINGS(
                     SID(l.name), 0.0f, 0.0f, 0, l.prio, 0, 1, 0, l.str);
                 if (i == 0 && r && r != ~uint64_t{0}) firstOk = true;
             }

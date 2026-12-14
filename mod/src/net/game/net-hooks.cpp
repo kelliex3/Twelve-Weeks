@@ -13,16 +13,16 @@
 #include "match.hpp"
 #include "gameplay/perks/perk-registry.hpp"
 #include "gameplay/barrel-check.hpp"
-#include "gameplay/melee/bodyshield.hpp"
+#include "gameplay/melee/take/bodyshield.hpp"
 #include "gameplay/melee/melee.hpp"
-#include "gameplay/melee/melee-duel.hpp"
-#include "gameplay/melee/melee-hit-react.hpp"
-#include "gameplay/melee/melee-duel-parry.hpp"
-#include "gameplay/melee/melee-duel-pin.hpp"
-#include "gameplay/melee/melee-duel-sptl.hpp"
-#include "gameplay/melee/melee-npcwind.hpp"
-#include "gameplay/melee/melee-seq.hpp"
-#include "gameplay/melee/wpnbreak.hpp"
+#include "gameplay/melee/duel/melee-duel.hpp"
+#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "gameplay/melee/duel/melee-duel-parry.hpp"
+#include "gameplay/melee/duel/melee-duel-pin.hpp"
+#include "gameplay/melee/duel/melee-duel-sptl.hpp"
+#include "gameplay/melee/env/melee-npcwind.hpp"
+#include "gameplay/melee/take/melee-seq.hpp"
+#include "gameplay/melee/take/wpnbreak.hpp"
 #include "net/match/bloodbuild.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/exec-gore.hpp"
@@ -245,7 +245,7 @@ namespace net::hooks {
         // ---- local producers for the duel / melee features on a landed blow ----
         {
             const uint32_t vicSlot = static_cast<uint32_t>(puppet.netSlot);
-            const uint64_t now = static_cast<uint64_t>(engine::frame::NowMs());
+            const uint64_t now = static_cast<uint64_t>(::engine::frame::NowMs());
             // DUEL SP TIMELINE: impact cue on the visible impact.
             gameplay::melee_duel_sptl::NoteImpact(vicSlot, now);
             // DUEL PIN: a QTE press on the defender side.
@@ -529,7 +529,7 @@ namespace net::hooks {
                 // ---- local producers for the duel features ----
                 {
                     const uint32_t mySlot = static_cast<uint32_t>(net::session::MySlot());
-                    const uint64_t now = static_cast<uint64_t>(engine::frame::NowMs());
+                    const uint64_t now = static_cast<uint64_t>(::engine::frame::NowMs());
                     const int row = gameplay::melee_duel::RowOf(action);
                     // DUEL: our swing engages the nearest enemy and announces ENGAGE + SWING.
                     if (row >= 0)

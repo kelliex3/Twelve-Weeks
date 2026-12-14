@@ -1,5 +1,9 @@
 #include "gameplay/melee/melee.hpp"
 #include "engine/script/script.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/core/vtable.hpp"
+#include "engine/types/vtables.hpp"
+#include "engine/core/math.hpp"
 #include "net-player.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"
@@ -16,13 +20,11 @@
 
 namespace gameplay::melee {
 
+
     using namespace tuning;
 
     namespace {
 
-        constexpr float kPi = 3.14159265358979323846f;
-        constexpr float kDegToRad = kPi / 180.0f;
-        constexpr float kRadToDeg = 180.0f / kPi;
 
         struct Candidate {
             int   slot = -1;
@@ -75,28 +77,27 @@ namespace gameplay::melee {
 
         float WrapRad(float a)
         {
-            while (a > kPi)  a -= 2.0f * kPi;
-            while (a < -kPi) a += 2.0f * kPi;
-            return a;
+            return engine::math::WrapRadians(a);
         }
 
         float YawOf(const Quaternion& q)
         {
-            const Vector3 fwd = q.rotate(Vector3(0.0f, 0.0f, 1.0f));
-            return std::atan2(fwd.x, fwd.z);
+            return engine::math::YawFromQuat(&q.x);
         }
 
         Quaternion YawQuat(float rad)
         {
-            const float h = rad * 0.5f;
-            return Quaternion(0.0f, std::sin(h), 0.0f, std::cos(h));
+            const float rv[3] = { 0.0f, rad, 0.0f };
+            float q[4];
+            engine::math::RotVecToQuat(rv, q);
+            return Quaternion(q[0], q[1], q[2], q[3]);
         }
 
         Quaternion Normalized(const Quaternion& q)
         {
-            const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-            if (!(len > 1e-6f)) return Quaternion::Identity();
-            return Quaternion(q.x / len, q.y / len, q.z / len, q.w / len);
+            float qa[4] = { q.x, q.y, q.z, q.w };
+            if (!engine::math::QNormalize(qa)) return Quaternion::Identity();
+            return Quaternion(qa[0], qa[1], qa[2], qa[3]);
         }
 
         bool Finite(const Vector3& v)
@@ -592,7 +593,7 @@ namespace gameplay::melee {
         if (!net::session::IsConnected()) return false;
         if (!ENTITY::DOES_EXIST(SID("player"))) return false;
 
-        s_swing.sprint = DC::Call<"player-is-sprinting?">(1ull) != 0;
+        s_swing.sprint = PLAYER::IS_SPRINTING() != 0;
         s_swing.speed = floatFromUint64(DC::Call<"get-player-melee-run-accumulator">());
         if (!std::isfinite(s_swing.speed) || s_swing.speed < 0.0f) s_swing.speed = 0.0f;
 
@@ -609,13 +610,13 @@ namespace gameplay::melee {
         const float curYaw = YawOf(me.Rotation);
         const float delta = WrapRad(targetYaw - curYaw);
 
-        if (std::fabs(delta) * kRadToDeg >= 1.0f) {
+        if (std::fabs(delta) * engine::math::kRadToDeg >= 1.0f) {
             const Quaternion rot = Normalized(YawQuat(delta) * me.Rotation);
             if (Finite(rot))
                 LOCATOR::SET_OBJECT_LOCATOR(SID("player"), MEMORY::ALLOC_BOUND_FRAME(me.Position, rot));
         }
 
-        const float inLen = std::sqrt(dir[0] * dir[0] + dir[2] * dir[2]);
+        const float inLen = engine::math::Len2(dir[0], dir[2]);
         const float len = (inLen > 1e-4f) ? inLen : 1.0f;
         dir[0] = std::sin(targetYaw) * len;
         dir[2] = std::cos(targetYaw) * len;
@@ -625,20 +626,21 @@ namespace gameplay::melee {
         mag[0] = mag[1] = mag[2] = mag[3] = std::max(mag[0], 1.0f);
 
         TO1_LOG("[MELEE] lock-on: slot%d dist=%.2f yaw %.1f -> %.1f (sprint=%d speed=%.2f)\n",
-            c.slot, c.dist, curYaw * kRadToDeg, targetYaw * kRadToDeg,
+            c.slot, c.dist, curYaw * engine::math::kRadToDeg, targetYaw * engine::math::kRadToDeg,
             s_swing.sprint ? 1 : 0, s_swing.speed);
         return true;
     }
 
     uintptr_t CurrentMeleeActionOf(uintptr_t player)
     {
-        if (!player) return 0;
-        const uintptr_t vtable = *reinterpret_cast<uintptr_t*>(player);
-        if (!vtable) return 0;
-        const auto getAction = *reinterpret_cast<uintptr_t(__fastcall**)(uintptr_t)>(vtable + 3728);
-        if (!getAction) return 0;
+        // The melee-action getter is one interface slot of the player object.
+        using GetMeleeActionFn = uintptr_t(__fastcall*)(uintptr_t);
+        const auto getAction = engine::vtable::Function<GetMeleeActionFn>(
+            reinterpret_cast<const void*>(player), engine::vtable_slots::character::kMeleeAction);
+        if (!getAction)
+            return 0;
         const uintptr_t action = getAction(player);
-        return (action > 0x10000) ? action : 0;
+        return engine::ptr::Plausible(action) ? action : 0;
     }
 
     uintptr_t SubstituteMeleeTarget(uintptr_t player)
@@ -668,7 +670,7 @@ namespace gameplay::melee {
             const float dist = me.hdistance(them);
             if (dist > bestDist) continue;
             if (std::fabs(dy) > kSubstituteMaxHeightDeltaM) continue;
-            if (std::fabs(WrapRad(std::atan2(dx, dz) - refYaw)) * kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
+            if (std::fabs(WrapRad(std::atan2(dx, dz) - refYaw)) * engine::math::kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
 
             const uintptr_t ptr = p.Ptr();
             if (!ptr) continue;

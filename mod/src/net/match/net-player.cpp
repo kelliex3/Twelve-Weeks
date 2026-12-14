@@ -639,7 +639,7 @@ void NetPlayer::Spawn(Vector3 position, Quaternion rotation)
     InvalidatePathfindHandle(Ptr());
 
         net::hooks::PuppetTeleportScope allow;   // ours, not the engine's fall watchdog
-        DC::Call<"npc-teleport-to">(npc, MEMORY::ALLOC_BOUND_FRAME(position, rotation));
+        NPC::TELEPORT_TO(npc, MEMORY::ALLOC_BOUND_FRAME(position, rotation));
 
     StringId64 primary, secondary;
     ResolveLoadout(netSlot, primary, secondary);
@@ -698,7 +698,7 @@ void NetPlayer::SuspendForEngineAction()
     if (npcSid && ENTITY::DOES_EXIST(npcSid)) {
         const Transform cur = LOCATOR::GET_TRANSFORM(npcSid);
         net::hooks::PuppetTeleportScope allow;   // ours, not the engine's fall watchdog
-        DC::Call<"npc-teleport-to">(npcSid, MEMORY::ALLOC_BOUND_FRAME(cur.Position, cur.Rotation));
+        NPC::TELEPORT_TO(npcSid, MEMORY::ALLOC_BOUND_FRAME(cur.Position, cur.Rotation));
     }
 
     engineHold = EngineHold::Suspended;
@@ -724,7 +724,7 @@ void NetPlayer::ReclaimFromEngine()
     if (isLocal || engineHold != EngineHold::Releasing) return;
 
     if (!npcSid || !ENTITY::DOES_EXIST(npcSid) ||
-        DC::Call<"character-is-dead?">(npcSid) != 0) {
+        ENTITY::IS_DEAD(npcSid) != 0) {
         TO1_LOG("[NetPlayer] slot %d (\"%s\") NOT reclaimed -- the engine did kill it\n",
             netSlot, name);
         return;
@@ -814,7 +814,7 @@ void NetPlayer::TickDeath()
     const uint32_t  motion = comp ? *reinterpret_cast<uint32_t*>(comp + kOffCompMotionType) : 0u;
     const bool ragdollLive = (motion == kMotionPhysicsDriven);
 
-    if (dying && DC::Call<"character-is-dead?">(npcSid) != 0) {
+    if (dying && ENTITY::IS_DEAD(npcSid) != 0) {
         dying = false;
         TO1_LOG("[NetPlayer] slot %d (\"%s\") death latched in %llums -- corpse: allowed=%d "
             "comp=%p motion=%u ctrlOn=%d delay=%.2f\n",
@@ -903,7 +903,7 @@ void NetPlayer::Reanchor(Vector3 position, Quaternion rotation)
     InvalidatePathfindHandle(Ptr());
 
         net::hooks::PuppetTeleportScope allow;
-        DC::Call<"npc-teleport-to">(npcSid, MEMORY::ALLOC_BOUND_FRAME(position, rotation));
+        NPC::TELEPORT_TO(npcSid, MEMORY::ALLOC_BOUND_FRAME(position, rotation));
 
     const Transform after = LOCATOR::GET_TRANSFORM(npcSid);
     if (after.Position.distance(position) > 1.0f)

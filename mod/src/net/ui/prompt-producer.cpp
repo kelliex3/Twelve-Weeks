@@ -24,8 +24,8 @@
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 
-#include "gameplay/melee/melee-dodge.hpp"
-#include "gameplay/melee/melee-exchange.hpp"
+#include "gameplay/melee/dodge/melee-dodge.hpp"
+#include "gameplay/melee/duel/melee-exchange.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/match.hpp"

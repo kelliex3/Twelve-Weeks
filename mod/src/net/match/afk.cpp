@@ -64,7 +64,7 @@ namespace net::afk {
         {
             // ext BpOwnDead(): character-is-dead? on the local player, low byte. -1 (the
             // native is missing) counts as not dead, like the ext's ~0ULL guard.
-            const uint64_t d = DC::Call<"character-is-dead?">(SID("player"));
+            const uint64_t d = ENTITY::IS_DEAD(SID("player"));
             return d != static_cast<uint64_t>(-1) && (d & 0xff);
         }
 

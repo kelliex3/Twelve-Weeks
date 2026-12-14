@@ -46,7 +46,7 @@ namespace gameplay::uidump {
         // kStrMax long, and every byte printable (newline / tab allowed).
         const char* AsString(uint64_t v)
         {
-            if (v <= 0x10000 || v >= 0x7fffffffffffULL)
+            if (!engine::ptr::Plausible(v))
                 return nullptr;
             const char* s = reinterpret_cast<const char*>(v);
             for (int n = 0; n < kStrMax; ++n) {

@@ -362,13 +362,23 @@ namespace DC
 	// known (e.g. the text lookup behind localisation). Same call shape as Call.
 	uint64_t CallRaw(StringId64 funcHash, int argCount, DcValue& args);
 
+	// A native's answer word: the engine's conventions on val[0] - a bool in
+	// the low byte, a float in the low dword, ~0 = refused.
+	struct DcAnswer {
+		uint64_t raw = ~uint64_t{ 0 };
+		constexpr bool     Valid() const noexcept { return raw != ~uint64_t{ 0 }; }
+		constexpr bool     Bool()  const noexcept { return (raw & 0xff) != 0; }
+		constexpr bool     True()  const noexcept { return Valid() && Bool(); }
+		constexpr uint32_t U32()   const noexcept { return static_cast<uint32_t>(raw); }
+		constexpr int32_t  I32()   const noexcept { return static_cast<int32_t>(raw); }
+		constexpr int64_t  I64()   const noexcept { return std::bit_cast<int64_t>(raw); }
+		constexpr float    F32()   const noexcept { return std::bit_cast<float>(U32()); }
+	};
+
 	// A DC answer's boolean low byte (the engine packs bool answers there).
-	inline bool AnswerBool(uint64_t a) noexcept { return (a & 0xff) != 0; }
+	inline bool AnswerBool(uint64_t a) noexcept { return DcAnswer{ a }.Bool(); }
 	// True only when the native answered (not -1) and its bool is set.
-	inline bool AnswerTrue(uint64_t a) noexcept
-	{
-		return a != static_cast<uint64_t>(-1) && AnswerBool(a);
-	}
+	inline bool AnswerTrue(uint64_t a) noexcept { return DcAnswer{ a }.True(); }
 
 }
 
@@ -376,6 +386,22 @@ namespace PADINPUT
 {
 	// joypad-command-active? - the engine's answer for one input command.
 	bool JOYPAD_COMMAND_ACTIVE(StringId64 command);
+	// joypad-disable-commands <command...> - the engine ignores the named
+	// commands (arg-count preserving: the native sees argc).
+	template <typename... Cmds> void DISABLE_COMMANDS(Cmds... commands)
+	{
+		DC::Call<"joypad-disable-commands">(commands...);
+	}
+	// joypad-disable-all-commands-except <command...> - only the named ones stay live.
+	template <typename... Cmds> void DISABLE_ALL_COMMANDS_EXCEPT(Cmds... commands)
+	{
+		DC::Call<"joypad-disable-all-commands-except">(commands...);
+	}
+	// start-rumble <settings> ... - the pad's rumble actuator (argc preserved).
+	template <typename... Args> uint64_t START_RUMBLE(Args... a)
+	{
+		return DC::Call<"start-rumble">(a...);
+	}
 }
 
 float    floatFromUint64(uint64_t value);
@@ -429,6 +455,15 @@ namespace OBJECT
 	void HIGHLIGHT(StringId64 object, float r, float g, float b, float a);
 }
 
+namespace RENDER
+{
+	// override-render-settings <setting> ... - args preserved (argc matters).
+	template <typename... Args> uint64_t OVERRIDE_SETTINGS(Args... a)
+	{
+		return DC::Call<"override-render-settings">(a...);
+	}
+}
+
 namespace HUD
 {
 	bool IS_READ_PAGE_ACTIVE();
@@ -449,9 +484,14 @@ namespace HUD
 namespace ANIMATION
 {
 	uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
-	void GESTURE(StringId64 entity, StringId64 gesture);
+	uint64_t GESTURE(StringId64 entity, StringId64 gesture);   // allocates its own play params
 	// get-animation-duration: raw answer (a float in the low dword, ~0 = refused).
 	uint64_t GET_DURATION(StringId64 entity, StringId64 clip);
+	// stop-animating <entity> <layer> <blend> <sid> ... - argc preserved.
+	template <typename... Args> uint64_t STOP_ANIMATING(Args... a)
+	{
+		return DC::Call<"stop-animating">(a...);
+	}
 }
 
 namespace TIME
@@ -503,6 +543,10 @@ namespace PLAYER
 {
 	bool IS_IN_STATE(StringId64 state);
 	uint64_t IS_PRONE(uint64_t arg = 0);   // player-is-prone?
+	uint64_t GET_WEAPON_ID();              // get-player-weapon-id: the held item
+	uint64_t IS_SPRINTING();              // player-is-sprinting?
+	uint64_t IS_FIRING();                 // player-is-firing?
+	uint64_t DRAW_WEAPON_BY_NAME(StringId64 weapon, float blend); // player-draw-weapon-by-name
 
 	// Raw player queries, arg-count preserving (the native sees argc).
 	template <typename... Args> uint64_t IS_CROUCHED(Args... a) { return DC::Call<"player-is-crouched?">(a...); }
@@ -530,6 +574,11 @@ namespace CAMERA
 	void SET_OVERLAY(StringId64 overlay);
 	void OVERRIDE_FOV(float fov);
 	void SET_CAMERA_POSITION(Vector3 pos, Quaternion rot);
+	// camera-animation-enable <...> - a camera shake / animation (argc preserved).
+	template <typename... Args> uint64_t ANIMATION_ENABLE(Args... a)
+	{
+		return DC::Call<"camera-animation-enable">(a...);
+	}
 }
 
 namespace ENTITY
@@ -543,12 +592,14 @@ namespace ENTITY
 	float GET_HEALTH(StringId64 entity);
 	void SET_HEALTH(StringId64 entity, float health);
 	uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
+	uint64_t REMOVE_WEAPON(StringId64 weapon);   // remove-player-weapon
 	void SET_VISIBLE(StringId64 entity, bool visible);
 	void SET_SCALE(StringId64 entity, float scale);
 	void SET_COLLISION(StringId64 entity, bool collision);
 	const char* GET_PROCESS_TYPE(StringId64 entity);
 	void SET_UNSHOOTABLE(StringId64 entity, bool unshootable);
 	bool DOES_EXIST(StringId64 entity);
+	uint64_t IS_DEAD(StringId64 entity);   // character-is-dead?
 	void ATTACH(StringId64 childEntity, StringId64 parentEntity, StringId64 attachPoint);
 }
 
@@ -566,6 +617,8 @@ namespace NPC
 	void SET_FACTION_ID(StringId64 npc, Faction faction);
 	void HIGHLIGHT(StringId64 npc, float r, float g, float b, float a);
 	bool IS_ALIVE(StringId64 npc);
+	// npc-teleport-to(npc, boundFrame)
+	uint64_t TELEPORT_TO(StringId64 npc, uint64_t boundFrame);
 }
 
 namespace MELEE

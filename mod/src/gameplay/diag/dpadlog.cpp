@@ -189,7 +189,7 @@ namespace gameplay::dpadlog {
     }
     uint64_t HeldItem() noexcept
     {
-        return DC::Call<"get-player-weapon-id">();
+        return PLAYER::GET_WEAPON_ID();
     }
     uint64_t CommandActive(uint64_t command) noexcept
     {

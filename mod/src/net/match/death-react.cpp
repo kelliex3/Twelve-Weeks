@@ -163,7 +163,7 @@ namespace net::match::death_react {
         void EndClip(uint64_t entity, uint64_t sid, float blend) noexcept
         {
             if (!entity || !sid) return;
-            DC::Call<"stop-animating">(entity, 2u, blend, sid, 0u);
+            ANIMATION::STOP_ANIMATING(entity, 2u, blend, sid, 0u);
         }
 
         void Send(const core::Announcement& a) noexcept

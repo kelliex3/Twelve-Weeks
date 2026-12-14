@@ -30,7 +30,7 @@
 #include "net/game/net-replication.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/notify.hpp"
-#include "gameplay/melee/melee2013.hpp"
+#include "gameplay/melee/take/melee2013.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -164,7 +164,7 @@ namespace net::interrogation {
         {
 #ifdef TO1_SP_CLIPS
             if (!ent || !clip) return;
-            DC::Call<"stop-animating">(ent, 2u, blendSec, SID(clip), 0u);
+            ANIMATION::STOP_ANIMATING(ent, 2u, blendSec, SID(clip), 0u);
 #else
             (void)ent; (void)clip; (void)blendSec;
 #endif

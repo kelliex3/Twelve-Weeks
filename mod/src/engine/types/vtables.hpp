@@ -15,6 +15,7 @@ namespace engine::vtable_slots {
         inline constexpr std::size_t kPropSet         = 0x620;  // prop-set table getter
         inline constexpr std::size_t kUsesAmmo        = 0xBF8;  // uses-ammo? vfunc
         inline constexpr std::size_t kHeldWeapon      = 0xD38;  // held-weapon getter
+        inline constexpr std::size_t kMeleeAction     = 0xE90;  // the melee-action getter
     }
 
     // The EffectControl (the object a character's effect events go through).

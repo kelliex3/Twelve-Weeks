@@ -23,8 +23,8 @@
 #include "engine/script/script.hpp"
 #include "engine/render/vfx.hpp"
 
-#include "gameplay/melee/ctxdown.hpp"
-#include "gameplay/melee/melee2013.hpp"
+#include "gameplay/melee/take/ctxdown.hpp"
+#include "gameplay/melee/take/melee2013.hpp"
 
 #include "match.hpp"
 #include "net-common.hpp"

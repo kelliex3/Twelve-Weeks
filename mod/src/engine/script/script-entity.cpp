@@ -230,6 +230,11 @@ namespace ENTITY
         return DC::Call<"animate_">(entity, animation, allocArray);
     }
 
+    uint64_t REMOVE_WEAPON(StringId64 weapon)
+    {
+        return DC::Call<"remove-player-weapon">(weapon);
+    }
+
     void SET_VISIBLE(StringId64 entity, bool visible)
     {
         DC::Call<"set-visible">(entity, visible);
@@ -263,6 +268,11 @@ namespace ENTITY
         return DC::Call<"entity-exists?">(entity);
     }
 
+    uint64_t IS_DEAD(StringId64 entity)
+    {
+        return DC::Call<"character-is-dead?">(entity);
+    }
+
     void ATTACH(StringId64 childEntity, StringId64 parentEntity, StringId64 attachPoint)
     {
         DC::Call<"attach">(childEntity, parentEntity, attachPoint, 0);
@@ -277,9 +287,9 @@ namespace ANIMATION
         return ENTITY::ANIMATE(entity, animation, allocArray);
     }
 
-    void GESTURE(StringId64 entity, StringId64 gesture)
+    uint64_t GESTURE(StringId64 entity, StringId64 gesture)
     {
-        DC::Call<"gesture_">(entity, gesture, DC::Call<"alloc-gesture-play-params">());
+        return DC::Call<"gesture_">(entity, gesture, DC::Call<"alloc-gesture-play-params">());
     }
 
     uint64_t GET_DURATION(StringId64 entity, StringId64 clip)
@@ -317,6 +327,26 @@ namespace PLAYER
     uint64_t IS_PRONE(uint64_t arg)
     {
         return DC::Call<"player-is-prone?">(arg);
+    }
+
+    uint64_t GET_WEAPON_ID()
+    {
+        return DC::Call<"get-player-weapon-id">();
+    }
+
+    uint64_t IS_SPRINTING()
+    {
+        return DC::Call<"player-is-sprinting?">(1ull);
+    }
+
+    uint64_t IS_FIRING()
+    {
+        return DC::Call<"player-is-firing?">();
+    }
+
+    uint64_t DRAW_WEAPON_BY_NAME(StringId64 weapon, float blend)
+    {
+        return DC::Call<"player-draw-weapon-by-name">(weapon, blend);
     }
 
     int GET_HEALTH()
@@ -365,12 +395,8 @@ namespace CAMERA
 
     float GET_FOV_DEGREES()
     {
-        const uint64_t raw = DC::Call<"camera-get-fov-degrees">();
-        if (raw == ~0ULL)
-            return 0.0f;
-        float f = 0.0f;
-        std::memcpy(&f, &raw, sizeof f);
-        return f;
+        const DC::DcAnswer ans{ DC::Call<"camera-get-fov-degrees">() };
+        return ans.Valid() ? ans.F32() : 0.0f;
     }
 
     void SET_OVERLAY(StringId64 overlay)
@@ -443,6 +469,11 @@ namespace NPC
     {
         return DC::Call<"npc-alive?">(npc);
     }
+    uint64_t TELEPORT_TO(StringId64 npc, uint64_t boundFrame)
+    {
+        return DC::Call<"npc-teleport-to">(npc, boundFrame);
+    }
+
 }
 
 namespace MELEE

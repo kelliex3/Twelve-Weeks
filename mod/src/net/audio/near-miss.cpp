@@ -311,7 +311,7 @@ namespace net::audio::near_miss {
                 s_prevClip = -1;
                 return;
             }
-            const uint64_t fr = DC::Call<"player-is-firing?">();
+            const uint64_t fr = PLAYER::IS_FIRING();
             if (fr != ~0ULL && (fr & 0xff))
                 s_lastFire = now;
             const int clip = HeldClipRounds();

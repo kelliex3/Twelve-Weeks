@@ -80,7 +80,7 @@ namespace DcManager
 // std::bit_cast is the well-defined way to reinterpret the bits (no aliasing UB,
 // and it can't over-read the way a uint64_t* cast on a 4-byte float would).
 float floatFromUint64(uint64_t value) {
-    return std::bit_cast<float>(static_cast<uint32_t>(value));
+    return DC::DcAnswer{ value }.F32();
 }
 
 namespace DC

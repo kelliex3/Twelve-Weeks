@@ -70,7 +70,7 @@ namespace gameplay::bot::cmd {
                 if (mid == sid) continue;
                 const uint64_t has = PLAYER::HAS_WEAPON(mid);
                 if (DC::AnswerTrue(has)) {
-                    DC::Call<"remove-player-weapon">(mid);
+                    ENTITY::REMOVE_WEAPON(mid);
                     took++;
                 }
             }

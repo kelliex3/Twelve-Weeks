@@ -52,8 +52,6 @@ namespace gameplay::visdiag {
         // tried as a name pointer, and (one level deep) as a pointer to one.
         constexpr std::size_t kMaterialScanBytes = 0x200;   // bytes scanned per material
         constexpr std::size_t kNameProbeBytes    = 168;     // bytes read to validate a candidate name
-        constexpr uintptr_t   kMinUserPtr        = 0x10000;        // lowest plausible user-mode pointer
-        constexpr uintptr_t   kMaxUserPtr        = 0x7fffffffffffull;  // highest (48-bit user space)
 
         int VisorStr(const char* s)
         {
@@ -75,14 +73,14 @@ namespace gameplay::visdiag {
                 return 0;
             for (std::size_t off = 0; off < kMaterialScanBytes; off += sizeof(uintptr_t)) {
                 const uintptr_t q = *reinterpret_cast<const uintptr_t*>(mat + off);
-                if (q < kMinUserPtr || q > kMaxUserPtr) continue;
+                if (q < engine::ptr::kMinUserPointer || q > engine::ptr::kMaxUserPointer) continue;
                 if (!engine::ptr::Readable(q, kNameProbeBytes)) continue;
                 if (VisorStr(reinterpret_cast<const char*>(q))) {
                     std::snprintf(why, wn, "name at material+0x%x", static_cast<unsigned>(off));
                     return 1;
                 }
                 const uintptr_t q2 = *reinterpret_cast<const uintptr_t*>(q);
-                if (q2 >= kMinUserPtr && q2 <= kMaxUserPtr && engine::ptr::Readable(q2, kNameProbeBytes)
+                if (q2 >= engine::ptr::kMinUserPointer && q2 <= engine::ptr::kMaxUserPointer && engine::ptr::Readable(q2, kNameProbeBytes)
                     && VisorStr(reinterpret_cast<const char*>(q2))) {
                     std::snprintf(why, wn, "name at material+0x%x->0", static_cast<unsigned>(off));
                     return 1;

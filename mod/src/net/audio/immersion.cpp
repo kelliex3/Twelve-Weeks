@@ -10,7 +10,7 @@
 
 #include "boot.hpp"
 #include "crossbow-hud.hpp"
-#include "gameplay/melee/stun-lock.hpp"
+#include "gameplay/melee/dodge/stun-lock.hpp"
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -73,7 +73,7 @@ namespace net::audio::immersion {
             if (!(strength > 0.01f))
                 return;
             const float v = strength > 1.0f ? 1.0f : strength;
-            DC::Call<"override-render-settings">(sid, 0.0f, 0.0f, 0,
+            RENDER::OVERRIDE_SETTINGS(sid, 0.0f, 0.0f, 0,
                                                  static_cast<uint64_t>(prio),
                                                  0, 1, 0, v);
         }
@@ -122,7 +122,7 @@ namespace net::audio::immersion {
         {
             // The ext used own ground speed because `player-sprinting?` is not a
             // native; this build does have it (melee.cpp uses the same call).
-            const uint64_t r = DC::Call<"player-is-sprinting?">(1ull);
+            const uint64_t r = PLAYER::IS_SPRINTING();
             if (r != ~uint64_t{0} && (r & 0xffull))
                 return true;
             const NetPlayer* p = NetPlayers::Local();

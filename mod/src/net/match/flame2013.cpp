@@ -165,7 +165,7 @@ namespace net::match::flame2013 {
             g_prevClip = clip;
             if (clip == 0) return false;
 
-            const uint64_t isf = DC::Call<"player-is-firing?">();
+            const uint64_t isf = PLAYER::IS_FIRING();
             const bool firingScript = isf != ~0ULL && (isf & 0xff);
             const bool droppedRecently = g_clipDropFrame && (::engine::frame::Count() - g_clipDropFrame <= 15);
             return firingScript || droppedRecently;

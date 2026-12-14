@@ -9,7 +9,7 @@
 #include "boot.hpp"
 #include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
-#include "gameplay/melee/stun-lock.hpp"
+#include "gameplay/melee/dodge/stun-lock.hpp"
 #include "log.hpp"
 #include "net/game/player-status.hpp"
 

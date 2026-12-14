@@ -14,9 +14,9 @@
 #include "net/match/downed-state.hpp"
 #include "net/match/nametag.hpp"
 #include "net/anim/paired.hpp"
-#include "gameplay/melee/melee-dodge.hpp"
-#include "gameplay/melee/dcounter.hpp"
-#include "gameplay/melee/melee-duel-pin.hpp"
+#include "gameplay/melee/dodge/melee-dodge.hpp"
+#include "gameplay/melee/dodge/dcounter.hpp"
+#include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "sid/sid.hpp"
 
 namespace gameplay::bot::cmd {

@@ -11,7 +11,7 @@
 #include "music-hold.hpp"
 #include "player-status.hpp"
 
-#include "gameplay/melee/stun-lock.hpp"
+#include "gameplay/melee/dodge/stun-lock.hpp"
 
 #include "net/match/match.hpp"
 #include "net/match/net-player.hpp"
@@ -382,7 +382,7 @@ namespace net::audio::music_tier {
                 g_peerStun[slot] = false;
 
         // ---- portable local producers (ext FeatureCombatMusic) --------------------------
-        const bool firing = DC::Call<"player-is-firing?">() != 0;
+        const bool firing = PLAYER::IS_FIRING() != 0;
         if (firing && !g_wasFiring && !::net::player_status::LocalDowned())
             NoteEvent(1.5f, "we fired");
         g_wasFiring = firing;

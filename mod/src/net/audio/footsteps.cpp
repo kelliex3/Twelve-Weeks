@@ -12,7 +12,7 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "gameplay/melee/melee.hpp"
-#include "gameplay/melee/slowdown.hpp"
+#include "gameplay/melee/dodge/slowdown.hpp"
 #include "log.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/net-player.hpp"

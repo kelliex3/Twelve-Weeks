@@ -16,9 +16,9 @@
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "gameplay/melee/melee-duel.hpp"
-#include "gameplay/melee/melee-exchange.hpp"
-#include "gameplay/melee/melee-pullout-core.hpp"
+#include "gameplay/melee/duel/melee-duel.hpp"
+#include "gameplay/melee/duel/melee-exchange.hpp"
+#include "gameplay/melee/take/melee-pullout-core.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "log.hpp"
 #include "net/match/downed-state.hpp"
@@ -489,14 +489,14 @@ namespace net::match::melee_pullout_bridge {
                 LOCATOR::SET_OBJECT_LOCATOR(
                     SID("player"), MEMORY::ALLOC_BOUND_FRAME(attPos, facing));
                 net::hooks::PuppetTeleportScope allow;
-                DC::Call<"npc-teleport-to">(
+                NPC::TELEPORT_TO(
                     npc, MEMORY::ALLOC_BOUND_FRAME(vicPos, facing));
             }
             else {
                 LOCATOR::SET_OBJECT_LOCATOR(
                     SID("player"), MEMORY::ALLOC_BOUND_FRAME(vicPos, facing));
                 net::hooks::PuppetTeleportScope allow;
-                DC::Call<"npc-teleport-to">(
+                NPC::TELEPORT_TO(
                     npc, MEMORY::ALLOC_BOUND_FRAME(attPos, facing));
             }
         }
@@ -921,7 +921,6 @@ namespace net::match::melee_pullout_bridge {
 
         void BeginAttack(const uint64_t now, int slot)
         {
-            const uint8_t bits = core::IntroBits(false, 0, false, false, 0);
             gAtt = Attacker{};
             gAtt.st = AttState::kIntro;
             gAtt.slot = slot;
@@ -930,12 +929,15 @@ namespace net::match::melee_pullout_bridge {
             gAtt.introEnd = now + kIntroMs;
             gAtt.vicYaw = YawFromState(NetPlayers::BySlot(slot).stateNew);
             const uint16_t yawQ = QuantYaw(gAtt.vicYaw);
-            const uint8_t intro[3] = {
-                bits, static_cast<uint8_t>(yawQ & 0xFFu),
-                static_cast<uint8_t>((yawQ >> 8) & 0xFFu)
-            };
+            const core::IntroByte bits = core::IntroBits(false, 0, false, false, 0);
+#pragma pack(push, 1)
+            struct IntroPayload { uint8_t bits, yawLo, yawHi; } ip{};
+#pragma pack(pop)
+            ip.bits = bits.raw;
+            ip.yawLo = static_cast<uint8_t>(yawQ);
+            ip.yawHi = static_cast<uint8_t>(yawQ >> 8);
             SendMex(static_cast<uint8_t>(slot), core::kIntro, gAtt.id,
-                    intro, sizeof intro);
+                    reinterpret_cast<const uint8_t*>(&ip), sizeof ip);
             TO1_LOG("[pullout-bridge] INTRO to slot=%d id=%u", slot, gAtt.id);
         }
 
