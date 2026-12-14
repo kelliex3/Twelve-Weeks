@@ -4,6 +4,7 @@
 #include "paired.hpp"
 
 #include "engine/core/time/frame.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/core/config/flag.hpp"
 #include "net/match/net-player.hpp"
 #include "net/anim/psync.hpp"
@@ -24,8 +25,15 @@ namespace net::anim::paired {
         void StampStart(State& s)
         {
             s.t0Ms = Ms();
+            s.playMs = s.t0Ms;
             s.startFrame = engine::frame::Count();
             s.shotI = 0;
+            // ext g_ps.start_loc / start_ok: each body before the start
+            for (int k = 0; k < 2; ++k) {
+                const uint64_t ent = k ? s.entVic : s.entAtt;
+                s.startOk[k] = ent && engine::object::EntityWorld(static_cast<StringId64>(ent), s.startLoc[k]);
+                if (!s.startOk[k]) s.startLoc[k][0] = s.startLoc[k][1] = s.startLoc[k][2] = 0.0f;
+            }
         }
 
         void CopyShots(State& s, const uint16_t* shots, const uint8_t* aim, int nshot)
@@ -238,6 +246,8 @@ namespace net::anim::paired {
     {
         if (aborted && g_abortFn)
             g_abortFn(g_ps.att, g_ps.vic);
+        g_ps.lastEndMs = Ms();
+        g_ps.lastEndVicEnt = g_ps.entVic;
         g_ps.role = 0;
         g_ps.kind = 0;
         g_ps.att = -1;

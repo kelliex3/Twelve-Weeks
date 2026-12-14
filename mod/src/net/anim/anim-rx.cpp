@@ -507,6 +507,11 @@ static int EmitBlendTail(uint32_t* out, SnapNode& n, int slot) {
 // success, or 0 to send the hook down its hold-last-good / bind-pose ladder.
 uintptr_t ReplayOntoNpc(uintptr_t ac, uintptr_t ctx, uintptr_t a3,
     const uint32_t* in, int len, int rxSlot) {
+    // A held puppet: bypass the replay (ext psync_pup_suspend). Returning 0
+    // makes the hook fall through to the ENGINE's own CreateAnimCmds, so the
+    // holder's clip wins over the streamed pose.
+    if (rxSlot >= 0 && PuppetSuspended(rxSlot))
+        return 0;
     uintptr_t buf = Rd<uintptr_t>(a3);
     uint32_t  cursorIn = Rd<uint32_t>(a3 + 12);
     if (!San(buf)) return 0;
@@ -871,6 +876,20 @@ void NetAnimResetSessionResiduals()
 // learned rx dictionary + rx sequence baseline (a peer that rejoins into this slot
 // restarts its sequence; a wholesale reset would freeze co-present converged
 // senders). Leaves every other sender untouched.
+namespace {
+    bool g_suspended[kMaxNetPlayers];   // ext g_ps_pup[s].on
+}
+
+void SetPuppetSuspended(int slot, bool on)
+{
+    if (slot >= 0 && slot < kMaxNetPlayers)
+        g_suspended[slot] = on;
+}
+bool PuppetSuspended(int slot)
+{
+    return slot >= 0 && slot < kMaxNetPlayers && g_suspended[slot];
+}
+
 void NetAnimClearSlot(int slot)
 {
     if (slot < 0 || slot >= kMaxNetPlayers) return;
@@ -1080,4 +1099,4 @@ void NetClearRemoteAnim(int slot, bool dropLastGood)
 void NetClearRemoteAnimAll(bool dropLastGood)
 {
     for (int s = 0; s < kMaxNetPlayers; ++s) NetClearRemoteAnim(s, dropLastGood);
-}
+}

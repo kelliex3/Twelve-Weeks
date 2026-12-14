@@ -83,6 +83,9 @@ namespace gameplay::melee_dodge {
         // A held late-press blow is replayed here once its grace ends (or a press covers it).
         // No-op by default so existing inert sinks stay valid.
         virtual void ReplayBlow(const HeldBlow& blow) { (void)blow; }
+        // The victim told us our swing was dodged (the miss plays): the dodge
+        // tail may take over the swing clip. No-op by default.
+        virtual void SwingDodged(int slot) { (void)slot; }
     };
 
     void SetSink(Sink* sink);
@@ -102,6 +105,10 @@ namespace gameplay::melee_dodge {
     void NoteSwing(int slot, uint64_t nowMs, uint16_t seq);
     // The announce time of that slot's swing (0 = none) - the geometry's young-swing rule.
     uint64_t SwingMs(int slot) noexcept;
+    // The most recent announced swing's class (0 horizontal / 1 downward /
+    // 2 upward) and hand (0 left / 1 right, -1 unknown), for the reaction pool.
+    int LastSwingClass() noexcept;
+    int LastSwingHand() noexcept;
     // The blow of that swing landed / was dodged (ext landed_ms): nothing left to react to.
     void NoteSwingLanded(int slot, uint64_t nowMs);
     // A late blow is held for the grace window (ext g_mdh): keeps the window open.
@@ -111,8 +118,22 @@ namespace gameplay::melee_dodge {
     // ---- raw->native seams (tools/ext/melee_dodge.c; no raw VA, no fabricated bytes) ----
     inline constexpr int kPsAbDodged = 3;   // psync PS_AB_DODGED (ABORT reason a dodged pair uses)
     // `g_mdg` cadence / ext / slow / lock fields (native state).
+    // ext MD_MASH_MS: an early press (no window open) streaks; 2+ in a row
+    // lock the dodge for this long. A press in the lock is ignored.
+    inline constexpr uint64_t kMashMs = 350;
+
+    // The lock test: 2+ early presses in a row, still inside the lock window.
+    inline bool MashLockedAt(uint64_t nowMs, uint64_t mashUntil, int mashN, bool mashOk) noexcept
+    {
+        return !mashOk && nowMs < mashUntil && mashN >= 2;
+    }
+
     struct Cadence {
         uint64_t mySwingMs = 0, missUntil = 0, atkLockUntil = 0, extUntil = 0;
+        uint64_t mashUntil = 0;     // g_mdg_mash_until
+        int      mashN = 0;         // g_mdg_mash_n: early presses in a row
+        uint64_t barT0 = 0;          // g_mdg.bar_t0: the cooldown bar's start (0 = hidden)
+        uint64_t lateRelMs = 0;     // g_mdg_late_rel_ms: a TOO LATE ruling released our clip
         uint64_t extClip = 0, extMove = 0, slowClip = 0, slowUntil = 0, winMs = 0;
         bool cmbOn = false;          // g_mdg.cmb_on (combo own clip)
         int  lastDir = 3;            // g_mdg.combat_dir (the last dodge's direction)
@@ -121,8 +142,74 @@ namespace gameplay::melee_dodge {
     bool MdgOwnClipOn() noexcept;            // mdg_own_clip_on: cmb_on || md_fb.on
     void SetMdgOwnClip(bool on) noexcept;
     uint64_t AtkLockUntil() noexcept; void SetAtkLockUntil(uint64_t) noexcept;
+    // ext anti-mash: t2r-dodge-mash-ok.txt = no lock; locked = the press is
+    // ignored (and the prompt withheld).
+    bool MashOk() noexcept;
+    bool MashLocked(uint64_t nowMs) noexcept;
+    void NoteEarlyPress(uint64_t nowMs) noexcept;   // a press with no window open
+    // The attacker ruled our dodge press TOO LATE: the clip is released and the
+    // blow lands (ext g_mdg_late_rel_ms; read by the SP timeline).
+    void NoteLateRelease(uint64_t nowMs) noexcept;
+    uint64_t LateReleaseMs() noexcept;
+    // ext g_mdg_pup_anim_ms[slot]: when a puppet's dodge clip started here
+    // (0 = none). The timeline's dodger-cap and the prediction read it.
+    uint64_t PupAnimMs(int slot) noexcept;
+    void SetPupAnimMs(int slot, uint64_t ms) noexcept;
+    // ext mdg_dodge_say_at: schedule the dodge grunt `delayMs` from now
+    // (0 / gated: at once). `who` = slot, kMaxPeers = us. Fired by Tick().
+    void DodgeSayAt(uint32_t who, uint64_t ent, int delayMs) noexcept;
+
+    // ---- SP dodge hold (ext mdg_sp_hold_ms) ----------------------------------------------
+    // The flat part (s) of a dodge clip's authored root motion (ext mdg_sp_flat_s
+    // over MdgRm). Read from the private generated table when it is on the
+    // include path (melee_dodge_rm.h, __has_include-gated); 0 otherwise, and
+    // SpHoldMs then follows the ext's rm == NULL path.
+    float DodgeFlatS(uint64_t sid) noexcept;
+    // ext g_mdg_rx_heavy: this slot's own received heavy dodge of `sid` within 2.5 s.
+    bool RxHeavy(int slot, uint64_t sid) noexcept;
+    void NoteRxHeavy(int slot, uint64_t sid, uint64_t nowMs) noexcept;
+    // ext mdg_sp_hold_ms: how long a dodge clip is held (ms). SP mode holds to the
+    // clip's flat part (scaled up for a heavy dodge); v4 is the fallback.
+    uint64_t SpHoldMs(int slot, uint64_t sid, uint64_t v4) noexcept;
+
+    // ---- per-slot puppet dodge record (ext g_mdg_pp / g_mhr.pd) --------------------------
+    // The puppet's predicted dodge: `on` while it plays, the clip it plays and the
+    // time it is released. The root-motion fields are filled by the arm once the
+    // MdgRm table is available.
+    struct PuppetDodge {
+        bool     on = false;
+        bool     heavy = false;
+        int      dir = 0;
+        uint64_t ent = 0, sid = 0, t0 = 0, holdMs = 0, endMs = 0;
+        float    th = 0.0f;   // the clip's flat part (s), 0 while the root-motion table is absent
+    };
+    PuppetDodge PuppetDodgeAt(int slot) noexcept;     // a copy
+    void SetPuppetDodgeOn(int slot, bool on) noexcept;    // ext mdg_pd / pp on
+    void SetPuppetDodgeEnd(int slot, uint64_t endMs) noexcept;
+    void ResetPuppetDodges() noexcept;
     uint64_t PressMs() noexcept;              // g_mdg.press_ms (the last dodge press)
     uint64_t CooldownUntil() noexcept;        // the dodge cooldown's end (ext g_mdg.cooldown_until)
+    uint64_t CooldownMs() noexcept;           // its length (2.5 / 1.5 s x Footwork)
+    // ---- the cooldown bar (ext mdg_bar_state) -----------------------------------------
+    inline constexpr uint64_t kBarFadeMs = 180;   // MDG_BAR_FADE_MS
+    inline constexpr uint64_t kBarInMs   = 60;    // MDG_BAR_IN_MS
+    // 0..1 how visible the bar is at `nowMs` for a bar started at `t0Ms`
+    // (0 = not drawn); *frac = the remaining fraction of `cooldownMs`. The
+    // widget / text draw is the HUD owner's (external HUD data).
+    inline float BarState(uint64_t nowMs, uint64_t t0Ms, uint64_t cooldownMs, float* frac) noexcept
+    {
+        if (frac) *frac = 0.0f;
+        if (!t0Ms || nowMs < t0Ms || nowMs >= t0Ms + cooldownMs) return 0.0f;
+        const uint64_t left = t0Ms + cooldownMs - nowMs;
+        if (frac) *frac = static_cast<float>(left) / static_cast<float>(cooldownMs);
+        float a = 1.0f;
+        if (left < kBarFadeMs) a = static_cast<float>(left) / static_cast<float>(kBarFadeMs);
+        if (nowMs - t0Ms < kBarInMs) {
+            const float i = static_cast<float>(nowMs - t0Ms) / static_cast<float>(kBarInMs);
+            if (i < a) a = i;
+        }
+        return a;
+    }
     void SetExt(uint64_t until, uint64_t clip, uint64_t move) noexcept; // ext_*
     void SetSlow(uint64_t clip, uint64_t until) noexcept;              // slow_*
     void SetMissUntil(uint64_t) noexcept; void SetMySwingMs(uint64_t) noexcept;

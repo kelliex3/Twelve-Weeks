@@ -27,14 +27,13 @@ namespace gameplay::melee_qte {
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
-        static constexpr int kWindowMs = 500;
         static constexpr int kCoolMs = 1500;
 
         struct Qte {
             bool   active = false;
             Kind   kind = Kind::kNone;
             uint32_t slot = 0;
-            uint64_t endMs = 0;
+            uint64_t startMs = 0, endMs = 0;
             bool   pressed = false;
         };
         Qte g_qtes[kMaxPeers];
@@ -51,7 +50,7 @@ namespace gameplay::melee_qte {
 
     } // namespace
 
-    bool On() { return !OffFlag(); }
+    bool On() noexcept { return !OffFlag(); }
 
     bool Begin(uint32_t slot, Kind kind)
     {
@@ -64,6 +63,7 @@ namespace gameplay::melee_qte {
         g_qtes[slot].active = true;
         g_qtes[slot].kind = kind;
         g_qtes[slot].slot = slot;
+        g_qtes[slot].startMs = now;
         g_qtes[slot].endMs = now + static_cast<uint64_t>(kWindowMs);
         ShowPrompt(slot, KindText(kind));
         QteCamera(slot, true);
@@ -116,6 +116,26 @@ namespace gameplay::melee_qte {
             }
             g_qtes[i] = Qte{};
         }
+    }
+
+    bool BarState(float* frac, float* alpha) noexcept
+    {
+        if (frac) *frac = 0.0f;
+        if (alpha) *alpha = 0.0f;
+        const Qte* q = nullptr;
+        for (const Qte& e : g_qtes)
+            if (e.active && (!q || e.endMs > q->endMs)) q = &e;
+        if (!q || !q->startMs)
+            return false;
+        const uint64_t now = ClockMs();
+        if (now >= q->endMs || now < q->startMs || q->endMs <= q->startMs)
+            return false;
+        const uint64_t left = q->endMs - now, len = q->endMs - q->startMs, in = now - q->startMs;
+        if (frac) *frac = static_cast<float>(left) / static_cast<float>(len);
+        float a = left < 90 ? static_cast<float>(left) / 90.0f : 1.0f;
+        if (in < 60) { const float i = static_cast<float>(in) / 60.0f; if (i < a) a = i; }
+        if (alpha) *alpha = a;
+        return true;
     }
 
     bool Active(uint32_t slot) noexcept

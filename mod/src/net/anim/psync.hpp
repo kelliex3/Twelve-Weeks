@@ -124,6 +124,9 @@ namespace net::anim::psync {
     int  Role() noexcept;                 // 0 none, 1 attacker, 2 victim (receiver)
     int  AttackedSlot() noexcept;         // `psync_attacked_slot`
     bool BusySlot(int slot) noexcept;     // `psync_busy_slot`: that slot's puppet plays a half locally
+    // `psync_pup_suspend`: hold / release a puppet's replay (the holder drives it).
+    void PuppetSuspend(int slot, bool on) noexcept;
+    bool PuppetSuspended(int slot) noexcept;
     bool VicKillPassed(int slot) noexcept;// `psync_vic_kill_passed`
     bool KeepVictim() noexcept;           // `psync_keep_victim`
     void KeepVictim(const char* why);     // `psync_keep_victim`
@@ -152,8 +155,13 @@ namespace net::anim::psync {
         // the attacker's hit-confirm wait armed (mct_hitstop_arm): `vlagMs` the victim's
         // start lag the pair will play over.
         void (*hitstopArm)(float vlagMs) = nullptr;
+        // paired::Abort cut the pair because the victim dodged (attacker / bystander
+        // screens): mdu_miss_note's dtail_abort. `role` is the aborted pair's role.
+        void (*dodgedAbort)(uint32_t attSlot, int role) = nullptr;
     };
     void SetCallbacks(const Callbacks& cb);
+    // fire the registered DODGED abort callback (called from paired::Abort)
+    void NoteDodgedAbort(uint32_t attSlot, int role);
 
     void Reset();
 

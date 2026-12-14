@@ -44,6 +44,11 @@ namespace gameplay::melee_duel_contact {
     float ReachDist(uint64_t att, uint64_t vic, uint64_t wpn, const char** jn); // mct_reach_dist
 
     void Tick();   // per-frame; victim screen replica timing + warp + attacker hit-confirm + metrics
+    // ext g_ps.vlag / hs_rate: the pair START's hit-confirm wait (0 = none armed).
+    float HitConfirmMs() noexcept;
+    // ext mdu_clip_k: the clip-time scale of a duel row (1000 = no scaling).
+    uint64_t MduClipKOfRow(int row) noexcept;
+    float HitConfirmRate() noexcept;
     void Reset();
 
     // ext mct_cancel_carry44: the pair's loser-cut drops the carried warp. 1 = one was cancelled.

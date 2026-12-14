@@ -28,6 +28,9 @@ namespace gameplay::melee_duel_tl {
 
     // ---- lifecycle ------------------------------------------------------------------
     bool On();                                   // dtl_on
+    // Our predicted duel swing (ext g_dtl.pr): on, and the slot it targets.
+    bool PredictedOn() noexcept;
+    int  PredictedSlot() noexcept;
     bool Partner(uint32_t slot);                 // dtl_partner
     bool BodyOn();                               // dtl_body_on
     bool CamOn();                                // g_dtl_cam_on

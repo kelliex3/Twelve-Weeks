@@ -17,6 +17,7 @@
 #include "engine/script/entity/local-player.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "engine/input/pad/padinject.hpp"
+#include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "net/game/net-engine.hpp"
 #include "engine/script/anim/anim-prims.hpp"
@@ -27,10 +28,12 @@
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/net-player.hpp"
+#include "sid/sid-name.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee/melee-dodge.hpp"
 #include "gameplay/melee/melee-duel.hpp"
+#include "gameplay/melee/melee-hit-react.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -38,8 +41,9 @@
 namespace gameplay::melee_duel_stance {
 
     namespace {
+        inline constexpr int kMaxPeers = 8;
         State g;                                   // g_mst
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t NowMs() { return engine::frame::Ms(); }
     }
 
     // ---- native seams ---------------------------------------------------------------
@@ -53,7 +57,7 @@ namespace gameplay::melee_duel_stance {
     bool DuelActive() { return gameplay::melee_duel::Active(); } // `mdu_on`
     int DuelSlot() { return gameplay::melee_duel::State().slot; }
     bool PeerUnarmed(int s);                      // `cd_dis_peer_weapon` + `mst_unarmed`
-    bool PeerDowned(int s) { return NetPlayers::BySlot(s).dead; }   // `g_peer_downed`
+    bool PeerDowned(int s) { return net::match::downed::PeerState(static_cast<uint8_t>(s)) == net::match::downed::kStateDown; }   // `g_peer_downed`
     bool PuppetDeadHere(int s) { return NetPlayers::BySlot(s).dead; } // `g_puppet_dead_here`
     bool PsyncBusySlot(int s) { return net::anim::psync::BusySlot(s); } // `psync_busy_slot`
     bool PsyncOwn() { return net::anim::paired::Active() || net::anim::psync::Active(); } // `g_ps.role`
@@ -118,9 +122,9 @@ namespace gameplay::melee_duel_stance {
         if (slot < 0 || slot >= kMaxPeers) return 0;
         return gameplay::melee_duel::State().swT0;
     }
-    uint64_t MdgClipLen(uint64_t sid) {
-        if (!sid) return 0;
-        return static_cast<uint64_t>(engine::anim::Len(static_cast<StringId64>(sid), "") * 1000.0f);
+    float MdgClipLen(uint64_t sid) {
+        const char* n = sid ? engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+        return n ? engine::anim::Len(SID("player"), n) : 0.0f;
     }
     // `mdg_clip_len`: native `engine::anim::Len`.
     // ---- mst_on --------------------------------------------------------------------
@@ -146,8 +150,7 @@ namespace gameplay::melee_duel_stance {
         const NetPlayer& p = NetPlayers::BySlot(s);
         if (!p.IsActiveRemote() || !p.spawned || !p.npcSid) return false;
         // A peer is unarmed if their current weapon is a fist/unarmed SID.
-        const uint64_t w = net::engine::GetPlayerWeaponId(reinterpret_cast<uintptr_t>(p.npcSid));
-        return w == SID("abby-unarmed") || w == SID("ellie-unarmed") || w == 0;
+        return Unarmed(p.puppetWeapon);
     }   // `cd_dis_peer_weapon`
 
     // ---- mst_pick: first resident clip of kClips (asked once per load) -------------
@@ -156,7 +159,7 @@ namespace gameplay::melee_duel_stance {
         if (g.picked >= 0) return g.sid != 0;
         for (int i = 0; i < kClipCount; ++i) {
             const uint64_t sid = SID(kClips[i]);
-            const float l = static_cast<float>(MdgClipLen(sid));   // `mdg_clip_len` -> `engine::anim::Len`; resident check
+            const float l = MdgClipLen(sid);   // `mdg_clip_len` -> `engine::anim::Len`; resident check
             if (!g.sid && l > 0.3f) { g.sid = sid; g.name = kClips[i]; g.len = l; }
         }
         g.picked = 1;
@@ -194,7 +197,7 @@ namespace gameplay::melee_duel_stance {
     {
         if (!MatchLive()) return "not in a match";
         if (k == 0) {
-            if (DcWeapon() != SID("abby-unarmed")) return "not fists";
+            if (!Unarmed(DcWeapon())) return "not fists";
             if (Downed() || LocalHp() <= 0.0f) return "downed";
             if (PsyncOwn()) return "paired move";
             if (MduSwingOn()) return "swinging";
@@ -220,14 +223,14 @@ namespace gameplay::melee_duel_stance {
     void MstFace(const float* me, const float* them, uint64_t, float dt)
     {
         const float dx = them[0] - me[0], dz = them[2] - me[2];
-        if (dx*dx + dz*dz < 0.04f) return;
-        const float want = ::atan2f(dx, dz);
+        if (engine::math::Len2(dx, dz) < 0.04f) return;
+        const float want = std::atan2(dx, dz);
         const float cur = engine::anim::YawDeg(me) * engine::math::kDegToRad;
         float dy = std::remainder(want - cur, engine::math::kTwoPi);
         if (std::fabs(dy) < 0.12f) return;                       // ~7 deg
         const float mx = kTurnDps * engine::math::kDegToRad * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
         const float yaw = cur + dy;
-        float l8[8] = { me[0], me[1], me[2], 1.0f, 0.0f, ::sinf(yaw*0.5f), 0.0f, ::cosf(yaw*0.5f) };
+        float l8[8] = { me[0], me[1], me[2], 1.0f, 0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
         MoWriteFace(SID("player"), l8, yaw);                     // `psync_bf_from_loc` + `mo_write`
     }
 
@@ -278,9 +281,9 @@ namespace gameplay::melee_duel_stance {
         g.slot = s;
         if (!MstPick()) return;
         const uint64_t h = PuppetHandle(s);
-        float mb[16], pb[16];
+        float pb[16];
         float me8[8], pl8[8];
-        const bool haveMe = PlayerLocator(mb) && PlayerLocator(me8);
+        const bool haveMe = PlayerLocator(me8);
         const bool haveThem = h && PuppetLocator(h, pb) && PuppetLocator(h, pl8);
         if (!haveMe) return;   // no body locator this frame
         // `mst_body` on our body + partner puppet; locators `player_locator`/`puppet_locator`.

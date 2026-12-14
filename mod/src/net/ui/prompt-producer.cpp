@@ -139,6 +139,10 @@ namespace net::ui::prompt_producer {
             if (!net::match::melee_bridge::Installed()) return;
             const uint64_t now = NowMs();
             uint16_t winMs = 0;
+            // the anti-mash lock ignores presses: no prompt for a dodge that cannot happen
+            if (gameplay::melee_dodge::MashLocked(now)
+                && !engine::flag::Present("t2r-dodge-lock-prompt-old.txt"))
+                return;
             const int peer = gameplay::melee_dodge::Window(now, &winMs);
             if (peer < 0 || !winMs) return;
             const uint64_t end = gameplay::melee_dodge::WindowEnd();

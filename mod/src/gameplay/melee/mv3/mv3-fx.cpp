@@ -538,11 +538,7 @@ namespace gameplay::mv3_fx {
     // (VXE_GIVE / VXE_PAIN / ...), not a native argument.
     void Say(uint64_t ent, const char* vox, net::audio::effort::core::Kind vxe) noexcept
     {
-        if (!ent || !vox) return;
-        uint64_t sid = SID(vox);
-        const uint64_t fem = net::audio::effort::EffortSid(ent, vxe);
-        if (fem) sid = fem;
-        DC::Call<"say">(ent, sid, 2, 0);
+        net::audio::effort::SayEffort(ent, vox, vxe);
     }
     uint64_t PunchAt(uint64_t ent, int strength, const char* who) noexcept
     {

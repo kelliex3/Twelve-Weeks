@@ -58,6 +58,7 @@ namespace net::anim::paired {
         // clock as Ms(); durations are filled when the clip lengths are known
         // (0 = unknown, the hold core falls back to killS + the victim tail).
         double   t0Ms = 0.0;
+        double   playMs = 0.0;   // ext g_ps.play_ms: when this half started playing
         uint64_t startFrame = 0;
         float    attDur = 0.0f;
         float    vicDur = 0.0f;
@@ -67,6 +68,14 @@ namespace net::anim::paired {
         uint8_t  aim[6] = {};   // ext GXA_* mapped by the hold/gore cores
         int      nshot = 0;
         int      shotI = 0;
+        // ext g_ps_end40_*: when the last pair ended and on which victim body,
+        // for the next pair's "was on it until this frame" blend check.
+        double   lastEndMs = 0.0;
+        uint64_t lastEndVicEnt = 0;
+        // ext g_ps.start_*: where each body stood before the half started (the
+        // puppet drive blends from it), captured at the pair start.
+        float    startLoc[2][8] = {};
+        bool     startOk[2] = {};
     };
 
     // The current paired move (ext g_ps). role == 0 when none.

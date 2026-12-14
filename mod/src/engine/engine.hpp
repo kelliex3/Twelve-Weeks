@@ -9,6 +9,7 @@
 #include "engine/types/bound-frame.hpp"
 #include "engine/types/character.hpp"
 #include "engine/types/draw-control.hpp"
+#include "engine/types/anim-layer.hpp"
 #include "engine/types/level-set.hpp"
 #include "engine/types/light-table.hpp"
 #include "engine/types/process.hpp"

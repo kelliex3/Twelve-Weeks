@@ -8,6 +8,7 @@
 #include "net-patches.hpp"
 #include "kill-feed.hpp"
 #include "net/ui/kill-feed-icons.hpp"
+#include "net/ui/dodge-bar.hpp"
 #include "net/ui/prompt-anim.hpp"
 #include "net/ui/prompt-producer.hpp"
 #include "net/ui/radar-box.hpp"
@@ -1062,9 +1063,13 @@ namespace net::replication {
                 memcpy(q, smoothed.quat, 16);
             }
 
-            LOCATOR::SET_OBJECT_LOCATOR(p.npcSid,
-                MEMORY::ALLOC_BOUND_FRAME(Vector3{ pos[0], pos[1], pos[2] },
-                    Quaternion{ q[0], q[1], q[2], q[3] }));
+            // ext psync_locator_skip: a held puppet's root belongs to the holder,
+            // not to the streamed net locator.
+            if (!net::anim::psync::PuppetSuspended(p.netSlot)) {
+                LOCATOR::SET_OBJECT_LOCATOR(p.npcSid,
+                    MEMORY::ALLOC_BOUND_FRAME(Vector3{ pos[0], pos[1], pos[2] },
+                        Quaternion{ q[0], q[1], q[2], q[3] }));
+            }
         }
 
         NetApplyRemoteAnim(p.netSlot, p.npcSid, st.animSpine);
@@ -1844,6 +1849,7 @@ namespace net::replication {
                 net::ui::radar_box::BeginFrame(hudNow);  // resolve t2rRbx widgets, clear this frame's blips
                 if (!net::ui::killfeed::Active()) DrawKillFeed();
                 net::ui::killfeed::Draw();  // icon row names, drawn under the HUD widgets
+                net::ui::dodge_bar::Draw();  // dodge cooldown bar (text fallback)
                 DrawRadar();
                 net::ui::radar_box::EndFrame(hudNow);    // place crate / arc widgets from those blips
                 net::ui::prompt_producer::Tick(hudNow);  // native Show() feeds (dodge window, supply box)

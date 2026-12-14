@@ -37,4 +37,7 @@ namespace net::match::skills {
     float ListenDepleteMul(); float ListenRechargeMul(); float ReviveTimeMul(); float MolotovMul();
     uint64_t AwareUntil(); float TagRange();
 
+    // ext sk_footwork_mul: the dodge cooldown x0.90 / 0.85 / 0.80 (1 = no skill).
+    float FootworkMul() noexcept;
+
 } // namespace net::match::skills

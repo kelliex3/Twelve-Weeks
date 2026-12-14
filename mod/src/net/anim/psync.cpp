@@ -1,5 +1,6 @@
 // Native psync wire + lifecycle owner (tools/ext/paired.c MSG_PSYNC).
 
+#include "net/anim/anim.hpp"
 #include "psync.hpp"
 
 #include "boot.hpp"
@@ -251,6 +252,8 @@ namespace net::anim::psync {
             net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
                                        static_cast<uint8_t>(sizeof w), kBroadcastSlot);
         }
+        if (reason == kAbDodge)
+            NoteDodgedAbort(static_cast<uint32_t>(std::max(0, att)), g.role);
         net::anim::paired::End(true);
         Reset();
     }
@@ -372,6 +375,9 @@ namespace net::anim::psync {
     bool Active() noexcept { return g.role != 0; }
     int  Role() noexcept { return g.role; }
     int  AttackedSlot() noexcept { return g.role == 1 ? g.vic : g.role == 2 ? g.att : -1; }
+    void PuppetSuspend(int slot, bool on) noexcept { ::SetPuppetSuspended(slot, on); }
+    bool PuppetSuspended(int slot) noexcept { return ::PuppetSuspended(slot); }
+
     bool BusySlot(int slot) noexcept
     {
         return g.role != 0 && (slot == g.att || slot == g.vic);
@@ -429,6 +435,18 @@ namespace net::anim::psync {
         g_startN = 0; g_startSent = 0; g_endSent = 0; g_endPending = false;
     }
 
-    void SetCallbacks(const Callbacks& cb) { g_cb = cb; }
+    void SetCallbacks(const Callbacks& cb)
+    {
+        // merge: several owners register their own callbacks
+        if (cb.notePair) g_cb.notePair = cb.notePair;
+        if (cb.pinFrom0) g_cb.pinFrom0 = cb.pinFrom0;
+        if (cb.hitstopArm) g_cb.hitstopArm = cb.hitstopArm;
+        if (cb.dodgedAbort) g_cb.dodgedAbort = cb.dodgedAbort;
+    }
+    void NoteDodgedAbort(uint32_t attSlot, int role)
+    {
+        if (g_cb.dodgedAbort)
+            g_cb.dodgedAbort(attSlot, role);
+    }
 
 } // namespace net::anim::psync

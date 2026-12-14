@@ -1,0 +1,70 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// Typed views of an animation control and its layer table, and the few layer
+// fields a weight fade touches. Modelled from the ext's mhr_wp_scan / mhr_wp_fade
+// (tools/ext/melee_hitreact.c), which walk the same memory by raw offsets.
+//
+// The layout is only what those functions read / write; each struct stops after
+// its last modelled field, so a game update that moves something past it fails
+// its static_assert instead of reading garbage.
+namespace engine::types {
+
+    // One entry of the layer table (0x20 bytes), as mhr_wp_scan walks it.
+    struct AnimLayerEntry {
+        std::uint64_t sid;         // +0x00  layer name id
+        std::uint8_t* layer;       // +0x08  the layer object
+        std::uint8_t  reserved10[4];
+        std::uint8_t  inUse;       // +0x14
+        std::uint8_t  reserved15[0x20 - 0x15];
+    };
+    static_assert(sizeof(AnimLayerEntry) == 0x20);
+    static_assert(offsetof(AnimLayerEntry, sid) == 0x00);
+    static_assert(offsetof(AnimLayerEntry, layer) == 0x08);
+    static_assert(offsetof(AnimLayerEntry, inUse) == 0x14);
+
+    // The animation control prefix: layer count and layer table.
+    struct AnimControl {
+        std::uint8_t    reserved00[0x20];
+        std::uint32_t   layerCount;   // +0x20
+        std::uint32_t   reserved24;
+        AnimLayerEntry* layers;       // +0x28
+    };
+    static_assert(offsetof(AnimControl, layerCount) == 0x20);
+    static_assert(offsetof(AnimControl, layers) == 0x28);
+
+    // A layer's base fields (mhr_wp_fade writes +0x2c/+0x30/+0x34/+0x48 and
+    // reads +0x44). `type` 1 = simple, 2 = state.
+    struct AnimLayerBase {
+        std::uint8_t reserved00[0x08];
+        std::int32_t type;          // +0x08
+        std::uint8_t reserved0c[0x2c - 0x0c];
+        float        fadeInSec;     // +0x2c
+        float        fadeOutSec;    // +0x30
+        float        fadeCur;       // +0x34
+        std::uint8_t reserved38[0x3d - 0x38];
+        std::uint8_t flag3d;        // +0x3d
+        std::uint8_t reserved3e[0x44 - 0x3e];
+        float        weightCur;     // +0x44
+        float        weightTarget;  // +0x48
+    };
+    static_assert(offsetof(AnimLayerBase, type) == 0x08);
+    static_assert(offsetof(AnimLayerBase, fadeInSec) == 0x2c);
+    static_assert(offsetof(AnimLayerBase, fadeOutSec) == 0x30);
+    static_assert(offsetof(AnimLayerBase, fadeCur) == 0x34);
+    static_assert(offsetof(AnimLayerBase, flag3d) == 0x3d);
+    static_assert(offsetof(AnimLayerBase, weightCur) == 0x44);
+    static_assert(offsetof(AnimLayerBase, weightTarget) == 0x48);
+    static_assert(sizeof(AnimLayerBase) == 0x4c);
+
+    // A Process's animation control pointer sits just past the modelled
+    // Process prefix (+0x1b8): an overlay, like the widget hover view.
+    struct ProcessAnim {
+        std::uint8_t  reserved000[0x1b8];
+        AnimControl*  anim;         // +0x1b8
+    };
+    static_assert(offsetof(ProcessAnim, anim) == 0x1b8);
+
+} // namespace engine::types

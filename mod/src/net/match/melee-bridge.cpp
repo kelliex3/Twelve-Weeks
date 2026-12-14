@@ -3,6 +3,7 @@
 #include "melee-bridge.hpp"
 
 #include "engine/core/time/frame.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/core/memory/ptr.hpp"
@@ -11,6 +12,7 @@
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/anim/psync.hpp"
+#include "net/anim/paired.hpp"
 #include "gameplay/melee/melee-camcont.hpp"
 #include "gameplay/melee/melee-drop.hpp"
 #include "gameplay/melee/melee-beat.hpp"
@@ -28,15 +30,20 @@
 #include "net/match/match-liveness.hpp"
 #include "net/match/melee-pullout-bridge.hpp"
 #include "net/match/net-player.hpp"
+#include "net/match/downed-state.hpp"
+#include "net/audio/vox-effort.hpp"
+#include "sid/sid-name.hpp"
 #include "gameplay/melee/melee-dodge.hpp"
 #include "gameplay/melee/melee-duel.hpp"
 #include "gameplay/melee/melee-duel-contact.hpp"
 #include "gameplay/melee/melee-duel-parry.hpp"
+#include "gameplay/melee/melee-duel-sptl.hpp"
 #include "gameplay/melee/melee-duel-pin.hpp"
 #include "gameplay/melee/melee-duel-pin.hpp"
 #include "gameplay/melee/melee-duel-stance.hpp"
 #include "gameplay/melee/melee-duel-tl.hpp"
 #include "gameplay/melee/melee-hit-react.hpp"
+#include "gameplay/melee/melee-qte.hpp"
 #include "gameplay/melee/melee-exchange.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "gameplay/melee/melee-tell.hpp"
@@ -201,6 +208,12 @@ namespace net::match::melee_bridge {
                 const uint8_t body[1] = { 0 };
                 Send(NEVT_DODGE_RES, body, sizeof body, dest);
             }
+            void SwingDodged(int slot) override
+            {
+                (void)slot;
+                gameplay::melee_duel_sptl::DtailMiss("the victim told us our swing was dodged");
+            }
+
             void ReplayBlow(const gameplay::melee_dodge::HeldBlow& blow) override
             {
                 // Grace ended with no dodge: the held contact goes down the same engine damage
@@ -215,17 +228,58 @@ namespace net::match::melee_bridge {
         };
 
         // ---- hit reactions -----------------------------------------------------------------
+        // Is that reaction clip resident here? (ext mdg_clip_len(sid) > 0.2 s)
+        bool PoolClipLoaded(uint64_t sid)
+        {
+            const char* n = sid ? ::engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+            return n && ::engine::anim::Len(SID("player"), n) > 0.2f;
+        }
+
         class HitReactBridge final : public gameplay::melee_hit_react::Sink {
         public:
             uint64_t NowMs() override { return ClockMs(); }
             // The SP clip table (melee_hitreact_rm.h) is private / unported, so we cannot pick a
             // reaction of our own. A peer's 0x9A still carries a real clip sid, which the receive
             // path below animates on its puppet.
-            bool PickClip(const gameplay::melee_hit_react::Blow&, int, bool, uint64_t,
-                          uint64_t*, uint16_t*, int*) override { return false; }
-            // The authored cut is the reaction length; the full clip-length lookup needs the
-            // clip name (we only have its sid on the wire), so the cut is the honest bound.
-            uint64_t ExitMsOf(uint64_t, uint16_t cutMs) override { return cutMs; }
+            bool PickClip(const gameplay::melee_hit_react::Blow& blow, int strength,
+                          bool twoHanded, uint64_t avoidSid, uint64_t* sidOut,
+                          uint16_t* cutMsOut, int* strengthOut) override
+            {
+                if (!sidOut || !cutMsOut || !strengthOut)
+                    return false;
+                // the announced swing's angle, from the pair's swing clip name
+                // (the ext's g_mdg.sw[slot].cls); the hand is not carried yet.
+                int ang = gameplay::melee_dodge::LastSwingClass();   // the announced swing, -1 none
+                int hand = gameplay::melee_dodge::LastSwingHand();    // measured hand only, -1 unknown
+                if (ang < 0) {
+                    // no live announce: the pair's swing clip name still names the angle
+                    const int r = gameplay::melee_duel::RowOf(net::anim::paired::Get().move);
+                    const char* sw = r >= 0 ? gameplay::melee_duel::RowSwingName(r) : nullptr;
+                    if (sw && std::strstr(sw, "horizontal")) ang = 0;
+                    else if (sw && std::strstr(sw, "downward")) ang = 1;
+                    else if (sw && std::strstr(sw, "upward")) ang = 2;
+                }
+                static uint32_t roll;
+                int used = strength;
+                const int k = gameplay::melee_hit_react::PickPoolClip(
+                    blow.dir, strength, twoHanded ? 1 : 0, ang, hand, avoidSid, roll++,
+                    &PoolClipLoaded, &used);
+                if (k < 0)
+                    return false;
+                *sidOut = gameplay::melee_hit_react::PoolSidOf(k);
+                if (!*sidOut)
+                    return false;
+                *cutMsOut = gameplay::melee_hit_react::kCutMs[std::clamp(used, 0, 2)];
+                *strengthOut = used;
+                return true;
+            }
+            // ext mdg_clip_len(sid) always asks the player's body for the clip length;
+            // the core's ExitMsOf then applies the ext exit rule.
+            float ClipLenMs(uint64_t sid) override
+            {
+                const char* n = sid ? ::engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+                return n ? ::engine::anim::Len(SID("player"), n) * 1000.0f : 0.0f;
+            }
             void PlayLocalReaction(uint64_t sid, uint16_t, int) override
             {
                 AnimateSid(SID("player"), sid, 0.10f, 0.0f);
@@ -255,10 +309,16 @@ namespace net::match::melee_bridge {
                     "vox-eff-gen-fight-take-face", "vox-eff-gen-fight-take-face",
                     "vox-eff-gen-fight-take-lrg-blnt" };
                 const uint64_t body = BodyOf(slot);
-                if (!body)
+                static uint64_t last[kMaxNetPlayers] = {};
+                const int i = slot < kMaxNetPlayers ? slot : 0;
+                const uint64_t now = ClockMs();
+                if (!body || ::engine::flag::Present("t2r-no-melee-pain-vox.txt")
+                    || (last[i] && now - last[i] < 350))
                     return;
+                last[i] = now;
                 const int s = std::clamp(strength, 0, 2);
-                AUDIO::PLAY_VOICE_LINE(body, SID(sharp ? SH[s] : BL[s]));
+                net::audio::effort::SayEffort(body, sharp ? SH[s] : BL[s],
+                                              net::audio::effort::core::Kind::kPain);
             }
             void Punch(uint8_t slot, int strength) override
             {
@@ -282,7 +342,9 @@ namespace net::match::melee_bridge {
                 // the peer's down / paired-move state forbids a predicted reaction
                 if (slot >= kMaxNetPlayers) return true;
                 if (NetPlayers::BySlot(slot).dead) return true;
+                if (net::match::downed::PeerState(slot) != net::match::downed::kStateUp) return true;
                 if (net::anim::psync::BusySlot(slot)) return true;
+                if (gameplay::melee_dodge::SlotImmune(slot, ClockMs())) return true;   // its dodge is known
                 return false;
             }
             float RttMs(uint8_t slot) override
@@ -292,7 +354,7 @@ namespace net::match::melee_bridge {
                 const int ms = NetPlayers::BySlot(slot).PingMs();
                 return ms > 0 ? static_cast<float>(ms) : 0.0f;
             }
-            void SendMessage(const uint8_t body[gameplay::melee_hit_react::kMessageSize]) override
+            void SendWire(const uint8_t body[gameplay::melee_hit_react::kMessageSize]) override
             {
                 Send(NEVT_HITREACT2, body, gameplay::melee_hit_react::kMessageSize);
             }
@@ -315,10 +377,25 @@ namespace net::match::melee_bridge {
             {
                 return gameplay::melee_tell::Tc(wcls, authored);
             }
-            uint16_t QteFlags() override { return 0; }       // QTE system not ported
-            uint16_t QtePressOffset() override { return 0; }
-            uint8_t QteCap() override { return 0; }
-            bool PredBlocked(uint8_t) override { return true; }  // no busy / down / reach feed
+            // MQF_QTE while a QTE runs (the forced bit is not tracked by the core).
+            static bool AnyQte()
+            {
+                for (uint32_t s = 0; s < gameplay::melee_qte::kMaxPeers; ++s)
+                    if (gameplay::melee_qte::Active(s)) return true;
+                return false;
+            }
+            uint16_t QteFlags() override { return AnyQte() ? 1 : 0; }
+            uint16_t QtePressOffset() override { return 0; }   // the core does not expose the press offset
+            uint8_t QteCap() override { return AnyQte() ? 1 : 0; }
+            bool PredBlocked(uint8_t slot) override
+            {
+                if (slot >= kMaxNetPlayers) return true;
+                if (NetPlayers::BySlot(slot).dead) return true;
+                if (net::match::downed::PeerState(slot) != net::match::downed::kStateUp) return true;
+                if (net::anim::psync::BusySlot(slot)) return true;
+                if (gameplay::melee_dodge::SlotImmune(slot, ClockMs())) return true;   // its dodge is known
+                return false;
+            }
             void Send(uint8_t dest, const uint8_t* body, uint8_t len) override
             {
                 melee_bridge::Send(NEVT_MEX, body, len, dest);
@@ -469,6 +546,7 @@ namespace net::match::melee_bridge {
         gameplay::melee_dodge::Tick(now);
         gameplay::melee_dodge::HeldTick(now, net::match::liveness::Live());
         gameplay::melee_hit_react::Tick();
+        gameplay::melee_hit_react::WpTick(ClockMs());
         gameplay::melee_exchange::Tick(now, false);
     }
 
@@ -534,7 +612,7 @@ namespace net::match::melee_bridge {
             // MSG_ARMOR 0x42: [f32 total][f32 helmet][f32 vest]
             gameplay::armor::ArmorRecv(sender, data, size);
             break;
-        case 0x92:   // MSG_PAIRTEST: the dev paired-move test harness
+        case NEVT_PAIRTEST:   // MSG_PAIRTEST: the dev paired-move test harness
             gameplay::pairtest::Recv(sender, data, size);
             break;
         case NEVT_MV3:

@@ -304,6 +304,8 @@ namespace gameplay::melee_duel_contact {
         }
         return pull;
     } // g_ps_blend
+    float HitConfirmMs() noexcept { return g_vlagMs; }
+    float HitConfirmRate() noexcept { return g_hsRate; }
     float PsyncHsRate() {
     // ext g_ps.hs_rate: armed by the pair START's hit-confirm wait (HitstopArm).
         return g_hsRate;
@@ -391,17 +393,17 @@ namespace gameplay::melee_duel_contact {
     uint64_t BaseWeapon(uint64_t w) {
     return net::match::bloodbuild::core::BaseWeapon(w);
     }
-    uint64_t MduClipK(const void * move) {
+    uint64_t MduClipKOfRow(int row) noexcept {
     // ext mdu_clip_k: the clip-time scale for rows whose SP switch time lies before
         // the clip's hit window (the profile's clip time is scaled by clip-ms / tc-ms).
-        if (!move) return 1000;
-        const uint64_t mv = *static_cast<const uint64_t *>(move);
-        const int row = gameplay::melee_duel::RowOf(mv);
         if (row < 0) return 1000;
         const int tc = gameplay::melee_duel::RowTcMs(row), hw0 = gameplay::melee_duel::RowHw0(row);
         if (tc > 0 && hw0 > tc) return static_cast<uint64_t>(1000.0f * static_cast<float>(hw0) / static_cast<float>(tc));
         return 1000;
     } // mdu_clip_k
+    uint64_t MduClipK(const void * move) {
+        return move ? MduClipKOfRow(gameplay::melee_duel::RowOf(*static_cast<const uint64_t *>(move))) : 1000;
+    }
 
     bool On() {
     if (!MduOn()) {

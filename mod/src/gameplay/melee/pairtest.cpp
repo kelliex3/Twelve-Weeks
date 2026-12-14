@@ -9,6 +9,7 @@
 // Log "pairtest:". Not runtime-verified. The attacker's job engine is a later pass.
 
 #include "gameplay/melee/pairtest.hpp"
+#include "gameplay/armor.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -95,7 +96,7 @@ namespace gameplay::pairtest {
         buf[r] = 0;
         std::fclose(f);
         std::remove("t2r-pairtest.txt");
-        std::memset(g_a.job, 0, sizeof g_a.job);
+        for (Job& j : g_a.job) j = Job{};
         g_a.n = g_a.cur = g_a.st = 0;
         g_a.slotDefault = -1;
         for (char* ln = std::strtok(buf, "\r\n"); ln && g_a.n < kMaxJob; ln = std::strtok(nullptr, "\r\n")) {
@@ -270,9 +271,12 @@ namespace gameplay::pairtest {
             const float hp = engine::local_player::Health();
             const int mx = PLAYER::GET_MAX_HEALTH();
             if (hp < static_cast<float>(mx) - 0.5f && mx > 1) PLAYER::SET_HEALTH(mx);
-            // the armor vest token: the armor owner is not exposed here yet
-            if (g_targetVest >= 0)
-                TO1_LOG("pairtest: v #%u vest=%d requested (armor setter not exposed here)", m.k, g_targetVest);
+            // the armor vest token: the armor owner's setter
+            if (g_targetVest >= 0) {
+                gameplay::armor::SetLocal(gameplay::armor::LocalHelm(),
+                                          static_cast<float>(g_targetVest));
+                TO1_LOG("pairtest: v #%u vest=%d set", m.k, g_targetVest);
+            }
             TO1_LOG("pairtest: v #%u healed %.0f -> %d", m.k, static_cast<double>(hp), mx);
             break;
         }

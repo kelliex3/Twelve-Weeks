@@ -12,12 +12,21 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
+#include "engine/script/anim/anim-prims.hpp"
+#include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
+#include "net/match/downed-state.hpp"
 #include "gameplay/melee/melee-duel.hpp"
+#include "gameplay/melee/melee-duel-tl.hpp"
+#include "gameplay/melee/melee-dodge.hpp"
+#include "gameplay/melee/dcounter-core.hpp"
+#include "gameplay/melee/melee-hit-react.hpp"
+#include "gameplay/melee/melee-duel-contact.hpp"
 #include "gameplay/melee/ctxdown.hpp"
 #include "sid/sid.hpp"
+#include "sid/sid-name.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -84,11 +93,12 @@ namespace gameplay::melee_duel_sptl {
             int spA = -1, spV = -1, spC = -1;
         };
 
-        struct S {
+        struct SwingState {
             int on = 0, cfgLogged = 0;
             uint64_t cfgAt = 0;
             // our duel swing (attacker screen)
             int swRow = -1, swN = 0, engHit = 0;
+            double engHitAt = 0.0;   // when the engine switched to its -hit move
             double swT0 = 0.0;
             float swSp = 1.0f;
             // the partner's duel swing as it reached us (victim screen)
@@ -100,6 +110,9 @@ namespace gameplay::melee_duel_sptl {
             double sumA = 0.0, sumV = 0.0, sumC = 0.0;
             uint64_t sumAt = 0;
         } g;
+
+        // the dodge tail: a dodged swing plays its own swing clip out on the body
+        struct Dtail { int on = 0; uint64_t sid = 0, stopAt = 0; double t0q = 0.0; } g_dtail;
 
         bool Cfg()
         {
@@ -120,7 +133,7 @@ namespace gameplay::melee_duel_sptl {
 
     } // namespace
 
-    bool On() { return Cfg(); }
+    bool On() noexcept { return Cfg(); }
 
     // ext sptl_cue_k: the swing's cue times x this (the windup runs at tc / tce)
     float CueScale(int tc, int tce)
@@ -213,7 +226,96 @@ namespace gameplay::melee_duel_sptl {
         }
         // the victim half on this screen
         if (ctxdown::At(cd).nseg <= 1) m.tVic = now;
+        m.vlag = melee_duel_contact::HitConfirmMs();
+        m.hs = melee_duel_contact::HitConfirmRate();
         g.m = m;
+        CueShift();   // logs the shifted victim cues when a hit-confirm wait is armed
+    }
+
+    // ext sptl_cue_shift: with a hit-confirm wait armed on our attacker half, the
+    // victim pain / impact / second pain cues shift by the wait (capped 0..300 ms).
+    int CueShift() noexcept
+    {
+        const auto& ps = net::anim::paired::Get();
+        if (!Cfg() || ps.role != 1 || ps.uid != melee_duel::State().psUid
+            || !(melee_duel_contact::HitConfirmMs() > 0.0f))
+            return 0;
+        const float w = melee_duel_contact::HitConfirmMs();
+        const float hs = melee_duel_contact::HitConfirmRate();
+        // (slowed pair: the impact frame at 35 / rate; frozen victim: 35 ms after the wait)
+        const float imp = hs > 0.0f ? std::fmin(kImpactMs / hs, w) : w + kImpactMs;
+        int sh = static_cast<int>(imp - kImpactMs + 0.5f);
+        if (sh < 0) sh = 0;
+        if (sh > 300) sh = 300;
+        TO1_LOG("sptl: u%08x victim pain / impact / second pain at contact +%d / +%d / +%d ms (the hit-confirm wait %.0f ms shows the impact frame at +%.0f; SP: +4 / +35 / +40 after the switch)",
+            ps.uid, sh + 4, sh + 35, sh + 40, static_cast<double>(w), static_cast<double>(imp));
+        return sh;
+    }
+
+    // ext g_ps.vhold_seg: a ctxdown chain's victim half is held on its first frame
+    // through segment 1. (The finisher-intro part has no owner in this port.)
+    bool VholdSeg(uint64_t move) noexcept
+    {
+        const int cd = CtPairOfMove(move);
+        if (cd < 0) return false;
+        const auto& p = ctxdown::At(cd);
+        return p.nseg > 1 && gameplay::dcounter::core::Seg0Hold(p.kind, p.nseg);
+    }
+
+    // The half's yaw offset from its spot at the start (ext g_ps_off_y), at the
+    // phase the half actually started on (ext skip_ms, the receiver advance).
+    float HalfYawOff(int k) noexcept
+    {
+        const auto& ps = net::anim::paired::Get();
+        const float* ap = net::anim::psync::Ap();
+        const int cd = CtPairOfMove(ps.move);
+        if (!ap || cd < 0 || ctxdown::At(cd).nseg <= 0 || !ps.startOk[k])
+            return 0.0f;
+        const uint64_t ent = k ? ps.entVic : ps.entAtt;
+        const uint64_t sid = SID(k ? ctxdown::At(cd).seg[0].vic : ctxdown::At(cd).seg[0].att);
+        if (!ent || !sid)
+            return 0.0f;
+        const float dur = k ? ps.vicDur : ps.attDur;
+        const float skipS = static_cast<float>(net::anim::psync::SkipFrames()) / 60.0f;
+        const float vlagS = k ? static_cast<float>(melee_duel_contact::HitConfirmMs()) / 1000.0f : 0.0f;
+        float ph = dur > 0.0f ? std::fmax(0.0f, skipS - vlagS) / dur : 0.0f;
+        if (ph > 0.95f) ph = 0.95f;
+        // a deferred victim half is measured where it will start (ext ps39 B)
+        if (k && VholdSeg(ps.move) && ph > 0.0f
+            && !engine::flag::Present("t2r-start-audit-ps38.txt"))
+            ph = 0.0f;
+        float a8[8], c[8], w[8];
+        engine::anim::ApToLoc8(ap, a8);
+        if (!engine::anim::PsyncExpected(ent, sid, ph, c))
+            return 0.0f;
+        engine::anim::PsCompose(a8, c, w);
+        return std::fabs(engine::anim::WrapDeg(
+            engine::anim::YawDeg(w) - engine::anim::YawDeg(ps.startLoc[k])));
+    }
+
+    const char* PsTakeOther(int k, int own) noexcept
+    {
+        const auto& ps = net::anim::paired::Get();
+        if (own && melee_duel::State().swCutMs
+            && ClockMs() - melee_duel::State().swCutMs < 100)
+            return "inside its own swing (cut on this frame)";
+        if (!own && k == 1 && melee_duel_tl::PredictedOn()
+            && melee_duel_tl::PredictedSlot() == static_cast<int>(ps.vic))
+            return "inside its own swing (its swing replica runs on the puppet)";
+        if (own && (melee_dodge::MdgOwnClipOn()
+            || (melee_dodge::LateReleaseMs()
+                && ClockMs() - melee_dodge::LateReleaseMs() < 400)))
+            return "in its dodge clip (running, or released by a TOO LATE ruling under 400 ms ago)";
+        if (k == 1 && ps.lastEndMs > 0.0 && (NowS() - ps.lastEndMs) * 1000.0 < 120.0
+            && ps.lastEndVicEnt == ps.entVic)
+            return "the previous pair's victim half was on it until this frame";
+        if (k == 0 && own && g.on && g.engHit && g.swRow >= 0
+            && (g.engHitAt - g.swT0) * 1000.0 > static_cast<double>(melee_duel::RowTcMs(g.swRow)) + 50.0
+            && (NowS() - g.engHitAt) * 1000.0 < 100.0)
+            return "our swing ran more than 50 ms past its SP switch frame";
+        if (k == 1 && HalfYawOff(1) > 30.0f)
+            return "the victim stands more than 30 deg off the half's facing";
+        return nullptr;
     }
 
     void Emit(const char* why)
@@ -249,12 +351,171 @@ namespace gameplay::melee_duel_sptl {
         if (m.spC >= 0 && c >= 0) { g.sumC += std::fabs(static_cast<double>(c - m.spC)); ++g.nC; }
     }
 
+    namespace {
+        inline constexpr float kDtailBlend = 0.10f;   // DTAIL_BLEND
+        inline constexpr int   kDtailEndMs = 150;      // DTAIL_END_MS
+        inline constexpr float kDtailOut = 0.25f;      // DTAIL_OUT
+        inline constexpr float kDtailMaxElapsed = 0.50f;
+        inline constexpr int   kDtailLogMax = 400;
+
+        int g_dtailNlog = 0;
+        void DtailLog(const char* fmt, ...)
+        {
+            if (g_dtailNlog++ >= kDtailLogMax) return;
+            va_list a;
+            va_start(a, fmt);
+            char b[400];
+            std::vsnprintf(b, sizeof b, fmt, a);
+            va_end(a);
+            TO1_LOG("%s", b);
+        }
+        // a clip's length (s) by SID: the player's body owns the clip data.
+        float ClipLenOf(uint64_t sid)
+        {
+            const char* n = sid ? engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+            return n ? engine::anim::Len(SID("player"), n) : 0.0f;
+        }
+    } // namespace
+
+    // ext dtail_play: the swing clip's tail on a body from the contact clip time +
+    // how long the pair half already ran. Our body only (slot < 0): the puppet
+    // half is the hit-react owner's record. 1 = started.
+    int DtailPlay(uint64_t ent, int slot, int row, double elapsedS, const char* what)
+    {
+        if (!ent || row < 0 || row >= melee_duel::RowCount()) return 0;
+        const char* swing = melee_duel::RowSwingName(row);
+        const int tcMs = melee_duel::RowTcMs(row);
+        if (!swing || tcMs <= 0) return 0;
+        const uint64_t clip = SID(swing);
+        const float dur = ClipLenOf(clip);
+        if (!(dur > 0.2f)) { DtailLog("dtail: %s - swing clip %s not loaded here: the old stop", what, swing); return 0; }
+        const float tcs = static_cast<float>(tcMs)
+            * static_cast<float>(melee_duel_contact::MduClipKOfRow(row)) / 1000.0f / 1000.0f;
+        const float el = elapsedS < 0.0 ? 0.0f
+            : elapsedS > kDtailMaxElapsed ? kDtailMaxElapsed : static_cast<float>(elapsedS);
+        float at = tcs + el;
+        if (tcs > dur - 0.25f) { DtailLog("dtail: %s - %s has no tail (contact %.0f ms of a %.0f ms clip): the old stop", what, swing, static_cast<double>(tcs * 1000.0f), static_cast<double>(dur * 1000.0f)); return 0; }
+        if (at > dur - 0.20f) at = dur - 0.20f;
+        const uint64_t r = engine::anim::AnimateFromSid(static_cast<StringId64>(ent),
+            static_cast<StringId64>(clip), kDtailBlend, at / dur);
+        if (r == ~0ULL) { DtailLog("dtail: %s - animate_ refused the swing clip %s: the old stop", what, swing); return 0; }
+        const uint64_t now = ClockMs();
+        const int remain = static_cast<int>((dur - at) * 1000.0f);
+        const int until = remain - kDtailEndMs < 60 ? 60 : remain - kDtailEndMs;
+        if (slot >= 0) {
+            // the puppet half: the hit-react owner's record
+            melee_hit_react::SetPuppetReactionEnd(static_cast<uint8_t>(slot), now + static_cast<uint64_t>(until));
+        } else {
+            if (g_dtail.on && g_dtail.sid != clip) melee_hit_react::MhrStop(SID("player"), g_dtail.sid, 0.10f);
+                g_dtail.on = 1;
+            g_dtail.sid = clip;
+            g_dtail.stopAt = now + static_cast<uint64_t>(until);
+            g_dtail.t0q = net::anim::paired::Ms();
+        }
+        DtailLog("dtail: %s - %s swing %s plays its tail on our body from %.0f ms of %.0f ms (contact %.0f ms + %.0f ms the half already ran) over %.2f s at x1.00, blend-out in %d ms -> %llx",
+            what, swing, static_cast<double>(at * 1000.0f), static_cast<double>(dur * 1000.0f),
+            static_cast<double>(tcs * 1000.0f), static_cast<double>(el * 1000.0f),
+            static_cast<double>(kDtailBlend), until, static_cast<unsigned long long>(r));
+        return 1;
+    }
+
+    namespace {
+        bool DtailOff() { return engine::flag::Present("t2r-no-dodge-tail.txt"); }
+    } // namespace
+
+    // The duel row of the running -hit pair: our own swing's row when it plays the
+    // pair, else the first row of the pair (ext dtail_pair_row).
+    int DtailPairRow()
+    {
+        const auto& ps = net::anim::paired::Get();
+        const int cd = CtPairOfMove(ps.move);
+        if (cd < 0 || Family(ctxdown::At(cd).name) != kHit) return -1;
+        const int sr = g.swRow;
+        if (ps.role == 1 && sr >= 0 && sr < melee_duel::RowCount()
+            && melee_duel::RowPairSid(sr) == SID(ctxdown::At(cd).name)
+            && (NowS() - g.swT0) * 1000.0 < 4000.0)
+            return sr;
+        return RowOfPair(cd);
+    }
+
+    // ext dtail_abort: the pair was cut by the victim's DODGED abort (attacker /
+    // bystander), called before the half is faded out.
+    void DtailAbort(uint32_t attSlot, int role)
+    {
+        if ((role != 1 && role != 3) || DtailOff()) return;
+        const auto& ps = net::anim::paired::Get();
+        if (ps.kind != net::anim::psync::kCtxdown) return;   // (the ext also skips multi-segment chains; nseg is not modelled)
+        if (attSlot >= kMaxPeers) return;
+        const uint64_t ent = ps.entAtt;
+        if (!ent || (role == 1 && ent != SID("player"))
+            || (role == 3 && (ent == SID("player") || !ENTITY::DOES_EXIST(static_cast<StringId64>(ent)))))
+            return;
+        const int row = DtailPairRow();
+        if (row < 0) return;
+        const double el = (net::anim::paired::Ms() - ps.t0Ms) / 1000.0;
+        const float ph = ps.attDur > 0.0f ? static_cast<float>(el / ps.attDur) : -1.0f;
+        if (ph < 0.0f || ph > 0.9f) { DtailLog("dtail: u%08x role %d - the pair half is not running (phase %.2f): no tail", ps.uid, role, static_cast<double>(ph)); return; }
+        char what[48];
+        std::snprintf(what, sizeof what, "u%08x role %d DODGED abort", ps.uid, role);
+        DtailPlay(ent, role == 1 ? -1 : static_cast<int>(attSlot), row, el, what);
+    }
+
+    // ext dtail_miss: our swing was ruled DODGED with the engine's own -hit move
+    // running. 1 = the tail took over (the caller skips the ps35 cancel).
+    int DtailMiss(const char* why) noexcept
+    {
+        if (DtailOff() || net::match::downed::IsDown() || net::match::downed::LocalDying()) return 0;
+        const int row = g.swRow >= 0 ? g.swRow : -1;
+        const double el = g.engHitAt > 0.0 ? NowS() - g.engHitAt : 0.0;
+        char what[64];
+        std::snprintf(what, sizeof what, "ruled DODGED (%.40s), engine -hit move", why ? why : "?");
+        return DtailPlay(SID("player"), -1, row, el, what);
+    }
+
+    // ext dtail_tick: our body's tail ends with its clip, or at once when
+    // something else takes the body.
+    void DtailTick()
+    {
+        if (!g_dtail.on) return;
+        const uint64_t now = ClockMs();
+        const char* why = nullptr;
+        float bl = 0.12f;
+        if (now >= g_dtail.stopAt) { why = "its clip is over"; bl = kDtailOut; }
+        else if ((net::anim::paired::Get().role == 1 || net::anim::paired::Get().role == 2)
+            && net::anim::paired::Get().playMs > g_dtail.t0q)
+            why = "a paired move took the body";
+        else if (net::match::downed::IsDown() || net::match::downed::LocalDying()) why = "we are down";
+        else if (melee_dodge::MdgOwnClipOn()) why = "our dodge clip started";
+        if (!why) return;
+        melee_hit_react::MhrStop(SID("player"), g_dtail.sid, bl);
+        g_dtail.on = 0;
+        DtailLog("dtail: our swing tail ends (%s), blend-out %.2f s", why, static_cast<double>(bl));
+    }
+
     void Tick(uint64_t nowMs)
     {
         if (!Cfg()) return;
         const uint64_t nowt = nowMs ? nowMs : ClockMs();
         const double now = NowS();
         if (!g.sumAt) g.sumAt = nowt;
+        static bool cbSet = false;
+        if (!cbSet) {
+            cbSet = true;
+            net::anim::psync::Callbacks cb;
+            cb.dodgedAbort = &DtailAbort;
+            net::anim::psync::SetCallbacks(cb);
+        }
+        DtailTick();
+
+        // The engine's own contact switches our swing to its -hit move: note it
+        // once per swing (ext melee_duel.c g_mdu_ehit_ms + sptl_engine_hit).
+        if (!g.engHit && g.swRow >= 0 && g.swT0 > 0.0 && melee_duel::State().swOn) {
+            const uint64_t cur = MELEE::GET_CURRENT_MELEE_ACTION(SID("player"));
+            if (cur && melee_duel::RowOf(cur) < 0) {
+                g.engHit = 1;
+                g.engHitAt = now;
+            }
+        }
 
         // the running exchange
         Meas& m = g.m;
@@ -307,7 +568,7 @@ namespace gameplay::melee_duel_sptl {
 
     void Reset()
     {
-        g = S{};
+        g = SwingState{};
     }
 
     bool Active(uint32_t slot) noexcept

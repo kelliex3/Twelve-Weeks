@@ -118,7 +118,7 @@ namespace gameplay::melee_aimkeep {
 
     } // namespace
 
-    bool On() { return true; }
+    bool On() noexcept { return true; }
 
     void Tick()
     {

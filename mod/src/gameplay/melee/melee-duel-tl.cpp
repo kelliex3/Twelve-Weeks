@@ -11,6 +11,8 @@
 
 #include "gameplay/melee/melee-duel-tl.hpp"
 
+#include "melee-duel-tl-internal.hpp"
+
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/memory/memory.hpp"
@@ -19,15 +21,19 @@
 #include "engine/script/anim/anim-prims.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
+#include "net/anim/handback.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
+#include "sid/sid-name.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee/melee-dodge.hpp"
+#include "gameplay/melee/melee-hit-react.hpp"
 #include "gameplay/melee/melee-duel.hpp"
+#include "gameplay/melee/melee-duel-parry.hpp"
 #include "gameplay/melee/melee-duel-contact.hpp"
 #include "gameplay/melee/ctxdown.hpp"
 
@@ -39,43 +45,13 @@
 
 namespace gameplay::melee_duel_tl {
 
-    namespace {
+    // The psync locator seam (engine::anim) is the one this TU reads.
+    namespace ps = engine::anim;
 
-        struct Run { int src = 0; uint64_t ent = 0, sid = 0, t0 = 0, cancelAt = 0, end = 0; uint32_t slot = 0; };
-        struct Qent { int used = 0, src = 0; uint32_t slot = 0; uint64_t sid = 0, at = 0, staleAt = 0; uint32_t cut = 0; float age0 = 0; };
-        struct Rr { uint64_t ent = 0, sid = 0, at = 0; float base = 1.0f; };
-        struct Pr { int on = 0, row = 0; uint32_t slot = 0; uint64_t ent = 0, sid = 0, t0 = 0, contact = 0, swingT0 = 0; };
-        struct Lf {
-            uint64_t h = 0;
-            float d[3] = {}, v[3] = {}, np[3] = {}, nv[3] = {};
-            float yaw = 0, maxe = 0;
-            int ok = 0, npOk = 0, hb = 0;
-            double t = 0;
-            uint64_t tailUntil = 0, tailHard = 0;
-            uint32_t n = 0, jumps = 0;
-        };
-        struct Sd { float p[3] = {}, v[3] = {}, pl[3] = {}; int ok = 0, plOk = 0; uint64_t h = 0; double t = 0; uint32_t plUid = 0; };
+    bool PredictedOn() noexcept { return g.pr.on != 0; }
+    int  PredictedSlot() noexcept { return static_cast<int>(g.pr.slot); }
 
-        struct State {
-            bool on = false, camOn = false, cfgLogged = false;
-            int nlog = 0;
-            uint64_t cfgAt = 0, sumAt = 0, tailAny = 0;
-            int hadDuel = 0;
-            uint32_t snaps[2] = {}, cuts = 0, trims = 0, queued = 0, dropped = 0, xfades = 0, catchups = 0,
-                     predicted = 0, confSame = 0, corrected = 0, lateN = 0, tradesWon = 0, tradesLost = 0,
-                     reachSaves = 0, winTrims = 0;
-            double lateSum = 0.0;
-            Sd sd[2];
-            Lf lf[kMaxPeers];
-            Run run;
-            Qent q[6];
-            Rr rr[8];
-            Pr pr;
-        } g;
 
-        int gSnapLatch = 0;
-        uint64_t gRelMs[kMaxPeers] = {};
-        int gTrimHold = 0;
 
         // ---- engine seams -----------------------------------------------------------
         bool ExtLoaded() { return false; }
@@ -107,15 +83,20 @@ namespace gameplay::melee_duel_tl {
         bool PsyncAcked() { return net::anim::paired::Get().role != 0; }
         void PsyncAttOut(double t) { (void)t; net::anim::paired::SendAttOut(); }
         bool PsyncDead(uint64_t ent) { return !ent || !ENTITY::DOES_EXIST(static_cast<StringId64>(ent)); }
-        void PsyncHbArm(int, uint64_t, const char*) {}
+        void PsyncHbArm(int s, uint64_t h, const char* why) {
+            if (HbTake0(s, h, why)) return;   // the timeline's own spring owns the glide
+            // the victim half of a pull-out pair holds the clip's end placement
+            // until the net yaw matches (ext psync_hb_arm's hold)
+            const auto& ps = net::anim::paired::Get();
+            const int pr = melee_duel_parry::CdPairOfMove(ps.move);
+            const bool pullout = pr >= 0 && ctxdown::At(pr).kind == ctxdown::kPairPullout;
+            const bool hold = ps.role && ps.kind == net::anim::psync::kCtxdown
+                && ps.vic == s && pullout
+                && !engine::flag::Present("t2r-pullout-end-fix-off.txt");
+            net::anim::handback::Arm(s, h, why, hold);
+        }
         bool PsyncLocatorHandback(uint64_t ent, void* loc) {
-            if (!ent || !loc) return false;
-            const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-            // Write the locator data into the provided buffer.
-            float* l8 = static_cast<float*>(loc);
-            l8[0] = t.Position.x; l8[1] = t.Position.y; l8[2] = t.Position.z; l8[3] = 1.0f;
-            l8[4] = t.Rotation.x; l8[5] = t.Rotation.y; l8[6] = t.Rotation.z; l8[7] = t.Rotation.w;
-            return true;
+            return net::anim::handback::Locator(ent, loc);
         }
         bool PsyncLoc(uint64_t h, float out8[8]) {
             if (!h) return false;
@@ -135,7 +116,7 @@ namespace gameplay::melee_duel_tl {
         }
         float PsyncDur(uint64_t ent, uint64_t sid) {
             if (!ent || !sid) return 0.0f;
-            return engine::anim::Dur(static_cast<StringId64>(ent), "");
+            return net::anim::psync::Dur(static_cast<StringId64>(ent), static_cast<StringId64>(sid));
         }
         bool PsyncPlaceOk(int slot) {
             if (slot < 0 || slot >= kMaxPeers) return false;
@@ -176,13 +157,22 @@ namespace gameplay::melee_duel_tl {
             return NetPlayers::BySlot(static_cast<int>(slot)).npcSid;
         }
 
-        float MdgClipLen(uint64_t sid) {
-            if (!sid) return 0.0f;
-            return engine::anim::Len(static_cast<StringId64>(sid), "");
-        }
         float MdgClipLenName(const char* name) { return engine::anim::Len(SID("player"), name); }
-        bool MdsFull() { return false; }
-        uint64_t MdgSpHoldMs(int, uint64_t, uint64_t len) { return len; }
+        float MdgClipLen(uint64_t sid) {
+            const char* n = sid ? engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+            return n ? MdgClipLenName(n) : 0.0f;
+        }
+        // The hit-react owner's authored exit table (MHR_POOL) is private, so the
+        // exit is the clip length here: the honest gate its Sink documents.
+        uint64_t MhrExitMsOf(uint64_t sid, uint32_t cut)
+        {
+            (void)cut;
+            return static_cast<uint64_t>(MdgClipLen(sid) * 1000.0f);
+        }
+        bool MdsFull() { return engine::flag::Present("t2r-dodge-full-travel-ps34.txt"); }   // ext mds_full
+        uint64_t MdgSpHoldMs(int slot, uint64_t sid, uint64_t len) {
+            return melee_dodge::SpHoldMs(slot, sid, len);
+        }
         bool MdgPpPos(int slot, uint64_t ent, const float* dir, float* x, float* y, float* z) {
             if (!ent || !x || !y || !z) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
@@ -191,20 +181,28 @@ namespace gameplay::melee_duel_tl {
             (void)slot; (void)dir;
             return true;
         }
+        // Blocked: the puppet root-motion path needs the generated MdgRm table,
+        // which is not in this checkout (melee-dodge.hpp MdgRmFind).
         void MdgPpArm(uint32_t, uint64_t, uint64_t, float) {}
-        void MdgDodgeSayAt(uint32_t, uint64_t, int) {}
-        uint64_t MdgPupAnimMs(uint32_t slot) {
-            if (slot >= kMaxPeers) return 0;
-            const auto& ps = net::anim::paired::Get();
-            return static_cast<uint64_t>(ps.t0Ms);
+        void MdgDodgeSayAt(uint32_t who, uint64_t ent, int delayMs) {
+            melee_dodge::DodgeSayAt(who, ent, delayMs);
         }
-        void SetMdgPupAnimMs(uint32_t, uint64_t) {}
+        uint64_t MdgPupAnimMs(uint32_t slot) {
+            return melee_dodge::PupAnimMs(static_cast<int>(slot));
+        }
+        void SetMdgPupAnimMs(uint32_t slot, uint64_t ms) {
+            melee_dodge::SetPupAnimMs(static_cast<int>(slot), ms);
+        }
         uint64_t MdgPdSid(uint32_t slot) {
             if (slot >= kMaxPeers) return 0;
             return NetPlayers::BySlot(static_cast<int>(slot)).npcSid;
         }
-        void MdgPdEnd(uint32_t, uint64_t) {}
-        void MdgPpOn(uint32_t, bool) {}
+        void MdgPdEnd(uint32_t slot, uint64_t end) {
+            melee_dodge::SetPuppetDodgeEnd(static_cast<int>(slot), end);
+        }
+        void MdgPpOn(uint32_t slot, bool on) {
+            melee_dodge::SetPuppetDodgeOn(static_cast<int>(slot), on);
+        }
 
         bool MctOn() { return melee_duel_contact::On(); }
         int MctCarryAt(uint64_t ent, const float* l8, float* o8out) {
@@ -212,7 +210,7 @@ namespace gameplay::melee_duel_tl {
             (void)ent; (void)l8; (void)o8out;
             return 0;
         }
-        bool MctMergeOld() { return false; }
+        bool MctMergeOld() { return engine::flag::Present("t2r-mct-merge-ps24.txt"); }   // ext mct_merge_old
 
         void MoWrite(uint64_t ent, const void* buf, const char* src, int a) {
             if (!ent || !buf) return;
@@ -247,7 +245,7 @@ namespace gameplay::melee_duel_tl {
             (void)slot;
         }
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t NowMs() { return engine::frame::Ms(); }
         uint64_t Frame() { return engine::frame::Count(); }
 
         bool On0()
@@ -321,7 +319,7 @@ namespace gameplay::melee_duel_tl {
                   resid > 5.0f ? " - still late at the end of the window (the clip plays fully anyway)" : "");
         }
 
-        void RrTick(uint64_t now)
+        void RetargetTick(uint64_t now)
         {
             for (int i = 0; i < 8; ++i)
                 if (g.rr[i].at && now >= g.rr[i].at) { SpeedS(g.rr[i].ent, g.rr[i].sid, g.rr[i].base, 0); g.rr[i].at = 0; }
@@ -361,7 +359,7 @@ namespace gameplay::melee_duel_tl {
             if (engine::flag::Present("t2r-down-cut-dodge-old") || !On0() || !g.run.src ||
                 g.run.slot != slot || now >= g.run.end || !g.run.ent || !g.run.sid)
                 return;
-            MhrStop(g.run.ent, g.run.sid, 0.12f);
+            gameplay::melee_hit_react::MhrStop(g.run.ent, g.run.sid, 0.12f);
             DtLog("dtl: slot %u went down - the running %s clip %llx cut over 0.12 s (the fall owns the body)",
                   slot, SrcName(g.run.src), static_cast<unsigned long long>(g.run.sid));
             g.run.end = now; g.run.cancelAt = now;
@@ -373,7 +371,7 @@ namespace gameplay::melee_duel_tl {
             if (!On0() || g.run.src != kDodge || g.run.slot != slot || now >= g.run.end ||
                 !g.run.ent || !g.run.sid) return;
             if (engine::flag::Present("t2r-dodge-late-cut-old")) return;
-            MhrStop(g.run.ent, g.run.sid, 0.10f);
+            gameplay::melee_hit_react::MhrStop(g.run.ent, g.run.sid, 0.10f);
             DtLog("dtl: slot %u's dodge replica %llx cut (TOO LATE: the blow lands)", slot,
                   static_cast<unsigned long long>(g.run.sid));
             g.run.end = now; g.run.cancelAt = now;
@@ -387,599 +385,6 @@ namespace gameplay::melee_duel_tl {
                 g.run.end = NowMs(); g.run.cancelAt = g.run.end;
             }
         }
-
-        // ---- play one entry now on the partner puppet (age = how late) ---------------
-        int Play0(uint32_t slot, int src, uint64_t sid, uint32_t cut, float age, bool early)
-        {
-            const uint64_t ent = PuppetHandle(slot);
-            const uint64_t now = NowMs();
-            if (!ent) return 0;
-            const float dur = MdgClipLen(sid);
-            if (!(dur > 0.2f)) {
-                DtLog("dtl: %s clip %llx on slot %u not loaded here - the streamed pose only", SrcName(src),
-                      static_cast<unsigned long long>(sid), slot);
-                return 0;
-            }
-            const bool running = g.run.src && g.run.slot == slot && now < g.run.end;
-            float bl = src == kDodge ? (MdsFull() ? 0.25f : 0.20f) : (running || early) ? kXfade : src == kReact ? 0.10f : 0.15f;
-            if (src == kDodge && slot < kMaxPeers && gRelMs[slot] && now - gRelMs[slot] < 250 &&
-                !engine::flag::Present("t2r-dtl-rel-blend-old")) {
-                DtLog("dtl: dodge on slot %u %llu ms after its psync release - cut in (blend 0.03 s, no blend from the unfilled base pose)",
-                      slot, static_cast<unsigned long long>(now - gRelMs[slot]));
-                bl = 0.03f;
-            }
-            if (src == kReact && !engine::flag::Present("t2r-dtl-react-blend-old")) bl = 0.10f; // MEL_HIT_BLEND
-            const uint64_t r = MhrAnimate(ent, sid, 0.0f, bl);
-            if (r == ~0ULL) {
-                DtLog("dtl: %s clip %llx on slot %u refused by animate_", SrcName(src),
-                      static_cast<unsigned long long>(sid), slot);
-                return 0;
-            }
-            if (running) ++g.xfades;
-            const float win = src == kReact ? static_cast<float>(cut) / 2000.0f : dur * 0.5f;
-            Catchup(ent, sid, age, win, 1.0f, SrcName(src));
-            uint64_t end = 0, cutEnd = 0;
-            if (src == kReact) {
-                const uint64_t kx = MhrExitMsOf(sid, cut);
-                cutEnd = now + (cut > static_cast<uint32_t>(age) + 60 ? cut - static_cast<uint32_t>(age) : 60);
-                end = now + (kx > static_cast<uint64_t>(age) + 60 ? kx - static_cast<uint64_t>(age) : 60);
-                MhrWpPupBegin(slot, ent, end - now);
-                MhrPupEnd(slot, end);
-            } else if (src == kDodge) {
-                uint64_t len = static_cast<uint64_t>(dur * 0.85f * 1000.0f);   // MD_CLIP_FRAC
-                if (len > 680) len = 680;                                      // MD_CLIP_MAX_MS
-                len = MdgSpHoldMs(static_cast<int>(slot), sid, len);
-                end = now + (len > static_cast<uint64_t>(age) + 60 ? len - static_cast<uint64_t>(age) : 60);
-                SetMdgPupAnimMs(slot, now);
-                MdgPpArm(slot, ent, sid, age);
-                MdgPdEnd(slot, end);
-                MdgDodgeSayAt(slot, ent, 150 - static_cast<int>(age));
-            } else {
-                end = now + static_cast<uint64_t>(dur * 1000.0f) -
-                      static_cast<uint64_t>(age < dur * 900.0f ? age : 0.0f) - 150;
-                if (src == kSwing && g.pr.on && g.pr.sid == sid && end < g.pr.contact + 200)
-                    end = g.pr.contact + 200;
-                MhrPupEnd(slot, end);
-            }
-            if (src == kSwing) PupSwingHideArm(slot);
-            g.run.src = src; g.run.slot = slot; g.run.ent = ent; g.run.sid = sid; g.run.t0 = now; g.run.end = end;
-            {
-                const uint64_t ce = cutEnd ? cutEnd : end;
-                g.run.cancelAt = src == kSwing ? g.pr.contact : ce > now + 200 ? ce - 200 : now;
-            }
-            DtLog("dtl: %s clip %llx on slot %u's puppet from phase 0, %.0f ms late, blend-in %.2f s%s, blend-out at +%llu ms",
-                  SrcName(src), static_cast<unsigned long long>(sid), slot, static_cast<double>(age),
-                  static_cast<double>(bl), running ? " (crossfade over the running clip)" : "",
-                  static_cast<unsigned long long>(end - now));
-            return 1;
-        }
-
-        // ---- the arbiter for a clip that wants the partner puppet ---------------------
-        int PupRoute0(uint32_t slot, int src, uint64_t sid, uint32_t cut, float age)
-        {
-            if (!Partner0(slot) || !sid) return 0;
-            const uint64_t now = NowMs();
-            if (src == kDodge && PsyncRole() == 2 && PsyncAtt() == static_cast<int>(slot) &&
-                PsyncEntAtt() == PuppetHandle(slot) && PsyncPupOn(slot) &&
-                PsyncKind() == net::anim::psync::kCtxdown && melee_duel::IsMduMove(PsyncMove()) &&
-                !engine::flag::Present("t2r-dtl-dodge-att-out-ps39.txt")) {
-                const double t40 = PsyncMs() - PsyncT0();
-                PsyncAttOut(t40);
-                DtLog("dtl: dodge of slot %u out of its -hit follow-through - the attacker half on its puppet let go at t=%.0f ms of the pair (age %.0f ms)",
-                      slot, t40, static_cast<double>(age));
-            }
-            const int rp = RunningPrio(slot, now);
-            if (src == kDodge && DodgeAfterHit(slot)) {
-                ++g.dropped;
-                DtLog("dtl: dodge clip %llx on slot %u dropped - our blow on it was already confirmed (its ACK), the press came after the contact",
-                      static_cast<unsigned long long>(sid), slot);
-                return 1;
-            }
-            if (rp == kPair && src == kReact) {
-                ++g.dropped;
-                DtLog("dtl: %s clip %llx on slot %u dropped - the duel pair owns the puppet (it is the reaction)",
-                      SrcName(src), static_cast<unsigned long long>(sid), slot);
-                return 1;
-            }
-            if (rp == kDown) {
-                ++g.dropped;
-                DtLog("dtl: %s on slot %u dropped - down / dead", SrcName(src), slot);
-                return 1;
-            }
-            if (rp && src <= rp) {   // wait for the running clip's blend-out point
-                for (int i = 0; i < 6; ++i)
-                    if (g.q[i].used && g.q[i].src <= src) {
-                        g.q[i].used = 0;
-                        ++g.dropped;
-                        DtLog("dtl: queued %s superseded by a newer %s - dropped", SrcName(g.q[i].src), SrcName(src));
-                    }
-                for (int i = 0; i < 6; ++i) {
-                    if (!g.q[i].used) {
-                        g.q[i].used = 1; g.q[i].src = src; g.q[i].slot = slot; g.q[i].sid = sid;
-                        g.q[i].cut = cut; g.q[i].age0 = age; g.q[i].at = now;
-                        const float stale = StaleMs(src, cut);
-                        g.q[i].staleAt = now + static_cast<uint64_t>(stale > age ? stale - age : 0.0f);
-                        ++g.queued;
-                        DtLog("dtl: %s clip %llx on slot %u QUEUED behind the running %s (its blend-out point in %lld ms)",
-                              SrcName(src), static_cast<unsigned long long>(sid), slot, SrcName(rp),
-                              rp == kPair ? -1LL : static_cast<long long>(g.run.cancelAt - now));
-                        return 1;
-                    }
-                }
-                ++g.dropped;
-                return 1;
-            }
-            if (src == kSwing && g.pr.on && g.pr.sid != sid) ++g.corrected;
-            Play0(slot, src, sid, cut, age, rp != 0);
-            return 1;
-        }
-
-        void QueueTick0(uint64_t now)
-        {
-            for (int i = 0; i < 6; ++i) {
-                if (!g.q[i].used) continue;
-                if (!Partner0(g.q[i].slot)) { g.q[i].used = 0; continue; }
-                const float age = g.q[i].age0 + static_cast<float>(now - g.q[i].at);
-                if (now >= g.q[i].staleAt) {
-                    g.q[i].used = 0; ++g.dropped;
-                    DtLog("dtl: queued %s clip %llx on slot %u dropped stale (%.0f ms late, never played out of order)",
-                          SrcName(g.q[i].src), static_cast<unsigned long long>(g.q[i].sid), g.q[i].slot,
-                          static_cast<double>(age));
-                    continue;
-                }
-                if (g.q[i].src == kDodge && DodgeAfterHit(g.q[i].slot)) {
-                    g.q[i].used = 0; ++g.dropped;
-                    DtLog("dtl: queued dodge clip on slot %u dropped - our blow was confirmed (ACK) before it played", g.q[i].slot);
-                    continue;
-                }
-                const int rp = RunningPrio(g.q[i].slot, now);
-                if (rp && g.q[i].src <= rp) continue;
-                g.q[i].used = 0;
-                Play0(g.q[i].slot, g.q[i].src, g.q[i].sid, g.q[i].cut, age, false);
-            }
-        }
-
-        // ---- prediction --------------------------------------------------------------
-        void PredSwing0(uint32_t slot, int row, int tce, float ow)
-        {
-            if (!Partner0(slot) || row < 0) return;
-            const uint64_t sid = melee_duel::RowSwingSid(row);
-            if (!sid) return;
-            const uint64_t now = NowMs();
-            const float tc = static_cast<float>(melee_duel::RowTcMs(row));
-            float late = ow - (static_cast<float>(tce) - tc);
-            if (late < 0.0f) late = 0.0f;
-            g.pr.on = 1; g.pr.row = row; g.pr.slot = slot; g.pr.sid = sid; g.pr.t0 = now;
-            g.pr.swingT0 = now - static_cast<uint64_t>(ow);
-            g.pr.contact = now + static_cast<uint64_t>(tce);
-            ++g.predicted;
-            if (!PupRoute0(slot, kSwing, sid, 0, late)) { g.pr.on = 0; return; }
-            DtLog("dtl: PREDICTED swing %s on slot %u's puppet from its SWING message: contact on our clock in %lld ms (one-way %.0f ms)%s",
-                  SrcName(kSwing), slot, static_cast<long long>(g.pr.contact - now),
-                  static_cast<double>(ow), late > 0.0f ? " - catch-up for the lateness" : "");
-        }
-
-        void PredFin0(uint32_t slot, int row, int fin, int tce, float ow)
-        {
-            (void)row;
-            if (fin < 0 || fin >= ctxdown::Count() || !ctxdown::At(fin).nseg) return;
-            const char* ic = ctxdown::At(fin).seg[0].att;
-            const uint64_t sid = SID(ic);
-            const uint64_t now = NowMs();
-            const uint64_t ph = PuppetHandle(slot);
-            const float im = ctxdown::SegLen(fin, 0) * 1000.0f;
-            if (!(im > 50.0f) || !ph || tce <= 0) return;
-            if (!Partner0(slot)) {
-                const uint64_t r = MhrAnimate(ph, sid, 0.0f, 0.15f);
-                if (r != ~0ULL && static_cast<float>(tce) > im + 1.0f) SpeedS(ph, sid, im / static_cast<float>(tce), 0);
-                TO1_LOG("dtl: (timeline off) finisher windup %s on slot %u's puppet from its SWING message -> %llx at x%.2f",
-                        ic, slot, static_cast<unsigned long long>(r),
-                        static_cast<double>(static_cast<float>(tce) > im + 1.0f ? im / static_cast<float>(tce) : 1.0f));
-                return;
-            }
-            if (PsyncRole() == 2 && PsyncAtt() == static_cast<int>(slot) && PsyncEntAtt() == ph && PsyncPupOn(slot))
-                PsyncAttOut(PsyncMs() - PsyncT0());
-            const bool paced = MctOn();
-            float late = ow - (static_cast<float>(tce) - im);
-            if (late < 0.0f || paced) late = 0.0f;
-            g.pr.on = 1; g.pr.row = row; g.pr.slot = slot; g.pr.sid = sid; g.pr.t0 = now;
-            g.pr.swingT0 = now - static_cast<uint64_t>(ow);
-            g.pr.contact = paced ? now + static_cast<uint64_t>(tce) : now - static_cast<uint64_t>(ow) + static_cast<uint64_t>(tce);
-            ++g.predicted;
-            if (!PupRoute0(slot, kSwing, sid, 0, late)) { g.pr.on = 0; return; }
-            const bool played = g.run.sid == sid && g.run.slot == slot && g.run.t0 == now;
-            if (played && paced && static_cast<float>(tce) > im + 1.0f) SpeedS(ph, sid, im / static_cast<float>(tce), 0);
-            DtLog("dtl: PREDICTED finisher windup %s (SP intro %s, %.0f ms) on slot %u's puppet from its SWING message: %s, contact on our clock in %lld ms (sender windup +%.0f ms, one-way %.0f ms)%s",
-                  ctxdown::At(fin).name, ic, static_cast<double>(im), slot,
-                  played ? "playing" : "queued behind the running clip",
-                  static_cast<long long>(g.pr.contact - now), static_cast<double>(static_cast<float>(tce) - im),
-                  static_cast<double>(ow),
-                  played && paced && static_cast<float>(tce) > im + 1.0f ? " - paced to the START"
-                  : late > 0.0f ? " - catch-up for the lateness" : "");
-        }
-
-        void NotePair0(uint32_t slot)
-        {
-            if (!g.on) return;
-            if (g.pr.on && g.pr.slot == slot) {
-                ++g.confSame; g.pr.on = 0;
-                DtLog("dtl: predicted swing on slot %u CONFIRMED by its pair (%lld ms vs the predicted contact) - crossfade into the pair",
-                      slot, static_cast<long long>(NowMs() - g.pr.contact));
-            }
-            for (int i = 0; i < 6; ++i)
-                if (g.q[i].used && g.q[i].slot == slot && g.q[i].src < kDodge) { g.q[i].used = 0; ++g.dropped; }
-            if (g.run.slot == slot) g.run.src = 0;
-        }
-
-        // ---- trade yield ---------------------------------------------------------------
-        int TradeYield0(uint32_t from, uint32_t kind, uint64_t sentMs, double theirT0,
-                       double clkShift, double skipMs, uint64_t move, uint64_t ourMove, int vic)
-        {
-            if (!On0() || PsyncRole() != 1 || kind != static_cast<uint32_t>(net::anim::psync::kCtxdown) ||
-                PsyncKind() != net::anim::psync::kCtxdown || !melee_duel::IsMduMove(move) ||
-                !melee_duel::IsMduMove(ourMove) || vic != static_cast<int>(from))
-                return 0;
-            const double now = PsyncMs();
-            const double theirs = now - static_cast<double>(PsyncOneway(static_cast<int>(from))) - static_cast<double>(sentMs);
-            const double ours = theirT0 - clkShift + skipMs;
-            const double diff = theirs - ours;
-            const uint32_t self = PsyncSelf();
-            if (diff > kTradeWinMs) {
-                DtLog("dtl: slot %u's blow %+.0f ms after ours - not a trade, our pair is in its tail: it yields, theirs plays (was a BUSY refusal = a lost blow)",
-                      from, diff);
-                return 1;
-            }
-            const int yield = diff < -kTieMs || (diff <= kTieMs && from < self);
-            if (yield) ++g.tradesLost; else ++g.tradesWon;
-            DtLog("dtl: TRADE with slot %u: its contact %+.0f ms vs ours (one-way %.0f) - %s", from, diff,
-                  static_cast<double>(PsyncOneway(static_cast<int>(from))),
-                  yield ? (diff < -kTieMs ? "theirs was first: our pair yields, theirs plays (crossfade)"
-                                         : "a tie: the lower slot wins - theirs plays")
-                        : (diff > kTieMs ? "ours was first: theirs is refused" : "a tie: the lower slot wins - ours stays"));
-            return yield ? 1 : 0;
-        }
-
-        // ---- window trim / reach --------------------------------------------------------
-        int WindowTrim0(uint32_t slot)
-        {
-            if (!Partner0(slot)) return 0;
-            const int need = static_cast<int>(2.0f * PsyncOneway(static_cast<int>(slot))) + 34;
-            int t = need - gTrimHold;
-            if (t <= 0) return 0;
-            if (t > 120) t = 120;
-            ++g.winTrims;
-            return t;
-        }
-
-        float ReachBonus0(int s)
-        {
-            if (!On0() || s < 0 || s >= kMaxPeers || !g.lf[s].npOk) return 0.0f;
-            const float v = ::sqrtf(g.lf[s].nv[0] * g.lf[s].nv[0] + g.lf[s].nv[2] * g.lf[s].nv[2]);
-            const float b = v * (static_cast<float>(PsyncOneway(s)) + 50.0f) / 1000.0f;
-            return b > 0.9f ? 0.9f : b;
-        }
-
-        void NoteReach(int s, float d, float lim, float bonus)
-        {
-            ++g.reachSaves;
-            DtLog("dtl: reach - slot %d at %.2f m was past %.2f m, inside with its latency motion +%.2f m: contact kept",
-                  s, static_cast<double>(d), static_cast<double>(lim), static_cast<double>(bonus));
-        }
-
-        void NoteAbort0(const char* why)
-        {
-            if (!g.on || PsyncKind() != net::anim::psync::kCtxdown || !melee_duel::IsMduMove(PsyncMove()) ||
-                !(PsyncKillS() > 0.0f)) return;
-            const double left = static_cast<double>(PsyncKillS()) * 1000.0 - (PsyncMs() - PsyncT0());
-            if (left > 350.0)
-                Trim(PsyncRole() == 2 ? "our victim half of a duel pair"
-                                     : PsyncRole() == 1 ? "our attacker pair (both halves)" : "a duel pair",
-                     static_cast<int>(left), why);
-        }
-
-        // ---- body ----------------------------------------------------------------------
-
-        bool HbTake0(int s, uint64_t h, const char* why)
-        {
-            if (s < 0 || s >= kMaxPeers || !h || !BodyOn0() || PeerDowned(static_cast<uint32_t>(s)) || PsyncDead(h)) return false;
-            const uint64_t now = NowMs();
-            if (MduSlot() != s && now >= g.lf[s].tailUntil) return false;
-            g.lf[s].ok = 0; g.lf[s].hb = 1;
-            if (now + static_cast<uint64_t>(kTailMs) > g.lf[s].tailUntil) g.lf[s].tailUntil = now + kTailMs;
-            if (g.lf[s].tailUntil > g.tailAny) g.tailAny = g.lf[s].tailUntil;
-            gRelMs[s] = now;
-            DtLog("dtl: slot %d released by psync (%s) - the duel spring glides it onto the net (no raw net hand-back)", s, why);
-            return true;
-        }
-
-        float PullS0(int k, uint64_t ent, float dbl)
-        {
-            if (k < 0 || k > 1 || !ent || ent == SID("player") || !PsyncDriveEaseOut() ||
-                !PsyncStartOk(k) || !PsyncPlaceOk(k) || PsyncKind() != net::anim::psync::kCtxdown ||
-                !melee_duel::IsMduMove(PsyncMove()) || !BodyOn0())
-                return dbl;
-            float a[3], b[3];
-            PsyncStartLoc(k, a);
-            PsyncPlace(k, b);
-            const float d = ::sqrtf((b[0]-a[0])*(b[0]-a[0]) + (b[2]-a[2])*(b[2]-a[2]));
-            float T = dbl;
-            const float need = std::max(2.0f * d / kPullV, 0.0f);
-            if (need > T) T = need > kPullMax ? (kPullMax > dbl ? kPullMax : dbl) : need;
-            if (T > dbl + 0.01f) {
-                    TO1_LOG("dtl: %s half's start pull on the puppet %.2f -> %.2f s (%.2f m off its spot)", k ? "victim" : "attacker",
-                        static_cast<double>(dbl), static_cast<double>(T), static_cast<double>(d));
-            }
-            return T;
-        }
-
-        void Sep(int s, Lf& f, float dt, const float* net)
-        {
-            float me[8];
-            const bool haveMe = PsyncLoc(SID("player"), me);
-            if (!haveMe || !PsLocOk(me) || LocalHp() <= 0.0f || Downed()) return;
-            const float dx = f.d[0] - me[0], dz = f.d[2] - me[2], dy = f.d[1] - me[1];
-            const float dist = ::sqrtf(dx*dx + dz*dz);
-            if (dist >= kMinSep || ::fabsf(dy) > 1.0f) return;
-            float ux, uz;
-            if (dist > 0.02f) { ux = dx / dist; uz = dz / dist; }
-            else {
-                const float nx = net[0] - me[0], nz = net[2] - me[2], nl = ::sqrtf(nx*nx + nz*nz);
-                if (nl > 0.02f) { ux = nx / nl; uz = nz / nl; }
-                else { const float y = YawDeg(me) * 0.01745329f; ux = ::sinf(y); uz = ::cosf(y); }
-            }
-            const float push = kMinSep - dist, st0 = kSepV * dt;
-            const float st = st0 > push ? push : st0;
-            f.d[0] += ux * st; f.d[2] += uz * st;
-            const float vr = f.v[0]*ux + f.v[2]*uz;
-            if (vr < 0.0f) { f.v[0] -= ux * vr; f.v[2] -= uz * vr; }
-            (void)s;
-        }
-
-        // ---- locator ---------------------------------------------------------------------
-        bool Locator0(uint64_t h, void* loc)
-        {
-            if (!h || !g.on) return false;
-            if (MduSlot() < 0 && NowMs() >= g.tailAny) return false;
-            int s = -1;
-            for (int i = 0; i < kMaxPeers; ++i) if (PuppetHandle(static_cast<uint32_t>(i)) == h) { s = i; break; }
-            if (s < 0) return false;
-            const uint64_t now = NowMs();
-            const bool duel = MduSlot() == s;
-            const bool body = BodyOn0();
-            if (duel) {
-                g.lf[s].tailUntil = now + kTailMs;
-                g.lf[s].tailHard = now + kTailMaxMs;
-                const uint64_t ta = body ? g.lf[s].tailHard : g.lf[s].tailUntil;
-                if (ta > g.tailAny) g.tailAny = ta;
-            }
-            if (!duel && now >= g.lf[s].tailUntil && !(body && g.lf[s].ok && now < g.lf[s].tailHard)) {
-                const bool was = g.lf[s].ok && body;
-                g.lf[s].ok = 0; g.lf[s].npOk = 0; g.lf[s].hb = 0;
-                if (was) {
-                    DtLog("dtl: slot %d tail limit (%u frames, max offset %.2f m) - psync's hand-back glide finishes it",
-                          s, g.lf[s].n, static_cast<double>(g.lf[s].maxe));
-                    g.lf[s].tailHard = 0;
-                    if (!PeerDowned(static_cast<uint32_t>(s)) && !PsyncDead(h)) {
-                        PsyncHbArm(s, h, "duel spring tail limit");
-                        return PsyncLocatorHandback(h, loc);
-                    }
-                }
-                return false;
-            }
-            struct Bf { uint32_t magic[2]; uint64_t binding; float parent[8]; float local[8]; };
-            const Bf* nb = static_cast<const Bf*>(loc);
-            if (!nb || nb->magic[0] != 0x7fccccccu || nb->binding) return false;
-            float net[8];
-            std::memcpy(net, nb->local, 32);
-            net[3] = 1.0f;
-            if (!PsLocOk(net) || PsyncDead(h) || PeerDowned(static_cast<uint32_t>(s))) {
-                const bool was = g.lf[s].ok != 0;
-                g.lf[s].ok = 0; g.lf[s].hb = 0;
-                if (was && body && PsLocOk(net) && !PsyncDead(h)) {
-                    PsyncHbArm(s, h, "downed in the duel spring");
-                    return PsyncLocatorHandback(h, loc);
-                }
-                return false;
-            }
-            const double t = PsyncMs();
-            Lf& f = g.lf[s];
-            if (f.h != h) { f.ok = 0; f.npOk = 0; f.h = h; }
-            float dt = f.ok ? static_cast<float>((t - f.t) / 1000.0) : 0.0f;
-            if (f.ok && dt <= 0.0005f) return false;
-            if (dt > 0.1f) dt = 0.1f;
-            f.t = t;
-            // dodger puppet travel cap
-            if (!engine::flag::Present("t2r-dodge-puppet-cap-old.txt") && MdgPupAnimMs(static_cast<uint32_t>(s)) &&
-                now - MdgPupAnimMs(static_cast<uint32_t>(s)) < 1300) {
-                // held to kDodgeCap from the press spot (net = dodger's controller on the unscaled root)
-            }
-            // net velocity
-            if (f.npOk && dt > 0.0f) {
-                const float sx = net[0]-f.np[0], sy = net[1]-f.np[1], sz = net[2]-f.np[2];
-                const float sp = ::sqrtf(sx*sx + sz*sz) / dt;
-                if (sp <= kVmax) {
-                    const float kk = 1.0f - ::expf(-dt / 0.06f);
-                    f.nv[0] += (sx/dt - f.nv[0]) * kk;
-                    f.nv[1] += (sy/dt - f.nv[1]) * kk;
-                    f.nv[2] += (sz/dt - f.nv[2]) * kk;
-                } else ++f.jumps;
-            } else f.nv[0] = f.nv[1] = f.nv[2] = 0.0f;
-            std::memcpy(f.np, net, 12); f.npOk = 1;
-            const float ny = YawDeg(net);
-            if (!f.ok) {
-                float l8[8];
-                const bool have = PsyncLoc(h, l8);
-                if (!have || !PsLocOk(l8)) return false;
-                std::memcpy(f.d, l8, 12);
-                std::memcpy(f.v, f.nv, 12);
-                f.yaw = YawDeg(l8); f.ok = 1; f.n = 0; f.maxe = 0.0f;
-                const float e0 = ::sqrtf((net[0]-l8[0])*(net[0]-l8[0]) + (net[2]-l8[2])*(net[2]-l8[2]));
-                DtLog("dtl: slot %d puppet position owned by the timeline (%s%s): starts %.2f m / %.0f deg off the net, spring %.1f rad/s, drift <= %.1f m/s",
-                      s, duel ? "duel" : "tail", f.hb ? ", psync release" : "", static_cast<double>(e0),
-                      static_cast<double>(::fabsf(WrapDeg(ny - f.yaw))), static_cast<double>(kOmega),
-                      static_cast<double>(body ? kDriftMax : kDrift));
-                f.hb = 0;
-                if (e0 > kTeleport) { std::memcpy(f.d, net, 12); f.yaw = ny; }
-                dt = 0.0f;
-            }
-            {
-                float ppx = 0.0f, ppz = 0.0f, pyaw = 0.0f;
-                if (MdgPpPos(s, now, net, &ppx, &ppz, &pyaw)) {
-                    if (dt > 0.0f) {
-                        f.v[0] = (ppx - f.d[0]) / dt; f.v[2] = (ppz - f.d[2]) / dt;
-                        const float vl = ::sqrtf(f.v[0]*f.v[0] + f.v[2]*f.v[2]);
-                        if (vl > kVmax) { f.v[0] *= kVmax / vl; f.v[2] *= kVmax / vl; }
-                    }
-                    f.d[0] = ppx; f.d[2] = ppz;
-                    if (dt > 0.0f) {
-                        f.d[1] += (net[1] - f.d[1]) * (1.0f - ::expf(-dt / 0.08f));
-                        const float dy = WrapDeg(pyaw - f.yaw), mx = kYawRate * dt;
-                        float st = dy * (1.0f - ::expf(-dt / 0.08f));
-                        if (st > mx) st = mx; else if (st < -mx) st = -mx;
-                        f.yaw = WrapDeg(f.yaw + st);
-                    }
-                    ++f.n;
-                    return true;
-                }
-            }
-            float e[3] = { f.d[0]-net[0], f.d[1]-net[1], f.d[2]-net[2] };
-            float el = ::sqrtf(e[0]*e[0] + e[2]*e[2]);
-            if (el > kTeleport) {
-                DtLog("dtl: slot %d net position %.1f m away (respawn / teleport) - taken as is", s, static_cast<double>(el));
-                std::memcpy(f.d, net, 12); std::memcpy(f.v, f.nv, 12); f.yaw = ny; el = 0.0f; dt = 0.0f;
-            }
-            if (el > f.maxe) f.maxe = el;
-            if (dt > 0.0f) {
-                const bool clip = g.run.src && g.run.slot == static_cast<uint32_t>(s) && now < g.run.end && el < 1.2f;
-                const float w = kOmega;
-                for (int i = 0; i < 3; ++i) {
-                    float rv = f.v[i] - f.nv[i];
-                    const float acc = clip ? -2.0f * w * rv : -w * w * e[i] - 2.0f * w * rv;
-                    rv += acc * dt;
-                    f.v[i] = f.nv[i] + rv;
-                }
-                float cx = f.v[0]-f.nv[0], cz = f.v[2]-f.nv[2];
-                const float cl = ::sqrtf(cx*cx + cz*cz);
-                const float cap = body ? std::min(kDrift + kDriftK * el, kDriftMax) : kDrift;
-                if (cl > cap) { f.v[0] = f.nv[0] + cx*cap/cl; f.v[2] = f.nv[2] + cz*cap/cl; }
-                const float cy = f.v[1]-f.nv[1];
-                if (cy > 4.0f) f.v[1] = f.nv[1] + 4.0f; else if (cy < -4.0f) f.v[1] = f.nv[1] - 4.0f;
-                for (int i = 0; i < 3; ++i) f.d[i] += f.v[i] * dt;
-                const float dy = WrapDeg(ny - f.yaw), mx = kYawRate * dt;
-                float st = dy * (1.0f - ::expf(-dt / 0.05f));
-                if (st > mx) st = mx; else if (st < -mx) st = -mx;
-                f.yaw = WrapDeg(f.yaw + st);
-                if (body) Sep(s, f, dt, net);
-            }
-            ++f.n;
-            if (!duel && el < 0.05f && (!body || (::fabsf(WrapDeg(ny - f.yaw)) < 3.0f))) {
-                DtLog("dtl: slot %d puppet back on the net position after the duel (%u frames, max offset %.2f m, %u net jumps absorbed)",
-                      s, f.n, static_cast<double>(f.maxe), f.jumps);
-                f.ok = 0; f.tailUntil = 0;
-                return false;
-            }
-            // write the displayed locator
-            return true;
-        }
-
-        void LocReset0(int s) { if (s >= 0 && s < kMaxPeers) g.lf[s].ok = 0; }
-
-        void GapTick(int s)
-        {
-            // ext gap_tick: the gap between duel swings - the victim regains control.
-            // No gap-state tracking yet -> no-op.
-            (void)s;
-        }
-
-        void SnapTick(double t)
-        {
-            const uint32_t self = PsyncSelf();
-            for (int k = 0; k < 2; ++k) {
-                const uint64_t h = k == 0 ? SID("player") : (MduSlot() >= 0 ? PuppetHandle(static_cast<uint32_t>(MduSlot())) : 0);
-                Sd& d = g.sd[k];
-                if (!h || (k == 1 && MduSlot() < 0)) { d.ok = 0; continue; }
-                float l8[8];
-                if (!PsyncLoc(h, l8) || !PsLocOk(l8)) { d.ok = 0; continue; }
-                if (d.ok && d.h == h) {
-                    float dt = static_cast<float>((t - d.t) / 1000.0);
-                    if (dt <= 0.0f || dt > 0.1f) dt = 1.0f / 60.0f;
-                    const float m[3] = { l8[0]-d.p[0], l8[1]-d.p[1], l8[2]-d.p[2] };
-                    float ex[3] = { d.v[0]*dt, d.v[1]*dt, d.v[2]*dt };
-                    const float rx = m[0]-ex[0], rz = m[2]-ex[2];
-                    const float r = ::sqrtf(rx*rx + rz*rz);
-                    const float ml = ::sqrtf(m[0]*m[0] + m[2]*m[2]);
-                    if (r > kSnapM && ml < kTeleport) {
-                        ++g.snaps[k];
-                        DtLog("dtl: SNAP slot %u %.2f m in 1 frame (moved %.2f m, velocity explains %.2f m; %s)",
-                              k == 0 ? self : static_cast<uint32_t>(MduSlot()), static_cast<double>(r),
-                              static_cast<double>(ml), static_cast<double>(::sqrtf(ex[0]*ex[0] + ex[2]*ex[2])),
-                              k == 0 ? "us" : "the partner's puppet");
-                    }
-                } else { d.v[0] = d.v[1] = d.v[2] = 0.0f; }
-                std::memcpy(d.p, l8, 12);
-                d.t = t; d.h = h; d.ok = 1;
-            }
-        }
-
-        void BodySummary(bool log)
-        {
-            if (log && BodyOn0())
-                TO1_LOG("dtl: body 30 s - max unexplained step us %.2f / partner %.2f m/frame, max yaw us %.0f / partner %.0f deg/frame",
-                        static_cast<double>(g.sd[0].p[0]), static_cast<double>(g.sd[1].p[0]),
-                        static_cast<double>(g.sd[0].p[2]), static_cast<double>(g.sd[1].p[2]));
-        }
-
-        void DeadCut440(uint32_t slot, uint64_t h)
-        {
-            const bool old = engine::flag::Present("t2r-dead-replica-cut-old.txt");
-            const bool had = g.run.src && g.run.slot == slot && g.run.ent == h && g.run.sid && NowMs() - g.run.t0 < 2000;
-            TO1_LOG("fling: slot %u died here - duel replica on its puppet: %s clip %llx - %s (ps44 T5)", slot,
-                    had ? SrcName(g.run.src) : "none", static_cast<unsigned long long>(had ? g.run.sid : 0ULL),
-                    old ? "old: left to its blend-out" : had ? "stopped at once (no clip align on the corpse)" : "nothing to stop");
-            if (old) return;
-            if (had) { MhrStop(h, g.run.sid, 0.0f); g.run.end = NowMs(); g.run.cancelAt = g.run.end; }
-        }
-
-    } // namespace
-
-    void Tick()
-    {
-        if (!On0()) return;
-        const uint64_t now = NowMs();
-        if (!g.sumAt) g.sumAt = now;
-        if (MduSlot() >= 0) g.hadDuel = 1;
-        RrTick(now);
-        QueueTick0(now);
-        if (g.run.src && now >= g.run.end + 400) g.run.src = 0;
-        if (g.pr.on && now > g.pr.contact + 600) {
-            g.pr.on = 0; ++g.confSame;
-            DtLog("dtl: predicted swing on slot %u confirmed as a miss / plain blow (no pair) - it played to its end", g.pr.slot);
-        }
-        if (MatchSubstate() == 6) SnapTick(PsyncMs());
-        if (now - g.sumAt >= static_cast<uint64_t>(kSumMs)) {
-            if (g.hadDuel || g.snaps[0] || g.snaps[1] || g.cuts || g.trims)
-                TO1_LOG("dtl: 30 s summary - snaps %u (us %u, partner %u), cuts %u, trims %u, queued %u, dropped stale %u, crossfades %u, catch-ups %u, predicted %u / confirmed-same %u / corrected %u, avg start lateness %.0f ms over %u remote clips, trades won %u / lost %u, reach saves %u, dodge windows shortened %u",
-                        g.snaps[0] + g.snaps[1], g.snaps[0], g.snaps[1], g.cuts, g.trims, g.queued, g.dropped, g.xfades,
-                        g.catchups, g.predicted, g.confSame, g.corrected,
-                        g.lateN ? g.lateSum / g.lateN : 0.0, g.lateN, g.tradesWon, g.tradesLost, g.reachSaves, g.winTrims);
-            if (g.hadDuel || g.sd[0].p[0] > kSnapM || g.sd[1].p[0] > kSnapM) BodySummary(true);
-            else BodySummary(false);
-            g.snaps[0] = g.snaps[1] = 0; g.cuts = g.trims = g.queued = g.dropped = g.xfades = g.catchups = g.predicted = g.confSame = g.corrected = 0;
-            g.lateN = 0; g.lateSum = 0.0; g.tradesWon = g.tradesLost = g.reachSaves = g.winTrims = 0; g.hadDuel = 0;
-            g.sumAt = now;
-        }
-    }
-
-    void Reset()
-    {
-        const int nlog = g.nlog;
-        g = State{};
-        g.nlog = nlog;
-        gSnapLatch = 0;
-        gTrimHold = 0;
-        for (auto& r : gRelMs) r = 0;
-    }
-
 
     // ---- public API (thin wrappers over the transcribed internals) ------------------
     const char* SrcName(int src) noexcept

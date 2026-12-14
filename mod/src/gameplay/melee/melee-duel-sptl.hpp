@@ -26,6 +26,15 @@ namespace gameplay::melee_duel_sptl {
     void NotePairStart();                                  // a duel pair just started here
     void Emit(const char* why);                            // one "sptl:" line vs SP
     float CueScale(int tc, int tce);                        // sptl_cue_k
+    // sptl_cue_shift: the victim cue shift after a hit-confirm wait (0 = none).
+    int CueShift() noexcept;
+    // ps_take_other40: why the other half's puppet may not take our clip blend
+    // (nullptr = no reason). Only the conditions whose owners are ported are
+    // judged; the rest read paired / duel state this checkout does not expose.
+    const char* PsTakeOther(int k, int own) noexcept;
+    // dtail_miss: our swing was ruled DODGED with the engine -hit move running
+    // (1 = the tail took the swing clip over).
+    int DtailMiss(const char* why) noexcept;
 
     void Tick(uint64_t nowMs);
     void Reset();

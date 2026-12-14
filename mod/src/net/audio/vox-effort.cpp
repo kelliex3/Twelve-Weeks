@@ -12,6 +12,7 @@
 #include "net/match/net-player.hpp"
 #include "net/ui/customize-compose.hpp"
 
+#include "engine/script/script.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdint>
@@ -96,6 +97,17 @@ namespace net::audio::effort {
             return 0;
         return core::Sid(data::View(), g_state, s.fac, kind, s.voice,
                          static_cast<uint32_t>(std::rand()));
+    }
+
+    uint64_t SayEffort(uint64_t ent, const char* vox, core::Kind kind) noexcept
+    {
+        if (!ent || !vox)
+            return ~uint64_t{ 0 };
+        uint64_t sid = SID(vox);
+        const uint64_t fem = EffortSid(ent, kind);
+        if (fem)
+            sid = fem;
+        return DC::Call<"say">(ent, sid, 2, 0);
     }
 
     void Reset() noexcept

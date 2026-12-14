@@ -28,6 +28,11 @@ namespace gameplay::melee_qte {
     void Reset();
 
     // current active QTE for diagnostics
+    // The QTE window's closing bar (ext mqte_bar): true while one runs,
+    // *frac = remaining fraction, *alpha = its fade. The HUD bar draws this
+    // instead of the dodge bar while it runs.
+    bool BarState(float* frac, float* alpha) noexcept;
+
     bool Active(uint32_t slot) noexcept;
     Kind CurrentKind(uint32_t slot) noexcept;
 

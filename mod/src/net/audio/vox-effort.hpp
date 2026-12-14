@@ -18,6 +18,11 @@ namespace net::audio::effort {
     // their existing engine effort-event fallback on 0.
     uint64_t EffortSid(uint64_t ent, core::Kind kind) noexcept;
 
+    // Play a melee effort line on `ent`: the `say` native with
+    // [body][vox][2][0], the vox swapped for a female speaker's own take
+    // (EffortSid). The ext's dm_say without the log. Returns the native's answer.
+    uint64_t SayEffort(uint64_t ent, const char* vox, core::Kind kind) noexcept;
+
     void Reset() noexcept;
 
 }

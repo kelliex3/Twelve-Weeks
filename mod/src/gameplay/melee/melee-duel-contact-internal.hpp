@@ -68,6 +68,7 @@ namespace gameplay::melee_duel_contact {
     inline ReachHold gMrh;
     inline int      gMrhReplay = 0;
     inline float    g_hsRate = 0.0f;   // g_ps.hs_rate: armed at the pair START's hit-confirm wait
+    inline float    g_vlagMs = 0.0f;   // g_ps.vlag: that wait in ms
     inline uint64_t gCarriedF = 0, gCarriedH = 0;
 
     // ---- seams (melee-duel-contact-seams.cpp) ----

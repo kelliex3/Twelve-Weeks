@@ -34,6 +34,20 @@ namespace gameplay::melee_hit_react {
     inline constexpr uint16_t kMinCutMs      = 150;   // ext MhrRecv reaction validation
     inline constexpr uint16_t kMaxCutMs      = 600;
     inline constexpr uint16_t kConfirmMs     = 900;   // ext: lock / prediction confirm window
+    inline constexpr uint64_t kExitMaxMs     = 1400;  // ext MHR_EXIT_MAX_MS (the longest SP reaction seen)
+
+    // ext mhr_exit_ms_of: when the reaction clip's blend-out starts, from its
+    // length in ms. A short clip blends out 0.5 s before its end; never before
+    // the cut. `old` is the ext's t2r-hr-length-ps24.txt (the cut alone).
+    inline uint64_t ExitMsOf(uint64_t clipDurMs, uint16_t cutMs, bool old = false) noexcept
+    {
+        if (old)
+            return cutMs;
+        uint64_t ex = kExitMaxMs;
+        if (clipDurMs < ex + 500)   // (a short clip: its blend-out starts 0.5 s before its end)
+            ex = clipDurMs > static_cast<uint64_t>(cutMs) + 500 ? clipDurMs - 500 : cutMs;
+        return ex > cutMs ? ex : cutMs;
+    }
     inline constexpr size_t   kMessageSize   = 11;
     inline constexpr int      kMaxPeers      = 8;
 
@@ -86,9 +100,16 @@ namespace gameplay::melee_hit_react {
                               uint64_t avoidSid, uint64_t* sidOut,
                               uint16_t* cutMsOut, int* strengthOut) = 0;
 
+        // The clip's length in ms, when the owner can ask the engine (0 = unknown).
+        virtual float ClipLenMs(uint64_t sid) { (void)sid; return 0.0f; }
+
         // When a peer's clip ends (MhrExitMsOf), for extending a predicted reaction on its
-        // puppet once the victim's word confirms the cut.
-        virtual uint64_t ExitMsOf(uint64_t sid, uint16_t cutMs) = 0;
+        // puppet once the victim's word confirms the cut. The ext rule by default; a sink
+        // with the clip length only needs to fill ClipLenMs.
+        virtual uint64_t ExitMsOf(uint64_t sid, uint16_t cutMs)
+        {
+            return melee_hit_react::ExitMsOf(static_cast<uint64_t>(ClipLenMs(sid)), cutMs);
+        }
 
         // Effects (all gated). `slot == 255` means the local player / our own body.
         virtual void PlayLocalReaction(uint64_t sid, uint16_t cutMs, int strength) = 0;
@@ -106,7 +127,7 @@ namespace gameplay::melee_hit_react {
         // The peer's RTT in ms (ext g_psRtt), used to phase the attacker's lock by half an RTT.
         virtual float RttMs(uint8_t slot) = 0;
 
-        virtual void SendMessage(const uint8_t body[kMessageSize]) = 0;
+        virtual void SendWire(const uint8_t body[kMessageSize]) = 0;
         virtual void Log(const char* text) = 0;
     };
 
@@ -114,6 +135,25 @@ namespace gameplay::melee_hit_react {
 
     // ext MhrStrength, over the BlowClass abstraction.
     Strength DeriveStrength(BlowClass cls, float damage, bool* twoHanded);
+
+    // The victim reaction pool (ext MHR_POOL): one SP reaction clip per row,
+    // with the side it comes from, its strength and whether it needs 2 hands.
+    struct PoolRow { const char* name; uint8_t dir, str, twoH; };
+
+    // The pool row's full clip SID ("ellie-1h-hr-<name>", or the 2-handed set
+    // for index >= 100). 0 for an unknown index.
+    uint64_t PoolSidOf(int index) noexcept;
+
+    // ext mhr_pick: the reaction clip for a blow. `dir` 0 front / 1 behind /
+    // 2 left / 3 right, `str` 0..2, `twoH` the blow is two-handed, `ang` the
+    // announced swing's class (0 horizontal / 1 downward / 2 upward, -1 unknown),
+    // `hand` (0 left / 1 right, -1 unknown), `avoidSid` the last clip played,
+    // `roll` the picker's random draw, `loaded` whether a clip is resident here.
+    // *usedStr gets the strength actually matched. Returns the pool index,
+    // 100 + the two-handed index, or -1.
+    int PickPoolClip(int dir, int str, int twoH, int ang, int hand,
+                     uint64_t avoidSid, uint32_t roll,
+                     bool (*loaded)(uint64_t sid), int* usedStr = nullptr) noexcept;
 
     // ---- victim side (a blow landed on us; we decide our own reaction) -------------------
     // Returns true when a reaction started. A skip (busy / crouch / graze / no clip) leaves a
@@ -157,5 +197,13 @@ namespace gameplay::melee_hit_react {
     // ext mhr_stop(ent, sid, blend): stop one clip on a body's animation layer.
     // (Lives here, not in melee_dodge - it is the hit-reaction primitive every owner uses.)
     void MhrStop(uint64_t ent, uint64_t sid, float blend) noexcept;
+    // The puppet reaction record's end time (ext g_mhr.pd[slot].end), for the
+    // dodge tail to blend out the swing clip it started on that puppet.
+    void SetPuppetReactionEnd(uint8_t slot, uint64_t endMs) noexcept;
+    // The puppet's weapon-hold fade during a reaction (ext mhr_wp_pup_begin /
+    // mhr_wp_hold / mhr_wp_end). OPT-IN (t2r-hr-weapon-hold.txt): the ext marks
+    // the direct layer fade as not proven in game.
+    void WpPupBegin(uint8_t slot, uint64_t ent, uint64_t keepMs) noexcept;
+    void WpTick(uint64_t nowMs) noexcept;
 
 } // namespace gameplay::melee_hit_react

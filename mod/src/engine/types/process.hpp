@@ -164,6 +164,9 @@ namespace engine::types {
 
         bool Visible() const noexcept { return visible0 && visible1 && visible2; }
         bool HidePending() const noexcept { return hideUntil != -1; }
+        // Nothing drawn yet: the item was never shown (ext pickstow's
+        // w+0x1b0 -> dc+0x48 == 0 && dc+0x49 / 0x4a == 0xff).
+        bool NeverDrawn() const noexcept { return visible0 == 0 && visible1 == 0xff && visible2 == 0xff; }
         bool ModeFlagBit2() const noexcept { return drawFlags.modeSelect; }
     };
     static_assert(sizeof(DrawControl) == 0x58);

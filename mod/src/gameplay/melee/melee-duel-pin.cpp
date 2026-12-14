@@ -5,9 +5,12 @@
 #include "gameplay/melee/melee-duel-pin.hpp"
 #include "gameplay/melee/melee-duel-pin-core.hpp"
 
+#include "melee-duel-pin-internal.hpp"
+
 #include "engine/script/anim/anim-prims.hpp"
 #include "engine/character/backpack-prop.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/world/raycast.hpp"
@@ -36,414 +39,14 @@
 
 namespace gameplay::melee_duel_pin {
 
-    namespace {
 
-        inline bool OffFlag() { return engine::flag::Present("t2r-no-duel-pin.txt"); }
-
-        uint64_t ClockMs()
-        {
-            const double m = engine::frame::NowMs();
-            return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
-        }
-
-        struct PinState {
-            bool   active = false;
-            uint32_t slot = 0;
-            uint64_t startMs = 0;
-            uint64_t lastBlowMs = 0;
-            int    blows = 0;
-            int    set = core::kFist;
-            int    surf = 0;
-            int    wbroke = 0;
-            uint64_t pairEndMs = 0;
-            float  wallFrom[3] = {}, wallTo[3] = {};
-            float  ap[7] = {};   // the pin's wall frame
-            bool   qteOpen = false;
-            uint64_t qteOpenMs = 0;
-            uint64_t qteEndMs = 0;
-            int    qteId = -1, qteShown = -1, qteSlot = -1;   // v5-pinfix3 5: prompt state shown (-1 none, 0 WAIT, 1 PRESS, 2 FAILED)
-            bool   qteOk = false;
-            uint64_t lastPressMs = 0, prevPressMs = 0;   // anti-mash: a press counts only 250 ms after the previous
-            uint64_t dropUntil = 0;                     // the escaped blow's pair is refused for 900 ms
-            uint64_t escCoolUntil = 0;
-            uint64_t holdAttUntil = 0;
-            uint64_t pinRecentUntil = 0;
-            uint64_t swingGuardUntil = 0;
-            bool   prevPress = false;
-            // the wall probe behind the victim (async ray: kick one frame, read later)
-            uint64_t wallJob = 0;
-            uint32_t wallSlot = 0;
-            uint64_t wallH = 0;
-            int      wallSet = 0;
-            uint64_t wallAt = 0;
-        };
-        PinState g;
-        struct Fin { int ok = 0, pair = -1, slot = -1; uint64_t endMs = 0; float ap[7] = {}; };
-        Fin g_fin;
-
-        // ---- the pin row table (mduel_pins.h) -----------------------------------------
-        #include "gameplay/melee/ctxdown-rows/mduel_moves.h"
-#include "gameplay/melee/ctxdown-rows/mduel_pins.h"
-        int g_rowCd[MPN_ROWS_N];
-        int g_rowInit = 0;
-
-        int PairOfMove(uint64_t move)
-        {
-            for (int i = 0; i < ctxdown::Count(); ++i)
-                if (SID(ctxdown::At(i).name) == move) return i;
-            return -1;
-        }
-        bool CdPairLoaded(int i)
-        {
-            if (i < 0 || i >= ctxdown::Count()) return false;
-            const auto& p = ctxdown::At(i);
-            if (p.nseg <= 0) return false;
-            for (int s = 0; s < p.nseg; ++s) {
-                if (engine::anim::Len(SID("player"), p.seg[s].att) <= 0.0f) return false;
-                if (engine::anim::Len(SID("player"), p.seg[s].vic) <= 0.0f) return false;
-            }
-            return true;
-        }
-        void Init()
-        {
-            if (g_rowInit) return;
-            g_rowInit = 1;
-            for (size_t i = 0; i < MPN_ROWS_N; ++i)
-                g_rowCd[i] = PairOfMove(SID(MPN_ROWS[i].pair));
-        }
-        // ext mpn_borrow_off / mpn_row_borrowed
-        bool BorrowOff() { return engine::flag::Present("t2r-no-pin-borrow.txt"); }
-        bool RowBorrowed(int i)
-        {
-            return MPN_ROWS[i].set != core::kKnife && std::strncmp(MPN_ROWS[i].move, "switchblade-", 12) == 0;
-        }
-        // ext mpn_rows: the rows of one set / surface / kind (and step for a blow)
-        int Rows(int set, int surf, int kind, int step, int* out, int max)
-        {
-            Init();
-            int n = 0;
-            for (size_t i = 0; i < MPN_ROWS_N && n < max; ++i)
-                if (MPN_ROWS[i].set == set && MPN_ROWS[i].surf == surf && MPN_ROWS[i].kind == kind &&
-                    (kind == MPN_ENTER || MPN_ROWS[i].step == step) &&
-                    g_rowCd[i] >= 0 && CdPairLoaded(g_rowCd[i]) &&
-                    !(RowBorrowed(static_cast<int>(i)) && BorrowOff()))
-                    out[n++] = static_cast<int>(i);
-            return n;
-        }
-        // ext mpn_max_step
-        int MaxStep(int set, int surf)
-        {
-            int m = 0;
-            for (int s = 1; s <= 4; ++s) {
-                int r[1];
-                if (Rows(set, surf, MPN_BLOW, s, r, 1)) m = s;
-                else break;
-            }
-            return m;
-        }
-        // ext mpn_row_step: the blows cycle the set's combo steps
-        int RowStep(int k)
-        {
-            int ms = MaxStep(g.set, g.surf);
-            if (ms > core::kMaxBlows - 1) ms = core::kMaxBlows - 1;
-            return ms < 1 ? 0 : (k - 1) % ms + 1;
-        }
-
-        // ext mpn_weapon: the pin's weapon (fists while ours is broken)
-        uint64_t Weapon()
-        {
-            if (g.wbroke) return SID("abby-unarmed");
-            const uint64_t w = engine::backpack_prop::CurrentWeapon();
-            return (!w || w == ~0ULL) ? SID("abby-unarmed") : w;
-        }
-        // ext mpn_dmg: one blow of the pinner's class (the 2013 melee table)
-        float Dmg(int k)
-        {
-            (void)k;
-            return 20.0f;
-        }
-
-        // ext mpn_play: start the pair `row` of the pin on slot s (ap = the pin's wall frame)
-        bool Play(int row, int s, uint64_t h, const float* ap, const char* tag)
-        {
-            const int cd = g_rowCd[row];
-            if (cd < 0 || gameplay::ctxdown::At(cd).nseg <= 0) return false;
-            const uint64_t w = Weapon(), mel = w == SID("abby-unarmed") ? 0 : w;
-            const float vlDur = engine::anim::Len(static_cast<StringId64>(h), gameplay::ctxdown::At(cd).seg[0].vic);
-            float endS = vlDur > 0.3f ? vlDur - 0.15f : 1.2f;
-            if (endS > 1.5f) endS = 1.5f;
-            if (endS < 0.7f) endS = 0.7f;
-            if (net::anim::psync::Role() == 2) { TO1_LOG("mpn: %s refused: we are the victim half of a running pair", tag); return false; }
-            DC::Call<"cancel-melee-action">(SID("player"));
-            if (!net::anim::psync::Start(net::anim::psync::kCtxdown, static_cast<uint32_t>(s),
-                    gameplay::ctxdown::At(cd).seg[0].att, gameplay::ctxdown::At(cd).seg[0].vic,
-                    ap, endS, 0, 0xff, mel, SID(gameplay::ctxdown::At(cd).name))) {
-                TO1_LOG("mpn: psync refused %s", tag);
-                return false;
-            }
-            g.pairEndMs = ClockMs() + static_cast<uint64_t>(endS * 1000.0f);
-            std::memcpy(g.ap, ap, sizeof g.ap);
-            TO1_LOG("mpn: %s: pair %s = %s on us + %s on slot %d, hand-off %.2f s", tag,
-                gameplay::ctxdown::At(cd).name, gameplay::ctxdown::At(cd).seg[0].att,
-                gameplay::ctxdown::At(cd).seg[0].vic, s, static_cast<double>(endS));
-            return true;
-        }
-
-        // ext mpn_deliver: blow k through the normal hit path
-        void Deliver(int s, int k, const char* why)
-        {
-            if (s < 0 || s >= kMaxPeers) return;
-            const NetPlayer& p = NetPlayers::BySlot(s);
-            if (!p.npcSid) return;
-            const uintptr_t vic = static_cast<uintptr_t>(DcManager::LookupObject(p.npcSid));
-            const uintptr_t att = NetPlayers::LocalPtr();
-            if (!vic) return;
-            const float dmg = Dmg(k);
-            net::hooks::PuppetTeleportScope allow;
-            net::engine::FireAttack(vic, att, Weapon(), 0, dmg, false);
-            TO1_LOG("mpn: blow %d dealt %.0f to slot %d (%s)", k + 1, static_cast<double>(dmg), s, why);
-        }
-
-        // ---- the victim's swing replica on the pinner's puppet (ext mpn_vic_swing) -----
-        // ps39: the last pair's attacker half is kept under the replica, then let go.
-        struct Out39 { uint32_t uid = 0; int slot = -1; uint64_t at = 0; } g_out39;
-        // mpn_byst_replica: the windup replica a bystander runs on the pinner's puppet
-        struct BystRep { uint64_t t = 0; int win = 0, row = 0; } g_bystRep[kMaxPeers];
-        bool g_bystCall = false;   // mpn_vic_swing: this call is a bystander's copy
-
-        bool BystOff()
-        {
-            static int v = -1;
-            static uint64_t at = 0;
-            const uint64_t n = ClockMs();
-            if (v < 0 || n - at > 2000) {
-                at = n;
-                const int o = engine::flag::Present("t2r-no-pin-byst-windup.txt") ? 1 : 0;
-                if (o != v) TO1_LOG("pin: bystander windup %s", o
-                    ? "OFF (t2r-no-pin-byst-windup.txt): bystanders get the pair STARTs only"
-                    : "ON - the pin blow's windup also goes to the other peers (MDPO_BYST), longer entry blend on the pin pair half");
-                v = o;
-            }
-            return v != 0;
-        }
-
-        void Out39Tick()
-        {
-            if (!g_out39.at || engine::frame::Count() < g_out39.at) return;
-            g_out39.at = 0;
-            const auto& ps = net::anim::paired::Get();
-            if (ps.role == 2 && ps.uid == g_out39.uid && ps.att == g_out39.slot)
-                net::anim::paired::AttOut((net::anim::paired::Ms() - ps.t0Ms) / 1000.0);
-        }
-
-        uint64_t SwingClip(const MpnRowT* r, uint64_t mv)
-        {
-            // the move record's clip when the engine has one, else the row's SP clip name
-            (void)mv;
-            return r && r->swing && r->swing[0] ? SID(r->swing) : 0;
-        }
-
-        void VicSwing(uint32_t slot, const MpnRowT* r, int win, uint64_t sentClip)
-        {
-            const uint64_t ent = melee_duel_parry::PuppetHandle(static_cast<int>(slot));
-            const uint64_t clip = sentClip ? sentClip : SwingClip(r, r && r->move[0] ? SID(r->move) : 0);
-            if (!ent || !clip || NetPlayers::BySlot(static_cast<int>(slot)).dead) {
-                TO1_LOG("mpn: swing %s on slot %u's puppet: %s", r ? r->move : "?", slot,
-                    !clip ? "no clip for the move here" : "no puppet");
-                return;
-            }
-            const auto& ps = net::anim::paired::Get();
-            int overHalf = 0;
-            if (ps.role == 2 && ps.att == static_cast<int>(slot) && ps.entAtt == ent) {
-                // the last pair's attacker half is kept under the replica for the longer
-                // crossfade + 1 tick (ps45/ps39)
-                overHalf = 1;
-                const int defer = static_cast<int>(0.30f * 60.0f) + 1;
-                g_out39.uid = ps.uid; g_out39.slot = static_cast<int>(slot);
-                g_out39.at = engine::frame::Count() + static_cast<uint64_t>(defer);
-                TO1_LOG("mpn: swing on slot %u's puppet: the last pair's attacker half is kept under it for %d ticks", slot, defer);
-            }
-            const char* clipName = r && r->swing && r->swing[0] ? r->swing : nullptr;
-            const float dur = clipName ? engine::anim::Len(SID("player"), clipName) : 0.0f;
-            if (!(dur > 0.2f)) {
-                TO1_LOG("mpn: swing %s: clip %llx not loaded here", r ? r->move : "?",
-                    static_cast<unsigned long long>(clip));
-                return;
-            }
-            const int ping = NetPlayers::BySlot(static_cast<int>(slot)).PingMs();
-            const float age = ping > 0 ? static_cast<float>(ping) * 0.5f : 40.0f;
-            const float sp = r && r->tc_ms > 0 && win > 0 ? static_cast<float>(r->tc_ms) / static_cast<float>(win) : 1.0f;
-            float ph = age * sp / 1000.0f / dur;
-            if (ph > 0.5f) ph = 0.5f;
-            const bool full = gameplay::melee_duel_tl::Partner(slot);
-            if (full) ph = 0.0f;
-            const float bl = (overHalf || g_bystCall) ? 0.30f : full ? 0.18f : 0.12f;   // PS45_PIN_SW_BLEND
-            const uint64_t res = engine::anim::AnimateFromSid(static_cast<StringId64>(ent),
-                static_cast<StringId64>(clip), bl, ph);
-            for (int l = 0; l < 4; ++l)
-                gameplay::motion::MoRateDc(ent, sp);   // per-layer rate of the replica
-            TO1_LOG("mpn: swing %s on slot %u's puppet (clip %llx at phase %.2f, speed x%.2f) -> %llx",
-                r ? r->move : "?", slot, static_cast<unsigned long long>(clip),
-                static_cast<double>(ph), static_cast<double>(sp), static_cast<unsigned long long>(res));
-        }
-
-        // ext mpn_end
-        void End(const char* why, int notify)
-        {
-            if (!g.active) return;
-            TO1_LOG("mpn: pin END (%s) after %d blow(s) on slot %u", why, g.blows, g.slot);
-            g.active = false;
-            g.qteOpen = false;
-            g.qteOpenMs = g.qteEndMs = 0;
-            g.pinRecentUntil = ClockMs() + 6000;
-            g_fin.endMs = ClockMs();
-            g.slot = 0;
-            (void)notify;
-        }
-
-        // ---- the weapon put away for the pin (ext mpn_stow_weapon / mpn_stow_tick) ----
-        struct Stow { uint64_t w = 0, endMs = 0, at = 0; int pend = 0, tries = 0; } g_stow;
-
-        void StowWeapon(int set, int uset)
-        {
-            if (uset == set) return;
-            const uint64_t held = DC::Call<"get-player-weapon-id">();
-            const uint64_t cw = engine::backpack_prop::CurrentWeapon();
-            const uint64_t w = held && held != ~0ULL ? held : (cw && cw != ~0ULL ? cw : 0);
-            PLAYER::HOLSTER_WEAPON_INSTANTLY(0, 0);
-            if (w) { g_stow.w = w; g_stow.pend = 1; g_stow.tries = 0; g_stow.endMs = 0; g_stow.at = ClockMs(); }
-            TO1_LOG("mpn: pin with a melee weapon (%llx, set %d): put away instantly - the pin runs on the %s set, drawn back after it",
-                static_cast<unsigned long long>(w), set, uset == core::kKnife ? "knife" : "fist");
-        }
-
-        // every frame: the stowed weapon stays away while the pin runs, back after it
-        void StowTick(uint64_t now)
-        {
-            if (!g_stow.pend || !g_stow.w) return;
-            if (g.active) {
-                const uint64_t held = DC::Call<"get-player-weapon-id">();
-                if (held == g_stow.w && g_stow.tries < 3) {
-                    PLAYER::HOLSTER_WEAPON_INSTANTLY(0, 0);
-                    g_stow.tries++;
-                }
-                return;
-            }
-            if (!g_stow.endMs) g_stow.endMs = now;
-            if (net::match::downed::IsDown() || engine::local_player::Health() <= 0.0f) {
-                g_stow.pend = 0;
-                return;
-            }
-            if (net::anim::paired::Active() && now - g_stow.endMs < 8000) return;   // the takedown plays first
-            const uint64_t w = g_stow.w;
-            g_stow.pend = 0;
-            PLAYER::INSTANT_DRAW_WEAPON_BY_NAME(w);
-            TO1_LOG("mpn: pin over: stowed weapon %llx drawn back", static_cast<unsigned long long>(w));
-        }
-
-        // ---- the finisher hand-off (ext mpn_fin_*) -------------------------------------
-        // The pin's last blow is the surface's own takedown. The ext re-plays the ctxdown
-        // plan the pin started from; natively the takedown is picked fresh over the same
-        // surface frame and started through ctxdown::Start.
-        bool MyLoc8(float o8[8]);
-
-        int PickTakedown(int slot, uint64_t vh, uint64_t apIn, float ap[7], int surf)
-        {
-            // a loaded wall / low-cover takedown row of our style that fits the bodies
-            const int kind = surf == MPN_WALL ? 1 : 2;
-            const uint64_t h = vh;
-            float vl[8], me[8];
-            if (!h || !MyLoc8(me)) return -1;
-            const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-            if (!std::isfinite(vt.Position.x)) return -1;
-            vl[0] = vt.Position.x; vl[1] = vt.Position.y; vl[2] = vt.Position.z; vl[3] = 1.0f;
-            vl[4] = vt.Rotation.x; vl[5] = vt.Rotation.y; vl[6] = vt.Rotation.z; vl[7] = vt.Rotation.w;
-            const float V[3] = { vl[0], vl[1], vl[2] };
-            (void)apIn;
-            int best = -1; float bsc = 1e9f;
-            for (int i = 0; i < gameplay::ctxdown::Count(); ++i) {
-                const auto& r = gameplay::ctxdown::At(i);
-                if (r.kind != kind) continue;
-                if (r.nseg <= 0 || engine::anim::Len(SID("player"), r.seg[0].att) <= 0.0f) continue;
-                const auto sp = gameplay::ctxdown::SpotsAt(i, h, g.ap, V, me, 0.0f);
-                if (!sp.ok || sp.mv > 1.2f || sp.da > 1.4f) continue;
-                const float sc = sp.mv + 0.5f * sp.da;
-                if (sc < bsc) { bsc = sc; best = i; }
-            }
-            if (best >= 0) std::memcpy(ap, g.ap, sizeof g.ap);
-            (void)slot;
-            return best;
-        }
-
-        void FinSave()
-        {
-            g_fin.ok = g.active;
-            g_fin.slot = static_cast<int>(g.slot);
-            g_fin.endMs = 0;
-            std::memcpy(g_fin.ap, g.ap, sizeof g_fin.ap);
-        }
-
-        void FinisherHook(int slot, uint64_t vh, const char* why)
-        {
-            int ok = 0;
-            if (g.active) {
-                if (net::anim::psync::Active()) net::anim::psync::Abort("pin finisher", true, net::anim::psync::kAbNone);
-                float ap[7];
-                const int row = PickTakedown(slot, vh, 0, ap, g.surf);
-                if (row >= 0) {
-                    float vl[8], me[8];
-                    vl[0] = vl[1] = vl[2] = 0.0f;
-                    const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(vh));
-                    if (std::isfinite(vt.Position.x)) { vl[0] = vt.Position.x; vl[1] = vt.Position.y; vl[2] = vt.Position.z; }
-                    MyLoc8(me);
-                    const float pv[3] = { vl[0], vl[1], vl[2] }, ml[3] = { me[0], me[1], me[2] };
-                    ok = gameplay::ctxdown::Start(slot, gameplay::ctxdown::At(row).name, ap, pv, ml, 0) >= 0;
-                }
-            }
-            if (!ok) Deliver(slot, g.blows - 1, "pin finisher refused - plain down hit");
-            TO1_LOG("mpn: pin final blow on slot %d (%s): %s", slot, why,
-                ok ? "the surface takedown started (ctxdown)" : "takedown refused - plain down hit");
-            if (ok) return;
-            End("lethal blow", 1);
-        }
-
-        bool MyLoc8(float o8[8])
-        {
-            const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-            if (!std::isfinite(t.Position.x)) return false;
-            o8[0] = t.Position.x; o8[1] = t.Position.y; o8[2] = t.Position.z; o8[3] = 1.0f;
-            o8[4] = t.Rotation.x; o8[5] = t.Rotation.y; o8[6] = t.Rotation.z; o8[7] = t.Rotation.w;
-            return true;
-        }
-
-    } // namespace
-
-    bool Off() noexcept { return OffFlag(); }
-
-    bool Active() noexcept { return g.active && !Off(); }
-
-    uint64_t RingAt() noexcept
-    {
-        // ext mpn_ring_at_f: the prompt's ring starts ring+grace before the contact
-        const uint64_t span = static_cast<uint64_t>(core::RingMs(false)) + static_cast<uint64_t>(core::kGraceMs);
-        const uint64_t r = g.qteEndMs > span ? g.qteEndMs - span : 0;
-        return r < g.qteOpenMs ? g.qteOpenMs : r;
-    }
-
-    bool PressEdge()
-    {
-        // ext mpn_press_edge: a fresh E / interact press
-        const bool e = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("interact")) || engine::window::KeyDown('E');
-        const bool edge = e && !g.prevPress;
-        g.prevPress = e;
-        return edge;
-    }
 
     void Tick()
     {
         const uint64_t now = ClockMs();
         const bool pe = PressEdge();   // this frame's press edge (tracked outside the window too)
         if (pe) { g.prevPressMs = g.lastPressMs; g.lastPressMs = now; }
-        Out39Tick();   // ps39: let go of the last pair's attacker half under the replica
+        AttOutDeferTick();   // ps39: let go of the last pair's attacker half under the replica
         // the wall probe behind the victim: read the answer of an earlier frame
         if (g.wallJob) {
             const float t = engine::raycast::RayT(g.wallJob);
@@ -472,7 +75,7 @@ namespace gameplay::melee_duel_pin {
                     const float hx = g.wallFrom[0] + (g.wallTo[0] - g.wallFrom[0]) * t;
                     const float hz = g.wallFrom[2] + (g.wallTo[2] - g.wallFrom[2]) * t;
                     const float dx = g.wallTo[0] - g.wallFrom[0], dz = g.wallTo[2] - g.wallFrom[2];
-                    const float dl = engine::math::HDistance(dx, dz);
+                    const float dl = engine::math::Len2(dx, dz);
                     const float yaw = dl > 0.01f ? std::atan2(-dx / dl, -dz / dl) : 0.0f;
                     float ap[7] = { hx, g.wallFrom[1], hz, 0.0f,
                                     std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
@@ -714,10 +317,10 @@ namespace gameplay::melee_duel_pin {
             // {5, 7, uid lo, uid hi} + [win lo, win hi, row, ?] + [u64 clip]
             if (len < 8 || Off() || BystOff() || slot == static_cast<uint32_t>(net::session::MySlot())) break;
             const uint64_t now = ClockMs();
-            if ((g.active && g.slot == static_cast<int>(slot))
+            if ((g.active && g.slot == slot)
                 || (net::anim::paired::Active() && net::anim::paired::Get().role == 2
                     && net::anim::paired::Get().att == static_cast<int>(slot))
-                || (g.active && static_cast<int>(slot) == g.slot && g.qteEndMs && now <= g.qteEndMs + 400)) break;   // we are its pin's victim / pinner
+                || (g.active && slot == g.slot && g.qteEndMs && now <= g.qteEndMs + 400)) break;   // we are its pin's victim / pinner
             const int win = buf[5] | (buf[6] << 8);
             if (buf[7] >= static_cast<int>(MPN_ROWS_N) || win < 100 || win > 1500) break;
             uint64_t sc = 0;
@@ -746,6 +349,7 @@ namespace gameplay::melee_duel_pin {
 
     int NoteHit(uint32_t slot, uint64_t w, float dmg)
     {
+        (void)w;   // logged only
         // ext mpn_note_hit: 1 = drop the blow (the pin takes it).
         const uint64_t now = ClockMs();
         // we escaped this blow: its pair is refused for 900 ms (ext vq_drop_until)

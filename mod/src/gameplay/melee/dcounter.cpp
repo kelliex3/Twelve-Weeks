@@ -507,13 +507,9 @@ namespace gameplay::dcounter {
                 saidUid = g_uid;
                 const uint64_t ae = g_onAtt ? SID("player") : PuppetHandle(g_slot);
                 if (ae && !engine::flag::Present("t2r-no-dodge-vox.txt"))
-                    {
-                        // ext dm_say: [body][vox][2][0] with a female speaker's own take
-                        uint64_t sid = SID("vox-eff-gen-fight-give-med");
-                        const uint64_t fem = net::audio::effort::EffortSid(ae, net::audio::effort::core::Kind::kGive);
-                        if (fem) sid = fem;
-                        DC::Call<"say">(ae, sid, 2, 0);
-                    }
+                    // ext dm_say: [body][vox][2][0] with a female speaker's own take
+                    net::audio::effort::SayEffort(ae, "vox-eff-gen-fight-give-med",
+                                                  net::audio::effort::core::Kind::kGive);
             }
         }
 

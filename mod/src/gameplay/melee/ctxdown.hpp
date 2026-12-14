@@ -30,6 +30,8 @@ namespace gameplay::ctxdown {
     };
 
     // One contextual-down row. ext CD_PAIRS element.
+    inline constexpr int kPairPullout = 8;   // Pair::kind: prone pull-out
+
     struct Pair {
         const char* name;
         int         kind;       // 1 wall, 2 low cover / ledge, 3+ the dodge counters, 7 duel, 8 prone pull-out

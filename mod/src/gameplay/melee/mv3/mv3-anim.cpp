@@ -9,8 +9,9 @@
 //
 // The full per-body presentation (puppet hold through psync's channel
 // suspension, phase re-seek, root spring, engine swing cancel) is the reference
-// mv3_anim.c; it is not ported because psync's puppet-suspension API is not in
-// this tree. Nothing here is runtime-verified.
+// mv3_anim.c. The puppet-suspension primitive now exists
+// (net::anim::psync::PuppetSuspend); the rest of that presentation is not
+// ported. Nothing here is runtime-verified.
 //
 // Log "mv3a:".
 

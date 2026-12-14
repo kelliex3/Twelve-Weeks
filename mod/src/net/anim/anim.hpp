@@ -50,6 +50,11 @@ void NetApplyRemoteAnim(int slot, uint64_t npcSid, const float* spine20);
 //   0 = weapon stowed -> no arm solve at all (this is also the reset value).
 void NetSetPuppetWeaponIk(int slot, float fade);
 
+// ext g_ps_pup[s].on: a puppet held by a pair half. Its replay is bypassed so
+// the holder drives the body; the engine runs the puppet's own animation.
+void SetPuppetSuspended(int slot, bool on);
+bool PuppetSuspended(int slot);
+
 // Immediately stop ONE puppet's anim replay: clears its drive pointers so the CreateAnimCmds /
 // PostAnim hooks no longer recognise (and write into) that puppet's AnimControl. Call this the
 // instant a puppet is dead / being killed / respawned -- continuing to replay onto a dying or
@@ -148,4 +153,4 @@ void     NetAnimClearSlot(int slot);
 // GetTickCount64() & 0x7fffffff). 0 = none. Used by the ghost-peer reaper as the mod's
 // stand-in for the ext's per-slot puppet pose-write counter.
 uint32_t NetAnimRxStampMs(int slot);
-void NetPuppetAnimInstall();
+void NetPuppetAnimInstall();

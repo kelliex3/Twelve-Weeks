@@ -13,6 +13,7 @@
 #include "engine/script/script.hpp"
 #include "engine/core/memory/memory.hpp"
 #include "log.hpp"
+#include "net/match/bloodbuild-core.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
@@ -27,17 +28,7 @@ namespace gameplay::melee_npcwind {
 
         inline bool OffFlag() { return engine::flag::Present("t2r-no-npc-windup.txt"); }
 
-        uint64_t ClockMs()
-        {
-            const double m = engine::frame::NowMs();
-            return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
-        }
-
-        // Blunt weapon classes: 1h blunt, 2h blunt.
-        bool IsBluntSet(int set)
-        {
-            return set == core::k1HBlunt || set == core::k2H;
-        }
+        uint64_t ClockMs() { return engine::frame::Ms(); }
 
         struct Entry {
             uint64_t coolUntil = 0;
@@ -55,7 +46,7 @@ namespace gameplay::melee_npcwind {
 
     } // namespace
 
-    bool On() { return !OffFlag(); }
+    bool On() noexcept { return !OffFlag(); }
 
     namespace {
         // ext NPCW_CLIP: the SP NPC -enter tell per class and variant

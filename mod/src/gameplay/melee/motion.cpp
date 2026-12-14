@@ -20,7 +20,10 @@
 #include <cstring>
 #include <windows.h>
 
+#include "gameplay/melee/motion.hpp"
+
 #include "log.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "net/match/match-liveness.hpp"
@@ -36,6 +39,9 @@ namespace gameplay::motion {
     inline constexpr int   MO_CSTAGES  = 12;
     inline constexpr uint32_t MO_F_HARD    = 0x01u;   // hard hand-off: never speed capped
     inline constexpr uint32_t MO_F_NOENG   = 0x02u;   // hot path: skip engine-pose lookup
+
+    // ext g_mo_esc: set when a >1.5 m step was turned into a teleport.
+    static int g_mo_esc = 0;
 
     // ---- per-source statistics --------------------------------------------------
     struct SrcStat {
@@ -61,7 +67,7 @@ namespace gameplay::motion {
     #define MO_SRC(name) ({ static int mo_i_ = -1; if (mo_i_ < 0) mo_i_ = SrcReg(name); mo_i_; })
 
     // ---- per-body state ---------------------------------------------------------
-    struct MoWrite { int src = 0; float step = -1.0f, eng = -1.0f, yaw = 0.0f; int tp = 0; };
+    struct MoSample { int src = 0; float step = -1.0f, eng = -1.0f, yaw = 0.0f; int tp = 0; };
     struct MoBody {
         uint64_t h = 0;
         bool valid = false;
@@ -69,7 +75,7 @@ namespace gameplay::motion {
         uint64_t pframe = 0, pt = 0;
         uint64_t frame = 0;
         int nw = 0;
-        MoWrite w[MO_WMAX];
+        MoSample w[MO_WMAX];
     };
     static MoBody g_body[MO_NBODY];
 
@@ -83,7 +89,7 @@ namespace gameplay::motion {
             if (g_body[i].pframe < oldest->pframe)
                 oldest = &g_body[i];
         }
-        std::memset(oldest, 0, sizeof *oldest);
+        *oldest = MoBody{};
         oldest->h = h;
         return oldest;
     }
@@ -155,7 +161,7 @@ namespace gameplay::motion {
     {
         float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]);
         float fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]);
-        return WrapDeg(std::atan2f(fx, fz) * 57.2957795f);
+        return WrapDeg(std::atan2(fx, fz) * 57.2957795f);
     }
 
     // ---- per-frame body flush ---------------------------------------------------
@@ -200,7 +206,7 @@ namespace gameplay::motion {
         int n = std::snprintf(line, sizeof line, "motion: %s frame %llu: %d writers [", bn,
                               (unsigned long long)r->frame, r->nw);
         for (int i = 0; i < r->nw && n < (int)sizeof line - 80; ++i) {
-            const MoWrite* w = &r->w[i];
+            const MoSample* w = &r->w[i];
             n += std::snprintf(line + n, sizeof line - n, "%s%s%s %.2f m", i ? ", " : "",
                                w->src >= 0 && w->src < g_nsrc ? g_src[w->src].name : "?",
                                w->tp ? " TP" : "",
@@ -254,11 +260,11 @@ namespace gameplay::motion {
         if (!(fl & MO_F_NOENG)) {
             // engine pose via puppet locator
             const Transform et = body == SID("player") ? LOCATOR::GET_TRANSFORM(SID("player")) : Transform{};
-            const float* ep = body == SID("player") ? et.Position : nullptr;
+            const float* ep = body == SID("player") ? &et.Position.x : nullptr;
             if (ep && std::isfinite(ep[0]) && std::isfinite(ep[1]) && std::isfinite(ep[2]) && std::fabs(ep[0]) < 1e6f) {
                 float dx = pos[0] - ep[0], dy = pos[1] - ep[1], dz = pos[2] - ep[2];
                 eng = std::sqrt(dx * dx + dy * dy + dz * dz);
-                if (quat) yaw = WrapDeg(yq - YawOfQuat(et.Rotation));
+                if (quat) yaw = WrapDeg(yq - YawOfQuat(&et.Rotation.x));
             }
         }
         if (prev_ok && quat)
@@ -283,7 +289,7 @@ namespace gameplay::motion {
             if (s) { ++s->tps; s->tpsum += z; if (z > s->tpmax) s->tpmax = z; if (z > 0.5f) ++s->tp_big; }
         }
         if (r->nw < MO_WMAX) {
-            MoWrite* w = &r->w[r->nw++];
+            MoSample* w = &r->w[r->nw++];
             w->src = src; w->step = step; w->eng = eng; w->yaw = yaw > dyaw ? yaw : dyaw; w->tp = tele;
         }
         return changed;
@@ -336,7 +342,7 @@ namespace gameplay::motion {
         if (!pos || !rot) return;
         Vector3 v{pos[0], pos[1], pos[2]};
         float h = YawOfQuat(rot);
-        Quaternion q{0.0f, std::sinf(h * 0.5f), 0.0f, std::cosf(h * 0.5f)};
+        Quaternion q{0.0f, std::sin(h * 0.5f), 0.0f, std::cos(h * 0.5f)};
         uint64_t bf = MEMORY::ALLOC_BOUND_FRAME(v, q);
         DC::Call<"set-object-locator">(SID("player"), bf);
         (void)src; (void)flags;
@@ -389,7 +395,7 @@ namespace gameplay::motion {
         if (slot < 0) {
             slot = old;
             if (g_rate[slot].n) RateFlush(slot);
-            std::memset(&g_rate[slot], 0, sizeof g_rate[slot]);
+            g_rate[slot] = {};
             g_rate[slot].ent = b[0];
             g_rate[slot].layer = (int)b[2];
             g_rate[slot].clip = b[3];
@@ -418,20 +424,27 @@ namespace gameplay::motion {
     } g_cs[MO_CSTAGES];
     static int g_ncs = 0;
 
+    // ext g_mo_cap: capping is a file opt-in; logging is on by default.
+    static bool Cap() { return engine::flag::Present("t2r-motion-cap.txt"); }
+    static bool LogOff() { return engine::flag::Present("t2r-motion-log-off.txt"); }
+
     static float PitchOfQuat(const float* q)
     {
         float fy = 2.0f * (q[1] * q[2] - q[3] * q[0]);
-        if (fy > 1.0f) fy = 1.0f; if (fy < -1.0f) fy = -1.0f;
-        return std::asinf(fy) * 57.2957795f;
+        if (fy > 1.0f) fy = 1.0f;
+        if (fy < -1.0f) fy = -1.0f;
+        return std::asin(fy) * 57.2957795f;
     }
+
+    // per-frame camera-native notes (two alternating buffers)
+    static uint64_t g_cnat_frame = 0;
+    static int g_cnat_ix = 0;
+    static int g_ncnat[2] = {};
+    static const char* g_cnat[2][8] = {};
 
     static void CamNote(const char* what)
     {
         uint64_t fr = engine::frame::Count() ? engine::frame::Count() : 1;
-        static uint64_t g_cnat_frame = 0;
-        static int g_cnat_ix = 0;
-        static int g_ncnat[2] = {};
-        static const char* g_cnat[2][8] = {};
         if (g_cnat_frame != fr) { g_cnat_ix ^= 1; g_ncnat[g_cnat_ix] = 0; g_cnat_frame = fr; }
         int n = g_ncnat[g_cnat_ix];
         for (int i = 0; i < n; ++i)
@@ -552,7 +565,7 @@ namespace gameplay::motion {
             g_src[i] = SrcStat{};
             g_src[i].name = nm;
         }
-        std::memset(g_pair, 0, sizeof g_pair);
+        for (SrcPair& p : g_pair) p = SrcPair{};
         g_npair = 0;
         g_frame0 = 0;
     }
@@ -593,8 +606,8 @@ namespace gameplay::motion {
 // ---- public API ----------------------------------------------------------------
 namespace gameplay::motion {
 
-    bool On() { return Cap(); }
-    bool LogOn() { return kLogOnByDefault && !LogOff(); }
+    bool On() noexcept { return Cap(); }
+    bool LogOn() noexcept { return kLogOnByDefault && !LogOff(); }
 
     void MoWrite(uint64_t ent, const void* buf, const char* src, int a)
     {
@@ -651,7 +664,7 @@ namespace gameplay::motion {
         if (!pos) return;
         Vector3 v{pos[0], pos[1], pos[2]};
         float h = yaw * 0.0174532925f;
-        Quaternion q{0.0f, std::sinf(h * 0.5f), 0.0f, std::cosf(h * 0.5f)};
+        Quaternion q{0.0f, std::sin(h * 0.5f), 0.0f, std::cos(h * 0.5f)};
         uint64_t bf = MEMORY::ALLOC_BOUND_FRAME(v, q);
         DC::Call<"set-object-locator">(ent, bf);
     }

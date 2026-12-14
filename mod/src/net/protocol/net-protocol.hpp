@@ -185,6 +185,10 @@ enum NetEventType : uint8_t {
     // cutover.
     NEVT_SCOPE_GLINT = 0x91,
 
+    // Ported from tools/ext/pairtest.c (MSG_PAIRTEST): the dev paired-move test
+    // harness. Pinned to the ext's own byte 0x92.
+    NEVT_PAIRTEST = 0x92,
+
     // Ported from tools/ext/backpack.c (MSG_BACKPACK): the TAB backpack (crafting / shop) as
     // other players see it. One byte carries three shapes, dispatched on data[0] (see
     // net/match/backpack.cpp):

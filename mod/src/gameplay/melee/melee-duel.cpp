@@ -244,6 +244,7 @@ namespace gameplay::melee_duel {
         const uint64_t now = NowMs();
         if (op == 0) {                   // MDUO_LATE
             g_lateRx[slot] = now;
+            melee_dodge::NoteLateRelease(now);
             TO1_LOG("DUEL: u%04x slot %u ruled our dodge press TOO LATE - its blow lands", uid, slot);
             return 1;
         }

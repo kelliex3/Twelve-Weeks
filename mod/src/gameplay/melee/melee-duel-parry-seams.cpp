@@ -93,6 +93,7 @@ namespace gameplay::melee_duel_parry {
         auto& st = melee_duel::State();
         if (!st.swOn) return;
         st.swOn = false; st.swDone = true;
+        st.swCutMs = engine::frame::Ms();   // ps41: a pair half that starts now takes the body out of its own swing
         TO1_LOG("DUEL: our swing stopped (%s)", why ? why : "?");
     }
     void MduOwnSwingCancel(const char* why) noexcept
@@ -272,10 +273,7 @@ namespace gameplay::melee_duel_parry {
         // [body][vox][2][0], with a female speaker's own take.
         if (!ent || ent == ~0ULL || !tag) return;
         const char* vox = strength >= 2 ? "vox-eff-gen-fight-give-wpn-med" : "vox-eff-gen-fight-give-med";
-        uint64_t sid = SID(vox);
-        const uint64_t fem = net::audio::effort::EffortSid(ent, net::audio::effort::core::Kind::kGive);
-        if (fem) sid = fem;
-        DC::Call<"say">(ent, sid, 2, 0);
+        net::audio::effort::SayEffort(ent, vox, net::audio::effort::core::Kind::kGive);
     }
     bool EsfxPlay(const char* ev, uint64_t ent, const char* joint) noexcept
     {

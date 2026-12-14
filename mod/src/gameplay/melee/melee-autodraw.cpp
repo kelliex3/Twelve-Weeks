@@ -20,6 +20,8 @@
 #include "engine/script/entity/local-player.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
+#include "engine/script/entity/object.hpp"
+#include "engine/types/draw-control.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
@@ -237,8 +239,8 @@ namespace gameplay::melee_autodraw {
     // held melee item, past the spawn window, it is drawn into the hand (default) or
     // holstered (t2r-pickup-to-bag.txt). t2r-no-pickup-stow.txt = off.
     // The ext gates on the item's never-drawn draw-control byte (w+0x1b0 -> dc+0x48 == 0
-    // and 0x49 / 0x4a == 0xff); the item process is not exposed natively, so a per-life
-    // ledger stands in for that byte: a handled item is not handled again this life.
+    // and 0x49 / 0x4a == 0xff): DrawControl::NeverDrawn through the item process. A
+    // per-life ledger stands in only when that process is not readable.
     void PickStow()
     {
         // A down / death is a new life: the carried items are re-checked on the next one.
@@ -262,10 +264,20 @@ namespace gameplay::melee_autodraw {
             if (id == held) continue;
             const uint64_t has = PLAYER::HAS_WEAPON(id);
             if (has == ~0ULL || !(has & 0xffu)) continue;
-            bool done = false;
-            for (int k = 0; k < g.pickN; ++k) if (g.pickHandled[k] == id) { done = true; break; }
-            if (done) continue;
-            if (g.pickN < static_cast<int>(sizeof g.pickHandled / sizeof g.pickHandled[0]))
+            // Never drawn? The item process's draw control is the real answer;
+            // the per-life ledger stands in only when it is not readable.
+            const auto dc = engine::draw_control::Open(
+                engine::object::ProcessOf(static_cast<StringId64>(id)));
+            bool never = false;
+            if (dc) {
+                never = dc.dc->NeverDrawn();
+            } else {
+                bool done = false;
+                for (int k = 0; k < g.pickN; ++k) if (g.pickHandled[k] == id) { done = true; break; }
+                never = !done;
+            }
+            if (!never) continue;
+            if (!dc && g.pickN < static_cast<int>(sizeof g.pickHandled / sizeof g.pickHandled[0]))
                 g.pickHandled[g.pickN++] = id;
             if (!engine::flag::Present(kPickupToBag)) {
                 const uint64_t r = XrDraw(id);

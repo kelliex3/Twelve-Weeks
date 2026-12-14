@@ -68,6 +68,7 @@ namespace gameplay::melee_duel {
         bool on = false; int slot = -1; bool swOn = false; bool swDone = false;
         bool swLethal = false; uint64_t swT0 = 0; uint64_t swEnd = 0;
         uint64_t psUid = 0; int role = 0; uint64_t move = 0;
+        uint64_t swCutMs = 0;   // ps41: when our running swing was last cut
         uint16_t uid = 0;
         float swD = 0.0f;
         uint64_t md50PriUntil = 0;   // ps50 dodger priority: our press lock runs to the partner's contact

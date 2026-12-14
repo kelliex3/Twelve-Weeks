@@ -75,7 +75,7 @@ namespace gameplay::melee_hit_react {
                 b[0] |= kFPunch;
             std::memcpy(b + 1, &sid, 8);
             std::memcpy(b + 9, &cut, 2);
-            g_sink->SendMessage(b);
+            g_sink->SendWire(b);
         }
 
         void SendNoReaction(int landed, bool punch)
@@ -88,7 +88,7 @@ namespace gameplay::melee_hit_react {
                 b[0] |= kFPunch;
             if (landed >= 2)
                 b[0] |= PainBits(1);
-            g_sink->SendMessage(b);
+            g_sink->SendWire(b);
         }
 
         void StopPuppet(uint8_t slot)
@@ -126,6 +126,100 @@ namespace gameplay::melee_hit_react {
     void SetPunchEnabled(bool enabled) noexcept { g_punch = enabled; }
     void SetPredictionEnabled(bool enabled) noexcept { g_predict = enabled; }
 
+    // ---- the reaction pool (ext MHR_POOL / MHR_2H) --------------------------------
+    namespace {
+
+        const PoolRow kPool[] = {
+        { "hip-front-left-from-left-a", 0, 0, 0 }, { "hip-front-left-from-right-a", 0, 0, 0 }, { "hip-front-left-from-right-b", 0, 0, 0 }, { "hip-front-right-from-left-a", 0, 0, 0 },
+        { "hip-front-right-from-left-b", 0, 0, 0 }, { "hip-front-right-from-left-c", 0, 0, 0 }, { "hip-front-right-from-right-a", 0, 0, 0 }, { "hip-front-right-from-right-b", 0, 0, 0 },
+        { "chest-front-horizontal-a", 0, 1, 0 }, { "chest-front-upward-a", 0, 1, 0 }, { "rt-ft-chest-front-horizontal-a", 0, 1, 0 }, { "chest-front-downward-a", 0, 1, 0 },
+        { "chest-front-downward-b", 0, 1, 0 }, { "head-front-a", 0, 2, 0 }, { "head-front-b", 0, 2, 0 }, { "head-front-c", 0, 2, 0 },
+        { "head-front-d", 0, 2, 0 }, { "chest-front-downward-c", 0, 2, 0 }, { "hip-back-left-from-left-a", 1, 0, 0 }, { "hip-back-left-from-left-b", 1, 0, 0 },
+        { "hip-back-left-from-right-a", 1, 0, 0 }, { "hip-back-left-from-right-b", 1, 0, 0 }, { "hip-back-left-from-right-c", 1, 0, 0 }, { "hip-back-left-from-right-d", 1, 0, 0 },
+        { "hip-back-right-from-left-a", 1, 0, 0 }, { "hip-back-right-from-right-a", 1, 0, 0 }, { "back-left-shoulder-from-left-a", 1, 1, 0 }, { "back-left-shoulder-from-right-a", 1, 1, 0 },
+        { "back-left-shoulder-from-right-b", 1, 1, 0 }, { "back-left-shoulder-from-right-c", 1, 1, 0 }, { "back-right-shoulder-from-left-a", 1, 1, 0 }, { "back-right-shoulder-from-right-a", 1, 1, 0 },
+        { "back-right-shoulder-from-right-b", 1, 1, 0 }, { "chest-back-upward-a", 1, 1, 0 }, { "back-center-a", 1, 2, 0 }, { "back-center-b", 1, 2, 0 },
+        { "back-center-c", 1, 2, 0 }, { "back-center-upward-a", 1, 2, 0 }, { "head-back-center-a", 1, 2, 0 }, { "head-back-center-b", 1, 2, 0 },
+        { "head-back-center-c", 1, 2, 0 }, { "left-upward-a", 2, 0, 0 }, { "left-upward-b", 2, 0, 0 }, { "left-horizontal-a", 2, 1, 0 },
+        { "left-horizontal-b", 2, 1, 0 }, { "left-horizontal-c", 2, 1, 0 }, { "left-horizontal-d", 2, 1, 0 }, { "left-downward-a", 2, 1, 0 },
+        { "head-left-a", 2, 2, 0 }, { "right-upward-a", 3, 0, 0 }, { "right-shoulder-from-left-a", 3, 0, 0 }, { "right-shoulder-from-left-b", 3, 0, 0 },
+        { "right-shoulder-from-right-a", 3, 0, 0 }, { "right-shoulder-from-right-b", 3, 0, 0 }, { "right-horizontal-a", 3, 1, 0 }, { "head-right-a", 3, 2, 0 },
+        { "head-right-b", 3, 2, 0 },
+        };
+        constexpr int kPoolN = static_cast<int>(sizeof kPool / sizeof *kPool);
+        // the 2-handed reaction clips (only the back-centre ones exist)
+        const char* const kPool2H[] = {
+            "ellie-2h-hr-back-center-a", "ellie-2h-hr-back-center-b", "ellie-2h-hr-back-center-c",
+        };
+        constexpr int kPool2HN = static_cast<int>(sizeof kPool2H / sizeof *kPool2H);
+
+        uint64_t PoolSid(int k)
+        {
+            char b[96];
+            std::snprintf(b, sizeof b, "ellie-1h-hr-%s", kPool[k].name);
+            return ToStringId64(b);
+        }
+
+    } // namespace
+
+    uint64_t PoolSidOf(int index) noexcept
+    {
+        if (index >= 100)
+            return index < 100 + kPool2HN ? ToStringId64(kPool2H[index - 100]) : 0;
+        return index >= 0 && index < kPoolN ? PoolSid(index) : 0;
+    }
+
+    int PickPoolClip(int dir, int str, int twoH, int ang, int hand,
+                     uint64_t avoidSid, uint32_t roll,
+                     bool (*loaded)(uint64_t sid), int* usedStr) noexcept
+    {
+        if (!loaded || dir < 0 || dir > 3)
+            return -1;
+        if (str < 0) str = 0;
+        if (str > 2) str = 2;
+        static const char* const AN[3] = { "horizontal", "downward", "upward" };
+        static const int ORD[3][3] = { { 0, 1, 2 }, { 1, 0, 2 }, { 2, 1, 0 } };
+        for (int oi = 0; oi < 3; ++oi) {
+            const int s = ORD[str][oi];
+            int cand[80], score[80], n = 0, best = -1;
+            for (int k = 0; k < kPoolN; ++k) {
+                if (kPool[k].dir != dir || kPool[k].str != s || kPool[k].twoH > twoH)
+                    continue;
+                const uint64_t sid = PoolSid(k);
+                if (!loaded(sid) || sid == avoidSid)
+                    continue;
+                int sc = 0;
+                if (ang >= 0 && ang < 3 && std::strstr(kPool[k].name, AN[ang]))
+                    sc += 2;
+                // his right hand swings in from our left
+                if (hand >= 0 && std::strstr(kPool[k].name, hand ? "from-left" : "from-right"))
+                    sc += 1;
+                cand[n] = k; score[n] = sc;
+                if (sc > best) best = sc;
+                ++n;
+            }
+            if (s == 2 && twoH && dir == 1)
+                for (int k = 0; k < kPool2HN && n < 79; ++k) {
+                    const uint64_t sid = ToStringId64(kPool2H[k]);
+                    if (loaded(sid) && sid != avoidSid) {
+                        cand[n] = 100 + k; score[n] = 1;
+                        if (best < 1) best = 1;
+                        ++n;
+                    }
+                }
+            if (!n)
+                continue;
+            int pick[80], m = 0;
+            for (int i = 0; i < n; ++i)
+                if (score[i] == best)
+                    pick[m++] = cand[i];
+            if (usedStr)
+                *usedStr = s;
+            return pick[roll % static_cast<uint32_t>(m)];
+        }
+        return -1;
+    }
+
     Strength DeriveStrength(BlowClass cls, float damage, bool* twoHanded)
     {
         const bool weapon = cls != kFist;
@@ -144,6 +238,7 @@ namespace gameplay::melee_hit_react {
 
     bool OnBlowTaken(int slot, const Blow& blow, const VictimGates& gates)
     {
+        (void)slot;   // logged only
         if (!g_sink)
             return false;
         const uint64_t now = g_sink->NowMs();
@@ -206,7 +301,7 @@ namespace gameplay::melee_hit_react {
         b[0] = kFLeft;
         std::memcpy(b + 1, &g_v.sid, 8);
         if (g_sink)
-            g_sink->SendMessage(b);
+            g_sink->SendWire(b);
         g_v.active = false;
         g_v.sid = 0;
     }
@@ -388,6 +483,12 @@ namespace gameplay::melee_hit_react {
         if (!ent || !sid) return;
         if (blend < 0.10f) blend = 0.10f;   // blend 0 drops layer state; floor 0.10 s
         DC::Call<"stop-animating">(ent, 2u /* ANIM_LAYER */, blend, sid, 0u);
+    }
+
+    void SetPuppetReactionEnd(uint8_t slot, uint64_t endMs) noexcept
+    {
+        if (slot < kMaxPeers)
+            g_puppet[slot].end = endMs;
     }
 
 } // namespace gameplay::melee_hit_react

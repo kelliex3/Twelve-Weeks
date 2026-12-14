@@ -12,6 +12,12 @@ namespace net::match::skills {
     namespace core = net::match::skills::core;
     namespace sync = net::match::skill_sync;
 
+    float FootworkMul() noexcept
+    {
+        const int l = Skl(net::match::skill_sync::core::kFootwork);
+        return l >= 3 ? 0.80f : l == 2 ? 0.85f : l == 1 ? 0.90f : 1.0f;
+    }
+
     void Reset() { ResetIronFree(); }
     void Tick() {}
     void OnSpawn() { ResetIronFree(); }

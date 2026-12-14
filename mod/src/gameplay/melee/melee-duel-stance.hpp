@@ -35,7 +35,7 @@ namespace gameplay::melee_duel_stance {
     void Reset();
 
     // native seams
-    uint64_t MdgClipLen(uint64_t sid); // mdg_clip_len
+    float MdgClipLen(uint64_t sid); // mdg_clip_len (s)
     uint64_t MhrAnimate(uint64_t ent, uint64_t sid, float phase, float blend); // mhr_animate
     void MhrStop(uint64_t ent, uint64_t sid, float blend); // mhr_stop
     float PsyncPhase(uint64_t ent, uint64_t sid); // psync_phase
