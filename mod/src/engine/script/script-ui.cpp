@@ -126,9 +126,9 @@ namespace HUD
         return floatFromUint64(blackFade);
     }
 
-    void FADE_TO_BLACK(float timeToFade, float blackHold)
+    void FADE_TO_BLACK(float timeToFade, float blackHold, float a3, float a4)
     {
-        DC::Call<"fade-to-black">(timeToFade, blackHold, 0, 0);
+        DC::Call<"fade-to-black">(timeToFade, blackHold, a3, a4);
     }
 
     void SHOW_NOTIFICATION(const char* message, float durationSeconds, int messageType, StringId64 customCipherId)

@@ -12,6 +12,7 @@
 
 #include "log.hpp"           // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/config/flag.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/input/menu-input.hpp"
@@ -895,7 +896,7 @@ namespace net::ui::postmatch {
             const int lost = mode == 2 && atk ? c.levl : 0;
             const int join = mode == 2 && !atk ? c.levg : 0;
             float p = mode == 2 ? EvRamp(el, kEvTGo, kEvTHit - kEvTGo) : 0.0f;
-            p = p * p * (3.0f - 2.0f * p);
+            p = engine::math::SmoothStep(p);
             int na = atk ? 6 + EvLossPct(day, 0) / 8
                  : mode == 1 ? 6 : (join ? (join < 10 ? join : 10) : 4);
             if (na > kActors) na = kActors;

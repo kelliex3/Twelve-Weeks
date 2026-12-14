@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -142,14 +143,14 @@ namespace net::ui::choose::core {
     inline float Ease(float t)
     {
         t = std::max(0.0f, std::min(1.0f, t));
-        return t * t * (3.0f - 2.0f * t);
+        return ::engine::math::SmoothStep(t);
     }
 
     // side_ease (side_tick): the page crossfade and its entrance / exit ramps.
     inline float SideEase(float t)
     {
         t = std::max(0.0f, std::min(1.0f, t));
-        return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
+        return ::engine::math::SmootherStep(t);
     }
 
     inline float ClampA(float a)

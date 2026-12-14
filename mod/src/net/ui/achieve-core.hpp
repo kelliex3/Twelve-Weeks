@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -130,7 +131,7 @@ namespace net::ui::achieve::core {
     {
         if (t <= 0.0f) return 0.0f;
         if (t >= 1.0f) return 1.0f;
-        return t * t * (3.0f - 2.0f * t);
+        return engine::math::SmoothStep(t);
     }
 
     // achievements.wire_text: "ACH <unlocked> <tot>\n" then up to kMax rows of

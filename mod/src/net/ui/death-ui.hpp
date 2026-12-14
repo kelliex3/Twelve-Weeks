@@ -1,6 +1,7 @@
 #include "sid/sid.hpp"
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -60,7 +61,7 @@ namespace net::ui::death_ui {
             if (static_cast<int64_t>(el) <= from) return 0.0f;
             if (static_cast<int64_t>(el) >= to)   return 1.0f;
             const float x = float(int64_t(el) - from) / float(to - from);
-            return x * x * (3.0f - 2.0f * x);
+            return engine::math::SmoothStep(x);
         }
 
         struct Track {

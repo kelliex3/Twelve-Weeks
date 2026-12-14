@@ -3,6 +3,7 @@
 // sidecar. The native owner owns the DC camera / render / fade calls.
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -19,7 +20,6 @@ namespace menu::titlebg::core {
     inline constexpr float kPitchDeg = 0.06f, kPitchS = 31.0f;
     inline constexpr float kPosM = 0.04f;
     inline constexpr float kRampS = 4.0f;
-    inline constexpr float kTau = 6.28318530f;
 
     inline constexpr int kBootHits = 6, kBootRs = 3;
     inline constexpr uint64_t kBootSettleMs = 2500, kBootMaxMs = 9000;
@@ -53,7 +53,7 @@ namespace menu::titlebg::core {
     {
         if (t <= 0.0f) return 0.0f;
         if (t >= 1.0f) return 1.0f;
-        return t * t * (3.0f - 2.0f * t);
+        return engine::math::SmoothStep(t);
     }
 
     // The first frame is exactly the file/default pose; the sway eases in over
@@ -67,11 +67,11 @@ namespace menu::titlebg::core {
         const float t = static_cast<float>(now >= t0 ? now - t0 : 0) / 1000.0f;
         const float k = Ease(t / kRampS);
         Pose out;
-        out.p[0] = src[0] + k * kPosM * std::sin(kTau * t / 61.0f);
-        out.p[1] = src[1] + k * kPosM * 0.5f * std::sin(kTau * t / 37.0f + 0.7f);
-        out.p[2] = src[2] + k * kPosM * std::sin(kTau * t / 53.0f + 2.1f);
-        out.yaw = src[3] + k * kYawDeg * std::sin(kTau * t / kYawS);
-        out.pitch = src[4] + k * kPitchDeg * std::sin(kTau * t / kPitchS + 1.3f);
+        out.p[0] = src[0] + k * kPosM * std::sin(engine::math::kTwoPi * t / 61.0f);
+        out.p[1] = src[1] + k * kPosM * 0.5f * std::sin(engine::math::kTwoPi * t / 37.0f + 0.7f);
+        out.p[2] = src[2] + k * kPosM * std::sin(engine::math::kTwoPi * t / 53.0f + 2.1f);
+        out.yaw = src[3] + k * kYawDeg * std::sin(engine::math::kTwoPi * t / kYawS);
+        out.pitch = src[4] + k * kPitchDeg * std::sin(engine::math::kTwoPi * t / kPitchS + 1.3f);
         out.fov = Fov(src);
         return out;
     }
@@ -80,14 +80,11 @@ namespace menu::titlebg::core {
     inline void Quat(float yawDeg, float pitchDeg, float q[4]) noexcept
     {
         if (!q) return;
-        const float cy = std::cos(yawDeg * 0.5f * 3.14159265f / 180.0f);
-        const float sy = std::sin(yawDeg * 0.5f * 3.14159265f / 180.0f);
-        const float cp = std::cos(pitchDeg * 0.5f * 3.14159265f / 180.0f);
-        const float sp = std::sin(pitchDeg * 0.5f * 3.14159265f / 180.0f);
-        q[0] = cy * sp;
-        q[1] = sy * cp;
-        q[2] = -sy * sp;
-        q[3] = cy * cp;
+        const float hy = engine::math::DegToRad(yawDeg) * 0.5f;
+        const float hp = engine::math::DegToRad(pitchDeg) * 0.5f;
+        const float qy[4] = { 0.0f, std::sin(hy), 0.0f, std::cos(hy) };
+        const float qp[4] = { std::sin(hp), 0.0f, 0.0f, std::cos(hp) };
+        engine::math::QMul(qy, qp, q);
     }
 
     struct Layer {

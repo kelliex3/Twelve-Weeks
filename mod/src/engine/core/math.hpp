@@ -216,6 +216,13 @@ namespace engine::math {
         return u * u * (3.0f - 2.0f * u);
     }
 
+    // Cosine ease 0..1 (clamped): 0.5 - 0.5 cos(pi u).
+    inline float CosEase(float u) noexcept
+    {
+        u = Clamp(u, 0.0f, 1.0f);
+        return 0.5f - 0.5f * std::cos(kPi * u);
+    }
+
     // Smootherstep 0..1 (clamped): 6u^5 - 15u^4 + 10u^3 (zero 1st and 2nd
     // derivative at both ends).
     inline float SmootherStep(float u) noexcept

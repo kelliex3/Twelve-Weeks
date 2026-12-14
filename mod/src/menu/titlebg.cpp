@@ -53,7 +53,7 @@ namespace menu::titlebg {
 
         void BlackCover(float fadeS)
         {
-            DC::Call<"fade-to-black">(0.0f, 0.0f, fadeS, 0.0f);
+            HUD::FADE_TO_BLACK(0.0f, 0.0f, fadeS, 0.0f);
         }
 
         void ReadPose(uint64_t now)

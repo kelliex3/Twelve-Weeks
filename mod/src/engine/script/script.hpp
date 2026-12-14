@@ -471,7 +471,7 @@ namespace HUD
 	void SHOW_READ_PAGE(StringId64 cipher);
 	void SET_READ_PAGE_VISIBILITY(bool toggle);
 	float GET_BLACK_FADE(); // Returns 1.0f if screen is black
-	void FADE_TO_BLACK(float timeToFade, float blackHold);
+	void FADE_TO_BLACK(float timeToFade, float blackHold, float a3 = 0.0f, float a4 = 0.0f);
 
 	void SHOW_NOTIFICATION(const char* message, float durationSeconds, int messageType = 1, StringId64 customCipherId = SID("CUSTOM_CIPHER_MESSAGE")); // Requires modification of text/eng.common and uke.common (uk english) to add CUSTOM_CIPHER_MESSAGE as an entry.
 	void SHOW_NOTIFICATION_CIPHER(StringId64 cipherId, float durationSeconds, int messageType = 1);
@@ -598,6 +598,10 @@ namespace ENTITY
 	StringId64 SPAWN_OBJECT(StringId64 object, StringId64 processType);
 	uint64_t SPAWN_EXPLOSION(StringId64 explosionId, Vector3 position);
 	StringId64 SPAWN_ENTITY(StringId64 spawnerName, Vector3 position, Quaternion rotation, StringId64 customLook = 0);
+	// spawn-entity: the plain spawner spawn (no position / look arguments).
+	StringId64 SPAWN(StringId64 spawnerName);
+	// send-event(event, entity): deliver an engine event to an object.
+	void SEND_EVENT(StringId64 event, StringId64 entity);
 	void PRINT_ENTITY_INFO(StringId64 entity);
 	bool KILL_ENTITY(StringId64 entity);
 	float GET_HEALTH(StringId64 entity);

@@ -10,6 +10,7 @@
 // CLAN, 2 = back / close, 0 = keep going. kJournal is the separate "READ THE
 // JOURNAL" edge (the ext pushes to1/clan13 without returning a value).
 
+#include "engine/core/math.hpp"
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -153,7 +154,7 @@ namespace net::clan::end::core {
     }
 
     // ---- pacing (all seconds are relative to the phase clock) ---------------
-    inline float Ease(float u) { u = u < 0.0f ? 0.0f : u > 1.0f ? 1.0f : u; return u * u * (3.0f - 2.0f * u); }
+    inline float Ease(float u) { return engine::math::SmoothStep(u); }
     inline float Ramp(float t, float a, float b) { return Ease((t - a) / (b - a)); }
 
     // ce_roll_end(): the faces, their chalk strikes and the subline settle.

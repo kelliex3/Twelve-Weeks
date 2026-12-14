@@ -97,7 +97,7 @@ namespace menu::sendoff::core {
     {
         const float x = t >= kDipMs ? 1.0f : static_cast<float>(t) / static_cast<float>(kDipMs);
         const float low = std::pow(10.0f, kDipDb / 20.0f);
-        return 1.0f + (low - 1.0f) * (0.5f - 0.5f * std::cos(engine::math::kPi * x));
+        return 1.0f + (low - 1.0f) * engine::math::CosEase(x);
     }
 
     [[nodiscard]] inline float BlackFade(uint64_t t) noexcept

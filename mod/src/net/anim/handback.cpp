@@ -149,7 +149,7 @@ namespace net::anim::handback {
             (now - static_cast<double>(e.firstMs)) / (static_cast<double>(e.win) * 1000.0));
         if (u >= 1.0f) { End(s, "done"); return false; }
         const float uk = u < 0.0f ? 0.0f : u;
-        const float k = 1.0f - uk * uk * (3.0f - 2.0f * uk);   // offset weight: 1 -> 0, smoothstep
+        const float k = 1.0f - engine::math::SmoothStep(uk);   // offset weight: 1 -> 0
         float o[8] = {};
         for (int i = 0; i < 3; ++i)
             o[i] = net[i] + e.offP[i] * k;

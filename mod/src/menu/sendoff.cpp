@@ -101,7 +101,7 @@ namespace menu::sendoff {
             pcm::StopFaction(fadeMs);
             if (killBirds) KillBirds(why);
             if (g.blackAt)
-                DC::Call<"fade-to-black">(0.0f, 0.0f, 0.5f, 0.0f);
+                HUD::FADE_TO_BLACK(0.0f, 0.0f, 0.5f, 0.0f);
             engine::widget::Alpha(engine::widget::Page("anim-group"), 1.0f);
             engine::pcm::SetSessionVolume(1.0f);
             TO1_LOG("sendoff: stopped (%s)\n", why);
@@ -168,7 +168,7 @@ namespace menu::sendoff {
                                                * core::kFleeJitMs)
                  + (g.cfg.spawnFirst ? 150 : 0);
             if (g.cfg.spawnFirst)
-                DC::Call<"spawn-entity">(q.sid, uint64_t{0}, uint64_t{0});
+                ENTITY::SPAWN(q.sid);
         }
 
         void QueueFlee(uint64_t now)
@@ -256,7 +256,7 @@ namespace menu::sendoff {
         {
             for (int i = 0; i < g.nFlee;) {
                 if (now < g.flee[i].at) { ++i; continue; }
-                DC::Call<"send-event">(SID("force-flee"), g.flee[i].sid);
+                ENTITY::SEND_EVENT(SID("force-flee"), g.flee[i].sid);
                 g.flee[i] = g.flee[--g.nFlee];
             }
             if (!g.birdsLive) return;

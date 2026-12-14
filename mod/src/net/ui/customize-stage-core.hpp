@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -449,7 +450,7 @@ namespace net::ui::customize::stage::core {
     [[nodiscard]] inline float Ease(float t) noexcept
     {
         t = std::clamp(t, 0.0f, 1.0f);
-        return t * t * (3.0f - 2.0f * t);
+        return engine::math::SmoothStep(t);
     }
 
     [[nodiscard]] inline float PercentToStrength(float percent) noexcept

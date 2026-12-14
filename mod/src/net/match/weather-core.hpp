@@ -14,6 +14,7 @@
 // bed lifecycle rules are pure here; the owner installs the pinned-RVA
 // safetyhook inline hooks that consume them.
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -352,7 +353,7 @@ namespace net::match::weather::core {
     // Smoothstep unless t2r-weather-linear.txt exists: zero slope at both ends.
     [[nodiscard]] inline float Ease(float env, bool linear) noexcept
     {
-        return linear ? env : env * env * (3.0f - 2.0f * env);
+        return linear ? env : engine::math::SmoothStep(env);
     }
 
     // ext's earlier camera-global gate: the first two layers scale by (1 -

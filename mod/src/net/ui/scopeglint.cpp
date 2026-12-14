@@ -7,6 +7,7 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/config/exe_side.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
@@ -139,7 +140,7 @@ namespace net::scopeglint {
         float Smooth(float x)
         {
             x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
-            return x * x * (3.0f - 2.0f * x);
+            return ::engine::math::SmoothStep(x);
         }
 
         // spawn the flare on the weapon process, trying the joints in order (ext: SglSpawn).

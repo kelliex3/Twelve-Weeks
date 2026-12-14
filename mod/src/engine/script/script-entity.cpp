@@ -218,6 +218,16 @@ namespace ENTITY
         return objectSID;
     }
 
+    StringId64 SPAWN(StringId64 spawnerName)
+    {
+        return DC::Call<"spawn-entity">(spawnerName, uint64_t{ 0 }, uint64_t{ 0 });
+    }
+
+    void SEND_EVENT(StringId64 event, StringId64 entity)
+    {
+        DC::Call<"send-event">(event, entity);
+    }
+
     void PRINT_ENTITY_INFO(StringId64 entity)
     {
         DC::Call<"entity-info->string">(entity);
@@ -268,7 +278,7 @@ namespace ENTITY
     void SET_COLLISION(StringId64 entity, bool collision)
     {
         if (collision)
-            DC::Call<"send-event">(SID("physicalize"), entity);
+            SEND_EVENT(SID("physicalize"), entity);
         else
             DC::Call<"send-event">(SID("unphysicalize"), entity, DC::Call<"new-boxed-value">(7, 0));
     }
