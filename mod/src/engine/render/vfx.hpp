@@ -25,6 +25,10 @@ namespace engine::vfx {
                                    uint64_t a6 = 2, uint64_t a7 = 0,
                                    uint64_t a8 = 2, uint64_t a9 = 0);
 
+    // spawn-particles-at-bound-frame(effect, boundFrame, a2). Returns the handle.
+    uint64_t SpawnParticlesAtBoundFrame(StringId64 effect, uintptr_t boundFrame,
+                                        uint64_t a2 = 0);
+
     // kill-particles(handle, 0). No-op on 0.
     void KillParticles(uint64_t handle);
 

@@ -195,6 +195,12 @@ namespace GUI2
     {
         return DC::Call<"gui2-widget-exists?">(widget);
     }
+
+    void SET_PROGRESS_BAR_PERCENT(StringId64 widget, float percent, float z, uint32_t flags)
+    {
+        // todo: document flags
+        DC::Call<"gui2-set-progress-bar-percent">(widget, percent, z, flags);
+    }
 }
 
 namespace MENU2

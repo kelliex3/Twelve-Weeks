@@ -23,11 +23,28 @@ namespace gameplay::armor {
 
         inline constexpr int kArmorHitMs = 500;   // ARMOR_HIT_MS
 
+        // MSG_ARMOR_HIT: [u8 victim][u8 piece][u8 broke][f32 absorbed][f32 left]
+#pragma pack(push, 1)
+        struct ArmorHitWire {
+            uint8_t victim, piece, broke;
+            float   absorbed, left;
+        };
+        // MSG_ARMOR: [f32 total][f32 helmet][f32 vest]
+        struct ArmorWire { float total, helmet, vest; };
+#pragma pack(pop)
+        static_assert(sizeof(ArmorHitWire) == 11, "ARMOR_HIT wire");
+        static_assert(sizeof(ArmorWire) == 12, "ARMOR wire");
+
+        // One peer's armour, the ext's parallel g_peer_helm / g_peer_vest /
+        // g_visor_broken gathered into one record.
+        struct PeerArmor {
+            float helm = 0.0f;
+            float vest = 0.0f;
+            int   visorBroken = 0;
+        };
         struct State {
             float helm = 0.0f, vest = 0.0f;          // our pieces (ext g_helm / g_vest)
-            float peerHelm[kMaxPeers] = {};          // ext g_peer_helm
-            float peerVest[kMaxPeers] = {};          // ext g_peer_vest
-            int   visorBroken[kMaxPeers] = {};       // ext g_visor_broken
+            PeerArmor peer[kMaxPeers];
             uint64_t lastWeapon = 0;                 // ext g_armor_hit_weapon
             uint64_t hitMs = 0;                     // ext g_armor_hit_ms
         } g;
@@ -59,8 +76,8 @@ namespace gameplay::armor {
     }
     float LocalHelm() { return g.helm; }
     float LocalVest() { return g.vest; }
-    float PeerHelm(int slot) { return slot >= 0 && slot < kMaxPeers ? g.peerHelm[slot] : 0.0f; }
-    float PeerVest(int slot) { return slot >= 0 && slot < kMaxPeers ? g.peerVest[slot] : 0.0f; }
+    float PeerHelm(int slot) { return slot >= 0 && slot < kMaxPeers ? g.peer[slot].helm : 0.0f; }
+    float PeerVest(int slot) { return slot >= 0 && slot < kMaxPeers ? g.peer[slot].vest : 0.0f; }
 
     float AbsorbPeer(uint32_t slot, int head, int leg, float dmg, uint64_t weapon)
     {
@@ -69,10 +86,10 @@ namespace gameplay::armor {
         if (leg && !head) return dmg;                              // legs bypass the armour (2013)
         if (NetPlayers::SlotIsFriendly(static_cast<int>(slot))) return dmg;
         g.lastWeapon = weapon;
-        float* pc = head ? &g.peerHelm[slot] : &g.peerVest[slot];
+        float* pc = head ? &g.peer[slot].helm : &g.peer[slot].vest;
         if (*pc <= 0.01f) return dmg;
         const bool arrowHead = head && IsArrow(weapon);
-        if (arrowHead && g.visorBroken[slot]) {
+        if (arrowHead && g.peer[slot].visorBroken) {
             TO1_LOG("helmet bow: slot %u's face shield is already broken - arrow goes straight through (%.1f damage, helmet keeps %.1f points)", slot, static_cast<double>(dmg), static_cast<double>(*pc));
             return dmg;
         }
@@ -91,10 +108,13 @@ namespace gameplay::armor {
             static_cast<double>(soak), static_cast<double>(dmg), static_cast<double>(*pc), broke ? " - BROKE" : "");
         HudHit(piece);
         {
-            uint8_t m[11] = { static_cast<uint8_t>(slot), static_cast<uint8_t>(piece), static_cast<uint8_t>(broke) };
-            std::memcpy(m + 3, &drain, 4);      // what the pool lost (the victim subtracts it)
-            std::memcpy(m + 7, pc, 4);
-            net::match::hitrel::SendArmor(m, sizeof m);
+            ArmorHitWire m{};
+            m.victim = static_cast<uint8_t>(slot);
+            m.piece = static_cast<uint8_t>(piece);
+            m.broke = static_cast<uint8_t>(broke);
+            m.absorbed = drain;   // what the pool lost (the victim subtracts it)
+            m.left = *pc;
+            net::match::hitrel::SendArmor(reinterpret_cast<const uint8_t*>(&m), sizeof m);
         }
         FxOn(static_cast<int>(slot), piece, broke);
         if (arrowHead) { TO1_LOG("helmet bow: the face shield stopped the arrow - no damage through"); return 0.0f; }
@@ -103,9 +123,12 @@ namespace gameplay::armor {
 
     void HitRecv(uint32_t from, const uint8_t* buf, uint64_t len)
     {
-        // ext armor_hit_recv: everyone gets [victim][piece][broke][f32 absorbed][f32 left].
-        if (!buf || len < 11 || buf[0] >= kMaxPeers || buf[1] > 1) return;
-        const uint32_t victim = buf[0];
+        // ext armor_hit_recv: everyone gets the shooter's ArmorHitWire.
+        ArmorHitWire m{};
+        if (!buf || len < sizeof m) return;
+        std::memcpy(&m, buf, sizeof m);
+        if (m.victim >= kMaxPeers || m.piece > 1) return;
+        const uint32_t victim = m.victim;
         const int me = net::session::MySlot();
         if (from < static_cast<uint32_t>(kMaxPeers) && victim < static_cast<uint32_t>(kMaxPeers) && victim != from &&
             (static_cast<int>(victim) == me ? NetPlayers::SlotIsFriendly(static_cast<int>(from))
@@ -113,11 +136,9 @@ namespace gameplay::armor {
             TO1_LOG("armour: hit on slot %u by its teammate slot %u ignored", victim, from);
             return;
         }
-        const int piece = buf[1];
-        const bool broke = buf[2] != 0;
-        float soak = 0.0f, left = 0.0f;
-        std::memcpy(&soak, buf + 3, 4);
-        std::memcpy(&left, buf + 7, 4);
+        const int piece = m.piece;
+        const bool broke = m.broke != 0;
+        float soak = m.absorbed, left = m.left;
         if (!(soak >= 0.0f && soak < 1000.0f)) soak = 0.0f;
         if (!(left >= 0.0f && left < 1000.0f)) left = 0.0f;
         {
@@ -126,7 +147,7 @@ namespace gameplay::armor {
             if (left > cap) left = cap;
         }
         if (static_cast<int>(victim) != me) {
-            float* pc = piece ? &g.peerVest[victim] : &g.peerHelm[victim];
+            float* pc = piece ? &g.peer[victim].vest : &g.peer[victim].helm;
             *pc = broke ? 0.0f : left;
             FxOn(static_cast<int>(victim), piece, broke);
             return;
@@ -150,15 +171,15 @@ namespace gameplay::armor {
 
     void ArmorRecv(uint32_t from, const uint8_t* buf, uint64_t len)
     {
-        // ext MSG_ARMOR: [f32 total][f32 helmet][f32 vest]; old senders only the total.
-        if (!buf || len < 4 || from >= static_cast<uint32_t>(kMaxPeers)) return;
-        float total = 0.0f, helm = 0.0f, vest = 0.0f;
-        std::memcpy(&total, buf, 4);
-        if (len >= 12) { std::memcpy(&helm, buf + 4, 4); std::memcpy(&vest, buf + 8, 4); }
+        // ext MSG_ARMOR; old senders only the total.
+        if (!buf || len < sizeof(float) || from >= static_cast<uint32_t>(kMaxPeers)) return;
+        ArmorWire w{};
+        std::memcpy(&w, buf, len < sizeof w ? sizeof(float) : sizeof w);
+        float total = w.total, helm = w.helmet, vest = w.vest;
         if (!(helm >= 0.0f && helm < 1000.0f)) helm = 0.0f;
         if (!(vest >= 0.0f && vest < 1000.0f)) vest = 0.0f;
-        if (len >= 12 && helm + vest > 0.01f) { g.peerHelm[from] = helm; g.peerVest[from] = vest; }
-        else { g.peerHelm[from] = total > 0.0f ? total : 0.0f; g.peerVest[from] = 0.0f; }
+        if (len >= sizeof w && helm + vest > 0.01f) { g.peer[from].helm = helm; g.peer[from].vest = vest; }
+        else { g.peer[from].helm = total > 0.0f ? total : 0.0f; g.peer[from].vest = 0.0f; }
     }
 
     void Tick()
@@ -204,12 +225,9 @@ namespace gameplay::armor {
     void Broadcast() noexcept
     {
         // our full armour state to every peer
-        uint8_t b[12];
-        const float total = g.helm + g.vest;
-        std::memcpy(b, &total, 4);
-        std::memcpy(b + 4, &g.helm, 4);
-        std::memcpy(b + 8, &g.vest, 4);
-        net::session::SendEventRaw(static_cast<uint8_t>(NEVT_ARMOR), b, sizeof b, 0xFF);
+        const ArmorWire w{ g.helm + g.vest, g.helm, g.vest };
+        net::session::SendEventRaw(static_cast<uint8_t>(NEVT_ARMOR),
+            reinterpret_cast<const uint8_t*>(&w), sizeof w, 0xFF);
     }
 
 } // namespace gameplay::armor

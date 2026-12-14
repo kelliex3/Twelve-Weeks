@@ -27,6 +27,13 @@ namespace engine::vfx {
             effect, process, joint, a3, flags, root, a6, a7, a8, a9);
     }
 
+    uint64_t SpawnParticlesAtBoundFrame(StringId64 effect, uintptr_t boundFrame, uint64_t a2)
+    {
+        if (!effect || !boundFrame)
+            return 0;
+        return DC::Call<"spawn-particles-at-bound-frame">(effect, boundFrame, a2);
+    }
+
     void KillParticles(uint64_t handle)
     {
         if (!handle)

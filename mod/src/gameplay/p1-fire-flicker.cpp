@@ -188,7 +188,7 @@ namespace gameplay::p1_fire_flicker {
 
         bool LevelLoaded()
         {
-            const std::uint64_t r = DC::Call<"is-level-loaded?">(SID(kLevel));
+            const std::uint64_t r = LEVEL::IS_LOADED(SID(kLevel));
             return r && r != static_cast<std::uint64_t>(-1);
         }
 

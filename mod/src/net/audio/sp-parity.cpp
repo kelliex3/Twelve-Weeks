@@ -49,9 +49,9 @@ namespace net::audio::sp_parity {
         constexpr char kReloadVox[]     = "t2r-reload-vox.txt";
 
         constexpr uint64_t kVoiceEffect = 0x36b7cf45b65a6305ULL;
-        constexpr uint64_t kNameSid     = core::Fnv64("name");
-        constexpr uint64_t kSuffixSid   = core::Fnv64("suffix");
-        constexpr uint64_t kRelaxedSid  = core::Fnv64("t2r-silenced-reload-vox");
+        constexpr uint64_t kNameSid     = Fnv64("name");
+        constexpr uint64_t kSuffixSid   = Fnv64("suffix");
+        constexpr uint64_t kRelaxedSid  = Fnv64("t2r-silenced-reload-vox");
 
         constexpr uintptr_t kEcVtableRva = 0x2b27490;
         constexpr uintptr_t kGateRva     = 0x38b3df;
@@ -529,7 +529,7 @@ namespace net::audio::sp_parity {
             };
             TO1_LOG("[SPPAR] global levels (L = loaded):");
             for (const char* name : levels) {
-                const uint64_t loaded = DC::Call<"is-level-loaded?">(core::Fnv64(name));
+                const uint64_t loaded = LEVEL::IS_LOADED(Fnv64(name));
                 (void)loaded;
                 TO1_LOG(" %s[%s]", name, loaded && loaded != ~0ULL ? "L" : "-");
             }
@@ -614,12 +614,12 @@ namespace net::audio::sp_parity {
         bool SidearmKeep(uint64_t name) noexcept
         {
             static const uint64_t keep[] = {
-                core::Fnv64("sfx-gear-pistol-unholster-canvas"),
-                core::Fnv64("sfx-gear-pistol-holster-canvas"),
-                core::Fnv64("gear-lower-pistol-leg-unholster"),
-                core::Fnv64("gear-lower-pistol-leg-holster"),
-                core::Fnv64("gear-upper-pistol-unholster"),
-                core::Fnv64("gear-upper-pistol-holster")
+                Fnv64("sfx-gear-pistol-unholster-canvas"),
+                Fnv64("sfx-gear-pistol-holster-canvas"),
+                Fnv64("gear-lower-pistol-leg-unholster"),
+                Fnv64("gear-lower-pistol-leg-holster"),
+                Fnv64("gear-upper-pistol-unholster"),
+                Fnv64("gear-upper-pistol-holster")
             };
             for (uint64_t sid : keep)
                 if (sid == name)

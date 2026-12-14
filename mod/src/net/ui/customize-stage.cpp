@@ -729,7 +729,7 @@ namespace net::ui::customize::stage {
                         text + o, sizeof text - o, "%s%s %.2f", i ? ", " : "",
                         actors[i], ActorLoaded(actors[i])));
                 const StringId64 level = ToStringId64(sc == 1 ? "to1-menu-wlf" : "to1-menu-ser");
-                (void)DC::Call<"is-level-loaded?">(level);
+                (void)LEVEL::IS_LOADED(level);
                 if (ActorLoaded("rogue-mode-poses") > 0.0f) {
                     g.poseState = 3;
                     return;

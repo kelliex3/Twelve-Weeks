@@ -27,6 +27,10 @@ namespace engine::gui2_low {
     // The widget's own draw alpha (ext widget + 0x3bc), 0 on an unreadable object.
     float Alpha(uintptr_t widget);
 
+    // The GUI2 system's composite grid dimension (the composite slot index is
+    // bounded by dim * dim), 0 when the system is unreadable.
+    int CompositeGridDim();
+
     // FUN_141e5b4d0(widget*, alpha): the setter behind gui2-set-widget-alpha.
     void SetAlpha(uintptr_t widget, float alpha);
 

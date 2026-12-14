@@ -48,10 +48,7 @@ namespace engine::raycast {
         const uint64_t cam = CameraLocator();
         if (!cam)
             return false;
-        const Vector3* p = DC::Call<"get-locator-position", const Vector3>(cam);
-        if (!p)
-            return false;
-        out = *p;
+        out = LOCATOR::GET_LOCATOR_POSITION(cam);
         return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
     }
 
@@ -60,10 +57,7 @@ namespace engine::raycast {
         const uint64_t cam = CameraLocator();
         if (!cam)
             return false;
-        const Quaternion* q = DC::Call<"get-locator-rotation", const Quaternion>(cam);
-        if (!q)
-            return false;
-        out = *q;
+        out = LOCATOR::GET_LOCATOR_ROTATION(cam);
         return std::isfinite(out.x) && std::isfinite(out.y)
             && std::isfinite(out.z) && std::isfinite(out.w);
     }
@@ -106,6 +100,18 @@ namespace engine::raycast {
         if (r == kInvalid)
             return -1.0f;
         return std::bit_cast<float>(static_cast<uint32_t>(r));
+    }
+
+    uint64_t KickRaycast(uint64_t fromLocator, uint64_t toLocator, uint64_t ignore, uint32_t mask)
+    {
+        if (!fromLocator || !toLocator)
+            return 0;
+        return DC::Call<"kick-raycast">(fromLocator, toLocator, ignore, mask);
+    }
+
+    uint64_t HitLocator(uint64_t job)
+    {
+        return job ? DC::Call<"wait-raycast">(job) : 0;
     }
 
 }

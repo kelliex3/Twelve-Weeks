@@ -134,6 +134,20 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kFallHealthApplyDamage    = 0x1feb9a0;
     inline constexpr std::uintptr_t kFallHealthVtableCodeSpan = 0x3000000;
 
+    // ---- barrel-check reticle (gameplay/barrel-check-reticle.cpp) ----------------------
+    // A hooked reticle update function: where its body starts and ends (the
+    // return-address window).
+    struct RvaRange { std::uintptr_t begin, end; };
+    inline constexpr RvaRange kReticleUpdate[] = {
+        { 0xf71b80, 0xf71d34 }, { 0xf72e90, 0xf73227 },
+        { 0xf744c0, 0xf7460d }, { 0xf75180, 0xf75561 },
+        { 0xf75880, 0xf7590d }, { 0xf75cf0, 0xf75dbd },
+        { 0xf762c0, 0xf76475 }, { 0xf7b310, 0xf7b39d },
+    };
+    inline constexpr std::uintptr_t kReticleScreenPos   = 0xc72670;  // the screen-position hook
+    inline constexpr std::uintptr_t kGui2SetWidgetColor  = 0x1e5b7c0; // set-widget-color
+    inline constexpr std::uintptr_t kGui2CompositeOrigin = 0x1e4ee00; // composite origin recompute
+
     // ---- first-aid training perk (gameplay/perks/definitions/first-aid-training.cpp) ---
     inline constexpr std::uintptr_t kHasUpgrade          = 0xd2d2b0;   // the upgrade query (inline hook)
     inline constexpr std::uintptr_t kHealthKitSpeedGlobal = 0x4104340; // the health-kit heal speed value

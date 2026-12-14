@@ -346,7 +346,7 @@ namespace engine::rslog {
                     const LevelSetEntry* e = list->entries[i];
                     if (!e || !engine::ptr::Readable(e, sizeof *e))
                         continue;
-                    const std::uint64_t loaded = Call1(ToStringId64("is-level-loaded?"), e->sid);
+                    const std::uint64_t loaded = LEVEL::IS_LOADED(e->sid);
                     if (loaded && loaded != static_cast<std::uint64_t>(-1)) {
                         pick = k;
                         break;
@@ -391,7 +391,7 @@ namespace engine::rslog {
                 const LevelSetEntry* e = list->entries[i];
                 if (!e || !engine::ptr::Readable(e, sizeof *e))
                     continue;
-                const std::uint64_t loaded = Call1(ToStringId64("is-level-loaded?"), e->sid);
+                const std::uint64_t loaded = LEVEL::IS_LOADED(e->sid);
                 const std::uint64_t spawned = Call1(ToStringId64("is-level-fully-spawned?"), e->sid);
                 const std::uint64_t visible = g_vis.getter ? Call1(g_vis.getter, e->sid) : 0;
                 const std::uint8_t st = static_cast<std::uint8_t>(

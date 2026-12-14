@@ -89,7 +89,7 @@ namespace menu::loadseq {
         {
             if (!w.prog || std::fabs(v - g.writtenPct) < core::kFillEps) return;
             g.writtenPct = v;
-            DC::Call<"gui2-set-progress-bar-percent">(w.prog, v, 0.0f, 12);
+            GUI2::SET_PROGRESS_BAR_PERCENT(w.prog, v);
         }
 
         // Which page / stack currently carries the entry sequence: the hud menu

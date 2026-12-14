@@ -63,12 +63,12 @@ namespace gameplay::levelcull {
             for (int m = 0; m < kMapsN; ++m) {
                 if (!kMaps[m].hide[0]) continue;
                 const uint64_t sid = SID(kMaps[m].mapLevel);
-                const uint64_t l = DC::Call<"is-level-loaded?">(sid);
+                const uint64_t l = LEVEL::IS_LOADED(sid);
                 if (l && l != ~0ULL) { gMap = m; last = 0; break; }
             }
         }
         if (gMap < 0) return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::NowMs();
         if (now - last >= 2000) { last = now; Apply(gMap, false); }
     }
 

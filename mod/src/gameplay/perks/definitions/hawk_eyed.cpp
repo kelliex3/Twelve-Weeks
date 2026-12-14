@@ -1,5 +1,6 @@
 #include "hawk_eyed.hpp"
 
+#include "engine/script/world/raycast.hpp"
 #include "net-common.hpp"
 #include "net-protocol.hpp"
 #include "net-player.hpp"
@@ -84,7 +85,7 @@ namespace gameplay {
                 Vector3 vec = {0, 0, 60.0f};
                 uint64_t fwd = MEMORY::ALLOC_VECTOR(vec);
                 uint64_t end = LOCATOR::OFFSET_LOCATOR(start, fwd);
-                s_aimRc = static_cast<int>(RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), 0x107));
+                s_aimRc = static_cast<int>(RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), engine::raycast::kMaskSphere));
                 s_aimKickFrame = TIME::FRAME_COUNT();
             }
         }

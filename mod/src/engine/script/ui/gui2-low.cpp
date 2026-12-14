@@ -86,6 +86,30 @@ namespace engine::gui2_low {
         return n && engine::ptr::Readable(n, 1) ? n : "?";
     }
 
+    namespace {
+        // The GUI2 system prefix the composite grid fields live in (ext sys +
+        // 0x1E1B4C). Only the dimension is modelled.
+        constexpr std::size_t kCompositeGridDimOff = 0x1E1B4C;
+        struct Gui2System {
+            std::uint8_t reserved000[kCompositeGridDimOff];
+            std::uint8_t compositeGridDim;   // +0x1E1B4C
+        };
+        static_assert(offsetof(Gui2System, compositeGridDim) == kCompositeGridDimOff);
+    } // namespace
+
+    int CompositeGridDim()
+    {
+        if (!Available())
+            return 0;
+        using SystemFn = uintptr_t(__fastcall*)(int);
+        const uintptr_t sys =
+            engine::exe::Function<SystemFn>(addresses::kGui2GetSystem)(kGui2SystemId);
+        const auto* s = reinterpret_cast<const Gui2System*>(sys);
+        if (!s || !engine::ptr::Readable(&s->compositeGridDim, sizeof s->compositeGridDim))
+            return 0;
+        return s->compositeGridDim;
+    }
+
     float Alpha(uintptr_t widget)
     {
         const auto* w = reinterpret_cast<const WidgetView*>(widget);

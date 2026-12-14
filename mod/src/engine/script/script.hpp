@@ -438,6 +438,7 @@ namespace LOCATOR
 	Transform GET_TRANSFORM(StringId64 entity);
 	void SET_OBJECT_LOCATOR(StringId64 entity, uintptr_t locatorOrBoundFrame); // a bound frame or a locator pointer. A locator (e.g. a raycast locator) copies more than transform - it also carries what the raycast attached to.
 	uintptr_t OFFSET_LOCATOR(uintptr_t locator, uintptr_t offset); // offset = ALLOC_VECTOR with the values to offset the locator by
+	void SET_LOCATOR_POSITION(uintptr_t locator, uintptr_t point); // set-locator-position (point = ALLOC_POINT)
 	uintptr_t KICK_RAYCAST(uintptr_t castFrom, uintptr_t castFromOffset, StringId64 castTowards, uint64_t unkInt); // castFrom = where the cast is shot from | castFromOffset = offset-locator result tuning how far the cast reaches | castTowards = direction | unkInt = unknown
 	uintptr_t GET_CAST_LOCATOR(uintptr_t raycast);
 	bool IS_WITHIN_RADIUS(const Vector3& pointToCheck, const Vector3& center, double radius);
@@ -618,6 +619,12 @@ namespace GAMEPLAY
 	bool IS_ANY_ENEMY_NEARBY(uintptr_t locator, float radius);
 }
 
+namespace LEVEL
+{
+	// is-level-loaded? - the level's streamed package is loaded.
+	uint64_t IS_LOADED(StringId64 level);
+}
+
 namespace NPC
 {
 	const char* GET_FACTION_NAME(StringId64 npc);
@@ -662,6 +669,9 @@ namespace GUI2
 	void SET_WIDGET_IMAGE(StringId64 wPath, const char* imagePath);
 	void SET_WIDGET_VISIBLE(StringId64 wPath, bool visible);
 	bool WIDGET_EXISTS(StringId64 widget);
+	// gui2-set-progress-bar-percent(widget, percent, z, flags)
+	void SET_PROGRESS_BAR_PERCENT(StringId64 widget, float percent,
+	                              float z = 0.0f, uint32_t flags = 12);
 }
 
 namespace MENU2

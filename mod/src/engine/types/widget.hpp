@@ -38,17 +38,40 @@ namespace engine::types {
     };
     static_assert(sizeof(WidgetFlagBits) == 1);
 
+    // +0x22d composite flags. Bit 6 (0x40) = the widget is in the composite grid.
+    union WidgetCompositeBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t reserved0  : 6;
+            std::uint8_t composited : 1;   // bit 6
+            std::uint8_t reserved7  : 1;
+        };
+    };
+    static_assert(sizeof(WidgetCompositeBits) == 1);
+
     struct WidgetView {
         std::uint8_t  reserved000[0x229];
         WidgetFlagBits flags;                           // +0x229: bit 4 = visible
-        std::uint8_t  reserved22a[0x2d4 - 0x22a];
+        std::uint8_t  reserved22a[0x22d - 0x22a];
+        WidgetCompositeBits compositeFlags;             // +0x22d
+        std::uint8_t  reserved22e[0x2c4 - 0x22e];
+        std::uint8_t  compositeSlot;                    // +0x2c4
+        std::uint8_t  reserved2c5[0x2d4 - 0x2c5];
         float         drawAlpha;                        // +0x2d4
-        std::uint8_t  reserved2d8[0x3bc - 0x2d8];
+        std::uint8_t  reserved2d8[0x3a0 - 0x2d8];
+        std::uint32_t color;                            // +0x3a0: the RGBA colour word
+        std::uint8_t  reserved3a4[0x3bc - 0x3a4];
         float         ownAlpha;                         // +0x3bc
         std::uint64_t icons[kWidgetIconSlots];          // +0x3c0 .. +0x680
+
+        // The widget takes part in the GUI2 composite grid.
+        bool Composited() const noexcept { return compositeFlags.composited != 0; }
     };
     static_assert(offsetof(WidgetView, flags) == 0x229);
+    static_assert(offsetof(WidgetView, compositeFlags) == 0x22d);
+    static_assert(offsetof(WidgetView, compositeSlot) == 0x2c4);
     static_assert(offsetof(WidgetView, drawAlpha) == 0x2d4);
+    static_assert(offsetof(WidgetView, color) == 0x3a0);
     static_assert(offsetof(WidgetView, ownAlpha) == 0x3bc);
     static_assert(offsetof(WidgetView, icons) == kWidgetIconFirst);
     static_assert(sizeof(WidgetView) == kWidgetIconLast);

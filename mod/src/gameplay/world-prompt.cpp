@@ -16,10 +16,6 @@
 
 namespace gameplay::world_prompt {
 
-    inline constexpr int   kMaxPeers     = 8;
-    inline constexpr float kHeadOffsetY  = 1.1f;   // above the head, like SP's dodge prompt
-    inline constexpr int   kHoldRingMs   = 120;    // hold-ring progress step granularity
-
     static uint64_t ClockMs()
     {
         const double m = engine::frame::NowMs();
@@ -48,11 +44,15 @@ namespace gameplay::world_prompt {
                 engine::widget::Visible(bh, true);
                 const uint64_t pc = engine::widget::AttachChild(bh, "percent");
                 if (pc && pc != ~0ULL) {
-                    float z = 0.0f;
-                    uint64_t pb[4] = { pc, 0, 0, 12 };
-                    std::memcpy(&pb[1], &hold, 4);
-                    std::memcpy(&pb[2], &z, 4);
-                    DC::Call<"gui2-set-progress-bar-percent">(4, pb);
+                    // the progress bar's four arguments (the ext passed them as
+                    // one argv buffer: dc_call(fn, 4, pb))
+                    const struct ProgressBar {
+                        StringId64 widget;
+                        float      percent;
+                        float      z;
+                        uint32_t   flags;
+                    } bar{ pc, hold, 0.0f, 12 };
+                    GUI2::SET_PROGRESS_BAR_PERCENT(bar.widget, bar.percent, bar.z, bar.flags);
                 }
             }
         }
@@ -71,7 +71,7 @@ namespace gameplay::world_prompt {
         uint64_t frame = 0;
     } g_wpr;
 
-    bool On() { return !engine::flag::Present("t2r-no-world-prompt.txt"); }
+    bool On() noexcept { return !engine::flag::Present("t2r-no-world-prompt.txt"); }
 
     int Prompt(uint64_t h, const char* label, float hold) noexcept
     {

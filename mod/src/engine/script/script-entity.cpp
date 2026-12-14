@@ -86,6 +86,11 @@ namespace LOCATOR
         return DC::Call<"offset-locator">(locator, offset);
     }
 
+    void SET_LOCATOR_POSITION(uintptr_t locator, uintptr_t point)
+    {
+        DC::Call<"set-locator-position">(locator, point);
+    }
+
     uintptr_t KICK_RAYCAST(uintptr_t castFrom, uintptr_t castFromOffset, StringId64 castTowards, uint64_t unkInt)
     {
         return DC::Call<"kick-raycast">(castFrom, castFromOffset, castTowards, unkInt);
@@ -445,6 +450,14 @@ namespace GAMEPLAY
         }
 
         return false;
+    }
+}
+
+namespace LEVEL
+{
+    uint64_t IS_LOADED(StringId64 level)
+    {
+        return DC::Call<"is-level-loaded?">(level);
     }
 }
 

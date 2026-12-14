@@ -84,7 +84,7 @@ namespace {
     void       setVis(StringId64 w, bool on) { DC::Call<"gui2-set-widget-visible">(w, on); }
     void       setTxt(StringId64 w, const char* t) { DC::Call<"gui2-set-widget-text-devonly">(w, MEMORY::ALLOC_STRING(t)); }
     void       setImg(StringId64 w, const char* p) { DC::Call<"gui2-set-widget-image">(w, MEMORY::ALLOC_STRING(p)); }
-    void       setPct(StringId64 w, float pct) { DC::Call<"gui2-set-progress-bar-percent">(w, pct, 0.0f, 12); }
+    void       setPct(StringId64 w, float pct) { GUI2::SET_PROGRESS_BAR_PERCENT(w, pct); }
 
 
     constexpr int kMapRows = 8;

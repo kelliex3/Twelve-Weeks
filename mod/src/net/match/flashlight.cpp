@@ -4,6 +4,7 @@
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics
+#include "engine/script/world/raycast.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -267,7 +268,7 @@ namespace net::match::flashlight {
                     return;
                 const uint64_t fwd = DC::Call<"alloc-vector">(0, 0, 60.0f, 1.0f, 0);
                 const uint64_t end = LOCATOR::OFFSET_LOCATOR(start, fwd);
-                const uint64_t rc = RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), 0x107);
+                const uint64_t rc = RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), engine::raycast::kMaskSphere);
                 if (!rc || rc == static_cast<uint64_t>(-1))
                     return;
                 g.markRc = static_cast<int64_t>(rc);
