@@ -79,19 +79,19 @@ namespace gameplay {
         if (dt > 0.1f)  dt = 0.1f;
 
         if (s_aimRc == -1) {
-            uint64_t start = DC::Call<"camera-through-reticle-locator">();
+            uint64_t start = RAYCAST::CAMERA_THROUGH_RETICLE_LOCATOR();
             if (start) {
                 Vector3 vec = {0, 0, 60.0f};
                 uint64_t fwd = MEMORY::ALLOC_VECTOR(vec);
-                uint64_t end = DC::Call<"offset-locator">(start, fwd);
-                s_aimRc = static_cast<int>(DC::Call<"kick-spherecast">(start, end, 0.25f, SID("player"), 0x107));
-                s_aimKickFrame = DC::Call<"get-current-frame-count">();
+                uint64_t end = LOCATOR::OFFSET_LOCATOR(start, fwd);
+                s_aimRc = static_cast<int>(RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), 0x107));
+                s_aimKickFrame = TIME::FRAME_COUNT();
             }
         }
         else {
-            uint64_t frame = DC::Call<"get-current-frame-count">();
+            uint64_t frame = TIME::FRAME_COUNT();
             if (frame == s_aimKickFrame + 1) {
-                uint64_t hit = DC::Call<"wait-raycast-get-object">(s_aimRc);
+                uint64_t hit = RAYCAST::WAIT_GET_OBJECT(s_aimRc);
                 s_aimTarget = 0;
                 if (hit) {
                     for (NetPlayer& p : NetPlayers::Remotes()) {

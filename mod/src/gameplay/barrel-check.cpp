@@ -417,7 +417,7 @@ namespace gameplay::barrelcheck {
                 Vector3 lifted = outPos;
                 Vector3 side{};
                 const uint64_t sv  = MEMORY::ALLOC_VECTOR({ g_rHandHOffset, 0.0f, 0.0f });
-                const uint64_t off = sv ? DC::Call<"offset-locator">(rootLoc, sv) : 0;
+                const uint64_t off = sv ? LOCATOR::OFFSET_LOCATOR(rootLoc, sv) : 0;
                 if (off && ReadLocatorPos(off, side)) {
                     lifted.x += side.x - rootPos.x;
                     lifted.z += side.z - rootPos.z;
@@ -520,7 +520,7 @@ namespace gameplay::barrelcheck {
             camHitLoc = DC::Call<"wait-raycast">(s_camRayId);
             if (!camMissed && camHitLoc) {
                 camHitValid = ReadLocatorPos(camHitLoc, camHit);
-                camHitObj = DC::Call<"wait-raycast-get-object">(s_camRayId);
+                camHitObj = RAYCAST::WAIT_GET_OBJECT(s_camRayId);
             }
         }
 
@@ -535,7 +535,7 @@ namespace gameplay::barrelcheck {
                     Vector3 q;
                     if (ReadLocatorPos(loc, q)) {
                         const uint64_t hitObj =
-                            DC::Call<"wait-raycast-get-object">(s_barrelRayId);
+                            RAYCAST::WAIT_GET_OBJECT(s_barrelRayId);
                         blockMiss = Dist(q, s_barrelTarget);
                         const bool sameObject = hitObj && hitObj == s_targetObj;
                         if (!sameObject && blockMiss > kAlignTolerance) {
@@ -653,10 +653,10 @@ namespace gameplay::barrelcheck {
 #endif
 
         s_camRayId = 0;
-        const uint64_t camFrom = DC::Call<"camera-through-reticle-locator">();
+        const uint64_t camFrom = RAYCAST::CAMERA_THROUGH_RETICLE_LOCATOR();
         if (camFrom) {
             const uint64_t fwd = MEMORY::ALLOC_VECTOR({ 0.0f, 0.0f, kCamRayLength });
-            const uint64_t camTo = fwd ? DC::Call<"offset-locator">(camFrom, fwd) : 0;
+            const uint64_t camTo = fwd ? LOCATOR::OFFSET_LOCATOR(camFrom, fwd) : 0;
             if (camTo)
                 s_camRayId = DC::Call<"kick-raycast">(camFrom, camTo,
                     SID("player"), kRaycastMask);

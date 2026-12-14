@@ -59,6 +59,14 @@ namespace engine::types {
     static_assert(offsetof(AnimLayerBase, weightTarget) == 0x48);
     static_assert(sizeof(AnimLayerBase) == 0x4c);
 
+    // The instance an animation phase-update receives: the layer it updates sits
+    // at +0x140 (the agility perk compares it with the local body's base layer).
+    struct AnimPhaseInstance {
+        std::uint8_t   reserved000[0x140];
+        AnimLayerBase* layer;        // +0x140
+    };
+    static_assert(offsetof(AnimPhaseInstance, layer) == 0x140);
+
     // A Process's animation control pointer sits just past the modelled
     // Process prefix (+0x1b8): an overlay, like the widget hover view.
     struct ProcessAnim {

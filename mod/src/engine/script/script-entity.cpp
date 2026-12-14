@@ -91,6 +91,21 @@ namespace LOCATOR
         return DC::Call<"kick-raycast">(castFrom, castFromOffset, castTowards, unkInt);
     }
 
+    uint64_t CAMERA_THROUGH_RETICLE_LOCATOR()
+    {
+        return DC::Call<"camera-through-reticle-locator">();
+    }
+
+    uint64_t KICK_SPHERECAST(uint64_t start, uint64_t end, float radius, StringId64 ignore, uint32_t mask)
+    {
+        return DC::Call<"kick-spherecast">(start, end, radius, ignore, mask);
+    }
+
+    uint64_t WAIT_GET_OBJECT(uint64_t job)
+    {
+        return DC::Call<"wait-raycast-get-object">(job);
+    }
+
     uintptr_t GET_CAST_LOCATOR(uintptr_t raycast)
     {
         return DC::Call<"get-cast-locator">(raycast);

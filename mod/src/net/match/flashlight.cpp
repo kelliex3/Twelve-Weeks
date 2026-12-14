@@ -148,7 +148,7 @@ namespace net::match::flashlight {
             uint8_t len = 1;
             core::EncodeLegacy(on, body);
             if (on) {
-                uint64_t cam = DC::Call<"camera-through-reticle-locator">();
+                uint64_t cam = RAYCAST::CAMERA_THROUGH_RETICLE_LOCATOR();
                 if (cam && cam != static_cast<uint64_t>(-1)) {
                     const uintptr_t rp = DC::Call<"get-locator-rotation">(cam);
                     if (engine::ptr::Readable(rp, 16)) {
@@ -260,14 +260,14 @@ namespace net::match::flashlight {
         // the native mark perk uses, and accept only an enemy the engine lists.
         void TickMark() noexcept
         {
-            const uint64_t frame = DC::Call<"get-current-frame-count">();
+            const uint64_t frame = TIME::FRAME_COUNT();
             if (g.markRc < 0) {
-                const uint64_t start = DC::Call<"camera-through-reticle-locator">();
+                const uint64_t start = RAYCAST::CAMERA_THROUGH_RETICLE_LOCATOR();
                 if (!start || start == static_cast<uint64_t>(-1))
                     return;
                 const uint64_t fwd = DC::Call<"alloc-vector">(0, 0, 60.0f, 1.0f, 0);
-                const uint64_t end = DC::Call<"offset-locator">(start, fwd);
-                const uint64_t rc = DC::Call<"kick-spherecast">(start, end, 0.25f, SID("player"), 0x107);
+                const uint64_t end = LOCATOR::OFFSET_LOCATOR(start, fwd);
+                const uint64_t rc = RAYCAST::KICK_SPHERECAST(start, end, 0.25f, SID("player"), 0x107);
                 if (!rc || rc == static_cast<uint64_t>(-1))
                     return;
                 g.markRc = static_cast<int64_t>(rc);
@@ -275,7 +275,7 @@ namespace net::match::flashlight {
                 return;
             }
             if (frame == g.markKickFrame + 1) {
-                const uint64_t hit = DC::Call<"wait-raycast-get-object">(
+                const uint64_t hit = RAYCAST::WAIT_GET_OBJECT(
                     static_cast<uint64_t>(g.markRc));
                 // The engine's mark only lands while scoped, exactly like the
                 // native mark perk's gate (hawk_eyed.cpp).

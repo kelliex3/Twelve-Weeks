@@ -499,6 +499,17 @@ namespace TIME
 	bool IS_GAME_PAUSED();
 	float GET_DELTA_TIME();
 	void SET_CLOCK_MULTIPLIER(float scale);
+	uint64_t FRAME_COUNT();   // get-current-frame-count
+}
+
+namespace RAYCAST
+{
+	// camera-through-reticle-locator: the ray origin the game's own scripts use.
+	uint64_t CAMERA_THROUGH_RETICLE_LOCATOR();
+	// kick-spherecast(start, end, radius, ignore, mask): the async job id (0 refused).
+	uint64_t KICK_SPHERECAST(uint64_t start, uint64_t end, float radius, StringId64 ignore, uint32_t mask);
+	// wait-raycast-get-object(job): the hit object (0 pending / none).
+	uint64_t WAIT_GET_OBJECT(uint64_t job);
 }
 
 namespace AUDIO
@@ -534,7 +545,6 @@ namespace SYSTEM
 	Vector3 QUAT_TO_EULER(Quaternion quaternion);
 	Quaternion EULER_TO_QUAT(Vector3 euler);
 	Vector2 WORLD_TO_SCREEN(Vector3 position);
-	uint64_t GET_CURRENT_FRAME_COUNT();
 	float UINT64_TO_FLOAT(uint64_t value);
 	float GET_SCREEN_WIDTH();
 }

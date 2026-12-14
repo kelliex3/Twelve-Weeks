@@ -134,6 +134,16 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kFallHealthApplyDamage    = 0x1feb9a0;
     inline constexpr std::uintptr_t kFallHealthVtableCodeSpan = 0x3000000;
 
+    // ---- first-aid training perk (gameplay/perks/definitions/first-aid-training.cpp) ---
+    inline constexpr std::uintptr_t kHasUpgrade          = 0xd2d2b0;   // the upgrade query (inline hook)
+    inline constexpr std::uintptr_t kHealthKitSpeedGlobal = 0x4104340; // the health-kit heal speed value
+
+    // ---- agility perk (gameplay/perks/definitions/agility.cpp) -------------------------
+    inline constexpr std::uintptr_t kAgilityPhaseUpdate = 0x15fdce0;  // anim phase update (inline hook)
+    inline constexpr std::uintptr_t kAgilityClamberPost = 0xdfbce0;   // clamber end
+    inline constexpr std::uintptr_t kAgilityLedgePost   = 0xbf3270;   // ledge end
+    inline constexpr std::uintptr_t kAnimGetBaseLayer   = 0x14440d0;  // anim control -> base layer
+
     // ---- weapon break (gameplay/melee/wpnbreak.cpp) ------------------------------------
     inline constexpr std::uintptr_t kScriptManagerLookupSymbol = 0x1357810;  // script symbol lookup (ext nae_tick)
 

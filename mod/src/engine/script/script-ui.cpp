@@ -86,7 +86,7 @@ namespace SYSTEM
         return *w2sResult;
     }
 
-    uint64_t GET_CURRENT_FRAME_COUNT()
+    uint64_t FRAME_COUNT()
     {
         return DC::Call<"get-current-frame-count">();
     }

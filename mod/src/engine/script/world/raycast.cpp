@@ -39,7 +39,7 @@ namespace engine::raycast {
 
     uint64_t CameraLocator()
     {
-        const uint64_t cam = DC::Call<"camera-through-reticle-locator">();
+        const uint64_t cam = RAYCAST::CAMERA_THROUGH_RETICLE_LOCATOR();
         return (cam && cam != kInvalid) ? cam : 0;
     }
 
