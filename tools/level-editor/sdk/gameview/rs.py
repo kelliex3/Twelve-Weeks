@@ -33,9 +33,9 @@ def modules():
             except Exception: pass
     return _mod
 def trees(G):
-    import editor_geometry as EG
-    f=G.rstrip('/')+'/_levels.json'; idx=EG.index(); op={}; out=[]; os.makedirs(D+'ingame',exist_ok=True)
-    for l in json.load(open(f))['levels']:
+    import editor_geometry as EG,lightpaks
+    idx=EG.index(); op={}; out=[]; os.makedirs(D+'ingame',exist_ok=True)
+    for l in lightpaks.levels(G):
         n=l['level']+'-ingame'
         if n not in idx: continue
         a,path,size=idx[n]; o=D+'ingame/'+n+'.pak'

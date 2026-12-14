@@ -2,6 +2,10 @@
 Everything is read from the map's own paks and the game archives.  Prints 'P <percent> <text>' lines."""
 import sys,os,glob,subprocess,struct,pickle,hashlib,numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import gvpaths as GP
+_err=os.dup(2)      # editor_geometry points stderr at stdout, and the editor shows only stderr: without this a failure came out as an empty message
+def _fail(t,v,tb):
+    import traceback; os.write(_err,''.join(traceback.format_exception(t,v,tb)).encode('utf-8','replace'))
+sys.excepthook=_fail
 m,C=sys.argv[1:3]; C=C if os.path.isabs(C) else os.path.join(GP.CACHE,C); G=(m if os.path.isabs(m) else GP.REPO+'maps-edit/%s/geometry/'%m).replace('\\','/').rstrip('/')+'/'
 C=C.replace('\\','/').rstrip('/'); MD=C+'/map'; os.makedirs(MD,exist_ok=True)
 VER='gv18'; MAPVER='gv18'      # MAPVER: the slow export; VER: everything after it
@@ -73,7 +77,11 @@ try: r=sky.find2(G)
 except Exception as e: print('sky',repr(e)[:200]); r=None
 if r:      # the whole sky as the game's own sky program paints it, at the settings in the middle of the map
     z=pickle.load(open(MD+'/lp.pkl','rb')); q=z[0] if z is not None and len(z[0]) else np.fromfile(MD+'/obj.bin','<f4').reshape(-1,4)[:,:3]; q=q[np.abs(q).sum(1)>1e-3]
-    pt=q[np.argmin(((q-np.median(q,0))**2).sum(1))] if len(q) else np.zeros(3); S_,_=rs.at(G,[float(x) for x in pt]); im=sky.full(r,S_); a=np.ones(im.shape[:2]+(4,),np.float16); a[...,:3]=np.clip(im,0,65000); print('sky',im.shape,'mean',im.mean((0,1)),'at',pt)
+    pt=q[np.argmin(((q-np.median(q,0))**2).sum(1))] if len(q) else np.zeros(3); S_,_=rs.at(G,[float(x) for x in pt])
+    try: im=sky.full(r,S_)
+    except Exception as e: print('sky not painted',repr(e)[:200]); r=None
+if r:
+    a=np.ones(im.shape[:2]+(4,),np.float16); a[...,:3]=np.clip(im,0,65000); print('sky',im.shape,'mean',im.mean((0,1)),'at',pt)
     open(f,'wb').write(struct.pack('<2I',im.shape[1],im.shape[0])+np.float32([[0,0,0,0],[0,0,0,0],[0,0,0,1],[-10,-9,1,r[5]]]).tobytes()+a.astype('<f2').tobytes())
 elif os.path.exists(f): os.remove(f)
 KEYS=['lighting:sun-light:rgbi-r','lighting:sun-light:rgbi-g','lighting:sun-light:rgbi-b','lighting:sun-light:rgbi-i','lighting:sun-light:dir-x','lighting:sun-light:dir-y','lighting:sun-light:dir-z','lighting:sun-light:radius','lighting:ibl-scale','lighting:ibl-scale-background','lighting:enable-colorized-ao',

@@ -88,7 +88,9 @@ def anyimage(h,P):
         fmt,w,hh=t['fmt'],t['w'],t['h']; data=bytes(ndpak.Pak(P).d[t['data']:t['data']+t['size']])
     k={70:1,71:1,72:1,79:4,80:4,82:5,83:5,94:6,95:6,97:7,98:7,99:7}.get(fmt)
     if not k: print('sky picture kind',fmt); return None
-    n=((w+3)//4)*((hh+3)//4)*(8 if k in(1,4) else 16); c={1:4,4:1,5:2,6:3,7:4}[k]; im=imagecodecs.bcn_decode(data[:n],k,shape=(hh,w,c) if c>1 else (hh,w)).reshape(hh,w,c)
+    n=((w+3)//4)*((hh+3)//4)*(8 if k in(1,4) else 16); c={1:4,4:1,5:2,6:3,7:4}[k]; d=data[:n]; H2=hh
+    if n<=128: d=d*32; H2=((hh+3)//4)*4*32      # a tiny flat mask (4x4): the decoder refuses 128 bytes and less, so it gets the picture many times under each other
+    im=imagecodecs.bcn_decode(d,k,shape=(H2,w,c) if c>1 else (H2,w)).reshape(H2,w,c)[:hh]
     im=im.astype(np.float32)/(1 if k==6 else 255); print('sky picture',w,hh,fmt); np.save(f,im); return im
 def full(r,S,seen=None,size=None):
     """the whole sky picture of find2's result at settings S"""
