@@ -1646,7 +1646,11 @@ fn forged_host_events_dropped() {
     w.ev(2, W::EV_PING, &W::ping(4321, 0xFFFF, 1), 1);
     w.run(0.5);
     assert_eq!(w.m().stats.forged_dropped, n as u64, "a player-to-player ping reply is not counted as a forgery");
-    assert!(w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321 && e.3[6] == 1), "...and reaches the player it answers");
+    assert!(!w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321), "...and stays at the hub (trim.rs)");
+    w.mm().trim = false;
+    w.ev(2, W::EV_PING, &W::ping(4321, 0xFFFF, 1), 1);
+    w.run(0.5);
+    assert!(w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321 && e.3[6] == 1), "T2R_MATCHD_EVTRIM=0: it reaches the player it answers");
 }
 
 #[test]
@@ -1737,4 +1741,207 @@ fn animcmd_budget() {
     w.c.insert(1, a);
     w.pump();
     assert_eq!(w.c[&2].anims.len(), 120, "a normal AnimCmd stream is never cut");
+}
+
+use matchd::trim;
+
+#[test]
+fn resend_interval_follows_the_ack_round_trip() {
+    let ack = |id: u32| {
+        let mut b = vec![1u8];
+        b.extend_from_slice(&id.to_le_bytes());
+        b.push(0);
+        b
+    };
+    let mut ch = EventChannel::new();
+    assert_eq!(ch.rto(), matchd::channel::RESEND_S, "no sample yet: the old 0.1 s");
+    ch.queue(7, 1, 0xFF, b"a", 1.0);
+    ch.write_block(1.0);
+    ch.read_block_at(&ack(1), 1.02);
+    assert_eq!(ch.rto(), matchd::channel::RESEND_S, "a 20 ms link keeps the 0.1 s floor");
+    let mut slow = EventChannel::new();
+    for i in 0..8u32 {
+        let t = 10.0 + i as f64;
+        slow.queue(7, 1, 0xFF, b"a", t);
+        slow.write_block(t);
+        slow.read_block_at(&ack(i + 1), t + 0.18);
+    }
+    assert!(slow.rto() > 0.18 && slow.rto() < 0.3, "a steady 180 ms link waits a little over 180 ms ({:.3})", slow.rto());
+    slow.queue(7, 1, 0xFF, b"b", 30.0);
+    assert_eq!(slow.write_block(30.0)[1], 1);
+    assert_eq!(slow.write_block(30.15), vec![0, 0], "no second copy while the ack is still on its way");
+    assert!(!slow.due(30.15));
+    assert_eq!(slow.write_block(30.0 + slow.rto() + 0.001)[1], 1, "a lost event still goes again after the interval");
+    assert_eq!(slow.resent, 1);
+    let before = slow.rto();
+    slow.read_block_at(&ack(9), 34.0);
+    assert_eq!(slow.rto(), before, "an ack long after the second copy is no round trip sample");
+    let mut cold = EventChannel::new();
+    cold.queue(7, 1, 0xFF, b"a", 1.0);
+    cold.write_block(1.0);
+    assert_eq!(cold.write_block(1.1)[1], 1, "a 150 ms link gets a second copy at first");
+    cold.read_block_at(&ack(1), 1.15);
+    assert!(cold.rto() > 0.15, "...and its ack, counted from the first copy, lifts the interval over the round trip ({:.3})", cold.rto());
+    for i in 0..20u32 {
+        let t = 2.0 + f64::from(i);
+        cold.queue(7, 1, 0xFF, b"a", t);
+        cold.write_block(t);
+        assert_eq!(cold.write_block(t + 0.149), vec![0, 0], "no second copy from then on");
+        cold.read_block_at(&ack(i + 2), t + 0.15);
+    }
+    assert!(cold.resent == 1 && cold.rto() > 0.15 && cold.rto() < 0.2, "settled a little over 150 ms ({:.3})", cold.rto());
+    let mut quiet = EventChannel::new();
+    quiet.queue(7, 1, 0xFF, b"a", 1.0);
+    let mut copies = Vec::new();
+    for ms in 0..6500u32 {
+        if quiet.write_block(1.0 + f64::from(ms) / 1000.0)[1] == 1 {
+            copies.push((f64::from(ms) / 100.0).round() / 10.0);
+        }
+    }
+    assert_eq!(copies, [0.0, 0.1, 0.2, 0.4, 0.8, 1.6, 2.6, 3.6, 4.6], "a link that never acks: two quick resends, then a doubling wait up to 1 s");
+    assert_eq!(quiet.expired, 1);
+    let mut far = EventChannel::new();
+    far.queue(7, 1, 0xFF, b"a", 1.0);
+    far.write_block(1.0);
+    far.read_block_at(&ack(1), 3.0);
+    assert_eq!(far.rto(), matchd::channel::RESEND_MAX_S, "never over the cap");
+    let mut plain = EventChannel::new();
+    plain.queue(7, 1, 0xFF, b"a", 1.0);
+    plain.write_block(1.0);
+    plain.read_block(&ack(1));
+    assert!(plain.pending.is_empty() && plain.rto() == matchd::channel::RESEND_S, "read_block without a time takes no sample");
+}
+
+fn root_chunk(n: u8, len: usize) -> Vec<u8> {
+    let mut b = vec![trim::BP_ROOT_TRACK, 1, 0, 0, n, 0];
+    b.resize(len, 7);
+    b
+}
+
+#[test]
+fn backpack_root_chunks_no_client_can_read_are_not_relayed() {
+    let mut w = World::std(4);
+    w.join_all();
+    w.run(0.3);
+    w.ev(1, trim::MSG_BACKPACK, &root_chunk(16, 200), 0xFF);
+    w.run(0.3);
+    for s in 2..=4u8 {
+        assert!(w.c[&s].got(trim::MSG_BACKPACK).is_empty(), "slot {} gets no cut-off chunk", s);
+    }
+    assert_eq!(w.m().trim_stats.dead, 1);
+    assert!(w.c[&1].chan.pending.is_empty(), "the sender's event is acked all the same");
+    w.ev(1, trim::MSG_BACKPACK, &root_chunk(12, 6 + 12 * trim::BP_ROOT_SAMPLE), 0xFF);
+    w.ev(1, trim::MSG_BACKPACK, &[2, 1, 0], 0xFF);
+    w.run(0.3);
+    for s in 2..=4u8 {
+        assert_eq!(w.c[&s].got(trim::MSG_BACKPACK).len(), 2, "a whole chunk and the other backpack messages go to slot {}", s);
+    }
+    w.mm().trim = false;
+    w.ev(1, trim::MSG_BACKPACK, &root_chunk(16, 200), 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_BACKPACK).len(), 3, "T2R_MATCHD_EVTRIM=0 relays everything");
+}
+
+#[test]
+fn ping_replies_stay_at_the_hub_and_requests_are_thinned() {
+    let mut w = World::std(4);
+    w.join_all();
+    w.run(0.3);
+    let asks = |w: &World, s: u8| w.c[&s].got(W::EV_PING).iter().filter(|e| e.1 == 1 && e.3[6] == 0).count();
+    let answers = |w: &World| w.c[&1].got(W::EV_PING).iter().filter(|e| e.1 == 0 && e.3[6] == 1).count();
+    for i in 0..3u32 {
+        w.ev(1, W::EV_PING, &W::ping(100 + i, 40, 0), 0xFF);
+        w.run(1.0);
+    }
+    assert_eq!(answers(&w), 3, "the server answers every request");
+    assert_eq!(asks(&w, 2), 1, "the others see one request in 3 s (the sender's ping for the scoreboard)");
+    assert_eq!(w.m().trim_stats.ping_requests, 2);
+    w.ev(1, W::EV_PING, &W::ping(200, 55, 0), 0xFF);
+    w.run(0.5);
+    assert_eq!(asks(&w, 2), 2, "the next one after 3 s goes through");
+    assert!(w.c[&3].got(W::EV_PING).iter().any(|e| e.1 == 1 && W::rd_u16(&e.3, 4) == 55), "with the sender's current ping");
+    w.ev(2, W::EV_PING, &W::ping(100, 0xFFFF, 1), 1);
+    w.run(0.5);
+    assert!(!w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2), "a player's reply to another player is not relayed");
+    assert_eq!(w.m().trim_stats.ping_replies, 1);
+}
+
+#[test]
+fn camera_positions_go_to_the_other_team_only() {
+    let mut w = World::std(4);
+    w.join_all();
+    w.run(0.3);
+    w.ev(1, trim::MSG_CAMOFS, &[3u8; 36], 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CAMOFS).len(), 1, "an enemy gets it");
+    assert_eq!(w.c[&4].got(trim::MSG_CAMOFS).len(), 1, "an enemy gets it");
+    assert!(w.c[&3].got(trim::MSG_CAMOFS).is_empty(), "a teammate does not");
+    assert_eq!(w.m().trim_stats.team, 1);
+    w.ev(1, trim::MSG_CAMOFS, &[3u8; 36], 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CAMOFS).len(), 2, "an unchanged camera still goes every time");
+}
+
+#[test]
+fn unchanged_looks_are_relayed_once_until_they_change() {
+    let mut w = World::std(4);
+    w.c.remove(&4);
+    w.join_all();
+    w.run(0.3);
+    let look = |v: u8| {
+        let mut b = vec![4u8, 1, 0, v];
+        b.extend_from_slice(&[v; 20]);
+        b
+    };
+    for _ in 0..3 {
+        w.ev(1, trim::MSG_CUSTOM_LOOK, &look(1), 0xFF);
+        w.ev(1, trim::MSG_GUN_MODELS, &look(1), 0xFF);
+        w.run(0.9);
+    }
+    for s in [2u8, 3] {
+        assert_eq!(w.c[&s].got(trim::MSG_CUSTOM_LOOK).len(), 1, "slot {}: one copy of the unchanged outfit", s);
+        assert_eq!(w.c[&s].got(trim::MSG_GUN_MODELS).len(), 1, "slot {}: one copy of the unchanged gun models", s);
+    }
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &look(2), 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 2, "a change goes at once");
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK)[1].3, look(2));
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &look(1), 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 3, "back to the old value is a change");
+    w.join_client(4, "P4");
+    w.run(0.3);
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &look(1), 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&4].got(trim::MSG_CUSTOM_LOOK).len(), 1, "a player that joins later gets the next copy");
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 3, "the others still hold it");
+    w.run(5.0);
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &look(1), 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 4, "an unchanged outfit goes again after 5 s");
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &look(1), 2);
+    w.ev(1, 0x42, &[1u8; 12], 0xFF);
+    w.ev(1, 0x42, &[1u8; 12], 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 5, "a copy sent to one player (a resync) always goes");
+    assert_eq!(w.c[&2].got(0x42).len(), 2, "a type without a rule is never held back");
+    assert!(w.m().trim_stats.repeats >= 8);
+}
+
+#[test]
+fn a_returning_player_gets_the_looks_again() {
+    let mut w = World::std(3);
+    w.join_all();
+    w.run(0.3);
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &[4u8; 24], 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 1);
+    w.goodbye(2);
+    w.run(0.3);
+    w.join_client(2, "P2");
+    w.run(0.3);
+    w.ev(1, trim::MSG_CUSTOM_LOOK, &[4u8; 24], 0xFF);
+    w.run(0.3);
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 1, "the new client in the slot gets the unchanged outfit");
+    assert_eq!(w.c[&3].got(trim::MSG_CUSTOM_LOOK).len(), 1, "the player that stayed does not get it twice");
 }

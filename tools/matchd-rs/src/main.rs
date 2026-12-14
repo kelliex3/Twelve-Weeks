@@ -9,6 +9,10 @@
 //!   T2R_MATCHD_STATE_HZ   State relay cap per player (default 30; 0 = forward every State, as the Python)
 //!                         (175-byte State matches only: a packed match, 52 / 72, forwards every State)
 //!   T2R_MATCHD_BUNDLE     0 = a 72 match sends each State on its own instead of one Bundle per link per pass
+//!   T2R_MATCHD_EVTRIM     0 = every player event is relayed as before (default on; see trim.rs: backpack root chunks no client
+//!                         can read, player-to-player ping replies, ping requests more often than every 3 s, same-team camera
+//!                         positions, backpack track chunks with no new sample and unchanged outfit / gun model messages are not
+//!                         relayed, and none of these skip the bundle window)
 //!   T2R_MATCHD_VOICE      0 = no match voice recorder (default on; see voicerec.rs: only reported players' voice is kept)
 //!   T2R_MATCHD_VOICE_DIR  its directory (default ./voice); T2R_MATCHD_VOICE_HOLD_S how long an unreported file stays (default 3600)
 //!   T2R_MATCHD_VOICE_FILE_MB / T2R_MATCHD_VOICE_DIR_MB  caps per file (32) and for the directory (4000)

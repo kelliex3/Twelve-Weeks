@@ -829,7 +829,7 @@ fn bundle_window() {
 fn urgent_event_skips_bundle_window() {
     // a State carrying an event the link never got goes out at the next flush, not after the 16 ms bundle window or the next tick;
     // the sender's own State carries its event (events are queued before the State is forwarded). T2R_MATCHD_URGENT=0 = the old wait (urgent = false).
-    let wait_for_chat = |urgent: bool| -> Option<f64> {
+    let wait_for = |urgent: bool, etype: u8| -> Option<f64> {
         let mut w = World::new(2, &[]);
         w.mm().bundle_win = 0.016;
         w.mm().urgent = urgent;
@@ -839,7 +839,7 @@ fn urgent_event_skips_bundle_window() {
         w.pump();
         w.t += 0.05;
         let t0 = w.t;
-        w.cl(0).chan.queue(EV_CHAT, 0, 0xFF, b"now", t0);
+        w.cl(0).chan.queue(etype, 0, 0xFF, b"now", t0);
         w.state_of(0);
         let mut t = t0;
         let mut next_tick = t0 + 0.008; // the server tick (which flushes every Bundle) falls mid-way
@@ -850,13 +850,16 @@ fn urgent_event_skips_bundle_window() {
             }
             w.srv.flush_due(t);
             w.pump();
-            if w.c[&1].events.iter().any(|e| e.0 == EV_CHAT && e.3 == b"now") {
+            if w.c[&1].events.iter().any(|e| e.0 == etype && e.3 == b"now") {
                 return Some(t - t0);
             }
             t += 0.001;
         }
         None
     };
+    let wait_for_chat = |urgent: bool| wait_for(urgent, EV_CHAT);
+    let routine = wait_for(true, matchd::trim::MSG_CAMOFS).expect("routine: the event arrives");
+    assert!(routine >= 0.007, "a routine event (the 10 Hz camera position) waits for the window or the next tick ({:.1} ms)", routine * 1000.0);
     let fast = wait_for_chat(true).expect("urgent: the event arrives");
     let slow = wait_for_chat(false).expect("old: the event arrives");
     eprintln!("urgent: event out after {:.1} ms, old rule {:.1} ms", fast * 1000.0, slow * 1000.0);
