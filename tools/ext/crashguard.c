@@ -333,7 +333,13 @@ static const uint8_t cg_sig_hlist2[] = {0x48,0x8b,0x44,0x13,0x18,0x48,0x85,0xc0,
 // finisher, fault exe+2419da8 reading +3 GB). Resume = the function's own exit (exe+2419f45: reload rbx, add rsp, pop rsi, ret).
 static const uint8_t cg_sig_nodeid[] = {0x25,0xff,0xff,0xff,0x00,0x48,0x8d,0x0c,0x40,0x48,0xc1,0xe1,0x06,0x48,0x03,0xca,0x8b,0x41,0x78,0x83,0xc0,0x01};
 
-#define CG_N 79
+// exe+203fe5b (12-15): power ragdoll blend of the composite ragdoll's bodies (0x14203fdb0, the immediate path of EnablePowerRagdoll): one body's
+// pose pointer [entry+0x40] was -1 on a puppet (12-10 user crash + R-CDSW, fault exe+203fe72, 1 of ~600 puppet calls). Resume = exe+203ffb4 (the
+// loop's own "next body": rcx = [rbx], edi++), that body keeps its pose this frame. Replaces the 12-10 pre-check that refused every power ragdoll.
+static const uint8_t cg_sig_prbody[] = {0x48,0x8b,0x4b,0x10,0x48,0x8d,0x14,0xbf,0x4a,0x8b,0x44,0x08,0x40,0xc4,0xc1,0x32,0x5c,0xd0,0xc5,0xea,0x59,0x0c,0xd1,0xc5,0xba,0x59,0x00};
+static const uint8_t cg_prbody_next[] = {0x48,0x8b,0x0b,0xeb,0x04,0xc6,0x43,0x3c,0x01,0xff,0xc7,0x3b,0x79,0x14};
+
+#define CG_N 80
 static const cg_site g_cg_sites[CG_N] = {
     {"relocator", 0x6c5710, cg_sig_reloc, sizeof cg_sig_reloc, {{7, 0}, {0x13, 0}}, 2, CG_SKIP, 0x16, 0x16, 0,
      "AiFullKnowledge::Relocate pool slot with a null / garbage vtable skipped (was exe+6c5723, 8 players)"},
@@ -502,10 +508,13 @@ static const cg_site g_cg_sites[CG_N] = {
      "handle entry with a garbage slot pointer skipped in a list destructor (was exe+1c1c645)"},
     {"node id", 0x2419d98, cg_sig_nodeid, sizeof cg_sig_nodeid, {{0x10, 0}}, 1, CG_SKIP, 0x1ad, 0, 0,
      "node lookup with the none id (0xffffffff): no update (was exe+2419da8)"},
+    {"power ragdoll body", 0x203fe5b, cg_sig_prbody, sizeof cg_sig_prbody, {{0x17, 0}, {0x2a, 0}, {0x3f, 0}}, 3, CG_SKIP, 0x159, 0, 0,
+     "power ragdoll body with a bad pose pointer skipped this frame (was exe+203fe72, 12-10 user + R-CDSW)"},
 };
 // bytes outside a signature that must be there too (an exit or a fault instruction the signature does not hold); else the site is not armed
 typedef struct { const uint8_t *sig; int off; const uint8_t *b; int n; } cg_chk;
 static const cg_chk g_cg_chk[] = {
+    {cg_sig_prbody, 0x159, cg_prbody_next, sizeof cg_prbody_next},
     {cg_sig_rope, CG_ROPE_EXIT, cg_rope_exit, sizeof cg_rope_exit},
     {cg_sig_lookik, 0xcb, cg_lookik_exit, sizeof cg_lookik_exit},
     {cg_sig_owner, -0x24, cg_owner_head, sizeof cg_owner_head},
@@ -522,6 +531,7 @@ static const cg_chk g_cg_chk[] = {
     {cg_sig_lyrvc, 0x1cc, cg_lyrvc_exit, sizeof cg_lyrvc_exit},
 };
 static uint64_t g_cg_at[CG_N];          // armed site address (0 = not armed)
+static int cg_armed(const char *nm) { for (int i = 0; i < CG_N; i++) if (!strcmp(g_cg_sites[i].name, nm)) return g_cg_at[i] != 0; return 0; }
 static volatile LONG g_cg_n[CG_N];
 static int g_cg_on;
 static int g_cg_pathrm = -1;           // index of "path remove" in g_cg_sites

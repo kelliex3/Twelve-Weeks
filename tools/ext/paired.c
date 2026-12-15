@@ -4818,7 +4818,12 @@ static void psync_pr_tick(double t) {
     // 12-10 CRASH (user's live game, R-CDSW too: exe+203fe72 <- 1e142f9 <- 1ceb19e = inside EnablePowerRagdoll): when the engine's blend-in check 0x141e10030
     // (composite ragdoll [[char+0x898]+0x140], settings) says no, EnablePowerRagdoll falls through to the immediate path 0x141e14270 -> 0x14203fdb0, which read a
     // body's pose pointer -1 on a puppet (1 of ~600 calls). Same check first, read-only: no blend-in possible = no power ragdoll for this kill (the old limp).
-    {
+    // 12-15 (user: "in animations power ragdolls dont work and instead bodies go straight through objects"; live log 27 of 27 kills "NOT enabled"): the
+    // check says no on EVERY puppet - the immediate path IS the normal one, the crash was 1 call in ~600. Now the crash guard "power ragdoll body"
+    // (crashguard.c) skips the one bad body; the pre-check only runs when that guard is not armed. t2r-pr-blendcheck.txt = the 12-10 pre-check always.
+    static int pck = -1; static uint64_t pck_at; uint64_t pck_n = GetTickCount64();
+    if (pck < 0 || pck_n - pck_at > 2000) { pck_at = pck_n; pck = GetFileAttributesA("t2r-pr-blendcheck.txt") != INVALID_FILE_ATTRIBUTES; }
+    if (pck || !cg_armed("power ragdoll body")) {
         uint8_t *cmp0 = !IsBadReadPtr(c + 0x898, 8) ? *(uint8_t **)(c + 0x898) : NULL;
         uint8_t *rr = cmp0 && !IsBadReadPtr(cmp0 + 0x140, 8) ? *(uint8_t **)(cmp0 + 0x140) : NULL;
         int ok = 0;
