@@ -31,7 +31,7 @@
 #include "net/match/melee-pullout-bridge.hpp"
 #include "net/match/net-player.hpp"
 #include "net/match/downed-state.hpp"
-#include "net/audio/vox-effort.hpp"
+#include "net/audio/vox/vox-effort.hpp"
 #include "sid/sid-name.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"

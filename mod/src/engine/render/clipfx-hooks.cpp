@@ -12,7 +12,7 @@
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
-#include "net/audio/voipspike.hpp"
+#include "net/audio/world/voipspike.hpp"
 #include "log.hpp"
 
 #include <windows.h>

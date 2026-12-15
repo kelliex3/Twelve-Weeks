@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "gameplay/melee/mv3/types.hpp"
-#include "net/audio/vox-effort-core.hpp"
+#include "net/audio/vox/vox-effort-core.hpp"
 
 // mv3_fx.c: melee v3 presentation - every sim event becomes SP-faithful sound /
 // voice / camera feel at its frame, rollback-safe. Every screen runs the same sim,

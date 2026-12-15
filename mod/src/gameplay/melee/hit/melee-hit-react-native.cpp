@@ -13,7 +13,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/script/anim/anim-prims.hpp"
-#include "net/audio/vox-effort.hpp"
+#include "net/audio/vox/vox-effort.hpp"
 #include "sid/sid-name.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/entity/object.hpp"

@@ -8,7 +8,7 @@
 // the private `shiv_kit.h`; that header is gated here (`__has_include`), so this
 // module always builds: without it only the plan / timing half is available and
 // the event runner is inert (logged once).
-namespace gameplay::shivkit {
+namespace net::audio::shivkit {
 
     enum Kit : int { kStab = 0, kPull, kDeep, kThroat, kDeath, kN };
 
@@ -61,4 +61,4 @@ namespace gameplay::shivkit {
 
     void Reset();
 
-} // namespace gameplay::shivkit
+} // namespace net::audio::shivkit

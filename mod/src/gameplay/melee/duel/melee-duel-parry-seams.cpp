@@ -4,7 +4,7 @@
 
 #include "gameplay/melee/duel/melee-duel-parry-internal.hpp"
 #include "gameplay/melee/hit/melee-hit-react.hpp"
-#include "net/audio/vox-effort.hpp"
+#include "net/audio/vox/vox-effort.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/match/melee-pullout-bridge.hpp"
 #include "net/match/skills.hpp"

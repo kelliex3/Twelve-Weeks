@@ -29,8 +29,8 @@
 #include "net/match/melee-bridge.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
-#include "music-tier.hpp"
-#include "downed-vox.hpp"
+#include "net/audio/music/music-tier.hpp"
+#include "net/audio/vox/downed-vox.hpp"
 
 #include <bit>
 #include <cmath>

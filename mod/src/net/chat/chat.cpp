@@ -45,7 +45,7 @@
 #include "net/online/clan-state.hpp"
 #include "net/ui/net-gui2.hpp"
 #include "net/match/match-liveness.hpp"
-#include "net/audio/voice.hpp"
+#include "net/audio/vox/voice.hpp"
 #include "net/social/friends-state.hpp"
 #include "net/social/friends13.hpp"
 #include "net/social/rank-badge.hpp"

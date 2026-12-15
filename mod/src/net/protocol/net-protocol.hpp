@@ -266,7 +266,7 @@ enum NetEventType : uint8_t {
   // (op 1 spawner table / op 2 visibility), parsed by net/match/dedicated-core.hpp.
   NEVT_SRVSPN   = 0xA1,
   // ext MSG_VOICE 0xD0 (tools/ext/voice.c): a voice packet
-  // [0x10|codec][u16 seq][u8 nf][u8 flags][frames], parsed by net/audio/voice-core.hpp.
+  // [0x10|codec][u16 seq][u8 nf][u8 flags][frames], parsed by net/audio/vox/voice-core.hpp.
   // Sent direct (netdirect kind 4) on the Steam helper; this reliable event is the fallback.
   NEVT_VOICE    = 0xD0,
 

@@ -1,6 +1,6 @@
 // ported from tools/ext/blade_sfx.h
 
-#include "bladesfx.hpp"
+#include "net/audio/bladesfx.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"

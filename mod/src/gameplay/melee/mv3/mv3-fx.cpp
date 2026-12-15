@@ -31,7 +31,7 @@
 #include "gameplay/melee/hit/melee-hitfx.hpp"
 #include "gameplay/melee/camera/melee-spcam.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
-#include "net/audio/vox-effort.hpp"
+#include "net/audio/vox/vox-effort.hpp"
 #include "net/match/bloodbuild-core.hpp"
 #include "net/match/net-player.hpp"
 #include "sid/sid.hpp"

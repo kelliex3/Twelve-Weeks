@@ -21,7 +21,7 @@
 #include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/time/frame.hpp"
-#include "net/audio/vox-effort.hpp"
+#include "net/audio/vox/vox-effort.hpp"
 #include "engine/core/config/window.hpp"
 
 #include <algorithm>

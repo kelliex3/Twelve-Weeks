@@ -22,7 +22,7 @@
 #include "engine/types/vtables.hpp"
 #include "engine/core/vtable.hpp"
 #include "loader/boot.hpp"
-#include "net/audio/voipspike.hpp"
+#include "net/audio/world/voipspike.hpp"
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 
 #include <windows.h>

@@ -6,7 +6,7 @@
 #include "net-session.hpp"
 #include "net-matchmaking.hpp"
 #include "net-debug.hpp"
-#include "music-tier.hpp"
+#include "net/audio/music/music-tier.hpp"
 
 #include <random>
 

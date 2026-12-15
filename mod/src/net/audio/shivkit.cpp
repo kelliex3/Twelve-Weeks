@@ -4,7 +4,7 @@
 //
 // Log "shivkit:". Not runtime-verified.
 
-#include "shivkit.hpp"
+#include "net/audio/shivkit.hpp"
 
 #include <windows.h>
 
@@ -24,7 +24,7 @@
 #define TO1_SHIV_KIT_DATA 0
 #endif
 
-namespace gameplay::shivkit {
+namespace net::audio::shivkit {
 
     namespace {
 
@@ -323,4 +323,4 @@ namespace gameplay::shivkit {
         g_vicDying = 0;
     }
 
-} // namespace gameplay::shivkit
+} // namespace net::audio::shivkit

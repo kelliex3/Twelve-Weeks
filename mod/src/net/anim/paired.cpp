@@ -1,5 +1,4 @@
-// ported from tools/ext/paired.c (the g_ps surface bloodbuild reads; the wire / placement are
-// not ported -- the mod's own execution system drives the halves)
+// ported from tools/ext/paired.c
 
 #include "paired.hpp"
 #include "net/anim/paired-internal.hpp"
