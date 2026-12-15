@@ -6,7 +6,7 @@
 //! resends wait one interval each, every later one twice as long as the one before, up to RESEND_BACKOFF_S (a link that went quiet).
 //! Round trip samples: the ack of an event that went out once; the ack of a resent one counts from its first copy while there is no
 //! sample yet or when it comes too soon after the last copy to answer that one (a link slower than the interval would never give
-//! a sample otherwise, every event going out twice).
+//! a sample otherwise, every event going out twice). `fixed`: every resend 0.1 s after the last copy, the old interval.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -43,15 +43,23 @@ pub struct EventChannel {
     srtt: f64,
     rttvar: f64,
     pub resent: u64,
+    pub fixed: bool,
 }
 
-fn wait(rto: f64, sends: u32) -> f64 {
+fn wait(rto: f64, sends: u32, fixed: bool) -> f64 {
+    if fixed {
+        return RESEND_S;
+    }
     (rto * f64::from(1u32 << sends.saturating_sub(2).min(4))).min(RESEND_BACKOFF_S.max(rto))
 }
 
 impl EventChannel {
     pub fn new() -> Self {
         EventChannel { next_id: 1, ..Default::default() }
+    }
+
+    pub fn with_fixed(fixed: bool) -> Self {
+        EventChannel { fixed, ..Self::new() }
     }
 
     pub fn queue(&mut self, etype: u8, sender: u8, target: u8, data: &[u8], now: f64) {
@@ -90,7 +98,7 @@ impl EventChannel {
             return true;
         }
         let rto = self.rto();
-        self.pending.iter().any(|e| now - e.first <= EXPIRE_S && (e.last <= 0.0 || now - e.last >= wait(rto, e.sends)))
+        self.pending.iter().any(|e| now - e.first <= EXPIRE_S && (e.last <= 0.0 || now - e.last >= wait(rto, e.sends, self.fixed)))
     }
 
     /// True when an event waits that was never sent yet (its first send), not counting the ones `routine` names.
@@ -126,9 +134,10 @@ impl EventChannel {
         out.push(0);
         let mut count = 0usize;
         let rto = self.rto();
+        let fixed = self.fixed;
         let mut resent = 0u64;
         for e in self.pending.iter_mut() {
-            if e.last > 0.0 && now - e.last < wait(rto, e.sends) {
+            if e.last > 0.0 && now - e.last < wait(rto, e.sends, fixed) {
                 continue;
             }
             let need = 8 + e.data.len();

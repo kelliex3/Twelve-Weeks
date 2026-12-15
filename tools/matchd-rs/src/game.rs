@@ -30,7 +30,7 @@ use crate::log::PLog;
 use crate::loot::{self, Loot, SpotDef, Tx};
 use crate::rng::Rng;
 use crate::spawns::{Living, Mask, SpawnPicker};
-use crate::trim::{self, Repeats, TrimStats};
+use crate::trim::{self, Parts, Repeats, TrimStats};
 use crate::weather::Weather;
 use crate::wire as W;
 use std::collections::BTreeMap;
@@ -259,7 +259,7 @@ pub struct Match {
     /// 72: Bundle payload limit (T2R_MATCHD_BUNDLE_CAP, default wire_s3::SAFE_BUNDLE_CAP; 300..BUNDLE_CAP)
     pub bundle_cap: usize,
     pub urgent: bool,
-    pub trim: bool,
+    pub trim: Parts,
     repeats: Repeats,
     pub trim_stats: TrimStats,
     pub peer_timeout: f64,
@@ -352,7 +352,7 @@ impl Match {
             // a new event (a hit, a melee swing, a paired-move start; not the routine ping) skips the bundle window: up to 16 ms less
             // on every relayed event. T2R_MATCHD_URGENT=0 = off (every link waits bundle_win as before)
             urgent: std::env::var("T2R_MATCHD_URGENT").map_or(true, |v| v.trim() != "0"),
-            trim: std::env::var("T2R_MATCHD_EVTRIM").map_or(true, |v| v.trim() != "0"),
+            trim: Parts::from_env(),
             repeats: Repeats::default(),
             trim_stats: TrimStats::default(),
             bundle_cap: std::env::var("T2R_MATCHD_BUNDLE_CAP").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(crate::wire_s3::SAFE_BUNDLE_CAP).clamp(300, crate::wire_s3::BUNDLE_CAP),
@@ -398,7 +398,7 @@ impl Match {
     }
 
     fn routine(&self) -> fn(u8, &[u8]) -> bool {
-        if self.trim {
+        if self.trim.flush {
             trim::routine
         } else {
             |etype, _| etype == W::EV_PING
@@ -408,12 +408,12 @@ impl Match {
     fn relay_whole(&mut self, slot: u8, etype: u8, target: u8, data: &[u8], now: f64) -> bool {
         let copies = self.peers.keys().filter(|&&s| s != slot && (target == W::BROADCAST || target == s)).count() as u64;
         let cost = copies * (8 + data.len()) as u64;
-        if trim::dead(etype, data) {
+        if self.trim.dead && trim::dead(etype, data) {
             self.trim_stats.dead += 1;
             self.trim_stats.bytes += cost;
             return false;
         }
-        if etype == W::EV_PING && data.len() >= W::PING_LEN {
+        if self.trim.ping && etype == W::EV_PING && data.len() >= W::PING_LEN {
             if data[6] != 0 {
                 if target == W::BROADCAST {
                     return true;
@@ -678,7 +678,7 @@ impl Match {
         let name = r.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| if hname.is_empty() { format!("Player {}", slot + 1) } else { hname });
         let p = Peer {
             slot,
-            chan: EventChannel::new(),
+            chan: EventChannel::with_fixed(!self.trim.resend),
             last_recv: now,
             last_state_out: 0.0,
             fwd_last: None,
@@ -861,17 +861,17 @@ impl Match {
                 self.stats.consumed_t0 += 1;
                 continue;
             }
-            if self.trim && !self.relay_whole(slot, etype, target, &data, now) {
+            if (self.trim.dead || self.trim.ping) && !self.relay_whole(slot, etype, target, &data, now) {
                 continue;
             }
-            let cam_team = (self.trim && etype == trim::MSG_CAMOFS).then(|| team_of(&self.roster, slot));
-            let shared = self.trim && target == W::BROADCAST;
+            let cam_team = (self.trim.team && etype == trim::MSG_CAMOFS).then(|| team_of(&self.roster, slot));
+            let shared = self.trim.repeats && target == W::BROADCAST;
             if shared {
                 self.repeats.note(slot, etype, &data);
             }
             for (s, q) in self.peers.iter_mut() {
                 if *s != slot && (target == W::BROADCAST || target == *s) {
-                    if self.trim {
+                    if cam_team.is_some() || shared {
                         let cost = (8 + data.len()) as u64;
                         if cam_team == Some(team_of(&self.roster, *s)) {
                             self.trim_stats.team += 1;
@@ -1370,7 +1370,7 @@ impl Match {
         let (e, resent) = (self.trim_stats, self.peers.values().map(|p| p.chan.resent).sum::<u64>());
         self.log.line(&format!(
             "event trim {}: not relayed {} dead, {} ping replies, {} ping requests, {} same-team camera, {} repeats ({} KB); {} resends",
-            if self.trim { "on" } else { "off" },
+            self.trim.names(),
             e.dead,
             e.ping_replies,
             e.ping_requests,

@@ -1643,14 +1643,15 @@ fn forged_host_events_dropped() {
     assert!(w.c[&0].got(MSG_MEDKIT).iter().any(|e| e.3[0] == 2), "medkit taken still flows");
     // a PING is never host-only: winmm answers a broadcast ping player-to-player with reply = 1
     assert!(!matchd::game::is_host_only(W::EV_PING, &W::ping(1, 2, 1)) && !matchd::game::is_host_only(W::EV_PING, &W::ping(1, 2, 0)), "PING: neither reply nor request is host-only");
+    w.mm().trim = matchd::trim::Parts::ALL;
     w.ev(2, W::EV_PING, &W::ping(4321, 0xFFFF, 1), 1);
     w.run(0.5);
     assert_eq!(w.m().stats.forged_dropped, n as u64, "a player-to-player ping reply is not counted as a forgery");
     assert!(!w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321), "...and stays at the hub (trim.rs)");
-    w.mm().trim = false;
+    w.mm().trim = matchd::trim::Parts::SAFE;
     w.ev(2, W::EV_PING, &W::ping(4321, 0xFFFF, 1), 1);
     w.run(0.5);
-    assert!(w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321 && e.3[6] == 1), "T2R_MATCHD_EVTRIM=0: it reaches the player it answers");
+    assert!(w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && W::rd_u32(&e.3, 0) == 4321 && e.3[6] == 1), "the default trim (safe): it reaches the player it answers");
 }
 
 #[test]
@@ -1810,6 +1811,15 @@ fn resend_interval_follows_the_ack_round_trip() {
     plain.write_block(1.0);
     plain.read_block(&ack(1));
     assert!(plain.pending.is_empty() && plain.rto() == matchd::channel::RESEND_S, "read_block without a time takes no sample");
+    let mut old = EventChannel::with_fixed(true);
+    old.queue(7, 1, 0xFF, b"a", 1.0);
+    let mut copies = Vec::new();
+    for ms in 0..1000u32 {
+        if old.write_block(1.0 + f64::from(ms) / 1000.0)[1] == 1 {
+            copies.push((f64::from(ms) / 100.0).round() / 10.0);
+        }
+    }
+    assert_eq!(copies, [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9], "fixed: every 0.1 s, no back-off");
 }
 
 fn root_chunk(n: u8, len: usize) -> Vec<u8> {
@@ -1836,7 +1846,7 @@ fn backpack_root_chunks_no_client_can_read_are_not_relayed() {
     for s in 2..=4u8 {
         assert_eq!(w.c[&s].got(trim::MSG_BACKPACK).len(), 2, "a whole chunk and the other backpack messages go to slot {}", s);
     }
-    w.mm().trim = false;
+    w.mm().trim = trim::Parts::NONE;
     w.ev(1, trim::MSG_BACKPACK, &root_chunk(16, 200), 0xFF);
     w.run(0.3);
     assert_eq!(w.c[&2].got(trim::MSG_BACKPACK).len(), 3, "T2R_MATCHD_EVTRIM=0 relays everything");
@@ -1846,6 +1856,7 @@ fn backpack_root_chunks_no_client_can_read_are_not_relayed() {
 fn ping_replies_stay_at_the_hub_and_requests_are_thinned() {
     let mut w = World::std(4);
     w.join_all();
+    w.mm().trim = trim::Parts::ALL;
     w.run(0.3);
     let asks = |w: &World, s: u8| w.c[&s].got(W::EV_PING).iter().filter(|e| e.1 == 1 && e.3[6] == 0).count();
     let answers = |w: &World| w.c[&1].got(W::EV_PING).iter().filter(|e| e.1 == 0 && e.3[6] == 1).count();
@@ -1867,9 +1878,38 @@ fn ping_replies_stay_at_the_hub_and_requests_are_thinned() {
 }
 
 #[test]
+fn the_default_trim_relays_pings_cameras_and_repeats_as_before() {
+    let mut w = World::std(4);
+    w.c.remove(&4);
+    w.join_all();
+    w.run(0.3);
+    assert_eq!(w.m().trim, trim::Parts::SAFE);
+    for i in 0..3u32 {
+        w.ev(1, W::EV_PING, &W::ping(100 + i, 40, 0), 0xFF);
+        w.ev(1, trim::MSG_CAMOFS, &[3u8; 36], 0xFF);
+        w.ev(1, trim::MSG_CUSTOM_LOOK, &[4u8; 24], 0xFF);
+        w.run(0.5);
+    }
+    w.ev(2, W::EV_PING, &W::ping(100, 0xFFFF, 1), 1);
+    w.run(0.5);
+    assert_eq!(w.c[&2].got(W::EV_PING).iter().filter(|e| e.1 == 1 && e.3[6] == 0).count(), 3, "every ping request");
+    assert!(w.c[&1].got(W::EV_PING).iter().any(|e| e.1 == 2 && e.3[6] == 1), "the player-to-player reply");
+    assert_eq!(w.c[&3].got(trim::MSG_CAMOFS).len(), 3, "the camera to a teammate");
+    assert_eq!(w.c[&2].got(trim::MSG_CUSTOM_LOOK).len(), 3, "every unchanged outfit");
+    let t = w.m().trim_stats;
+    assert_eq!((t.ping_replies, t.ping_requests, t.team, t.repeats), (0, 0, 0, 0));
+    assert!(w.m().peers.values().all(|p| !p.chan.fixed), "with the adaptive resend");
+    w.mm().trim = trim::Parts::NONE;
+    w.join_client(4, "P4b");
+    w.run(0.3);
+    assert!(w.m().peers[&4].chan.fixed, "EVTRIM=0: a new link resends every 0.1 s as before");
+}
+
+#[test]
 fn camera_positions_go_to_the_other_team_only() {
     let mut w = World::std(4);
     w.join_all();
+    w.mm().trim = trim::Parts::ALL;
     w.run(0.3);
     w.ev(1, trim::MSG_CAMOFS, &[3u8; 36], 0xFF);
     w.run(0.3);
@@ -1887,6 +1927,7 @@ fn unchanged_looks_are_relayed_once_until_they_change() {
     let mut w = World::std(4);
     w.c.remove(&4);
     w.join_all();
+    w.mm().trim = trim::Parts::ALL;
     w.run(0.3);
     let look = |v: u8| {
         let mut b = vec![4u8, 1, 0, v];
@@ -1932,6 +1973,7 @@ fn unchanged_looks_are_relayed_once_until_they_change() {
 fn a_returning_player_gets_the_looks_again() {
     let mut w = World::std(3);
     w.join_all();
+    w.mm().trim = trim::Parts::ALL;
     w.run(0.3);
     w.ev(1, trim::MSG_CUSTOM_LOOK, &[4u8; 24], 0xFF);
     w.run(0.3);

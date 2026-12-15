@@ -38,6 +38,68 @@ pub fn routine(etype: u8, data: &[u8]) -> bool {
         || (etype == MSG_BACKPACK && matches!(data.first(), Some(&BP_TRACK) | Some(&BP_ROOT_TRACK)))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parts {
+    pub dead: bool,
+    pub flush: bool,
+    pub resend: bool,
+    pub ping: bool,
+    pub team: bool,
+    pub repeats: bool,
+}
+
+impl Parts {
+    pub const NONE: Parts = Parts { dead: false, flush: false, resend: false, ping: false, team: false, repeats: false };
+    pub const SAFE: Parts = Parts { dead: true, flush: true, resend: true, ..Parts::NONE };
+    pub const ALL: Parts = Parts { dead: true, flush: true, resend: true, ping: true, team: true, repeats: true };
+
+    pub fn parse(v: Option<&str>) -> Parts {
+        let Some(v) = v.map(str::trim) else { return Parts::SAFE };
+        match v {
+            "" | "safe" => Parts::SAFE,
+            "0" | "off" => Parts::NONE,
+            "1" | "all" => Parts::ALL,
+            _ => {
+                let mut p = Parts::NONE;
+                for w in v.split(',').map(str::trim) {
+                    match w {
+                        "safe" => p = Parts { dead: true, flush: true, resend: true, ..p },
+                        "dead" => p.dead = true,
+                        "flush" => p.flush = true,
+                        "resend" => p.resend = true,
+                        "ping" => p.ping = true,
+                        "team" => p.team = true,
+                        "repeats" => p.repeats = true,
+                        _ => {}
+                    }
+                }
+                p
+            }
+        }
+    }
+
+    pub fn from_env() -> Parts {
+        Parts::parse(std::env::var("T2R_MATCHD_EVTRIM").ok().as_deref())
+    }
+
+    pub fn names(self) -> String {
+        let all = [
+            (self.dead, "dead"),
+            (self.flush, "flush"),
+            (self.resend, "resend"),
+            (self.ping, "ping"),
+            (self.team, "team"),
+            (self.repeats, "repeats"),
+        ];
+        let on: Vec<&str> = all.iter().filter(|x| x.0).map(|x| x.1).collect();
+        if on.is_empty() {
+            "off".into()
+        } else {
+            on.join(",")
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TrimStats {
     pub dead: u64,
@@ -179,6 +241,20 @@ mod tests {
         assert!(!dead(MSG_BACKPACK, &c));
         assert!(!dead(MSG_BACKPACK, &chunk(1, 0, 24, 3)));
         assert!(!dead(0x5C, &b[..200]));
+    }
+
+    #[test]
+    fn parts_parse() {
+        assert_eq!(Parts::parse(None), Parts::SAFE);
+        assert_eq!(Parts::parse(Some(" safe ")), Parts::SAFE);
+        assert_eq!(Parts::parse(Some("0")), Parts::NONE);
+        assert_eq!(Parts::parse(Some("1")), Parts::ALL);
+        assert_eq!(Parts::parse(Some("all")), Parts::ALL);
+        assert_eq!(Parts::parse(Some("safe,ping")), Parts { ping: true, ..Parts::SAFE });
+        assert_eq!(Parts::parse(Some("dead, team,bogus")), Parts { dead: true, team: true, ..Parts::NONE });
+        assert_eq!(Parts::parse(Some("dead,flush,resend,ping,team,repeats")), Parts::ALL);
+        assert_eq!(Parts::SAFE.names(), "dead,flush,resend");
+        assert_eq!(Parts::NONE.names(), "off");
     }
 
     #[test]
