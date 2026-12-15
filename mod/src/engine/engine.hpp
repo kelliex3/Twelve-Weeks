@@ -10,6 +10,7 @@
 #include "engine/types/character.hpp"
 #include "engine/types/draw-control.hpp"
 #include "engine/types/anim-layer.hpp"
+#include "engine/types/anim-runtime.hpp"
 #include "engine/types/peb.hpp"
 #include "engine/types/level-set.hpp"
 #include "engine/types/light-table.hpp"

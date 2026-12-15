@@ -111,6 +111,8 @@ namespace net::anim::psync {
 
   // `psync_abort`: stop, release puppets, blend out, broadcast ABORT when `notify`.
   void Abort(const char* why, bool notify, uint8_t reason = kAbNone);
+  // The END-att-out copies (the message is built by paired::AttOut).
+  void SendEndCopies(const Wire& w);
 
   // `psync_tick` per frame.
   void Tick();
@@ -156,6 +158,9 @@ namespace net::anim::psync {
     // paired::Abort cut the pair because the victim dodged (attacker / bystander
     // screens): mdu_miss_note's dtail_abort. `role` is the aborted pair's role.
     void (*dodgedAbort)(uint32_t attSlot, int role) = nullptr;
+    // A START began our victim half: the gameplay owner stamps the pair
+    // fields (nseg / vholdSeg / vlag / halves' sids) and starts the halves.
+    void (*victimStart)(uint64_t move) = nullptr;
   };
   void SetCallbacks(const Callbacks& cb);
   // fire the registered DODGED abort callback (called from paired::Abort)

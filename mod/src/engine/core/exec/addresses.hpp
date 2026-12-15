@@ -158,6 +158,29 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kAgilityLedgePost   = 0xbf3270;   // ledge end
     inline constexpr std::uintptr_t kAnimGetBaseLayer   = 0x14440d0;  // anim control -> base layer
 
+    // ---- paired power ragdoll (net/anim/paired.cpp) -------------------------------------
+    inline constexpr std::uintptr_t kEnablePowerRagdoll = 0x1ceb020; // EnablePowerRagdoll
+    inline constexpr std::uintptr_t kRagdollSettings    = 0x2ca6fd8; // its settings pointer
+
+    // ---- animation internals (net/anim/anim-internal.hpp) ------------------------------
+    inline constexpr std::uintptr_t kAnimLookupAnim   = 0x167e1f0; // AnimTable::LookupAnim
+    inline constexpr std::uintptr_t kAnimFeather     = 0x14f1110; // FeatherBlendTable::CreateChannelFactorsForAnimCmd
+    inline constexpr std::uintptr_t kAnimFeatherTable = 0x84f8520; // &g_featherBlendTable (its `this`)
+    inline constexpr std::uintptr_t kAnimFbGetId     = 0x14f1b40; // GetFeatherBlendId
+    inline constexpr std::uintptr_t kAnimFbLogin     = 0x14f1fc0; // LoginFeatherBlend
+    inline constexpr std::uintptr_t kAnimFbGetEntry  = 0x14f1ac0; // GetEntry
+    inline constexpr std::uintptr_t kAnimLookupExact = 0x1351a30; // LookupAnimExact
+    inline constexpr std::uintptr_t kAnimOverlayRemap    = 0x15ba320; // the overlay remap walk
+    inline constexpr std::uintptr_t kAnimStateOf         = 0x16017d0; // the state-instance reader
+
+    // ---- animation hooks (net/anim/anim-hooks.cpp) -------------------------------------
+    inline constexpr std::uintptr_t kAnimPostAnim        = 0x1ceb380; // PostAnimBlending_Async body
+    inline constexpr std::uintptr_t kAnimCreateAnimCmds  = 0x14427a0; // AnimControl::CreateAnimCmds
+
+    // ---- animation effects (net/anim/anim-fx.cpp) --------------------------------------
+    inline constexpr std::uintptr_t kAnimEffectScan       = 0x161c1e0; // effect-track phase-range scan
+    inline constexpr std::uintptr_t kWeaponModifierUpdate = 0x6ab1a0;  // the weapon modifier's Update
+
     // ---- weapon break (gameplay/melee/wpnbreak.cpp) ------------------------------------
     inline constexpr std::uintptr_t kScriptManagerLookupSymbol = 0x1357810;  // script symbol lookup (ext nae_tick)
 

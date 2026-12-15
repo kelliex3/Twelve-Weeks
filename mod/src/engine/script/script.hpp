@@ -486,6 +486,10 @@ namespace ANIMATION
 {
 	uint64_t ANIMATE(StringId64 entity, StringId64 animation, uint64_t allocArray);
 	uint64_t GESTURE(StringId64 entity, StringId64 gesture);   // allocates its own play params
+	// set-animation-phase(entity, layer, phase, clip)
+	void SET_PHASE(StringId64 entity, uint32_t layer, float phase, StringId64 clip);
+	// get-animation-phase(entity, layer, clip): the raw answer (a float in the low dword, ~0 = refused)
+	uint64_t GET_PHASE(StringId64 entity, uint32_t layer, StringId64 clip);
 	// get-animation-duration: raw answer (a float in the low dword, ~0 = refused).
 	uint64_t GET_DURATION(StringId64 entity, StringId64 clip);
 	// stop-animating <entity> <layer> <blend> <sid> ... - argc preserved.

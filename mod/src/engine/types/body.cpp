@@ -26,9 +26,9 @@ namespace engine::body {
             s.valid = std::isfinite(s.world[0] + s.world[1] + s.world[2]);
 
         // a collapsed / exploded pose reads as a vanished body
-        float pelvis[3];
+        Vector3 pelvis;
         if (engine::joints::Position(handle, "pelvis", pelvis))
-            s.pelvisOverRoot = pelvis[1] - s.world[1];
+            s.pelvisOverRoot = pelvis.y - s.world[1];
 
         const auto view = engine::draw_control::Open(s.process);
         if (view) {

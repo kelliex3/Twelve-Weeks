@@ -52,11 +52,11 @@ namespace gameplay::bot::cmd {
                 "r_pinkya","l_pinkyb","r_pinkyb","l_pinkyc","r_pinkyc","l_eyeball","r_eyeball" };
             int nj = 0;
             for (const char* jn : PJ) {
-                float jp[3] = { 0, 0, 0 };
+                Vector3 jp{};
                 const bool ok = engine::joints::Position(SID("player"), jn, jp);
                 if (!ok) continue;
                 if (nj++) std::fprintf(f, ",");
-                std::fprintf(f, "\n  "%s": {"pos": [%.5f, %.5f, %.5f], "pos_ok": %d}", jn, jp[0], jp[1], jp[2], ok ? 1 : 0);
+                std::fprintf(f, "\n  "%s": {"pos": [%.5f, %.5f, %.5f], "pos_ok": %d}", jn, jp.x, jp.y, jp.z, ok ? 1 : 0);
             }
             std::fprintf(f, "\n },\n "weapon": {"process": "%016llx"}\n }}\n", static_cast<unsigned long long>(wid));
             std::fclose(f);

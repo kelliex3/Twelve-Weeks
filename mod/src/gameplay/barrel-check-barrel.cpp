@@ -140,8 +140,7 @@ namespace gameplay::barrelcheck {
 
             const uint64_t loc = LOCATOR::GET_JOINT_LOCATOR(SID("player"),
                 SID("r_hand_prop_attachment"));
-            if (!loc || !engine::joints::Position(SID("player"), "r_hand_prop_attachment",
-                    &outPos.x))
+            if (!loc || !engine::joints::Position(SID("player"), "r_hand_prop_attachment", outPos))
                 return 0;
 
             if (g_rHandVOffset > 0.0f) {

@@ -10,6 +10,7 @@
 // Opt-out t2r-no-stall-diag.txt. Log "stall:". Not runtime-verified.
 
 #include "engine/core/diag/stall-diag.hpp"
+#include "engine/core/exec/thread.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/exec/module.hpp"
@@ -206,7 +207,7 @@ namespace gameplay::stall_diag {
             }
         }
         g_beginQ = now;
-        g_mainTid = GetCurrentThreadId();
+        g_mainTid = engine::thread::CurrentId();
         g_cpuStart = CpuNow();
         g_inTick = 1;
     }

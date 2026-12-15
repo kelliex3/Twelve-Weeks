@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/math.hpp"
+#include "sid/sid.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -61,9 +62,9 @@ namespace engine::down_cam::core {
     // Generated-track key / track layout (tools/dcam_gen.py -> dcam_tracks.h).
     // Positions are (left, up, forward) in the player's ALIGN frame at the hit.
     struct Key {
-        float t   = 0.0f;
-        float p[3] = { 0.0f, 0.0f, 0.0f };
-        float fov = 0.0f;
+        float   t = 0.0f;
+        Vector3 p{};
+        float   fov = 0.0f;
     };
 
     struct Track {
@@ -92,7 +93,7 @@ namespace engine::down_cam::core {
     // ext: the clips' first camera starts ahead of the character when p[2] > 0.3.
     inline bool IsFront(const Track& t) noexcept
     {
-        return t.n > 0 && t.k && t.k[0].p[2] > kFrontZ;
+        return t.n > 0 && t.k && t.k[0].p.z > kFrontZ;
     }
 
     // Stable two-pass order: front-facing cameras first, original table order
@@ -118,18 +119,18 @@ namespace engine::down_cam::core {
     }
 
     // ext dcam_key_at: linear interpolation between keys, clamped at the ends.
-    inline void KeyAt(const Track& t, float time, float p[3], float* fov) noexcept
+    inline void KeyAt(const Track& t, float time, Vector3& p, float* fov) noexcept
     {
-        if (!p || !t.k || t.n <= 0)
+        if (!t.k || t.n <= 0)
             return;
         const Key* a = t.k;
         if (time <= a[0].t || t.n == 1) {
-            for (int i = 0; i < 3; ++i) p[i] = a[0].p[i];
+            p = a[0].p;
             if (fov) *fov = a[0].fov;
             return;
         }
         if (time >= a[t.n - 1].t) {
-            for (int i = 0; i < 3; ++i) p[i] = a[t.n - 1].p[i];
+            p = a[t.n - 1].p;
             if (fov) *fov = a[t.n - 1].fov;
             return;
         }
@@ -137,21 +138,20 @@ namespace engine::down_cam::core {
         while (i < t.n - 2 && a[i + 1].t <= time) ++i;
         const float span = a[i + 1].t - a[i].t;
         const float u = span > 0.0f ? (time - a[i].t) / span : 0.0f;
-        for (int j = 0; j < 3; ++j)
-            p[j] = a[i].p[j] + (a[i + 1].p[j] - a[i].p[j]) * u;
+        p = a[i].p + (a[i + 1].p - a[i].p) * u;
         if (fov) *fov = a[i].fov + (a[i + 1].fov - a[i].fov) * u;
     }
 
     // ext dcam_world: world = our root now + R(yaw0) * (left, up, forward).
-    inline void WorldAt(const Track& t, float time, const float root[3],
-                        const float left[2], const float fwd[2],
-                        float out[3], float* fov) noexcept
+    inline void WorldAt(const Track& t, float time, const Vector3& root,
+                        const Vector2& left, const Vector2& fwd,
+                        Vector3& out, float* fov) noexcept
     {
-        float p[3] = {};
+        Vector3 p;
         KeyAt(t, time, p, fov);
-        out[0] = root[0] + left[0] * p[0] + fwd[0] * p[2];
-        out[1] = root[1] + p[1];
-        out[2] = root[2] + left[1] * p[0] + fwd[1] * p[2];
+        out.x = root.x + left.x * p.x + fwd.x * p.z;
+        out.y = root.y + p.y;
+        out.z = root.z + left.y * p.x + fwd.y * p.z;
     }
 
     // ext dcam_tick's score: a failed kick / a near-full hit counts clear (1),
@@ -225,33 +225,30 @@ namespace engine::down_cam::core {
 
     // ext's render-basis guard: -75 deg (down) .. +35 deg (up), with the
     // travel direction used when the view has no horizontal part.
-    inline void ClampPitch(float f[3], float fallbackX, float fallbackZ) noexcept
+    inline void ClampPitch(Vector3& f, float fallbackX, float fallbackZ) noexcept
     {
-        if (!f) return;
-        float h = std::hypot(f[0], f[2]);
+        float h = engine::math::Len2(f.x, f.z);
         if (h < 1e-4f) {
-            f[0] = fallbackX; f[2] = fallbackZ;
-            h = std::hypot(f[0], f[2]);
-            if (h < 1e-4f) { f[0] = 0.0f; f[2] = 1.0f; h = 1.0f; }
+            f.x = fallbackX; f.z = fallbackZ;
+            h = engine::math::Len2(f.x, f.z);
+            if (h < 1e-4f) { f.x = 0.0f; f.z = 1.0f; h = 1.0f; }
         }
-        float p = std::atan2(f[1], h);
+        float p = std::atan2(f.y, h);
         p = Clamp(p, DegToRad(kPitchMinDeg), DegToRad(kPitchMaxDeg));
         const float c = std::cos(p);
-        f[0] = f[0] / h * c;
-        f[2] = f[2] / h * c;
-        f[1] = std::sin(p);
+        f.x = f.x / h * c;
+        f.z = f.z / h * c;
+        f.y = std::sin(p);
     }
 
-    inline float SegmentDistance(const float p[3], const float a[3], const float b[3]) noexcept
+    inline float SegmentDistance(const Vector3& p, const Vector3& a, const Vector3& b) noexcept
     {
-        const float ab[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
-        const float ap[3] = { p[0] - a[0], p[1] - a[1], p[2] - a[2] };
-        const float l2 = Dot(ab, ab);
-        const float u = Clamp(l2 > 1e-6f ? Dot(ab, ap) / l2 : 0.0f, 0.0f, 1.0f);
-        const float d[3] = { p[0] - (a[0] + ab[0] * u),
-                            p[1] - (a[1] + ab[1] * u),
-                            p[2] - (a[2] + ab[2] * u) };
-        return Length(d);
+        const Vector3 ab = b - a;
+        const Vector3 ap = p - a;
+        const float l2 = Dot(&ab.x, &ab.x);
+        const float u = Clamp(l2 > 1e-6f ? Dot(&ab.x, &ap.x) / l2 : 0.0f, 0.0f, 1.0f);
+        const Vector3 d = p - (a + ab * u);
+        return Length(&d.x);
     }
 
     // dlg_filter's wall limit: 0.25 m off the wall, never closer than 0.35 m
@@ -280,22 +277,16 @@ namespace engine::down_cam::core {
         x = (x + f) * e;
     }
 
-    inline void Spring3(float cur[3], float vel[3], const float target[3],
+    inline void Spring3(Vector3& cur, Vector3& vel, const Vector3& target,
                         float k, float lead, float dt) noexcept
     {
-        const float d[3] = { target[0] - cur[0], target[1] - cur[1], target[2] - cur[2] };
-        const float l = Length(d);
+        const Vector3 d = target - cur;
+        const float l = Length(&d.x);
         const float m = l < lead ? l : lead;
-        const float led[3] = {
-            cur[0] + (l > 1e-6f ? d[0] / l * m : 0.0f),
-            cur[1] + (l > 1e-6f ? d[1] / l * m : 0.0f),
-            cur[2] + (l > 1e-6f ? d[2] / l * m : 0.0f)
-        };
-        for (int i = 0; i < 3; ++i) {
-            float x = led[i] - target[i];
-            SpringAxis(x, vel[i], k, dt);
-            cur[i] += (target[i] + x) - led[i];
-        }
+        const Vector3 led = cur + (l > 1e-6f ? d * (m / l) : Vector3{});
+        float x = led.x - target.x; SpringAxis(x, vel.x, k, dt); cur.x += (target.x + x) - led.x;
+        x = led.y - target.y;       SpringAxis(x, vel.y, k, dt); cur.y += (target.y + x) - led.y;
+        x = led.z - target.z;       SpringAxis(x, vel.z, k, dt); cur.z += (target.z + x) - led.z;
     }
 
     inline float ApproachArm(float arm, float target, float dt) noexcept
@@ -307,13 +298,13 @@ namespace engine::down_cam::core {
     // ext dir_around: 0 front, 1 behind, 2 left, 3 right from a locator's
     // quaternion (xyzw) and a world point. Used by the native shot-direction
     // probe; pure so it stays testable.
-    inline int DirAround(const float loc[8], const float pt[3]) noexcept
+    inline int DirAround(const float loc[8], const Vector3& pt) noexcept
     {
-        if (!loc || !pt) return -1;
+        if (!loc) return -1;
         const float axis[3] = { 0.0f, 0.0f, 1.0f };
         float f3[3];
         engine::math::QRotate(loc + 4, axis, f3);
-        const float dx = pt[0] - loc[0], dz = pt[2] - loc[2];
+        const float dx = pt.x - loc[0], dz = pt.z - loc[2];
         const float fwd = f3[0] * dx + f3[2] * dz;
         const float side = f3[2] * dx - f3[0] * dz;   // >0: their left
         return fwd >= std::fabs(side) ? 0
@@ -323,40 +314,36 @@ namespace engine::down_cam::core {
 
     // The downed-camera shake at t seconds: a decaying kick plus two slow sines
     // per Maya axis (right / up / back), in the ext's units.
-    inline void ShakeAt(float t, float out[3]) noexcept
+    inline void ShakeAt(float t, Vector3& out) noexcept
     {
         const float kick = 2.2f * std::exp(-t * 4.0f);
         const float hs = 0.35f;
-        out[0] = kick * std::sin(t * 31.0f)
+        out.x = kick * std::sin(t * 31.0f)
                + hs * (std::sin(t * 1.7f) * 0.6f + std::sin(t * 2.9f + 1.3f) * 0.4f);
-        out[1] = kick * 0.6f * std::sin(t * 27.0f + 0.7f)
+        out.y = kick * 0.6f * std::sin(t * 27.0f + 0.7f)
                + hs * (std::sin(t * 1.3f + 0.4f) * 0.6f + std::sin(t * 2.3f + 2.1f) * 0.4f);
-        out[2] = kick * 0.4f * std::sin(t * 23.0f + 1.9f) + hs * 0.5f * std::sin(t * 1.1f + 0.9f);
+        out.z = kick * 0.4f * std::sin(t * 23.0f + 1.9f) + hs * 0.5f * std::sin(t * 1.1f + 0.9f);
     }
 
     // Rotate a camera basis by the shake, about its right / up / back axes.
-    inline void ApplyShake(float fwd[3], float up[3], const float shake[3]) noexcept
+    inline void ApplyShake(Vector3& fwd, Vector3& up, const Vector3& shake) noexcept
     {
-        if (shake[0] == 0.0f && shake[1] == 0.0f && shake[2] == 0.0f)
+        if (shake.x == 0.0f && shake.y == 0.0f && shake.z == 0.0f)
             return;
-        float right[3];
-        engine::math::BasisFromForward(fwd, fwd, up, right);   // re-derive right from the basis
-        const float back[3] = { -fwd[0], -fwd[1], -fwd[2] };
-        const float axes[3][3] = {
-            { right[0], right[1], right[2] },
-            { up[0], up[1], up[2] },
-            { back[0], back[1], back[2] },
-        };
+        Vector3 right;
+        engine::math::BasisFromForward(&fwd.x, &fwd.x, &up.x, &right.x);   // re-derive right from the basis
+        const Vector3 back = fwd * -1.0f;
+        const Vector3 axes[3] = { right, up, back };
         for (int a = 0; a < 3; ++a) {
-            const float rad = shake[a] * kDegToRad;
+            const float rad = (&shake.x)[a] * kDegToRad;
             if (rad == 0.0f) continue;
-            engine::math::RotateAxisAngle(fwd, axes[a], rad);
-            engine::math::RotateAxisAngle(up, axes[a], rad);
+            engine::math::RotateAxisAngle(&fwd.x, &axes[a].x, rad);
+            engine::math::RotateAxisAngle(&up.x, &axes[a].x, rad);
         }
-        const float d = engine::math::Dot(up, fwd);
-        for (int i = 0; i < 3; ++i) up[i] -= fwd[i] * d;
-        const float n = engine::math::Length(up);
-        if (n > 1e-4f) for (int i = 0; i < 3; ++i) up[i] /= n;
+        const float d = engine::math::Dot(&up.x, &fwd.x);
+        up = up - fwd * d;
+        const float n = engine::math::Length(&up.x);
+        if (n > 1e-4f) up = up * (1.0f / n);
     }
 
     enum class HoldDecision : uint8_t { Keep = 0, BlendControl, BlendAbort, HardStop };

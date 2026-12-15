@@ -1,8 +1,10 @@
 // ported from tools/ext/ctxdown.c (CD_PAIRS + the pure helpers over it)
 
 #include "gameplay/melee/take/ctxdown.hpp"
+#include "gameplay/melee/dodge/dcounter-core.hpp"
 
 #include "engine/script/anim/anim-prims.hpp"
+#include "engine/core/config/flag.hpp"
 #include "sid/sid.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/pairshift.hpp"
@@ -54,6 +56,21 @@ namespace gameplay::ctxdown {
     int Count()
     {
         return kCount;
+    }
+
+    bool MfIntroOf(const Pair& p) noexcept
+    {
+        return std::strncmp(p.name, "mf-", 3) == 0 && p.nseg > 1;
+    }
+
+    float VicLagOf(const Pair& p) noexcept
+    {
+        constexpr float kContactLate = 0.14f;   // DC_CONTACT_LATE
+        if (p.kind != 3 || p.nseg > 1)
+            return 0.0f;                       // a chain waits through segment 0 instead
+        if (std::strcmp(p.name, "dc-fist-back") == 0)
+            return 0.47f;
+        return p.dmax + kContactLate;
     }
 
     const Pair& At(int i)
@@ -144,9 +161,11 @@ namespace gameplay::ctxdown {
         if (gate == 0) return -1;   // blocked -> no ctxdown (plain melee instead)
         // take verified shift profile
         float S[6][2]; float tend = 0.0f; bool dyn = false;
-        net::anim::pairshift::PwsTake(static_cast<uint32_t>(vicSlot),
-            p.nseg > 0 ? p.seg[0].att : p.name, p.nseg > 0 ? p.seg[0].vic : p.name,
-            ap1, S, &tend, &dyn);
+        if (net::anim::pairshift::PwsTake(static_cast<uint32_t>(vicSlot),
+                p.nseg > 0 ? p.seg[0].att : p.name, p.nseg > 0 ? p.seg[0].vic : p.name,
+                ap1, S, &tend, &dyn))
+            // the solved profile is what the pair sends (ext g_ps.wsh_ok)
+            net::anim::pairshift::NoteProfile(0 /* local */, dyn, tend, S);
 
         const uint64_t vicSid = vicSlot >= 0 && vicSlot < kMaxNetPlayers
             ? NetPlayers::BySlot(vicSlot).npcSid : 0;
@@ -154,6 +173,29 @@ namespace gameplay::ctxdown {
         const uint64_t mv = p.name ? SID(p.name) : 0;   // the move's clip name, the ext's fnv64
 
         net::anim::paired::BeginCtxdown(net::session::MySlot(), vicSlot, vicSid, mv, killS);
+        net::anim::paired::SetSegments(p.nseg);
+        for (int i = 0; i < p.nseg && i < 8; ++i) {
+            net::anim::paired::SetSegClip(i, SID(p.seg[i].att), SID(p.seg[i].vic));
+            net::anim::paired::SetSegSpd(i, p.seg[i].spd);
+            net::anim::paired::SetSegCut(i, p.seg[i].cut);
+        }
+        net::anim::paired::SetCurSeg(0);
+        // the start glide eases with the smoothstep; the attacker's hit-stop is
+        // the victim lag capped at 50 ms (ext ahold, unless opted out)
+        for (int i = 0; i < p.nseg && i < 8; ++i)
+            net::anim::paired::SetSegLen(i, gameplay::ctxdown::SegLen(row, i));
+        net::anim::paired::SetDrive(0.0f, false);
+        net::anim::paired::SetAhold(engine::flag::Present("t2r-duel-no-hitstop.txt")
+            ? 0.0f : std::fmin(net::anim::paired::Get().vlag, 0.05f));
+        net::anim::paired::NoteAholdArmed();
+        // ext g_ps.vhold_seg (the finisher-intro arm has no owner here)
+        net::anim::paired::SetVholdSeg(p.nseg > 1 && dcounter::core::Seg0Hold(p.kind, p.nseg));
+        net::anim::paired::SetVlag(VicLagOf(p));
+        net::anim::paired::ComputeVictimHold();
+        net::anim::paired::ApplySegSpeed();
+        net::anim::paired::StartHalves();
+        if (p.nseg > 0)
+            net::anim::paired::SetHalfSids(SID(p.seg[0].att), SID(p.seg[0].vic));
         const bool ok = net::anim::psync::Start(static_cast<int>(net::anim::psync::kCtxdown),
             static_cast<uint32_t>(vicSlot), p.nseg > 0 ? p.seg[0].att : p.name,
             p.nseg > 0 ? p.seg[0].vic : p.name, ap1, killS, 0,

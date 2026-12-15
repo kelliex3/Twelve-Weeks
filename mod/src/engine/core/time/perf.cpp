@@ -11,6 +11,7 @@
 // Log "perf30:". Not runtime-verified.
 
 #include "engine/core/time/perf.hpp"
+#include "engine/core/math.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -31,19 +32,35 @@ namespace engine::perf {
         int64_t g_lastQpc = 0;
 
         // ---- feature registry ----
-        const char* g_pfName[kPfMax] = {};
         int g_pfN = 0;
-        int64_t g_pfAcc[kPfMax] = {}, g_pfMax[kPfMax] = {}, g_pfCalls[kPfMax] = {};
         // the 30 s window
-        int64_t g_wAcc[kPfMax] = {}, g_wMax[kPfMax] = {}, g_wCalls[kPfMax] = {};
 
-        const char* g_subName[kSubMax] = {};
         int g_subN = 0;
-        int64_t g_subAcc[kSubMax] = {}, g_subMax[kSubMax] = {};
 
         // ---- frame statistics ----
         double g_frSum = 0.0, g_frMax = 0.0;
         uint64_t g_frN = 0, g_fr25 = 0, g_fr40 = 0, g_fr100 = 0;
+        // one feature's timing row (the ext's parallel g_pf* / g_w* arrays)
+        struct PfRow {
+            const char*    name = nullptr;
+            std::int64_t   acc = 0, max = 0, calls = 0;
+            std::int64_t   wAcc = 0, wMax = 0, wCalls = 0;
+        };
+        // one sub-step's row
+        struct SubRow {
+            const char*    name = nullptr;
+            std::int64_t   acc = 0, max = 0;
+            std::uint32_t  seq = 0;
+            std::int64_t   last = 0;
+        };
+        // one DC cost row
+        struct CostRow {
+            volatile LONG64 n = 0, q = 0, qn = 0;
+        };
+        PfRow   g_pf[kPfMax];
+        SubRow  g_sub[kSubMax];
+        CostRow g_cost[kCostN];
+
         uint32_t g_hist[kHistBins] = {};
         double g_absD = 0.0, g_prevD = 0.0;
         uint64_t g_absN = 0, g_run = 0, g_runMax = 0, g_jit = 0;
@@ -53,8 +70,6 @@ namespace engine::perf {
         uint32_t g_spkSeq = 0, g_spkSlowSeq = 0;
         int64_t g_spkSlowQ = 0;
         int g_spkSlowId = -1;
-        uint32_t g_subSeq[kSubMax] = {};
-        int64_t g_subLast[kSubMax] = {};
         int64_t g_drSum = 0, g_drMax = 0;
         uint64_t g_drN = 0;
         volatile LONG64 g_sndN = 0, g_sndQ = 0, g_glN = 0, g_glQ = 0;
@@ -70,7 +85,6 @@ namespace engine::perf {
         uint64_t g_nextAt = 0;
 
         // perf30b cost buckets
-        volatile LONG64 g_costN[kCostN] = {}, g_costQ[kCostN] = {}, g_costQn[kCostN] = {};
         volatile LONG64 g_dcN = 0, g_dcQ = 0;
         struct DcTop { uint64_t sid; LONG64 q; } g_dcTop[6] = {};
         int g_dcTopN = 0;
@@ -124,27 +138,27 @@ namespace engine::perf {
     int PfReg(const char* name)
     {
         for (int i = 0; i < g_pfN; ++i)
-            if (g_pfName[i] == name || (g_pfName[i] && name && !std::strcmp(g_pfName[i], name))) return i;
+            if (g_pf[i].name == name || (g_pf[i].name && name && !std::strcmp(g_pf[i].name, name))) return i;
         const int i = g_pfN < kPfMax - 1 ? g_pfN++ : kPfMax - 1;
-        g_pfName[i] = name;
+        g_pf[i].name = name;
         return i;
     }
     int SubReg(const char* name)
     {
         for (int i = 0; i < g_subN; ++i)
-            if (g_subName[i] && name && !std::strcmp(g_subName[i], name)) return i;
+            if (g_sub[i].name && name && !std::strcmp(g_sub[i].name, name)) return i;
         const int i = g_subN < kSubMax - 1 ? g_subN++ : kSubMax - 1;
-        g_subName[i] = name;
+        g_sub[i].name = name;
         return i;
     }
 
     void SubCost(int id, int64_t qpc)
     {
         if (id < 0 || id >= kSubMax || qpc <= 0) return;
-        g_subAcc[id] += qpc;
-        if (qpc > g_subMax[id]) g_subMax[id] = qpc;
-        if (g_subSeq[id] == g_spkSeq) g_subLast[id] += qpc;
-        else { g_subSeq[id] = g_spkSeq; g_subLast[id] = qpc; }
+        g_sub[id].acc += qpc;
+        if (qpc > g_sub[id].max) g_sub[id].max = qpc;
+        if (g_sub[id].seq == g_spkSeq) g_sub[id].last += qpc;
+        else { g_sub[id].seq = g_spkSeq; g_sub[id].last = qpc; }
     }
 
     Scope::Scope(int id) noexcept : id_(id), t0_(Qpc()), seq_(++g_spkSeq) {}
@@ -152,13 +166,13 @@ namespace engine::perf {
     {
         Init();
         const int64_t d = Qpc() - t0_;
-        g_pfAcc[id_] += d;
-        g_pfCalls[id_]++;
-        if (d > g_pfMax[id_]) g_pfMax[id_] = d;
+        g_pf[id_].acc += d;
+        g_pf[id_].calls++;
+        if (d > g_pf[id_].max) g_pf[id_].max = d;
         if (g_counting) {
-            g_wAcc[id_] += d;
-            g_wCalls[id_]++;
-            if (d > g_wMax[id_]) g_wMax[id_] = d;
+            g_pf[id_].wAcc += d;
+            g_pf[id_].wCalls++;
+            if (d > g_pf[id_].wMax) g_pf[id_].wMax = d;
         }
         // the slowest PF of this tick (stall_diag's spike line)
         if (d > g_spkSlowQ) { g_spkSlowQ = d; g_spkSlowId = id_; g_spkSlowSeq = seq_; }
@@ -228,12 +242,12 @@ namespace engine::perf {
         if (g_spkSlowId >= 0 && g_spkSlowQ > 0
             && static_cast<double>(g_spkSlowQ) * MsPerTick() >= 6.0) {
             char b[700];
-            int o = std::snprintf(b, sizeof b, "spike: %s %.2f ms | subs:", g_pfName[g_spkSlowId],
+            int o = std::snprintf(b, sizeof b, "spike: %s %.2f ms | subs:", g_pf[g_spkSlowId].name,
                 static_cast<double>(g_spkSlowQ) * MsPerTick());
             for (int i = 0; i < g_subN; ++i)
-                if (g_subSeq[i] == g_spkSlowSeq && g_subLast[i] > 0)
+                if (g_sub[i].seq == g_spkSlowSeq && g_sub[i].last > 0)
                     o += std::snprintf(b + o, sizeof b - static_cast<size_t>(o), " %s %.2f ms;",
-                        g_subName[i], static_cast<double>(g_subLast[i]) * MsPerTick());
+                        g_sub[i].name, static_cast<double>(g_sub[i].last) * MsPerTick());
             TO1_LOG("%s", b);
         }
         g_spkSlowQ = 0; g_spkSlowId = -1; g_spkSlowSeq = 0;
@@ -280,9 +294,7 @@ namespace engine::perf {
 
     void ResetWindow()
     {
-        std::memset(g_wAcc, 0, sizeof g_wAcc);
-        std::memset(g_wMax, 0, sizeof g_wMax);
-        std::memset(g_wCalls, 0, sizeof g_wCalls);
+        for (PfRow& r : g_pf) { r.wAcc = 0; r.wMax = 0; r.wCalls = 0; }
         g_frSum = g_frMax = 0.0;
         g_frN = g_fr25 = g_fr40 = g_fr100 = 0;
         std::memset(g_hist, 0, sizeof g_hist);
@@ -349,9 +361,9 @@ namespace engine::perf {
         // per-feature top 6
         double ms[kPfMax];
         char used[kPfMax];
-        for (int i = 0; i < g_pfN; ++i) { ms[i] = static_cast<double>(g_wAcc[i]) * k / n; used[i] = 0; }
+        for (int i = 0; i < g_pfN; ++i) { ms[i] = static_cast<double>(g_pf[i].wAcc) * k / n; used[i] = 0; }
         int64_t pfsum = 0;
-        for (int i = 0; i < g_pfN; ++i) pfsum += g_wAcc[i];
+        for (int i = 0; i < g_pfN; ++i) pfsum += g_pf[i].wAcc;
         o += std::snprintf(line + o, sizeof line - static_cast<size_t>(o),
             " | PF features sum %.3f ms/frame (rest of the tick: %.3f)",
             static_cast<double>(pfsum) * k / n, ta - static_cast<double>(pfsum) * k / n);
@@ -359,12 +371,12 @@ namespace engine::perf {
         for (int r = 0; r < 6; ++r) {
             int best = -1;
             for (int i = 0; i < g_pfN; ++i)
-                if (!used[i] && g_wAcc[i] > 0 && (best < 0 || g_wAcc[i] > g_wAcc[best])) best = i;
+                if (!used[i] && g_pf[i].wAcc > 0 && (best < 0 || g_pf[i].wAcc > g_pf[best].wAcc)) best = i;
             if (best < 0) break;
             used[best] = 1;
             o += std::snprintf(line + o, sizeof line - static_cast<size_t>(o),
-                " %.36s %.3f ms (peak %.2f, %lld calls);", g_pfName[best], ms[best],
-                static_cast<double>(g_wMax[best]) * k, static_cast<long long>(g_wCalls[best]));
+                " %.36s %.3f ms (peak %.2f, %lld calls);", g_pf[best].name, ms[best],
+                static_cast<double>(g_pf[best].wMax) * k, static_cast<long long>(g_pf[best].wCalls));
         }
         // pacing (the histogram): p50 / p95 / p99, >1.5x / >2x median, uneven frames
         {
@@ -402,16 +414,15 @@ namespace engine::perf {
             for (int r = 0; r < 6; ++r) {
                 int best = -1;
                 for (int i = 0; i < g_subN; ++i)
-                    if (!ub[i] && g_subMax[i] > 0 && (best < 0 || g_subMax[i] > g_subMax[best])) best = i;
+                    if (!ub[i] && g_sub[i].max > 0 && (best < 0 || g_sub[i].max > g_sub[best].max)) best = i;
                 if (best < 0) break;
                 ub[best] = 1;
                 o2 += std::snprintf(sb + o2, sizeof sb - static_cast<size_t>(o2), " %.44s avg %.3f ms (peak %.2f);",
-                    g_subName[best], static_cast<double>(g_subAcc[best]) * k / n,
-                    static_cast<double>(g_subMax[best]) * k);
+                    g_sub[best].name, static_cast<double>(g_sub[best].acc) * k / n,
+                    static_cast<double>(g_sub[best].max) * k);
             }
             if (o2 > 7) TO1_LOG("perf30:%s", sb);
-            std::memset(g_subAcc, 0, sizeof g_subAcc);
-            std::memset(g_subMax, 0, sizeof g_subMax);
+            for (SubRow& r : g_sub) { r.acc = 0; r.max = 0; }
         }
 
         TO1_LOG("%s", line);
@@ -420,7 +431,7 @@ namespace engine::perf {
         {
             const double fn = static_cast<double>(g_frN);
             LONG64 n[kCostN], q[kCostN], qn[kCostN];
-            for (int i = 0; i < kCostN; ++i) { n[i] = g_costN[i]; q[i] = g_costQ[i]; qn[i] = g_costQn[i]; }
+            for (int i = 0; i < kCostN; ++i) { n[i] = g_cost[i].n; q[i] = g_cost[i].q; qn[i] = g_cost[i].qn; }
             char b[900];
             int o = std::snprintf(b, sizeof b, "perf30b: %.0f frames | dc_call %.1f/frame (%.3f ms/frame)",
                 fn, static_cast<double>(g_dcN) / fn, static_cast<double>(g_dcQ) * k / fn);
@@ -457,7 +468,7 @@ namespace engine::perf {
                     static_cast<unsigned long long>(g_bwC[i].rva), static_cast<long long>(g_bwC[i].n),
                     static_cast<double>(g_bwC[i].q) * k);
             TO1_LOG("%s", b);
-            for (int i = 0; i < kCostN; ++i) { g_costN[i] = g_costQ[i] = g_costQn[i] = 0; }
+            for (int i = 0; i < kCostN; ++i) { g_cost[i].n = g_cost[i].q = g_cost[i].qn = 0; }
             g_dcN = g_dcQ = 0;
             g_dcTopN = 0;
             std::memset(g_dcTop, 0, sizeof g_dcTop);
@@ -487,7 +498,7 @@ namespace engine::perf {
             static_cast<double>(g_profTickMax) * k, static_cast<long long>(frames));
         double ms[kPfMax];
         char used[kPfMax];
-        for (int i = 0; i < g_pfN; ++i) { ms[i] = static_cast<double>(g_pfAcc[i]) * k / static_cast<double>(frames); used[i] = 0; }
+        for (int i = 0; i < g_pfN; ++i) { ms[i] = static_cast<double>(g_pf[i].acc) * k / static_cast<double>(frames); used[i] = 0; }
         for (int r = 0; r < 10; ++r) {
             int best = -1;
             for (int i = 0; i < g_pfN; ++i)
@@ -495,13 +506,11 @@ namespace engine::perf {
             if (best < 0 || ms[best] <= 0.0) break;
             used[best] = 1;
             o += std::snprintf(line + o, sizeof line - static_cast<size_t>(o),
-                " %.40s %.3f (peak %.2f, %lld calls);", g_pfName[best], ms[best],
-                static_cast<double>(g_pfMax[best]) * k, static_cast<long long>(g_pfCalls[best]));
+                " %.40s %.3f (peak %.2f, %lld calls);", g_pf[best].name, ms[best],
+                static_cast<double>(g_pf[best].max) * k, static_cast<long long>(g_pf[best].calls));
         }
         TO1_LOG("%s", line);
-        std::memset(g_pfAcc, 0, sizeof g_pfAcc);
-        std::memset(g_pfMax, 0, sizeof g_pfMax);
-        std::memset(g_pfCalls, 0, sizeof g_pfCalls);
+        for (PfRow& r : g_pf) { r.acc = 0; r.max = 0; r.calls = 0; }
         g_profTickAcc = g_profTickMax = 0;
         frames = 0;
 #endif
@@ -513,9 +522,9 @@ namespace engine::perf {
     void CostAdd(int bucket, int64_t qpc)
     {
         if (bucket < 0 || bucket >= kCostN || qpc <= 0) return;
-        InterlockedIncrement64(&g_costN[bucket]);
-        InterlockedExchangeAdd64(&g_costQ[bucket], qpc);
-        InterlockedIncrement64(&g_costQn[bucket]);
+        InterlockedIncrement64(&g_cost[bucket].n);
+        InterlockedExchangeAdd64(&g_cost[bucket].q, qpc);
+        InterlockedIncrement64(&g_cost[bucket].qn);
     }
 
     void DcCost(uint64_t sid, int64_t qpc)
@@ -610,9 +619,52 @@ namespace engine::perf {
         return g_sender(body, n);
     }
 
+    namespace {
+        // The stall report body on the wire: byte-packed, little-endian.
+#pragma pack(push, 1)
+        struct StallReport {
+            uint8_t  ver;          // 1
+            uint8_t  stalls250, stalls1000;
+            uint16_t worstMs;
+            uint16_t avg10Ms;
+            uint8_t  flags;        // ReportFlags
+            uint8_t  hasTx;        // 1
+            uint16_t txAvgKb, txPeakKb;
+            uint8_t  loss10;
+            uint8_t  txN;
+        };
+        struct OneWayTrailer {
+            uint8_t  tag;          // 1
+            uint8_t  streakS;
+            uint16_t rxPk;
+            uint16_t txKb;
+            uint8_t  inS;
+        };
+        struct PeerTrailerHead { uint8_t tag; uint8_t flags; uint8_t n; };
+        struct PeerEntry {
+            uint8_t  slot;
+            uint32_t nameHash;
+            uint16_t rx, lost;
+        };
+#pragma pack(pop)
+        static_assert(sizeof(StallReport) == 15, "stall report layout");
+        static_assert(sizeof(OneWayTrailer) == 7, "one-way trailer");
+        static_assert(sizeof(PeerTrailerHead) == 3, "peer trailer head");
+        static_assert(sizeof(PeerEntry) == 9, "peer entry");
+
+        // The report's flag byte.
+        union ReportFlags {
+            uint8_t raw;
+            struct { uint8_t vramOver:1; uint8_t oneWayAlarm:1; uint8_t peers:1; uint8_t rest:5; };
+        };
+
+        uint8_t Clamp8(uint64_t v) { return static_cast<uint8_t>(v > 255 ? 255 : v); }
+        uint16_t Clamp16(uint64_t v) { return static_cast<uint16_t>(v > 65535 ? 65535 : v); }
+    } // namespace
+
     int BuildReport(uint8_t* out, int cap, bool vramOver)
     {
-        if (!out || cap < 15) return 0;
+        if (!out || cap < static_cast<int>(sizeof(StallReport))) return 0;
         // stalls in the last 5 minutes from the stall ring
         unsigned c250 = 0, c1000 = 0, worst = 0;
         const uint64_t now = ::engine::frame::Ms();
@@ -624,68 +676,63 @@ namespace engine::perf {
             if (st.ms > worst) worst = st.ms;
         }
         const uint64_t avg10 = g_frN ? static_cast<uint64_t>(g_frSum / static_cast<double>(g_frN) * 10.0) : 0;
-        std::memset(out, 0, static_cast<size_t>(cap));
-        out[0] = 1;
-        out[1] = static_cast<uint8_t>(c250 > 255 ? 255 : c250);
-        out[2] = static_cast<uint8_t>(c1000 > 255 ? 255 : c1000);
-        const unsigned w = worst > 65535 ? 65535 : worst;
-        out[3] = static_cast<uint8_t>(w);
-        out[4] = static_cast<uint8_t>(w >> 8);
-        const uint64_t a10 = avg10 > 65535 ? 65535 : avg10;
-        out[5] = static_cast<uint8_t>(a10);
-        out[6] = static_cast<uint8_t>(a10 >> 8);
-        out[7] = static_cast<uint8_t>((vramOver ? 1 : 0) | (g_owAlarm ? 2 : 0));
-        const uint32_t ca = g_txCn ? static_cast<uint32_t>(g_txSumKb / g_txCn) : 0;
-        out[8] = 1;
-        const uint32_t cavg = ca > 65535 ? 65535 : ca;
-        out[9] = static_cast<uint8_t>(cavg);
-        out[10] = static_cast<uint8_t>(cavg >> 8);
-        const uint32_t cpk = g_txPeakKb > 65535 ? 65535 : g_txPeakKb;
-        out[11] = static_cast<uint8_t>(cpk);
-        out[12] = static_cast<uint8_t>(cpk >> 8);
-        out[13] = g_loss10;
-        out[14] = static_cast<uint8_t>(g_txCn > 255 ? 255 : g_txCn);
-        int blen = 15;
-        if (g_owAlarm) {   // trailer 2
-            if (cap < 22) return blen;
-            const uint32_t rp = g_owRx > 65535 ? 65535 : g_owRx;
-            const uint32_t tk = g_owTxKb > 65535 ? 65535 : static_cast<uint32_t>(g_owTxKb);
-            out[15] = 1;
-            out[16] = static_cast<uint8_t>(g_owStreakS > 255 ? 255 : g_owStreakS);
-            out[17] = static_cast<uint8_t>(rp);
-            out[18] = static_cast<uint8_t>(rp >> 8);
-            out[19] = static_cast<uint8_t>(tk);
-            out[20] = static_cast<uint8_t>(tk >> 8);
-            out[21] = static_cast<uint8_t>(g_owInS > 255 ? 255 : g_owInS);
-            blen = 22;
+
+        // trailer 3 first (its flag rides the body): per-peer msg 7 received / lost
+        PeerEntry pe[8];
+        int nPeers = 0;
+        for (int i = 0; i < g_peerN && nPeers < 8; ++i) {
+            const uint16_t rx = g_peers[i].rx, lo = g_peers[i].lost;
+            if (!rx && !lo) continue;
+            uint32_t h = engine::math::kFnv32Offset;
+            for (int q = 0; q < 24 && g_peers[i].name[q]; ++q)
+                h = (h ^ static_cast<uint8_t>(g_peers[i].name[q])) * engine::math::kFnv32Prime;
+            PeerEntry& e = pe[nPeers++];
+            e.slot = static_cast<uint8_t>(g_peers[i].slot);
+            e.nameHash = h;
+            e.rx = rx;
+            e.lost = lo;
         }
-        // trailer 3: per-peer msg 7 received / lost (flags bit2)
-        {
-            const int at = blen;
-            if (at + 3 <= cap && g_peerN > 0) {
-                out[at] = 1;
-                out[at + 1] = 0;   // pacing / host-budget flags are the net layer's
-                int n = 0;
-                for (int i = 0; i < g_peerN && at + 3 + (n + 1) * 9 <= cap; ++i) {
-                    uint16_t rx = g_peers[i].rx, lo = g_peers[i].lost;
-                    if (!rx && !lo) continue;
-                    uint8_t* e = out + at + 3 + n * 9;
-                    uint32_t h = 2166136261u;
-                    for (int q = 0; q < 24 && g_peers[i].name[q]; ++q)
-                        h = (h ^ static_cast<uint8_t>(g_peers[i].name[q])) * 16777619u;
-                    e[0] = static_cast<uint8_t>(g_peers[i].slot);
-                    e[1] = static_cast<uint8_t>(h >> 0);
-                    e[2] = static_cast<uint8_t>(h >> 8);
-                    e[3] = static_cast<uint8_t>(h >> 16);
-                    e[4] = static_cast<uint8_t>(h >> 24);
-                    e[5] = static_cast<uint8_t>(rx);
-                    e[6] = static_cast<uint8_t>(rx >> 8);
-                    e[7] = static_cast<uint8_t>(lo);
-                    e[8] = static_cast<uint8_t>(lo >> 8);
-                    ++n;
-                }
-                if (n) { out[at + 2] = static_cast<uint8_t>(n); blen = at + 3 + n * 9; out[7] |= 4; }
-            }
+
+        ReportFlags rf{};
+        rf.vramOver = vramOver ? 1 : 0;
+        rf.oneWayAlarm = g_owAlarm ? 1 : 0;
+        rf.peers = nPeers ? 1 : 0;
+
+        StallReport r{};
+        r.ver = 1;
+        r.stalls250 = Clamp8(c250);
+        r.stalls1000 = Clamp8(c1000);
+        r.worstMs = Clamp16(worst);
+        r.avg10Ms = Clamp16(avg10);
+        r.flags = rf.raw;
+        r.hasTx = 1;
+        const uint32_t ca = g_txCn ? static_cast<uint32_t>(g_txSumKb / g_txCn) : 0;
+        r.txAvgKb = Clamp16(ca);
+        r.txPeakKb = Clamp16(g_txPeakKb);
+        r.loss10 = g_loss10;
+        r.txN = Clamp8(g_txCn);
+
+        std::memset(out, 0, static_cast<size_t>(cap));
+        std::memcpy(out, &r, sizeof r);
+        int blen = static_cast<int>(sizeof r);
+
+        if (g_owAlarm) {   // trailer 2
+            if (cap < blen + static_cast<int>(sizeof(OneWayTrailer))) return blen;
+            OneWayTrailer o{};
+            o.tag = 1;
+            o.streakS = Clamp8(g_owStreakS);
+            o.rxPk = Clamp16(g_owRx);
+            o.txKb = Clamp16(static_cast<uint32_t>(g_owTxKb));
+            o.inS = Clamp8(g_owInS);
+            std::memcpy(out + blen, &o, sizeof o);
+            blen += static_cast<int>(sizeof o);
+        }
+
+        if (nPeers && blen + static_cast<int>(sizeof(PeerTrailerHead) + nPeers * sizeof(PeerEntry)) <= cap) {
+            const PeerTrailerHead h{ 1, 0, static_cast<uint8_t>(nPeers) };
+            std::memcpy(out + blen, &h, sizeof h);
+            std::memcpy(out + blen + sizeof h, pe, static_cast<size_t>(nPeers) * sizeof(PeerEntry));
+            blen += static_cast<int>(sizeof h) + nPeers * static_cast<int>(sizeof(PeerEntry));
         }
         return blen;
     }

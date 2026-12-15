@@ -28,6 +28,7 @@
 #include "engine/core/math.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace engine::render_camera {
@@ -60,8 +61,25 @@ namespace engine::render_camera {
 
   // ---- engine-facing API --------------------------------------------------------
 
+  // The local player's camera manager (ext IcamManager).
+  struct IcamManager {
+      std::uint8_t   reserved000[0x94];
+      std::int32_t   generation;      // +0x94
+      std::uint8_t   reserved098[0x130 - 0x98];
+      std::uintptr_t mainCamera;      // +0x130 the main view's camera destination
+  };
+  static_assert(offsetof(IcamManager, generation) == 0x94);
+  static_assert(offsetof(IcamManager, mainCamera) == 0x130);
+
+  // The icam slot the manager is reached through: the manager at +8.
+  struct IcamSlot {
+      std::uintptr_t reserved0;
+      IcamManager*   manager;         // +0x08
+  };
+  static_assert(offsetof(IcamSlot, manager) == 0x08);
+
   // The local player's camera manager (ext IcamManager), or nullptr.
-  uint8_t* Manager();
+  IcamManager* Manager();
 
   // Does `dst` point at the manager's main view?
   bool IsMainView(const void* dst);

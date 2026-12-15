@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "sid/sid.hpp"
 
 // RSZ: the SP sandbox's lighting / weather zone tracker (from immersion.c).
 //
@@ -20,7 +21,7 @@ namespace engine::rsz {
     // The camera position the tracker last sampled. False until it has one.
     // rslog stamps its call lines with it so a settings change and a camera
     // position can be lined up in the log.
-    bool Camera(float out[3]) noexcept;
+    bool Camera(Vector3& out) noexcept;
 
     // The RSZ key name whose SID is `sid`, or nullptr. rslog names a setting
     // argument with it when the engine's SID database does not know the hash.

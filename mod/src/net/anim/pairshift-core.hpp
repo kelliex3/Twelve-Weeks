@@ -96,7 +96,7 @@ namespace net::anim::pairshift::core {
             const float* p = k.p[k.idx[kk][h]];
             for (int i = 0; i < hits.n; ++i) {
                 const float dx = p[0] + s[0] - hits.h[i][0], dz = p[2] + s[1] - hits.h[i][1];
-                const float d = std::sqrt(dx * dx + dz * dz);
+                const float d = engine::math::Len2(dx, dz);
                 if (d < m) m = d;
             }
         }
@@ -143,7 +143,7 @@ namespace net::anim::pairshift::core {
         }
         for (int kk = 0; kk < kKeys; ++kk) for (int c = 0; c < nc; ++c) {
             ok[kk][c] = Clear(k, hits, kk, cs[c]) >= kRPlan;
-            const float mag = std::sqrt(cs[c][0] * cs[c][0] + cs[c][1] * cs[c][1]);
+            const float mag = engine::math::Len2(cs[c][0], cs[c][1]);
             cost[kk][c] = 1e9f; from[kk][c] = -1;
             if (!ok[kk][c])
                 continue;
@@ -153,7 +153,7 @@ namespace net::anim::pairshift::core {
             for (int c2 = 0; c2 < nc; ++c2) {
                 if (cost[kk - 1][c2] >= 1e8f) continue;
                 const float dx = cs[c][0] - cs[c2][0], dz = cs[c][1] - cs[c2][1];
-                const float v = cost[kk - 1][c2] + 2.0f * std::sqrt(dx * dx + dz * dz) + mag;
+                const float v = cost[kk - 1][c2] + 2.0f * engine::math::Len2(dx, dz) + mag;
                 if (v < cost[kk][c]) {
                     cost[kk][c] = v; from[kk][c] = static_cast<short>(c2);
                 }
@@ -192,13 +192,8 @@ namespace net::anim::pairshift::core {
         };
         const float* p0 = pt(i - 1); const float* p1 = pt(i);
         const float* p2 = pt(i + 1); const float* p3 = pt(i + 2);
-        const float f2 = f * f, f3 = f2 * f;
-        for (int c = 0; c < 2; ++c) {
-            out[c] = 0.5f * ((2.0f * p1[c]) +
-                             (-p0[c] + p2[c]) * f +
-                             (2.0f * p0[c] - 5.0f * p1[c] + 4.0f * p2[c] - p3[c]) * f2 +
-                             (-p0[c] + 3.0f * p1[c] - 3.0f * p2[c] + p3[c]) * f3);
-        }
+        for (int c = 0; c < 2; ++c)
+            out[c] = engine::math::CatmullRom(p0[c], p1[c], p2[c], p3[c], f);
     }
 
     // `dyn`: any key differs from S_0 by > 0.02 m -> the profile rides the wire.
@@ -221,9 +216,10 @@ namespace net::anim::pairshift::core {
     // ap forward from the ap7 quaternion (x,y,z,w); false = too small -> wall off.
     inline bool WallForward(const float q[4], float fwd[2], float tan[2]) noexcept
     {
-        const float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]);
-        const float fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]);
-        const float n = std::sqrt(fx * fx + fz * fz);
+        float fwd2[2];
+        engine::math::QForwardXZ(q, fwd2);
+        const float fx = fwd2[0], fz = fwd2[1];
+        const float n = engine::math::Len2(fx, fz);
         if (n < 0.3f) return false;
         fwd[0] = fx / n; fwd[1] = fz / n;
         tan[0] = fwd[1]; tan[1] = -fwd[0];

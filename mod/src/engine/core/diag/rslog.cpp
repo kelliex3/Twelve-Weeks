@@ -9,6 +9,7 @@
 // Log "rslog:" / "vislog:" / "vistrace:". Not runtime-verified.
 
 #include "engine/core/diag/rslog.hpp"
+#include "engine/core/exec/thread.hpp"
 
 #include <atomic>
 #include <cmath>
@@ -159,7 +160,7 @@ namespace engine::rslog {
         void Record(int idx, int argc, DcValue* argv, std::uintptr_t ra)
         {
             const std::uint64_t a0 = argc > 0 && argv ? argv->val[0] : 0;
-            const int who = (g_tickTid.load() == GetCurrentThreadId()) ? kWhoTick : kWhoScript;
+            const int who = (g_tickTid.load() == engine::thread::CurrentId()) ? kWhoTick : kWhoScript;
             // The repeat-table key: native, first arg, caller and who, hashed
             // together (bit 0 forced on: 0 means "no key").
             struct Key { std::uint64_t sid, a0, ra, who; };   // no padding: every byte is hashed
@@ -227,12 +228,12 @@ namespace engine::rslog {
                     i ? " " : "", t);
             }
             bt[q] = 0;
-            float cam[3] = { 0.0f, 0.0f, 0.0f };
+            Vector3 cam{};
             engine::rsz::Camera(cam);
             TO1_LOG("%s: %s (%s) from %s tid=%lu cam=%.1f,%.1f,%.1f ra=%s bt=%s\n",
                 Category(idx), kNames[idx], ab, WhoName(who),
-                static_cast<unsigned long>(GetCurrentThreadId()),
-                static_cast<double>(cam[0]), static_cast<double>(cam[1]), static_cast<double>(cam[2]),
+                static_cast<unsigned long>(engine::thread::CurrentId()),
+                static_cast<double>(cam.x), static_cast<double>(cam.y), static_cast<double>(cam.z),
                 where, bt);
         }
 
@@ -413,7 +414,7 @@ namespace engine::rslog {
                 const std::uint8_t old = g_vis.prev[k];
                 const char* nm = (e->name && engine::ptr::Readable(e->name, 8)) ? e->name : "?";
                 (void)old; (void)nm;   // logged only
-                float cam[3] = { 0.0f, 0.0f, 0.0f };
+                Vector3 cam{};
                 engine::rsz::Camera(cam);
                 TO1_LOG("vislog: level %s %s%s%s -> %s%s%s (loaded/spawned/visible) cam=%.1f,%.1f,%.1f\n",
                     nm,
@@ -422,7 +423,7 @@ namespace engine::rslog {
                     old == 0xff || !g_vis.getter ? "" : (old & 4) ? "V" : "-",
                     (st & 1) ? "L" : "-", (st & 2) ? "S" : "-",
                     g_vis.getter ? ((st & 4) ? "V" : "-") : "",
-                    static_cast<double>(cam[0]), static_cast<double>(cam[1]), static_cast<double>(cam[2]));
+                    static_cast<double>(cam.x), static_cast<double>(cam.y), static_cast<double>(cam.z));
                 g_vis.prev[k] = st;
             }
         }
@@ -498,7 +499,7 @@ namespace engine::rslog {
             return;
 
         if (!g_tickTid.load())
-            g_tickTid.store(GetCurrentThreadId());
+            g_tickTid.store(engine::thread::CurrentId());
         if (!installed) {
             installed = true;
             Install();

@@ -9,8 +9,12 @@
 // ============================================================================
 #include "anim.hpp"
 #include "anim-internal.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/vtable.hpp"
+#include "engine/types/vtables.hpp"
+#include "engine/types/anim-runtime.hpp"
 #include "net-debug.hpp"
-#include <intrin.h>            // _InterlockedIncrement (grip log throttle)
 
 // ===========================================================================
 //  ANIM-EFFECT REGENERATION  (why clip phase is on the wire at all)
@@ -61,13 +65,16 @@ using EffectScan_t = void(__fastcall*)(
     uintptr_t pAnimInstance);// [rsp+0x60] optional; null takes the explicit zero-fill branch
 
 static void FireEffectRange(uintptr_t anim, float prevFrames, float curFrames, uintptr_t ac) {
-    const uintptr_t clip = Rd<uintptr_t>(anim + 0x38);
-    const uintptr_t arr = Rd<uintptr_t>(anim + 0x58);
+    const auto* ao = reinterpret_cast<const engine::types::AnimObject*>(anim);
+    const uintptr_t clip = ao->clip;
+    const uintptr_t arr = ao->effects;
     if (!San(clip) || !San(arr) || !San(ac)) return;
-    if (Rd<int32_t>(arr + 0x10) <= 0) return;              // no entries; callee would bail anyway
-    const uint32_t nF = Rd<uint16_t>(clip + 0x22);
+    const auto* ea = reinterpret_cast<const engine::types::EffectArray*>(arr);
+    if (ea->count <= 0 || !San(reinterpret_cast<uintptr_t>(ea))) return;   // no entries; callee would bail anyway
+    const auto* cl = reinterpret_cast<const engine::types::AnimClip*>(clip);
+    const uint32_t nF = cl->frameCount;
     if (nF < 2) return;                                    // ND's (nF-1) divisor is unguarded
-    const float spf = Rd<float>(clip + 0x2C);
+    const float spf = cl->secondsPerFrame;
     if (!(spf > 0.0f) || spf > 1.0f) return;               // implausible seconds-per-frame
 
     // ND's scale (0x1408F8506/852E/853A): TOTAL = 30 * secondsPerFrame * (numFrames-1), and the
@@ -80,15 +87,16 @@ static void FireEffectRange(uintptr_t anim, float prevFrames, float curFrames, u
     const float e0 = curFrames * k;
     if (!(len > 0.0f) || s0 == e0) return;                 // the callee's own first early-out
 
-    const uint32_t cap = Rd<uint32_t>(ac + 0x08);          // AC+0x08 capacity
-    const uint32_t n0 = Rd<uint32_t>(ac + 0x0C);          // AC+0x0C count (Step zeroes it)
+    const auto* sink = reinterpret_cast<const engine::types::AnimCmdSink*>(ac);
+    const uint32_t cap = sink->capacity;
+    const uint32_t n0 = sink->count;                      // (Step zeroes it)
     if (n0 >= cap) return;                                 // record list full this frame
 
     __try {
-        reinterpret_cast<EffectScan_t>(g_base + 0x161C1E0)(
+        engine::exe::Function<EffectScan_t>(engine::addresses::kAnimEffectScan)(
             arr, s0, e0, len,
             1,                                              // forward
-            (uint8_t)(Rd<uint8_t>(anim + 0x34) & 1),        // loopFlag
+            static_cast<uint8_t>(ao->loopFlag & 1u),        // loopFlag
             0,                                              // tag
             1,                                              // isPrimary
             1.0f,                                           // blend
@@ -200,7 +208,7 @@ void RegenEffects(int slot, const TrackedAnim* cur, int n, uintptr_t effectList)
 // Must be written every frame because slot15 re-zeros it every frame; it is one aligned 4-byte
 // store to an object we re-derive from the puppet each time, so there is nothing cached and nothing
 // puppet-owned that could outlive a Despawn.
-static volatile long g_dGripSeed = 0;    // live: throttles the [grip] log line below
+static std::atomic<long> g_dGripSeed{ 0 };   // live: throttles the [grip] log line below
 static volatile long g_gripDiag = 0;    // 1 = log the engine's working values once/sec/slot
 volatile long g_gripGateOn = 1;          // kill switch (matches the other g_* toggles)
 
@@ -209,27 +217,31 @@ void OpenPuppetGripGate(uintptr_t /*a2*/, int slot)
     if (!g_gripGateOn) return;
     const uintptr_t npc = (slot >= 0 && slot < kMaxNetPlayers) ? (uintptr_t)s_replay[slot].npcObj : 0;
     if (!San(npc)) return;
-    const uintptr_t vt = Rd<uintptr_t>(npc);
-    if (!San(vt)) return;
-    const uintptr_t fn = Rd<uintptr_t>(vt + 0x540);        // GetJointModifiers
-    if (!San(fn)) return;
+    using GetJointModifiersFn = uintptr_t(__fastcall*)(uintptr_t);
+    const auto getModifiers = engine::vtable::Function<GetJointModifiersFn>(
+        reinterpret_cast<const void*>(npc), engine::vtable_slots::character::kGetJointModifiers);
+    if (!getModifiers) return;
 
     uintptr_t C = 0;                                        // the modifier container
-    __try { C = reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(fn)(npc); }
+    __try { C = getModifiers(npc); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     if (!San(C)) return;
 
-    const uintptr_t M = Rd<uintptr_t>(C + 16);              // index 2 (sub_1416319E0(C,2))
+    auto* cont = reinterpret_cast<engine::types::ModifierContainer*>(C);
+    uintptr_t M = reinterpret_cast<uintptr_t>(cont->entries[2]);   // index 2 (sub_1416319E0(C,2))
     if (!San(M)) return;
     // Identify it by its Update slot rather than by index: vtbl+0x98 == sub_1406AB1A0 is unique to
     // the weapon modifier, so we can never write into a different modifier that moved into slot 2.
-    const uintptr_t mvt = Rd<uintptr_t>(M);
-    if (!San(mvt)) return;
-    if (Rd<uintptr_t>(mvt + 0x98) != g_base + 0x6AB1A0) return;
+    using UpdateFn = uintptr_t(__fastcall*)(uintptr_t);
+    const auto update = engine::vtable::Function<UpdateFn>(
+        reinterpret_cast<const void*>(M), engine::vtable_slots::modifier::kUpdate);
+    if (!update || reinterpret_cast<uintptr_t>(update)
+            != engine::exe::GameModule() + engine::addresses::kWeaponModifierUpdate) return;
 
-    if (Rd<float>(M + 0x2C) < 1.0f) {
-        Wr<float>(M + 0x2C, 1.0f);                          // restore the seed slot15 keeps clearing
-        const long n = _InterlockedIncrement(&g_dGripSeed);
+    auto* mod = reinterpret_cast<engine::types::JointModifier*>(M);
+    if (mod->seed < 1.0f) {
+        mod->seed = 1.0f;                                   // restore the seed slot15 keeps clearing
+        const long n = g_dGripSeed.fetch_add(1) + 1;
         if (n == 1 || (n % 600) == 0)
             TO1_LOG("[grip] slot%d re-seeded grip weight (M+0x2C 0 -> 1) (%ld)\n", slot, n);
     }
@@ -238,15 +250,17 @@ void OpenPuppetGripGate(uintptr_t /*a2*/, int slot)
     // dist >= 0.1 with seed 1.0 means the replayed pose simply never brings the hands together.
     if (g_gripDiag) {
         static uint32_t lastLog[kMaxNetPlayers] = {};
-        if (g_nowMs - lastLog[slot] >= 1000) {
-            lastLog[slot] = (uint32_t)g_nowMs;
-            const uintptr_t B = Rd<uintptr_t>(C + 80);
+        const long nowMs = g_nowMs.load(std::memory_order_relaxed);
+        if (nowMs - lastLog[slot] >= 1000) {
+            lastLog[slot] = (uint32_t)nowMs;
+            const auto* blend = reinterpret_cast<const engine::types::BlendNode*>(cont->blend);
+            const bool bOk = San(reinterpret_cast<uintptr_t>(blend));
             TO1_LOG("[gripDiag] slot%d seed=%.3f accum=%.3f w=%.3f | dist=%.4f engage=%.3f "
                 "ramp=%.3f | Bw=%.3f\n",
-                slot, Rd<float>(M + 0x2C), Rd<float>(M + 0x24), Rd<float>(M + 0x28),
-                San(B) ? Rd<float>(B + 0x8C0) : -1.0f,
-                Rd<float>(M + 0x34), Rd<float>(M + 0x3C),
-                San(B) ? Rd<float>(B + 0xA0) : -1.0f);
+                slot, mod->seed, mod->accum, mod->weight,
+                bOk ? blend->dist : -1.0f,
+                mod->ramp, mod->spring,
+                bOk ? blend->w : -1.0f);
         }
     }
 }

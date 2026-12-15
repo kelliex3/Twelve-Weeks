@@ -72,20 +72,28 @@ namespace engine::types {
     static_assert(offsetof(RenderMesh, entryCountAndFlags) == 0x170);
 
     // ---- SubMesh: one LOD object under a mesh instance --------------------------------
+    // +0x1b4 sub-mesh flags. Only the camera-hidden bit is named.
+    union SubMeshFlagBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t reserved0    : 4;
+            std::uint8_t cameraHidden : 1;   // bit 4 (0x10)
+            std::uint8_t reserved5    : 3;
+        };
+    };
+
     struct SubMesh {
         std::uint8_t reserved000[0x1b0];
         std::uint8_t drawn;                     // +0x1b0  final draw byte
         std::uint8_t reserved1B1[3];
-        std::uint8_t flags;                     // +0x1b4
+        SubMeshFlagBits flags;                  // +0x1b4
         std::uint8_t reserved1B5[0x1e0 - 0x1b5];
         RenderMesh*  renderMesh;                // +0x1e0
 
-        static constexpr std::uint8_t kCameraHidden = 0x10;
-
         bool IsDrawn() const noexcept { return drawn != 0; }
         void SetDrawn(bool on) noexcept { drawn = on ? 1 : 0; }
-        bool CameraHidden() const noexcept { return (flags & kCameraHidden) != 0; }
-        void ClearCameraHidden() noexcept { flags &= static_cast<std::uint8_t>(~kCameraHidden); }
+        bool CameraHidden() const noexcept { return flags.cameraHidden != 0; }
+        void ClearCameraHidden() noexcept { flags.cameraHidden = 0; }
     };
     static_assert(sizeof(SubMesh) == 0x1e8);
     static_assert(offsetof(SubMesh, drawn) == 0x1b0);
@@ -203,11 +211,14 @@ namespace engine::types {
     // ---- Player: the local / remote body prefix features read --------------------------
     struct Player {
         Process       process;                 // +0x000
-        std::uint8_t  reserved1B8[0x2f58 - 0x1b8];
+        std::uint8_t  reserved1B8[0x1c0 - 0x1b8];
+        std::uintptr_t fgAnimData;              // +0x1c0 the animation data (feather SIDs resolve against it)
+        std::uint8_t  reserved1C8[0x2f58 - 0x1c8];
         std::uintptr_t backpackAnimCtrl;        // +0x2f58  PlayerBackpackAnimCtrl
         std::uintptr_t itemController;         // +0x2f60  item / weapon controller
         std::uintptr_t aimController;          // +0x2f68  PlayerAimController
     };
+    static_assert(offsetof(Player, fgAnimData) == 0x1c0);
     static_assert(offsetof(Player, backpackAnimCtrl) == 0x2f58);
     static_assert(offsetof(Player, itemController) == 0x2f60);
     static_assert(offsetof(Player, aimController) == 0x2f68);

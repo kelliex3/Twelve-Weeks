@@ -13,6 +13,7 @@
 // Opt-out: t2r-settings-guard-off.txt. Log "settings guard:".
 
 #include "engine/core/diag/settings-probe.hpp"
+#include "engine/core/exec/thread.hpp"
 #include "engine/core/diag/settings-probe-internal.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -95,7 +96,7 @@ namespace gameplay::settings_probe::detail {
                             const uintptr_t rr = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - reinterpret_cast<uintptr_t>(exe);
                             TO1_LOG("settings guard: %u of 75 buckets in use, new priority %u (value at exe+%llx, caller exe+%llx, thread %lu)%s%s; priorities:%s",
                                 n, adj, static_cast<unsigned long long>(val - reinterpret_cast<uint64_t>(exe)),
-                                static_cast<unsigned long long>(rr), static_cast<unsigned long>(GetCurrentThreadId()),
+                                static_cast<unsigned long long>(rr), static_cast<unsigned long>(engine::thread::CurrentId()),
                                 redirect ? " - FULL, REDIRECTED to " : "", redirect ? "the nearest bucket" : "", b);
                             if (redirect)
                                 TO1_LOG("settings guard: redirected to priority %u (%ld redirects so far)",

@@ -37,27 +37,46 @@ namespace engine::types {
 
     // A layer's base fields (mhr_wp_fade writes +0x2c/+0x30/+0x34/+0x48 and
     // reads +0x44). `type` 1 = simple, 2 = state.
+    // 4-byte packed: the engine object is 0x4c bytes even though the table
+    // pointer is 8-byte wide.
+#pragma pack(push, 4)
     struct AnimLayerBase {
         std::uint8_t reserved00[0x08];
         std::int32_t type;          // +0x08
-        std::uint8_t reserved0c[0x2c - 0x0c];
+        std::uint8_t reserved0c[0x10 - 0x0c];
+        std::uintptr_t table;       // +0x10 the layer's AnimTable
+        std::uint8_t reserved18[0x2c - 0x18];
         float        fadeInSec;     // +0x2c
         float        fadeOutSec;    // +0x30
         float        fadeCur;       // +0x34
-        std::uint8_t reserved38[0x3d - 0x38];
+        std::uint8_t reserved38[0x3c - 0x38];
+        std::uint8_t f3c;           // +0x3c
         std::uint8_t flag3d;        // +0x3d
-        std::uint8_t reserved3e[0x44 - 0x3e];
+        std::uint8_t reserved3e[0x40 - 0x3e];
+        float        raw40;         // +0x40
         float        weightCur;     // +0x44
         float        weightTarget;  // +0x48
+        std::uint8_t reserved4c[0x58 - 0x4c];
+        std::uintptr_t inst;        // +0x58 the playing instance (type 1)
+        std::uint8_t reserved60[0x94 - 0x60];
+        std::int32_t nSimple;       // +0x94 (type 1)
+        std::uint8_t reserved98[0x640 - 0x98];
+        std::int32_t nState;        // +0x640 (type 2)
     };
     static_assert(offsetof(AnimLayerBase, type) == 0x08);
+    static_assert(offsetof(AnimLayerBase, table) == 0x10);
     static_assert(offsetof(AnimLayerBase, fadeInSec) == 0x2c);
     static_assert(offsetof(AnimLayerBase, fadeOutSec) == 0x30);
     static_assert(offsetof(AnimLayerBase, fadeCur) == 0x34);
     static_assert(offsetof(AnimLayerBase, flag3d) == 0x3d);
+    static_assert(offsetof(AnimLayerBase, f3c) == 0x3c);
+    static_assert(offsetof(AnimLayerBase, raw40) == 0x40);
+    static_assert(offsetof(AnimLayerBase, inst) == 0x58);
+    static_assert(offsetof(AnimLayerBase, nSimple) == 0x94);
+    static_assert(offsetof(AnimLayerBase, nState) == 0x640);
     static_assert(offsetof(AnimLayerBase, weightCur) == 0x44);
     static_assert(offsetof(AnimLayerBase, weightTarget) == 0x48);
-    static_assert(sizeof(AnimLayerBase) == 0x4c);
+#pragma pack(pop)
 
     // The instance an animation phase-update receives: the layer it updates sits
     // at +0x140 (the agility perk compares it with the local body's base layer).

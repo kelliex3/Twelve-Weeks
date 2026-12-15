@@ -8,10 +8,16 @@
 //  hook cannot be torn down while a job may still be inside it.
 // ============================================================================
 #include "anim.hpp"
+#include "engine/types/anim-layer.hpp"
+#include "engine/core/exec/thread.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/types/anim-runtime.hpp"
 #include "anim-internal.hpp"
 #include "net-debug.hpp"
 #include <safetyhook.hpp>
-#include <intrin.h>            // _InterlockedExchange / _ReadWriteBarrier
 
 // ============================================================================
 //  Shared CreateAnimCmds hook. One machine is BOTH a sender (its own local
@@ -28,11 +34,11 @@ bool g_animSyncEnabled = true;
 static SafetyHookInline g_hkCreateAnimCmds;
 
 // Frame clock for the anim thread's staleness ladder, published once per frame
-// by NetAnimTickEarly below. A plain monotonic MILLISECOND counter, NOT
-// GetTickCount64 called from the anim job -- the anim path must stay
-// syscall-free; it only ever reads this long. Truncated to 31 bits so the
+// by NetAnimTickEarly below. A plain monotonic MILLISECOND counter, NOT the
+// engine clock called from the anim job -- the anim path must stay
+// syscall-free; it only ever reads this atomic. Truncated to 31 bits so the
 // subtraction in the hook stays well-defined for ~24 days of uptime.
-volatile long g_nowMs = 0;
+std::atomic<long> g_nowMs{ 0 };
 
 // The game thread's id, stamped by NetAnimTickEarly -- backs the thread assert
 // on AnimReplay::Detach (drive-pointer clears must be synchronous game-thread
@@ -73,19 +79,21 @@ static constexpr long kAnimReacquireFrames = 3;
 // which is a silent fallback that both masks failures and (because the NPC then
 // animates itself) drags it around on root motion.
 static uintptr_t EmitBindPoseList(uintptr_t a3) {
-    uintptr_t buf = Rd<uintptr_t>(a3);
-    uint32_t  cursorIn = Rd<uint32_t>(a3 + 12);
+    auto* cld = reinterpret_cast<engine::types::AnimCmdListDesc*>(a3);
+    const uintptr_t buf = cld->commands;
+    const uint32_t  cursorIn = cld->cursor;
     if (!San(buf)) return 0;
 
     uint32_t out[6];
-    out[0] = MakeCmd(OP_HEADER, 2); out[1] = 1;   // exactly one pose slot
-    out[2] = MakeCmd(OP_EMPTY,  2); out[3] = 0;   // real producer -> slot 0, always finite
-    out[4] = MakeCmd(OP_TERM,   2); out[5] = 0;   // terminator last; publishes slot 0
-    if (!SafeRW(buf + 4ull * cursorIn, out, sizeof(out), true)) return 0;
+    engine::types::AnimCmdWriter w{ out, 0 };
+    w.Put(MakeCmd(OP_HEADER, 2)); w.Put(1);   // exactly one pose slot
+    w.Put(MakeCmd(OP_EMPTY,  2)); w.Put(0);   // real producer -> slot 0, always finite
+    w.Put(MakeCmd(OP_TERM,   2)); w.Put(0);   // terminator last; publishes slot 0
+    if (!SafeRW(buf + 4ull * cursorIn, out, w.n * 4, true)) return 0;
 
-    Wr<uint32_t>(a3 + 12, cursorIn + 6);
-    Wr<uintptr_t>(a3 + 16, 0);
-    Wr<uint32_t>(a3 + 24, 0);
+    cld->cursor = cursorIn + w.n;
+    cld->headerSlot = 0;
+    cld->state = 0;
     return buf + 4ull * (cursorIn + 1);
 }
 
@@ -112,13 +120,13 @@ static uintptr_t __fastcall hk_CreateAnimCmds(uintptr_t a1, uintptr_t a2, uintpt
         // mid-copy (seqlock: rxGen unchanged across the copy). Only a whole, untorn snapshot reaches
         // ReplayOntoNpc -- a spliced list would int3 the executor. This closes the 2-bank double-flip
         // race (the receive pump can drain 2+ anim packets for one sender in a single frame).
-        const long gen0 = rep.rxGen;
-        const long bank = rep.rxBank;
-        long len = (bank == 0 || bank == 1) ? rep.rxLenB[bank] : 0;
+        const long gen0 = rep.rxGen.load(std::memory_order_acquire);
+        const long bank = rep.rxBank.load(std::memory_order_acquire);
+        long len = (bank == 0 || bank == 1) ? rep.rxLenB[bank].load(std::memory_order_acquire) : 0;
         if (len > 0 && len <= (long)kMaxAnimCmdDwords) {
             memcpy(rep.rxScratch, rep.rxCmd[bank], (size_t)len * 4);
-            _ReadWriteBarrier();                                   // finish the copy before re-reading gen
-            if (rep.rxGen == gen0) {                               // no writer lapped us -> copy is untorn
+            std::atomic_thread_fence(std::memory_order_acquire);                                   // finish the copy before re-reading gen
+            if (rep.rxGen.load(std::memory_order_acquire) == gen0) {   // no writer lapped us -> copy is untorn
                 uintptr_t hdr = ReplayOntoNpc(a1, a2, a3, rep.rxScratch, (int)len, rxSlot);
                 if (hdr) {
                     memcpy(rep.rxLast, rep.rxScratch, (size_t)len * 4);   // promote: last-good
@@ -132,7 +140,7 @@ static uintptr_t __fastcall hk_CreateAnimCmds(uintptr_t a1, uintptr_t a2, uintpt
                     if (rep.rxReleased) {
                         if (++rep.rxReacquire < kAnimReacquireFrames)
                             return g_hkCreateAnimCmds.call<uintptr_t>(a1, a2, a3);
-                        _InterlockedExchange(&rep.rxReleased, 0);
+                        rep.rxReleased.store(0, std::memory_order_relaxed);
                         rep.rxReacquire = 0;
                     }
                     return hdr;                                    // replayed; skip original
@@ -156,10 +164,10 @@ static uintptr_t __fastcall hk_CreateAnimCmds(uintptr_t a1, uintptr_t a2, uintpt
         //   anim-state machine (which npc-set-script-mode does NOT stop) -- it would start
         //   idling and looking around mid-match. Hold last-good however long that takes; only a
         //   really dead slot gets released.
-        const long ageMs = g_nowMs - rep.rxStampMs;
-        if (rep.rxStampMs != 0 && ageMs >= kAnimStaleMs && !SlotStreamAlive(rxSlot)) {
+        const long ageMs = g_nowMs.load(std::memory_order_relaxed) - rep.rxStampMs.load(std::memory_order_relaxed);
+        if (rep.rxStampMs.load(std::memory_order_relaxed) != 0 && ageMs >= kAnimStaleMs && !SlotStreamAlive(rxSlot)) {
             if (!rep.rxReleased) {
-                _InterlockedExchange(&rep.rxReleased, 1);
+                rep.rxReleased.store(1, std::memory_order_relaxed);
                 rep.rxReacquire = 0;
                 TO1_LOG("[anim] slot%d RELEASED to native anims (no accepted list for %ldms)\n",
                         rxSlot, ageMs);
@@ -196,7 +204,8 @@ static SafetyHookInline g_hkPostAnim;
 static uintptr_t __fastcall hk_PostAnim(uintptr_t obj) {
     uintptr_t r = g_hkPostAnim.call<uintptr_t>(obj);          // engine post-anim runs first
     if (obj && g_animSyncEnabled) {
-        uintptr_t ac = Rd<uintptr_t>(obj + GO_ANIMCONTROL);
+        uintptr_t ac = reinterpret_cast<uintptr_t>(
+        reinterpret_cast<const engine::types::ProcessAnim*>(obj)->anim);
         int slot = -1;                                        // which remote puppet is this?
         if (ac) for (int s = 0; s < kMaxNetPlayers; ++s)      // npcAC = the ONE match key
             if (s_replay[s].rxSpineValid && ac == s_replay[s].npcAC) { slot = s; break; }
@@ -216,12 +225,16 @@ static uintptr_t __fastcall hk_PostAnim(uintptr_t obj) {
                 got = (rep.spineGen.load(std::memory_order_relaxed) == g0);
             }
             if (got) {
-                uintptr_t ad  = Rd<uintptr_t>(obj + 0x1C0);
-                uintptr_t arr = San(ad) ? Rd<uintptr_t>(ad + 0xE0) : 0;
-                if (San(arr))
+                const auto* pa = reinterpret_cast<const engine::types::PostAnimObject*>(obj);
+                const auto* ps = San(pa->poseSource)
+                    ? reinterpret_cast<const engine::types::PoseSource*>(pa->poseSource) : nullptr;
+                auto* entries = ps ? ps->entries : nullptr;
+                if (San(reinterpret_cast<uintptr_t>(entries)))
                     for (int idx = 1; idx <= 5; ++idx) {      // write spinea..neck local quats
                         float q[4]; for (int k = 0; k < 4; ++k) q[k] = q20[(idx - 1) * 4 + k];
-                        SafeRW(arr + 48ull * idx + 16, q, 16, true);
+                        const uintptr_t qa = reinterpret_cast<uintptr_t>(entries[idx].quat);
+                        if (engine::ptr::Writable(qa, sizeof entries[idx].quat))
+                            SafeRW(qa, q, 16, true);
                     }
             }
         }
@@ -235,9 +248,9 @@ void NetPuppetAnimInstall() {
     if (!g_animSyncEnabled) return;   // kill switch: don't install the hooks at all
     if (s_installed) return;
     g_hkPostAnim = safetyhook::create_inline(
-        reinterpret_cast<void*>(g_base + RVA_POSTANIM), reinterpret_cast<void*>(hk_PostAnim));
+        engine::exe::At(engine::addresses::kAnimPostAnim), reinterpret_cast<void*>(hk_PostAnim));
     g_hkCreateAnimCmds = safetyhook::create_inline(
-        reinterpret_cast<void*>(g_base + RVA_CREATEANIMCMDS), reinterpret_cast<void*>(hk_CreateAnimCmds));
+        engine::exe::At(engine::addresses::kAnimCreateAnimCmds), reinterpret_cast<void*>(hk_CreateAnimCmds));
     s_installed = true;
     TO1_LOG("[npc-anim] CreateAnimCmds + post-anim hooks installed\n");
 }
@@ -248,8 +261,9 @@ void NetAnimTickEarly()
 {
     // Publish the frame clock the anim thread uses for its staleness ladder (see the
     // definition of g_nowMs above: the anim job must never make the syscall itself).
-    _InterlockedExchange(&g_nowMs, (long)(GetTickCount64() & 0x7FFFFFFFull));
-    if (!g_gameThreadId) g_gameThreadId = GetCurrentThreadId();   // Detach thread-assert baseline
+    g_nowMs.store(static_cast<long>(engine::frame::Ms() & 0x7FFFFFFFull),
+        std::memory_order_relaxed);
+    if (!g_gameThreadId) g_gameThreadId = engine::thread::CurrentId();   // Detach thread-assert baseline
 
     NetSnapNodeService();        // build any pose-snapshot node the anim thread asked for
 

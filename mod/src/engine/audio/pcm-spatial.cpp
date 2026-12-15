@@ -23,25 +23,23 @@ namespace engine::pcm {
         // silent at ~30 m; pan from the direction to the body relative to the
         // camera's horizontal heading.
 
-        struct LastSeen { uint64_t ent = 0, at = 0; float pos[3] = {}; };
+        struct LastSeen { uint64_t ent = 0, at = 0; Vector3 pos{}; };
         LastSeen g_lastSeen[16];   // last known position per body (LRU eviction)
         int g_lastSeenN = 0;
 
         // A body's world position. SID("player") is our own body.
-        bool BodyPos(uint64_t ent, float out[3])
+        bool BodyPos(uint64_t ent, Vector3& out)
         {
             float w[8];
             const bool ok = ent == SID("player") ? engine::object::LocalPlayerWorld(w)
                                                  : engine::object::EntityWorld(ent, w);
             if (!ok)
                 return false;
-            out[0] = w[0];
-            out[1] = w[1];
-            out[2] = w[2];
-            return std::isfinite(out[0] + out[1] + out[2]);
+            out = Vector3{ w[0], w[1], w[2] };
+            return std::isfinite(out.x + out.y + out.z);
         }
 
-        bool OwnPos(float out[3])
+        bool OwnPos(Vector3& out)
         {
             return BodyPos(SID("player"), out);
         }
@@ -64,10 +62,10 @@ namespace engine::pcm {
                 }
                 return true;
             }
-            float me[3];
+            Vector3 me;
             if (!OwnPos(me))
                 return false;
-            cp[0] = me[0]; cp[1] = me[1] + 1.5f; cp[2] = me[2];
+            cp[0] = me.x; cp[1] = me.y + 1.5f; cp[2] = me.z;
             cd[0] = cd[1] = cd[2] = 0.0f;
             return true;
         }
@@ -75,13 +73,13 @@ namespace engine::pcm {
         // The raw spatial query (ext SfxSpatial).
         bool Spatial(uint64_t ent, const float* wpos, Placement& out, const char** why)
         {
-            float bp[3];
+            Vector3 bp;
             bool have = ent ? BodyPos(ent, bp) : false;
             if (!have && wpos) {
-                bp[0] = wpos[0]; bp[1] = wpos[1]; bp[2] = wpos[2];
+                bp = Vector3{ wpos[0], wpos[1], wpos[2] };
                 have = true;
             }
-            if (have && (!std::isfinite(bp[0] + bp[2]) || std::fabs(bp[0]) > 1e6f))
+            if (have && (!std::isfinite(bp.x + bp.z) || std::fabs(bp.x) > 1e6f))
                 have = false;
             if (!have) {
                 *why = ent ? "no body locator" : "no position";
@@ -92,13 +90,13 @@ namespace engine::pcm {
                 *why = "no camera, no own body";
                 return false;
             }
-            const float v[3] = { bp[0] - cp[0], bp[1] + 1.0f - cp[1], bp[2] - cp[2] };
+            const float v[3] = { bp.x - cp[0], bp.y + 1.0f - cp[1], bp.z - cp[2] };
             const float d = engine::math::Length(v);
             if (!std::isfinite(d) || d > 1e5f) {
                 *why = "bad distance";
                 return false;
             }
-            out.pos[0] = bp[0]; out.pos[1] = bp[1]; out.pos[2] = bp[2];
+            out.pos[0] = bp.x; out.pos[1] = bp.y; out.pos[2] = bp.z;
             out.dist = d;
             if (d <= 3.0f)
                 out.gain = 1.0f;
@@ -122,7 +120,7 @@ namespace engine::pcm {
         }
 
         // Remember / recall a body's last good position.
-        void Remember(uint64_t ent, const float pos[3])
+        void Remember(uint64_t ent, const Vector3& pos)
         {
             int i = 0;
             while (i < g_lastSeenN && g_lastSeen[i].ent != ent)
@@ -139,14 +137,14 @@ namespace engine::pcm {
             }
             g_lastSeen[i].ent = ent;
             g_lastSeen[i].at = ::engine::frame::Ms();
-            std::memcpy(g_lastSeen[i].pos, pos, sizeof g_lastSeen[i].pos);
+            g_lastSeen[i].pos = pos;
         }
 
-        bool Recall(uint64_t ent, float pos[3])
+        bool Recall(uint64_t ent, Vector3& pos)
         {
             for (int i = 0; i < g_lastSeenN; ++i)
                 if (g_lastSeen[i].ent == ent) {
-                    std::memcpy(pos, g_lastSeen[i].pos, sizeof g_lastSeen[i].pos);
+                    pos = g_lastSeen[i].pos;
                     return true;
                 }
             return false;
@@ -161,26 +159,25 @@ namespace engine::pcm {
             return Spatial(ent, nullptr, out, why);
         if (Spatial(ent, wpos, out, why)) {
             if (ent)
-                Remember(ent, out.pos);
+                Remember(ent, Vector3{ out.pos[0], out.pos[1], out.pos[2] });
             return true;
         }
         // last known position of that body, else the world position
-        float fallback[3];
+        Vector3 fallback;
         bool have = Recall(ent, fallback);
         if (!have && wpos) {
-            std::memcpy(fallback, wpos, sizeof fallback);
+            fallback = Vector3{ wpos[0], wpos[1], wpos[2] };
             have = true;
         }
-        return have && Spatial(0, fallback, out, why);
+        return have && Spatial(0, &fallback.x, out, why);
     }
 
     float RangeGain(const float* wp, float rnear, float rfar)
     {
-        float me[3];
+        Vector3 me;
         if (!OwnPos(me))
             return 0.0f;                 // no body of ours (spectating / loading)
-        const float dx = wp[0] - me[0], dy = wp[1] - me[1], dz = wp[2] - me[2];
-        const float d = engine::math::Distance(wp, me);
+        const float d = engine::math::Distance(wp, &me.x);
         if (d <= rnear)
             return 1.0f;
         if (d >= rfar)

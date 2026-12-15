@@ -16,6 +16,7 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
+#include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed-state.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
@@ -163,6 +164,9 @@ namespace gameplay::melee_duel_sptl {
     }
 
     // the pair just started on this screen (ext sptl_note_pair)
+    struct StartOffset { float loc[8] = {}; float distM = 0.0f, yawDeg = 0.0f; bool ok = false; };
+    StartOffset PairStartOffset(int k) noexcept;
+
     void NotePairStart()
     {
         if (!Cfg()) return;
@@ -229,6 +233,35 @@ namespace gameplay::melee_duel_sptl {
         m.vlag = melee_duel_contact::HitConfirmMs();
         m.hs = melee_duel_contact::HitConfirmRate();
         g.m = m;
+        {
+            // the local solve rides the pair (ext sets wsh_ok on its own g_ps)
+            const net::anim::pairshift::RxProfile pwt = net::anim::pairshift::TakeProfile();
+            if (pwt.ok)
+                net::anim::paired::SetShiftProfile(pwt.dyn, pwt.tend, pwt.S);
+        }
+        // ext g_ps.place / place_ok: the halves' spots at the start
+        for (int k = 0; k < 2; ++k) {
+            const StartOffset so = PairStartOffset(k);
+            if (so.ok) {
+                net::anim::paired::SetPlace(k, so.loc);
+                net::anim::paired::NoteStartAudit(k, so.yawDeg);
+            }
+        }
+        // ext: the pull lasts as long as the larger offset needs at SP's rate
+        // (0.20 s floor; the finisher variant is not applied here)
+        {
+            float pull = 0.20f;   // PS_SP_PULL_S
+            for (int k = 0; k < 2; ++k) {
+                const StartOffset so = PairStartOffset(k);
+                if (!so.ok) continue;
+                const float need = k == 0
+                    ? std::fmax(so.distM / 4.15f, so.yawDeg / 210.0f)
+                    : std::fmax(so.distM / 1.5f, so.yawDeg / 180.0f);
+                if (need > pull) pull = need;
+            }
+            net::anim::paired::SetPull(pull);
+            net::anim::paired::ArmStartDrive();
+        }
         CueShift();   // logs the shifted victim cues when a hit-confirm wait is armed
     }
 
@@ -252,45 +285,44 @@ namespace gameplay::melee_duel_sptl {
         return sh;
     }
 
-    // ext g_ps.vhold_seg: a ctxdown chain's victim half is held on its first frame
-    // through segment 1. (The finisher-intro part has no owner in this port.)
-    bool VholdSeg(uint64_t move) noexcept
-    {
-        const int cd = CtPairOfMove(move);
-        if (cd < 0) return false;
-        const auto& p = ctxdown::At(cd);
-        return p.nseg > 1 && gameplay::dcounter::core::Seg0Hold(p.kind, p.nseg);
-    }
-
     // The half's yaw offset from its spot at the start (ext g_ps_off_y), at the
     // phase the half actually started on (ext skip_ms, the receiver advance).
-    float HalfYawOff(int k) noexcept
+    // ext g_ps_off_d / g_ps_off_y: a half's offset from its spot at the start
+    // (m / deg) - the placement audit and the deferred-half rule read it.
+    StartOffset PairStartOffset(int k) noexcept
     {
+        StartOffset o;
         const auto& ps = net::anim::paired::Get();
         const float* ap = net::anim::psync::Ap();
         const int cd = CtPairOfMove(ps.move);
         if (!ap || cd < 0 || ctxdown::At(cd).nseg <= 0 || !ps.startOk[k])
-            return 0.0f;
+            return o;
         const uint64_t ent = k ? ps.entVic : ps.entAtt;
         const uint64_t sid = SID(k ? ctxdown::At(cd).seg[0].vic : ctxdown::At(cd).seg[0].att);
         if (!ent || !sid)
-            return 0.0f;
+            return o;
         const float dur = k ? ps.vicDur : ps.attDur;
         const float skipS = static_cast<float>(net::anim::psync::SkipFrames()) / 60.0f;
-        const float vlagS = k ? static_cast<float>(melee_duel_contact::HitConfirmMs()) / 1000.0f : 0.0f;
+        const float vlagS = k ? ps.vlag : 0.0f;   // ext g_ps.vlag (the victim half's start delay)
         float ph = dur > 0.0f ? std::fmax(0.0f, skipS - vlagS) / dur : 0.0f;
         if (ph > 0.95f) ph = 0.95f;
         // a deferred victim half is measured where it will start (ext ps39 B)
-        if (k && VholdSeg(ps.move) && ph > 0.0f
+        if (k && ps.vholdSeg && ph > 0.0f
             && !engine::flag::Present("t2r-start-audit-ps38.txt"))
             ph = 0.0f;
         float a8[8], c[8], w[8];
         engine::anim::ApToLoc8(ap, a8);
+        // the fit puts the pair on the two bodies - the wall shift comes on top
+        if (ps.wshOk) { a8[0] += ps.wS[0][0]; a8[2] += ps.wS[0][1]; }
         if (!engine::anim::PsyncExpected(ent, sid, ph, c))
-            return 0.0f;
+            return o;
         engine::anim::PsCompose(a8, c, w);
-        return std::fabs(engine::anim::WrapDeg(
+        for (int i = 0; i < 8; ++i) o.loc[i] = w[i];
+        o.distM = engine::math::HDistance(w, ps.startLoc[k]);
+        o.yawDeg = std::fabs(engine::math::WrapDegrees(
             engine::anim::YawDeg(w) - engine::anim::YawDeg(ps.startLoc[k])));
+        o.ok = true;
+        return o;
     }
 
     const char* PsTakeOther(int k, int own) noexcept
@@ -313,7 +345,7 @@ namespace gameplay::melee_duel_sptl {
             && (g.engHitAt - g.swT0) * 1000.0 > static_cast<double>(melee_duel::RowTcMs(g.swRow)) + 50.0
             && (NowS() - g.engHitAt) * 1000.0 < 100.0)
             return "our swing ran more than 50 ms past its SP switch frame";
-        if (k == 1 && HalfYawOff(1) > 30.0f)
+        if (k == 1 && PairStartOffset(1).yawDeg > 30.0f)
             return "the victim stands more than 30 deg off the half's facing";
         return nullptr;
     }
@@ -444,7 +476,7 @@ namespace gameplay::melee_duel_sptl {
     {
         if ((role != 1 && role != 3) || DtailOff()) return;
         const auto& ps = net::anim::paired::Get();
-        if (ps.kind != net::anim::psync::kCtxdown) return;   // (the ext also skips multi-segment chains; nseg is not modelled)
+        if (ps.kind != net::anim::psync::kCtxdown || ps.nseg > 1) return;
         if (attSlot >= kMaxPeers) return;
         const uint64_t ent = ps.entAtt;
         if (!ent || (role == 1 && ent != SID("player"))

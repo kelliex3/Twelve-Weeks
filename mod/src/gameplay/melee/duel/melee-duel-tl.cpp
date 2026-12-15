@@ -81,7 +81,7 @@ namespace gameplay::melee_duel_tl {
         double PsyncClkShift() { return 0.0; }
         double PsyncSkipMs() { return 0.0; }
         bool PsyncAcked() { return net::anim::paired::Get().role != 0; }
-        void PsyncAttOut(double t) { (void)t; net::anim::paired::SendAttOut(); }
+        void PsyncAttOut(double t) { net::anim::paired::AttOut(t); }
         bool PsyncDead(uint64_t ent) { return !ent || !ENTITY::DOES_EXIST(static_cast<StringId64>(ent)); }
         void PsyncHbArm(int s, uint64_t h, const char* why) {
             if (HbTake0(s, h, why)) return;   // the timeline's own spring owns the glide
@@ -142,7 +142,7 @@ namespace gameplay::melee_duel_tl {
             const NetPlayer& p = NetPlayers::BySlot(slot);
             return p.IsActiveRemote() && p.npcSid != 0 && !p.dead;
         }
-        bool PsyncDriveEaseOut() { return false; }
+        bool PsyncDriveEaseOut() { return net::anim::paired::Get().driveEaseout; }
 
 
         float MdgClipLenName(const char* name) { return engine::anim::Len(SID("player"), name); }

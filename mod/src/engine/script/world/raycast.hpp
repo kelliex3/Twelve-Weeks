@@ -36,18 +36,19 @@ namespace engine::raycast {
     };
     static_assert(sizeof(CollisionBits) == 4);
 
-    constexpr std::uint32_t ToMask(const CollisionBits& b) noexcept
+    // The masks as the fields above spell them (bit_cast of a bit-field is not
+    // a constant expression on every compiler, so the fields are named here).
+    constexpr std::uint32_t BitsToMask(bool world0, bool world1, bool world2,
+                                       bool hit, bool staticWorld,
+                                       bool shotA, bool shotB) noexcept
     {
-        return std::bit_cast<std::uint32_t>(b);
+        return (world0 ? 1u << 0 : 0u) | (world1 ? 1u << 1 : 0u) | (world2 ? 1u << 2 : 0u)
+             | (hit ? 1u << 8 : 0u) | (staticWorld ? 1u << 9 : 0u)
+             | (shotA ? 1u << 11 : 0u) | (shotB ? 1u << 12 : 0u);
     }
-    inline constexpr CollisionBits kBitsWorld{ .world0 = 1, .world1 = 1, .world2 = 1 };
-    inline constexpr std::uint32_t kMaskStaticWorld = ToMask(CollisionBits{
-        .world0 = 1, .world1 = 1, .world2 = 1, .staticWorld = 1 });
-    inline constexpr std::uint32_t kMaskSphere = ToMask(CollisionBits{
-        .world0 = 1, .world1 = 1, .world2 = 1, .hit = 1 });
-    inline constexpr std::uint32_t kMaskShot = ToMask(CollisionBits{
-        .world0 = 1, .world1 = 1, .world2 = 1, .hit = 1, .staticWorld = 1,
-        .shotA = 1, .shotB = 1 });
+    inline constexpr std::uint32_t kMaskStaticWorld = BitsToMask(true, true, true, false, true, false, false);
+    inline constexpr std::uint32_t kMaskSphere      = BitsToMask(true, true, true, true, false, false, false);
+    inline constexpr std::uint32_t kMaskShot        = BitsToMask(true, true, true, true, true, true, true);
     static_assert(kMaskStaticWorld == 0x207);
     static_assert(kMaskSphere == 0x107);
     static_assert(kMaskShot == 0x1b07);

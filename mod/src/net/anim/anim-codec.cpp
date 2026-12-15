@@ -4,6 +4,7 @@
 //  peer's, so nothing here is a local change.
 // ============================================================================
 #include "anim-internal.hpp"
+#include "engine/core/memory/ptr.hpp"
 
 // ============================================================================
 //  ANIMCMDLIST WIRE CODEC  --  ~1424 B/frame raw  ->  ~250 B packed, BIT-EXACT.
@@ -45,9 +46,26 @@ enum : uint32_t { TAG_BLENDW = 0, TAG_BLEND1 = 1, TAG_CLIP = 2, TAG_ESC = 3 };
 enum : uint32_t { SUB_FEATHER = 0, SUB_END = 1, SUB_HEADER = 2, SUB_FLIP = 3,
                   SUB_0B = 4, SUB_0D = 5, SUB_BLEND0 = 6, SUB_RAW = 7 };
 
-static inline uint32_t F2B(float f)  { uint32_t u; memcpy(&u, &f, 4); return u; }
+static inline uint32_t F2B(float f)  { return std::bit_cast<uint32_t>(f); }
 static inline bool     IsExactly(uint32_t bits, float v) { return bits == F2B(v); }
-static inline float    B2F(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
+static inline float    B2F(uint32_t b) { return std::bit_cast<float>(b); }
+
+// One command of the AnimCmdList as the engine stores it: dword0 is the opcode +
+// size, then Size()-1 payload dwords.
+struct Cmd
+{
+    uint32_t hdr;
+    uint32_t Op() const   { return CmdOp(hdr); }
+    uint32_t Size() const { return CmdSize(hdr); }
+    uint32_t operator[](int i) const { return Dwords()[i]; }
+    const uint32_t* Dwords() const { return reinterpret_cast<const uint32_t*>(this); }
+    // a two-dword payload read (unaligned-safe)
+    uint64_t U64(int i) const
+    {
+        const uint32_t* d = reinterpret_cast<const uint32_t*>(this) + i;
+        return engine::ptr::Load<uint64_t>(d);
+    }
+};
 
 // ---------------------------------------------------------------------------
 //  Field codecs -- ND parity (quantized scalars + top-relative pose slots).
@@ -176,15 +194,15 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
 
     bool sawEnd = false;
     for (uint32_t i = 0; i < n && w.ok && !sawEnd; ) {
-        const uint32_t sz = CmdSize(cmd[i]);
-        const uint32_t op = CmdOp(cmd[i]);
+        const Cmd& c = *reinterpret_cast<const Cmd*>(&cmd[i]);
+        const uint32_t sz = c.Size();
+        const uint32_t op = c.Op();
         if (sz == 0 || i + sz > n) return 0;
-        const uint32_t* c = &cmd[i];
 
         switch (op) {
         case OP_CLIP: {
             // {op, srcSkelId, nameLo, nameHi, slot, phase}
-            if (sz != 6 || !slotOk(c[4])) { raw(c, sz); break; }
+            if (sz != 6 || !slotOk(c[4])) { raw(c.Dwords(), sz); break; }
             w.put(TAG_CLIP, 2);
             // srcSkelId is USUALLY the hoisted value but not always. Carry a 1-bit
             // flag with a 32-bit escape rather than raw-escaping the whole command:
@@ -192,7 +210,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
             const bool skelSame = (c[1] == hoisted);
             w.put(skelSame ? 1u : 0u, 1);
             if (!skelSame) w.put(c[1], 32);
-            PutRef(w, *reinterpret_cast<const uint64_t*>(&c[2]));
+            PutRef(w, c.U64(2));
             PutSlot(w, c[4], top);                            // top-relative: 2 bits, else 8
             PutPhase(w, c[5]);                                // Q8.8: 17 bits, else 33 exact
             top = c[4] + 1;                                   // dest written -> advance cursor
@@ -202,7 +220,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
         case OP_BLEND: {
             // {op, srcA, srcB, dst, mode, weight}
             if (sz != 6 || !slotOk(c[1]) || !slotOk(c[2]) || !slotOk(c[3])) {
-                raw(c, sz); break;
+                raw(c.Dwords(), sz); break;
             }
             const bool w1 = IsExactly(c[5], 1.0f);
             const bool w0 = IsExactly(c[5], 0.0f);
@@ -219,10 +237,9 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
 
         case OP_FEATHER: {
             // {op,_,slotA,slotB,mode,weight, 0,0, 0,0, fbSidLo,fbSidHi}
-            const bool zeroed = (*reinterpret_cast<const uint64_t*>(&c[6]) == 0ull &&
-                                 *reinterpret_cast<const uint64_t*>(&c[8]) == 0ull);
+            const bool zeroed = c.U64(6) == 0ull && c.U64(8) == 0ull;
             if (sz != 12 || !slotOk(c[2]) || !slotOk(c[3]) || c[4] >= 16u || !zeroed) {
-                raw(c, sz); break;
+                raw(c.Dwords(), sz); break;
             }
             w.put(TAG_ESC, 2); w.put(SUB_FEATHER, 3);
             w.put(c[1] == 0u ? 1u : 0u, 1); if (c[1]) w.put(c[1], 32);
@@ -230,7 +247,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
             w.put(c[4], 4);                                   // mode, exact (ND squashes to 2)
             { const bool w1 = IsExactly(c[5], 1.0f);
               w.put(w1 ? 1u : 0u, 1); if (!w1) PutWeight(w, c[5]); }
-            PutRef(w, *reinterpret_cast<const uint64_t*>(&c[10]));
+            PutRef(w, c.U64(10));
             top = c[3] + 1;                                   // d3 aliases the blend's dest slot
             break;
         }
@@ -239,7 +256,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
         // out-of-range value must not force the WHOLE frame onto the raw fallback
         // forever (these widths are assumptions about engine fields, not guarantees).
         case OP_HEADER: {
-            if (sz != 2) { raw(c, sz); break; }
+            if (sz != 2) { raw(c.Dwords(), sz); break; }
             const bool isSmall = c[1] < 64u;
             w.put(TAG_ESC, 2); w.put(SUB_HEADER, 3);
             w.put(isSmall ? 1u : 0u, 1); w.put(c[1], isSmall ? 6 : 32);
@@ -247,7 +264,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
         }
 
         case OP_TERM: {
-            if (sz != 2) { raw(c, sz); break; }
+            if (sz != 2) { raw(c.Dwords(), sz); break; }
             const bool isSmall = c[1] < 256u;
             w.put(TAG_ESC, 2); w.put(SUB_END, 3);
             w.put(isSmall ? 1u : 0u, 1); w.put(c[1], isSmall ? 8 : 32);
@@ -256,7 +273,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
         }
 
         case OP_FLIP: case OP_MIRROR: case OP_EMPTY:
-            if (sz != 2 || !slotOk(c[1])) { raw(c, sz); break; }
+            if (sz != 2 || !slotOk(c[1])) { raw(c.Dwords(), sz); break; }
             w.put(TAG_ESC, 2);
             w.put(op == OP_FLIP ? SUB_FLIP : (op == OP_MIRROR ? SUB_0B : SUB_0D), 3);
             PutSlot(w, c[1], top);
@@ -264,7 +281,7 @@ uint32_t NetAnimEncode(const uint32_t* cmd, uint32_t n,
             break;
 
         default:
-            raw(c, sz);                                       // never guess
+            raw(c.Dwords(), sz);                                       // never guess
             break;
         }
         i += sz;

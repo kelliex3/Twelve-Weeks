@@ -1,10 +1,14 @@
 // Native psync wire + lifecycle owner (tools/ext/paired.c MSG_PSYNC).
 
 #include "net/anim/anim.hpp"
+#include "engine/script/anim/anim-prims.hpp"
+#include "sid/sid-name.hpp"
+#include "net/anim/pairshift.hpp"
 #include "psync.hpp"
 
 #include "boot.hpp"
 #include "engine/core/time/frame.hpp"
+#include "engine/script/entity/object.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/net-player.hpp"
@@ -89,13 +93,30 @@ namespace net::anim::psync {
         {
             for (uint8_t r = 0; r < kResend; ++r) {
                 Wire w = base; w.resend = r;
-                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
-                                           static_cast<uint8_t>(sizeof w), target);
+                uint8_t pkt[sizeof(Wire) + net::anim::pairshift::kPwsTrailerLen] = {};
+                std::memcpy(pkt, &w, sizeof w);
+                int n = static_cast<int>(sizeof w);
+                if (w.op == kOpStart)
+                    n += net::anim::pairshift::PackTrailer(pkt + sizeof w);
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), pkt,
+                                           static_cast<uint8_t>(n), target);
             }
         }
 
         void MirrorIntoPaired()
         {
+            net::anim::paired::SetDurS(g.durS);   // ext g_ps.dur_s
+            net::anim::paired::SetPairId(static_cast<uint8_t>(g.pair));   // ext g_ps.pair
+            net::anim::paired::SetChar(0, engine::object::ProcessOf(
+                static_cast<StringId64>(net::anim::paired::Get().entAtt)));   // ext c_att
+            net::anim::paired::SetChar(1, engine::object::ProcessOf(
+                static_cast<StringId64>(net::anim::paired::Get().entVic)));   // ext c_vic
+            // the shift profile of this START, stamped once on the pair
+            {
+                const net::anim::pairshift::RxProfile pwt = net::anim::pairshift::TakeProfile();
+                if (pwt.ok && pwt.uid == g.uid)
+                    net::anim::paired::SetShiftProfile(pwt.dyn, pwt.tend, pwt.S);
+            }
             // Keep `net::anim::paired` State in lockstep with the received wire.
             const uint64_t attSid = SID("player");
             const uint64_t vicSid = SID("player");
@@ -103,6 +124,7 @@ namespace net::anim::psync {
                 net::anim::paired::BeginAttacker(g.att, g.vic, vicSid, g.weapon, g.move, g.killS);
             else if (g.role == 2)
                 net::anim::paired::BeginVictim(g.att, g.vic, attSid, g.move, g.killS);
+                if (g_cb.victimStart) g_cb.victimStart(g.move);
             net::anim::paired::SetKind(g.kind);
             // mct_note_pair: on the victim screen the START of the blow the replica was swinging
             if (g.role == 2 && g_cb.notePair)
@@ -119,54 +141,59 @@ namespace net::anim::psync {
 
     bool SolveAp(uint64_t ent, uint64_t sid, const float anchor[3], float ap7[7]) noexcept
     {
-        // ext `psync_solve_ap` needs the clip's authored apReference at phase 0
-        // (engine root-motion). This checkout has no native root-motion evaluator;
-        // fall back to `engine::anim::PairEnd`, and never fabricate an ap.
-        if (!anchor || !ap7) return false;
-        // ext `psync_solve_ap`. anchor is an 8-float world locator.
-        // `ps_loc_ok(anchor)`.
-        for (int i = 0; i < 8; ++i) if (i != 3 && !std::isfinite(anchor[i])) return false;
-        { const float n = anchor[4]*anchor[4]+anchor[5]*anchor[5]+anchor[6]*anchor[6]+anchor[7]*anchor[7];
-          if (!(n > 0.25f && n < 4.0f)) return false; }
-        // C = clip's authored `align` at phase 0 for identity ap (via native PairEnd).
-        float ident[7] = { 0,0,0, 0,0,0,1 };
+        // ext psync_solve_ap: the apReference the pair is placed around. It needs
+        // the clip's authored apReference at phase 0 (engine root motion); this
+        // checkout has no native root-motion evaluator, so it falls back to
+        // engine::anim::PairEnd and never fabricates an ap.
+        if (!anchor || !ap7)
+            return false;
+        for (int i = 0; i < 8; ++i)
+            if (i != 3 && !std::isfinite(anchor[i]))
+                return false;
+        {
+            const float n = anchor[4] * anchor[4] + anchor[5] * anchor[5]
+                          + anchor[6] * anchor[6] + anchor[7] * anchor[7];
+            if (!(n > 0.25f && n < 4.0f))
+                return false;
+        }
+
+        // C = the clip's authored `align` at phase 0 for identity ap (via PairEnd).
+        const float ident[7] = { 0, 0, 0, 0, 0, 0, 1 };
         float probe[2][8] = {};
-        if (!(engine::anim::PairEnd(ident, sid, sid, 0.0f, 0, probe) & 1)) return false;
+        if (!(engine::anim::PairEnd(ident, sid, sid, 0.0f, 0, probe) & 1))
+            return false;
         const float* c = probe[0];
-        // upright C / anchor: `uc4_yaw`, drop non-yaw rotation.
-        auto yawOf = [](const float* loc) { const float fx=2.0f*(loc[4]*loc[6]+loc[7]*loc[5]);
-            const float fz=1.0f-2.0f*(loc[4]*loc[4]+loc[5]*loc[5]); return std::atan2(fx,fz); };
-        const float yc = yawOf(c), ya = yawOf(anchor);
-        auto qyaw = [](float r) { const float s=std::sin(r*0.5f), co=std::cos(r*0.5f); return std::array<float,4>{0,s,0,co}; };
-        auto qconj = [](const std::array<float,4>& q){ return std::array<float,4>{-q[0],-q[1],-q[2],q[3]}; };
-        auto qmul = [](const std::array<float,4>& a, const std::array<float,4>& b){
-            return std::array<float,4>{
-                a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
-                a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
-                a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
-                a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]}; };
-        auto qrot = [&qmul,&qconj](const std::array<float,4>& q, const std::array<float,3>& v){
-            std::array<float,4> qv{v[0],v[1],v[2],0.0f};
-            auto t = qmul(q, qmul(qv, qconj(q))); return std::array<float,3>{t[0],t[1],t[2]}; };
-        const std::array<float,4> qc = qyaw(yc), qa = qyaw(ya);
-        // C upright at its pos, anchor upright at its pos (psync_solve_ap).
-        const std::array<float,4> ic = qconj(qc);
-        // ps_compose(au, ic) where au=(anchor pos, qa), ic inverse(C pos, qc)
-        std::array<float,4> qr = qmul(qa, ic);
-        auto icPos = qrot(ic, std::array<float,3>{-c[0],-c[1],-c[2]});
-        std::array<float,3> apPos{ anchor[0]+icPos[0], anchor[1]+icPos[1], anchor[2]+icPos[2] };
-        ap7[0]=apPos[0]; ap7[1]=apPos[1]; ap7[2]=apPos[2];
-        ap7[3]=qr[0]; ap7[4]=qr[1]; ap7[5]=qr[2]; ap7[6]=qr[3];
+
+        // upright C / anchor: drop the non-yaw rotation (uc4_yaw).
+        const float ryc[3] = { 0.0f, engine::math::YawFromQuat(c + 4), 0.0f };
+        const float rya[3] = { 0.0f, engine::math::YawFromQuat(anchor + 4), 0.0f };
+        float qc[4], qa[4], ic[4];
+        engine::math::RotVecToQuat(ryc, qc);
+        engine::math::RotVecToQuat(rya, qa);
+        engine::math::QConj(qc, ic);
+
+        // ps_compose(au, ic): rotation qa * ic, position anchor + ic * (-C.pos).
+        float qr[4];
+        engine::math::QMul(qa, ic, qr);
+        const float negC[3] = { -c[0], -c[1], -c[2] };
+        float icPos[3];
+        engine::math::QRotate(ic, negC, icPos);
+
+        ap7[0] = anchor[0] + icPos[0];
+        ap7[1] = anchor[1] + icPos[1];
+        ap7[2] = anchor[2] + icPos[2];
+        for (int i = 0; i < 4; ++i)
+            ap7[3 + i] = qr[i];
         (void)ent;
         return true;
     }
 
     float Dur(uint64_t ent, uint64_t sid) noexcept
     {
-        (void)ent; (void)sid;
-        // `engine::anim::Duration` takes a clip name; a sid-only lookup has no
-        // native producer here. Callers with the name use engine::anim::Duration.
-        return 0.0f;
+        // The clip's duration on the body: the engine keys it by name, so the
+        // sid is resolved first (0 = unknown).
+        const char* n = sid ? engine::sid::Name(static_cast<StringId64>(sid)) : nullptr;
+        return ent && n ? engine::anim::Len(static_cast<StringId64>(ent), n) : 0.0f;
     }
 
     bool Start(int kind, uint32_t vicSlot, const char* attClip, const char* vicClip,
@@ -260,6 +287,8 @@ namespace net::anim::psync {
 
     void Tick()
     {
+        net::anim::paired::TickSegment();
+        net::anim::paired::TickHold();
         if (!g.role) return;
         // START resends (ext PS resend: copies at 0/100/250 ms)
         if (g.role == 1 && g_startSent < g_startN) {
@@ -298,74 +327,78 @@ namespace net::anim::psync {
     {
         if (!NativeOwner() || !buf || len < sizeof(Wire)) return 0;
         Wire w; std::memcpy(&w, buf, sizeof w);
+        if (len > sizeof(Wire))
+            net::anim::pairshift::ReadTrailer(w.uid, buf + sizeof(Wire), len - sizeof(Wire));
         if (w.ver != kVer) return 0;
         switch (w.op) {
         case kOpStart: {
-            // victim / third-party receive START. Only accept if not already in it.
-            const int kind = w.kind;
-            // `from` must be the attacker slot
-            if (from != w.att) return 1;
-            Reset();
-            g.role = 2; g.kind = kind; g.uid = w.uid;
-            g.att = w.att; g.vic = w.vic; g.pair = w.pair; g.flags = w.flags;
-            g.attClip = w.attClip; g.vicClip = w.vicClip;
-            std::memcpy(g.ap, w.ap, sizeof g.ap);
-            g.killS = w.killS; g.durS = w.durS; g.weapon = w.weapon; g.move = w.move;
-            // receiver start phase advanced by one-way latency
-            float oneway = 0.0f;
-            if (w.att < kMaxNetPlayers) {
-                const int ping = NetPlayers::BySlot(w.att).PingMs();
-                oneway = ping > 0 ? static_cast<float>(ping) * 0.5f : 0.0f;
-            }
-            const uint32_t sentMs = w.sentMs;
-            const uint32_t arrive = ClockMs();
-            const uint32_t delta = arrive >= sentMs ? arrive - sentMs : 0;
-            const uint32_t advance = delta + static_cast<uint32_t>(oneway);
-            g.t0Ms = arrive >= advance ? arrive - advance : 0;
-            g.startFrame = engine::frame::Count() >= advance / 17 ? engine::frame::Count() - advance / 17 : 0;
-            int skip = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
-            // mct_pin_from0: a duel pin blow on us starts at frame 0 (its replica is at contact)
-            if (g_cb.pinFrom0 && g_cb.pinFrom0(g.move, static_cast<float>(advance)))
+                // victim / third-party receive START. Only accept if not already in it.
+                const int kind = w.kind;
+                // `from` must be the attacker slot
+                if (from != w.att) return 1;
+                Reset();
+                g.role = 2; g.kind = kind; g.uid = w.uid;
+                g.att = w.att; g.vic = w.vic; g.pair = w.pair; g.flags = w.flags;
+                g.attClip = w.attClip; g.vicClip = w.vicClip;
+                std::memcpy(g.ap, w.ap, sizeof g.ap);
+                g.killS = w.killS; g.durS = w.durS; g.weapon = w.weapon; g.move = w.move;
+                // receiver start phase advanced by one-way latency
+                float oneway = 0.0f;
+                if (w.att < kMaxNetPlayers) {
+                    const int ping = NetPlayers::BySlot(w.att).PingMs();
+                    oneway = ping > 0 ? static_cast<float>(ping) * 0.5f : 0.0f;
+                }
+                const uint32_t sentMs = w.sentMs;
+                const uint32_t arrive = ClockMs();
+                const uint32_t delta = arrive >= sentMs ? arrive - sentMs : 0;
+                const uint32_t advance = delta + static_cast<uint32_t>(oneway);
+                g.t0Ms = arrive >= advance ? arrive - advance : 0;
+                g.startFrame = engine::frame::Count() >= advance / 17 ? engine::frame::Count() - advance / 17 : 0;
+                int skip = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
+                // mct_pin_from0: a duel pin blow on us starts at frame 0 (its replica is at contact)
+                if (g_cb.pinFrom0 && g_cb.pinFrom0(g.move, static_cast<float>(advance)))
                 skip = 0;
-            g.skipFrames = skip;
-            // ACK back to attacker
-            if (NativeOwner()) {
-                Wire ack = w; ack.op = kOpAck; ack.att = w.att; ack.vic = w.vic;
-                ack.sentMs = arrive;
-                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &ack,
+                g.skipFrames = skip;
+                // ACK back to attacker
+                if (NativeOwner()) {
+                    Wire ack = w; ack.op = kOpAck; ack.att = w.att; ack.vic = w.vic;
+                    ack.sentMs = arrive;
+                    net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &ack,
                                            static_cast<uint8_t>(sizeof ack), static_cast<uint8_t>(w.att));
-            }
-            g.ackSent = true;
-            // duplicate START copies (resend) ignored on uid match
-            MirrorIntoPaired();
-            return 1;
-        }
-        case kOpAbort: {
-            if (w.uid != g.uid && g.uid) return 1;
-            net::anim::paired::End(true);
-            Reset();
-            return 1;
-        }
-        case kOpEnd: {
-            if (w.uid != g.uid && g.uid) return 1;
-            // native END-att-out
-            if (w.flags == kPsEndAttOut || w.killS == static_cast<float>(kPsEndAttOut)) {
-                OnAttOut(w.uid, from);
+                }
+                g.ackSent = true;
+                // duplicate START copies (resend) ignored on uid match
+                net::anim::paired::SetSentMs(sentMs);
+                MirrorIntoPaired();
                 return 1;
             }
-            net::anim::paired::End(false);
-            Reset();
-            return 1;
-        }
+        case kOpAbort: {
+                if (w.uid != g.uid && g.uid) return 1;
+                net::anim::paired::End(true);
+                Reset();
+                return 1;
+            }
+        case kOpEnd: {
+                if (w.uid != g.uid && g.uid) return 1;
+                // native END-att-out
+                if (w.flags == kPsEndAttOut || w.killS == static_cast<float>(kPsEndAttOut)) {
+                    OnAttOut(w.uid, from);
+                    return 1;
+                }
+                net::anim::paired::End(false);
+                Reset();
+                return 1;
+            }
         case kOpPing: {
-            Wire pong = w; pong.op = kOpPong; pong.sentMs = ClockMs();
-            net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &pong,
+                Wire pong = w; pong.op = kOpPong; pong.sentMs = ClockMs();
+                net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &pong,
                                        static_cast<uint8_t>(sizeof pong), static_cast<uint8_t>(from));
-            return 1;
-        }
+                return 1;
+            }
         case kOpPong:
             return 1;   // latency estimation consumer
         case kOpAck:
+            net::anim::paired::SetAcked();   // ext g_ps.acked
             return 1;   // attacker learns the victim accepted
         default:
             return 0;
@@ -404,14 +437,10 @@ namespace net::anim::psync {
         Abort("third-party hit", true, kAbThirdParty);
     }
 
-    void SendAttOut()
+    // The END-att-out copies (the message itself is built by its owner,
+    // net::anim::paired::AttOut).
+    void SendEndCopies(const Wire& w)
     {
-        if (Role() != 1) return;
-        Wire w{};
-        w.op = kOpEnd; w.ver = kVer; w.kind = static_cast<uint8_t>(g.kind);
-        w.att = static_cast<uint8_t>(std::max(0, g.att)); w.vic = static_cast<uint8_t>(std::max(0, g.vic));
-        w.pair = g.pair; w.uid = g.uid; w.flags = kPsEndAttOut;
-        w.sentMs = ClockMs();
         for (int i = 0; i < kResend; ++i) g_endCopies[i] = w;
         g_endSent = 1; g_endAt = ClockMs(); g_endPending = true;
         net::session::SendEventRaw(static_cast<uint8_t>(NEVT_PSYNC), &w,
@@ -442,6 +471,7 @@ namespace net::anim::psync {
         if (cb.pinFrom0) g_cb.pinFrom0 = cb.pinFrom0;
         if (cb.hitstopArm) g_cb.hitstopArm = cb.hitstopArm;
         if (cb.dodgedAbort) g_cb.dodgedAbort = cb.dodgedAbort;
+        if (cb.victimStart) g_cb.victimStart = cb.victimStart;
     }
     void NoteDodgedAbort(uint32_t attSlot, int role)
     {

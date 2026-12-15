@@ -209,6 +209,19 @@ namespace engine::math {
         return v < lo ? lo : v > hi ? hi : v;
     }
 
+    // Linear interpolation and the Catmull-Rom segment: the interpolation
+    // primitives features keep re-deriving (camera tracks, shift profiles).
+    inline float Lerp(float a, float b, float t) noexcept { return a + (b - a) * t; }
+
+    // Catmull-Rom at f in [0,1] between p1 and p2 (p0/p3 are its neighbours).
+    inline float CatmullRom(float p0, float p1, float p2, float p3, float f) noexcept
+    {
+        const float f2 = f * f, f3 = f2 * f;
+        return 0.5f * (2.0f * p1 + (-p0 + p2) * f
+            + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * f2
+            + (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * f3);
+    }
+
     // Smoothstep 0..1 (clamped): 3u^2 - 2u^3.
     inline float SmoothStep(float u) noexcept
     {

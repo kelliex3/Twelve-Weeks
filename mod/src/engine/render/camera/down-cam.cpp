@@ -75,18 +75,18 @@ namespace {
         uint64_t ray = 0;
         float rayLen = 0.0f;
 
-        float root0[3] = {};
-        float fwd[2] = { 0.0f, 1.0f };
-        float left[2] = { 1.0f, 0.0f };
+        Vector3 root0{};
+        Vector2 fwd{ 0.0f, 1.0f };
+        Vector2 left{ 1.0f, 0.0f };
         float fov0 = core::kDefaultGameFov;
         float fovT = core::kDefaultGameFov;
         double ms0 = 0.0, msb = 0.0, blendS = 0.0;
         bool abort = false;
 
-        float look[3] = {}, lookV[3] = {};
-        float pos[3] = {}, posV[3] = {};
-        float O[3] = {}, T[3] = {}, Tv[3] = {};
-        float shake[3] = {};
+        Vector3 look{}, lookV{};
+        Vector3 pos{}, posV{};
+        Vector3 O{}, T{}, Tv{};
+        Vector3 shake{};
         float arm = 1.0f, armTarget = 1.0f;
         bool init = false, oinit = false;
 
@@ -224,19 +224,15 @@ namespace {
 
     void KickCandidateRays()
     {
-        const float S[3] = { g.root0[0], g.root0[1] + 1.1f, g.root0[2] };
+        const Vector3 S{ g.root0.x, g.root0.y + 1.1f, g.root0.z };
         for (size_t i = 0; i < core::kMaxCandidates; ++i) {
             if (!g.cand[i]) break;
-            float C[3], fv;
+            Vector3 C; float fv;
             core::WorldAt(*g.cand[i], 0.0f, g.root0, g.left, g.fwd, C, &fv);
-            g.job[i][0] = engine::raycast::KickWorldRay(
-                Vector3(S[0], S[1], S[2]), Vector3(C[0], C[1], C[2]),
-                engine::raycast::kMaskShot, 0);
+            g.job[i][0] = engine::raycast::KickWorldRay(S, C, engine::raycast::kMaskShot, 0);
             const float t1 = g.cand[i]->dur < 1.0f ? g.cand[i]->dur : 1.0f;
             core::WorldAt(*g.cand[i], t1, g.root0, g.left, g.fwd, C, &fv);
-            g.job[i][1] = engine::raycast::KickWorldRay(
-                Vector3(S[0], S[1], S[2]), Vector3(C[0], C[1], C[2]),
-                engine::raycast::kMaskShot, 0);
+            g.job[i][1] = engine::raycast::KickWorldRay(S, C, engine::raycast::kMaskShot, 0);
         }
     }
 
@@ -264,42 +260,40 @@ namespace {
     bool Frame(float loc[8], const float pel[3], const float chest[3],
                const float head[3], float dt, float t)
     {
-        float C[3], trackFov;
-        core::WorldAt(*g.trk, t, loc, g.left, g.fwd, C, &trackFov);
+        Vector3 C; float trackFov;
+        const Vector3 rootV{ loc[0], loc[1], loc[2] };
+        core::WorldAt(*g.trk, t, rootV, g.left, g.fwd, C, &trackFov);
         (void)trackFov;   // the final lens is the authored push-in, not the key's
 
         if (!g.oinit) {
-            float o[3] = { C[0] - chest[0], C[1] - chest[1], C[2] - chest[2] };
-            float oh = engine::math::HLength(o);
-            if (oh < 0.1f) { o[0] = g.fwd[0]; o[2] = g.fwd[1]; oh = 1.0f; }
-            float el = std::atan2(o[1], oh);
+            Vector3 o{ C.x - chest[0], C.y - chest[1], C.z - chest[2] };
+            float oh = engine::math::HLength(&o.x);
+            if (oh < 0.1f) { o.x = g.fwd.x; o.z = g.fwd.y; oh = 1.0f; }
+            float el = std::atan2(o.y, oh);
             el = core::Clamp(el, core::kAimElevMin, core::kAimElevMax);
-            g.O[0] = o[0] / oh * std::cos(el);
-            g.O[1] = std::sin(el);
-            g.O[2] = o[2] / oh * std::cos(el);
-            for (int i = 0; i < 3; ++i) { g.T[i] = chest[i]; g.Tv[i] = 0.0f; }
+            g.O = Vector3{ o.x / oh * std::cos(el), std::sin(el), o.z / oh * std::cos(el) };
+            g.T = Vector3{ chest[0], chest[1], chest[2] };
+            g.Tv = Vector3{};
             g.oinit = true;
         }
         {
-            const float mid[3] = {
-                (chest[0] + pel[0]) * 0.5f, head[1] - 0.15f, (chest[2] + pel[2]) * 0.5f
-            };
+            const Vector3 mid{ (chest[0] + pel[0]) * 0.5f, head[1] - 0.15f,
+                               (chest[2] + pel[2]) * 0.5f };
             core::Spring3(g.T, g.Tv, mid, 30.0f, 0.05f, dt);
         }
         const float D = core::LensDistance(t);
         g.fovT = core::CapFov(core::LensFov(t));
-        for (int i = 0; i < 3; ++i) C[i] = g.T[i] + g.O[i] * D;
+        C = g.T + g.O * D;
 
         core::ShakeAt(t, g.shake);
 
         // Collision: chest -> lens shot-mask ray, only ever shortens the arm.
-        const float S[3] = { chest[0], chest[1], chest[2] };
+        const Vector3 S{ chest[0], chest[1], chest[2] };
         if (g.rayState == 0) {
-            const float v[3] = { C[0] - S[0], C[1] - S[1], C[2] - S[2] };
-            g.rayLen = engine::math::Length(v);
+            const Vector3 v = C - S;
+            g.rayLen = engine::math::Length(&v.x);
             g.ray = g.rayLen > 0.1f ? engine::raycast::KickWorldRay(
-                Vector3(S[0], S[1], S[2]), Vector3(C[0], C[1], C[2]),
-                engine::raycast::kMaskShot, 0) : 0;
+                S, C, engine::raycast::kMaskShot, 0) : 0;
             g.rayState = 1;
         } else {
             const float tr = g.ray ? engine::raycast::RayT(g.ray) : -1.0f;
@@ -313,8 +307,7 @@ namespace {
         }
         if (!g.init) g.arm = 1.0f;
         g.arm = core::ApproachArm(g.arm, g.armTarget, dt);
-        float Cd[3];
-        for (int i = 0; i < 3; ++i) Cd[i] = S[i] + (C[i] - S[i]) * g.arm;
+        Vector3 Cd = S + (C - S) * g.arm;
 
         // Never inside our own four capsules, never under the floor.
         float root[3] = { loc[0], loc[1] + 0.15f, loc[2] };
@@ -345,7 +338,7 @@ namespace {
                     && std::fabs(pl[1] - loc[1]) < 0.05f)
                     continue;
                 // within 3 m of our upper body (S = chest)
-                if (engine::math::SqDistance(pl, S) > 3.0f * 3.0f) continue;
+                if (engine::math::SqDistance(pl, &S.x) > 3.0f * 3.0f) continue;
                 float opel[3], ochest[3], ohead[3];
                 if (!engine::object::JointLocator(p.npcSid, "pelvis", opel, nullptr)) continue;
                 if (!engine::object::JointLocator(p.npcSid, "spined", ochest, nullptr)) continue;
@@ -370,48 +363,46 @@ namespace {
             }
         }
 
-        float dir[3] = { Cd[0] - chest[0], Cd[1] - chest[1], Cd[2] - chest[2] };
-        float dl = engine::math::Length(dir);
+        Vector3 dir{ Cd.x - chest[0], Cd.y - chest[1], Cd.z - chest[2] };
+        float dl = engine::math::Length(&dir.x);
         if (dl > 1e-3f) {
-            for (int i = 0; i < 3; ++i) dir[i] /= dl;
+            dir = dir * (1.0f / dl);
             for (int it = 0; it < 24; ++it) {
                 bool inside = false;
                 for (const Capsule& c : caps)
-                    if (core::SegmentDistance(Cd, c.a, c.b) < c.r) { inside = true; break; }
+                    if (core::SegmentDistance(Cd, Vector3{ c.a[0], c.a[1], c.a[2] },
+                            Vector3{ c.b[0], c.b[1], c.b[2] }) < c.r) { inside = true; break; }
                 if (!inside) break;
-                for (int i = 0; i < 3; ++i) Cd[i] += dir[i] * 0.05f;
+                Cd = Cd + dir * 0.05f;
             }
         }
         const float fy = core::FloorY(loc[1]);
-        if (Cd[1] < fy) Cd[1] = fy;
+        if (Cd.y < fy) Cd.y = fy;
 
-        const float target[3] = {
+        const Vector3 target{
             (chest[0] * 2.0f + head[0] + pel[0]) * 0.25f,
             (chest[1] + head[1] * 3.0f) * 0.25f,
-            (chest[2] * 2.0f + head[2] + pel[2]) * 0.25f
-        };
+            (chest[2] * 2.0f + head[2] + pel[2]) * 0.25f };
         if (!g.init) {
-            for (int i = 0; i < 3; ++i) {
-                g.look[i] = target[i]; g.lookV[i] = 0.0f;
-                g.pos[i] = Cd[i]; g.posV[i] = 0.0f;
-            }
+            g.look = target; g.lookV = Vector3{};
+            g.pos = Cd; g.posV = Vector3{};
             g.init = true;
         } else {
             core::Spring3(g.look, g.lookV, target, 28.0f, 0.1f, dt);
             core::Spring3(g.pos, g.posV, Cd, 24.0f, 0.1f, dt);
         }
-        if (!engine::math::Bounded3(g.pos) || !engine::math::Bounded3(g.look)) { g.init = false; return false; }
-        float f[3] = { g.look[0] - g.pos[0], g.look[1] - g.pos[1], g.look[2] - g.pos[2] };
-        const float fl = engine::math::Length(f);
+        if (!engine::math::Bounded3(&g.pos.x) || !engine::math::Bounded3(&g.look.x)) { g.init = false; return false; }
+        Vector3 f = g.look - g.pos;
+        const float fl = engine::math::Length(&f.x);
         if (fl < 0.25f) return false;
-        for (int i = 0; i < 3; ++i) f[i] /= fl;
-        core::ClampPitch(f, g.fwd[0], g.fwd[1]);
-        float fwd[3], up[3], right[3];
-        engine::math::BasisFromForward(f, fwd, up, right);
+        f = f * (1.0f / fl);
+        core::ClampPitch(f, g.fwd.x, g.fwd.y);
+        Vector3 fwd, up, right;
+        engine::math::BasisFromForward(&f.x, &fwd.x, &up.x, &right.x);
         core::ApplyShake(fwd, up, g.shake);
         float q[4];
-        engine::math::QuatFromBasis(right, up, fwd, q);
-        for (int i = 0; i < 3; ++i) loc[i] = g.pos[i];
+        engine::math::QuatFromBasis(&right.x, &up.x, &fwd.x, q);
+        loc[0] = g.pos.x; loc[1] = g.pos.y; loc[2] = g.pos.z;
         for (int i = 0; i < 4; ++i) loc[4 + i] = q[i];
         return true;
     }
@@ -440,14 +431,14 @@ namespace {
         const bool running = g.peakSpeed >= core::kRunSpeedMs;
         g.variant = core::VariantFor(running, -1);
         if (running && std::hypot(g.vel[0], g.vel[1]) > 0.5f) {
-            g.fwd[0] = g.vel[0]; g.fwd[1] = g.vel[1];
+            g.fwd.x = g.vel[0]; g.fwd.y = g.vel[1];
         } else {
-            g.fwd[0] = facingX; g.fwd[1] = facingZ;
+            g.fwd.x = facingX; g.fwd.y = facingZ;
         }
-        const float vl = std::hypot(g.fwd[0], g.fwd[1]);
-        if (vl > 1e-3f) { g.fwd[0] /= vl; g.fwd[1] /= vl; }
-        else { g.fwd[0] = 0.0f; g.fwd[1] = 1.0f; }
-        g.left[0] = g.fwd[1]; g.left[1] = -g.fwd[0];
+        const float vl = std::hypot(g.fwd.x, g.fwd.y);
+        if (vl > 1e-3f) { g.fwd.x /= vl; g.fwd.y /= vl; }
+        else { g.fwd.x = 0.0f; g.fwd.y = 1.0f; }
+        g.left.x = g.fwd.y; g.left.y = -g.fwd.x;
 
         g.downer = net::match::downed::DownerSlot();
         // The wire carries the ext's dir + 1 (0 = unknown). Without the ext's
@@ -481,7 +472,7 @@ namespace {
         if (!ncand)
             return;
         std::memset(g.job, 0, sizeof g.job);
-        for (int i = 0; i < 3; ++i) g.root0[i] = loc[i];
+        g.root0 = Vector3{ loc[0], loc[1], loc[2] };
         g.fov0 = ReadGameFov();
         g.ms0 = static_cast<double>(now);
         g.init = g.oinit = false;
@@ -621,7 +612,7 @@ void Tick()
     if (g.st == core::State::Blend) {
         w = core::BlendWeight(now, static_cast<uint64_t>(g.msb), g.blendS);
         if (w <= 0.0f) { HardReset(); return; }
-        for (int i = 0; i < 3; ++i) g.shake[i] *= w;
+        g.shake = g.shake * w;
 
         // Hand-back: orbit around our head (position) + nlerp (orientation),
         // both with the ext's smoothstep weight.

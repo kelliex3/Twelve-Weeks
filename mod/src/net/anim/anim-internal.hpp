@@ -9,6 +9,8 @@
 // ============================================================================
 #pragma once
 
+#include "engine/core/memory/ptr.hpp"
+
 #include "net-common.hpp"
 #include "net-protocol.hpp"    // kMaxNetPlayers / kMaxAnimCmdDwords
 #include <atomic>              // seqlock generations + the deferred-clear flag
@@ -17,17 +19,10 @@ static bool SafeRW(uintptr_t a, void* buf, size_t n, bool write) {
     __try { if (write) memcpy((void*)a, buf, n); else memcpy(buf, (const void*)a, n); return true; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
-static inline bool San(uintptr_t p) { return p >= 0x10000 && p < 0x7FFFFFFFFFFFull; }
+static inline bool San(uintptr_t p) { return engine::ptr::Plausible(p); }
 template<class T> static T Rd(uintptr_t a) { T v{}; if (San(a)) SafeRW(a, &v, sizeof(T), false); return v; }
 template<class T> static void Wr(uintptr_t a, T v) { if (San(a)) SafeRW(a, &v, sizeof(T), true); }
 
-enum : uintptr_t {
-    GO_ANIMCONTROL = 0x1B8, AC_NUMLAYERS = 0x20, AC_LAYERARR = 0x28,
-    LE_STRIDE = 0x20, LE_NAME = 0x00, LE_PTR = 0x08, LE_VALID = 0x14,
-    AL_TYPE = 0x08,                              // AnimLayer.type: 1=Simple 2=State
-    ASL_INSTTABLE = 0x638, ASL_NUMINST = 0x640,
-    ASI_ANIMSID = 0x108, ASI_RATE = 0x124, ASI_PREVPHASE = 0x19C, ASI_PHASE = 0x1A0,
-};
 
 // ============================================================================
 //  ENGINE ENTRY POINTS -- the functions the anim engine hooks or calls, as
@@ -35,43 +30,18 @@ enum : uintptr_t {
 //  indices): clips and feather masks are both resolved against that rig.
 //  Aim cannot ride in an AnimCmdList, so it is a separate post-anim pass.
 // ============================================================================
-static const uintptr_t RVA_POSTANIM = 0x1CEB380;   // PostAnimBlending_Async body (receiver aim)
-static const uintptr_t RVA_CREATEANIMCMDS = 0x14427A0;   // AnimControl::CreateAnimCmds (sub_1414427A0)
-static const uintptr_t RVA_LOOKUPANIM = 0x167E1F0;   // AnimTable::LookupAnim   (sub_14167E1F0)
-static const uintptr_t RVA_FEATHER = 0x14F1110;   // FeatherBlendTable::CreateChannelFactorsForAnimCmd (sub_1414F1110)
-static const uintptr_t OFF_FEATHERTABLE = 0x84F8520;   // &g_featherBlendTable (sub_1414F1110 'this' arg)
 // Feather-blend identity translation. d10 of a 0x09 command is a FixedSizeHeap SLOT
 // INDEX handed out by LoginFeatherBlend in login order -- a per-process handle, as
 // non-portable as a raw pointer. Shipping it made the receiver index its OWN heap and
 // silently pick a DIFFERENT feather blend that happened to be valid for the same rig,
 // producing a correct-looking mask over the WRONG joints. We translate index<->SID.
-static const uintptr_t RVA_FB_GETID = 0x14F1B40;   // GetFeatherBlendId(tbl,&outSid,idx)  index -> SID
-static const uintptr_t RVA_FB_LOGIN = 0x14F1FC0;   // LoginFeatherBlend(tbl,sid,fgAnimData) -> idx (idempotent)
-static const uintptr_t RVA_FB_GETENTRY = 0x14F1AC0;   // GetEntry(tbl,idx) -> Entry* (+0 u32 skelId, +8 u64 sid)
-static const uintptr_t RVA_LOOKUP_EXACT = 0x1351A30;   // LookupAnimExact(out24, u32 skelId, u64 nameId)
-enum : uintptr_t { FBE_SKELID = 0x00, FBE_SID = 0x08 };  // FeatherBlendTable::Entry fields
-enum : uintptr_t { SKEL_SKELID = 0x34 };                 // ArtItemSkeleton + 52 = SkeletonId
 // The ACTUAL gate the engine applies to every clip (ProcessAnimSegment op 0x07,
 // 0x14169B1B7) is a HIERARCHY-id compare, not a skeleton-id compare:
 //     anim->clipData(+0x38)->animHierarchyId(+4)  ==  skel->AnimHierarchy(+0x50)->id(+4)
 // It is baked into the ANIM, so the verdict is per-clip-asset, not per-actor -- which is
 // exactly why some clips play perfectly and whole states vanish.
-enum : uintptr_t { SKEL_HIERARCHY = 0x50, HIER_ID = 0x04 };
-static inline uint32_t SkelHierId(uintptr_t skel) {
-    if (!San(skel)) return 0;
-    uintptr_t h = Rd<uintptr_t>(skel + SKEL_HIERARCHY);
-    return San(h) ? Rd<uint32_t>(h + HIER_ID) : 0;
-}
 static const uint32_t  FB_INVALID = 0xFFFFFFFFu;
 
-// Confirmed AnimStateInstance offsets.
-enum : uintptr_t {
-    ASI_CLIP = 0x108,   // u64 resolved clip SID
-    ASI_CURSOR = 0x128,   // f32 rendered phase (0..1)
-    ASI_GATE = 0x1B4,   // u8  freeze gate (clear bits 0-3,7 => & 0x70)
-    ASI_PHASEOVR = 0x1E4,   // f32 phase override (engine blanks to -1 each frame)
-    ASI_SHAREDTI = 0x1E8,   // i32 shared-time index; must be < 0
-};
 
 // ============================================================================
 //  AnimCmdList command word = (sizeInDwords << 16) | opcode.
@@ -240,7 +210,7 @@ enum : uint32_t { DICT_CAP = 1023, DICT_LITERAL = 1023, DICT_REPEAT = 8 };
 enum : int { kSampleRing = 3 };
 struct AnimSample {
     uint32_t sendMs;    // author's capture time - the ONLY ordering key
-    long     len;       // dwords; 0 = empty
+    std::atomic<long> len{ 0 };   // dwords; 0 = empty
 };
 
 // ===========================================================================
@@ -310,13 +280,13 @@ struct AnimReplay {
     volatile uintptr_t npcAC;
     volatile uintptr_t npcObj;
     uint32_t      rxCmd[2][kMaxAnimCmdDwords];
-    volatile long rxLenB[2];
-    volatile long rxBank;
-    volatile long rxGen;
+    std::atomic<long> rxLenB[2];
+    std::atomic<long> rxBank{ 0 };
+    std::atomic<long> rxGen{ 0 };
     AnimSample    ringMeta[kSampleRing];
-    volatile long ringNewest;
-    volatile long ringCount;
-    volatile long rxStampMs;
+    std::atomic<long> ringNewest{ 0 };
+    std::atomic<long> ringCount{ 0 };
+    std::atomic<long> rxStampMs{ 0 };
     float         rxSpine[20];
     bool          rxSpineValid;
     std::atomic<uint32_t> spineGen{ 0 };       // seqlock generation (odd = write in progress)
@@ -326,14 +296,14 @@ struct AnimReplay {
     bool          rxHave[DICT_CAP];
     uint8_t       rxEpoch;
     bool          rxEpochSet;
-    void* volatile snapNode;
+    std::atomic<void*> snapNode{ nullptr };
     // Replicated weapon-IK feather fade for THIS puppet, as raw float bits (the anim
     // thread reads it, the game thread writes it, and a long is the widest thing both
     // can touch atomically without dragging <atomic> into the payload path). 0 = no IK.
-    volatile long wpnIkBits;
+    std::atomic<long> wpnIkBits{ 0 };
     // ---- [A] anim-thread --------------------------------------------------
     uint32_t      rxScratch[kMaxAnimCmdDwords];
-    volatile long rxReleased;
+    std::atomic<long> rxReleased{ 0 };
     uintptr_t volatile snapWantSkel;
     // ---- [D] deferred-clear -----------------------------------------------
     uint32_t      rxLast[kMaxAnimCmdDwords];
@@ -367,13 +337,42 @@ extern AnimReplay s_replay[kMaxNetPlayers];   // static storage, anim-rx.cpp
 extern volatile uintptr_t g_localAC, g_localAnimTable, g_localSkel, g_localFgAnimData;
 void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut);
 
+struct SnapSub {                 // 32 B -- exactly what sub_14218AA20 / sub_14218AF30 index
+    void* pJoints;            // 48 * numJoints
+    void* pFloats;            // 4  * numFloatChannels  (may be null when the rig has none)
+    void* pMasks;             // 16 * numVecChannels    (MUST be non-null: 0x22 has no guard)
+    uint32_t id;                 // AnimHierarchy id -- compared against [hier+4]
+    uint32_t pad;
+};
+// Two sub-blocks over the SAME joint/float buffers, differing only in pMasks:
+//   cap - what 0x22 writes into. Its exported mask can legitimately come back zero.
+//   rst - what 0x21 reads.
+// 0x21 ANDs the mask with -1<<(64-nj) per group, so all-0xFF means exactly "every channel of
+// this group is valid" - the same thing opcode 0x0D does (0x14169BB36 memsets 0xFF).
+// One pose STORE = the buffers a captured pose lives in.
+struct SnapStore {
+    SnapSub  cap;
+    SnapSub  rst;
+};
+// TWO stores per puppet: the interpolator blends between them. Allocated ONCE per slot for the
+// process lifetime and never freed or re-bound - that is what makes them immune to the async
+// anim-job teardown races that have already produced three crashes in this project.
+struct SnapNode { SnapStore a, b; };
+
 // ---- defined in anim-rx.cpp -----------------------------------------------
 uintptr_t ReplayOntoNpc(uintptr_t ac, uintptr_t ctx, uintptr_t a3,
     const uint32_t* in, int len, int rxSlot);
+// the replay TU's helpers the other TUs call
+uint32_t FeatherSidToIdx(uint64_t sid, uintptr_t fgAnimData);
+bool     FeatherEntryMatches(uint32_t idx, uint64_t sid, uintptr_t skel);
+int      EmitBlendTail(uint32_t* out, SnapNode& n, int slot);
 void NetSnapNodeService();
 
+// the pose-snapshot node for a puppet skeleton (nullptr = not allocated yet / wrong rig)
+SnapNode* SnapNodeFor(int slot, uintptr_t skel);
+
 // ---- defined in anim-hooks.cpp (the frame clock the anim thread reads) ----
-extern volatile long g_nowMs;
+extern std::atomic<long> g_nowMs;
 extern DWORD         g_gameThreadId;   // stamped by NetAnimTickEarly; backs Detach's thread assert
 
 // ---- defined in anim-fx.cpp (effects / grip) ------------------------------
@@ -427,4 +426,4 @@ namespace animcodec {
     void RxDictEpoch(int s, uint8_t epoch);
     bool GetRef(int s, BitR& r, uint64_t& key);
 
-} // namespace animcodec
+} // namespace animcodec

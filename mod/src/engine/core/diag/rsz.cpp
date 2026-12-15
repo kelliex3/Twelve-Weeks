@@ -66,7 +66,7 @@ namespace engine::rsz {
 
         struct State {
             bool have = false;
-            float cam[3] = { 0.0f, 0.0f, 0.0f };
+            Vector3 cam{};
             float prev[kN] = {};
         };
         State g;
@@ -89,11 +89,11 @@ namespace engine::rsz {
 
     } // namespace
 
-    bool Camera(float out[3]) noexcept
+    bool Camera(Vector3& out) noexcept
     {
         if (!g.have)
             return false;
-        std::memcpy(out, g.cam, sizeof g.cam);
+        out = g.cam;
         return true;
     }
 
@@ -128,7 +128,7 @@ namespace engine::rsz {
             ReadKey(kSids[static_cast<std::size_t>(i)], v[i]);
 
         const bool had = g.have;
-        std::memcpy(g.cam, cp, sizeof g.cam);
+        g.cam = Vector3{ cp[0], cp[1], cp[2] };
         g.have = true;
 
         char head[96];

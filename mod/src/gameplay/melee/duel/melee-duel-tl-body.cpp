@@ -277,6 +277,12 @@ namespace gameplay::melee_duel_tl {
             std::memcpy(f.d, net, 12); std::memcpy(f.v, f.nv, 12); f.yaw = ny; el = 0.0f; dt = 0.0f;
         }
         if (el > f.maxe) f.maxe = el;
+        {
+            const auto& ps = net::anim::paired::Get();
+            const int hk = ps.role ? (s == ps.vic ? 1 : 0) : 0;
+            const double tMs = ps.t0Ms > 0.0 ? net::anim::paired::Ms() - ps.t0Ms : 0.0;
+            net::anim::paired::NoteErr(hk, el, tMs, net::match::downed::PeerState(static_cast<uint8_t>(s)) != net::match::downed::kStateUp);
+        }
         if (dt > 0.0f) {
             const bool clip = g.run.src && g.run.slot == static_cast<uint32_t>(s) && now < g.run.end && el < 1.2f;
             const float w = kOmega;
@@ -307,10 +313,28 @@ namespace gameplay::melee_duel_tl {
             return false;
         }
         // write the displayed locator
+        {
+            const auto& ps = net::anim::paired::Get();
+            const int hk = ps.role ? (s == ps.vic ? 1 : 0) : 0;
+            net::anim::paired::NotePut(true, static_cast<uint64_t>(t), f.jumps, hk);
+        }
         return true;
     }
 
     void LocReset0(int s) { if (s >= 0 && s < kMaxPeers) g.lf[s].ok = 0; }
+
+    bool PlacedLocator(int slot, float out8[8]) noexcept
+    {
+        if (!out8 || slot < 0 || slot >= kMaxPeers)
+            return false;
+        const LocatorFilter& f = g.lf[slot];
+        if (!f.ok)
+            return false;
+        out8[0] = f.d[0]; out8[1] = f.d[1]; out8[2] = f.d[2]; out8[3] = 1.0f;
+        const float h = engine::math::DegToRad(f.yaw) * 0.5f;
+        out8[4] = 0.0f; out8[5] = std::sin(h); out8[6] = 0.0f; out8[7] = std::cos(h);
+        return true;
+    }
 
     void GapTick(int s)
     {

@@ -322,6 +322,18 @@ namespace ANIMATION
         return DC::Call<"gesture_">(entity, gesture, DC::Call<"alloc-gesture-play-params">());
     }
 
+    uint64_t GET_PHASE(StringId64 entity, uint32_t layer, StringId64 clip)
+    {
+        return DC::Call<"get-animation-phase">(entity, layer, clip);
+    }
+
+    void SET_PHASE(StringId64 entity, uint32_t layer, float phase, StringId64 clip)
+    {
+        uint64_t b[4] = { entity, 0, layer, clip };
+        std::memcpy(&b[1], &phase, sizeof phase);
+        DC::Call<"set-animation-phase">(4, b);
+    }
+
     uint64_t GET_DURATION(StringId64 entity, StringId64 clip)
     {
         return DC::Call<"get-animation-duration">(entity, clip);

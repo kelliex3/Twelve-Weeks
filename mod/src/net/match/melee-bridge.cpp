@@ -37,6 +37,8 @@
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/duel/melee-duel-contact.hpp"
 #include "gameplay/melee/duel/melee-duel-parry.hpp"
+#include "gameplay/melee/dodge/dcounter-core.hpp"
+#include "gameplay/melee/take/ctxdown.hpp"
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
@@ -441,6 +443,49 @@ namespace net::match::melee_bridge {
                 gameplay::melee_dodge::SwingMs(slot), nowMs, loose, dist);
         }
 
+        // A START began our victim half: the pair fields come from the row and
+        // the halves start here, so the timeline only drives later segments.
+        void OnVictimStart(uint64_t move)
+        {
+            const int cd = gameplay::melee_duel_parry::CdPairOfMove(move);
+            if (cd < 0) return;
+            const auto& p = gameplay::ctxdown::At(cd);
+            net::anim::paired::SetSegments(p.nseg);
+            for (int i = 0; i < p.nseg && i < 8; ++i) {
+                net::anim::paired::SetSegClip(i, SID(p.seg[i].att), SID(p.seg[i].vic));
+                net::anim::paired::SetSegSpd(i, p.seg[i].spd);
+                net::anim::paired::SetSegCut(i, p.seg[i].cut);
+            }
+            net::anim::paired::SetCurSeg(0);
+            // the start glide eases with the smoothstep; the attacker's hit-stop is
+            // the victim lag capped at 50 ms (ext ahold, unless opted out)
+            for (int i = 0; i < p.nseg && i < 8; ++i)
+                net::anim::paired::SetSegLen(i, gameplay::ctxdown::SegLen(cd, i));
+            net::anim::paired::SetDrive(0.0f, false);
+            net::anim::paired::SetAhold(::engine::flag::Present("t2r-duel-no-hitstop.txt")
+                ? 0.0f : std::fmin(net::anim::paired::Get().vlag, 0.05f));
+            net::anim::paired::NoteAholdArmed();
+            net::anim::paired::SetVholdSeg(p.nseg > 1 && gameplay::dcounter::core::Seg0Hold(p.kind, p.nseg));
+            net::anim::paired::SetVlag(gameplay::ctxdown::VicLagOf(p));
+            if (p.nseg > 0)
+                net::anim::paired::SetHalfSids(SID(p.seg[0].att), SID(p.seg[0].vic));
+            net::anim::paired::ComputeVictimHold();
+            // ext: a finisher intro on a late screen plays from phase 0 at a catch-up rate.
+            if (gameplay::ctxdown::MfIntroOf(p)) {
+                const float finSeg0 = gameplay::ctxdown::SegLen(cd, 0) * 1000.0f;
+                const auto& ps = net::anim::paired::Get();
+                if (finSeg0 > 0.0f && static_cast<float>(ps.sentMs) < finSeg0 - 1.0f) {
+                    const float skip = static_cast<float>(ps.skipMs);
+                    const float finLate = skip < finSeg0 - 50.0f ? skip : finSeg0 - 50.0f;
+                    net::anim::paired::SetILate(finLate);
+                    const float r = finLate >= 10.0f ? finSeg0 / (finSeg0 - finLate) : 1.0f;
+                    net::anim::paired::SetIRate(r > 1.35f ? 1.35f : r > 1.0f ? r : 0.0f);
+                }
+            }
+            net::anim::paired::ApplySegSpeed();
+            net::anim::paired::StartHalves();
+        }
+
         bool g_installed = false;
 
         // The installed sinks live at namespace scope so the local-producer entry points below
@@ -467,6 +512,11 @@ namespace net::match::melee_bridge {
         gameplay::melee_dodge::SetSink(&s_dodge);
         gameplay::melee_dodge::SetWindowOverrides(windows);
         gameplay::melee_hit_react::SetSink(&s_hitreact);
+        {
+            net::anim::psync::Callbacks cb;
+            cb.victimStart = &OnVictimStart;
+            net::anim::psync::SetCallbacks(cb);
+        }
         gameplay::melee_exchange::SetSink(&s_exchange);
         g_installed = true;
         melee_bridge::Log("melee sinks installed (wire/hit/dodge live; clip table/QTE/MV3/PSYNC gated)");
@@ -544,6 +594,29 @@ namespace net::match::melee_bridge {
         net::match::hitrel::Tick();
         gameplay::armor::Tick();
         gameplay::melee_dodge::Tick(now);
+        {
+            // the placed locator of the pair's attacker body (ext att_last):
+            // the timeline's filter for a puppet, our own body's locator for us
+            const auto& ps = net::anim::paired::Get();
+            float l8[8];
+            if (ps.role) {
+                if (ps.att == net::session::MySlot()) {
+                    const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
+                    if (std::isfinite(t.Position.x)) {
+                        l8[0] = t.Position.x; l8[1] = t.Position.y; l8[2] = t.Position.z; l8[3] = 1.0f;
+                        l8[4] = t.Rotation.x; l8[5] = t.Rotation.y;
+                        l8[6] = t.Rotation.z; l8[7] = t.Rotation.w;
+                        net::anim::paired::SetAttLast(l8);
+                    }
+                } else if (ps.att >= 0 && gameplay::melee_duel_tl::PlacedLocator(ps.att, l8)) {
+                    net::anim::paired::SetAttLast(l8);
+                }
+            }
+        }
+        // a duel -hit pair's victim half runs at MDU_REACT_RATE
+        net::anim::paired::SetVRate(
+            gameplay::melee_duel::RowOf(net::anim::paired::Get().move) >= 0
+                ? gameplay::melee_duel::kReactRate : 0.0f);
         gameplay::melee_dodge::HeldTick(now, net::match::liveness::Live());
         gameplay::melee_hit_react::Tick();
         gameplay::melee_hit_react::WpTick(ClockMs());

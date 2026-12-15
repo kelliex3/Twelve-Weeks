@@ -2,6 +2,7 @@
 // safetyhook FireEffect watch. Pure decisions live in clipfx-core.hpp.
 
 #include "engine/render/clipfx.hpp"
+#include "engine/core/exec/thread.hpp"
 #include "net/match/match.hpp"
 #include "clipfx-hooks.hpp"
 #include "clipfx-sidearm.hpp"
@@ -106,7 +107,7 @@ namespace engine::clipfx {
 
         bool OurThread() noexcept
         {
-            return ::GetCurrentThreadId() == g_oursTid.load(std::memory_order_acquire);
+            return engine::thread::CurrentId() == g_oursTid.load(std::memory_order_acquire);
         }
 
         void RingAdd(uint64_t name, const uint8_t* obj) noexcept
@@ -595,7 +596,7 @@ namespace engine::clipfx {
         // Tag the thread around the call so FireEffectWatch never records our
         // own events as engine dispatches (ext g_cfxe_ours_tid).
         const DWORD previousTid = g_oursTid.load(std::memory_order_relaxed);
-        g_oursTid.store(::GetCurrentThreadId(), std::memory_order_release);
+        g_oursTid.store(engine::thread::CurrentId(), std::memory_order_release);
         reinterpret_cast<Ctor>(exe + kCtorRva)(&info);
         reinterpret_cast<Builder>(builder)(obj, &msg, &info);
 

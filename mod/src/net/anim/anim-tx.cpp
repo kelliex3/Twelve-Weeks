@@ -9,18 +9,28 @@
 // ============================================================================
 #include "anim.hpp"
 #include "anim-internal.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/types/anim-runtime.hpp"
+#include "engine/types/anim-layer.hpp"
+#include "engine/types/process.hpp"
 
 static const uint64_t SID_base = 0x9A7CE19BAA54C278ull; // SID("base")
 static uint64_t GetLayer(uint64_t obj, uint64_t nameSID) {
     uintptr_t go = (uintptr_t)obj; if (!San(go)) return 0;
-    uintptr_t ac = Rd<uintptr_t>(go + GO_ANIMCONTROL); if (!San(ac)) return 0;
-    uint32_t n = Rd<uint32_t>(ac + AC_NUMLAYERS); uintptr_t ent = Rd<uintptr_t>(ac + AC_LAYERARR);
-    if (n > 64 || !San(ent)) return 0;
+    const auto* pa = reinterpret_cast<const engine::types::ProcessAnim*>(go);
+    const engine::types::AnimControl* ac = pa->anim;
+    if (!San(reinterpret_cast<uintptr_t>(ac))) return 0;
+    const uint32_t n = ac->layerCount;
+    const engine::types::AnimLayerEntry* ent = ac->layers;
+    if (n > 64 || !San(reinterpret_cast<uintptr_t>(ent))) return 0;
     for (uint32_t i = 0; i < n; i++) {
-        uintptr_t e = ent + (uintptr_t)i * LE_STRIDE;
-        if (!Rd<uint8_t>(e + LE_VALID)) continue;
-        if (Rd<uint64_t>(e + LE_NAME) != nameSID) continue;
-        uintptr_t L = Rd<uintptr_t>(e + LE_PTR); return San(L) ? L : 0;
+        const engine::types::AnimLayerEntry& e = ent[i];
+        if (!e.inUse) continue;
+        if (e.sid != nameSID) continue;
+        const uintptr_t L = reinterpret_cast<uintptr_t>(e.layer);
+        return San(L) ? L : 0;
     }
     return 0;
 }
@@ -60,16 +70,15 @@ static void TxPublish(const uint32_t* list, long n)
 // The AnimTable is a hash keyed by (0x100000001B3 * nameId) ^ skelId, built from
 // exactly those two fields -- so the nameId is PRECOMPUTED on the anim and is the
 // literal lookup key. Never re-derive it by hashing the anim's name string.
-enum : uintptr_t { ANIM_NAMEID = 0x18, ANIM_SKELID = 0x50 };
 
 // SENDER: local feather-blend slot index -> portable StringId64 name. 0 = the index
 // is not a valid local entry (then we must not ship it).
 static uint64_t FeatherIdxToSid(uint32_t idx) {
     if (idx == FB_INVALID) return 0;
     using Fn = void(__fastcall*)(uintptr_t tbl, uint64_t* outSid, uint32_t idx);
-    Fn fn = reinterpret_cast<Fn>(g_base + RVA_FB_GETID);
+    Fn fn = reinterpret_cast<Fn>(engine::exe::GameModule() + engine::addresses::kAnimFbGetId);
     uint64_t sid = 0;
-    __try { fn(g_base + OFF_FEATHERTABLE, &sid, idx); }
+    __try { fn(engine::exe::GameModule() + engine::addresses::kAnimFeatherTable, &sid, idx); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     return sid;
 }
@@ -85,7 +94,7 @@ using OverlayRemap_t = uintptr_t(__fastcall*)(uintptr_t);
 
 static uintptr_t OverlayRemap(uintptr_t anim) {
     uintptr_t r = 0;
-    __try { r = reinterpret_cast<OverlayRemap_t>(g_base + 0x15BA320)(anim); }
+    __try { r = reinterpret_cast<OverlayRemap_t>(engine::exe::At(engine::addresses::kAnimOverlayRemap))(anim); }
     __except (EXCEPTION_EXECUTE_HANDLER) { r = 0; }
     return r;
 }
@@ -130,7 +139,7 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
             break;
 
         case OP_CLIP: {                                        // ptr d2:d3 -> precomputed nameId
-            uintptr_t p = (uintptr_t)(*reinterpret_cast<uint64_t*>(&t[i + 2]));
+            uintptr_t p = (uintptr_t)(engine::types::CmdGet<uint64_t>(t, i + 2));
             // ND resolves the ANIM OVERLAY before reading the identity (0x1409E27E1), so their
             // wire carries the post-overlay anim. Shipping the raw pointer's fields instead is
             // the leading suspect for the residual clip-resolve failures: an overlaid clip is
@@ -141,16 +150,17 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
                 uintptr_t r = OverlayRemap(p);
                 if (San(r)) p = r;
             }
-            uint64_t  nameId = San(p) ? Rd<uint64_t>(p + ANIM_NAMEID) : 0;
+            const auto* aa = San(p) ? reinterpret_cast<const engine::types::AnimAsset*>(p) : nullptr;
+            uint64_t  nameId = aa ? aa->nameId : 0;
             memcpy(&out[o], &t[i], (size_t)sz * 4);
             if (nameId) {
-                *reinterpret_cast<uint64_t*>(&out[o + 2]) = nameId;
+                engine::types::CmdPut(out, o + 2, static_cast<uint64_t>(nameId));
                 // d1 is unused padding in the engine's clip command, so we reuse it to
                 // carry the anim's OWN SkeletonId. Anims are registered under
                 // (nameId, skelId), and a clip may belong to a different rig than the
                 // receiver's base layer (retargeted/gesture sets) -- without this the
                 // receiver literally cannot form the lookup key and the clip is lost.
-                out[o + 1] = San(p) ? Rd<uint32_t>(p + ANIM_SKELID) : 0;
+                out[o + 1] = aa ? aa->skelId : 0;
                 o += sz;
             }
             else {
@@ -180,9 +190,9 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
                 break;
             }
             memcpy(&out[o], &t[i], (size_t)sz * 4);
-            *reinterpret_cast<uint64_t*>(&out[o + 6]) = 0;     // counts  d6:d7 (receiver re-derives)
-            *reinterpret_cast<uint64_t*>(&out[o + 8]) = 0;     // factors d8:d9 (receiver re-derives)
-            *reinterpret_cast<uint64_t*>(&out[o + 10]) = fbSid;// d10:d11 = portable identity
+            engine::types::CmdPut(out, o + 6, static_cast<uint64_t>(0));     // counts  d6:d7 (receiver re-derives)
+            engine::types::CmdPut(out, o + 8, static_cast<uint64_t>(0));     // factors d8:d9 (receiver re-derives)
+            engine::types::CmdPut(out, o + 10, static_cast<uint64_t>(fbSid));// d10:d11 = portable identity
             o += sz;
             break;
         }
@@ -191,9 +201,9 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
             // ND's own translation: a bind-pose clip at phase 0 into the same slot.
             out[o] = MakeCmd(OP_CLIP, 6);
             out[o + 1] = 0;
-            *reinterpret_cast<uint64_t*>(&out[o + 2]) = SID_FALLBACK_CLIP;
+            engine::types::CmdPut(out, o + 2, static_cast<uint64_t>(SID_FALLBACK_CLIP));
             out[o + 4] = t[i + 1];                             // dest slot
-            *reinterpret_cast<float*>(&out[o + 5]) = 0.0f;     // phase 0
+            engine::types::CmdPut(out, o + 5, static_cast<float>(0.0f));     // phase 0
             o += 6;
             break;
         }
@@ -209,7 +219,7 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
             // in the dataflow graph -- we only lose that effect. The default is therefore DROP.
             // (The per-SID findings behind this whitelist are recorded on the SID constants in
             // anim-internal.hpp.)
-            uint64_t sid = *reinterpret_cast<const uint64_t*>(&t[i + 2]);
+            uint64_t sid = engine::types::CmdGet<uint64_t>(t, i + 2);
 
             const bool carry = (sid == SID_LEGFIXIK) ||
                 (kCarryAnkleBlendIk && sid == SID_ANKLEBLENDIK);
@@ -240,7 +250,7 @@ void CaptureLocalList(uintptr_t a3, uint32_t cursorIn, uint32_t cursorOut) {
                 // null-tested then dereferenced (0x14169009D), and ND's own net path plus most
                 // of the game's own emitters already pass 0 here. So this is not a degraded
                 // mode, it is the common case.
-                *reinterpret_cast<uint64_t*>(&out[o + 8]) = 0;
+                engine::types::CmdPut(out, o + 8, static_cast<uint64_t>(0));
             }
             // d6/d7 (and d9 on ankle-blend-ik) are output-pose SLOT indices in the same index
             // space as OP_BLEND's src/dst. We never renumber slots -- every command is carried
@@ -291,19 +301,22 @@ void NetCaptureLocalAnim(float* spine20)
     // publish the local player's AnimControl so the hook knows which call to capture,
     // and its base-layer AnimTable, which is the skeleton-matched table the RECEIVER
     // side uses to resolve a remote's clip nameIds (see ReplayOntoNpc).
-    g_localAC = Rd<uintptr_t>((uintptr_t)pl + GO_ANIMCONTROL);
+    const auto* plv = reinterpret_cast<const engine::types::Player*>(pl);
+    g_localAC = reinterpret_cast<uintptr_t>(reinterpret_cast<const engine::types::ProcessAnim*>(pl)->anim);
     uint64_t plBase = GetLayer(pl, SID_base);
-    g_localAnimTable = San((uintptr_t)plBase) ? Rd<uintptr_t>((uintptr_t)plBase + 0x10) : 0;
+    g_localAnimTable = San((uintptr_t)plBase)
+        ? reinterpret_cast<const engine::types::AnimLayerBase*>(plBase)->table : 0;
 
-    uintptr_t ad = Rd<uintptr_t>((uintptr_t)pl + 0x1C0);          // FgAnimData
+    const uintptr_t ad = plv->fgAnimData;
     // LoginFeatherBlend resolves a feather SID against a rig via FgAnimData; the
     // receiver needs OUR player's (same rig as the sender's) to build local entries.
     g_localFgAnimData = San(ad) ? ad : 0;
-    uintptr_t arr = San(ad) ? Rd<uintptr_t>(ad + 0xE0) : 0;        // local-xform array
-    if (San(arr))
+    const engine::types::LocalPoseEntry* arr = San(ad)
+        ? reinterpret_cast<const engine::types::PoseSource*>(ad)->entries : nullptr;   // local-xform array
+    if (San(reinterpret_cast<uintptr_t>(arr)))
         for (int idx = 1; idx <= 5; ++idx)                        // spinea..neck local quats
             for (int k = 0; k < 4; ++k)
-                spine20[(idx - 1) * 4 + k] = Rd<float>(arr + 48ull * idx + 16 + 4 * k);
+                spine20[(idx - 1) * 4 + k] = arr[idx].quat[k];
 
 }
 
@@ -321,7 +334,7 @@ namespace animcodec {
     static uint32_t g_txCount = 0;
     // Seeded per-process, NOT zero: two peers must not both start at epoch 0, or a
     // restarted sender's indices would be resolved against the receiver's stale table.
-    uint8_t  g_txEpoch = (uint8_t)(GetTickCount64() & 0xFF);
+    uint8_t  g_txEpoch = (uint8_t)(engine::frame::Ms() & 0xFF);
 
     // Keys whose definition rides in the packet currently being built. The budget is
     // charged ONCE PER PACKET and only when that packet is actually transmitted:
@@ -422,7 +435,7 @@ uint16_t NetGetLocalAnimCmds(uint8_t* out, uint16_t maxBytes,
     if (outEpoch)  *outEpoch = 0;
     if (!g_animSyncEnabled) return 0;                    // kill switch: send no AnimCmd packet
 
-    const uint64_t nowMs = GetTickCount64();
+    const uint64_t nowMs = engine::frame::Ms();
 
     // Is this packet a keyframe? Decided BEFORE encoding because TxDictRef reads it.
     // If this frame then bails before the encode it stays armed, which is what we want --

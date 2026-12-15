@@ -2,6 +2,7 @@
 // rcam_capture / RcamGet / CamPosDir / SfxSpatial listener)
 
 #include "engine/render/camera/render-camera.hpp"
+#include "sid/sid.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "engine/core/exec/addresses.hpp"
@@ -28,15 +29,6 @@ namespace engine::render_camera {
         constexpr uintptr_t kRvaRcamSet   = addresses::kRenderCameraSet;   // FUN_141477750
         constexpr uintptr_t kRvaCallSite  = addresses::kRenderCameraCallSite;   // lea rcx,[rdi+130h]; call FUN_141477750
 
-        // The camera manager the engine reaches through the icam slot.
-        constexpr uintptr_t kMainCamera  = 0x130;    // main view destination in the manager
-        struct CameraManager {
-            uint8_t reserved000[0x94];
-            int     generation;              // +0x94
-            uint8_t reserved098[kMainCamera - 0x98];
-        };
-        static_assert(offsetof(CameraManager, generation) == 0x94);
-
         // The ext writes a 15-byte prologue detour; our observer hooks the byte right
         // after it so it sees RDX = icam_filter's final camera when ext is loaded, or
         // RDX = the engine's blended location when it is not. We never touch f..f+15,
@@ -48,8 +40,8 @@ namespace engine::render_camera {
         constexpr int kGetTries = 4;
 
         std::atomic<uint32_t> g_seq{ 0 };   // even = stable, odd = write in progress
-        float                 g_pos[3] = {};
-        float                 g_fwd[3] = {};
+        Vector3               g_pos{};
+        Vector3               g_fwd{};
         uint64_t              g_stampMs = 0;
         safetyhook::MidHook   g_hook;
         bool                  g_installed = false;
@@ -63,21 +55,21 @@ namespace engine::render_camera {
             const auto* r = reinterpret_cast<const float*>(ctx.rdx);
             if (!r || !engine::ptr::Readable(r, 32))
                 return;
-            const float q[4] = { r[4], r[5], r[6], r[7] };
-            if (!QuaternionOk(q) || !engine::math::Bounded3(r))
+            const Quaternion q{ r[4], r[5], r[6], r[7] };
+            if (!QuaternionOk(&q.x) || !engine::math::Bounded3(r))
                 return;
 
-            float fwd[3];
-            ForwardFromQuaternion(q, fwd);
-            if (!engine::math::Finite3(fwd))
+            Vector3 fwd;
+            ForwardFromQuaternion(&q.x, &fwd.x);
+            if (!engine::math::Finite3(&fwd.x))
                 return;
 
             // Seqlock publish.
             const uint32_t s = g_seq.load(std::memory_order_relaxed);
             g_seq.store(s + 1, std::memory_order_relaxed);
             std::atomic_thread_fence(std::memory_order_release);
-            g_pos[0] = r[0]; g_pos[1] = r[1]; g_pos[2] = r[2];
-            g_fwd[0] = fwd[0]; g_fwd[1] = fwd[1]; g_fwd[2] = fwd[2];
+            g_pos = Vector3{ r[0], r[1], r[2] };
+            g_fwd = fwd;
             g_stampMs = ::engine::frame::Ms();
             g_seq.store(s + 2, std::memory_order_release);
         }
@@ -85,25 +77,25 @@ namespace engine::render_camera {
     } // namespace
 
     // = ext IcamManager(): local player's camera manager, without the asserts.
-    uint8_t* Manager()
+    IcamManager* Manager()
     {
         uint8_t* const base = engine::exe::Bytes();
         if (!base)
             return nullptr;
-        uint8_t* slot = *reinterpret_cast<uint8_t**>(base + addresses::kRenderCameraManagerSlot);
+        auto* slot = *reinterpret_cast<IcamSlot**>(base + addresses::kRenderCameraManagerSlot);
         const int gen = *reinterpret_cast<int*>(base + addresses::kRenderCameraManagerGen);
-        if (!slot || !gen || !engine::ptr::Readable(slot, 16))
+        if (!slot || !gen || !engine::ptr::Readable(slot, sizeof *slot))
             return nullptr;
-        auto* m = *reinterpret_cast<CameraManager**>(slot + 8);
+        IcamManager* m = slot->manager;
         if (!m || !engine::ptr::Readable(m) || m->generation != gen)
             return nullptr;
-        return reinterpret_cast<uint8_t*>(m);
+        return m;
     }
 
     bool IsMainView(const void* dst)
     {
-        uint8_t* m = Manager();
-        return m && dst == m + kMainCamera;
+        IcamManager* m = Manager();
+        return m && dst == reinterpret_cast<const void*>(&m->mainCamera);
     }
 
     bool Install()
@@ -148,15 +140,15 @@ namespace engine::render_camera {
             const uint32_t s0 = g_seq.load(std::memory_order_acquire);
             if (s0 & 1)
                 continue;
-            const float p[3] = { g_pos[0], g_pos[1], g_pos[2] };
-            const float f[3] = { g_fwd[0], g_fwd[1], g_fwd[2] };
+            const Vector3 p = g_pos;
+            const Vector3 f = g_fwd;
             const uint64_t stamp = g_stampMs;
             if (s0 != g_seq.load(std::memory_order_acquire))
                 continue;
             if (!Fresh(now, stamp))
                 return false;
-            pos[0] = p[0]; pos[1] = p[1]; pos[2] = p[2];
-            fwd[0] = f[0]; fwd[1] = f[1]; fwd[2] = f[2];
+            pos[0] = p.x; pos[1] = p.y; pos[2] = p.z;
+            fwd[0] = f.x; fwd[1] = f.y; fwd[2] = f.z;
             return true;
         }
         return false;
@@ -165,8 +157,8 @@ namespace engine::render_camera {
     void Reset()
     {
         g_seq.store(0, std::memory_order_relaxed);
-        g_pos[0] = g_pos[1] = g_pos[2] = 0.0f;
-        g_fwd[0] = g_fwd[1] = g_fwd[2] = 0.0f;
+        g_pos = Vector3{};
+        g_fwd = Vector3{};
         g_stampMs = 0;
     }
 

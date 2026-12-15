@@ -43,6 +43,9 @@ namespace gameplay::ctxdown {
     };
 
     int         Count();
+    // ext dc_lag_row: the victim half's start delay (s) of a dodge-counter pair
+    // (a chain waits through segment 0 instead).
+    float       VicLagOf(const Pair& p) noexcept;
     const Pair& At(int i);
 
     // "move~variant": the base name of a row (variants differ only in their push). ext CdBaseLen.
@@ -60,6 +63,9 @@ namespace gameplay::ctxdown {
     // Real-time length (s) of segment i: the shorter half / speed, capped by the segment's cut.
     // Reads the clips' durations through engine::anim::Len. ext CdSegLen.
     float SegLen(int p, int i);
+    // ext cd_mf_intro: a finisher row ("mf-") with SP's intro - a 2-segment
+    // chain (segment 0 is the attacker-only windup, segment 1 the -sync pair).
+    bool  MfIntroOf(const Pair& p) noexcept;
 
     // The finisher's real seconds to the hand-off (pelvis on the floor + CD_SLIDE_EXTRA).
     // ext CdFinLen.

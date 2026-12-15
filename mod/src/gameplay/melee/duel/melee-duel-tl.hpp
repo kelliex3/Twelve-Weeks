@@ -30,6 +30,9 @@ namespace gameplay::melee_duel_tl {
     bool On();                                   // dtl_on
     // Our predicted duel swing (ext g_dtl.pr): on, and the slot it targets.
     bool PredictedOn() noexcept;
+    // The placed locator of a puppet body (pos xyzw + yaw quat), false when its
+    // filter is not running. The pair stamps att_last from it.
+    bool PlacedLocator(int slot, float out8[8]) noexcept;
     int  PredictedSlot() noexcept;
     bool Partner(uint32_t slot);                 // dtl_partner
     bool BodyOn();                               // dtl_body_on

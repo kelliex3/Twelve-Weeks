@@ -65,6 +65,7 @@ namespace gameplay::melee_duel_contact {
         if (r > 0.9f) return;
         g_hsRate = r;
         g_vlagMs = vlagMs;
+        net::anim::paired::SetHsRate(r);
         TO1_LOG("mct: hit-confirm wait %.0f ms: both halves from frame 0 at x%.2f (fist onto the face, the victim reaches its impact as the wait ends) - no frozen victim, no fist moving on",
         static_cast<double>(vlagMs), static_cast<double>(r));
     }
