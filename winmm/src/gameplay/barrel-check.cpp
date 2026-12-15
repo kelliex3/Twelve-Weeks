@@ -584,7 +584,7 @@ namespace gameplay::barrelcheck {
             }
         }
 
-        // Seen rule (12-15, user + Discord: "feels awful when you peek, cant fire, but the enemy can"): when the aimed point is on an enemy whose
+        // Seen rule (peeking players got an empty click while the enemy could hit them): when the aimed point is on an enemy whose
         // camera the ext knows (t2r-ext t2r_shot_seen, peekshift.c), the shot goes exactly when that camera sees a body point of ours as the enemy
         // draws us (peek shift included) - both players get the same answer. 1 = seen: never blocked. 0 = not seen: blocked, X on the block point or
         // on the aim, at any distance. -1 = no answer: the barrel ray above decides. Offline sweep: tools/peeksweep/peeksweep.py.
