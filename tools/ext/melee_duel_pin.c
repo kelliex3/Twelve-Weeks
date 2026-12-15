@@ -744,9 +744,29 @@ static void mpn_byst_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
 }
 static int mpn_qte_open(void) { return g_mpn.vq_open && GetTickCount64() <= g_mpn.vq_end; }
 static int mpn_vic_pin(void) { return mpn_qte_open(); }
+// 12-15 (user clip: "you can pin someone, then not punch, and by the time youre free theyre not so you can pull out your rifle and shoot them and theres
+// nothing they can do"; user rule: "when the duel pinner pulls out his gun it should cancel the pin for the victim and they should be freed with freedom to punch
+// the gunner"). A pinner who stops pressing lets go after the last blow's hand-off + MPN_AFTER_MS and is free at once, while the victim still plays the pin
+// pair's victim half (bent off the wall) under the pin hold. Now the pinner's gun out during a pin or up to MPN_GUNFREE_MS after it (drawn, aimed or fired)
+// sends MDPO_END with byte 4 = 1, and the victim's side cuts its pin pair half (ABORT), drops the pin hold, the Escape prompt and the melee input lock: free
+// to punch the gunner. Older clients read it as a plain END. t2r-pin-no-gun-free.txt = off (either side).
+#define MPN_GUNFREE_MS 3000
+static int mpn_gunfree_off(void) { static int v = -1; static uint64_t at; uint64_t n = GetTickCount64(); if (v < 0 || n - at > 2000) { at = n; v = GetFileAttributesA("t2r-pin-no-gun-free.txt") != INVALID_FILE_ATTRIBUTES; } return v; }
+static void mpn_gun_freed(uint32_t slot, uint64_t now) {
+    int half = g_ps.role == 2 && g_ps.att == (int)slot && mpn_pair_is_pin(cd_pair_of_move(g_ps.move));
+    int held = g_mpn.vq_ap_ok && g_mpn.vq_att == (int)slot && now - g_mpn.vq_ap_at < 4000;
+    if (mpn_gunfree_off()) { DULOG("DUEL: PIN slot %u (our pinner) has a gun out - t2r-pin-no-gun-free.txt: the pin stays as it is", slot); return; }
+    DULOG("DUEL: PIN slot %u (our pinner) has a gun out during / just after the pin: %s", slot,
+          half ? "our pin pair half is cut - free to punch the gunner" : held ? "the pin hold is dropped - free to punch the gunner" : "no pin on us any more");
+    if (g_mpn.vq_open) { g_mpn.vq_open = 0; mdg_prompt_withdraw("pinner drew a gun"); }
+    g_mpn.vq_end_at = now; g_mpn.vq_ap_ok = 0; g_mpn.vq_late_until = 0;
+    if (half) { psync_abort("pinner drew a gun", 1); g_mdu.pair_on = 0; }
+    if (g_melee_lock_victim && g_melee_lock_from) { g_melee_lock_from = 0; xlog("melee input unlocked (the pinner drew a gun)"); }
+}
 static void mpn_recv(uint32_t slot, const uint8_t *buf, uint64_t len) {
     if (slot >= T2R_MAX_PEERS || !buf || len < 4 || !mdu_on() || mpn_off()) return;
     int op = buf[1]; uint64_t now = GetTickCount64();
+    if (op == MDPO_END && len >= 5 && buf[4] == 1) { if (g_mpn.on && g_mpn.slot == (int)slot) mpn_end("the partner ended it (gun out)", 0); mpn_gun_freed(slot, now); return; }   // (the duel may be over on our side already)
     if (g_mdu.slot != (int)slot) return;
     if (op == MDPO_BLOW && len >= 7) {
         int win = buf[5] | (buf[6] << 8);
@@ -984,6 +1004,31 @@ static void mpn_prompt(void) {
     { static int lid = -1; if (lid != g_mpn.vq_id) { lid = g_mpn.vq_id; DULOG("DUEL: PIN QTE prompt on us (id %d): world prompt %s", g_mpn.vq_id, shown ? "SHOWN" : "refused - text fallback"); } }
     if (!shown) { static uint64_t pf; if (g_t60 - pf >= 120) { pf = g_t60; T2R_PROMPT_MSG("PRESS E TO ESCAPE", 0.6f, 0, 0); } }
 }
+// the pinner's side of the 12-15 gun rule (mpn_gun_freed): a gun drawn (held weapon != the one at the pin's start), aimed or fired during our pin or up to
+// MPN_GUNFREE_MS after its non-lethal END ends the pin and frees the victim, once per pin. The melee weapon stowed for the pin is not drawn back over the gun.
+static struct { int was_on, slot, pin_n, sent_n; uint64_t held0; } g_mgf = {.slot = -1};
+static void mpn_gun_tick(uint64_t now) {
+    uint64_t none0 = 0;
+    if (g_mpn.on && !g_mgf.was_on) { g_mgf.pin_n++; g_mgf.slot = g_mpn.slot; g_mgf.held0 = dc_call(fnv64("get-player-weapon-id"), 0, &none0); }
+    g_mgf.was_on = g_mpn.on;
+    int slot = g_mpn.on ? g_mpn.slot : (g_mpn_end_slot >= 0 && g_mpn_end_slot == g_mgf.slot && now - g_mpn_end_ms < MPN_GUNFREE_MS) ? g_mpn_end_slot : -1;
+    if (slot < 0 || slot >= T2R_MAX_PEERS || g_mgf.sent_n == g_mgf.pin_n || mpn_gunfree_off() || g_downed || local_hp() <= 0.0f) return;
+    uint64_t held = dc_call(fnv64("get-player-weapon-id"), 0, &none0);
+    if (!held || held == ~0ULL || !base_weapon_is_gun(base_weapon(held))) return;
+    uint64_t ar = dc_call(fnv64("player-is-aiming?"), 0, &none0), fr = dc_call(fnv64("player-is-firing?"), 0, &none0);
+    int aim = ar != ~0ULL && (ar & 0xff), fire = fr != ~0ULL && (fr & 0xff), drawn = held != g_mgf.held0;
+    if (!aim && !fire && !drawn) return;
+    g_mgf.sent_n = g_mgf.pin_n;
+    int was_on = g_mpn.on;
+    DULOG("DUEL: PIN gun %llx %s %s on slot %d (%llu ms after the END): the victim is freed (MDPO_END + gun flag)", (unsigned long long)held, drawn ? "drawn" : fire ? "fired" : "aimed",
+          was_on ? "during our pin" : "after our pin", slot, was_on ? 0ULL : (unsigned long long)(now - g_mpn_end_ms));
+    if (g_mpn_stow.pend) { DULOG("DUEL: PIN stowed weapon %llx not drawn back: the gun is out", (unsigned long long)g_mpn_stow.w); g_mpn_stow.pend = 0; }
+    if (was_on) {
+        if (g_ps.role == 1 && g_ps.vic == slot && mpn_pair_is_pin(cd_pair_of_move(g_ps.move))) psync_abort("pinner drew a gun", 1);
+        mpn_end("we drew a gun", 0);
+    }
+    if (g_send_tramp) { uint8_t b[5] = {5, MDPO_END, (uint8_t)g_mdu.uid, (uint8_t)(g_mdu.uid >> 8), 1}; g_send_tramp(MSG_MEX, b, 5, (uint64_t)slot); }
+}
 // ---- every frame (t2r-ext.c, after mdu_tick)
 static void mpn_tick(void) {
     mpn_out39_tick();   // ps39 B6
@@ -1007,6 +1052,7 @@ static void mpn_tick(void) {
     }
     mpn_vic_track(now);
     mpn_stow_tick(now);
+    mpn_gun_tick(now);          // 12-15: the pinner's gun out frees the victim
     if (g_mpn.ctr_at && now >= g_mpn.ctr_at) mpn_counter(now);
     if (mpn_qte_open() && !g_mpn.vq_ok && now >= mpn_ring_at() && sk_iron_free("pin")) { DULOG("DUEL: PIN QTE passed for us (Iron Grip II) as the press window opens"); mpn_qte_success(now, (int)(now - g_mpn.vq_open)); }
     if (g_mdu.on || mpn_qte_open()) { if (mpn_e_edge()) { if (mpn_qte_open()) mpn_qte_press(now);
