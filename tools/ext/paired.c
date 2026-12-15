@@ -4789,9 +4789,37 @@ static void psync_pr_state_log(uint8_t *c, const char *tag) {
          g_ps.ent_vic == SID_PLAYER ? "our body" : "puppet", (void *)comp, ctype, cfl, (unsigned long long)setg, (double)blend, bit,
          g_ps.ent_vic == SID_PLAYER ? psync_own_dead_now() : psync_dead(g_ps.ent_vic));
 }
+// 12-15 HIT POWER RAGDOLL (user: "even just in regular melee (like the first frame), outside of finishing blows / kill animations theres just clipping,
+// this shouldnt happen" - a puppet's hit reaction leaned through a counter): the travel clamp (tc_frame) only stops the ROOT; the torso and limbs follow the
+// clip with no collision. A non-lethal victim half on a puppet now gets the same keyframed power ragdoll as a kill, from its first frame (the body follows
+// the clip, its bodies stop at the world), and DisablePowerRagdoll 0x141cec3c0 (char, 1, blend-out 0.20, 0.01 - the anim event's own defaults, call
+// 0x141ce78d5) when the half ends while it lives. Our own body is left out (the player controller). t2r-no-hit-power-ragdoll.txt = kills only.
+static struct { int on; uint32_t uid; uint64_t ent; } g_hpr;
+static int psync_hpr_want(void) {
+    static int off = -1; static uint64_t at; uint64_t n = GetTickCount64();
+    if (off < 0 || n - at > 2000) { at = n; off = GetFileAttributesA("t2r-no-hit-power-ragdoll.txt") != INVALID_FILE_ATTRIBUTES; }
+    return !off && g_ps.role && g_ps.ent_vic && g_ps.ent_vic != SID_PLAYER && !(g_ps.flags & PS_F_LETHAL) && g_ps.kind != PS_REVIVE && !g_ps.out_done[1];
+}
+static void psync_hpr_end_tick(void) {
+    if (!g_hpr.on) return;
+    if (g_ps.role && g_ps.uid == g_hpr.uid && g_ps.ent_vic == g_hpr.ent && !g_ps.out_done[1]) return;      // the hit half runs on
+    g_hpr.on = 0;
+    uint8_t *c = ((uint8_t *(*)(uint64_t))VMA(0x18000A200))(g_hpr.ent);
+    uint8_t *comp = c && !IsBadReadPtr(c + 0x898, 8) ? *(uint8_t **)(c + 0x898) : NULL;
+    int ctype = comp && !IsBadReadPtr(comp, 0x70) ? *(int32_t *)(comp + 0x68) : -1;
+    if (psync_dead(g_hpr.ent)) { xlog("power ragdoll: u%08x hit half over, the body died - its ragdoll stays (composite type %d)", g_hpr.uid, ctype); return; }
+    if (ctype != 3) { xlog("power ragdoll: u%08x hit half over, already off (composite type %d)", g_hpr.uid, ctype); return; }
+    uint64_t base = (uint64_t)GetModuleHandleW(NULL) - 0x140000000ULL;
+    ((void (*)(uint8_t *, uint8_t, float, float))(base + 0x141cec3c0ULL))(c, 1, 0.2f, 0.01f);
+    comp = !IsBadReadPtr(c + 0x898, 8) ? *(uint8_t **)(c + 0x898) : NULL;
+    xlog("power ragdoll: u%08x hit half over - DisablePowerRagdoll(char %p, 1, 0.20, 0.01), composite type now %d", g_hpr.uid, (void *)c,
+         comp && !IsBadReadPtr(comp, 0x70) ? *(int32_t *)(comp + 0x68) : -1);
+}
 static void psync_pr_tick(double t) {
     int lead = 0;
-    if (!g_ps.role || !g_ps.ent_vic || !(g_ps.flags & PS_F_LETHAL) || g_ps.kind == PS_REVIVE || g_ps.kill_s <= 0 || g_vdf_limp_done) return;
+    int hit = psync_hpr_want();
+    if (!g_ps.role || !g_ps.ent_vic || g_ps.kind == PS_REVIVE || g_vdf_limp_done) return;
+    if (!hit && (!(g_ps.flags & PS_F_LETHAL) || g_ps.kill_s <= 0)) return;
     if (g_ps.pr_on) {
         uint8_t *c = psync_pr_char();
         if (++g_ps.pr_n % 10 == 0 && g_ps.pr_n <= 600) psync_pr_state_log(c, "state");
@@ -4805,7 +4833,7 @@ static void psync_pr_tick(double t) {
         return;
     }
     if (g_ps.pr_tried || !psync_pr_cfg(&lead)) return;
-    if (t < g_ps.kill_s * 1000.0 - (double)lead) return;
+    if (!hit && t < g_ps.kill_s * 1000.0 - (double)lead) return;
     if (g_ps.ent_vic == SID_PLAYER && !g_ps.vic_keep) return;                 // our own body: from the moment it is dead
     g_ps.pr_tried = 1;
     uint8_t *c = psync_pr_char();
@@ -4841,6 +4869,7 @@ static void psync_pr_tick(double t) {
     uint8_t last = psync_pr_old() ? 1 : 0;              // 0: kept on by the engine (FIX note above); 1: dropped unless the clip has a power-ragdoll section
     uint8_t r = ((fn_epr)(base + 0x141ceb020ULL))(c, 0, settings, 0.2f, last);
     g_ps.pr_on = r ? 1 : 0; g_ps.pr_n = 0;
+    if (hit && r) { g_hpr.on = 1; g_hpr.uid = g_ps.uid; g_hpr.ent = g_ps.ent_vic; xlog("power ragdoll: u%08x on a HIT half from its first frame (victim alive, %s)", g_ps.uid, psync_name(g_ps.vic_sid)); }
     xlog("power ragdoll: u%08x EnablePowerRagdoll(char %p, dying 0, settings %016llx, blend 0.20, %d) at t=%.0f ms (kill %.2f s, lead %d) -> %d - %s", g_ps.uid, (void *)c,
          (unsigned long long)settings, (int)last, t, (double)g_ps.kill_s, lead, (int)r,
          !r ? "REFUSED (the root stays placed on the clip)" : last ? "the engine's keyframed ragdoll follows the clip and goes physical on contact; psync no longer places the root (old)"
@@ -4849,6 +4878,7 @@ static void psync_pr_tick(double t) {
 }
 static void psync_tick(void) {
     vdf_noanim_tick();
+    psync_hpr_end_tick();           // 12-15: a hit half's power ragdoll off when the half ends
     if (g_ps.att_out_at && g_ps.role && !g_ps.out_done[0] && psync_ms() - g_ps.t0 >= (double)g_ps.att_out_at) {   // the deferred take-back (psync_byst_windup_hidden)
         xlog("psync: u%08x attacker's take-back after the final blow - its half fades out now, at move time %u ms here", g_ps.uid, g_ps.att_out_at);
         g_ps.att_out_at = 0;
