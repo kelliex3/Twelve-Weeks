@@ -70,6 +70,7 @@ namespace gameplay::barrelcheck {
         Vector3 s_xSmoothed;
         float   s_xHold = 0.0f;
         float   s_xBlockDist = 0.0f;
+        bool    s_xForce = false;      // the seen rule held the shot: the X shows at any distance
 
         const uintptr_t kReticleScreenPosRva = T2R_RVA(0xC72670);
 
@@ -583,6 +584,30 @@ namespace gameplay::barrelcheck {
             }
         }
 
+        // Seen rule (12-15, user + Discord: "feels awful when you peek, cant fire, but the enemy can"): when the aimed point is on an enemy whose
+        // camera the ext knows (t2r-ext t2r_shot_seen, peekshift.c), the shot goes exactly when that camera sees a body point of ours as the enemy
+        // draws us (peek shift included) - both players get the same answer. 1 = seen: never blocked. 0 = not seen: blocked, X on the block point or
+        // on the aim, at any distance. -1 = no answer: the barrel ray above decides. Offline sweep: tools/peeksweep/peeksweep.py.
+        bool xForce = false;
+        if (camHitValid) {
+            using SeenFn = int(__cdecl*)(const float*);
+            static SeenFn s_seenFn = nullptr;
+            static uint32_t s_seenLook = 0;
+            if (!s_seenFn && (s_seenLook++ % 300) == 0)
+                if (HMODULE h = GetModuleHandleA("t2r-ext.dll")) s_seenFn = reinterpret_cast<SeenFn>(GetProcAddress(h, "t2r_shot_seen"));
+            const int seen = s_seenFn ? s_seenFn(&camHit.x) : -1;
+            if (seen == 1) {
+                blocked = false;
+            } else if (seen == 0) {
+                if (!blocked) {
+                    blocked = true;
+                    blockPos = camHit;
+                    blockDist = 0.0f;
+                }
+                xForce = true;
+            }
+        }
+
         // (s_blocked - what stops the shot and denies the hit - is set at the end of the tick: blocked AND its mark on screen)
         static bool s_rawBlocked = false;
         const bool wasBlocked = s_rawBlocked;
@@ -611,6 +636,7 @@ namespace gameplay::barrelcheck {
             s_xActive = true;
             s_xHold = kXHoldTime;
             s_xBlockDist = blockDist;
+            s_xForce = xForce;
         } else if (s_xActive) {
             s_xHold -= dt;
             if (s_xHold <= 0.0f)
@@ -627,7 +653,7 @@ namespace gameplay::barrelcheck {
         if (s_xActive) {
             Vector2 s;
             if (WorldToScreen(s_xSmoothed, s) &&
-                s_xBlockDist <= kMinBlockDistanceDrawMarker) {
+                (s_xBlockDist <= kMinBlockDistanceDrawMarker || s_xForce)) {
                 onScreen = true;
                 if (mode == net::gui2::ReticleMode::MovingReticle) {
                     EnsureReticleHook();
