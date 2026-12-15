@@ -18,6 +18,7 @@ pub mod rng;
 pub mod server;
 pub mod spawns;
 pub mod thin;
+pub mod trim;
 pub mod voicerec;
 pub mod weather;
 pub mod wire;

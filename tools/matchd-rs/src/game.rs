@@ -30,6 +30,7 @@ use crate::log::PLog;
 use crate::loot::{self, Loot, SpotDef, Tx};
 use crate::rng::Rng;
 use crate::spawns::{Living, Mask, SpawnPicker};
+use crate::trim::{self, Parts, Repeats, TrimStats};
 use crate::weather::Weather;
 use crate::wire as W;
 use std::collections::BTreeMap;
@@ -177,6 +178,7 @@ pub struct Peer {
     /// ping of theirs): the ping this player's winmm measured to us (hostPingMs of its ping requests) and when it last went to the daemon
     host_ping: u16,
     ping_sent: f64,
+    ping_relay_at: f64,
     // downs / own totals
     down: u8,
     down_at: f64,
@@ -257,6 +259,9 @@ pub struct Match {
     /// 72: Bundle payload limit (T2R_MATCHD_BUNDLE_CAP, default wire_s3::SAFE_BUNDLE_CAP; 300..BUNDLE_CAP)
     pub bundle_cap: usize,
     pub urgent: bool,
+    pub trim: Parts,
+    repeats: Repeats,
+    pub trim_stats: TrimStats,
     pub peer_timeout: f64,
     log: PLog,
     pub roster: Roster,
@@ -347,6 +352,9 @@ impl Match {
             // a new event (a hit, a melee swing, a paired-move start; not the routine ping) skips the bundle window: up to 16 ms less
             // on every relayed event. T2R_MATCHD_URGENT=0 = off (every link waits bundle_win as before)
             urgent: std::env::var("T2R_MATCHD_URGENT").map_or(true, |v| v.trim() != "0"),
+            trim: Parts::from_env(),
+            repeats: Repeats::default(),
+            trim_stats: TrimStats::default(),
             bundle_cap: std::env::var("T2R_MATCHD_BUNDLE_CAP").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(crate::wire_s3::SAFE_BUNDLE_CAP).clamp(300, crate::wire_s3::BUNDLE_CAP),
             bundle_win: std::env::var("T2R_MATCHD_BUNDLE_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(16.0).clamp(0.0, 30.0) / 1000.0,
             peer_timeout: std::env::var("T2R_MATCHD_PEER_TIMEOUT_S").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(PEER_TIMEOUT_S).clamp(5.0, 60.0),
@@ -387,6 +395,44 @@ impl Match {
     // ---------------------------------------------------------------- helpers
     pub fn team_of(&self, slot: u8) -> u8 {
         team_of(&self.roster, slot)
+    }
+
+    fn routine(&self) -> fn(u8, &[u8]) -> bool {
+        if self.trim.flush {
+            trim::routine
+        } else {
+            |etype, _| etype == W::EV_PING
+        }
+    }
+
+    fn relay_whole(&mut self, slot: u8, etype: u8, target: u8, data: &[u8], now: f64) -> bool {
+        let copies = self.peers.keys().filter(|&&s| s != slot && (target == W::BROADCAST || target == s)).count() as u64;
+        let cost = copies * (8 + data.len()) as u64;
+        if self.trim.dead && trim::dead(etype, data) {
+            self.trim_stats.dead += 1;
+            self.trim_stats.bytes += cost;
+            return false;
+        }
+        if self.trim.ping && etype == W::EV_PING && data.len() >= W::PING_LEN {
+            if data[6] != 0 {
+                if target == W::BROADCAST {
+                    return true;
+                }
+                self.trim_stats.ping_replies += 1;
+                self.trim_stats.bytes += cost;
+                return false;
+            }
+            if target == W::BROADCAST {
+                let Some(p) = self.peers.get_mut(&slot) else { return true };
+                if now - p.ping_relay_at < trim::PING_RELAY_S {
+                    self.trim_stats.ping_requests += 1;
+                    self.trim_stats.bytes += cost;
+                    return false;
+                }
+                p.ping_relay_at = now;
+            }
+        }
+        true
     }
 
     fn send(&mut self, slot: u8, data: Vec<u8>) {
@@ -519,7 +565,7 @@ impl Match {
                 // renumbered streams: the sequence this receiver last got from the donor (a duplicate it drops, reading the block)
                 (p.slot, (carry, if renum { thin.last_out(p.slot, to).unwrap_or(seq) } else { seq }))
             });
-        let fresh = self.urgent && self.peers[&to].chan.fresh(now, W::EV_PING);
+        let fresh = self.urgent && self.peers[&to].chan.fresh(now, self.routine());
         if let Some((ds, (carry, dseq))) = donor {
             let blk = self.peers.get_mut(&to).unwrap().chan.write_block(now);
             self.stats.carrier_a += 1;
@@ -632,7 +678,7 @@ impl Match {
         let name = r.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| if hname.is_empty() { format!("Player {}", slot + 1) } else { hname });
         let p = Peer {
             slot,
-            chan: EventChannel::new(),
+            chan: EventChannel::with_fixed(!self.trim.resend),
             last_recv: now,
             last_state_out: 0.0,
             fwd_last: None,
@@ -653,6 +699,7 @@ impl Match {
             fwd_actions: [0; 33],
             host_ping: 0,
             ping_sent: 0.0,
+            ping_relay_at: 0.0,
             down: 0,
             down_at: 0.0,
             downer: None,
@@ -664,6 +711,7 @@ impl Match {
             anim_drop: 0,
         };
         self.peers.insert(slot, p);
+        self.repeats.forget(slot);
         self.ss[slot as usize] = SlotState::default();
         self.log.line(&format!("slot {} '{}' joined (team {}, look '{}'), {} connected", slot, name, self.team_of(slot), look, self.peers.len()));
         let pkt = self.pkt(W::WELCOME, W::SERVER_SLOT, 0, &W::build_roster(slot, &self.roster_players()));
@@ -681,6 +729,7 @@ impl Match {
         if self.peers.remove(&slot).is_some() {
             self.guard.on_leave(slot, now);
             self.thin.forget(slot);
+            self.repeats.forget(slot);
             self.picker.forget_slot(slot);
             self.log.line(&format!("slot {} dropped ({}), {} connected", slot, why, self.peers.len()));
             self.broadcast_roster();
@@ -717,9 +766,9 @@ impl Match {
                 }
                 out_seq = self.thin.seq_out(slot, s, seq);
             }
-            let urgent = self.urgent;
+            let (urgent, routine) = (self.urgent, self.routine());
             let q = self.peers.get_mut(&s).unwrap();
-            let fresh = urgent && q.chan.fresh(now, W::EV_PING);
+            let fresh = urgent && q.chan.fresh(now, routine);
             let blk = q.chan.write_block(now);
             q.last_state_out = now;
             let body = fmt.with_block(&fixed, &blk);
@@ -771,7 +820,7 @@ impl Match {
             }
             return;
         }
-        let evs = self.peers.get_mut(&slot).unwrap().chan.read_block(&evb);
+        let evs = self.peers.get_mut(&slot).unwrap().chan.read_block_at(&evb, now);
         for (etype, sender, target, data) in evs {
             let k = format!("{:02x}>{:02x}{}", etype, target, if sender == slot { String::new() } else { format!(" from {}", sender) });
             if !self.stats.ev.contains_key(&k) {
@@ -812,8 +861,29 @@ impl Match {
                 self.stats.consumed_t0 += 1;
                 continue;
             }
+            if (self.trim.dead || self.trim.ping) && !self.relay_whole(slot, etype, target, &data, now) {
+                continue;
+            }
+            let cam_team = (self.trim.team && etype == trim::MSG_CAMOFS).then(|| team_of(&self.roster, slot));
+            let shared = self.trim.repeats && target == W::BROADCAST;
+            if shared {
+                self.repeats.note(slot, etype, &data);
+            }
             for (s, q) in self.peers.iter_mut() {
                 if *s != slot && (target == W::BROADCAST || target == *s) {
+                    if cam_team.is_some() || shared {
+                        let cost = (8 + data.len()) as u64;
+                        if cam_team == Some(team_of(&self.roster, *s)) {
+                            self.trim_stats.team += 1;
+                            self.trim_stats.bytes += cost;
+                            continue;
+                        }
+                        if shared && !self.repeats.pass(slot, *s, etype, &data, now) {
+                            self.trim_stats.repeats += 1;
+                            self.trim_stats.bytes += cost;
+                            continue;
+                        }
+                    }
                     q.chan.queue(etype, sender, target, &data, now);
                     self.stats.relayed_events += 1;
                 }
@@ -1297,6 +1367,18 @@ impl Match {
                 t.forced
             ));
         }
+        let (e, resent) = (self.trim_stats, self.peers.values().map(|p| p.chan.resent).sum::<u64>());
+        self.log.line(&format!(
+            "event trim {}: not relayed {} dead, {} ping replies, {} ping requests, {} same-team camera, {} repeats ({} KB); {} resends",
+            self.trim.names(),
+            e.dead,
+            e.ping_replies,
+            e.ping_requests,
+            e.team,
+            e.repeats,
+            e.bytes / 1024,
+            resent
+        ));
         let info = Json::obj(vec![
             ("why", Json::str(why)),
             ("lives", Json::Arr(vec![Json::Int(self.lives[0]), Json::Int(self.lives[1])])),
