@@ -8,7 +8,7 @@
 #include "prompt-producer-core.hpp"
 #include "prompt-label-core.hpp"
 
-#include "net/gift/gift-core.hpp"
+#include "net/match/gift/gift-core.hpp"
 
 #include "prompt-anim.hpp"
 

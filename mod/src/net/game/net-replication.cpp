@@ -42,7 +42,7 @@
 #include "net/audio/world/voipspike.hpp"
 #include "net/match/melee-bridge.hpp"
 #include "net/match/melee-pullout-bridge.hpp"
-#include "net/gift/gift.hpp"
+#include "net/match/gift/gift.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/input/text-input.hpp"

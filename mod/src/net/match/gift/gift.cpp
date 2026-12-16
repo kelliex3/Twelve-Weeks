@@ -69,13 +69,13 @@ namespace net::gift {
 
         uint64_t Qty(uint64_t sid)
         {
-            const uint64_t q = DC::Call_V2<"player-inventory-get-item-quantity">(sid);
+            const uint64_t q = PLAYER::ITEM_QTY(sid);
             return q == ~0ULL ? 0ull : q;
         }
 
         void Add(uint64_t sid, uint64_t n)
         {
-            DC::Call_V2<"player-inventory-add-item-quantity">(sid, n, 0);
+            PLAYER::GIVE_ITEM(sid, n);
         }
 
         void Consume(uint64_t sid, uint64_t n)

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include "sid/sid.hpp"
 
 // Pure rules for tools/ext/gift.c. No engine / net headers: the bridge supplies
 // inventory quantities, the clock, peer facts and the three reserved wire
@@ -19,7 +20,7 @@ namespace net::gift::core {
         0xa2aa922866d0479dULL, 0xcf576d288d014eacULL
     };
 
-    inline constexpr uint64_t kGiftSid = 0xd015ce722b6330efULL; // FNV64("gift")
+    inline constexpr uint64_t kGiftSid = SID("gift"); // FNV64("gift")
 
     inline constexpr uint64_t kStockStaleMs = 8000;
     inline constexpr uint64_t kStockBroadcastMs = 2500;

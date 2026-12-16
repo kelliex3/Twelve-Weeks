@@ -10,7 +10,7 @@
 // the sender's EFFECTIVE Agility (Lone Wolf grants Agility II while alone),
 // clamped to 3 on receive. Tests: mod/tests/skill_sync_core_test.cpp.
 
-#include "net/gift/gift-core.hpp"
+#include "net/match/gift/gift-core.hpp"
 
 #include <cstdint>
 #include <cstring>

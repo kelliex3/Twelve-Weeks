@@ -5,7 +5,7 @@
 
 #include "net-protocol.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/gift/gift.hpp"
+#include "net/match/gift/gift.hpp"
 #include "net/match/net-player.hpp"
 
 namespace net::replication::events {

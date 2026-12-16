@@ -11,7 +11,7 @@
 #include "net/anti-cheat.hpp"
 #include "net/chat/chat.hpp"
 #include "net/game/net_game.hpp"
-#include "net/gift/gift.hpp"
+#include "net/match/gift/gift.hpp"
 #include "net/gunlimit/gunlimit.hpp"
 #include "net/helpcall/helpcall.hpp"
 #include "net/interrogation/interrogation.hpp"
