@@ -84,7 +84,7 @@ namespace net::ui::kick_note {
         {
             if (!g.page) return;
             if (MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack) == g.page)
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         }
 
         bool OnStack(uint64_t page)

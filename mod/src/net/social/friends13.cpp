@@ -352,7 +352,7 @@ namespace net::friends13 {
         }
         void PopPage()
         {
-            DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+            MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         }
 
         void SampleKeys()

@@ -1094,7 +1094,7 @@ static void PushPage()
 static void PopPage()
 {
   if (!OnStack()) return;
-  DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+  MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
 }
 static uint64_t W(const char* rel) noexcept { return engine::widget::Page(rel); }
 static void Vis(const char* rel, bool on) { engine::widget::Visible(W(rel), on); }

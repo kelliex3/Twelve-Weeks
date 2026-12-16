@@ -2,6 +2,7 @@
 #include "net/match/match.hpp"
 
 #include "engine/core/config/flag.hpp"
+#include "net/game/peertrust.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
@@ -192,8 +193,20 @@ namespace net::match::placed_bomb {
             m.used = true;
             m.id = static_cast<uint16_t>(p[0] | (p[1] << 8));
             std::memcpy(m.pos, p + 2, 12);
-            m.owner = sender;
+            m.owner = static_cast<int>(sender);
             m.placedMs = Now();
+            // peertrust mine: id high byte must name the sender, pos finite/in range.
+            const uint64_t ms = ::GetTickCount64();
+            if (!net::peertrust::core::MineIdOk(sender, m.id, m.pos)) {
+                if (net::peertrust::Deny(net::peertrust::core::kMineId, sender, ms)) return;
+                // log-only: accept (ext would drop only on DROP)
+            }
+            // cap: live mines of this owner (receiver's picture, log-only by default)
+            int ownerLive = 0;
+            for (const Mine& x : g.mines) if (x.used && !x.boomed && x.owner == m.owner) ++ownerLive;
+            if (!net::peertrust::core::MineCapOk(ownerLive, core::kCapOwner)) {
+                if (net::peertrust::Deny(net::peertrust::core::kMineCap, sender, ms)) return;
+            }
             for (Mine& x : g.mines)
                 if (!x.used) { x = m; ++g.n; break; }
             return;
@@ -204,6 +217,17 @@ namespace net::match::placed_bomb {
         Mine* m = Find(id);
         if (!m) return;
 
+        // peertrust mine_auth (log-only): trigger/remove/shot from the owner or an
+        // enemy of the owner. Our receiver picture is coarse (no team map here), so
+        // we only enforce the clear case: a non-owner sender touching another owner's
+        // mine goes through the mine_auth check.
+        if (static_cast<int>(sender) != m->owner) {
+            // allow enemy interaction (shot/trigger) by default; mine_auth decides.
+            if (op == core::kRemove) {
+                if (net::peertrust::Deny(net::peertrust::core::kMineAuth, sender, ::GetTickCount64())) return;
+            }
+            // trigger/shot by a non-owner is the normal enemy case; no deny.
+        }
         if (op == core::kRemove) {
             RemoveLocal(*m);
         } else if (op == core::kTrigger || op == core::kShot) {

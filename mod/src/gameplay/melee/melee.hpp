@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sid/sid.hpp"
+#include "engine/core/exec/addresses.hpp"
 
 #include <cstdint>
 
@@ -33,11 +34,9 @@ namespace gameplay::melee {
 
         inline constexpr float kMeleeEventRadiusScale = 1.25f;
         inline constexpr float kMeleeEventHeightScale = 1.15f;
-        inline constexpr uint32_t kMeleeEventDataOffset = 0x20;
-        inline constexpr uint32_t kMeleeEventRadiusOffset = 0x10;
-        inline constexpr uint32_t kMeleeEventHeightOffset = 0x14;
 
-        inline constexpr uint32_t kRvaDamageTargetInRadius = 0x0EDA170;
+        inline constexpr uint32_t kRvaDamageTargetInRadius =
+            static_cast<uint32_t>(::engine::addresses::kMeleeDamageTargetInRadius);
 
         inline constexpr bool       kExecutionEnabled = true;
         inline constexpr StringId64 kExecutionMove = SID("fist-throat-punch-kill");

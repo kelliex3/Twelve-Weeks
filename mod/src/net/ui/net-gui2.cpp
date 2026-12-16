@@ -1,7 +1,7 @@
 #include "net-gui2.hpp"
 #include "match.hpp"
 #include "net-matchmaking.hpp"
-#include "net-vox.hpp"
+#include "net/audio/vox/net-vox.hpp"
 #include "net-account.hpp"
 #include "net-connect.hpp"
 #include "net-config.hpp"
@@ -368,7 +368,7 @@ namespace {
         }
         if (mouseEdge() && hovered(node("anim-group.pbar.pb0.pb0Hit"))) {
             sound(SID("sfx-menu-back"));
-            DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+            MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
             return;
         }
         if (!lb::ShouldRefreshOwn(now, g_lb.ownAt)) return;
@@ -850,7 +850,7 @@ namespace {
             }
             else if (net::connect::GetPhase() == net::connect::Phase::Failed)
             {
-                DC::Call<"menu2-pop-page">(SID("main"), SID("to1/connecting"));
+                MENU2::POP_PAGE(SID("main"), SID("to1/connecting"));
                 g_connectDone = true;
             }
         }
@@ -861,7 +861,7 @@ namespace {
         uint64_t taskFind = DC::Call<"task-find">(SID("to1-levels"), SID("to1-main-menu"));
         if (!DC::Call<"task-subnode-active?">(taskFind)) return;
 
-        DC::Call<"disable-pause-menu/f">();
+        MENU2::DISABLE_PAUSE_MENU();
         PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("menu-back"), SID("menu-select"), SID("menu-left"),
             SID("menu-up"), SID("menu-right"), SID("menu-down"),
             SID("debug-script-press-x"), SID("menu-select-vc"), 0, 0, 0);
@@ -946,10 +946,10 @@ namespace {
             return;
 
         if (pauseOpen)
-            DC::Call<"menu2-pop-page">(SID("hudMenuStack"), SID("to1/pause-menu"));
+            MENU2::POP_PAGE(SID("hudMenuStack"), SID("to1/pause-menu"));
         else if (!ScoreboardIsTop())
         {
-            //DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);   // pop every page first
+            //MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);   // pop every page first
             MENU2::PUSH_PAGE(MenuStack::hudMenuStack, "to1/pause-menu");
         }
     }
@@ -1322,7 +1322,7 @@ namespace net::gui2 {
             const bool isLocal = (&pl == NetPlayers::Local());
             if (isLocal || pl.hasState) {
                 const bool mnk = isLocal
-                    ? (DC::Call<"is-mnk-primary-input-device?">() ? true : false)
+                    ? (INPUT_DEVICE::IS_MNK_PRIMARY() ? true : false)
                     : (pl.State().isMnk != 0);
                 sbSetImg(displayTeam, row, "input", mnk ? kMnkInputSvg : kPadInputSvg);
                 sbSetVis(displayTeam, row, "input", true);
@@ -1728,7 +1728,7 @@ namespace net::gui2 {
         net::clan::ArmPost(static_cast<uint32_t>(StatsFor(net::session::MySlot()).parts));
 
         HideAllWidgets();
-        DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+        MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         MENU2::PUSH_PAGE(MenuStack::hudMenuStack, "to1/scoreboard");
         TheMatch().scoreboardShownMs = GetTickCount64();
         TheMatch().endSeq = EndSeq::Scoreboard;
@@ -1813,7 +1813,7 @@ namespace net::gui2 {
         }
 
         if (CurPhase() != Phase::Idle)
-            DC::Call<"disable-pause-menu/f">();
+            MENU2::DISABLE_PAUSE_MENU();
 
             char bmsg[MM_BROADCAST_MAX + 1];
             if (net::matchmaking::TakeBroadcast(bmsg, sizeof(bmsg)) && bmsg[0])
@@ -2042,7 +2042,7 @@ namespace net::gui2 {
                     // why the latch's pop seam stays gated.
                     net::ui::postmatch::NoteMmRefused();
                     net::friends13::MemberReadyPress();
-                    DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
+                    MENU2::POP_PAGE(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
                 }
                 else if (net::steam::RefuseFindMatch())
                 {
@@ -2057,7 +2057,7 @@ namespace net::gui2 {
                     TO1_LOG("find match refused: Steam not connected\n");
                     net::notify::Push(net::notify::NTF_WARN,
                         "Steam is not connected: open Steam, then start the game with Play.bat", 4.0f);
-                    DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
+                    MENU2::POP_PAGE(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
                 }
                 else
                 {

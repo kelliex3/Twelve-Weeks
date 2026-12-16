@@ -1,124 +1,110 @@
-#include "net-smooth-bridge.hpp"
+// The Win32 bridge of the netsmooth port: the shared send-cap gate and the
+// anim replay clock target (tools/ext/netsmooth.c commit 5c1f540), split from
+// the pure core in net-smooth-core.hpp.
 
-#include "engine/core/config/exe_side.hpp"
-#include "engine/core/time/frame.hpp"
-#include "log.hpp"
+#include "net-smooth.hpp"
 
-namespace net::netsmooth::bridge {
+#include <chrono>
+#include <cstdio>
 
-    namespace {
+#ifdef _WIN32
+#   ifndef WIN32_LEAN_AND_MEAN
+#       define WIN32_LEAN_AND_MEAN
+#   endif
+#   include <windows.h>
+#endif
 
-        double NowMs()
-        {
-            const double ms = engine::frame::NowMs();
-            return ms > 0.0 ? ms : 0.0;
-        }
+namespace net::netsmooth {
 
-        // ---- the ext's 10 s "net stats:" line (netsmooth.c:2104) ---------------------------
-        double g_lastLogMs = 0.0;
+// ============================================================================================
+// Twelve-Weeks-Main commit 5c1f540 (tools/ext/netsmooth.c): native send cap + anim-clock target.
+// The reference patched winmm; this tree owns the network stack, so the same decisions are
+// ordinary code called from net-session SendPhase() and anim-rx UpdatePlayClock().
+// ============================================================================================
 
-        // ---- send cap re-read (ext NsReadSwitches send-cap half; t2r-net-sendcap.txt) -------
-        double g_nsSwMs = 0.0;   // ext last_sw; re-read every kSendCapPeriodMs (5 s; ext 300 frames)
+// ---- send cap -------------------------------------------------------------------------
+volatile int      g_nsCapHz    = 0;    // effective Hz; 0 = every frame
+volatile uint32_t g_nsCapOk    = 0;    // frames sent through the gate
+volatile uint32_t g_nsCapSkip  = 0;    // frames skipped by the gate
+double            g_nsNextSend = 0.0;
+int               g_capLogged  = 0;
 
-        void LogStats(double now)
-        {
-            for (uint8_t slot = 0; slot < kSlots; ++slot) {
-                const Stats& s = StatsFor(slot);
-                if (!s.states && !s.anims && !s.frames) continue;
+// ---- anim replay clock target (produced by Sample(), read by anim-rx) ------------------
+NsAnimT g_nsAnim[kSlots] = {};
 
-                const double window = (now - g_lastLogMs) / 1000.0;
-                const double sec = window > 0.1 ? window : 1.0;
-                const double frames = s.frames > 0 ? static_cast<double>(s.frames) : 1.0;
-                const double loss5 = static_cast<double>(s.states + s.lost5);
-                const double loss7 = static_cast<double>(s.anims + s.lost7);
+// ---- ext NsNowMs -----------------------------------------------------------------------
+double NsNowMs()
+{
+#ifdef _WIN32
+    static LARGE_INTEGER f = {};
+    LARGE_INTEGER c;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return f.QuadPart ? (double)c.QuadPart * 1000.0 / (double)f.QuadPart : 0.0;
+#else
+    return (double)std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count() / 1.0e6;
+#endif
+}
 
-                TO1_LOG("[NETSMOOTH] slot %u: rx state %.0f/s anim %.0f/s, loss5 %u (%.1f%%) "
-                    "loss7 %u (%.1f%%); sender frame %.1f ms spacing %.1f ms; jitter mean %.0f "
-                    "peak %.0f ms; delay %.0f ms loss-ewma %.1f%%; extrap %.0f%% (held %u) "
-                    "corr %u (max %.2f m) snaps %u tele %u resync %u; stutter native %u / "
-                    "smooth %u of %u moving; lag %.2f m; pred (n %u) cv %.0f cm hold %.0f cm",
-                    static_cast<unsigned>(slot),
-                    s.states / sec, s.anims / sec,
-                    s.lost5, loss5 > 0.0 ? 100.0 * s.lost5 / loss5 : 0.0,
-                    s.lost7, loss7 > 0.0 ? 100.0 * s.lost7 / loss7 : 0.0,
-                    s.frameMs, s.sampleMs,
-                    s.jitterMean, s.jitterMax,
-                    s.delaySum / frames, s.lossEwma * 100.0,
-                    s.frames > 0 ? 100.0 * s.extrap / frames : 0.0, s.hold,
-                    s.corr, s.corrMax, s.snap, s.tele, s.resync,
-                    s.stutterNative, s.stutterSmooth, s.moving,
-                    s.lagN ? s.lagSum / s.lagN : 0.0,
-                    s.predN,
-                    s.predN ? 100.0 * s.predCvSum / s.predN : 0.0,
-                    s.predN ? 100.0 * s.predHoldSum / s.predN : 0.0);
-                ResetStats(slot);
-            }
-        }
+// ---- send cap decision (ext NsSendGate + NsReadSwitches send-cap half) -----------------
+// Native protocol has no pose-ring advertisement, so the default is every frame; the
+// sidecar file still opts into a cap. (The reference's 30 Hz default keyed off .t2r8.)
+int NsDefaultSendCapHz() { return 0; }
+int NsSendCapHz()         { return g_nsCapHz; }
+uint32_t NsCapOk()        { return g_nsCapOk; }
+uint32_t NsCapSkip()      { return g_nsCapSkip; }
 
-    } // namespace
+int NsClampSendCapHz(int hz)
+{
+    if (hz > 0 && hz < kSendCapMinHz) hz = kSendCapMinHz;   // ext: hz 1..19 -> 20
+    if (hz < 0) hz = 0;
+    return hz;
+}
 
-    // native send-cap sidecar: `t2r-net-sendcap.txt` next to the exe, re-read every 5 s.
-    void NsReadSendCap()
-    {
-        const int before = g_nsCapHz;
-        char path[512];
-        if (engine::exe_side::FullPath(kSendCapFile, path, static_cast<int>(sizeof path)))
-            NsReadSendCapFile(path);                         // default / absent / invalid / clamps
-        else
-            NsSetSendCapHzDefault();
+void NsSetSendCapHz(int hz) { g_nsCapHz = NsClampSendCapHz(hz); }
+void NsSetSendCapHzDefault() { g_nsCapHz = NsDefaultSendCapHz(); }
 
-        if (!g_capLogged++)
-            TO1_LOG("net smooth: send cap default %s\n",
-                    NsDefaultSendCapHz() ? "30 Hz" : "off");
-        if (g_nsCapHz != before)                             // ext transition log
-            TO1_LOG("net smooth: state sends %s %d Hz (%s)\n",
-                    g_nsCapHz ? "capped at" : "every frame, cap was",
-                    g_nsCapHz ? g_nsCapHz : before, kSendCapFile);
+// Shared msg-5 + msg-7 decision, called once per frame from net-session SendPhase().
+// 0 = skip this frame.
+int NsSendGateAt(double nowMs)
+{
+    const int hz = g_nsCapHz;
+    if (hz <= 0) { g_nsCapOk = g_nsCapOk + 1; return 1; }
+    const double iv = 1000.0 / hz;
+    if (nowMs >= g_nsNextSend - 1.5) {
+        g_nsNextSend = nowMs - g_nsNextSend > iv ? nowMs + iv : g_nsNextSend + iv;
+        g_nsCapOk = g_nsCapOk + 1;
+        return 1;
     }
+    g_nsCapSkip = g_nsCapSkip + 1;
+    return 0;
+}
 
-    void OnState(uint8_t slot, uint32_t seq, const float pos[3], const float quat[4])
-    {
-        netsmooth::OnState(slot, seq, pos, quat, NowMs());
-    }
+int NsSendGate() { return NsSendGateAt(NsNowMs()); }
 
-    void OnAnim(uint8_t slot, uint32_t seq, uint32_t sendMs)
-    {
-        netsmooth::OnAnim(slot, seq, sendMs, NowMs());
-    }
-
-    bool Apply(uint8_t slot, const Transform& native, Transform& out, double onewayMs)
-    {
-        return netsmooth::Sample(slot, NowMs(), onewayMs, out, &native);
-    }
-
-    void Tick()
-    {
-        const double now = NowMs();
-        // send cap re-read every 5 s (ext `if (!last_sw || g_frame - last_sw >= 300) NsReadSwitches();`)
-        if (g_nsSwMs <= 0.0 || now - g_nsSwMs >= kSendCapPeriodMs) {
-            g_nsSwMs = now;
-            NsReadSendCap();
-        }
-        if (g_lastLogMs <= 0.0) {
-            g_lastLogMs = now;
-            return;
-        }
-        if (now - g_lastLogMs >= kLogEveryMs) {
-            LogStats(now);
-            g_lastLogMs = now;
+// ext NsReadSwitches send-cap half (t2r-net-sendcap.txt, re-read every 5 s by the caller).
+// absent file = default; opened-but-invalid body = hz 0 (every frame); clamps; no logging.
+void NsReadSendCapFile(const char* path)
+{
+    int hz = NsDefaultSendCapHz();
+    if (path) {
+        if (std::FILE* f = std::fopen(path, "r")) {
+            if (std::fscanf(f, "%d", &hz) != 1) hz = 0;       // ext: invalid body -> hz=0
+            if (hz > 0 && hz < kSendCapMinHz) hz = kSendCapMinHz;
+            if (hz < 0) hz = 0;
+            std::fclose(f);
         }
     }
+    g_nsCapHz = hz;
+}
 
-    void Reset(uint8_t slot)
-    {
-        netsmooth::Reset(slot);
-    }
+// ---- anim replay clock target (ext NsClockSrc) -----------------------------------------
+// Sample() stores the rebased target for each primed slot; anim-rx uses it when valid and
+// otherwise keeps its own (newest - 25 ms) clock.
+float NsClockSrc(int slot, float def)
+{
+    return (unsigned)slot < kSlots && g_nsAnim[slot].valid ? g_nsAnim[slot].tgt : def;
+}
 
-    void ResetAll()
-    {
-        netsmooth::ResetAll();
-        g_lastLogMs = 0.0;
-        g_nsSwMs = 0.0;
-    }
-
-} // namespace net::netsmooth::bridge
+} // namespace net::netsmooth

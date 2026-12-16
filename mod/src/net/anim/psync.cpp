@@ -14,6 +14,7 @@
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
+#include "net/game/peertrust.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
@@ -330,12 +331,27 @@ namespace net::anim::psync {
         if (len > sizeof(Wire))
             net::anim::pairshift::ReadTrailer(w.uid, buf + sizeof(Wire), len - sizeof(Wire));
         if (w.ver != kVer) return 0;
+        // peertrust wire: slots and kind/range on the common header.
+        const uint64_t ptNow = ::engine::frame::NowMs();
+        const bool slotsOk = w.att < net::peertrust::core::kSlots && w.vic < net::peertrust::core::kSlots;
+        if (!slotsOk) { net::peertrust::Deny(net::peertrust::core::kWire, from, ptNow); return 1; }
+        if (w.kind == 0 || w.kind > 20) { // sanity: known kinds are small
+            if (net::peertrust::Deny(net::peertrust::core::kPsyncKind, from, ptNow)) return 1;
+        }
         switch (w.op) {
         case kOpStart: {
                 // victim / third-party receive START. Only accept if not already in it.
                 const int kind = w.kind;
                 // `from` must be the attacker slot
                 if (from != w.att) return 1;
+                // peertrust psync_team (LOG): a move on us is an enemy's, a revive a teammate's.
+                // Best-effort: if the victim is us and the attacker is friendly, flag it.
+                const int local = net::session::MySlot();
+                if (static_cast<int>(w.vic) == local && NetPlayers::SlotIsFriendly(static_cast<int>(from))) {
+                    // friendly attacker targeting us: suspicious for a hostile paired move
+                    net::peertrust::Deny(net::peertrust::core::kPsyncTeam, from, ptNow);
+                    // log-only default: keep going
+                }
                 Reset();
                 g.role = 2; g.kind = kind; g.uid = w.uid;
                 g.att = w.att; g.vic = w.vic; g.pair = w.pair; g.flags = w.flags;

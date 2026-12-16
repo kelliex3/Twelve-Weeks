@@ -7,9 +7,15 @@
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/config/flag.hpp"
-#include "engine/core/time/frame.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
+#include "engine/types/breakable.hpp"
+#include "net/game/peertrust.hpp"
 #include "net-common.hpp"
 #include "net-gui2.hpp"
 #include "net-player.hpp"
@@ -23,9 +29,15 @@ namespace net::glass {
 
     namespace {
 
+        using engine::types::BreakableEvent;
+        using engine::types::BreakablePane;
+        using engine::types::EventArg;
+        using engine::types::EventSlot;
+        using engine::types::EventTarget;
+
         // ---- wire (ext MSG_GLASS) ----------------------------------------------
-        constexpr uint8_t  kMsgGlass = static_cast<uint8_t>(NEVT_GLASS); // pinned to the ext's byte
-        constexpr uint64_t kBreak    = 0x2ccc09d462355d58ULL; // the engine's break event hash
+        constexpr uint8_t   kMsgGlass = static_cast<uint8_t>(NEVT_GLASS); // pinned to the ext's byte
+        constexpr uint64_t  kBreak    = engine::types::kBreakableBreakEvent;
 
         // ---- registry (ext GL_REG_MAX / GL_HASH / g_gl_fast) -------------------
         constexpr int kRegMax   = 2048;   // panes the hook has seen
@@ -33,79 +45,101 @@ namespace net::glass {
         constexpr int kFastN    = 64;     // direct-mapped cache: the hot path of the hook
         constexpr int kJoinMax  = 20;     // panes per joiner message (ext: 20 entries a message)
 
-        // ---- exe RVAs (tlou-ii.exe 1.6.0 PC) -----------------------------------
-        constexpr uint32_t kRvaHandleEvent = 0x84a820;   // SimpleBreakable / BigBreakable HandleEvent
-        constexpr uint32_t kRvaEventSender = 0x15734d0;  // the engine's own event sender
-        constexpr uint32_t kRvaFindPane    = 0x1b0a970;  // pane lookup by obj+0xc0 id
+        // The pieces 0..255 whose break event was handled here (ext `done[4]`).
+        struct PieceMask {
+            uint64_t words[4] = {};
 
-        using fn_find   = uint8_t* (__fastcall*)(uint64_t id);
-        using fn_sendev = void (__fastcall*)(uint8_t* out, uint8_t* sender, uint64_t sid,
-                                             uint8_t* target, uint8_t* a0, uint8_t* a1,
-                                             uint8_t* a2, uint8_t* a3);
+            bool Has(uint32_t piece) const
+            {
+                return piece < 256
+                    && ((words[piece >> 6] >> (piece & 63)) & 1ULL) != 0;
+            }
+            void Set(uint32_t piece)
+            {
+                if (piece < 256)
+                    words[piece >> 6] |= 1ULL << (piece & 63);
+            }
+            void Clear()
+            {
+                words[0] = words[1] = words[2] = words[3] = 0;
+            }
+        };
 
         // A pane the hook has seen. `done` is a bit mask of pieces 0..255 that got their
         // break event here; `piece` is the last one (the joiner fallback when no bit is set).
         struct Reg {
-            uint8_t* obj = nullptr;
-            uint64_t id = 0;
-            uint64_t vt = 0;
-            uint64_t done[4] = {};
-            uint32_t piece = 0xffffffffu;
+            BreakablePane* obj = nullptr;
+            uint64_t       id = 0;
+            uint64_t       vt = 0;
+            PieceMask      done;
+            uint32_t       piece = 0xffffffffu;
         };
-        Reg     g_reg[kRegMax];
-        int16_t g_hash[kHashSize] = {};   // index + 1 into g_reg, 0 = empty
-        int     g_nreg = 0;
+        Reg      g_reg[kRegMax];
+        int16_t  g_hash[kHashSize] = {};   // index + 1 into g_reg, 0 = empty
+        int      g_nreg = 0;
 
         struct Fast {
-            uint8_t* obj = nullptr;
-            uint64_t id = 0;
-            uint64_t vt = 0;
+            BreakablePane* obj = nullptr;
+            uint64_t       id = 0;
+            uint64_t       vt = 0;
         };
         Fast g_fast[kFastN];
 
-        uint8_t  g_was[kMaxNetPlayers] = {};   // last frame's active state, per slot (ext was[])
+        // Per-slot "active at the last check" bits (ext `was[]`).
+        struct SlotSeen {
+            uint32_t bits = 0;
+
+            bool Has(uint32_t slot) const
+            {
+                return slot < 32 && ((bits >> slot) & 1u) != 0;
+            }
+            void Set(uint32_t slot, bool on)
+            {
+                if (slot >= 32)
+                    return;
+                if (on)
+                    bits |= 1u << slot;
+                else
+                    bits &= ~(1u << slot);
+            }
+        };
+        SlotSeen g_was;
+
         int      g_replay = 0;                 // delivering a peer's break: the hook must not echo it
         bool     g_on = false;                 // hook installed and not opted out
         bool     g_tried = false;              // install attempted (never re-checked)
 
-        fn_find   g_find = nullptr;
-        fn_sendev g_sendEv = nullptr;
+        using FindFn   = BreakablePane* (__fastcall*)(uint64_t id);
+        using SendEvFn = void (__fastcall*)(uint8_t* out, uint8_t* sender, uint64_t sid,
+                                           EventTarget* target, EventArg* a0, EventArg* a1,
+                                           EventArg* a2, EventArg* a3);
+
+        FindFn   g_find = nullptr;
+        SendEvFn g_sendEv = nullptr;
         SafetyHookInline g_hkHandleEvent;
 
         uint32_t g_nsent = 0, g_nrecv = 0, g_npurge = 0;
 
         bool LogCap(int& c, int n) { return c++ < n; }
 
-        inline bool Readable(const void* p, size_t n)
+        template <typename T>
+        bool Readable(const T* p, size_t n = sizeof(T))
         {
             return ::engine::ptr::Readable(reinterpret_cast<uintptr_t>(p), n);
         }
 
         // ---- registry (ext GlHidx / GlDone* / GlLive) --------------------------
-        unsigned Hidx(const uint8_t* obj)
+        unsigned Hidx(const BreakablePane* obj)
         {
             return static_cast<unsigned>(
-                (((reinterpret_cast<uintptr_t>(obj) >> 4) * 2654435761u) >> 7) & (kHashSize - 1));
+                ((reinterpret_cast<uintptr_t>(obj) >> 4) * 2654435761u >> 7) & (kHashSize - 1));
         }
 
-        void DoneClear(int i) { memset(g_reg[i].done, 0, sizeof g_reg[i].done); }
-
-        bool DoneHas(int i, uint32_t piece)
+        bool Live(const BreakablePane* obj, uint64_t id)
         {
-            return piece < 256 && ((g_reg[i].done[piece >> 6] >> (piece & 63)) & 1) != 0;
-        }
-
-        void DoneSet(int i, uint32_t piece)
-        {
-            if (piece < 256)
-                g_reg[i].done[piece >> 6] |= 1ULL << (piece & 63);
-        }
-
-        bool Live(const uint8_t* obj, uint64_t id)
-        {
-            return obj && Readable(obj, 0x700)
-                && *reinterpret_cast<const uint64_t*>(obj + 0xc0) == id
-                && *reinterpret_cast<const uint64_t*>(obj) != 0;
+            return obj && Readable(obj)
+                && obj->paneId == id
+                && obj->vtable != 0;
         }
 
         // The old registry was a 256-entry table that was never cleared; the level has far
@@ -117,9 +151,9 @@ namespace net::glass {
         {
             int k = 0;
             for (int i = 0; i < g_nreg; i++) {
-                uint8_t* o = g_reg[i].obj;
-                if (Live(o, g_reg[i].id) && *reinterpret_cast<uint64_t*>(o) == g_reg[i].vt
-                    && (o[0x640] & 1)) {
+                BreakablePane* o = g_reg[i].obj;
+                if (Live(o, g_reg[i].id) && o->vtable == g_reg[i].vt
+                    && o->flags.broken) {
                     if (k != i)
                         g_reg[k] = g_reg[i];
                     k++;
@@ -139,10 +173,10 @@ namespace net::glass {
 
         // Registry entry of a pane object (created on first sight); a recycled address
         // (other id / vtable) starts fresh.
-        int RegGet(uint8_t* obj, bool create)
+        int RegGet(BreakablePane* obj, bool create)
         {
-            const uint64_t id = *reinterpret_cast<uint64_t*>(obj + 0xc0);
-            const uint64_t vt = *reinterpret_cast<uint64_t*>(obj);
+            const uint64_t id = obj->paneId;
+            const uint64_t vt = obj->vtable;
             unsigned h = Hidx(obj);
             while (g_hash[h]) {
                 const int i = g_hash[h] - 1;
@@ -150,7 +184,7 @@ namespace net::glass {
                     if (g_reg[i].id != id || g_reg[i].vt != vt) {
                         g_reg[i].id = id;
                         g_reg[i].vt = vt;
-                        DoneClear(i);
+                        g_reg[i].done.Clear();
                         g_reg[i].piece = 0xffffffffu;
                     }
                     return i;
@@ -173,26 +207,25 @@ namespace net::glass {
             g_reg[i].obj = obj;
             g_reg[i].id = id;
             g_reg[i].vt = vt;
-            DoneClear(i);
+            g_reg[i].done.Clear();
             g_reg[i].piece = 0xffffffffu;
             g_hash[h] = static_cast<int16_t>(i + 1);
             return i;
         }
 
         // ---- event arg tags (ext GlArgInt / GlTagScalar / GlTagInt) ------------
-        // An event arg as the engine's own reader (0x1414cf020) reads it: tag 1 bool,
+        // An event arg as the engine's own reader reads it: tag 1 bool,
         // 2-5 / 10 u32, 6 float.
-        uint32_t ArgInt(const uint8_t* a)
+        uint32_t ArgInt(const EventArg& a)
         {
-            const uint16_t tag = *reinterpret_cast<const uint16_t*>(a + 0xc);
-            if (tag == 1)
-                return a[0] != 0;
-            if (tag == 6) {
+            if (a.tag == 1)
+                return *reinterpret_cast<const uint8_t*>(&a.value) != 0;
+            if (a.tag == 6) {
                 float f;
-                memcpy(&f, a, 4);
+                memcpy(&f, &a.value, sizeof f);
                 return static_cast<uint32_t>(static_cast<int32_t>(f));
             }
-            return *reinterpret_cast<const uint32_t*>(a);
+            return static_cast<uint32_t>(a.value);
         }
 
         bool TagScalar(uint16_t t)
@@ -206,15 +239,15 @@ namespace net::glass {
         }
 
         // ---- pane lookup -------------------------------------------------------
-        uint8_t* FindPane(uint64_t id, int* viaReg)
+        BreakablePane* FindPane(uint64_t id, int* viaReg)
         {
             *viaReg = 0;
-            uint8_t* o = g_find ? g_find(id) : nullptr;
+            BreakablePane* o = g_find ? g_find(id) : nullptr;
             if (Live(o, id))
                 return o;
             for (int i = 0; i < g_nreg; i++)
                 if (g_reg[i].id == id && Live(g_reg[i].obj, id)
-                    && *reinterpret_cast<uint64_t*>(g_reg[i].obj) == g_reg[i].vt) {
+                    && g_reg[i].obj->vtable == g_reg[i].vt) {
                     *viaReg = 1;
                     return g_reg[i].obj;
                 }
@@ -223,57 +256,47 @@ namespace net::glass {
 
         // Replay a peer's break on the pane through the engine's event sender (target handle
         // = {obj+0x80 slot ptr, obj+0x94 id}, as the coat reboot does).
-        bool Replay(uint8_t* obj, uint32_t piece, const uint8_t* args, int nargs)
+        bool Replay(BreakablePane* obj, uint32_t piece, const EventArg* args, int nargs)
         {
-            if (!g_sendEv || !Readable(obj + 0x80, 8) || !Readable(obj + 0x94, 4))
+            if (!g_sendEv || !Readable(&obj->slot) || !Readable(&obj->id))
                 return false;
-            uint8_t* slot = *reinterpret_cast<uint8_t**>(obj + 0x80);
-            if (!slot || !Readable(slot, 16) || *reinterpret_cast<uint8_t**>(slot + 8) != obj)
+            EventSlot* slot = obj->slot;
+            if (!slot || !Readable(slot) || slot->owner != obj)
                 return false;
 
             alignas(32) uint8_t out[0x100] = {};
             alignas(16) uint8_t snd[16] = {};
-            alignas(16) uint8_t tgt[16] = {};
-            alignas(16) uint8_t al[4][16] = {};
-            memcpy(tgt, &slot, 8);
-            memcpy(tgt + 8, obj + 0x94, 4);
+            EventTarget tgt{ slot, obj->id, 0 };
+            EventArg al[4] = {};
 
             for (int i = 0; i < nargs && i < 3; i++) {
-                const uint8_t* a = args + 16 * i;
-                const uint16_t tag = *reinterpret_cast<const uint16_t*>(a + 0xc);
+                const EventArg& a = args[i];
                 if (i == 2) {           // the piece index: the sender's tag when it is an int kind, else a plain int
-                    const uint16_t t = TagInt(tag) ? tag : 2;
-                    const uint64_t v = piece;
-                    memcpy(al[i], &v, 8);
-                    memcpy(al[i] + 0xc, &t, 2);
-                } else if (TagScalar(tag)) {
-                    memcpy(al[i], a, 16);       // scalars travel; anything pointer-like becomes int 0
+                    al[i].tag = TagInt(a.tag) ? a.tag : 2;
+                    al[i].value = piece;
+                } else if (TagScalar(a.tag)) {
+                    al[i] = a;          // scalars travel; anything pointer-like becomes int 0
                 } else {
-                    const uint16_t t = 2;
-                    memcpy(al[i] + 0xc, &t, 2);
+                    al[i].tag = 2;
                 }
             }
-            for (int i = nargs < 0 ? 0 : nargs; i < 3; i++) {
-                const uint16_t t = 2;           // missing args: int 0 (the piece goes in arg 2 below)
-                memcpy(al[i] + 0xc, &t, 2);
-            }
-            if (nargs < 3) {
-                const uint64_t v = piece;
-                memcpy(al[2], &v, 8);
-            }
+            for (int i = nargs < 0 ? 0 : nargs; i < 3; i++)
+                al[i].tag = 2;              // missing args: int 0 (the piece goes in arg 2 below)
+            if (nargs < 3)
+                al[2].value = piece;
 
             g_replay = 1;
-            g_sendEv(out, snd, kBreak, tgt, al[0], al[1], al[2], al[3]);
+            g_sendEv(out, snd, kBreak, &tgt, &al[0], &al[1], &al[2], &al[3]);
             g_replay = 0;
             return true;
         }
 
         // Apply one peer break / one joiner entry on the pane.
-        void Apply(uint8_t slot, uint64_t id, uint32_t piece, const uint8_t* args, int nargs,
+        void Apply(uint8_t slot, uint64_t id, uint32_t piece, const EventArg* args, int nargs,
                    const char* what)
         {
             int via = 0;
-            uint8_t* obj = FindPane(id, &via);
+            BreakablePane* obj = FindPane(id, &via);
             if (!obj) {
                 static int n;
                 if (LogCap(n, 30))
@@ -282,16 +305,16 @@ namespace net::glass {
                 return;
             }
             const int ri = RegGet(obj, true);
-            if (ri >= 0 && !(obj[0x640] & 1))
-                DoneClear(ri);      // a reset pane (new round): forget old pieces
-            if (ri >= 0 && DoneHas(ri, piece)) {
+            if (ri >= 0 && !obj->flags.broken)
+                g_reg[ri].done.Clear();      // a reset pane (new round): forget old pieces
+            if (ri >= 0 && g_reg[ri].done.Has(piece)) {
                 static int n;
                 if (LogCap(n, 60))
                     TO1_LOG("glass: slot %u %s pane %016llx piece %u - already broken here (skipped)\n",
                         slot, what, static_cast<unsigned long long>(id), piece);
                 return;
             }
-            if (ri < 0 && (obj[0x640] & 1)) {
+            if (ri < 0 && obj->flags.broken) {
                 TO1_LOG("glass: slot %u %s pane %016llx - already broken here (skipped)\n",
                     slot, what, static_cast<unsigned long long>(id));
                 return;
@@ -299,19 +322,19 @@ namespace net::glass {
 
             const bool ok = Replay(obj, piece, args, nargs);
             if (ri >= 0) {
-                DoneSet(ri, piece);
+                g_reg[ri].done.Set(piece);
                 g_reg[ri].piece = piece;
             }
             g_nrecv++;
             TO1_LOG("glass: slot %u %s pane %016llx piece %d - %s (%p%s) broken flag now %d\n",
                 slot, what, static_cast<unsigned long long>(id), static_cast<int>(static_cast<int32_t>(piece)),
                 ok ? "replayed through the engine event path" : "REPLAY FAILED",
-                static_cast<void*>(obj), via ? ", found via registry" : "", obj[0x640] & 1);
+                static_cast<void*>(obj), via ? ", found via registry" : "", obj->flags.broken);
         }
 
-        void Pre(uint8_t* obj, uint8_t* ev);
+        void Pre(BreakablePane* obj, BreakableEvent* ev);
 
-        void __fastcall HkHandleEvent(uint8_t* obj, uint8_t* ev)
+        void __fastcall HkHandleEvent(BreakablePane* obj, BreakableEvent* ev)
         {
             // perf: this hook sits on the base handler of EVERY event sent to any breakable,
             // so the common case -- a pane we already know, an event that is not the break --
@@ -319,25 +342,47 @@ namespace net::glass {
             // readability probes and the registry scan.
             const unsigned fi = static_cast<unsigned>((reinterpret_cast<uintptr_t>(obj) >> 5) & (kFastN - 1));
             if (!(g_on && obj && ev && g_fast[fi].obj == obj
-                  && *reinterpret_cast<uint64_t*>(ev) != kBreak
-                  && *reinterpret_cast<uint64_t*>(obj + 0xc0) == g_fast[fi].id
-                  && *reinterpret_cast<uint64_t*>(obj) == g_fast[fi].vt))
+                  && ev->hash != kBreak
+                  && obj->paneId == g_fast[fi].id
+                  && obj->vtable == g_fast[fi].vt))
                 Pre(obj, ev);
             g_hkHandleEvent.fastcall<void>(obj, ev);
         }
 
-        void Pre(uint8_t* obj, uint8_t* ev)
+        // Send one break to every peer: the typed header then n arg slots.
+        void SendBreak(const MsgBreakHeader& h, const EventArg* args, int n)
         {
-            if (!(g_on && obj && ev && Readable(ev, 0x130) && Readable(obj, 0x700)))
+            uint8_t buf[sizeof(MsgBreakHeader) + 16 * 3] = {};
+            memcpy(buf, &h, sizeof h);
+            for (int i = 0; i < n; i++)
+                memcpy(buf + sizeof h + 16 * i, &args[i], 16);
+            net::session::SendEventRaw(kMsgGlass, buf,
+                static_cast<uint8_t>(sizeof h + 16 * n));
+        }
+
+        // Send the joiner list to one slot.
+        void SendList(uint8_t target, uint8_t n, const MsgListEntry* entries)
+        {
+            uint8_t buf[sizeof(MsgListHeader) + sizeof(MsgListEntry) * kJoinMax] = {};
+            const MsgListHeader h{ MsgOp::List, n };
+            memcpy(buf, &h, sizeof h);
+            memcpy(buf + sizeof h, entries, sizeof(MsgListEntry) * n);
+            net::session::SendEventRaw(kMsgGlass, buf,
+                static_cast<uint8_t>(sizeof h + sizeof(MsgListEntry) * n), target);
+        }
+
+        void Pre(BreakablePane* obj, BreakableEvent* ev)
+        {
+            if (!(g_on && obj && ev && Readable(ev) && Readable(obj)))
                 return;
 
-            if (*reinterpret_cast<uint64_t*>(ev) == kBreak) {
+            if (ev->hash == kBreak) {
                 const int ri = RegGet(obj, true);
-                const uint64_t id = *reinterpret_cast<uint64_t*>(obj + 0xc0);
-                const int16_t nargs = *reinterpret_cast<int16_t*>(ev + 0x128);
-                const uint32_t piece = nargs >= 3 ? ArgInt(ev + 0x48) : 0xffffffffu;
-                if (ri >= 0 && !(obj[0x640] & 1))
-                    DoneClear(ri);      // a reset pane (new round): forget old pieces
+                const uint64_t id = obj->paneId;
+                const int16_t nargs = ev->argCount;
+                const uint32_t piece = nargs >= 3 ? ArgInt(ev->args[2]) : 0xffffffffu;
+                if (ri >= 0 && !obj->flags.broken)
+                    g_reg[ri].done.Clear();      // a reset pane (new round): forget old pieces
 
                 if (g_replay) {
                     static int n;
@@ -348,11 +393,11 @@ namespace net::glass {
                     // The level breaks ~12-25 panes itself while it loads -- the same on every
                     // client, nothing to send. A pane without a registry slot is still sent
                     // (ri < 0 only if the table could not take it).
-                    if (ri >= 0 && DoneHas(ri, piece)) {
+                    if (ri >= 0 && g_reg[ri].done.Has(piece)) {
                         // this piece's break was already handled here (a repeat of the physics event)
                     } else {
                         if (ri >= 0) {
-                            DoneSet(ri, piece);
+                            g_reg[ri].done.Set(piece);
                             g_reg[ri].piece = piece;
                         }
                         g_nsent++;
@@ -361,19 +406,14 @@ namespace net::glass {
                             TO1_LOG("glass: our break - pane %016llx %p piece %d args %d tags %u/%u/%u\n",
                                 static_cast<unsigned long long>(id), static_cast<void*>(obj),
                                 static_cast<int>(static_cast<int32_t>(piece)), static_cast<int>(nargs),
-                                nargs > 0 ? *reinterpret_cast<uint16_t*>(ev + 0x28 + 0xc) : 0,
-                                nargs > 1 ? *reinterpret_cast<uint16_t*>(ev + 0x38 + 0xc) : 0,
-                                nargs > 2 ? *reinterpret_cast<uint16_t*>(ev + 0x48 + 0xc) : 0);
+                                ev->args[0].tag,
+                                nargs > 1 ? ev->args[1].tag : 0,
+                                nargs > 2 ? ev->args[2].tag : 0);
                         }
-                        uint8_t m[1 + 8 + 4 + 1 + 48];
                         const int n3 = nargs > 3 ? 3 : nargs < 0 ? 0 : nargs;
-                        m[0] = 1;
-                        memcpy(m + 1, &id, 8);
-                        memcpy(m + 9, &piece, 4);
-                        m[13] = static_cast<uint8_t>(n3);
-                        for (int i = 0; i < n3; i++)
-                            memcpy(m + 14 + 16 * i, ev + 0x28 + 0x10 * i, 16);
-                        net::session::SendEventRaw(kMsgGlass, m, static_cast<uint8_t>(14 + 16 * n3));
+                        const MsgBreakHeader h{
+                            MsgOp::Break, id, piece, static_cast<uint8_t>(n3) };
+                        SendBreak(h, ev->args, n3);
                     }
                 }
             } else {
@@ -400,38 +440,31 @@ namespace net::glass {
                 return false;
             }
 
-            const uint8_t* exe = reinterpret_cast<const uint8_t*>(g_base);
-            // mov [rsp+18h],rbx; push rbp,rsi,rdi,r12,r13,r14,r15 (16 bytes, no rip-relative operand)
-            static const uint8_t kEvSig[16] = {
-                0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57,
-                0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57
-            };
-            // SendEvent: mov [rsp+10h],rbx; mov [rsp+18h],rsi; push rdi; sub rsp,190h
-            static const uint8_t kSendSig[16] = {
-                0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57,
-                0x48, 0x81, 0xec, 0x90, 0x01
-            };
+            const uintptr_t handleEvent = ::engine::exe::GameModule() + ::engine::addresses::kGlassHandleEvent;
+            const uintptr_t eventSender = ::engine::exe::GameModule() + ::engine::addresses::kGlassEventSender;
 
-            if (memcmp(exe + kRvaEventSender, kSendSig, 16) != 0) {
+            if (!::engine::scan::Pinned(Patterns::GlassEventSenderPrologue, eventSender)) {
                 TO1_LOG("glass: sync NOT installed - exe 0x%x (event sender) differs in this build\n",
-                    kRvaEventSender);
+                    static_cast<unsigned>(::engine::addresses::kGlassEventSender));
                 return false;
             }
-            if (memcmp(exe + kRvaHandleEvent, kEvSig, 16) != 0) {
+            if (!::engine::scan::Pinned(Patterns::GlassHandleEventPrologue, handleEvent)) {
                 TO1_LOG("glass: sync NOT installed - exe 0x%x (HandleEvent) differs in this build\n",
-                    kRvaHandleEvent);
+                    static_cast<unsigned>(::engine::addresses::kGlassHandleEvent));
                 return false;
             }
 
-            g_sendEv = GameFn<fn_sendev>(kRvaEventSender);
-            g_find = GameFn<fn_find>(kRvaFindPane);
+            g_sendEv = ::engine::exe::Function<SendEvFn>(::engine::addresses::kGlassEventSender);
+            g_find = ::engine::exe::Function<FindFn>(::engine::addresses::kGlassFindPane);
             g_hkHandleEvent = safetyhook::create_inline(
-                reinterpret_cast<void*>(g_base + kRvaHandleEvent),
+                ::engine::exe::At(::engine::addresses::kGlassHandleEvent),
                 reinterpret_cast<void*>(HkHandleEvent));
             g_on = static_cast<bool>(g_hkHandleEvent);
             TO1_LOG("glass: sync %s (break event 0x%llx at exe 0x%x, replay through 0x%x, pane lookup 0x%x by obj+0xc0, MSG_GLASS 0x%02X)\n",
                 g_on ? "on" : "NOT installed", static_cast<unsigned long long>(kBreak),
-                kRvaHandleEvent, kRvaEventSender, kRvaFindPane, kMsgGlass);
+                static_cast<unsigned>(::engine::addresses::kGlassHandleEvent),
+                static_cast<unsigned>(::engine::addresses::kGlassEventSender),
+                static_cast<unsigned>(::engine::addresses::kGlassFindPane), kMsgGlass);
             return g_on;
         }
 
@@ -439,43 +472,57 @@ namespace net::glass {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (!g_on || senderSlot >= kMaxNetPlayers || !data || size < 2)
+        if (!g_on || senderSlot >= kMaxNetPlayers || !data || size < sizeof(MsgListHeader))
             return;
 
-        if (data[0] == 1 && size >= 14) {
-            const int n = data[13] > 3 ? 3 : data[13];
-            if (size < 14 + 16 * n)
+        switch (static_cast<MsgOp>(data[0])) {
+        case MsgOp::Break: {
+            MsgBreakHeader h{};
+            if (size < sizeof h)
                 return;
-            uint32_t piece;
-            memcpy(&piece, data + 9, 4);
-            if (!(piece < 4096u || piece == 0xffffffffu)) {
-                // Ext: `&& PtDeny(PTK_glass_piece, from)`. PTK_glass_piece is
-                // `X(glass_piece, LOG)` in peertrust.h, and PtDecide returns 0 for LOG (and for
-                // peertrust off / the master switch off); PtDeny only returns 1 for PT_DROP. So
-                // the ext logs "would drop (glass_piece)" and STILL queues the piece. Peertrust
-                // config is not ported, so logging and accepting here matches the ext's default.
-                // Only t2r-peertrust.txt "glass_piece=drop" would make the ext actually drop it.
-                TO1_LOG("glass: slot %u piece %u out of range - would drop (glass_piece), log-only; accepted\n",
-                    senderSlot, piece);
-            }
-            uint64_t id;
-            memcpy(&id, data + 1, 8);
-            Apply(senderSlot, id, piece, data + 14, n, "break");
-        } else if (data[0] == 2 && size >= 2) {
-            const int n = data[1];
-            for (int k = 0; k < n && size >= 2 + 12 * (k + 1); k++) {
-                uint32_t piece;
-                memcpy(&piece, data + 10 + 12 * k, 4);
-                if (!(piece < 4096u || piece == 0xffffffffu)) {
-                    // Same ext gate as above: PTK_glass_piece is log-only by default, so
-                    // log "would drop" here too and still apply the piece.
-                    TO1_LOG("glass: slot %u piece %u out of range - would drop (glass_piece), log-only; accepted\n",
-                        senderSlot, piece);
+            memcpy(&h, data, sizeof h);
+            const int n = h.nargs > 3 ? 3 : h.nargs;
+            if (size < sizeof h + 16 * n)
+                return;
+            if (!(h.piece < 4096u || h.piece == 0xffffffffu)) {
+                // peertrust glass_piece (LOG by default): log-only "would drop", accept;
+                // t2r-peertrust.txt "glass_piece=drop" enforces the drop. Matches ext.
+                const uint64_t ms = ::GetTickCount64();
+                if (net::peertrust::Deny(net::peertrust::core::kGlassPiece, senderSlot, ms)) {
+                    TO1_LOG("glass: slot %u piece %u out of range - dropped (peertrust glass_piece)\n",
+                        senderSlot, h.piece);
+                    return;
                 }
-                uint64_t id;
-                memcpy(&id, data + 2 + 12 * k, 8);
-                Apply(senderSlot, id, piece, nullptr, 0, "list");
+                // log-only/off/master-off: Deny logged the rate-limited "would drop"
+                // when due; accept, as the ext does.
             }
+            EventArg args[3] = {};
+            for (int i = 0; i < n; i++)
+                memcpy(&args[i], data + sizeof h + 16 * i, 16);
+            Apply(senderSlot, h.paneId, h.piece, args, n, "break");
+            break;
+        }
+        case MsgOp::List: {
+            MsgListHeader h{};
+            memcpy(&h, data, sizeof h);
+            for (int k = 0; k < h.n && size >= sizeof h + sizeof(MsgListEntry) * (k + 1); k++) {
+                MsgListEntry e{};
+                memcpy(&e, data + sizeof h + sizeof(MsgListEntry) * k, sizeof e);
+                if (!(e.piece < 4096u || e.piece == 0xffffffffu)) {
+                    const uint64_t ms = ::GetTickCount64();
+                    if (net::peertrust::Deny(net::peertrust::core::kGlassPiece, senderSlot, ms)) {
+                        TO1_LOG("glass: slot %u piece %u out of range - dropped (peertrust glass_piece)\n",
+                            senderSlot, e.piece);
+                        continue;
+                    }
+                    // log-only/off/master-off: accept, as the ext does.
+                }
+                Apply(senderSlot, e.paneId, e.piece, nullptr, 0, "list");
+            }
+            break;
+        }
+        default:
+            break;
         }
     }
 
@@ -499,44 +546,36 @@ namespace net::glass {
         // A joiner (slot turned active) gets the list of the panes broken on our screen.
         for (uint32_t s = 0; s < kMaxNetPlayers; s++) {
             const bool act = NetPlayers::BySlot(static_cast<int>(s)).IsActiveRemote();
-            if (act && !g_was[s]) {
-                uint8_t m[2 + 12 * kJoinMax];
+            if (act && !g_was.Has(s)) {
+                MsgListEntry entries[kJoinMax];
                 int n = 0, total = 0;
                 for (int i = 0; i < g_nreg; i++) {
                     if (!Live(g_reg[i].obj, g_reg[i].id)
-                        || *reinterpret_cast<uint64_t*>(g_reg[i].obj) != g_reg[i].vt
-                        || !(g_reg[i].obj[0x640] & 1))
+                        || g_reg[i].obj->vtable != g_reg[i].vt
+                        || !g_reg[i].obj->flags.broken)
                         continue;
                     uint32_t pcs[257];
                     int np = 0;
                     for (uint32_t pc = 0; pc < 256; pc++)
-                        if (DoneHas(i, pc))
+                        if (g_reg[i].done.Has(pc))
                             pcs[np++] = pc;
                     if (!np)
                         pcs[np++] = g_reg[i].piece;
                     for (int k = 0; k < np; k++) {
-                        memcpy(m + 2 + 12 * n, &g_reg[i].id, 8);
-                        memcpy(m + 10 + 12 * n, &pcs[k], 4);
+                        entries[n] = MsgListEntry{ g_reg[i].id, pcs[k] };
                         n++;
                         total++;
                         if (n == kJoinMax) {
-                            m[0] = 2;
-                            m[1] = kJoinMax;
-                            net::session::SendEventRaw(kMsgGlass, m,
-                                static_cast<uint8_t>(2 + 12 * n), static_cast<uint8_t>(s));
+                            SendList(static_cast<uint8_t>(s), kJoinMax, entries);
                             n = 0;
                         }
                     }
                 }
-                if (n) {
-                    m[0] = 2;
-                    m[1] = static_cast<uint8_t>(n);
-                    net::session::SendEventRaw(kMsgGlass, m,
-                        static_cast<uint8_t>(2 + 12 * n), static_cast<uint8_t>(s));
-                }
+                if (n)
+                    SendList(static_cast<uint8_t>(s), static_cast<uint8_t>(n), entries);
                 TO1_LOG("glass: slot %u is here - sent %d broken pane(s)\n", s, total);
             }
-            g_was[s] = act ? 1 : 0;
+            g_was.Set(s, act);
         }
     }
 
@@ -546,7 +585,7 @@ namespace net::glass {
         g_nreg = 0;
         memset(g_reg, 0, sizeof g_reg);
         memset(g_fast, 0, sizeof g_fast);
-        memset(g_was, 0, sizeof g_was);
+        g_was = SlotSeen{};
         g_nsent = g_nrecv = g_npurge = 0;
     }
 

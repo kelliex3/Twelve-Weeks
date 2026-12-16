@@ -67,7 +67,7 @@ namespace gameplay::purchase {
     {
         constexpr uint64_t kDcFail = static_cast<uint64_t>(-1);
 
-        const uint64_t ammoSid = DC::Call<"weapon-get-default-ammo-id">(weaponSid);
+        const uint64_t ammoSid = WEAPON::DEFAULT_AMMO_ID(weaponSid);
         if (!ammoSid || ammoSid == kDcFail) return -1;
 
         const uint64_t def = DC::Call<"lookup-inv-item-def">(ammoSid);
@@ -86,14 +86,14 @@ namespace gameplay::purchase {
         const int max = MaxAmmoFor(sid);
         if (max <= 0) return false;
 
-        const uint64_t cur = DC::Call<"get-total-ammo">(sid);
+        const uint64_t cur = WEAPON::GET_TOTAL_AMMO(sid);
         return static_cast<int64_t>(cur) >= max;
     }
 
     int CurrentAmmo(Slot s)
     {
         if (!loadout::IsEquipped(s)) return -1;
-        const uint64_t cur = DC::Call<"get-total-ammo">(SID(loadout::Selected(s).sid));
+        const uint64_t cur = WEAPON::GET_TOTAL_AMMO(SID(loadout::Selected(s).sid));
         if (cur == static_cast<uint64_t>(-1)) return -1;
         return static_cast<int>(cur);
     }
@@ -115,7 +115,7 @@ namespace gameplay::purchase {
 
         const weapons::View w = loadout::Selected(s);
         const StringId64 sid = SID(w.sid);
-        const uint64_t cur = DC::Call<"get-total-ammo">(sid);
+        const uint64_t cur = WEAPON::GET_TOTAL_AMMO(sid);
 
         // Buying just under the cap tops you up rather than exceeding it
         uint64_t next = cur + static_cast<uint64_t>(w.ammoAmount);

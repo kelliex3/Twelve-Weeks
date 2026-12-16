@@ -75,7 +75,7 @@ namespace net::player_status {
         if (slot < 0 || slot >= kMaxNetPlayers)
             return false;
         const StringId64 h = NetPlayers::BySlot(slot).npcSid;
-        return h != 0 && DC::Call<"character-is-dead?">(h) != 0;
+        return h != 0 && ENTITY::IS_DEAD(h) != 0;
     }
 
     bool PuppetDowned(int slot)

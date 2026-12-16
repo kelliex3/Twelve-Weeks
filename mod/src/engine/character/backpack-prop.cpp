@@ -20,7 +20,7 @@
 #include "engine/script/script.hpp"
 #include "engine/types/process.hpp"
 #include "engine/types/prop.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 
 #include "log.hpp"
 

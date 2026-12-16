@@ -1,4 +1,4 @@
-#include "net-vox.hpp"
+#include "net/audio/vox/net-vox.hpp"
 #include "net-common.hpp"
 #include "net-protocol.hpp"
 #include "net-player.hpp"

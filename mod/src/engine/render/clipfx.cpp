@@ -19,7 +19,7 @@
 #include "engine/types/character.hpp"
 #include "engine/types/process.hpp"
 #include "engine/types/prop.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "engine/core/vtable.hpp"
 #include "loader/boot.hpp"
 #include "net/audio/world/voipspike.hpp"

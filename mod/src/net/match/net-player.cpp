@@ -200,7 +200,7 @@ bool ShouldSpawnSmokeBombInBox(net::replication::MatchState matchState)
 StringId64 NetPlayers::SpawnPickupableItem(StringId64 itemSID, int quantity, Vector3 pos, Quaternion rot)
 {
 
-    StringId64 spawnedItem = DC::Call_V2<"spawn-item-pickup">(itemSID, MEMORY::ALLOC_BOUND_FRAME(pos, rot), quantity, 1, 0);
+    StringId64 spawnedItem = ITEM::SPAWN_PICKUP(itemSID, MEMORY::ALLOC_BOUND_FRAME(pos, rot), quantity, 1, 0);
 
     if (!spawnedItem)
     {
@@ -267,7 +267,7 @@ void NetPlayers::SpawnItemsFromSupplyBox(SupplyBox& box)
     std::vector<std::string> availableItemSpawnTypes = sharedItemSpawnTypes;
 
     StringId64 secondaryWeapSid = net::gui2::SecondaryWeaponSid();
-    StringId64 secondaryAmmoType = DC::Call<"weapon-get-default-ammo-id">(secondaryWeapSid);
+    StringId64 secondaryAmmoType = WEAPON::DEFAULT_AMMO_ID(secondaryWeapSid);
     const char* secondaryAmmoTypeName = NdGameSdk::Sidbase::StringIdToStringInternal(secondaryAmmoType);
 
     availableItemSpawnTypes.push_back(secondaryAmmoTypeName);
@@ -278,7 +278,7 @@ void NetPlayers::SpawnItemsFromSupplyBox(SupplyBox& box)
         primaryWeapSid = net::gui2::SecondaryWeaponSid();
     }
 
-    StringId64 primaryAmmoType = DC::Call<"weapon-get-default-ammo-id">(primaryWeapSid);
+    StringId64 primaryAmmoType = WEAPON::DEFAULT_AMMO_ID(primaryWeapSid);
     const char* primaryAmmoTypeName = NdGameSdk::Sidbase::StringIdToStringInternal(primaryAmmoType);
 
     availableItemSpawnTypes.push_back(primaryAmmoTypeName);
@@ -645,7 +645,7 @@ void NetPlayer::Spawn(Vector3 position, Quaternion rotation)
     ResolveLoadout(netSlot, primary, secondary);
     const StringId64 spawnWeapon = primary ? primary : secondary;
     if (spawnWeapon) {
-        DC::Call<"npc-give-weapon">(npc, spawnWeapon, 999, 0x1);
+        NPC::GIVE_WEAPON(npc, spawnWeapon, 999, 0x1);
         net::engine::AttachWeaponToCorrectHand(Ptr(), spawnWeapon);
     }
 

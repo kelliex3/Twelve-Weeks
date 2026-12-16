@@ -1,4 +1,6 @@
 #include "itemspots.hpp"
+#include "net/game/peertrust.hpp"
+#include "net/online/net-session.hpp"
 #include "net/match/match.hpp"
 
 #include "log.hpp"
@@ -237,6 +239,7 @@ namespace net::match::itemspots {
         const uint8_t op = data[0];
         const uint8_t* p = data + 1;
         const int plen = static_cast<int>(size) - 1;
+        const uint64_t ptNow = ::GetTickCount64();
         if (op == 0) { if (IsHost()) SendSeed(); return; }                                  // ask seed
         if (op == 1 && plen >= 4) {                                                         // seed
             if (IsHost()) return;
@@ -247,7 +250,24 @@ namespace net::match::itemspots {
         if (op == 2 && plen >= 2) {                                                         // CLAIM -> host
             if (!IsHost()) return;
             const int spot = p[0], roll = p[1];
-            if (spot < 0 || spot >= g.n) return;
+            if (spot < 0 || spot >= g.n) { net::peertrust::Deny(net::peertrust::core::kWire, sender, ptNow); return; }
+            // peertrust claim_roll (LOG): roll must be non-negative.
+            if (roll < 0) { if (net::peertrust::Deny(net::peertrust::core::kClaimRoll, sender, ptNow)) return; }
+            // peertrust claim_near (LOG): claimer should be near the spot position.
+            {
+              int have = 0; float dx=0,dy=0,dz=0;
+              NetPlayer& sp = NetPlayers::BySlot(sender);
+              if (sp.spawned && sp.npcSid && ENTITY::DOES_EXIST(sp.npcSid) && !sp.dead) {
+                const Transform t = LOCATOR::GET_TRANSFORM(sp.npcSid);
+                dx = t.Position.x - g.spots[spot].p[0];
+                dy = t.Position.y - g.spots[spot].p[1];
+                dz = t.Position.z - g.spots[spot].p[2];
+                have = 1;
+              }
+              if (!net::peertrust::core::Within(have, dx,dy,dz, 9.0f, 4.0f)) {
+                if (net::peertrust::Deny(net::peertrust::core::kClaimNear, sender, ptNow)) return;
+              }
+            }
             Cell& c = g.cells[spot];
             if (c.winRoll != roll) { c.winRoll = roll; c.winSlot = sender; }
             uint8_t b[3] = { p[0], p[1], static_cast<uint8_t>(c.winSlot) };
@@ -255,8 +275,12 @@ namespace net::match::itemspots {
             return;
         }
         if (op == 3 && plen >= 3) {                                                         // GRANT
+            // peertrust host_only (LOG): grant comes from host.
+            if (!net::peertrust::core::HostOk(sender, 0, net::session::IsHost()?1:2, (uint32_t)net::session::MySlot())) {
+                if (net::peertrust::Deny(net::peertrust::core::kHostOnly, sender, ptNow)) return;
+            }
             const int spot = p[0], roll = p[1], winner = p[2];
-            if (spot < 0 || spot >= g.n) return;
+            if (spot < 0 || spot >= g.n) { net::peertrust::Deny(net::peertrust::core::kWire, sender, ptNow); return; }
             Cell& c = g.cells[spot];
             if (winner != Me()) {
                 // loser's engine handed the item locally: take it back out

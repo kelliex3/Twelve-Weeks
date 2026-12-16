@@ -2,6 +2,12 @@
 #include "net-protocol.hpp"
 #include "net-debug.hpp"
 
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/types/material.hpp"
+#include "engine/types/process.hpp"
+
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -9,6 +15,25 @@
 #include "engine/core/memory/memory.hpp"
 
 uintptr_t g_base = reinterpret_cast<uintptr_t>(GetModuleHandle(nullptr));
+
+namespace {
+
+    // A byte patch at a GAME RVA.
+    struct Patch {
+        uintptr_t           rva;
+        const uint8_t*      bytes;
+        size_t              n;
+    };
+
+    void ApplyPatch(uintptr_t base, const Patch& p)
+    {
+        DWORD old; uint8_t* at = reinterpret_cast<uint8_t*>(base + p.rva);
+        VirtualProtect(at, p.n, PAGE_EXECUTE_READWRITE, &old);
+        memcpy(at, p.bytes, p.n);
+        VirtualProtect(at, p.n, old, &old);
+    }
+
+} // namespace
 
 void Patch8(uintptr_t base, uint32_t rva, uint8_t val)
 {
@@ -18,38 +43,38 @@ void Patch8(uintptr_t base, uint32_t rva, uint8_t val)
     VirtualProtect(p, 1, old, &old);
 }
 
-static void PatchBytes(uintptr_t base, uint32_t rva, const uint8_t* bytes, size_t n)
-{
-    DWORD old; uint8_t* p = reinterpret_cast<uint8_t*>(base + rva);
-    VirtualProtect(p, n, PAGE_EXECUTE_READWRITE, &old);
-    memcpy(p, bytes, n);
-    VirtualProtect(p, n, old, &old);
-}
-
 namespace net::patch {
     namespace {
 
+        using ::engine::types::ProcessList;
+        using ::engine::types::ProcessListNode;
+
         SafetyHookInline g_hkProcLink, g_hkProcUnlink; // not needed anymore, no longer using players as puppets
-        uintptr_t        g_singletonNode = 0;
+        ProcessListNode* g_singletonNode = nullptr;
 
         __int64 __fastcall hk_ProcLink(__int64 a1, __int64 a2) {
-            if ((uintptr_t)a2 == g_singletonNode
-                && *reinterpret_cast<uintptr_t*>(a2 + 8) != 0)
-                return a1 + 0x481568;
+            auto* node = reinterpret_cast<ProcessListNode*>(a2);
+            if (node == g_singletonNode && node->process != 0)
+                return a1 + static_cast<__int64>(offsetof(ProcessList, head));
             return g_hkProcLink.call<__int64>(a1, a2);
         }
 
         __int64 __fastcall hk_ProcUnlink(__int64 a1, __int64 a2) {
-            if ((uintptr_t)a2 == g_singletonNode
-                && *reinterpret_cast<uintptr_t*>(a2 + 8) == 0)
+            auto* node = reinterpret_cast<ProcessListNode*>(a2);
+            if (node == g_singletonNode && node->process == 0)
                 return 0;
             return g_hkProcUnlink.call<__int64>(a1, a2);
         }
 
         void GuardProcessListLinks(uintptr_t base) {
-            g_singletonNode = base + 0x380A398;   // off_14380A398
-            g_hkProcLink   = safetyhook::create_inline((void*)(base + 0x1A52C90), (void*)hk_ProcLink);
-            g_hkProcUnlink = safetyhook::create_inline((void*)(base + 0x1A53630), (void*)hk_ProcUnlink);
+            g_singletonNode = reinterpret_cast<ProcessListNode*>(
+                base + ::engine::addresses::kPatchProcListSingleton);   // off_14380A398
+            g_hkProcLink   = safetyhook::create_inline(
+                reinterpret_cast<void*>(base + ::engine::addresses::kPatchProcLink),
+                reinterpret_cast<void*>(hk_ProcLink));
+            g_hkProcUnlink = safetyhook::create_inline(
+                reinterpret_cast<void*>(base + ::engine::addresses::kPatchProcUnlink),
+                reinterpret_cast<void*>(hk_ProcUnlink));
         }
     }
 }
@@ -65,7 +90,7 @@ SafetyHookMid g_hkHudRootGuard;
 static void hk_HudRootGuard(SafetyHookContext& ctx)
 {
     if (ctx.rax == 0)
-        ctx.rip = g_base + 0x87E2C3;
+        ctx.rip = g_base + ::engine::addresses::kPatchHudRootSkip;
 }
 
 SafetyHookInline g_hkRestoreStats;
@@ -89,32 +114,36 @@ static __int64 __fastcall hk_DrawItem(uintptr_t* a1, char a2, uintptr_t a3, uint
 
 namespace net::patch {
     namespace {
-        constexpr uint32_t kRvaMatRingLoad = 0x1395664;   // mov r12,[r15+r14*8+38h]
-        constexpr int      kRingMaxNodes   = 64;          // walk bound; real rings are tiny
-        constexpr uint32_t kRingMaxParams  = 256;         // sub_14184C910's reflection copy cap
+
+        using ::engine::types::MaterialDefEntry;
+        using ::engine::types::MaterialRingNode;
+
+        constexpr int kRingMaxNodes  = 64;      // walk bound; real rings are tiny
+        constexpr uint32_t kRingMaxParams = 256; // sub_14184C910's reflection copy cap
 
         SafetyHookMid g_hkMatRing;
         long          g_dRingSevered = 0;
 
-        static bool RingNodeSane(uintptr_t node, uintptr_t defEntry)
+        static bool RingNodeSane(const MaterialRingNode* node, uintptr_t defEntry)
         {
-            if (!node || (node & 15u)) return false;                 // ring nodes are 16-B aligned
-            if (node < 0x10000ull || node > 0x7FFFFFFFFFFFull) return false;
+            const uintptr_t at = reinterpret_cast<uintptr_t>(node);
+            if (!node || (at & 15u)) return false;                  // ring nodes are 16-B aligned
+            if (at < 0x10000ull || at > 0x7FFFFFFFFFFFull) return false;
             __try {
-                if (*reinterpret_cast<uintptr_t*>(node + 0x10) != defEntry) return false;
-                if (*reinterpret_cast<uint32_t*>(node + 0x20) > kRingMaxParams) return false;
+                if (node->defEntry != defEntry) return false;
+                if (node->paramCount > kRingMaxParams) return false;
             }
             __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
             return true;
         }
 
-        static bool RingIsSane(uintptr_t head, uintptr_t defEntry)
+        static bool RingIsSane(MaterialRingNode* head, uintptr_t defEntry)
         {
-            uintptr_t n = head;
+            MaterialRingNode* n = head;
             for (int i = 0; i < kRingMaxNodes; ++i) {
                 if (!RingNodeSane(n, defEntry)) return false;
-                uintptr_t next = 0;
-                __try { next = *reinterpret_cast<uintptr_t*>(n); }
+                MaterialRingNode* next = nullptr;
+                __try { next = n->next; }
                 __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
                 if (next == head) return true;                        // closed the circle cleanly
                 n = next;
@@ -125,15 +154,16 @@ namespace net::patch {
         void hk_MatRingGuard(SafetyHookContext& ctx)
         {
             const uintptr_t defEntry = ctx.r15 + ctx.r14 * 8;
-            uintptr_t head = 0;
-            __try { head = *reinterpret_cast<uintptr_t*>(defEntry + 0x38); }
+            auto* def = reinterpret_cast<MaterialDefEntry*>(defEntry);
+            MaterialRingNode* head = nullptr;
+            __try { head = def->ring; }
             __except (EXCEPTION_EXECUTE_HANDLER) { return; }
             if (!head) return;                                        // nothing to walk anyway
 
             if (!RingIsSane(head, defEntry)) {
                 // Sever it. Leaving it linked means every later call re-walks the same dead ring,
                 // so this both stops the crash and stops it recurring for this table.
-                __try { *reinterpret_cast<uintptr_t*>(defEntry + 0x38) = 0; }
+                __try { def->ring = nullptr; }
                 __except (EXCEPTION_EXECUTE_HANDLER) { return; }
                 if ((++g_dRingSevered % 32) == 1)
                     TO1_LOG("[MATRING] severed a dangling material-param ring (%ld total)\n",
@@ -145,19 +175,17 @@ namespace net::patch {
 
 namespace net::patch {
     namespace {
-        constexpr uint32_t kRvaMatPatchCount = 0x824CBD8;   // g_numMaterialPatches
-        constexpr uint32_t kRvaMatAddAssert  = 0x13949D6;   // site 1 assert block
-        constexpr uint32_t kRvaMatTblAssert  = 0x13956C9;   // site 2 assert block
-        constexpr uint32_t kRvaMatDrain      = 0x1394CA0;   // the per-frame drain
 
-        uint32_t* g_matPatchCount = nullptr;
+        using ::engine::types::MaterialPatchQueue;
+
+        MaterialPatchQueue* g_matQueue = nullptr;
         SafetyHookInline g_hkMatDrain;
         int              g_matPeak = 0;
 
         void* hk_MatDrain(uintptr_t frameParams)
         {
-            if (g_matPatchCount) {
-                const int n = static_cast<int>(*g_matPatchCount);
+            if (g_matQueue) {
+                const int n = static_cast<int>(g_matQueue->count);
                 if (n > g_matPeak) {
                     g_matPeak = n;
                     if (n >= 256)
@@ -169,14 +197,16 @@ namespace net::patch {
 
         void ClampMaterialPatchQueue(uintptr_t base)
         {
-            static const uint8_t kSite1[] = { 0x41, 0xBA, 0xFF, 0x01, 0x00, 0x00, 0xEB, 0x7D };
-            static const uint8_t kSite2[] = { 0xB9, 0xFF, 0x01, 0x00, 0x00, 0xEB, 0x7E, 0x90 };
+            static constexpr uint8_t kSite1[] = { 0x41, 0xBA, 0xFF, 0x01, 0x00, 0x00, 0xEB, 0x7D };
+            static constexpr uint8_t kSite2[] = { 0xB9, 0xFF, 0x01, 0x00, 0x00, 0xEB, 0x7E, 0x90 };
 
-            PatchBytes(base, kRvaMatAddAssert, kSite1, sizeof(kSite1));
-            PatchBytes(base, kRvaMatTblAssert, kSite2, sizeof(kSite2));
+            ApplyPatch(base, { ::engine::addresses::kPatchMatAddAssert, kSite1, sizeof(kSite1) });
+            ApplyPatch(base, { ::engine::addresses::kPatchMatTblAssert, kSite2, sizeof(kSite2) });
 
-            g_matPatchCount = reinterpret_cast<uint32_t*>(base + kRvaMatPatchCount);
-            g_hkMatDrain = safetyhook::create_inline(base + kRvaMatDrain, hk_MatDrain);
+            g_matQueue = reinterpret_cast<MaterialPatchQueue*>(
+                base + ::engine::addresses::kPatchMatPatchCount);   // g_numMaterialPatches
+            g_hkMatDrain = safetyhook::create_inline(
+                reinterpret_cast<void*>(base + ::engine::addresses::kPatchMatDrain), hk_MatDrain);
 
             TO1_LOG("net-patch: material-patch queue clamped (AddMaterialToQueue assert).\n");
         }
@@ -184,77 +214,78 @@ namespace net::patch {
 
     void FlushMaterialPatchQueue()
     {
-        if (g_matPatchCount && *g_matPatchCount) {
+        if (g_matQueue && g_matQueue->count) {
             TO1_LOG("[MATQ] flushing %u stale material patches on teardown\n",
-                    *g_matPatchCount);
-            *g_matPatchCount = 0;
+                    g_matQueue->count);
+            g_matQueue->count = 0;
         }
         g_matPeak = 0;
     }
 }
 
-constexpr uint32_t kRvaOwnerVCall = 0x15A1315;
-constexpr uint32_t kRvaOwnerNull = 0x15A132D;
-constexpr uint32_t kRvaPurecall = 0x287143C;
-constexpr uint32_t kRvaTextBegin = 0x0001000;
-constexpr uint32_t kRvaTextEnd = 0x2A8C000;
-constexpr uint32_t kImageEnd = 0x9A68000;
+namespace {
 
-SafetyHookMid g_hkOwnerVCall;
-long g_dDeadOwner = 0;
+    using ::engine::types::OwnerTail;
+    using ::engine::types::OwnerVTable;
 
-static bool OwnerIsLive(uintptr_t obj)
-{
-    if (!obj || (obj & 7u)) return false;
-    __try {
-        const uintptr_t vptr = *reinterpret_cast<uintptr_t*>(obj);
-        if (vptr & 7u) return false;
-        if (vptr <= g_base || vptr >= g_base + kImageEnd) return false;
+    SafetyHookMid g_hkOwnerVCall;
+    long g_dDeadOwner = 0;
 
-        const uintptr_t fn = *reinterpret_cast<uintptr_t*>(vptr + 0x30);
-        if (fn == g_base + kRvaPurecall) return false; 
-        if (fn < g_base + kRvaTextBegin) return false;
-        if (fn >= g_base + kRvaTextEnd)  return false;
+    bool OwnerIsLive(uintptr_t obj)
+    {
+        if (!obj || (obj & 7u)) return false;
+        __try {
+            const auto* vt = *reinterpret_cast<OwnerVTable* const*>(obj);
+            const uintptr_t vptr = reinterpret_cast<uintptr_t>(vt);
+            if (vptr & 7u) return false;
+            if (vptr <= g_base || vptr >= g_base + ::engine::addresses::kPatchImageEnd) return false;
+
+            const uintptr_t fn = vt->slot30;
+            if (fn == g_base + ::engine::addresses::kPatchPurecall) return false;
+            if (fn < g_base + ::engine::addresses::kPatchTextBegin) return false;
+            if (fn >= g_base + ::engine::addresses::kPatchTextEnd)  return false;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+        return true;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-    return true;
-}
 
-void hk_OwnerVCallGuard(SafetyHookContext& ctx)
-{
-    if (OwnerIsLive(ctx.r15)) return;
-    ctx.rip = g_base + kRvaOwnerNull;
-}
+    void hk_OwnerVCallGuard(SafetyHookContext& ctx)
+    {
+        if (OwnerIsLive(ctx.r15)) return;
+        ctx.rip = g_base + ::engine::addresses::kPatchOwnerNull;
+    }
 
-constexpr uint32_t kRvaAbort = 0x28AFC14;
-constexpr uint32_t kRvaOwnerTail = 0x15A13D3;
-constexpr uint32_t kRvaOwnerTailEnd = 0x15A13DE;
+    SafetyHookInline g_hkPurecall;
+    SafetyHookMid g_hkOwnerTail;
 
-SafetyHookInline g_hkPurecall;
-SafetyHookMid g_hkOwnerTail;
+    static uintptr_t hk_Purecall()
+    {
+        return 0;
+    }
 
-static uintptr_t hk_Purecall()
-{
-    return 0;
-}
+    void hk_OwnerTailGuard(SafetyHookContext& ctx)
+    {
+        if (OwnerIsLive(ctx.r15)) return;
+        __try { reinterpret_cast<OwnerTail*>(ctx.rsi)->field98 = 0; }
+        __except (EXCEPTION_EXECUTE_HANDLER) {}
+        ctx.rip = g_base + ::engine::addresses::kPatchOwnerTailEnd;
+    }
 
-void hk_OwnerTailGuard(SafetyHookContext& ctx)
-{
-    if (OwnerIsLive(ctx.r15)) return;
-    __try { *reinterpret_cast<uintptr_t*>(ctx.rsi + 0x98) = 0; }
-    __except (EXCEPTION_EXECUTE_HANDLER) {}
-    ctx.rip = g_base + kRvaOwnerTailEnd;
-}
+} // namespace
 
 extern "C" void NetPatch() {
     using namespace net::patch;
 
     GuardProcessListLinks(g_base);
     ClampMaterialPatchQueue(g_base); // AddMaterialToQueue assert on leaving a match (see the block above)
-    g_hkMatRing = safetyhook::create_mid(g_base + kRvaMatRingLoad, hk_MatRingGuard);
+    g_hkMatRing = safetyhook::create_mid(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchMatRingLoad), hk_MatRingGuard);
 
-    g_hkWidgetFirstChild = safetyhook::create_inline(g_base + 0x1340B10, hk_WidgetFirstChild); // untested. HUD2::Root is momentarily returning null causing the crash, this should fix it. ------ no longer needed since using NPCs as clients
-    g_hkHudRootGuard = safetyhook::create_mid(g_base + 0x87E2AE, hk_HudRootGuard);
+    g_hkWidgetFirstChild = safetyhook::create_inline(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchWidgetFirstChild),
+        reinterpret_cast<void*>(hk_WidgetFirstChild)); // untested. HUD2::Root is momentarily returning null causing the crash, this should fix it. ------ no longer needed since using NPCs as clients
+    g_hkHudRootGuard = safetyhook::create_mid(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchHudRootSite), hk_HudRootGuard);
 
     // Increase level defs (pak68.txt)
     Utility::memory::StaticMemoryMapPatch(MemoryMapId::ALLOCATION_LEVEL_DEFS, 4608000ull + 4ull * 1024 * 1024);
@@ -262,20 +293,27 @@ extern "C" void NetPatch() {
     TO1_LOG("net-patch: Increased ALLOCATION_LEVEL_DEFS, ALLOCATION_APP_CPU_UNACCOUNTED.\n"); // for pak68.txt level defs
 
 
-    g_hkRestoreStats = safetyhook::create_inline(reinterpret_cast<void*>(g_base + 0x342130), reinterpret_cast<void*>(hk_RestoreStats));
+    g_hkRestoreStats = safetyhook::create_inline(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchRestoreStats),
+        reinterpret_cast<void*>(hk_RestoreStats));
     TO1_LOG("net-patch: Stats hook installed.\n"); // stops player from being applied data from save game
 
     // another crash fix
-    g_hkDrawItem = safetyhook::create_inline(g_base + 0x129D890, hk_DrawItem);
+    g_hkDrawItem = safetyhook::create_inline(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchDrawItem), hk_DrawItem);
 
     // block save files
-    g_hkApplySaveData = safetyhook::create_inline(g_base + 0x120E7E0, hk_ApplySaveData);
+    g_hkApplySaveData = safetyhook::create_inline(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchApplySaveData), hk_ApplySaveData);
 
 
     // gui2 crash fix
-    g_hkOwnerVCall = safetyhook::create_mid(g_base + kRvaOwnerVCall, hk_OwnerVCallGuard);
-    g_hkOwnerTail  = safetyhook::create_mid(g_base + kRvaOwnerTail, hk_OwnerTailGuard);
-    g_hkPurecall = safetyhook::create_inline(g_base + kRvaPurecall, hk_Purecall);
+    g_hkOwnerVCall = safetyhook::create_mid(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchOwnerVCall), hk_OwnerVCallGuard);
+    g_hkOwnerTail  = safetyhook::create_mid(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchOwnerTail), hk_OwnerTailGuard);
+    g_hkPurecall = safetyhook::create_inline(
+        reinterpret_cast<void*>(g_base + ::engine::addresses::kPatchPurecall), reinterpret_cast<void*>(hk_Purecall));
     TO1_LOG("net-patch: gui2 crash fixes applied.\n");
 
     TO1_LOG("Successfully initialised tlou-ii-mp.\n");

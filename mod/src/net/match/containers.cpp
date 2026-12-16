@@ -1,4 +1,5 @@
 #include "containers.hpp"
+#include "net/game/peertrust.hpp"
 
 #include "containers-core.hpp"
 
@@ -360,10 +361,12 @@ namespace net::match::containers {
         if (senderSlot >= kMaxNetPlayers)
             return;
 
-        core::Wire w;
-        if (!core::Decode(data, size, w))
-            return;
         const uint64_t now = NowMs();
+        core::Wire w;
+        if (!core::Decode(data, size, w)) {
+            net::peertrust::Deny(net::peertrust::core::kWire, senderSlot, now);
+            return;
+        }
 
         if (w.op == core::kAskSeed) {
             if (Authority() && g.seed) {
@@ -517,7 +520,7 @@ namespace net::match::containers {
             // Ammo is spawned as the core item/count: no accepted native seam maps
             // a generic ammo roll to a gun the local player carries.
             const float p[3] = { g.defs[i].p[0], g.defs[i].p[1] + g.defs[i].lift, g.defs[i].p[2] };
-            const uint64_t h = DC::Call_V2<"spawn-item-pickup">(
+            const uint64_t h = ITEM::SPAWN_PICKUP(
                 SID(loot.item),
                 MEMORY::ALLOC_BOUND_FRAME(Vector3(p[0], p[1], p[2]), Quaternion()),
                 loot.count, 1, 0);

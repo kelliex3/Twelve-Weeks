@@ -5,6 +5,16 @@
 
 namespace engine::net {
 
+    std::uint16_t FromNetwork16(std::uint16_t v) noexcept
+    {
+        return ::ntohs(v);
+    }
+
+    std::uint32_t FromNetwork32(std::uint32_t v) noexcept
+    {
+        return ::ntohl(v);
+    }
+
     Socket OpenUdp() noexcept
     {
         return static_cast<Socket>(::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
@@ -28,6 +38,11 @@ namespace engine::net {
     int Send(Socket s, const void* b, int n) noexcept
     {
         return ::send(static_cast<SOCKET>(s), static_cast<const char*>(b), n, 0);
+    }
+
+    int Recv(Socket s, void* b, int n) noexcept
+    {
+        return ::recv(static_cast<SOCKET>(s), static_cast<char*>(b), n, 0);
     }
 
     void Close(Socket s) noexcept

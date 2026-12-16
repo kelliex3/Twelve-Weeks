@@ -1328,7 +1328,7 @@ namespace net::ui::mfnr {
         void Pop(uint64_t top)
         {
             if (top != Page()) return;
-            DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+            MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
             g.pushAt = 0;
         }
 

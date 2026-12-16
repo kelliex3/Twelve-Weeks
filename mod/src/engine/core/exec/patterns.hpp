@@ -333,6 +333,11 @@ namespace Patterns {
 	// voip spike: the spawn-check prologue, pinned at addresses::kVoipSpawnCheck.
 	TO1_PATTERN(VoipSpawnCheck, L"40 56 57 41 57 48 81 ec f0 00 00 00");
 
+	// glass sync: the breakable base handler and the engine event sender, pinned
+	// at addresses::kGlass* (net/game/glass.cpp).
+	TO1_PATTERN(GlassHandleEventPrologue, L"48 89 5c 24 18 55 56 57 41 54 41 55 41 56 41 57");
+	TO1_PATTERN(GlassEventSenderPrologue, L"48 89 5c 24 10 48 89 74 24 18 57 48 81 ec 90 01");
+
 	// voxchar: the SetCharacter prologue, pinned at addresses::kSetCharacter.
 	TO1_PATTERN(SetCharacter, L"48 89 5c 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57");
 

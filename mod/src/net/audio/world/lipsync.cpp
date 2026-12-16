@@ -19,7 +19,7 @@
 #include "engine/core/memory/patch.hpp"
 
 #include "engine/core/vtable.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/time/frame.hpp"
 

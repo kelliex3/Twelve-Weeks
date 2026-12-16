@@ -685,7 +685,7 @@ namespace net::clan::pageui {
             // close: only pop what we pushed; menu-back pops itself
             cp::SaveSeen();
             if (!back && g.ownPush && IsTop()) {   // Esc / BACK click
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
             }
             g.closing = true; g.dirty = true;
             return;

@@ -863,7 +863,7 @@ namespace net::ui::customize::stage {
     void Unarm(Model& m, uint64_t now)
     {
       if (m.unarmed || !Alive(m) || now - m.tSpawn < kUnarmMs) return;
-      DC::Call<"npc-destroy-weapon">(m.id, 0ULL);
+      NPC::DESTROY_WEAPON(m.id, 0ULL);
       m.unarmed = 1;
     }
 

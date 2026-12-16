@@ -12,7 +12,7 @@
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/vtable.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "engine/types/anim-runtime.hpp"
 #include "net-debug.hpp"
 

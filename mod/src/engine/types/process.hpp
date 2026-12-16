@@ -31,6 +31,53 @@
 // mesh walks in visdiag.c, armor_rig.c, backpack.c) against tlou-ii.exe
 // 1.6.10721. Re-derive before trusting on another build.
 
+// ---- named vtable slots --------------------------------------------------------------
+// The SDK's vtable map lives with the object views it describes (Unreal-style: the
+// object and its slots in one header). Add a slot here once; every consumer shares
+// the name through engine::vtable::Slot / Function.
+namespace engine::vtable_slots {
+
+    // The Player / Character interface.
+    namespace character {
+        inline constexpr std::size_t kLook            = 0x390;  // look-sid getter
+        inline constexpr std::size_t kEffectInfoBuilder = 0x508; // the character's effect-info builder
+        inline constexpr std::size_t kGetJointModifiers = 0x540; // the joint-modifier container getter
+        inline constexpr std::size_t kPropSet         = 0x620;  // prop-set table getter
+        inline constexpr std::size_t kVoxController     = 0x648; // the body's VoxController getter
+        inline constexpr std::size_t kUsesAmmo        = 0xBF8;  // uses-ammo? vfunc
+        inline constexpr std::size_t kHeldWeapon      = 0xD38;  // held-weapon getter
+        inline constexpr std::size_t kMeleeAction     = 0xE90;  // the melee-action getter
+    }
+
+    // A joint modifier (the grip gate re-seeds the weapon modifier's weight).
+    namespace modifier {
+        inline constexpr std::size_t kUpdate = 0x98;   // the modifier's Update slot
+    }
+
+    // The EffectControl (the object a character's effect events go through).
+    namespace effect_control {
+        inline constexpr std::size_t kFireEffect = 0x48;
+    }
+
+    // An animation instance (the layer's playing clip).
+    namespace anim_instance {
+        inline constexpr std::size_t kPhase = 0x28;   // phase getter
+    }
+
+    // The VoxController slots the lipsync owner swaps.
+    namespace lipsync {
+        inline constexpr std::size_t kArt  = 0xf0;   // the articulation blend
+        inline constexpr std::size_t kTalk = 0x140;  // the talk blend
+    }
+
+    // The TAB backpack anim controller.
+    namespace backpack {
+        inline constexpr std::size_t kEnter = 0xb8;
+        inline constexpr std::size_t kLeave = 0xc0;
+    }
+
+} // namespace engine::vtable_slots
+
 namespace engine::types {
 
     // The engine's mesh-instance table caps at this many entries.
@@ -221,18 +268,26 @@ namespace engine::types {
 
     // ---- Process: the prefix every body / prop object shares ---------------------------
     struct Process {
-        std::uint8_t   reserved000[0x32];
+        std::uintptr_t* vtable;                // +0x00
+        std::uint8_t   reserved008[0x32 - 0x08];
         std::uint8_t   handleResolved;          // +0x32  set by the engine's handle resolve
-        std::uint8_t   reserved033[0x94 - 0x33];
+        std::uint8_t   reserved033[0x80 - 0x33];
+        std::uintptr_t handleSlot;             // +0x80  process handle slot (slot+0x8 = process)
+        std::uint8_t   reserved088[0x94 - 0x88];
         std::uint32_t  id;                      // +0x94  process id
-        std::uint8_t   reserved098[0x100 - 0x98];
+        std::uint8_t   reserved098[0xc0 - 0x98];
+        std::uint64_t  levelSid;                // +0xc0  the object's level-name sid
+        std::uint8_t   reservedc8[0x100 - 0xc8];
         WorldTransform world;                  // +0x100
         std::uint8_t   reserved150[0x1b0 - 0x150];
         DrawControl*   drawControl;            // +0x1b0
     };
     static_assert(sizeof(Process) == 0x1b8);    // modelled prefix only
+    static_assert(offsetof(Process, vtable) == 0x00);
     static_assert(offsetof(Process, handleResolved) == 0x32);
+    static_assert(offsetof(Process, handleSlot) == 0x80);
     static_assert(offsetof(Process, id) == 0x94);
+    static_assert(offsetof(Process, levelSid) == 0xc0);
     static_assert(offsetof(Process, world) == 0x100);
     static_assert(offsetof(Process, drawControl) == 0x1b0);
 
@@ -289,5 +344,181 @@ namespace engine::types {
         std::uint8_t visible;           // +0x611
     };
     static_assert(offsetof(BackpackPropProcess, visible) == 0x611);
+
+    // ---- further Player views ----------------------------------------------------------
+    // Alternatives to Player above (same object, different range): pick the one that
+    // covers the fields you read so the Readable(sizeof) probe stays the modelled prefix.
+
+    // Controller shells: the object starts with its vtable pointer.
+    struct IkControlVTable;
+    struct HealthControlVTable;
+
+    struct IkController {
+        IkControlVTable* vtable;            // +0x0
+    };
+    struct HealthController {
+        HealthControlVTable* vtable;        // +0x0
+    };
+
+    // The weapon-IK controller pointer.
+    struct PlayerIkView {
+        std::uint8_t  reserved000[0x2fc8];
+        IkController* ikController;         // +0x2fc8
+    };
+    static_assert(offsetof(PlayerIkView, ikController) == 0x2fc8);
+
+    // The skeleton-override byte and the health object.
+    struct PlayerBodyView {
+        std::uint8_t      reserved000[0x608];
+        std::uint8_t      skeleton;          // +0x608  rig override (1 Ellie, 2 Abby)
+        std::uint8_t      reserved609[0x610 - 0x609];
+        HealthController* health;           // +0x610  health object
+    };
+    static_assert(offsetof(PlayerBodyView, skeleton) == 0x608);
+    static_assert(offsetof(PlayerBodyView, health) == 0x610);
+
+    // The gun-side word (1 = default, 0 = swapped).
+    struct PlayerGunSideView {
+        std::uint8_t  reserved000[0x4820];
+        std::uint32_t gunSide;              // +0x4820
+    };
+    static_assert(offsetof(PlayerGunSideView, gunSide) == 0x4820);
+
+    // The animation-parameter blob pointer.
+    struct PlayerAnimParamsView {
+        std::uint8_t   reserved000[0x50b8];
+        std::uintptr_t animParams;          // +0x50b8
+    };
+    static_assert(offsetof(PlayerAnimParamsView, animParams) == 0x50b8);
+
+    // ---- controller vtables the mod calls through (named slots, no magic offsets) ------
+    struct PlayerVTable {
+        std::uint8_t   reserved000[::engine::vtable_slots::character::kHeldWeapon];
+        std::uintptr_t getNpcWeapon;         // +0xD38
+        std::uint8_t   reservedD40[
+            ::engine::vtable_slots::character::kMeleeAction
+            - (::engine::vtable_slots::character::kHeldWeapon + sizeof(std::uintptr_t))];
+        std::uintptr_t getMeleeAction;       // +0xE90
+        std::uint8_t   reservedE98[0x1180 - ::engine::vtable_slots::character::kMeleeAction - sizeof(std::uintptr_t)];
+        std::uintptr_t getHealthController;  // +0x1180
+    };
+    static_assert(offsetof(PlayerVTable, getNpcWeapon) == ::engine::vtable_slots::character::kHeldWeapon);
+    static_assert(offsetof(PlayerVTable, getMeleeAction) == ::engine::vtable_slots::character::kMeleeAction);
+    static_assert(offsetof(PlayerVTable, getHealthController) == 0x1180);
+
+    struct IkControlVTable {
+        std::uint8_t   reserved000[0x238];
+        std::uintptr_t getFade;             // +0x238
+    };
+    static_assert(offsetof(IkControlVTable, getFade) == 0x238);
+
+    struct HealthControlVTable {
+        std::uint8_t   reserved000[0x30];
+        std::uintptr_t notify;              // +0x30
+    };
+    static_assert(offsetof(HealthControlVTable, notify) == 0x30);
+
+    // ---- process list / GUI owner guards (net-patches) ---------------------------------    // One node of the engine process list: the process word at +0x8.
+    struct ProcessListNode {
+        std::uint8_t   reserved0[0x8];
+        std::uintptr_t process;            // +0x8
+    };
+    static_assert(offsetof(ProcessListNode, process) == 0x8);
+
+    // The list object: the guarded head the singleton relink returns.
+    struct ProcessList {
+        std::uint8_t   reserved000[0x481568];
+        std::uintptr_t head;               // +0x481568
+    };
+    static_assert(offsetof(ProcessList, head) == 0x481568);
+
+    // The GUI2 owner vtable slot the call guard validates (purecall check).
+    struct OwnerVTable {
+        std::uint8_t   reserved00[0x30];
+        std::uintptr_t slot30;             // +0x30
+    };
+    static_assert(offsetof(OwnerVTable, slot30) == 0x30);
+
+    // The owner object field the tail guard clears.
+    struct OwnerTail {
+        std::uint8_t   reserved00[0x98];
+        std::uintptr_t field98;            // +0x98
+    };
+    static_assert(offsetof(OwnerTail, field98) == 0x98);
+
+    // The approximation-path manager the tap guard validates: its mask word at +0x20.
+    struct ApproxPathManager {
+        std::uint8_t   reserved00[0x20];
+        std::uintptr_t mask;             // +0x20
+    };
+    static_assert(offsetof(ApproxPathManager, mask) == 0x20);
+
+    // ---- physics composite + joint cache (net-hooks guards) ----------------------------
+    // One body record of a composite (stride 0x110): its record index at +0x86.
+    struct CompositeBodyRecord {
+        std::uint8_t  reserved00[0x86];
+        std::uint16_t recordIndex;         // +0x86
+        std::uint8_t  reserved88[0x110 - 0x88];
+    };
+    static_assert(sizeof(CompositeBodyRecord) == 0x110);
+    static_assert(offsetof(CompositeBodyRecord, recordIndex) == 0x86);
+
+    // The composite body array owner the phys-fx bind guard validates.
+    struct CompositeBody {
+        std::uint8_t   reserved00[0x8];
+        std::uintptr_t owner;             // +0x8
+        std::uint8_t   reserved10[0x14 - 0x10];
+        std::uint32_t  count;             // +0x14  numBodies
+        std::uint32_t  cap;               // +0x18  maxBodies
+        std::uint8_t   reserved1C[0x60 - 0x1c];
+        std::uintptr_t bodies;            // +0x60
+        std::uint8_t   reserved68[0xD8 - 0x68];
+        std::uintptr_t records;           // +0xD8
+        std::uintptr_t joints;            // +0xE0
+    };
+    static_assert(offsetof(CompositeBody, owner) == 0x8);
+    static_assert(offsetof(CompositeBody, count) == 0x14);
+    static_assert(offsetof(CompositeBody, cap) == 0x18);
+    static_assert(offsetof(CompositeBody, bodies) == 0x60);
+    static_assert(offsetof(CompositeBody, records) == 0xD8);
+    static_assert(offsetof(CompositeBody, joints) == 0xE0);
+
+    // The joint cache's joint count (the joint-index guard bound).
+    struct JointCache {
+        std::uint8_t  reserved00[0x48];
+        std::uint64_t jointCount;         // +0x48
+    };
+    static_assert(offsetof(JointCache, jointCount) == 0x48);
+
+    // The leg-IK modifier: a handle slot and an id resolved to the owning process.
+    struct LegModifier {
+        std::uint8_t   reserved00[0x38];
+        HandleSlot*    handleSlot;        // +0x38
+        std::uint32_t  id;                // +0x40
+    };
+    static_assert(offsetof(LegModifier, handleSlot) == 0x38);
+    static_assert(offsetof(LegModifier, id) == 0x40);
+
+    // The foot-plant IK parameters the puppet guard zeroes (the fields are
+    // float bit patterns; the named ones are the engine's own defaults).
+    struct FootPlantParams {
+        std::uint32_t weight;             // +0x0   0.0f
+        std::uint32_t blend;              // +0x4   0.2f
+        std::uint32_t field08;            // +0x8
+        std::uint32_t field0C;            // +0xc
+        std::uint32_t exit;               // +0x10  0.05f
+    };
+    static_assert(offsetof(FootPlantParams, blend) == 0x4);
+    static_assert(offsetof(FootPlantParams, exit) == 0x10);
+
+    // The puppet root-locator copy: the guard copies 32 bytes from +0x130 to +0x1E20.
+    struct PuppetRoot {
+        std::uint8_t reserved000[0x130];
+        std::uint8_t src[32];             // +0x130
+        std::uint8_t reserved150[0x1E20 - 0x150];
+        std::uint8_t dst[32];             // +0x1E20
+    };
+    static_assert(offsetof(PuppetRoot, src) == 0x130);
+    static_assert(offsetof(PuppetRoot, dst) == 0x1E20);
 
 } // namespace engine::types

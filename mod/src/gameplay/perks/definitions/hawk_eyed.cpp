@@ -7,7 +7,7 @@
 #include "net-session.hpp"
 #include "net-matchmaking.hpp"
 #include "net-gui2.hpp"
-#include "net-vox.hpp"
+#include "net/audio/vox/net-vox.hpp"
 #include "kill-feed.hpp"
 #include "net-debug.hpp"
 #include "gameplay/loadout/purchase.hpp"

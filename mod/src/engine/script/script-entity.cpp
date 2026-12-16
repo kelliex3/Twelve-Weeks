@@ -228,6 +228,11 @@ namespace ENTITY
         DC::Call<"send-event">(event, entity);
     }
 
+    void SEND_EVENT(StringId64 event, StringId64 entity, uint64_t boxedValue)
+    {
+        DC::Call<"send-event">(event, entity, boxedValue);
+    }
+
     void PRINT_ENTITY_INFO(StringId64 entity)
     {
         DC::Call<"entity-info->string">(entity);
@@ -280,7 +285,7 @@ namespace ENTITY
         if (collision)
             SEND_EVENT(SID("physicalize"), entity);
         else
-            DC::Call<"send-event">(SID("unphysicalize"), entity, DC::Call<"new-boxed-value">(7, 0));
+            ENTITY::SEND_EVENT(SID("unphysicalize"), entity, DC::Call<"new-boxed-value">(7, 0));
     }
 
     const char* GET_PROCESS_TYPE(StringId64 entity)
@@ -529,6 +534,11 @@ namespace NPC
         return DC::Call<"npc-teleport-to">(npc, boundFrame);
     }
 
+    void GIVE_WEAPON(StringId64 npc, StringId64 weapon, int ammo, int keep)
+    {
+        DC::Call<"npc-give-weapon">(npc, weapon, ammo, keep);
+    }
+
 }
 
 namespace MELEE
@@ -546,6 +556,35 @@ namespace MELEE
     StringId64 GET_CURRENT_MELEE_ACTION(StringId64 entity)
     {
         return DC::Call<"get-current-melee-action-name">(entity);
+    }
+
+    uint64_t START_ACTION(StringId64 entity, StringId64 target, StringId64 move,
+                          uint64_t a4, uint64_t a5, uint64_t a6,
+                          uint64_t a7, uint64_t a8)
+    {
+        return DC::Call<"start-melee-action">(entity, target, move, a4, a5, a6, a7, a8);
+    }
+}
+
+namespace WEAPON
+{
+    StringId64 DEFAULT_AMMO_ID(StringId64 weapon)
+    {
+        return DC::Call<"weapon-get-default-ammo-id">(weapon);
+    }
+
+    int GET_TOTAL_AMMO(StringId64 weapon)
+    {
+        return static_cast<int>(DC::Call<"get-total-ammo">(weapon));
+    }
+}
+
+namespace ITEM
+{
+    StringId64 SPAWN_PICKUP(StringId64 item, uint64_t location, uint64_t count,
+                           uint64_t a, uint64_t b)
+    {
+        return DC::Call_V2<"spawn-item-pickup">(item, location, count, a, b);
     }
 }
 

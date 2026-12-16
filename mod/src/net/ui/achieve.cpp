@@ -187,7 +187,7 @@ namespace net::ui::achieve {
             g.uiEntered = false;
             SaveUiSeen();
             if (pop && engine::widget::TopPage() == Page())
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
             TO1_LOG("ach: clanach left (%s)\n", how);
         }
 

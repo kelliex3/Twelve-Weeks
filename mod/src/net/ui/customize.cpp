@@ -809,7 +809,7 @@ namespace net::ui::customize {
     void Pop(uint64_t top)
     {
       if (top != Page()) return;
-      DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+      MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
       g.closing = true;
       g.backFrame = 0;
       TO1_LOG("customize: closed\n");
@@ -862,7 +862,7 @@ namespace net::ui::customize {
       g.matchPoppedTop = top;
       g.matchPopAt = engine::frame::Count();
       ui::Alpha("anim-group", 1.0f);
-      DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+      MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
       TO1_LOG("customize: match found - closing %llx before the map load\n",
           static_cast<unsigned long long>(top));
     }

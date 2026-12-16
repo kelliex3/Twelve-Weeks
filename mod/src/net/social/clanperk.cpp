@@ -163,7 +163,7 @@ namespace net::clan::perk {
         {
             DC::Call<"set-total-ammo">(gun, static_cast<uint64_t>(have + extra));
             TO1_LOG("[PERK] clip reserve %d -> %d\n", have,
-                    static_cast<int>(DC::Call<"get-total-ammo">(gun)));
+                    static_cast<int>(WEAPON::GET_TOTAL_AMMO(gun)));
             Use(p, kClip, "spare clip");
         }
 
@@ -228,7 +228,7 @@ namespace net::clan::perk {
         gun = net::gui2::PrimaryWeaponSid();
         if (gun) {
             mag = net::gui2::PrimaryWeaponStartingAmmo();
-            const uint64_t cur = DC::Call<"get-total-ammo">(gun);
+            const uint64_t cur = WEAPON::GET_TOTAL_AMMO(gun);
             if (cur != kDcFail && cur < 0x7fffffffu)
                 have = static_cast<int>(cur);
             extra = core::ClipExtra(mag, have, gameplay::purchase::ReserveCap(gun));

@@ -296,7 +296,7 @@ namespace menu::loadseq {
                 && now - g.outAt >= (g.resume ? core::kResumeOutMs : core::kOutMs) + 50) {
                 if (g.resume && g.stack == MenuStack::main) {
                     if (engine::widget::TopPage(MenuStack::main) == MainConnectingPage())
-                        DC::Call<"menu2-pop-page">(MenuStack::main, 0);
+                        MENU2::POP_PAGE(MenuStack::main, 0);
                     g.hold = false;
                 }
                 else {

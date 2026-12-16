@@ -13,6 +13,7 @@
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 #include "net/game/net-replication.hpp"
+#include "net/game/peertrust.hpp"
 #include "net/match/downed-state.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/match/net-player.hpp"
@@ -355,7 +356,16 @@ namespace net::match::downed_bridge {
         if (event == NEVT_REVIVE) {
             if (size < 1 || sender >= downed::kMaxPeers)
                 return;
-            // [u8 revived target], sent by the reviver. Credit / trust comes from `sender`.
+            // peertrust revive (LOG default): basic wire/team sanity. Distance/"target
+            // downed" are owned by the downed state; we only gate the clear wire cases.
+            const uint8_t tgt = data[0];
+            const bool slotOk = tgt < downed::kMaxPeers;
+            const bool mates = slotOk && NetPlayers::SlotIsFriendly(sender) && NetPlayers::SlotIsFriendly(tgt);
+            if (!slotOk) {
+                if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64())) return;
+            } else if (!mates) {
+                if (net::peertrust::Deny(net::peertrust::core::kRevive, sender, ::GetTickCount64())) return;
+            }
             downed::ReceiveRevive(data[0], sender);
             return;
         }
@@ -364,6 +374,13 @@ namespace net::match::downed_bridge {
             return;
         const uint8_t target = data[0];
         const bool on = data[1] != 0;
+        // peertrust wire/uc4_team: START must name a real teammate target (not sender);
+        // a STOP may carry a stale target (ext allows it) so only START is enforced.
+        if (net::peertrust::core::ReachWireBad(target, on ? 1u : 0u, sender)) {
+            if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64())) return;
+        } else if (on && target < downed::kMaxPeers && !NetPlayers::SlotIsFriendly(target)) {
+            if (net::peertrust::Deny(net::peertrust::core::kUc4Team, sender, ::GetTickCount64())) return;
+        }
         const float secs = size >= 3 && data[2] ? data[2] / 10.0f : kReviveSecs;
         downed::SetHold(target, sender, on, secs, ClockMs());
         const int local = net::session::MySlot();

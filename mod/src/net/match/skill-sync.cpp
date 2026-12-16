@@ -11,6 +11,7 @@
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
+#include "net/game/peertrust.hpp"
 #include "net/ui/gearup13.hpp"
 
 #include <windows.h>
@@ -116,6 +117,11 @@ namespace net::match::skill_sync {
         if (type != static_cast<uint8_t>(NEVT_SKILLS)
             || senderSlot >= kMaxNetPlayers)
             return;
+        // peertrust sk_valid (LOG): validate shape before applying. core::Apply
+        // bounds-checks content; we gate obvious wire malformation.
+        if (size < core::kMsgLen) {
+            if (net::peertrust::Deny(net::peertrust::core::kSkValid, senderSlot, ::GetTickCount64())) return;
+        }
         core::Apply(g_peers[senderSlot], data, size, Now());
     }
 

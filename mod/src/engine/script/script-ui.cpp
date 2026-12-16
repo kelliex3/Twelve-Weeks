@@ -241,5 +241,23 @@ namespace MENU2
     {
         return DC::Call<"menu2-is-page-on-stack?">(stack, page);
     }
+
+    void POP_PAGE(StringId64 stack, StringId64 page)
+    {
+        DC::Call<"menu2-pop-page">(stack, page);
+    }
+
+    void DISABLE_PAUSE_MENU()
+    {
+        DC::Call<"disable-pause-menu/f">();
+    }
+}
+
+namespace INPUT_DEVICE
+{
+    bool IS_MNK_PRIMARY()
+    {
+        return DC::Call<"is-mnk-primary-input-device?">() != 0;
+    }
 }
 

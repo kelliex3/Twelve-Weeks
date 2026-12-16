@@ -18,7 +18,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/vtable.hpp"
 #include "engine/types/process.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "engine/script/world/raycast.hpp"
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"

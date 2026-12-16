@@ -650,7 +650,7 @@ namespace net::ui::customize::challenges {
             const uint64_t frame = engine::frame::Count();
             g.backFrame = frame ? frame : 1;
             if (std::strcmp(how, "menu-back") != 0 && top == Page()) {
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
                 g.state.closing = true;
                 g.backFrame = 0;
             }
@@ -723,7 +723,7 @@ namespace net::ui::customize::challenges {
         if (g.backFrame && engine::frame::Count() >= g.backFrame + kBackFrames) {
             g.backFrame = 0;
             if (engine::widget::TopPage() == Page() && !s.closing) {
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
                 s.closing = true;
                 TO1_LOG("customize-challenges: closed\n");
                 return;

@@ -716,7 +716,7 @@ namespace net::match::melee_pullout_bridge {
         ctrl = *reinterpret_cast<uint8_t**>(pl + kStealthCtrlOff);
       g_supCtrl.store(reinterpret_cast<uintptr_t>(ctrl),
               std::memory_order_relaxed);
-      DC::Call<"send-event">(SID("go-supine"), SID("player"));
+      ENTITY::SEND_EVENT(SID("go-supine"), SID("player"));
 
       // MP never runs the go-supine handler, so call its GoProne ourselves
       // when there is no top CharacterProne yet (mode 3 = supine spawn).
@@ -794,7 +794,7 @@ namespace net::match::melee_pullout_bridge {
       const uint64_t supine = DC::Call<"player-is-supine?">();
       if ((supine == ~0ULL || !(supine & 1u)) && gSup.tries < 2) {
         ++gSup.tries;
-        DC::Call<"send-event">(SID("go-supine"), SID("player"));
+        ENTITY::SEND_EVENT(SID("go-supine"), SID("player"));
       }
     }
 

@@ -37,6 +37,11 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kCastThrowable        = 0x11c7070;  // spawned object -> projectile
     inline constexpr std::uintptr_t kSetThrowableVelocity = 0x11c8b00;  // (projectile, velocity)
 
+    // ---- weapon def lookup (ext pstow_def / MSG_PSTOW trust) ---------------------------
+    // (sid) -> weapon definition ptr; ext rejects when null or unreadable (0x160 bytes).
+    inline constexpr std::uintptr_t kWeaponDefLookup      = 0x1163aa0;
+    inline constexpr std::size_t    kWeaponDefProbeBytes  = 0x160;
+
     // ---- character / rig (engine/character/*) ------------------------------------------
     inline constexpr std::uintptr_t kLook2Lookup      = 0x13578a0;  // (sid, "look2", 0) -> look2 record
     inline constexpr std::uintptr_t kBackpackCtrlVt   = 0x2c99d98;  // PlayerBackpackAnimCtrl vtable
@@ -273,6 +278,117 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kSubtitlesClear         = 0x153B920;  // Subtitles::Clear
     inline constexpr std::uintptr_t kSubtitlesClearUniqueId = 0x153BDF0;  // Subtitles::ClearUniqueId
     inline constexpr std::uintptr_t kSubtitlesShow          = 0x153EA30;  // Subtitles::Show
+
+    // ---- engine calls shared by net-engine / net-hooks / shoulder ---------------------
+    // Function entries the net owners call (or hook) after a pointer/null check.
+    inline constexpr std::uintptr_t kProcKill           = 0x1341470;  // kill a process
+    inline constexpr std::uintptr_t kProcRequestState   = 0x1342560;  // request a state descriptor
+    inline constexpr std::uintptr_t kItemCtrlHeldWeapon = 0xBDC1F0;   // (item controller) -> held weapon
+    inline constexpr std::uintptr_t kWeaponDefId        = 0x1163D80;  // (weapon, out[24]) -> def id
+    inline constexpr std::uintptr_t kProcessListGetAt   = 0x1E236A0;  // (list, index) -> entry
+    inline constexpr std::uintptr_t kHeldAsWeapon       = 0x1160970;  // (held entry) -> weapon
+    inline constexpr std::uintptr_t kWeaponIsFirearm    = 0x11619F0;  // (weapon) -> is firearm
+    inline constexpr std::uintptr_t kSymbolOf           = 0xEDE220;   // (object) -> symbol
+    inline constexpr std::uintptr_t kAttackInfoCtor     = 0x394C10;   // (attack info, kind) -> build
+    inline constexpr std::uintptr_t kAttackInfoFire     = 0x395360;   // (attack info, target) -> fired
+    inline constexpr std::uintptr_t kAttachPointOf      = 0x1CD4870;  // (obj, out sid)
+    inline constexpr std::uintptr_t kWeaponArmIndex     = 0x1161390;  // (weapon sid, obj) -> arm
+    inline constexpr std::uintptr_t kWeaponAnimType     = 0x1163A40;  // (weapon) -> anim type
+
+    // ---- glass sync (net/game/glass.cpp; ext glass.c) ----------------------------------
+    // The breakable base handler the hook wraps, the engine's own event sender the
+    // receiver replays through, and the pane lookup by obj+0xc0 id. The object and
+    // event layouts are engine/types/breakable.hpp; the prologues are
+    // Patterns::Glass* checked with engine::scan::Pinned.
+    inline constexpr std::uintptr_t kGlassHandleEvent = 0x84a820;  // Simple/BigBreakable HandleEvent (base)
+    inline constexpr std::uintptr_t kGlassEventSender = 0x15734d0; // the engine's own event sender
+    inline constexpr std::uintptr_t kGlassFindPane    = 0x1b0a970; // (pane id) -> object
+
+    // ---- net-patches (net/game/net-patches.cpp) ---------------------------------------
+    // Process-list link guard: the singleton node and the list's link/unlink.
+    inline constexpr std::uintptr_t kPatchProcListSingleton = 0x380A398;
+    inline constexpr std::uintptr_t kPatchProcLink          = 0x1A52C90;
+    inline constexpr std::uintptr_t kPatchProcUnlink        = 0x1A53630;
+    // HUD root guards.
+    inline constexpr std::uintptr_t kPatchWidgetFirstChild  = 0x1340B10;
+    inline constexpr std::uintptr_t kPatchHudRootSite       = 0x87E2AE;
+    inline constexpr std::uintptr_t kPatchHudRootSkip       = 0x87E2C3;
+    // Save / stats / draw-item suppression.
+    inline constexpr std::uintptr_t kPatchRestoreStats      = 0x342130;
+    inline constexpr std::uintptr_t kPatchDrawItem          = 0x129D890;
+    inline constexpr std::uintptr_t kPatchApplySaveData     = 0x120E7E0;
+    // Material-patch ring + queue.
+    inline constexpr std::uintptr_t kPatchMatRingLoad       = 0x1395664;
+    inline constexpr std::uintptr_t kPatchMatPatchCount     = 0x824CBD8;
+    inline constexpr std::uintptr_t kPatchMatAddAssert      = 0x13949D6;
+    inline constexpr std::uintptr_t kPatchMatTblAssert      = 0x13956C9;
+    inline constexpr std::uintptr_t kPatchMatDrain          = 0x1394CA0;
+    // GUI2 owner-vcall guard.
+    inline constexpr std::uintptr_t kPatchOwnerVCall        = 0x15A1315;
+    inline constexpr std::uintptr_t kPatchOwnerNull         = 0x15A132D;
+    inline constexpr std::uintptr_t kPatchPurecall          = 0x287143C;
+    inline constexpr std::uintptr_t kPatchTextBegin         = 0x0001000;
+    inline constexpr std::uintptr_t kPatchTextEnd           = 0x2A8C000;
+    inline constexpr std::uintptr_t kPatchImageEnd          = 0x9A68000;
+    inline constexpr std::uintptr_t kPatchAbort             = 0x28AFC14;
+    inline constexpr std::uintptr_t kPatchOwnerTail         = 0x15A13D3;
+    inline constexpr std::uintptr_t kPatchOwnerTailEnd      = 0x15A13DE;
+
+    // ---- net-hooks (net/game/net-hooks*.cpp) -------------------------------------------
+    // One name per hook site, split by the TU that installs it. The overlay stub is a
+    // no-op function the hook writes a `ret` over.
+    inline constexpr std::uintptr_t kHookOverlayRetStub       = 0x040AFE0;
+    // combat: shot / fire / projectile / door / sprint / damage receive.
+    inline constexpr std::uintptr_t kHookShot                = 0x1182D5B;
+    inline constexpr std::uintptr_t kHookWeaponEmitProjectile = 0x118CEF0;
+    inline constexpr std::uintptr_t kHookSpawnProjectile     = 0x118F920;
+    inline constexpr std::uintptr_t kHookFireCue             = 0x1184462;
+    inline constexpr std::uintptr_t kHookProjectileThrow     = 0x0DC38E0;
+    inline constexpr std::uintptr_t kHookDoorOpen            = 0xB63250;
+    inline constexpr std::uintptr_t kHookShouldSprint        = 0xCD3D50;
+    inline constexpr std::uintptr_t kHookBulletHit           = 0x11A0280;
+    inline constexpr std::uintptr_t kHookHealthApplyDamage   = 0x1FEB9A0;
+    inline constexpr std::uintptr_t kAnimRemapLeaf           = 0x1444D80;  // (anim, out leaf, key)
+    inline constexpr std::uintptr_t kAnimLookupLeaf          = 0x1444A80;  // (anim, out, leaf)
+    // melee: attack / damage / target / dispatch.
+    inline constexpr std::uintptr_t kHookTryAttack           = 0xECA210;
+    inline constexpr std::uintptr_t kHookMeleeTargetFilter   = 0xEBED00;
+    inline constexpr std::uintptr_t kHookMeleeEventScript    = 0xEF8FE0;
+    inline constexpr std::uintptr_t kHookFindMeleeMove       = 0xE41B10;
+    inline constexpr std::uintptr_t kMeleeSearchAttackerSet  = 0xE51870;
+    inline constexpr std::uintptr_t kMeleeSearchProcess      = 0xE51920;
+    inline constexpr std::uintptr_t kMeleeEventAttacker      = 0xEDC870;
+    inline constexpr std::uintptr_t kMeleeDamageTargetInRadius = 0x0EDA170;
+    // guards: puppet / engine validity / joints.
+    inline constexpr std::uintptr_t kHookCompositeMotionApply = 0x1E0D600;
+    inline constexpr std::uintptr_t kHookAnimLayerCurInst    = 0x1601830;
+    inline constexpr std::uintptr_t kHookJointLocator        = 0x1353B80;
+    inline constexpr std::uintptr_t kHookJointEval           = 0x1353420;
+    inline constexpr std::uintptr_t kHookUpdateRootLocator   = 0x1D59650;
+    inline constexpr std::uintptr_t kHookTeleportToBoundFrame = 0x1D58840;
+    inline constexpr std::uintptr_t kHookNpcLegIkMode        = 0x6A3170;
+    inline constexpr std::uintptr_t kHookNpcFootPlantParams  = 0x4FC3A0;
+    inline constexpr std::uintptr_t kHookApproxPathUsesTap   = 0x1CDE8F0;
+    inline constexpr std::uintptr_t kHookCompositeBindPhysFx = 0x1E078E0;
+    inline constexpr std::uintptr_t kHookHandleResolve      = 0x15F9980;
+    // lifecycle: death state / HUD / crafting / vox.
+    inline constexpr std::uintptr_t kHookDeathStateUpdate   = 0xB5D010;
+    inline constexpr std::uintptr_t kDeathStateBaseUpdate   = 0xAD9540;
+    inline constexpr std::uintptr_t kHookPlayerDeath        = 0xB59DD0;
+    inline constexpr std::uintptr_t kHookHideUninvolved     = 0x0B5DF40;
+    inline constexpr std::uintptr_t kHookVoxMute            = 0x0DB9960;
+    inline constexpr std::uintptr_t kHookCraftPush          = 0x0F7B740;
+    inline constexpr std::uintptr_t kHookCraftExit          = 0x0BBD630;
+    inline constexpr std::uintptr_t kHookDestroyHudRoot     = 0x1F21570;
+    // shoulder: the swap and camera-offset owners, and the player calls they make.
+    inline constexpr std::uintptr_t kHookTryShoulderSwap     = 0xAD3E80;
+    inline constexpr std::uintptr_t kHookStrafeShoulderOffset = 0x0816EA0;
+    inline constexpr std::uintptr_t kPlayerIsMirrored        = 0x0DAB150;
+    inline constexpr std::uintptr_t kPlayerSetMirrored       = 0x0DC0360;
+    inline constexpr std::uintptr_t kPlayerSetMirrorCopies   = 0x0D90800;
+    inline constexpr std::uintptr_t kAnimParamAllocSlot      = 0x1257740;
+    inline constexpr std::uintptr_t kAnimParamSet            = 0x202A910;
+    inline constexpr std::uintptr_t kSwitchItemHand          = 0x0BDEB90;
 
     // ---- the shipped exe identity (version guards for pinned data addresses) -----------
     inline constexpr std::uint32_t kExeTimestamp = 0x687DF976u;   // tlou-ii.exe 1.6.10721

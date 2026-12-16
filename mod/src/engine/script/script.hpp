@@ -613,8 +613,9 @@ namespace ENTITY
 	StringId64 SPAWN_ENTITY(StringId64 spawnerName, Vector3 position, Quaternion rotation, StringId64 customLook = 0);
 	// spawn-entity: the plain spawner spawn (no position / look arguments).
 	StringId64 SPAWN(StringId64 spawnerName);
-	// send-event(event, entity): deliver an engine event to an object.
+	// send-event(event, entity[, boxed value]): deliver an engine event to an object.
 	void SEND_EVENT(StringId64 event, StringId64 entity);
+	void SEND_EVENT(StringId64 event, StringId64 entity, uint64_t boxedValue);
 	void PRINT_ENTITY_INFO(StringId64 entity);
 	bool KILL_ENTITY(StringId64 entity);
 	float GET_HEALTH(StringId64 entity);
@@ -656,6 +657,9 @@ namespace NPC
 	uint64_t CLEAR_LOOK_AT(StringId64 npc);   // npc-clear-look-at
 	// npc-teleport-to(npc, boundFrame)
 	uint64_t TELEPORT_TO(StringId64 npc, uint64_t boundFrame);
+	// npc-destroy-weapon (argc preserved: callers pass one or two args)
+	template <typename... Args> void DESTROY_WEAPON(Args... a) { DC::Call<"npc-destroy-weapon">(a...); }
+	void GIVE_WEAPON(StringId64 npc, StringId64 weapon, int ammo = 999, int keep = 1); // npc-give-weapon
 }
 
 namespace MELEE
@@ -664,6 +668,10 @@ namespace MELEE
 	uint64_t IN_ATTACK(StringId64 entity);
 	const char* GET_CURRENT_MELEE_ACTION_NAME(StringId64 entity);
 	StringId64 GET_CURRENT_MELEE_ACTION(StringId64 entity);
+	// start-melee-action(entity, target, move, ...) - the engine's own melee start.
+	uint64_t START_ACTION(StringId64 entity, StringId64 target, StringId64 move,
+	                      uint64_t a4 = 0, uint64_t a5 = 0, uint64_t a6 = 1,
+	                      uint64_t a7 = 0, uint64_t a8 = 0);
 }
 
 namespace FEDRA
@@ -696,6 +704,25 @@ namespace GUI2
 	                              float z = 0.0f, uint32_t flags = 12);
 }
 
+namespace WEAPON
+{
+	StringId64 DEFAULT_AMMO_ID(StringId64 weapon);   // weapon-get-default-ammo-id
+	int GET_TOTAL_AMMO(StringId64 weapon);           // get-total-ammo
+}
+
+namespace ITEM
+{
+	// spawn-item-pickup is a typed-binding native (rec+0x10), so it goes
+	// through DC::Call_V2; the plain Call path would crash on it.
+	StringId64 SPAWN_PICKUP(StringId64 item, uint64_t location, uint64_t count,
+	                       uint64_t a = 1, uint64_t b = 0);
+}
+
+namespace INPUT_DEVICE
+{
+	bool IS_MNK_PRIMARY();   // is-mnk-primary-input-device?
+}
+
 namespace MENU2
 {
 	void PUSH_PAGE(MenuStack stack, const char* pagePath);
@@ -703,6 +730,8 @@ namespace MENU2
 	StringId64 GET_TOP_PAGE_IN_STACK(MenuStack stack);
 	StringId64 GET_PATH_IN_CURRENT_PAGE(const char* path, MenuStack stack);
 	bool IS_PAGE_ON_STACK(MenuStack stack, StringId64 page);
+	void POP_PAGE(StringId64 stack, StringId64 page = 0);   // menu2-pop-page
+	void DISABLE_PAUSE_MENU();                             // disable-pause-menu/f
 }
 
 namespace engine

@@ -168,7 +168,7 @@ namespace net::ui::postmatch {
 
         void PopPage()
         {
-            DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+            MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         }
 
         bool MenuEdge(StringId64 command, bool& held)
@@ -1599,7 +1599,7 @@ namespace net::ui::postmatch {
             const StringId64 mmTop = MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack);
             g.mmBack = 0;
             if (kPopOnMmBack && (mmTop == g.findMatch || mmTop == kLegacyFmPage))
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
             TO1_LOG("postmatch: refused find-match latch cleared, top %llx%s\n",
                     static_cast<unsigned long long>(mmTop), kPopOnMmBack ? "" : " [page pop gated]");
         }

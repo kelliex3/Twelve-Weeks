@@ -113,7 +113,7 @@ namespace net::ui::launch_notice {
         void PopPage()
         {
             if (g.page && MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack) == g.page)
-                DC::Call<"menu2-pop-page">(MenuStack::hudMenuStack, 0);
+                MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         }
 
         void Close(int never)

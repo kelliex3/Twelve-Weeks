@@ -194,7 +194,7 @@ namespace net::match::flashlight {
                 return false;
             ++g.spawnTries;
             g.spawnTryMs = now;
-            DC::Call<"send-event">(SID("spawn-flashlight"), SID("player"));
+            ENTITY::SEND_EVENT(SID("spawn-flashlight"), SID("player"));
             return OwnObject();
         }
 
@@ -214,9 +214,9 @@ namespace net::match::flashlight {
                         TO1_LOG("[FLASH] ON %s refused - player-get-flashlight has no object after spawn\n", why);
                     return false;
                 }
-                DC::Call<"send-event">(SID("turn-on-flashlight"), SID("player"));
+                ENTITY::SEND_EVENT(SID("turn-on-flashlight"), SID("player"));
                 if (!OwnObject()) {
-                    DC::Call<"send-event">(SID("turn-off-flashlight"), SID("player"));
+                    ENTITY::SEND_EVENT(SID("turn-off-flashlight"), SID("player"));
                     Gate(false);
                     if (LogCap())
                         TO1_LOG("[FLASH] ON %s rolled back - engine has no flashlight object\n", why);
@@ -229,7 +229,7 @@ namespace net::match::flashlight {
                 g.asserts = 0;
                 g.usingLogged = false;
             } else {
-                DC::Call<"send-event">(SID("turn-off-flashlight"), SID("player"));
+                ENTITY::SEND_EVENT(SID("turn-off-flashlight"), SID("player"));
                 Gate(false);
                 g.on = false;
                 g.asserts = 0;
@@ -320,9 +320,9 @@ namespace net::match::flashlight {
                 return;
             g.assertMs = now + 1000;
             if (!OwnObject()) {
-                DC::Call<"send-event">(SID("spawn-flashlight"), SID("player"));
+                ENTITY::SEND_EVENT(SID("spawn-flashlight"), SID("player"));
                 ++g.asserts;
-                DC::Call<"send-event">(SID("turn-on-flashlight"), SID("player"));
+                ENTITY::SEND_EVENT(SID("turn-on-flashlight"), SID("player"));
                 if (LogCap())
                     TO1_LOG("[FLASH] engine reports no light after the event - turn-on re-sent (#%d)\n", g.asserts);
                 return;

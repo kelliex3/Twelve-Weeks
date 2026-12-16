@@ -10,6 +10,7 @@
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
+#include "engine/core/net/socket.hpp"
 #include "engine/core/time/perf.hpp"
 #include "net-transport.hpp"
 #include "net-session.hpp"
@@ -18,6 +19,7 @@
 #include "net-replication.hpp"
 #include "dedicated.hpp"
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,6 +40,49 @@ namespace net::direct {
         constexpr uint8_t  kKindPing   = 2;
         constexpr uint8_t  kKindPong   = 3;
         constexpr uint8_t  kKindVoice  = 4;   // voice.c voice packet (kind 4 in/out; never gated by voiceOnly)
+
+        // ---- helper wire (release/client/steam/t2r-steam.h) ---------------------
+        //   [06]                    client hello
+        //   [07]                    helper ack
+        //   [05][slot][kind][...]   data; kind 1 [type][payload], 2 [f64 t] ping,
+        //                           3 [f64 t] pong, 4 voice
+        // The header is naturally 3 bytes (all u8 fields), so the payload starts
+        // right after it with no packing pragma.
+        struct HelperOp {
+            uint8_t op;      // kHello / kAck
+        };
+        static_assert(sizeof(HelperOp) == 1, "HelperOp layout");
+
+        struct DirectHead {
+            uint8_t op;      // kData
+            uint8_t slot;    // sender slot
+            uint8_t kind;    // kKind*
+        };
+        static_assert(sizeof(DirectHead) == 3, "DirectHead layout");
+
+        struct PingTime {
+            double t;        // kind 2 / 3 payload: the sender's frame clock
+        };
+        static_assert(sizeof(PingTime) == 8, "PingTime layout");
+
+        struct MessageHead {
+            uint8_t type;    // kind 1 payload: the event type that follows
+        };
+        static_assert(sizeof(MessageHead) == 1, "MessageHead layout");
+
+        // kind 1 payload: the event type then its bytes (at most kMaxPayload).
+        struct MessagePayload {
+            MessageHead head;
+            uint8_t     body[kMaxPayload];
+        };
+
+        // One data frame with room for `PayloadCap` payload bytes.
+        template <std::size_t PayloadCap>
+        struct DirectFrame {
+            DirectHead head;
+            uint8_t    payload[PayloadCap];
+        };
+        static_assert(sizeof(DirectFrame<4>) == sizeof(DirectHead) + 4, "DirectFrame layout");
 
         // ---- dedicated match (commit 5c1f540; tools/ext/dedicated.c rel202, NOT ported in this tree) ----
         //
@@ -103,7 +148,7 @@ namespace net::direct {
         struct State {
             int     off = -1, up = 0, delivering = 0;
             int     voiceOnly = 0;   // dedicated match: the helper carries voice only (no melee, slot 0 is a player)
-            SOCKET  s = INVALID_SOCKET;
+            engine::net::Socket s = engine::net::kInvalid;
             uint64_t nextOpen = 0, nextHello = 0, nextPing = 0;
             float   rtt[kMaxNetPlayers]{};
             uint64_t pongMs[kMaxNetPlayers]{};
@@ -168,7 +213,7 @@ namespace net::direct {
         {
             if (slot < 0 || slot >= kMaxNetPlayers)
                 return false;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::NowMs();
             const uint32_t h = Hash(type, buf, len);
             for (int k = 0; k < kRing; k++) {
                 int i = (g_nd.ri - 1 - k + kRing * 2) % kRing;
@@ -215,45 +260,46 @@ namespace net::direct {
             return ok;
         }
 
-        void Raw(int dst, uint8_t kind, const uint8_t* pl, int plen)
+        void Raw(int dst, uint8_t kind, const void* pl, int plen)
         {
-            uint8_t m[kMaxWire];
-            if (g_nd.s == INVALID_SOCKET || !pl || plen < 0 || plen > kMaxWire - 3)
+            using Frame = DirectFrame<kMaxWire - sizeof(DirectHead)>;
+            Frame f{};
+            if (g_nd.s == engine::net::kInvalid || !pl || plen < 0
+                || plen > static_cast<int>(sizeof f.payload))
                 return;
-            m[0] = kData;
-            m[1] = static_cast<uint8_t>(dst);
-            m[2] = kind;
+            f.head = DirectHead{ kData, static_cast<uint8_t>(dst), kind };
             if (plen)
-                memcpy(m + 3, pl, static_cast<size_t>(plen));
-            send(g_nd.s, reinterpret_cast<const char*>(m), 3 + plen, 0);
+                memcpy(f.payload, pl, static_cast<size_t>(plen));
+            engine::net::Send(g_nd.s, &f, static_cast<int>(sizeof f.head) + plen);
         }
 
         void Open()
         {
             sockaddr_in a{};
+            engine::net::UdpAddr to{};
             int vo = 0;
             // not a Steam-helper match (ip != 127.0.0.1 || !port): a server-relay match has nothing,
             // EXCEPT a dedicated match, where voice still goes direct to the helper's own port.
-            const bool steamHelper = net::transport::RelayEndpoint(&a) && ntohs(a.sin_port) != 0;
+            const bool steamHelper = net::transport::RelayEndpoint(&a) && engine::net::FromNetwork16(a.sin_port) != 0;
             if (!steamHelper) {
                 if (!Dedicated() || VoiceHelperPort() <= 0)
                     return;                      // not a Steam-helper match / dedicated voice off
-                a = sockaddr_in{};
-                a.sin_family = AF_INET;
-                a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   // 127.0.0.1
-                a.sin_port = htons(static_cast<uint16_t>(VoiceHelperPort()));
+                to.ip = 0x7f000001u;              // 127.0.0.1
+                to.port = static_cast<uint16_t>(VoiceHelperPort());
                 vo = 1;                          // voice only: no melee either way
+            } else {
+                to.ip = engine::net::FromNetwork32(a.sin_addr.s_addr);
+                to.port = engine::net::FromNetwork16(a.sin_port);
             }
             if (net::EnsureWinsock() != 0)
                 return;
 
-            const SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-            if (s == INVALID_SOCKET)
+            const engine::net::Socket s = engine::net::OpenUdp();
+            if (s == engine::net::kInvalid)
                 return;
-            u_long nb = 1;
-            ioctlsocket(s, FIONBIO, &nb);
-            if (connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof(a)) == SOCKET_ERROR) {
-                closesocket(s);
+            engine::net::NonBlocking(s);
+            if (!engine::net::Connect(s, to)) {
+                engine::net::Close(s);
                 return;
             }
             g_nd.s = s;
@@ -263,14 +309,14 @@ namespace net::direct {
             TO1_LOG(vo
                     ? "direct path (dedicated match, voice only): socket to the helper on 127.0.0.1:%u\n"
                     : "direct melee path: socket to the helper on 127.0.0.1:%u\n",
-                static_cast<unsigned>(ntohs(a.sin_port)));
+                static_cast<unsigned>(to.port));
         }
 
         void Close()
         {
-            if (g_nd.s != INVALID_SOCKET) {
-                closesocket(g_nd.s);
-                g_nd.s = INVALID_SOCKET;
+            if (g_nd.s != engine::net::kInvalid) {
+                engine::net::Close(g_nd.s);
+                g_nd.s = engine::net::kInvalid;
             }
             g_nd.up = 0;
             memset(g_nd.rtt, 0, sizeof g_nd.rtt);
@@ -280,30 +326,37 @@ namespace net::direct {
 
         void HandleDatagram(const uint8_t* b, int n, uint64_t now)
         {
-            if (b[0] == kAck) {
+            if (!b || n < static_cast<int>(sizeof(HelperOp)))
+                return;
+            HelperOp op{};
+            memcpy(&op, b, sizeof op);
+            if (op.op == kAck) {
                 if (!g_nd.up) {
                     g_nd.up = 1;
                     TO1_LOG("direct melee path: helper supports it\n");
                 }
                 return;
             }
-            if (b[0] != kData || n < 4)
+            if (op.op != kData || n < static_cast<int>(sizeof(DirectHead)) + 1)
                 return;
             engine::perf::CostScope cost5(engine::perf::kCostApply5);   // msg 5 (direct payload) apply
 
-            const int src = b[1];
-            const uint8_t kind = b[2];
+            DirectHead h{};
+            memcpy(&h, b, sizeof h);
+            const uint8_t* pay = b + sizeof h;
+            const int plen = n - static_cast<int>(sizeof h);
+            const int src = h.slot;
             if (src >= kMaxNetPlayers)
                 return;   // ext accepts slot 0 too: voice is direct from every role
 
-            if (kind == kKindPing && n >= 11) {
-                Raw(src, kKindPong, b + 3, 8);
+            if (h.kind == kKindPing && plen >= static_cast<int>(sizeof(PingTime))) {
+                Raw(src, kKindPong, pay, sizeof(PingTime));
                 return;
             }
-            if (kind == kKindPong && n >= 11) {
-                double t = 0.0;
-                memcpy(&t, b + 3, 8);
-                const double rtt = engine::frame::NowMs() - t;
+            if (h.kind == kKindPong && plen >= static_cast<int>(sizeof(PingTime))) {
+                PingTime pt{};
+                memcpy(&pt, pay, sizeof pt);
+                const double rtt = engine::frame::NowMs() - pt.t;
                 if (rtt > 0.0 && rtt < 3000.0) {
                     g_nd.rtt[src] = g_nd.rtt[src] > 0.0f
                         ? g_nd.rtt[src] * 0.75f + static_cast<float>(rtt) * 0.25f
@@ -312,17 +365,23 @@ namespace net::direct {
                 }
                 return;
             }
-            if (kind == kKindVoice && n > 3) { VoiceReceive(static_cast<uint32_t>(src), b + 3, n - 3, 1); return; }   // kind 4 voice
-            if (kind == kKindMessage && n >= 5 && !g_nd.voiceOnly) {   // no melee copies in a voice-only match
-                const uint8_t type = b[3];
-                const uint8_t len = static_cast<uint8_t>(n - 4);
-                if (!Eligible(type, b + 4, len))
+            if (h.kind == kKindVoice && plen > 0) {   // kind 4 voice
+                VoiceReceive(static_cast<uint32_t>(src), pay, plen, 1);
+                return;
+            }
+            if (h.kind == kKindMessage && plen >= static_cast<int>(sizeof(MessageHead)) + 1
+                && !g_nd.voiceOnly) {   // no melee copies in a voice-only match
+                MessageHead mh{};
+                memcpy(&mh, pay, sizeof mh);
+                const uint8_t type = mh.type;
+                const uint8_t len = static_cast<uint8_t>(plen - static_cast<int>(sizeof mh));
+                if (!Eligible(type, pay + sizeof mh, len))
                     return;
                 g_nd.rx[src]++;
-                if (Dup(src, type, b + 4, len, 1))
+                if (Dup(src, type, pay + sizeof mh, len, 1))
                     return;                      // the relay copy came first
                 g_nd.delivering = 1;
-                net::replication::HandleNetEvent(static_cast<uint8_t>(src), type, b + 4, len);
+                net::replication::HandleNetEvent(static_cast<uint8_t>(src), type, pay + sizeof mh, len);
                 g_nd.delivering = 0;
             }
         }
@@ -352,35 +411,35 @@ namespace net::direct {
         const bool inMatch = net::gui2::InMatch()
             && net::session::Role() != NetRole::None;
         if (!inMatch) {
-            if (g_nd.s != INVALID_SOCKET)
+            if (g_nd.s != engine::net::kInvalid)
                 Close();
             return;
         }
-        if (g_nd.s == INVALID_SOCKET) {
+        if (g_nd.s == engine::net::kInvalid) {
             if (now < g_nd.nextOpen)
                 return;
             g_nd.nextOpen = now + kOpenMs;
             Open();
-            if (g_nd.s == INVALID_SOCKET)
+            if (g_nd.s == engine::net::kInvalid)
                 return;
         }
         if (now >= g_nd.nextHello) {
             const uint8_t h = kHello;
-            send(g_nd.s, reinterpret_cast<const char*>(&h), 1, 0);
+            engine::net::Send(g_nd.s, &h, 1);
             g_nd.nextHello = now + (g_nd.up ? kHelloUpMs : kHelloMs);
         }
         if (g_nd.up && now >= g_nd.nextPing) {
             g_nd.nextPing = now + kPingMs;
-            double t = engine::frame::NowMs();
+            const PingTime t{ engine::frame::NowMs() };
             const int me = net::session::MySlot();
             for (int s = g_nd.voiceOnly ? 0 : 1; s < kMaxNetPlayers; s++)   // slot 0 is a player in a dedicated match
                 if (s != me)
-                    Raw(s, kKindPing, reinterpret_cast<const uint8_t*>(&t), 8);
+                    Raw(s, kKindPing, &t, sizeof t);
         }
 
         for (int k = 0; k < 64; k++) {
             uint8_t b[700];   // kind-4 voice packets are larger than melee (was 400)
-            const int n = recv(g_nd.s, reinterpret_cast<char*>(b), sizeof b, 0);
+            const int n = engine::net::Recv(g_nd.s, b, static_cast<int>(sizeof b));
             if (n <= 0)
                 break;
             HandleDatagram(b, n, now);
@@ -412,15 +471,15 @@ namespace net::direct {
             return;                              // the host already talks to everybody
 
         const int me = net::session::MySlot();
-        uint8_t m[1 + kMaxPayload];
-        m[0] = type;
-        memcpy(m + 1, data, size);
+        MessagePayload m{};
+        m.head.type = type;
+        memcpy(m.body, data, size);
         for (int s = 1; s < kMaxNetPlayers; s++) {
             if (targetSlot != kBroadcastSlot && targetSlot != s)
                 continue;
             if (s == me || !Use(s))
                 continue;
-            Raw(s, kKindMessage, m, 1 + size);
+            Raw(s, kKindMessage, &m, sizeof m.head + size);
             g_nd.tx[s]++;
         }
     }
@@ -437,20 +496,20 @@ namespace net::direct {
     void SendVoice(uint8_t dst, const uint8_t* pl, int plen)
     {
         constexpr int kVoiceWire = 700;   // voice packets are larger than melee (ext uint8_t m[700])
-        if (g_nd.s == INVALID_SOCKET || !pl || plen < 0 || plen > kVoiceWire - 3)
+        using Frame = DirectFrame<kVoiceWire - sizeof(DirectHead)>;
+        Frame f{};
+        if (g_nd.s == engine::net::kInvalid || !pl || plen < 0
+            || plen > static_cast<int>(sizeof f.payload))
             return;
-        uint8_t m[kVoiceWire];
-        m[0] = kData;
-        m[1] = dst;
-        m[2] = kKindVoice;
+        f.head = DirectHead{ kData, dst, kKindVoice };
         if (plen)
-            memcpy(m + 3, pl, static_cast<size_t>(plen));
-        send(g_nd.s, reinterpret_cast<const char*>(m), 3 + plen, 0);
+            memcpy(f.payload, pl, static_cast<size_t>(plen));
+        engine::net::Send(g_nd.s, &f, static_cast<int>(sizeof f.head) + plen);
     }
 
     bool VoiceDirectOk(uint8_t slot)
     {
-        if (!g_nd.up || g_nd.s == INVALID_SOCKET || slot >= kMaxNetPlayers) return false;
+        if (!g_nd.up || g_nd.s == engine::net::kInvalid || slot >= kMaxNetPlayers) return false;
         return g_nd.pongMs[slot] != 0 && GetTickCount64() - g_nd.pongMs[slot] < kPongFreshMs;
     }
 

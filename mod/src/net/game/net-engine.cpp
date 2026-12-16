@@ -1,24 +1,56 @@
+// ported from the net-side engine calls (ext netengine.c / netdirect.c)
+//
+// net-engine is NET policy, not engine surface: it is the net owners' typed
+// doorway into the game's own processes (kill / state / melee / weapon calls),
+// and it depends on net-side owners (NetPlayer, net sids, net-patches). Moving
+// it under engine/ would invert that dependency -- engine/ must not know about
+// net -- and would mix match policy with the engine's own binary views. The
+// object layouts it reads live in engine/types/*.hpp, the RVAs in
+// engine/core/exec/addresses.hpp, and this file stays in net/game.
+
 #include "net-engine.hpp"
 #include "net-player.hpp"
 #include "net-patches.hpp"
 #include "net-debug.hpp"
 
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/types/attack-info.hpp"
+#include "engine/types/melee.hpp"
+#include "engine/types/process.hpp"
+#include "engine/types/weapon.hpp"
+
 namespace net::engine {
+
+    using ::engine::types::AttackInfo;
+    using ::engine::types::IkController;
+    using ::engine::types::Player;
+    using ::engine::types::PlayerAnimParamsView;
+    using ::engine::types::PlayerBodyView;
+    using ::engine::types::PlayerGunSideView;
+    using ::engine::types::PlayerIkView;
+    using ::engine::types::PlayerInventoryView;
+    using ::engine::types::PlayerMeleeView;
+    using ::engine::types::PlayerVTable;
+    using ::engine::types::Process;
+    using ::engine::types::WeaponList;
+    using ::engine::types::WeaponView;
 
     const char* KillProcess(uintptr_t process)
     {
-        static auto fn = GameFn<const char* (__fastcall*)(uintptr_t)>(0x1341470);
+        static const auto fn =
+            ::engine::exe::Function<const char* (__fastcall*)(uintptr_t)>(::engine::addresses::kProcKill);
         return fn(process);
     }
 
     void ForceMeleeAction(uintptr_t player, StringId64 sid)
     {
         if (!player) return;
-        uintptr_t ctrl = *reinterpret_cast<uintptr_t*>(player + 0x3108);
-        if (!ctrl) return;
-        uintptr_t vt = *reinterpret_cast<uintptr_t*>(ctrl);
-        uintptr_t fn = *reinterpret_cast<uintptr_t*>(vt + 296);
-        reinterpret_cast<void(__fastcall*)(uintptr_t, uint64_t)>(fn)(ctrl, sid);
+        auto* pl = reinterpret_cast<PlayerMeleeView*>(player);
+        const ::engine::types::MeleeController* ctrl = pl->meleeController;
+        if (!ctrl || !ctrl->vtable || !ctrl->vtable->stopAction) return;
+        reinterpret_cast<void(__fastcall*)(uintptr_t, uint64_t)>(ctrl->vtable->stopAction)(
+            reinterpret_cast<uintptr_t>(ctrl), sid);
     }
 
     void StopMeleeAction(StringId64 entity)
@@ -30,7 +62,8 @@ namespace net::engine {
 
     void RequestState(uintptr_t player, uintptr_t descriptor)
     {
-        auto fn = GameFn<__int64(*)(uintptr_t, uintptr_t)>(0x1342560);
+        static const auto fn =
+            ::engine::exe::Function<__int64(*)(uintptr_t, uintptr_t)>(::engine::addresses::kProcRequestState);
         fn(player, descriptor);
     }
 
@@ -38,16 +71,19 @@ namespace net::engine {
     {
         if (playerPtr == 0) return 0;
 
-        uintptr_t v3 = *reinterpret_cast<uintptr_t*>(playerPtr + 12128);
-        if (v3 == 0) return 0;
+        const auto* pl = reinterpret_cast<const Player*>(playerPtr);
+        const uintptr_t itemCtrl = pl->itemController;
+        if (itemCtrl == 0) return 0;
 
-        auto GetWeapon = GameFn<uintptr_t(__fastcall*)(uintptr_t)>(0xBDC1F0);
-        uintptr_t v4 = GetWeapon(v3);
-        if (v4 == 0) return 0;
+        static const auto getWeapon =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t)>(::engine::addresses::kItemCtrlHeldWeapon);
+        const uintptr_t weapon = getWeapon(itemCtrl);
+        if (weapon == 0) return 0;
 
-        char v7[24];
-        auto GetWeaponId = GameFn<uintptr_t(__fastcall*)(uintptr_t, char*)>(0x1163D80);
-        uintptr_t result = GetWeaponId(v4, v7);
+        char out[24];
+        static const auto getWeaponId =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t, char*)>(::engine::addresses::kWeaponDefId);
+        const uintptr_t result = getWeaponId(weapon, out);
         return *reinterpret_cast<uint64_t*>(result);
     }
 
@@ -55,18 +91,22 @@ namespace net::engine {
     {
         if (!process) return 0;
 
-        const uintptr_t list = *reinterpret_cast<uintptr_t*>(process + 0x3020);
+        const auto* inv = reinterpret_cast<const PlayerInventoryView*>(process);
+        const WeaponList* list = inv->weapons;
         if (!list) return 0;
 
-        const uint32_t count = *reinterpret_cast<uint32_t*>(list + 0xA0);
+        const uint32_t count = list->count;
         if (!count || count > 64) return 0;
 
-        auto listGetAt = GameFn<uintptr_t(__fastcall*)(uintptr_t, int)>(0x1E236A0);
-        auto asWeapon = GameFn<uintptr_t(__fastcall*)(uintptr_t)>(0x1160970);
-        auto isFirearm = GameFn<uintptr_t(__fastcall*)(uintptr_t)>(0x11619F0);
+        static const auto listGetAt =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t, int)>(::engine::addresses::kProcessListGetAt);
+        static const auto asWeapon =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t)>(::engine::addresses::kHeldAsWeapon);
+        static const auto isFirearm =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t)>(::engine::addresses::kWeaponIsFirearm);
 
         for (uint32_t i = 0; i < count; ++i) {
-            const uintptr_t held = listGetAt(list, static_cast<int>(i));
+            const uintptr_t held = listGetAt(reinterpret_cast<uintptr_t>(list), static_cast<int>(i));
             if (!held) continue;
             const uintptr_t weapon = asWeapon(held);
             if (weapon && isFirearm(weapon)) return weapon;
@@ -85,9 +125,11 @@ namespace net::engine {
         }
         if (lenSq <= 0.0f) return false;
 
-        alignas(16) float vel[4] = { vel3[0], vel3[1], vel3[2], 0.0f };
-        memcpy(reinterpret_cast<void*>(weapon + 0xF40), vel, sizeof(vel));
-        *reinterpret_cast<uint8_t*>(weapon + 0xF30) = 1;
+        auto* w = reinterpret_cast<WeaponView*>(weapon);
+        for (int i = 0; i < 3; ++i)
+            w->launchVelocity[i] = vel3[i];
+        w->launchVelocity[3] = 0.0f;
+        w->launchArmed = 1;
         return true;
     }
 
@@ -121,19 +163,21 @@ namespace net::engine {
             if (e.weaponSid == weapon) { skeleton = e.skeleton; break; }
         }
 
-        *reinterpret_cast<uint8_t*>(player + 0x608) = skeleton; // NOTE: skel override hooks will probably interfere
+        reinterpret_cast<PlayerBodyView*>(player)->skeleton = skeleton; // NOTE: skel override hooks will probably interfere
     }
 
     StringId64 GetMeleeAction(uintptr_t playerPtr)
     {
         if (playerPtr == 0) return 0;
-        uintptr_t vtable = *reinterpret_cast<uintptr_t*>(playerPtr);
-        auto getMeleeAction = reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(
-            *reinterpret_cast<uintptr_t*>(vtable + 3728));
-        uintptr_t result = getMeleeAction(playerPtr);
+        const auto* pl = reinterpret_cast<const Player*>(playerPtr);
+        const auto* vt = reinterpret_cast<const PlayerVTable*>(pl->process.vtable);
+        if (!vt || !vt->getMeleeAction) return 0;
+        const uintptr_t result =
+            reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(vt->getMeleeAction)(playerPtr);
         if (!result) return 0;
 
-        auto getSymbol = GameFn<uintptr_t(__fastcall*)(uintptr_t)>(0xEDE220);
+        static const auto getSymbol =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t)>(::engine::addresses::kSymbolOf);
         return *reinterpret_cast<uint64_t*>(getSymbol(result));
     }
 
@@ -141,26 +185,29 @@ namespace net::engine {
     {
         if (!target || !attacker) return false;
 
-        auto ctor = (uintptr_t(__fastcall*)(uintptr_t, int))(g_base + 0x394C10);
-        auto fire = (uint8_t(__fastcall*)(uintptr_t, uintptr_t))(g_base + 0x395360);
+        static const auto ctor =
+            ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t, int)>(::engine::addresses::kAttackInfoCtor);
+        static const auto fire =
+            ::engine::exe::Function<uint8_t(__fastcall*)(uintptr_t, uintptr_t)>(::engine::addresses::kAttackInfoFire);
 
-        uint8_t* ai = (uint8_t*)calloc(1, 2700);
-        ctor((uintptr_t)ai, 0);  // 0 = bullet
+        auto* ai = reinterpret_cast<AttackInfo*>(calloc(1, ::engine::types::kAttackInfoBytes));
+        ctor(reinterpret_cast<uintptr_t>(ai), 0);  // 0 = bullet
 
-        *(uintptr_t*)(ai + 8) = *(uintptr_t*)(attacker + 128);  // attacker handle
-        *(uint32_t*)(ai + 16) = *(uint32_t*)(attacker + 148);  // attacker instance
-        *(uint64_t*)(ai + 32) = weapon;
-        *(uint64_t*)(ai + 40) = ammo;
-        *(float*)(ai + 64) = damage;
-        memcpy(ai + 272, (void*)(target + 256), 80);
-        memcpy(ai + 2272, (void*)(target + 256), 80);
-        memcpy(ai + 2384, (void*)(attacker + 256), 80);
-        *(uint32_t*)(ai + 2464) = 1;       // projectile type
-        *(uint64_t*)(ai + 2472) = weapon;
-        *(uint8_t*)(ai + 2484) = headshot ? 0x01 : 0x00;
+        const auto* att = reinterpret_cast<const Process*>(attacker);
+        ai->attackerHandle = att->handleSlot;          // attacker handle
+        ai->attackerInstance = att->id;                // attacker instance
+        ai->weapon = weapon;
+        ai->ammo = ammo;
+        ai->damage = damage;
+        memcpy(ai->targetXform, reinterpret_cast<void*>(target + 256), sizeof ai->targetXform);
+        memcpy(ai->targetXform2, reinterpret_cast<void*>(target + 256), sizeof ai->targetXform2);
+        memcpy(ai->attackerXform, reinterpret_cast<void*>(attacker + 256), sizeof ai->attackerXform);
+        ai->projectileType = 1;                         // projectile type
+        ai->weapon2 = weapon;
+        ai->hitFlags.raw = headshot ? 0x01 : 0x00;
 
         uint8_t result = 0;
-        __try { result = fire((uintptr_t)ai, target); }
+        __try { result = fire(reinterpret_cast<uintptr_t>(ai), target); }
         __except (EXCEPTION_EXECUTE_HANDLER) {}
 
         free(ai);
@@ -172,14 +219,12 @@ namespace net::engine {
     float GetWeaponIkFade(uintptr_t player)
     {
         if (!player) return 0.0f;
-        const uintptr_t ctrl = *reinterpret_cast<uintptr_t*>(player + 0x2FC8);
-        if (!ctrl) return 0.0f;
-        const uintptr_t vt = *reinterpret_cast<uintptr_t*>(ctrl);
-        if (!vt) return 0.0f;
-        const uintptr_t fn = *reinterpret_cast<uintptr_t*>(vt + 0x238);
-        if (!fn) return 0.0f;
+        const IkController* ctrl = reinterpret_cast<PlayerIkView*>(player)->ikController;
+        if (!ctrl || !ctrl->vtable || !ctrl->vtable->getFade) return 0.0f;
 
-        const float f = reinterpret_cast<float(__fastcall*)(uintptr_t)>(fn)(ctrl);
+        const float f =
+            reinterpret_cast<float(__fastcall*)(uintptr_t)>(ctrl->vtable->getFade)(
+                reinterpret_cast<uintptr_t>(ctrl));
         if (!(f > 0.0f)) return 0.0f;      // also rejects NaN
         return (f > 1.0f) ? 1.0f : f;
     }
@@ -194,7 +239,8 @@ namespace net::engine {
         StringId64 CurrentAttachPoint(uintptr_t obj)
         {
             if (!obj) return 0;
-            static auto getAp = GameFn<uint64_t * (__fastcall*)(uintptr_t, uint64_t*)>(0x1CD4870);
+            static const auto getAp =
+                ::engine::exe::Function<uint64_t * (__fastcall*)(uintptr_t, uint64_t*)>(::engine::addresses::kAttachPointOf);
             uint64_t sid = 0;
             getAp(obj, &sid);
             return sid;
@@ -204,17 +250,16 @@ namespace net::engine {
     uintptr_t GetNpcWeapon(uintptr_t npc)
     {
         if (!npc) return 0;
-        const uintptr_t vt = *reinterpret_cast<uintptr_t*>(npc);
-        if (!vt) return 0;
-        const uintptr_t fn = *reinterpret_cast<uintptr_t*>(vt + 0xD38);
-        if (!fn) return 0;
-        return reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(fn)(npc);
+        const auto* proc = reinterpret_cast<const Process*>(npc);
+        const auto* vt = reinterpret_cast<const PlayerVTable*>(proc->vtable);
+        if (!vt || !vt->getNpcWeapon) return 0;
+        return reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(vt->getNpcWeapon)(npc);
     }
 
     bool IsAimSideSwapped(uintptr_t player)
     {
         // Player::GunSide, DWORD at 0x4820. 1 = default, 0 = swapped.
-        return player && *reinterpret_cast<const uint32_t*>(player + 0x4820) == 0;
+        return player && reinterpret_cast<const PlayerGunSideView*>(player)->gunSide == 0;
     }
 
     bool AttachWeaponToCorrectHand(uintptr_t character, uint64_t weaponSid, bool mirrored)
@@ -224,8 +269,10 @@ namespace net::engine {
         const uintptr_t weapon = GetNpcWeapon(character);
         if (!weapon) return false;
 
-        static auto getArmIndex = GameFn<bool(__fastcall*)(uint64_t, uintptr_t)>(0x1161390);
-        static auto weaponAnimType = GameFn<uint32_t(__fastcall*)(uintptr_t)>(0x1163A40);
+        static const auto getArmIndex =
+            ::engine::exe::Function<bool(__fastcall*)(uint64_t, uintptr_t)>(::engine::addresses::kWeaponArmIndex);
+        static const auto weaponAnimType =
+            ::engine::exe::Function<uint32_t(__fastcall*)(uintptr_t)>(::engine::addresses::kWeaponAnimType);
 
         bool wantRight = getArmIndex(weaponSid, 0);
 
@@ -236,14 +283,13 @@ namespace net::engine {
 
         if (CurrentAttachPoint(weapon) == want) return true;
 
-        const ProcessRef owner{
-            *reinterpret_cast<uintptr_t*>(character + 0x80),
-            *reinterpret_cast<uint32_t*>(character + 0x94), 0 };
+        const auto* proc = reinterpret_cast<const Process*>(character);
+        const ProcessRef owner{ proc->handleSlot, proc->id, 0 };
         if (!owner.handle || !owner.instanceId) return false;
 
         alignas(16) static const float kIdentityXform[8] = { 0, 0, 0, 0, 0, 0, 0, 1.0f };
 
-        static auto attach = GameFn<AttachFn>(0x1CD2140);
+        static const auto attach = ::engine::exe::Function<AttachFn>(::engine::addresses::kWeaponAttach);
         const bool ok = attach(weapon, "", 0, "", &owner,
             want, kIdentityXform) != 0;
         if (!ok) {

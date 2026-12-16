@@ -94,4 +94,26 @@ namespace engine::types {
     };
     static_assert(offsetof(ProcessAnim, anim) == 0x1b8);
 
+    // The anim leaf lookup result the door hook reads: the resolved state at +0x10.
+    struct AnimLeafResult {
+        std::uint8_t  reserved00[0x10];
+        std::uint64_t state;             // +0x10
+    };
+    static_assert(offsetof(AnimLeafResult, state) == 0x10);
+
+    // The animation-parameter blob the shoulder owner pushes params into. Only
+    // the slot high-water counters and the slot allocator state are touched; the
+    // engine keeps the high-water in both +0x10 and +0xF8 and the higher wins.
+    struct AnimParamBlob {
+        std::uint8_t   reserved00[0x10];
+        std::uint64_t  paramHigh;     // +0x10
+        std::uint8_t   reserved18[0xB8 - 0x18];
+        std::uintptr_t slotAlloc;     // +0xB8  slot allocator state
+        std::uint8_t   reservedC0[0xF8 - 0xC0];
+        std::uint64_t  paramHigh2;    // +0xF8
+    };
+    static_assert(offsetof(AnimParamBlob, paramHigh) == 0x10);
+    static_assert(offsetof(AnimParamBlob, slotAlloc) == 0xB8);
+    static_assert(offsetof(AnimParamBlob, paramHigh2) == 0xF8);
+
 } // namespace engine::types

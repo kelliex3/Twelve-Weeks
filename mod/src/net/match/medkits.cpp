@@ -1,4 +1,5 @@
 #include "medkits.hpp"
+#include "net/game/peertrust.hpp"
 #include "net/match/match.hpp"
 
 #include "medkits-table.hpp"
@@ -112,7 +113,10 @@ namespace net::match::medkits {
         if (!g_shared) return;                                  // per-player kits
         if (data[0] != 2) return;                               // MSG_MEDKIT op2 taken
         const int ki = data[1], n = static_cast<int>(static_cast<int8_t>(data[2]));
-        if (ki < 0 || ki >= g.n) return;
+        if (ki < 0 || ki >= g.n) {
+            net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64());
+            return;
+        }
         Kit& c = g.k[ki];
         if (n > c.taken) c.taken = n;
         if (c.st == core::kHold && c.cycle - 1 == n) {

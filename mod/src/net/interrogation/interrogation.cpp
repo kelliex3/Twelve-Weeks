@@ -631,7 +631,7 @@ namespace net::interrogation {
         static uint64_t last_death_frame = 0;
         if (engine::frame::Count() - last_death_frame >= 10) {
             last_death_frame = engine::frame::Count();
-            const uint64_t d = DC::Call<"character-is-dead?">(SID("player"));
+            const uint64_t d = ENTITY::IS_DEAD(SID("player"));
             const int dead = d != ~0ULL && (d & 0xff);
             static int me_dead = 0;
             if (dead && !me_dead && !(g_victim_at

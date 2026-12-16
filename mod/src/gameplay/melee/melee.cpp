@@ -2,7 +2,7 @@
 #include "engine/script/script.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/vtable.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "engine/core/math.hpp"
 #include "net-player.hpp"
 #include "net-session.hpp"
@@ -445,7 +445,7 @@ namespace gameplay::melee {
                 const NetPlayer& victim = NetPlayers::BySlot(exec.slot);
                 if (exec.slot < 0 || !victim.IsActiveRemote() || victim.npcSid != exec.npcSid ||
                     victim.dead || victim.dying ||
-                    DC::Call<"character-is-dead?">(exec.npcSid) != 0) {
+                    ENTITY::IS_DEAD(exec.npcSid) != 0) {
                     FinishExecution("victim died before the move started");
                     return;
                 }
@@ -466,7 +466,7 @@ namespace gameplay::melee {
 
             NetPlayers::BySlot(exec.slot).ReleaseToEngine();
 
-            const uint64_t started = DC::Call<"start-melee-action">(SID("player"), exec.npcSid, kExecutionMove, 0ull, 0ull, 1ull, 0ull, 0ull);
+            const uint64_t started = MELEE::START_ACTION(SID("player"), exec.npcSid, kExecutionMove, 0ull, 0ull, 1ull, 0ull, 0ull);
             TO1_LOG("[MELEE] execution %llx on slot%d at %.2f m -> started=%llu\n",
                 static_cast<unsigned long long>(kExecutionMove), exec.slot, dist,
                 static_cast<unsigned long long>(started));
@@ -546,7 +546,7 @@ namespace gameplay::melee {
 
         const uint64_t move = MELEE::GET_CURRENT_MELEE_ACTION(SID("player"));
         const uint64_t defMove = MELEE::GET_CURRENT_MELEE_ACTION(s_execution.npcSid);
-        const bool dead = DC::Call<"character-is-dead?">(s_execution.npcSid) != 0;
+        const bool dead = ENTITY::IS_DEAD(s_execution.npcSid) != 0;
         if (move != s_lastLoggedMove || defMove != s_lastLoggedDefMove || dead != s_lastLoggedDead) {
             s_lastLoggedMove = move;
             s_lastLoggedDefMove = defMove;

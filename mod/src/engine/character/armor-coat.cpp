@@ -15,7 +15,7 @@
 #include "engine/script/entity/transform.hpp"
 #include "engine/types/process.hpp"
 #include "engine/types/prop.hpp"
-#include "engine/types/vtables.hpp"
+#include "engine/types/process.hpp"
 #include "log.hpp"
 
 #include <windows.h>
