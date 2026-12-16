@@ -9,6 +9,7 @@
 // unwound arrow has landed.
 
 #include <cmath>
+#include "engine/core/math.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -208,7 +209,8 @@ namespace net::match::expbow2013::core {
             const float dx = posOrNull[0] - tr.p[0];
             const float dy = posOrNull[1] - tr.p[1];
             const float dz = posOrNull[2] - tr.p[2];
-            const float d2 = dx * dx + dy * dy + dz * dz;
+            const float dv[3] = { dx, dy, dz };
+            const float d2 = engine::math::SqLength(dv);
             const float* o = shooterNow ? shooterNow : tr.from;
             const float fx = posOrNull[0] - o[0];
             const float fy = posOrNull[1] - o[1];
@@ -224,7 +226,7 @@ namespace net::match::expbow2013::core {
                 tr.still = 0;
 
             if (tr.have && frame > tr.loc_f) {
-                const float v = std::sqrt(d2) / static_cast<float>(frame - tr.loc_f);
+                const float v = engine::math::Length(dv) / static_cast<float>(frame - tr.loc_f);
                 if (tr.armed) {
                     if (v > tr.vmax)
                         tr.vmax = v;

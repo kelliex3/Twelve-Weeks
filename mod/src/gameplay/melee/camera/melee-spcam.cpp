@@ -145,7 +145,7 @@ namespace gameplay::melee_spcam {
 
         // the line frame
         float ux = tq.Position.x - tp.Position.x, uz = tq.Position.z - tp.Position.z;
-        const float ul = engine::math::Len2(ux, uz);
+        const float ul = ::engine::math::Len2(ux, uz);
         if (ul < 0.2f) { ux = 0.0f; uz = 1.0f; } else { ux /= ul; uz /= ul; }
         // right of the line (+x is the body's LEFT when facing +z, the ext handedness,
         // so with u = forward the right is (-uz, ux))
@@ -189,13 +189,13 @@ namespace gameplay::melee_spcam {
                 const Vector3 lens{ camX, camY, camZ };
                 const float dx = lens.x - head.x, dy = lens.y - head.y, dz = lens.z - head.z;
                 const float d3[3] = { dx, dy, dz };
-                g.bmLen = engine::math::Length(d3);
+                g.bmLen = ::engine::math::Length(d3);
                 if (g.bmLen > 0.2f)
                     g.bmJob = engine::raycast::KickWorldRay(head, lens,
                         engine::raycast::kMaskStaticWorld, SID("player"));
             }
             // a clear answer shortens the lens distance
-            const float cur = engine::math::Len2(camX - tp.Position.x, camZ - tp.Position.z);
+            const float cur = ::engine::math::Len2(camX - tp.Position.x, camZ - tp.Position.z);
             if (g.bmClear >= 0.0f && g.bmClear < cur) {
                 if (cur > 0.1f) {
                     const float k = g.bmClear / cur;
@@ -213,7 +213,7 @@ namespace gameplay::melee_spcam {
             } else {
                 const float env = 1.0f - el / g.shakeDur;
                 const float peak = std::min(kShakePeak * g.shakeAmp, kShakeCap);
-                const float s = std::sin(el * engine::math::kTwoPi * g.shakeHz) * env * peak;
+                const float s = std::sin(el * ::engine::math::kTwoPi * g.shakeHz) * env * peak;
                 camX += rx * s;
                 camY += s * 0.5f;
                 camZ += rz * s;
@@ -225,12 +225,12 @@ namespace gameplay::melee_spcam {
         const float lz = tq.Position.z - camZ;
         const float ly = (tp.Position.y + 1.25f) - camY;
         const float targetYaw = std::atan2(lx, lz);
-        const float hl = engine::math::Len2(lx, lz);
+        const float hl = ::engine::math::Len2(lx, lz);
         const float targetPitch = std::atan2(ly, hl > 0.2f ? hl : 0.2f);
 
         // slew at SP's rates (2 rad/s azimuth, 2.3 rad/s look)
         const float maxStep = 2.0f * dt;
-        const float dyaw = std::remainder(targetYaw - g.yaw, engine::math::kTwoPi);
+        const float dyaw = std::remainder(targetYaw - g.yaw, ::engine::math::kTwoPi);
         g.yaw += std::clamp(dyaw, -maxStep, maxStep);
         const float dp = targetPitch - g.pitch;
         g.pitch += std::clamp(dp, -2.3f * dt, 2.3f * dt);
@@ -241,7 +241,7 @@ namespace gameplay::melee_spcam {
         fwd.x = std::sin(g.yaw);
         fwd.y = std::sin(g.pitch);
         fwd.z = std::cos(g.yaw) * std::cos(g.pitch);
-        const float fl = engine::math::Length(&fwd.x);
+        const float fl = ::engine::math::Length(&fwd.x);
         if (fl > 0.001f) { fwd.x /= fl; fwd.y /= fl; fwd.z /= fl; }
 
         const float upx = 0.0f, upy = 1.0f, upz = 0.0f;
@@ -249,7 +249,7 @@ namespace gameplay::melee_spcam {
         right.x = upy * fwd.z - upz * fwd.y;
         right.y = upz * fwd.x - upx * fwd.z;
         right.z = upx * fwd.y - upy * fwd.x;
-        const float rlen = engine::math::Length(&right.x);
+        const float rlen = ::engine::math::Length(&right.x);
         if (rlen > 0.001f) { right.x /= rlen; right.y /= rlen; right.z /= rlen; }
         Vector3 up;
         up.x = fwd.y * right.z - fwd.z * right.y;
@@ -279,7 +279,7 @@ namespace gameplay::melee_spcam {
         CAMERA::SET_CAMERA_POSITION(camPos, q);
         TO1_LOG("spcam: w=%.2f side=%.0f dist=%.2f yaw=%.1f pitch=%.1f cam=(%.2f %.2f %.2f)",
             static_cast<double>(g.w), static_cast<double>(side), static_cast<double>(g.dist),
-            static_cast<double>(g.yaw * engine::math::kRadToDeg), static_cast<double>(g.pitch * engine::math::kRadToDeg),
+            static_cast<double>(g.yaw * ::engine::math::kRadToDeg), static_cast<double>(g.pitch * ::engine::math::kRadToDeg),
             static_cast<double>(camPos.x), static_cast<double>(camPos.y), static_cast<double>(camPos.z));
     }
 

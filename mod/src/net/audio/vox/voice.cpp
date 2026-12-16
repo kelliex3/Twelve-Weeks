@@ -1,5 +1,11 @@
 #include "net/audio/vox/voice.hpp"
+#include "net/audio/vox/voice-internal.hpp"
+#include "engine/core/net/socket.hpp"
+#include "engine/audio/capture.hpp"
+#include "engine/core/exec/thread.hpp"
+#include "engine/core/time/frame.hpp"
 
+#include <iterator>
 #include <winsock2.h>
 #include <windows.h>
 
@@ -31,6 +37,8 @@
 #include <vector>
 
 namespace net::voice {
+    using namespace detail;
+
 namespace {
 
     namespace core = net::voice::core;
@@ -38,40 +46,18 @@ namespace {
     constexpr int kMaxPeers = kMaxNetPlayers;
 
     // waveIn (system winmm; loaded explicitly so we never proxy ourselves, like engine::pcm).
-    typedef MMRESULT (WINAPI *fn_wi_open)(LPHWAVEIN, UINT, LPCWAVEFORMATEX, DWORD_PTR, DWORD_PTR, DWORD);
-    typedef MMRESULT (WINAPI *fn_wi_prep)(HWAVEIN, LPWAVEHDR, UINT);
-    typedef MMRESULT (WINAPI *fn_wi_unprep)(HWAVEIN, LPWAVEHDR, UINT);
-    typedef MMRESULT (WINAPI *fn_wi_add)(HWAVEIN, LPWAVEHDR, UINT);
-    typedef MMRESULT (WINAPI *fn_wi_start)(HWAVEIN);
-    typedef MMRESULT (WINAPI *fn_wi_reset)(HWAVEIN);
-    typedef MMRESULT (WINAPI *fn_wi_close)(HWAVEIN);
-    constexpr int kNCap = 12;             // capture buffers queued with waveIn
     constexpr int kMicDevMax = 8;
 
-    struct TxFrame {
-        uint16_t seq = 0;
-        bool     end = false;
-        uint8_t  a16[core::kFrameBytes16]{};
-    };
+
 
     // dedicated match voice socket ([05][sid][src][dst][pkt], [06] bind/ack)
-    struct VoiceSock {
-        SOCKET s = INVALID_SOCKET;
-        uint32_t sid = 0;
-        uint8_t me = 0xFF;
-        char ip[16]{};
-        uint16_t port = 0;
-        uint64_t nextBindMs = 0, ackMs = 0, openedMs = 0;
-        bool logged = false;
-        uint32_t tx = 0, rx = 0, bad = 0;
-    };
+
 
     // out-of-match voice through the Steam helper's lobby room (ext g_lob), see voice.hpp.
     // UDP to 127.0.0.1:<helper port>: [06] hello every 5 s; [09][count][(idx,name)...] member
     // list; [08][voice packet] both ways.
-    constexpr int kLob = 12;    // ext VC_LOB
     struct Lob {
-        SOCKET   s = INVALID_SOCKET;
+        engine::net::Socket   s = engine::net::kInvalid;
         bool     ok = false, dead = false, on = false;
         int      n = 0;
         uint8_t  idx[kLob] = {};
@@ -83,73 +69,8 @@ namespace {
         uint32_t tx = 0, rx = 0, bad = 0, flood = 0, lists = 0;
         uint64_t rxMs[kLob] = {};
     };
-    void LobSend(const uint8_t* pkt, int n);   // defined below SendPkt
-
-    struct State {
         bool inited = false;
         bool on = true;                 // not off
-        bool modeOpen = false;          // open mic vs push to talk
-        bool prox = true;               // proximity chat with enemies
-        int  vk = 0x56;                 // 'V'
-        std::string padCmd;             // pad button command held = push to talk (ext pad mask)
-        float vad = 700.0f;
-        float gain = 1.0f;
-        bool testTone = false;
-        std::string testPath;
-        bool testlive = false;
-        bool lobOpen = false;
-        int  lobPort = 7777;
-        int  micDev = 0;
-
-        bool offLoaded = false, off = false;
-
-        std::atomic<bool> run{false};
-        std::atomic<int>  txWant{0};
-        std::atomic<int>  txing{0};
-        std::atomic<int>  levelMe{0};
-        HANDLE th = nullptr;
-        HANDLE ev = nullptr;
-        HWAVEIN wi = nullptr;
-        fn_wi_open wiOpen = nullptr;
-        fn_wi_prep wiPrep = nullptr;
-        fn_wi_unprep wiUnprep = nullptr;
-        fn_wi_add wiAdd = nullptr;
-        fn_wi_start wiStart = nullptr;
-        fn_wi_reset wiReset = nullptr;
-        fn_wi_close wiClose = nullptr;
-
-        std::atomic<uint32_t> txw{0}, txr{0};
-        TxFrame txq[core::kMaxTxQueue];
-        uint16_t seq = 0;
-        core::Adpcm e16;
-
-        bool agcOn = true;
-        core::Agc agc;
-        core::SpamDetector spam;
-        uint64_t spamCutUntilMs = 0;
-
-        // playback
-        std::mutex cs;
-        core::Talker talkers[kMaxPeers]{};
-        core::Flood flood[kMaxPeers]{};
-        uint64_t lastRxMs[kMaxPeers]{};
-        float level[kMaxPeers]{};
-        bool deadTalker[kMaxPeers]{};
-
-        // mute
-        std::vector<std::string> mute;
-        uint64_t nextCfgMs = 0;
-
-        // voice ban
-        int vbanLeft = 0;
-        uint64_t vbanMs = 0;
-        std::string vbanWhy;
-        std::vector<std::string> vbanNames;
-
-        bool wasInMatch = false;
-
-        VoiceSock vs;
-    } g;
 
     // ---------------------------------------------------------------- helpers
     bool VoiceOff()
@@ -237,11 +158,6 @@ namespace {
         return out[0] != 0;
     }
 
-    bool InMatchNow()
-    {
-        return g.on && net::gui2::InMatch() && net::session::Role() != NetRole::None;
-    }
-
     bool SlotActive(int slot)
     {
         if (slot < 0 || slot >= kMaxPeers) return false;
@@ -304,9 +220,9 @@ namespace {
             else want = g.txWant.load() != 0;
         }
         if (!forced) {
-            const bool spamHit = g.spam.Push(want, rms, ::GetTickCount64());
+            const bool spamHit = g.spam.Push(want, rms, engine::frame::Ms());
             if (spamHit) {
-                g.spamCutUntilMs = ::GetTickCount64() + 60000;
+                g.spamCutUntilMs = engine::frame::Ms() + 60000;
                 g.spam.ResetClock();
                 TO1_LOG("voice: mic spam - mic cut for 60 s\n");
             }
@@ -335,113 +251,20 @@ namespace {
         g.txw.store(w + 1);
     }
 
-    void SysWinmmLoad()
-    {
-        static HMODULE m = nullptr;
-        if (m) return;
-        char dir[MAX_PATH];
-        if (!::GetSystemDirectoryA(dir, MAX_PATH)) return;
-        std::strcat(dir, "\\winmm.dll");
-        m = ::LoadLibraryA(dir);
-        if (!m) return;
-        g.wiOpen   = (fn_wi_open)::GetProcAddress(m, "waveInOpen");
-        g.wiPrep   = (fn_wi_prep)::GetProcAddress(m, "waveInPrepareHeader");
-        g.wiUnprep = (fn_wi_unprep)::GetProcAddress(m, "waveInUnprepareHeader");
-        g.wiAdd    = (fn_wi_add)::GetProcAddress(m, "waveInAddBuffer");
-        g.wiStart  = (fn_wi_start)::GetProcAddress(m, "waveInStart");
-        g.wiReset  = (fn_wi_reset)::GetProcAddress(m, "waveInReset");
-        g.wiClose  = (fn_wi_close)::GetProcAddress(m, "waveInClose");
-        if (!g.wiOpen || !g.wiPrep || !g.wiUnprep || !g.wiAdd || !g.wiStart || !g.wiReset || !g.wiClose) {
-            g.wiOpen = nullptr;
-            TO1_LOG("voice: waveIn not found\n");
-        }
-    }
 
-    DWORD WINAPI CapThread(LPVOID)
-    {
-        WAVEFORMATEX wf{};
-        wf.wFormatTag = WAVE_FORMAT_PCM;
-        wf.nChannels = 1;
-        wf.nSamplesPerSec = core::kRateIn;
-        wf.nAvgBytesPerSec = core::kRateIn * 2;
-        wf.nBlockAlign = 2;
-        wf.wBitsPerSample = 16;
-        SysWinmmLoad();
-        if (!g.wiOpen) { g.run.store(false); return 0; }
 
-        int16_t cbuf[kNCap][core::kFrameSamples16];
-        WAVEHDR hdr[kNCap];
-        const UINT dev = g.micDev > 0 ? static_cast<UINT>(g.micDev - 1) : WAVE_MAPPER;
-        MMRESULT r = g.wiOpen(&g.wi, dev, &wf, reinterpret_cast<DWORD_PTR>(g.ev), 0, CALLBACK_EVENT);
-        if (r && dev != WAVE_MAPPER) r = g.wiOpen(&g.wi, WAVE_MAPPER, &wf, reinterpret_cast<DWORD_PTR>(g.ev), 0, CALLBACK_EVENT);
-        if (r) {
-            TO1_LOG("voice: no microphone (waveInOpen %u) - voice out off, voice in still plays\n", (unsigned)r);
-            g.run.store(false);
-            return 0;
-        }
-        for (int i = 0; i < kNCap; ++i) {
-            std::memset(&hdr[i], 0, sizeof hdr[i]);
-            hdr[i].lpData = reinterpret_cast<LPSTR>(cbuf[i]);
-            hdr[i].dwBufferLength = core::kFrameSamples16 * 2;
-            g.wiPrep(g.wi, &hdr[i], sizeof hdr[i]);
-            g.wiAdd(g.wi, &hdr[i], sizeof hdr[i]);
-        }
-        g.wiStart(g.wi);
-        TO1_LOG("voice: microphone open (16 kHz mono, %s)\n", g.modeOpen ? "open mic" : "push to talk");
-        int next = 0;
-        while (g.run.load()) {
-            ::WaitForSingleObject(g.ev, 100);
-            for (int k = 0; k < kNCap && (hdr[next].dwFlags & WHDR_DONE); ++k) {
-                WAVEHDR* h = &hdr[next];
-                if (h->dwBytesRecorded >= core::kFrameSamples16 * 2)
-                    FrameIn(cbuf[next], 0);
-                h->dwFlags &= ~WHDR_DONE;
-                h->dwBytesRecorded = 0;
-                if (g.run.load()) g.wiAdd(g.wi, h, sizeof *h);
-                next = (next + 1) % kNCap;
-            }
-        }
-        g.wiReset(g.wi);
-        for (int i = 0; i < kNCap; ++i) g.wiUnprep(g.wi, &hdr[i], sizeof hdr[i]);
-        g.wiClose(g.wi);
-        g.wi = nullptr;
-        TO1_LOG("voice: microphone closed\n");
-        return 0;
-    }
 
-    void CapStart()
-    {
-        if (g.th) return;
-        SysWinmmLoad();
-        if (!g.wiOpen) return;
-        if (!g.ev) g.ev = ::CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        g.txw.store(0); g.txr.store(0);
-        g.run.store(true);
-        g.th = ::CreateThread(nullptr, 0, CapThread, nullptr, 0, nullptr);
-        if (g.th) ::SetThreadPriority(g.th, THREAD_PRIORITY_ABOVE_NORMAL);
-    }
-
-    void CapStop()
-    {
-        if (!g.th) return;
-        g.run.store(false);
-        if (g.ev) ::SetEvent(g.ev);
-        ::WaitForSingleObject(g.th, 2000);
-        ::CloseHandle(g.th);
-        g.th = nullptr;
-        g.txing.store(0);
-    }
 
     // ---------------------------------------------------------------- transport
     bool VsOk(uint64_t nowMs)
     {
-        return g.vs.s != INVALID_SOCKET && g.vs.ackMs != 0 && nowMs - g.vs.ackMs < 3000;
+        return g.vs.s != engine::net::kInvalid && g.vs.ackMs != 0 && nowMs - g.vs.ackMs < 3000;
     }
 
     void VsClose()
     {
-        if (g.vs.s != INVALID_SOCKET) {
-            ::closesocket(g.vs.s);
+        if (g.vs.s != engine::net::kInvalid) {
+            engine::net::Close(g.vs.s);
             TO1_LOG("voice: match server voice socket closed (sent %u, got %u, refused %u)\n",
                 g.vs.tx, g.vs.rx, g.vs.bad);
         }
@@ -451,13 +274,13 @@ namespace {
     void VsSend(uint8_t dst, const uint8_t* pl, int plen)
     {
         uint8_t m[620];
-        if (g.vs.s == INVALID_SOCKET || plen < 0 || plen > static_cast<int>(sizeof m) - 7) return;
+        if (g.vs.s == engine::net::kInvalid || plen < 0 || plen > static_cast<int>(sizeof m) - 7) return;
         m[0] = 0x05;
         std::memcpy(m + 1, &g.vs.sid, 4);
         m[5] = g.vs.me;
         m[6] = dst;
         if (plen) std::memcpy(m + 7, pl, static_cast<size_t>(plen));
-        ::send(g.vs.s, reinterpret_cast<const char*>(m), 7 + plen, 0);
+        engine::net::Send(g.vs.s, m, 7 + plen);
         if (dst != 0xFF) ++g.vs.tx;
     }
 
@@ -466,20 +289,16 @@ namespace {
         unsigned b0 = 0, b1 = 0, b2 = 0, b3 = 0;
         if (std::sscanf(g.vs.ip, "%u.%u.%u.%u", &b0, &b1, &b2, &b3) != 4) return;
         net::EnsureWinsock();
-        SOCKET s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        if (s == INVALID_SOCKET) return;
-        sockaddr_in a{};
-        a.sin_family = AF_INET;
-        a.sin_port = ::htons(g.vs.port);
-        a.sin_addr.s_addr = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
-        unsigned long nb = 1;
-        if (::connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof a) == SOCKET_ERROR
-            || ::ioctlsocket(s, FIONBIO, &nb) != 0) {
-            ::closesocket(s);
+        const engine::net::Socket s = engine::net::OpenUdp();
+        if (s == engine::net::kInvalid) return;
+        const engine::net::UdpAddr to{ b0 | (b1 << 8) | (b2 << 16) | (b3 << 24),
+                                       static_cast<uint16_t>(g.vs.port) };
+        if (!engine::net::Connect(s, to) || !engine::net::NonBlocking(s)) {
+            engine::net::Close(s);
             return;
         }
         g.vs.s = s;
-        g.vs.openedMs = ::GetTickCount64();
+        g.vs.openedMs = engine::frame::Ms();
         TO1_LOG("voice: match server voice socket to %s:%u (session %08x, slot %u)\n",
             g.vs.ip, (unsigned)g.vs.port, (unsigned)g.vs.sid, (unsigned)g.vs.me);
     }
@@ -498,17 +317,17 @@ namespace {
             sid = info.sessionId;
             me = static_cast<uint8_t>(net::session::MySlot());
         }
-        if (sid == 0 || me >= kMaxPeers) { if (g.vs.s != INVALID_SOCKET) VsClose(); return; }
-        if (g.vs.s != INVALID_SOCKET &&
+        if (sid == 0 || me >= kMaxPeers) { if (g.vs.s != engine::net::kInvalid) VsClose(); return; }
+        if (g.vs.s != engine::net::kInvalid &&
             (g.vs.sid != sid || g.vs.me != me || g.vs.port != port || std::strcmp(g.vs.ip, ip)))
             VsClose();
-        if (g.vs.s == INVALID_SOCKET) {
+        if (g.vs.s == engine::net::kInvalid) {
             if (now < g.vs.nextBindMs) return;
             g.vs = VoiceSock{};
             g.vs.sid = sid; g.vs.me = me; g.vs.port = port;
             std::memcpy(g.vs.ip, ip, sizeof ip);
             VsOpen();
-            if (g.vs.s == INVALID_SOCKET) { g.vs.nextBindMs = now + 5000; return; }
+            if (g.vs.s == engine::net::kInvalid) { g.vs.nextBindMs = now + 5000; return; }
         }
         if (now >= g.vs.nextBindMs) { g.vs.nextBindMs = now + 1000; VsSend(0xFF, nullptr, 0); }
         for (int k = 0; k < 128; ++k) {
@@ -552,7 +371,7 @@ namespace {
             return;
         }
 
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const bool vs = VsOk(now);
         const int me = net::session::MySlot();
         float selfPos[3];
@@ -640,10 +459,6 @@ namespace {
     }
 
     // ---------------------------------------------------------------- receive
-    void PushInto(core::Talker& t, const core::PacketView& v, bool muted, uint64_t now, uint64_t lastRx)
-    {
-        (void)core::PushPacket(t, v, muted, now, lastRx);
-    }
 
 } // namespace
 
@@ -656,14 +471,14 @@ namespace {
     {
         if (slot >= static_cast<uint32_t>(kMaxPeers)) return false;
         std::lock_guard<std::mutex> lk(g.cs);
-        return g.lastRxMs[slot] && ::GetTickCount64() - g.lastRxMs[slot] < 300;
+        return g.lastRxMs[slot] && engine::frame::Ms() - g.lastRxMs[slot] < 300;
     }
 
     int Level(uint32_t slot)
     {
         if (slot >= static_cast<uint32_t>(kMaxPeers)) return 0;
         std::lock_guard<std::mutex> lk(g.cs);
-        const bool talk = g.lastRxMs[slot] && ::GetTickCount64() - g.lastRxMs[slot] < 300;
+        const bool talk = g.lastRxMs[slot] && engine::frame::Ms() - g.lastRxMs[slot] < 300;
         if (!talk) return 0;
         return g.level[slot] > 0.30f ? 3 : g.level[slot] > 0.12f ? 2 : 1;
     }
@@ -672,16 +487,9 @@ namespace {
     {
         char nm[32];
         if (!SlotName(slot, nm, sizeof nm)) return false;
-        return MutedName(nm);
+        return detail::MutedName(nm);
     }
 
-    bool MutedName(const char* name)
-    {
-        if (!name) return false;
-        for (const std::string& m : g.mute) if (NameEq(m, name)) return true;
-        for (const std::string& b : g.vbanNames) if (NameEq(b, name)) return true;
-        return false;
-    }
 
     bool VoiceBannedSlot(uint32_t slot)
     {
@@ -703,7 +511,7 @@ namespace {
         float lv;
         {
             std::lock_guard<std::mutex> lk(g.cs);
-            talk = g.lastRxMs[slot] && ::GetTickCount64() - g.lastRxMs[slot] < 300;
+            talk = g.lastRxMs[slot] && engine::frame::Ms() - g.lastRxMs[slot] < 300;
             lv = g.level[slot];
         }
         if (Muted(slot)) return talk ? 4 : 5;
@@ -742,7 +550,7 @@ namespace {
             TO1_LOG("voice: %s by the server%s%s\n", is ? "VOICE BANNED" : "voice ban over",
                 is && why && why[0] ? ": " : "", is && why ? why : "");
         g.vbanLeft = left;
-        g.vbanMs = ::GetTickCount64();
+        g.vbanMs = engine::frame::Ms();
         g.vbanWhy = is && why ? why : "";
         g.vbanNames.clear();
         for (int i = 0; i < nameCount && i < 12 && names; ++i) g.vbanNames.emplace_back(names[i]);
@@ -752,7 +560,7 @@ namespace {
     {
         if (g.vbanLeft <= 0) return g.vbanLeft;
         const int64_t left = static_cast<int64_t>(g.vbanLeft)
-            - static_cast<int64_t>((::GetTickCount64() - g.vbanMs) / 1000);
+            - static_cast<int64_t>((engine::frame::Ms() - g.vbanMs) / 1000);
         return left > 0 ? static_cast<int>(left) : 0;
     }
 
@@ -762,7 +570,7 @@ namespace {
         if (!Enabled() || src >= static_cast<uint32_t>(kMaxPeers)) return;
         core::PacketView v;
         if (!core::ParsePacket(b, n, v)) return;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const int s = static_cast<int>(src);
         // flood cap: honest talker sends 50 frames/s; > 80 frames/s dropped
         if (!g.flood[s].Admit(v.nf, now, core::kFloodPerSecond)) return;
@@ -784,129 +592,6 @@ namespace {
     }
 
     // ---------------------------------------------------------------- lobby voice (ext g_lob)
-    void LobClose()
-    {
-        if (g_lob.s != INVALID_SOCKET) { ::closesocket(g_lob.s); g_lob.s = INVALID_SOCKET; }
-        g_lob.on = false;
-        g_lob.ok = false;
-        g_lob.n = 0;
-    }
-    void LobOpen()
-    {
-        if (g_lob.s != INVALID_SOCKET) return;
-        const SOCKET s = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        if (s == INVALID_SOCKET) return;
-        sockaddr_in a{};
-        a.sin_family = AF_INET;
-        a.sin_port = htons(static_cast<u_short>(g.lobPort));
-        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        if (::connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0) { ::closesocket(s); return; }
-        u_long nb = 1;
-        ::ioctlsocket(s, FIONBIO, &nb);
-        g_lob.s = s;
-        g_lob.ok = false;
-        g_lob.nextHello = 0;
-    }
-    void LobSend(const uint8_t* pkt, int n)
-    {
-        if (g_lob.s == INVALID_SOCKET || !pkt || n <= 0 || n > 599) return;
-        uint8_t m[600];
-        m[0] = 0x08;
-        std::memcpy(m + 1, pkt, static_cast<size_t>(n));
-        ::send(g_lob.s, reinterpret_cast<const char*>(m), n + 1, 0);
-        ++g_lob.tx;
-    }
-    const char* LobName(int idx)
-    {
-        for (int i = 0; i < g_lob.n; ++i) if (g_lob.idx[i] == idx) return g_lob.name[i];
-        return nullptr;
-    }
-    void LobRx(int idx, const uint8_t* b, int n)
-    {
-        if (!g.on || !g_lob.on || idx < 0 || idx >= kLob) { ++g_lob.bad; return; }
-        const char* nm = LobName(idx);
-        if (!nm) { ++g_lob.bad; return; }
-        core::PacketView v;
-        if (!core::ParsePacket(b, n, v)) { ++g_lob.bad; return; }
-        const uint64_t now = ::GetTickCount64();
-        int k = -1;
-        for (int i = 0; i < kLob; ++i) if (g_lob.idx[i] == idx) { k = i; break; }
-        if (k < 0) return;
-        const bool muted = MutedName(nm);
-        std::lock_guard<std::mutex> lk(g.cs);
-        PushInto(g_lob.t[k], v, muted, now, g_lob.rxMs[k]);
-        g_lob.rxMs[k] = now;
-        ++g_lob.rx;
-    }
-    void LobReset()
-    {
-        std::lock_guard<std::mutex> lk(g.cs);
-        for (auto& t : g_lob.t) t = core::Talker{};
-        for (bool& p : g_lob.play) p = false;
-    }
-    void LobTick(uint64_t now)
-    {
-        if (!g.lobOpen || g_lob.dead) return;
-        if (InMatchNow()) { if (g_lob.s != INVALID_SOCKET) LobClose(); return; }
-        if (g_lob.s == INVALID_SOCKET) {
-            if (now < g_lob.nextOpen) return;
-            g_lob.nextOpen = now + 5000;
-            LobOpen();
-            if (g_lob.s == INVALID_SOCKET) return;
-        }
-        if (now >= g_lob.nextHello) {
-            const uint8_t h = 0x06;
-            ::send(g_lob.s, reinterpret_cast<const char*>(&h), 1, 0);
-            g_lob.nextHello = now + 5000;
-            if (!g_lob.ok) { g_lob.helloMs = now; ++g_lob.tries; }
-        }
-        if (!g_lob.ok && g_lob.tries >= 3 && now - g_lob.helloMs > 2000) {
-            g_lob.dead = true;
-            LobClose();
-            TO1_LOG("voice: lobby voice off - the Steam helper on 127.0.0.1:%d did not answer with a member list (none running, or an older helper)", g.lobPort);
-            return;
-        }
-        for (int k = 0; k < 64; ++k) {
-            uint8_t b[700];
-            const int n = ::recv(g_lob.s, reinterpret_cast<char*>(b), sizeof b, 0);
-            if (n <= 0) break;
-            if (b[0] == 0x09 && n >= 2) {
-                const int cnt = b[1];
-                int o = 2, m = 0;
-                uint8_t idx[kLob] = {};
-                char name[kLob][25] = {};
-                for (int i = 0; i < cnt && m < kLob && o + 2 <= n; ++i) {
-                    const int ix = b[o], nl = b[o + 1];
-                    if (o + 2 + nl > n || ix >= kLob) break;
-                    idx[m] = static_cast<uint8_t>(ix);
-                    std::snprintf(name[m], 25, "%.*s", nl > 24 ? 24 : nl, reinterpret_cast<const char*>(b + o + 2));
-                    o += 2 + nl;
-                    ++m;
-                }
-                const bool changed = !g_lob.ok || m != g_lob.n ||
-                    std::memcmp(idx, g_lob.idx, static_cast<size_t>(m)) != 0 ||
-                    std::memcmp(name, g_lob.name, sizeof(name[0]) * static_cast<size_t>(m)) != 0;
-                if (!g_lob.ok) TO1_LOG("voice: lobby voice ready (the Steam helper speaks it)");
-                g_lob.ok = true;
-                ++g_lob.lists;
-                std::memset(g_lob.name, 0, sizeof g_lob.name);
-                std::memcpy(g_lob.idx, idx, static_cast<size_t>(m));
-                std::memcpy(g_lob.name, name, sizeof(name[0]) * static_cast<size_t>(m));
-                g_lob.n = m;
-                if (changed) {
-                    char lb[300];
-                    int lo = 0;
-                    for (int i = 0; i < m && lo < 280; ++i)
-                        lo += std::snprintf(lb + lo, sizeof lb - lo, "%s%s", i ? ", " : "", name[i]);
-                    TO1_LOG("voice: lobby voice room: %d other player(s)%s%s", m, m ? ": " : "", lb);
-                    LobReset();
-                }
-                continue;
-            }
-            if (b[0] == 0x08 && n >= 7) { LobRx(b[1], b + 2, n - 2); continue; }
-        }
-        g_lob.on = g.on && g_lob.ok && g_lob.n > 0;
-    }
 
     void ReceiveEvent(uint32_t slot, const uint8_t* buf, uint8_t size)
     {
@@ -917,7 +602,7 @@ namespace {
     // ---------------------------------------------------------------- frame
     void Tick()
     {
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (!g.inited) {
             g.inited = true;
             LoadConfig();
@@ -943,7 +628,7 @@ namespace {
             // lobby: the same push-to-talk gate, the room carries the packets
             const bool test = g.testTone || !g.testPath.empty();
             bool key = test || g.modeOpen ||
-                (engine::window::Focused() && (::GetAsyncKeyState(g.vk) & 0x8000) && !engine::text_input::Active());
+                (engine::window::Focused() && engine::window::KeyDown(g.vk) && !engine::text_input::Active());
             if (!key && !g.padCmd.empty() && engine::window::Focused())
                 key = engine::pad::Held(g.padCmd.c_str());
             if (SelfDead()) key = false;
@@ -959,7 +644,7 @@ namespace {
         const bool test = g.testTone || !g.testPath.empty();
         const bool real = !test || g.testlive;
         bool key = test || g.modeOpen ||
-            (engine::window::Focused() && (::GetAsyncKeyState(g.vk) & 0x8000) && !engine::text_input::Active());
+            (engine::window::Focused() && engine::window::KeyDown(g.vk) && !engine::text_input::Active());
         // ext pad: a pad button held is push to talk too (native: a joypad command name)
         if (!key && !g.padCmd.empty() && engine::window::Focused())
             key = engine::pad::Held(g.padCmd.c_str());
@@ -1010,5 +695,41 @@ namespace {
         g.wasInMatch = false;
         g.spamCutUntilMs = 0;
     }
+
+namespace detail {
+    std::mutex& Mutex() { return g.cs; }
+    bool On() { return g.on; }
+    int  LobbyPort() { return g.lobPort; }
+    bool LobbyOpen() { return g.lobOpen; }
+    bool InMatchNow()
+    {
+        return g.on && ::net::gui2::InMatch() && ::net::session::Role() != NetRole::None;
+    }
+
+    // the shared packet helpers, owned here
+    void PushInto(core::Talker& t, const core::PacketView& v, bool muted, uint64_t now, uint64_t lastRx)
+    {
+        (void)core::PushPacket(t, v, muted, now, lastRx);
+    }
+
+    bool MutedName(const char* name)
+    {
+        if (!name) return false;
+        for (const std::string& m : g.mute) if (NameEq(m, name)) return true;
+        for (const std::string& b : g.vbanNames) if (NameEq(b, name)) return true;
+        return false;
+    }
+
+    void LobSend(const uint8_t* pkt, int n)
+    {
+        if (g_lob.s == engine::net::kInvalid || !pkt || n <= 0 || n > 599) return;
+        uint8_t m[600];
+        m[0] = 0x08;
+        std::memcpy(m + 1, pkt, static_cast<size_t>(n));
+        engine::net::Send(g_lob.s, m, n + 1);
+        ++g_lob.tx;
+    }
+
+} // namespace detail
 
 } // namespace net::voice

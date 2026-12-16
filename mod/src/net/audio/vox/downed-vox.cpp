@@ -2,6 +2,7 @@
 // the engine / audio / net / file seams stay here. No new network message.
 
 #include "net/audio/vox/downed-vox.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/vox/downed-vox-data.hpp"
 
@@ -31,7 +32,6 @@ namespace net::audio::downed_vox {
 
         core::State g_state;
 
-        bool ExtOwns() noexcept { return false; }
         bool DownedOff() { return engine::flag::Present(kDownedFlag, 120); }
         bool HeadshotOff() { return engine::flag::Present(kHeadshotFlag, 120); }
 
@@ -143,31 +143,27 @@ namespace net::audio::downed_vox {
 
     void MarkHeadshot(uint64_t ent)
     {
-        if (ExtOwns() || HeadshotOff())
+        if (HeadshotOff())
             return;                              // ext hs_mark ignores invalid ents
-        core::MarkHeadshot(g_state, ent, GetTickCount64());
+        core::MarkHeadshot(g_state, ent, engine::frame::Ms());
     }
 
     void UnmarkHeadshot(uint64_t ent)
     {
-        if (ExtOwns())
-            return;                              // ext hs_unmark has no flag gate
         core::UnmarkHeadshot(g_state, ent);
     }
 
     void ArmHeadshot(uint64_t ent, bool force, int delayMs)
     {
-        if (ExtOwns() || HeadshotOff())
+        if (HeadshotOff())
             return;
-        core::ArmHeadshot(g_state, ent, force, delayMs, GetTickCount64());
+        core::ArmHeadshot(g_state, ent, force, delayMs, engine::frame::Ms());
     }
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const bool matchLive = net::player_status::MatchLive();
         const bool downedOff = DownedOff();
         const bool headOff = HeadshotOff();
@@ -223,16 +219,12 @@ namespace net::audio::downed_vox {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         core::Reset(g_state);
     }
 
     bool Active() noexcept
     {
-        if (ExtOwns())
-            return false;
-        return core::Active(g_state, GetTickCount64());
+        return core::Active(g_state, engine::frame::Ms());
     }
 
 } // namespace net::audio::downed_vox

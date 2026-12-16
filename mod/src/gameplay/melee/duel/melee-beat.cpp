@@ -422,7 +422,7 @@ namespace gameplay::melee_beat {
                 r.alignX = alx;
                 r.alignZ = alz;
                 r.alignYawQ = static_cast<uint16_t>(
-                    static_cast<int>(aly * (65536.0f / engine::math::kTwoPi) + 0.5f));
+                    static_cast<int>(aly * (65536.0f / ::engine::math::kTwoPi) + 0.5f));
                 blen = sizeof r;
                 AlignArm(a, o, alx, alz, aly, now + static_cast<uint64_t>(send) + 600);
             }
@@ -623,7 +623,7 @@ namespace gameplay::melee_beat {
                     const float ax = r.alignX, az = r.alignZ;
                     if (std::isfinite(ax) && std::isfinite(az) && ax > -1e5f && ax < 1e5f && az > -1e5f && az < 1e5f)
                         AlignArm(a, o, ax, az,
-                                 static_cast<float>(r.alignYawQ) * (engine::math::kTwoPi / 65536.0f),
+                                 static_cast<float>(r.alignYawQ) * (::engine::math::kTwoPi / 65536.0f),
                                  now + static_cast<uint64_t>(inMs > 0 ? inMs : 0) + 600);
                 }
                 Apply0(outcome, a, o, r.row, r.otherRow == 255 ? -1 : r.otherRow, r.perfect, inMs, r.stampA, r.stampO, now);

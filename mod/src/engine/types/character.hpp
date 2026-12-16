@@ -67,4 +67,44 @@ namespace engine::types {
     static_assert(offsetof(SfxParams, mode) == 0x1c0);
     static_assert(offsetof(SfxParams, voice) == 0x1d0);
 
+    // A sound-bank SFX entry (0x28 bytes): the flags that select the offset
+    // table, the group, the type and the grain offset.
+    union SfxFlags {
+        std::uint32_t raw;
+        struct {
+            std::uint32_t reserved0 : 6;
+            std::uint32_t table64   : 1;   // bit6 (0x40)
+            std::uint32_t reserved7 : 2;
+            std::uint32_t table1    : 1;   // bit9 (0x200)
+            std::uint32_t rest      : 22;
+        };
+    };
+    struct SfxRecord {
+        std::uint8_t  reserved00[4];
+        SfxFlags      flags;      // +0x04
+        std::uint8_t  reserved08[0x0f - 0x08];
+        std::uint8_t  group;      // +0x0f
+        std::uint8_t  reserved10[0x12 - 0x10];
+        std::int16_t  type;       // +0x12
+        std::uint8_t  reserved14[0x20 - 0x14];
+        std::uint64_t offset;     // +0x20
+    };
+    static_assert(offsetof(SfxRecord, flags) == 0x04);
+    static_assert(offsetof(SfxRecord, group) == 0x0f);
+    static_assert(offsetof(SfxRecord, type) == 0x12);
+    static_assert(offsetof(SfxRecord, offset) == 0x20);
+    static_assert(sizeof(SfxRecord) == 0x28);
+
+    // A grain record's type byte: 7 bits of type and one flag.
+    union GrainTypeBits {
+        std::uint8_t raw;
+        struct { std::uint8_t type : 7; std::uint8_t flag : 1; };
+    };
+    // The grain the SFX record offsets to.
+    struct GrainRecord {
+        std::uint8_t  reserved000[3];
+        GrainTypeBits typeByte;      // +0x03
+    };
+    static_assert(offsetof(GrainRecord, typeByte) == 0x03);
+
 } // namespace engine::types

@@ -714,8 +714,8 @@ static void Mv3nBeginMaster(Mv3nCtx *c, uint32_t s,
     if (delay > MV3_DELAY_MAX)
         delay = MV3_DELAY_MAX;
     uint32_t seed =
-        engine::math::KnuthHash32(static_cast<uint32_t>(now), 32)
-            ^ (static_cast<uint32_t>(sess) << 8) ^ engine::math::kGolden32;
+        ::engine::math::KnuthHash32(static_cast<uint32_t>(now), 32)
+            ^ (static_cast<uint32_t>(sess) << 8) ^ ::engine::math::kGolden32;
     if (!seed)
         seed = 1;
     int64_t ow = Mv3nOnewayUs(c, s);

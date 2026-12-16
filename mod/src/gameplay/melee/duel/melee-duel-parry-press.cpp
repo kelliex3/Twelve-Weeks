@@ -205,10 +205,10 @@ namespace gameplay::melee_duel_parry {
             const bool okMl = MyLoc(ml8);
             if (okPl && okMl && std::isfinite(pl8[0]) && std::isfinite(ml8[0])) {
                 const float dx = pl8[0] - ml8[0], dz = pl8[2] - ml8[2];
-                d = std::sqrt(dx * dx + dz * dz);
+                d = ::engine::math::Len2(dx, dz);
                 const float fx = 2.0f * (ml8[4] * ml8[6] + ml8[7] * ml8[5]);
                 const float fz = 1.0f - 2.0f * (ml8[4] * ml8[4] + ml8[5] * ml8[5]);
-                const float fl = std::sqrt(fx * fx + fz * fz);
+                const float fl = ::engine::math::Len2(fx, fz);
                 if (d > 0.05f && fl > 1e-3f) dot = (fx * dx + fz * dz) / (fl * d);
             }
             havePos = okPl && okMl;
@@ -293,10 +293,10 @@ namespace gameplay::melee_duel_parry {
         gIn.d = 99.0f; gIn.dot = -1.0f; gIn.pos = (okPl && okMl) ? 1 : 0;
         if (okPl && okMl && std::isfinite(pl8[0]) && std::isfinite(ml8[0])) {
             const float dx = pl8[0] - ml8[0], dz = pl8[2] - ml8[2];
-            gIn.d = engine::math::HDistance(pl8, ml8);
+            gIn.d = ::engine::math::HDistance(pl8, ml8);
             float fwd[2];
-            engine::math::QForwardXZ(ml8 + 4, fwd);   // our facing, from the locator quaternion
-            const float fl = engine::math::Len2(fwd[0], fwd[1]);
+            ::engine::math::QForwardXZ(ml8 + 4, fwd);   // our facing, from the locator quaternion
+            const float fl = ::engine::math::Len2(fwd[0], fwd[1]);
             if (gIn.d > 0.05f && fl > 1e-3f)
                 gIn.dot = (fwd[0] * dx + fwd[1] * dz) / (fl * gIn.d);
         }

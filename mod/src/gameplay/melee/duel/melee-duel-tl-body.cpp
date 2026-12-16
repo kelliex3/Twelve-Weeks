@@ -82,7 +82,7 @@ namespace gameplay::melee_duel_tl {
     float ReachBonus0(int s)
     {
         if (!On0() || s < 0 || s >= kMaxPeers || !g.lf[s].npOk) return 0.0f;
-        const float v = engine::math::Len2(g.lf[s].nv[0], g.lf[s].nv[2]);
+        const float v = ::engine::math::Len2(g.lf[s].nv[0], g.lf[s].nv[2]);
         const float b = v * (static_cast<float>(PsyncOneway(s)) + 50.0f) / 1000.0f;
         return b > 0.9f ? 0.9f : b;
     }
@@ -129,7 +129,7 @@ namespace gameplay::melee_duel_tl {
         float a[3], b[3];
         PsyncStartLoc(k, a);
         PsyncPlace(k, b);
-        const float d = engine::math::Len2(b[0] - a[0], b[2] - a[2]);
+        const float d = ::engine::math::Len2(b[0] - a[0], b[2] - a[2]);
         float T = dbl;
         const float need = std::max(2.0f * d / kPullV, 0.0f);
         if (need > T) T = need > kPullMax ? (kPullMax > dbl ? kPullMax : dbl) : need;
@@ -146,14 +146,14 @@ namespace gameplay::melee_duel_tl {
         const bool haveMe = PsyncLoc(SID("player"), me);
         if (!haveMe || !ps::PsLocOk(me) || LocalHp() <= 0.0f || Downed()) return;
         const float dx = f.d[0] - me[0], dz = f.d[2] - me[2], dy = f.d[1] - me[1];
-        const float dist = engine::math::Len2(dx, dz);
+        const float dist = ::engine::math::Len2(dx, dz);
         if (dist >= kMinSep || std::fabs(dy) > 1.0f) return;
         float ux, uz;
         if (dist > 0.02f) { ux = dx / dist; uz = dz / dist; }
         else {
-            const float nx = net[0] - me[0], nz = net[2] - me[2], nl = engine::math::Len2(nx, nz);
+            const float nx = net[0] - me[0], nz = net[2] - me[2], nl = ::engine::math::Len2(nx, nz);
             if (nl > 0.02f) { ux = nx / nl; uz = nz / nl; }
-            else { const float y = ps::YawDeg(me) * engine::math::kDegToRad; ux = std::sin(y); uz = std::cos(y); }
+            else { const float y = ps::YawDeg(me) * ::engine::math::kDegToRad; ux = std::sin(y); uz = std::cos(y); }
         }
         const float push = kMinSep - dist, st0 = kSepV * dt;
         const float st = st0 > push ? push : st0;
@@ -224,7 +224,7 @@ namespace gameplay::melee_duel_tl {
         // net velocity
         if (f.npOk && dt > 0.0f) {
             const float sx = net[0]-f.np[0], sy = net[1]-f.np[1], sz = net[2]-f.np[2];
-            const float sp = engine::math::Len2(sx, sz) / dt;
+            const float sp = ::engine::math::Len2(sx, sz) / dt;
             if (sp <= kVmax) {
                 const float kk = 1.0f - std::exp(-dt / 0.06f);
                 f.nv[0] += (sx/dt - f.nv[0]) * kk;
@@ -241,7 +241,7 @@ namespace gameplay::melee_duel_tl {
             std::memcpy(f.d, l8, 12);
             std::memcpy(f.v, f.nv, 12);
             f.yaw = ps::YawDeg(l8); f.ok = 1; f.n = 0; f.maxe = 0.0f;
-            const float e0 = engine::math::HDistance(net, l8);
+            const float e0 = ::engine::math::HDistance(net, l8);
             DtLog("dtl: slot %d puppet position owned by the timeline (%s%s): starts %.2f m / %.0f deg off the net, spring %.1f rad/s, drift <= %.1f m/s",
                   s, duel ? "duel" : "tail", f.hb ? ", psync release" : "", static_cast<double>(e0),
                   static_cast<double>(std::fabs(ps::WrapDeg(ny - f.yaw))), static_cast<double>(kOmega),
@@ -255,7 +255,7 @@ namespace gameplay::melee_duel_tl {
             if (MdgPpPos(s, now, net, &ppx, &ppz, &pyaw)) {
                 if (dt > 0.0f) {
                     f.v[0] = (ppx - f.d[0]) / dt; f.v[2] = (ppz - f.d[2]) / dt;
-                    const float vl = engine::math::Len2(f.v[0], f.v[2]);
+                    const float vl = ::engine::math::Len2(f.v[0], f.v[2]);
                     if (vl > kVmax) { f.v[0] *= kVmax / vl; f.v[2] *= kVmax / vl; }
                 }
                 f.d[0] = ppx; f.d[2] = ppz;
@@ -271,7 +271,7 @@ namespace gameplay::melee_duel_tl {
             }
         }
         float e[3] = { f.d[0]-net[0], f.d[1]-net[1], f.d[2]-net[2] };
-        float el = engine::math::Len2(e[0], e[2]);
+        float el = ::engine::math::Len2(e[0], e[2]);
         if (el > kTeleport) {
             DtLog("dtl: slot %d net position %.1f m away (respawn / teleport) - taken as is", s, static_cast<double>(el));
             std::memcpy(f.d, net, 12); std::memcpy(f.v, f.nv, 12); f.yaw = ny; el = 0.0f; dt = 0.0f;
@@ -293,7 +293,7 @@ namespace gameplay::melee_duel_tl {
                 f.v[i] = f.nv[i] + rv;
             }
             float cx = f.v[0]-f.nv[0], cz = f.v[2]-f.nv[2];
-            const float cl = engine::math::Len2(cx, cz);
+            const float cl = ::engine::math::Len2(cx, cz);
             const float cap = body ? std::min(kDrift + kDriftK * el, kDriftMax) : kDrift;
             if (cl > cap) { f.v[0] = f.nv[0] + cx*cap/cl; f.v[2] = f.nv[2] + cz*cap/cl; }
             const float cy = f.v[1]-f.nv[1];
@@ -331,7 +331,7 @@ namespace gameplay::melee_duel_tl {
         if (!f.ok)
             return false;
         out8[0] = f.d[0]; out8[1] = f.d[1]; out8[2] = f.d[2]; out8[3] = 1.0f;
-        const float h = engine::math::DegToRad(f.yaw) * 0.5f;
+        const float h = ::engine::math::DegToRad(f.yaw) * 0.5f;
         out8[4] = 0.0f; out8[5] = std::sin(h); out8[6] = 0.0f; out8[7] = std::cos(h);
         return true;
     }
@@ -358,13 +358,13 @@ namespace gameplay::melee_duel_tl {
                 const float m[3] = { l8[0]-d.p[0], l8[1]-d.p[1], l8[2]-d.p[2] };
                 float ex[3] = { d.v[0]*dt, d.v[1]*dt, d.v[2]*dt };
                 const float rx = m[0]-ex[0], rz = m[2]-ex[2];
-                const float r = engine::math::Len2(rx, rz);
-                const float ml = engine::math::Len2(m[0], m[2]);
+                const float r = ::engine::math::Len2(rx, rz);
+                const float ml = ::engine::math::Len2(m[0], m[2]);
                 if (r > kSnapM && ml < kTeleport) {
                     ++g.snaps[k];
                     DtLog("dtl: SNAP slot %u %.2f m in 1 frame (moved %.2f m, velocity explains %.2f m; %s)",
                           k == 0 ? self : static_cast<uint32_t>(MduSlot()), static_cast<double>(r),
-                          static_cast<double>(ml), static_cast<double>(engine::math::Len2(ex[0], ex[2])),
+                          static_cast<double>(ml), static_cast<double>(::engine::math::Len2(ex[0], ex[2])),
                           k == 0 ? "us" : "the partner's puppet");
                 }
             } else { d.v[0] = d.v[1] = d.v[2] = 0.0f; }

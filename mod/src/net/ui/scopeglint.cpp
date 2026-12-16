@@ -290,7 +290,7 @@ namespace net::scopeglint {
                         const Vector3 zf = Quaternion{ t[4], t[5], t[6], t[7] }
                             .rotate(Vector3{ 0.0f, 0.0f, 1.0f });
                         const Vector3 v{ cam.x - t[0], cam.y - t[1], cam.z - t[2] };
-                        const float d = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+                        const float d = ::engine::math::Length(&v.x);
                         if (d > 1.5f) {
                             const float c = (zf.x * v.x + zf.y * v.y + zf.z * v.z) / d;
                             const float cFull = std::cos(g_full * 0.01745329f);

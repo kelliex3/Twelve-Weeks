@@ -9,6 +9,8 @@
 #include "engine/types/bound-frame.hpp"
 #include "engine/types/character.hpp"
 #include "engine/types/draw-control.hpp"
+#include "engine/types/effect-control.hpp"
+#include "engine/types/spawn-info.hpp"
 #include "engine/types/anim-layer.hpp"
 #include "engine/types/anim-runtime.hpp"
 #include "engine/types/peb.hpp"

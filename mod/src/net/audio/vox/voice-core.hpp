@@ -9,6 +9,7 @@
 // streaming engine callback (voice.c's external-tone grain + patched sfx-info) has no
 // native seam; see PHASE1.md. Tests: mod/tests/voice_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -61,16 +62,35 @@ namespace net::voice::core {
         int idx  = 0;
     };
 
+    // One 4-bit ADPCM code: three magnitude bits and the sign (ext layout).
+    union AdpcmCode {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t mag0 : 1;
+            std::uint8_t mag1 : 1;
+            std::uint8_t mag2 : 1;
+            std::uint8_t sign : 1;
+            std::uint8_t rest : 4;
+        };
+    };
+
+    // Two codes per byte.
+    union AdpcmPair {
+        std::uint8_t raw;
+        struct { std::uint8_t lo : 4; std::uint8_t hi : 4; };
+    };
+
     inline int AdpcmStep(Adpcm& s, int code) noexcept
     {
+        const AdpcmCode cd{ .raw = static_cast<std::uint8_t>(code & 15) };
         const int st = kStep[s.idx];
         int diff = st >> 3;
-        if (code & 4) diff += st;
-        if (code & 2) diff += st >> 1;
-        if (code & 1) diff += st >> 2;
-        s.pred += (code & 8) ? -diff : diff;
+        if (cd.mag2) diff += st;
+        if (cd.mag1) diff += st >> 1;
+        if (cd.mag0) diff += st >> 2;
+        s.pred += cd.sign ? -diff : diff;
         if (s.pred > 32767) s.pred = 32767; else if (s.pred < -32768) s.pred = -32768;
-        s.idx += kIdx[code & 15];
+        s.idx += kIdx[cd.raw];
         if (s.idx < 0) s.idx = 0; else if (s.idx > 88) s.idx = 88;
         return s.pred;
     }
@@ -84,14 +104,15 @@ namespace net::voice::core {
         for (int i = 0; i < n; ++i) {
             const int st = kStep[s.idx];
             int d = in[i] - s.pred;
-            int code = 0;
-            if (d < 0) { code = 8; d = -d; }
-            if (d >= st) { code |= 4; d -= st; }
-            if (d >= st >> 1) { code |= 2; d -= st >> 1; }
-            if (d >= st >> 2) code |= 1;
-            AdpcmStep(s, code);
-            if (i & 1) out[3 + i / 2] |= static_cast<uint8_t>(code << 4);
-            else       out[3 + i / 2] = static_cast<uint8_t>(code);
+            AdpcmCode code{};
+            if (d < 0) { code.sign = 1; d = -d; }
+            if (d >= st) { code.mag2 = 1; d -= st; }
+            if (d >= st >> 1) { code.mag1 = 1; d -= st >> 1; }
+            if (d >= st >> 2) code.mag0 = 1;
+            AdpcmStep(s, code.raw);
+            AdpcmPair& pr = reinterpret_cast<AdpcmPair*>(out + 3)[i / 2];
+            if (i & 1) pr.hi = code.raw;
+            else       pr.lo = code.raw;
         }
         return 3 + n / 2;
     }
@@ -137,6 +158,17 @@ namespace net::voice::core {
         return codec == kCodec16 ? kFrameBytes16 : codec == kCodec8 ? kFrameBytes8 : 0;
     }
 
+    // The packet header: [0x10|codec][u16 seq][u8 nf][u8 flags].
+#pragma pack(push, 1)
+    struct VoiceHeader {
+        std::uint8_t  tag;
+        std::uint16_t seq;
+        std::uint8_t  nf;
+        std::uint8_t  flags;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(VoiceHeader) == kHeaderLen, "voice header");
+
     // header + size check of a voice packet.
     inline bool PacketOk(const uint8_t* b, int n) noexcept
     {
@@ -150,10 +182,12 @@ namespace net::voice::core {
     {
         out = PacketView{};
         if (!PacketOk(b, n)) return false;
-        out.codec = static_cast<uint8_t>(b[0] & 15);
-        out.seq = static_cast<uint16_t>(b[1] | (b[2] << 8));
-        out.nf = b[3];
-        out.flags = b[4];
+        VoiceHeader h{};
+        std::memcpy(&h, b, sizeof h);
+        out.codec = static_cast<uint8_t>(h.tag & 15);
+        out.seq = h.seq;
+        out.nf = h.nf;
+        out.flags = h.flags;
         out.frames = b + kHeaderLen;
         out.frameBytes = FrameBytes(out.codec);
         return true;
@@ -168,11 +202,8 @@ namespace net::voice::core {
         if (nf && !frames) return 0;
         const int total = kHeaderLen + nf * fb;
         if (cap < total) return 0;
-        out[0] = static_cast<uint8_t>(0x10 | codec);
-        out[1] = static_cast<uint8_t>(seq & 0xFF);
-        out[2] = static_cast<uint8_t>(seq >> 8);
-        out[3] = nf;
-        out[4] = flags;
+        const VoiceHeader h{ static_cast<std::uint8_t>(0x10 | codec), seq, nf, flags };
+        std::memcpy(out, &h, sizeof h);
         for (int k = 0; k < nf; ++k) std::memcpy(out + kHeaderLen + k * fb, frames + k * fb, static_cast<size_t>(fb));
         return total;
     }
@@ -360,7 +391,7 @@ namespace net::voice::core {
                 if (ldb < -500.0f) ldb = fdb;
                 else ldb += (fdb - ldb) * (nsp < 75 ? 0.08f : fdb > ldb ? 0.004f : 0.0017f);
                 ++nsp;
-                float want = kAgcTarget / std::pow(10.0f, ldb / 20.0f);
+                float want = kAgcTarget / ::engine::math::DbToLinear(ldb);
                 want = want < 0.5f ? 0.5f : want > 8.0f ? 8.0f : want;
                 ag += (want - ag) * 0.05f;
             }
@@ -379,7 +410,7 @@ namespace net::voice::core {
     inline float Distance(const float a[3], const float b[3]) noexcept
     {
         const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Distance(a, b);
     }
 
     // proximity send/receive range for enemies; teammates are not range-limited.

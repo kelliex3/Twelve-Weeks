@@ -78,7 +78,7 @@ namespace net::anim::pairshift {
             Drain(e);
             for (int i = 0; i < q.n; ++i)
                 for (int d = 0; d < core::kRays; ++d) {
-                    const float ang = d * (engine::math::kTwoPi / core::kRays);
+                    const float ang = d * (::engine::math::kTwoPi / core::kRays);
                     const float ux = std::cos(ang),
                         uz = std::sin(ang);
                     const Vector3 a {
@@ -106,7 +106,7 @@ namespace net::anim::pairshift {
                     if (t < 0.0f) continue;
                     ++got;
                     if (!(t > 0.02f && t < 0.999f)) continue;
-                    const float ang = d * (engine::math::kTwoPi / core::kRays);
+                    const float ang = d * (::engine::math::kTwoPi / core::kRays);
                     const float hx = q.p[i][0] + std::cos(ang) * t * core::kReach;
                     const float hz = q.p[i][2] + std::sin(ang) * t * core::kReach;
                     if ((hx - e.pv[0]) * (hx - e.pv[0]) + (hz - e.pv[1]) * (hz - e.pv[1]) < 0.7f * 0.7f) continue;
@@ -451,7 +451,7 @@ bool PwsTake(uint32_t slot,
             if (!f -> on || f -> slot != slot || f -> pkey != key0 || f -> f + 180 < g_frame) continue;
             const float dx = f -> ap0[0] - apInOut[0],
                 dz = f -> ap0[2] - apInOut[2],
-                d = engine::math::Len2(dx, dz);
+                d = ::engine::math::Len2(dx, dz);
             if (d < bd) {
                 bd = d;
                 b = f;

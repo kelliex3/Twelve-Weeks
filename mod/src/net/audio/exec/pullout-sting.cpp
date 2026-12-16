@@ -48,7 +48,6 @@ namespace net::audio::pullout_sting {
         engine::pcm::Voice g_riser[2];
         engine::pcm::Voice g_decay[2];
 
-        bool ExtOwns() noexcept { return false; }
 
         bool Off()        { return engine::flag::Present(kOff); }
         bool Riser()      { return engine::flag::Present(kRiser); }
@@ -106,7 +105,7 @@ namespace net::audio::pullout_sting {
                 ent, static_cast<effort::core::Kind>(effort));
             if (!sid)
                 sid = SID(name);
-            const uint64_t r = DC::Call<"say">(ent, sid, 2, 0);
+            const uint64_t r = AUDIO::PLAY_VOICE_LINE(ent, sid);
             TO1_LOG("[PULLSTING] say %s (%s) -> %llx\n", name,
                     effort == core::kDeath ? "death" : "effort",
                     static_cast<unsigned long long>(r));
@@ -289,7 +288,7 @@ namespace net::audio::pullout_sting {
 
     void OnGrab(uint64_t now, int pullerSlot, uint64_t pullerHandle)
     {
-        if (ExtOwns() || Off())
+        if (Off())
             return;
         g_pullerSlot = pullerSlot;
         g_pullerHandle = pullerHandle;
@@ -307,7 +306,7 @@ namespace net::audio::pullout_sting {
 
     void OnVerdict(uint64_t now, bool ok)
     {
-        if (ExtOwns() || !g_state.on)
+        if (!g_state.on)
             return;
         core::Result r;
         core::Verdict(g_state, r, now, ok, Riser(), VerdictVox());
@@ -317,7 +316,7 @@ namespace net::audio::pullout_sting {
 
     void OnOutcome(uint64_t now, bool ok, float blowS)
     {
-        if (ExtOwns() || !g_state.on)
+        if (!g_state.on)
             return;
         core::Result r;
         core::Outcome(g_state, r, now, ok, blowS);
@@ -328,7 +327,7 @@ namespace net::audio::pullout_sting {
 
     void OnTick(uint64_t now, bool dragging, bool dead, bool matchLive)
     {
-        if (ExtOwns() || !g_state.on)
+        if (!g_state.on)
             return;
         if (!dragging || dead || !matchLive) {
             core::Result r;
@@ -361,7 +360,7 @@ namespace net::audio::pullout_sting {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && g_state.on;
+        return g_state.on;
     }
 
     float FovMultiplier() noexcept

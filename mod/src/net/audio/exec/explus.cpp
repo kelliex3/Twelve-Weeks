@@ -3,6 +3,7 @@
 // paired-move seams stay in this owner. No new network message.
 
 #include "net/audio/exec/explus.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/exec/explus-data.hpp"
 
@@ -45,11 +46,10 @@ namespace net::audio::explus {
         uint64_t    g_att = 0, g_vic = 0;
         bool        g_shiv = false, g_vicLine = false, g_voxClash = false, g_vicDying = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept { return engine::flag::Present(kOff, 120); }
         bool OptIn(const char* file) noexcept { return engine::flag::Present(file, 120); }
 
-        uint64_t Now() noexcept { return GetTickCount64(); }
+        uint64_t Now() noexcept { return engine::frame::Ms(); }
         double MoveMs() noexcept { return net::anim::paired::Ms(); }
 
         float CachedPercent(const char* file, float def, float scale, bool plus) noexcept
@@ -140,7 +140,7 @@ namespace net::audio::explus {
                     continue;
                 const uint64_t female = ::net::audio::effort::EffortSid(cue.ent, kind);
                 const uint64_t line = female ? female : SID(pool[k]);
-                const uint64_t reply = DC::Call<"say">(cue.ent, line, 2, 0);
+                const uint64_t reply = AUDIO::PLAY_VOICE_LINE(cue.ent, line);
                 core::ReportVoice(g_state, cue.layer, cue.who, k,
                                   reply != ~0ULL, now);
                 if (reply != ~0ULL)
@@ -198,7 +198,7 @@ namespace net::audio::explus {
 
         void Run(const core::Recipe& rec, uint64_t att, uint64_t vic) noexcept
         {
-            if (ExtOwns() || Off() || !data::Have || !rec.rows)
+            if (Off() || !data::Have || !rec.rows)
                 return;
             core::Result out;
             core::QueueRecipe(g_state, data::Data(), rec, att, vic,
@@ -208,7 +208,7 @@ namespace net::audio::explus {
 
         bool Begin(const PairFeed& feed) noexcept
         {
-            if (ExtOwns() || Off() || !feed.name || !feed.vicEnt
+            if (Off() || !feed.name || !feed.vicEnt
                 || feed.vicEnt == ~0ULL || !data::Have)
                 return false;
             const bool gated = intfoley::core::Gate(feed.kind, feed.name,
@@ -279,14 +279,14 @@ namespace net::audio::explus {
 
     void ShiftClock(double fromT0, double deltaMs)
     {
-        if (ExtOwns() || !g_state.on || g_state.t0 != fromT0)
+        if (!g_state.on || g_state.t0 != fromT0)
             return;
         g_state.t0 += deltaMs;
     }
 
     void Tick()
     {
-        if (ExtOwns() || Off())
+        if (Off())
             return;
         core::Result out;
         if (g_state.on) {
@@ -307,8 +307,6 @@ namespace net::audio::explus {
 
     void Cut(const char* why)
     {
-        if (ExtOwns())
-            return;
         if (g_state.on)
             TO1_LOG("[EXPLUS] cut (%s) after %d row(s)\n", why ? why : "?", g_state.played);
         core::Reset(g_state);
@@ -320,8 +318,6 @@ namespace net::audio::explus {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         core::Reset(g_state);
         g_name = nullptr;
         g_uid = 0;
@@ -331,7 +327,7 @@ namespace net::audio::explus {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && g_state.on;
+        return g_state.on;
     }
 
 } // namespace net::audio::explus

@@ -1004,7 +1004,7 @@ namespace net::ui::customize {
 
     bool sel = engine::menu_input::CommandEdge(SID("menu-select"), g.hSel);
     const bool back = engine::menu_input::CommandEdge(SID("menu-back"), g.hBack);
-    const bool escNow = engine::window::KeyDown(VK_ESCAPE);
+    const bool escNow = engine::window::KeyDown(engine::window::kEscape);
     const bool esc = escNow && !g.hEsc;
     g.hEsc = escNow;
     const bool up = engine::menu_input::CommandRepeat(SID("menu-up"), g.hUp, g.tUp, now);
@@ -1064,8 +1064,8 @@ namespace net::ui::customize {
     // already-sampled keyboard state (ext customize.c: [ / ] repeat at 110 ms,
     // L cycles YOUR LAYOUT -> A..E for the stage on screen).
     if (engine::window::Focused()) {
-      const bool dn = engine::window::KeyDown(VK_OEM_4);
-      const bool br = engine::window::KeyDown(VK_OEM_6);
+      const bool dn = engine::window::KeyDown(engine::window::kOem4);
+      const bool br = engine::window::KeyDown(engine::window::kOem6);
       if ((dn || br) && now >= g.lightRepAt) {
         g.lightRepAt = now + 110;
         stage::LightStep(br ? 1 : -1);

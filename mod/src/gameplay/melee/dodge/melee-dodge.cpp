@@ -73,17 +73,17 @@ namespace gameplay::melee_dodge {
             }
             float ex = 0.0f, ey = 0.0f;
             if (x == 0.0f && y == 0.0f && engine::window::Focused()
-                && engine::pad::LeftStick(ex, ey) && engine::math::SqLen2(ex, ey) >= kStickDead * kStickDead) { x = ex; y = ey; }
+                && engine::pad::LeftStick(ex, ey) && ::engine::math::SqLen2(ex, ey) >= kStickDead * kStickDead) { x = ex; y = ey; }
             // XInput pad_state fallback: engine::pad raw left stick already covered by LeftStick.
 #ifndef TO1_RELEASE
             if (x == 0.0f && y == 0.0f && engine::pad::NofocusOn()) {
                 float bx = 0.0f, by = 0.0f;
-                if (engine::pad::BotStick(&bx, &by) && engine::math::SqLen2(bx, by) >= kStickDead * kStickDead) { x = bx; y = by; }
+                if (engine::pad::BotStick(&bx, &by) && ::engine::math::SqLen2(bx, by) >= kStickDead * kStickDead) { x = bx; y = by; }
             }
 #endif
             if (sx) *sx = x;
             if (sy) *sy = y;
-            if (engine::math::SqLen2(x, y) < kStickDead * kStickDead) return 3;
+            if (::engine::math::SqLen2(x, y) < kStickDead * kStickDead) return 3;
             if (std::fabs(x) > std::fabs(y)) return x > 0 ? 2 : 1;
             return y > 0 ? 0 : 3;
         }
@@ -148,7 +148,7 @@ namespace gameplay::melee_dodge {
                 return false;
         const float dx = self.pos[0] - peer.pos[0];
         const float dz = self.pos[2] - peer.pos[2];
-        const float d = engine::math::HDistance(self.pos, peer.pos);
+        const float d = ::engine::math::HDistance(self.pos, peer.pos);
         if (d > (loose ? kLooseReachM : kReachM)
             || std::fabs(self.pos[1] - peer.pos[1]) > kHeightTolM)
             return false;
@@ -158,9 +158,9 @@ namespace gameplay::melee_dodge {
             return true;
         const float* q = peer.rot;    // ext q = locator + 4, quaternion x,y,z,w
         float fwd[2];
-        engine::math::QForwardXZ(q, fwd);
+        ::engine::math::QForwardXZ(q, fwd);
         const float fx = fwd[0], fz = fwd[1];
-        const float fl = engine::math::Len2(fx, fz);
+        const float fl = ::engine::math::Len2(fx, fz);
         if (!(fl > 1e-3f))
             return false;
         const float cosv = (fx * dx + fz * dz) / (fl * d);
@@ -642,15 +642,15 @@ namespace {
         const float dt = rm->dur / static_cast<float>(rm->n - 1);
         float mx = 0.0f;
         for (int i = 0; i < rm->n; ++i) {
-            const float d = engine::math::Len2(static_cast<float>(rm->x[i]), static_cast<float>(rm->z[i])) / 100.0f;
+            const float d = ::engine::math::Len2(static_cast<float>(rm->x[i]), static_cast<float>(rm->z[i])) / 100.0f;
             if (d > mx) mx = d;
         }
         float t = 0.0f;
         for (int i = 1; i < rm->n; ++i) {
-            const float d = engine::math::Len2(static_cast<float>(rm->x[i]), static_cast<float>(rm->z[i])) / 100.0f;
+            const float d = ::engine::math::Len2(static_cast<float>(rm->x[i]), static_cast<float>(rm->z[i])) / 100.0f;
             const float vx = static_cast<float>(rm->x[i] - rm->x[i - 1]);
             const float vz = static_cast<float>(rm->z[i] - rm->z[i - 1]);
-            const float v = engine::math::Len2(vx, vz) / 100.0f / dt;
+            const float v = ::engine::math::Len2(vx, vz) / 100.0f / dt;
             if (d >= kFlatTravel * mx && v < kFlatSpeed) { t = static_cast<float>(i) * dt; break; }
         }
         if (t <= 0.0f) t = kHoldMaxS;

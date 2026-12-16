@@ -1666,24 +1666,24 @@ static void NameTick(uint64_t now, bool click)
   engine::text_input::Key key;
   if (g.nameOwner) {
     while (engine::text_input::Next(key)) {
-      if (key.vk == VK_RETURN) { save = true; break; }
-      if (key.vk == VK_ESCAPE) { cancel = true; break; }
+      if (key.vk == engine::window::kReturn) { save = true; break; }
+      if (key.vk == engine::window::kEscape) { cancel = true; break; }
       switch (key.vk) {
-      case VK_BACK: NameUnselect(g.ne, true); NameDelete(g.ne, true); break;
-      case VK_DELETE: NameUnselect(g.ne, true); NameDelete(g.ne, false); break;
-      case VK_LEFT: NameUnselect(g.ne, false); if (g.ne.cur > 0) --g.ne.cur; break;
-      case VK_RIGHT: NameUnselect(g.ne, false); if (g.ne.cur < g.ne.n) ++g.ne.cur; break;
-      case VK_HOME: NameUnselect(g.ne, false); g.ne.cur = 0; break;
-      case VK_END: NameUnselect(g.ne, false); g.ne.cur = g.ne.n; break;
+      case engine::window::kBack: NameUnselect(g.ne, true); NameDelete(g.ne, true); break;
+      case engine::window::kDelete: NameUnselect(g.ne, true); NameDelete(g.ne, false); break;
+      case engine::window::kLeft: NameUnselect(g.ne, false); if (g.ne.cur > 0) --g.ne.cur; break;
+      case engine::window::kRight: NameUnselect(g.ne, false); if (g.ne.cur < g.ne.n) ++g.ne.cur; break;
+      case engine::window::kHome: NameUnselect(g.ne, false); g.ne.cur = 0; break;
+      case engine::window::kEnd: NameUnselect(g.ne, false); g.ne.cur = g.ne.n; break;
       default:
-        if (!engine::window::KeyDown(VK_CONTROL) && key.ch >= 0x20) {
+        if (!engine::window::KeyDown(engine::window::kControl) && key.ch >= 0x20) {
           NameUnselect(g.ne, true);
           if (!NameInsert(g.ne, key.ch)) Sfx("sfx-menu-error");
         }
         break;
       }
     }
-    if (engine::window::KeyDown(VK_CONTROL) && engine::text_input::Edge('V')) paste = true;
+    if (engine::window::KeyDown(engine::window::kControl) && engine::text_input::Edge('V')) paste = true;
   }
   if (paste) {
     char buf[256];
@@ -2541,7 +2541,7 @@ static void EditInput(uint64_t now, bool click)
 static void BackInput()
 {
   const bool back = engine::menu_input::CommandEdge(SID("menu-back"), g.hBack)
-    || engine::text_input::Edge(VK_ESCAPE);
+    || engine::text_input::Edge(engine::window::kEscape);
   if (!back) return;
   if (g.view == 1 && g.col == 1) { g.col = 0; return; }
   if (g.view == 1) { g.repushUntil = Frame() + 10; GotoList(); return; }

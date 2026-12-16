@@ -1,6 +1,7 @@
 // ported from tools/ext/shiv_sting.c
 
 #include "net/audio/exec/shivsting.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/hud/alertsting.hpp"
 #include "net/audio/music/music-hold.hpp"
@@ -91,7 +92,7 @@ namespace net::audio::shivsting {
     {
         if (engine::flag::Present(core::kNoMusicFlag))
             return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const core::MusicStartDecision d = core::MusicStart(
             now, g_shd.last, net::player_status::MatchLive(), Live(g_shd),
             engine::pcm::MusicUserVolume());
@@ -145,7 +146,7 @@ namespace net::audio::shivsting {
     {
         if (engine::flag::Present(core::kNoStingFlag))
             return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         // The stealth-notification alert is prominent only for a back shiv on a victim that was
         // NOT stunned (ext: !(g_stun_until && g_t60 < g_stun_until)). Ask the stun lock only for
         // that name, exactly like the ext's short-circuit.
@@ -212,7 +213,7 @@ namespace net::audio::shivsting {
         engine::pcm::Cut(g_shs.b, fadeMs);
         if (live)
             TO1_LOG("[SHIVSTING] cut (%s) %llu ms in\n", why ? why : "?",
-                    static_cast<unsigned long long>(GetTickCount64() - g_shs.t0));
+                    static_cast<unsigned long long>(engine::frame::Ms() - g_shs.t0));
     }
 
     void ShivMusicCut(int fadeMs, const char* why)
@@ -222,7 +223,7 @@ namespace net::audio::shivsting {
         engine::pcm::Cut(g_shd.b, fadeMs);
         if (live)
             TO1_LOG("[SHIVSTING] drums faded %d ms (%s) %llu ms in\n", fadeMs,
-                    why ? why : "?", static_cast<unsigned long long>(GetTickCount64() - g_shd.t0));
+                    why ? why : "?", static_cast<unsigned long long>(engine::frame::Ms() - g_shd.t0));
         Forget(g_shd);
     }
 
@@ -230,7 +231,7 @@ namespace net::audio::shivsting {
     {
         if (!pcm::kHaveSting || !Live(g_shs))
             return 0;
-        return core::RemainingMs(GetTickCount64(), g_shs.t0,
+        return core::RemainingMs(engine::frame::Ms(), g_shs.t0,
                                  pcm::StingFrames(g_shs.cue), pcm::StingRate(g_shs.cue));
     }
 

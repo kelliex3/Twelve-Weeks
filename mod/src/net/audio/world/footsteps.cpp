@@ -3,6 +3,7 @@
 // seams stay in this owner. No new network message.
 
 #include "net/audio/world/footsteps.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/world/footsteps-data.hpp"
 
@@ -49,10 +50,9 @@ namespace net::audio::footsteps {
         uint32_t         g_frame = 0;
         bool             g_logged = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool PcmOn() noexcept { return engine::flag::Present(kPcm, 120); }
 
-        uint64_t Now() noexcept { return GetTickCount64(); }
+        uint64_t Now() noexcept { return engine::frame::Ms(); }
 
         void Config() noexcept
         {
@@ -101,7 +101,7 @@ namespace net::audio::footsteps {
             if (!engine::object::LocalPlayerWorld(me))
                 return 1e9f;                 // spectating / loading: no ear
             const float dx = pos[0] - me[0], dy = pos[1] - me[1], dz = pos[2] - me[2];
-            return std::sqrt(dx * dx + dy * dy + dz * dz);
+            return ::engine::math::Length3(dx, dy, dz);
         }
 
         void PeerTick(const NetPlayer& p, int slot, double now) noexcept
@@ -160,7 +160,7 @@ namespace net::audio::footsteps {
     void Tick()
     {
         g_frame++;
-        if (ExtOwns() || !PcmOn() || !data::Have
+        if (!PcmOn() || !data::Have
             || !net::player_status::MatchLive()) {
             Reset();
             return;

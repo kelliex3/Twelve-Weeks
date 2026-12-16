@@ -52,7 +52,7 @@ namespace gameplay::melee_duel_stance {
     void MoWriteFace(uint64_t ent, float pos[3], float yaw); // `mo_write` MO_SRC("duel.stance_face")
     bool PadInjLeftStick(float* sx, float* sy);   // `padinj_left_stick`
     uint64_t DcWeapon() { return net::engine::GetPlayerWeaponId(NetPlayers::LocalPtr()); } // `dc_weapon`
-    bool InMeleeAttack(uint64_t me) { return DC::Call<"character-in-melee-attack?">(static_cast<StringId64>(me)) != 0; } // `SID_IN_MELEE_ATTACK`
+    bool InMeleeAttack(uint64_t me) { return MELEE::IN_ATTACK(static_cast<StringId64>(me)) != 0; } // `SID_IN_MELEE_ATTACK`
     bool DuelActive() { return gameplay::melee_duel::Active(); } // `mdu_on`
     int DuelSlot() { return gameplay::melee_duel::State().slot; }
     bool PeerUnarmed(int s);                      // `cd_dis_peer_weapon` + `mst_unarmed`
@@ -179,7 +179,7 @@ namespace gameplay::melee_duel_stance {
         Body& b = g.b[k];
         if (b.pOk && now > b.lastT && now - b.lastT < 200) {
             const float dt = (float)(now - b.lastT) / 1000.0f;
-            const float dx = l[0] - b.p[0], dz = l[2] - b.p[2], v = std::sqrt(dx*dx + dz*dz) / dt;
+            const float dx = l[0] - b.p[0], dz = l[2] - b.p[2], v = ::engine::math::Len2(dx, dz) / dt;
             b.spd += (v - b.spd) * 0.35f;
         } else b.spd = 0.0f;
         b.p[0]=l[0]; b.p[1]=l[1]; b.p[2]=l[2]; b.pOk=true; b.lastT=now;
@@ -217,12 +217,12 @@ namespace gameplay::melee_duel_stance {
     void MstFace(const float* me, const float* them, uint64_t, float dt)
     {
         const float dx = them[0] - me[0], dz = them[2] - me[2];
-        if (engine::math::Len2(dx, dz) < 0.04f) return;
+        if (::engine::math::Len2(dx, dz) < 0.04f) return;
         const float want = std::atan2(dx, dz);
-        const float cur = engine::anim::YawDeg(me) * engine::math::kDegToRad;
-        float dy = std::remainder(want - cur, engine::math::kTwoPi);
+        const float cur = engine::anim::YawDeg(me) * ::engine::math::kDegToRad;
+        float dy = std::remainder(want - cur, ::engine::math::kTwoPi);
         if (std::fabs(dy) < 0.12f) return;                       // ~7 deg
-        const float mx = kTurnDps * engine::math::kDegToRad * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
+        const float mx = kTurnDps * ::engine::math::kDegToRad * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
         const float yaw = cur + dy;
         float l8[8] = { me[0], me[1], me[2], 1.0f, 0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
         MoWriteFace(SID("player"), l8, yaw);                     // `psync_bf_from_loc` + `mo_write`

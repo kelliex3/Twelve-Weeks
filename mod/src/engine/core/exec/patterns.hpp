@@ -330,6 +330,15 @@ namespace Patterns {
 	TO1_PATTERN(CrashVc160, L"48 8b 41 10 48 89 43 20 48 8b 01 ff 50 18 48 8b 4b 10 33 d2 48 8b 01 ff 10 33 c0");
 	TO1_PATTERN(CrashVc129, L"48 8b 4d 08 48 85 c9 0f 84 11 04 00 00 48 8b 01 ff 50 18 84 c0");
 
+	// voip spike: the spawn-check prologue, pinned at addresses::kVoipSpawnCheck.
+	TO1_PATTERN(VoipSpawnCheck, L"40 56 57 41 57 48 81 ec f0 00 00 00");
+
+	// voxchar: the SetCharacter prologue, pinned at addresses::kSetCharacter.
+	TO1_PATTERN(SetCharacter, L"48 89 5c 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57");
+
+	// sp-parity: the sound-request prologue, pinned at addresses::kSpParitySndHook.
+	TO1_PATTERN(SpParitySndHook, L"48 89 5c 24 08");
+
 	// melee autodraw: the "cannot switch weapon?" gate, pinned at
 	// addresses::kPlayerCannotSwitch (ext xr_cannot_switch).
 	TO1_PATTERN(PlayerCannotSwitch, L"40 53 48 83 ec 20 80");

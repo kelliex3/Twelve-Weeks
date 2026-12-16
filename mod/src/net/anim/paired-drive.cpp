@@ -60,7 +60,7 @@ namespace net::anim::paired {
             if (rt2 >= 0.0f && rt2 <= 1.0f && (rt < 0.0f || rt > 1.0f || rt2 > rt)) rt = rt2;
             if (rt3 >= 0.0f && rt3 <= 1.0f && (rt < 0.0f || rt > 1.0f || rt3 > rt)) rt = rt3;
             if (rt >= 0.0f && rt <= 1.0f) {
-                const float dh = engine::math::Len2(g_ps.grA[k][0] - ap[0], g_ps.grA[k][2] - ap[2]);
+                const float dh = ::engine::math::Len2(g_ps.grA[k][0] - ap[0], g_ps.grA[k][2] - ap[2]);
                 const float rise = g_ps.grA[k][1] - rt * 2.0f - ap[1], lim = 0.6f * dh + 0.15f;
                 const float wantc = g_ps.grA[k][1] - rt * 2.0f - ap[1];
                 const bool cont = !engine::flag::Present("t2r-no-ground-cont.txt")
@@ -74,7 +74,7 @@ namespace net::anim::paired {
                 }
             }
             if (rt >= 0.0f && rt <= 1.0f) {
-                float want = engine::math::Clamp(g_ps.grA[k][1] - rt * 2.0f - ap[1], -0.8f, 0.8f);
+                float want = ::engine::math::Clamp(g_ps.grA[k][1] - rt * 2.0f - ap[1], -0.8f, 0.8f);
                 if (!g_ps.grOk[k]) g_ps.grDy[k] = want;   // first reading: no ramp-in
                 g_ps.grDy[k] += (want - g_ps.grDy[k]) * (1.0f - std::exp(-dtg / 0.08f));
                 g_ps.grOk[k] = true;
@@ -101,7 +101,7 @@ namespace net::anim::paired {
         if (!g_ps.wshOk || !g_ps.wshDyn || g_ps.wtend < 0.05f || g_ps.nseg > 1 || !g_ps.t0Ms)
             return;
         float u = static_cast<float>((Ms() - g_ps.t0Ms) / 1000.0 / static_cast<double>(g_ps.wtend));
-        u = engine::math::Clamp(u, 0.0f, 1.0f);
+        u = ::engine::math::Clamp(u, 0.0f, 1.0f);
         const float x = u * 5.0f;                       // kPwsNk - 1
         int i = static_cast<int>(x);
         if (i > 4) i = 4;
@@ -111,7 +111,7 @@ namespace net::anim::paired {
             const float p1 = g_ps.wS[i][c];
             const float p2 = g_ps.wS[i + 1][c];
             const float p3 = g_ps.wS[i + 2 < 6 ? i + 2 : 5][c];
-            const float v = engine::math::CatmullRom(p0, p1, p2, p3, f);
+            const float v = ::engine::math::CatmullRom(p0, p1, p2, p3, f);
             g_ps.wD[c] = v - g_ps.wS[0][c];
         }
     }
@@ -141,24 +141,24 @@ namespace net::anim::paired {
             base[1],
             base[2] + (g_ps.wshOk ? g_ps.wD[1] : 0.0f),
         };
-        const float rawD = engine::math::HDistance(me8, tgt);
+        const float rawD = ::engine::math::HDistance(me8, tgt);
         // a large placement jump is absorbed and decays (~PS_JUMP_TAU)
         constexpr float kJumpTau = 0.14f;                  // PS_JUMP_TAU
         const float dtS = static_cast<float>(g_ps.tickDt) / 1000.0f;
         if (g_ps.drvOk[0]) {
             const float* pv = g_ps.drvRaw[0];
             const float dv3[3] = { tgt[0] - pv[0], tgt[1] - pv[1], tgt[2] - pv[2] };
-            const float d3 = engine::math::Length(dv3);
+            const float d3 = ::engine::math::Length(dv3);
             float pc[4], dq[4];
-            engine::math::QConj(pv + 4, pc);
-            engine::math::QMul(pv + 4, pc, dq);   // (the same composed rotation)
-            engine::math::QNormalize(dq);
-            const float ang = engine::math::QuatAngle(dq) * engine::math::kRadToDeg;
+            ::engine::math::QConj(pv + 4, pc);
+            ::engine::math::QMul(pv + 4, pc, dq);   // (the same composed rotation)
+            ::engine::math::QNormalize(dq);
+            const float ang = ::engine::math::QuatAngle(dq) * ::engine::math::kRadToDeg;
             if (d3 > 0.06f + 5.0f * dtS || ang > 10.0f + 360.0f * dtS) {
                 for (int i = 0; i < 3; ++i) g_ps.offP[0][i] += pv[i] - tgt[i];
                 float nq[4];
-                engine::math::QMul(g_ps.offQ[0], dq, nq);
-                engine::math::QNormalize(nq);
+                ::engine::math::QMul(g_ps.offQ[0], dq, nq);
+                ::engine::math::QNormalize(nq);
                 for (int i = 0; i < 4; ++i) g_ps.offQ[0][i] = nq[i];
                 if (g_ps.jumps[0]++ < 12)
                     TO1_LOG("psync: u%08x drive slot 0 attacker half - placement jumped %.2f m / %.0f deg in one frame - absorbed, decays over ~%.2f s\n",
@@ -167,9 +167,9 @@ namespace net::anim::paired {
             const float f = std::exp(-dtS / kJumpTau);
             for (int i = 0; i < 3; ++i) g_ps.offP[0][i] *= f;
             float rv[3];
-            engine::math::QuatToRotVec(g_ps.offQ[0], rv);
+            ::engine::math::QuatToRotVec(g_ps.offQ[0], rv);
             for (int i = 0; i < 3; ++i) rv[i] *= f;
-            engine::math::RotVecToQuat(rv, g_ps.offQ[0]);
+            ::engine::math::RotVecToQuat(rv, g_ps.offQ[0]);
         } else {
             g_ps.offP[0][0] = g_ps.offP[0][1] = g_ps.offP[0][2] = 0.0f;
             g_ps.offQ[0][0] = g_ps.offQ[0][1] = g_ps.offQ[0][2] = 0.0f;
@@ -188,10 +188,10 @@ namespace net::anim::paired {
             out[i] = me8[i] + (etgt[i] - me8[i]) * w;
         out[3] = 1.0f;
         float qtgt[4];
-        engine::math::QMul(g_ps.offQ[0], g_ps.place[0] + 4, qtgt);
-        engine::math::QNormalize(qtgt);
-        engine::math::QSlerp(me8 + 4, qtgt, w, out + 4);
-        engine::math::QNormalize(out + 4);
+        ::engine::math::QMul(g_ps.offQ[0], g_ps.place[0] + 4, qtgt);
+        ::engine::math::QNormalize(qtgt);
+        ::engine::math::QSlerp(me8 + 4, qtgt, w, out + 4);
+        ::engine::math::QNormalize(out + 4);
         engine::object::SetLocator(SID("player"), out, out + 4);
     }
 
@@ -225,7 +225,7 @@ namespace net::anim::paired {
         }
         const float* from = g_ps.wall.hold ? g_ps.wall.pos : g_ps.attLast;
         const float dx = t8[0] - from[0], dz = t8[2] - from[2];
-        const float d = engine::math::Len2(dx, dz);
+        const float d = ::engine::math::Len2(dx, dz);
         if (d > 0.005f && d < 4.0f) {
             const Vector3 a{ from[0], from[1] + 0.35f, from[2] };
             const Vector3 b{ t8[0] + dx / d * 0.35f, t8[1] + 0.35f, t8[2] + dz / d * 0.35f };
@@ -341,7 +341,7 @@ namespace net::anim::paired {
                 bool driveOk = true;
                 float me8[8];
                 if (g_ps.placeOk[0] && engine::object::EntityWorld(SID("player"), me8)
-                    && engine::math::HDistance(me8, g_ps.place[0]) > kDriveMaxM)
+                    && ::engine::math::HDistance(me8, g_ps.place[0]) > kDriveMaxM)
                     driveOk = false;
                 g_ps.attDriveUntil = driveOk
                     ? static_cast<uint64_t>(Ms()) + 250u + 120u : 0u;

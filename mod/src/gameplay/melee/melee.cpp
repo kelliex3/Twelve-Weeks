@@ -77,26 +77,26 @@ namespace gameplay::melee {
 
         float WrapRad(float a)
         {
-            return engine::math::WrapRadians(a);
+            return ::engine::math::WrapRadians(a);
         }
 
         float YawOf(const Quaternion& q)
         {
-            return engine::math::YawFromQuat(&q.x);
+            return ::engine::math::YawFromQuat(&q.x);
         }
 
         Quaternion YawQuat(float rad)
         {
             const float rv[3] = { 0.0f, rad, 0.0f };
             float q[4];
-            engine::math::RotVecToQuat(rv, q);
+            ::engine::math::RotVecToQuat(rv, q);
             return Quaternion(q[0], q[1], q[2], q[3]);
         }
 
         Quaternion Normalized(const Quaternion& q)
         {
             float qa[4] = { q.x, q.y, q.z, q.w };
-            if (!engine::math::QNormalize(qa)) return Quaternion::Identity();
+            if (!::engine::math::QNormalize(qa)) return Quaternion::Identity();
             return Quaternion(qa[0], qa[1], qa[2], qa[3]);
         }
 
@@ -507,8 +507,8 @@ namespace gameplay::melee {
         if (s_executedBy.active) {
             if (dtValid) s_executedBy.age += dt;
 
-            const bool playerInMelee = DC::Call<"character-in-melee-attack?">(SID("player")) != 0;
-            const bool npcInMelee = DC::Call<"character-in-melee-attack?">(s_executedBy.npcSid) != 0;
+            const bool playerInMelee = MELEE::IN_ATTACK(SID("player")) != 0;
+            const bool npcInMelee = MELEE::IN_ATTACK(s_executedBy.npcSid) != 0;
 
             if (playerInMelee && (s_executedBy.moveSid == 0 ||
                 MELEE::GET_CURRENT_MELEE_ACTION(SID("player")) == s_executedBy.moveSid))
@@ -556,7 +556,7 @@ namespace gameplay::melee {
                 static_cast<unsigned long long>(defMove), dead ? 1 : 0);
         }
 
-        const bool inMelee = DC::Call<"character-in-melee-attack?">(SID("player")) != 0;
+        const bool inMelee = MELEE::IN_ATTACK(SID("player")) != 0;
         if (inMelee) s_execution.sawMelee = true;
 
 
@@ -610,13 +610,13 @@ namespace gameplay::melee {
         const float curYaw = YawOf(me.Rotation);
         const float delta = WrapRad(targetYaw - curYaw);
 
-        if (std::fabs(delta) * engine::math::kRadToDeg >= 1.0f) {
+        if (std::fabs(delta) * ::engine::math::kRadToDeg >= 1.0f) {
             const Quaternion rot = Normalized(YawQuat(delta) * me.Rotation);
             if (Finite(rot))
                 LOCATOR::SET_OBJECT_LOCATOR(SID("player"), MEMORY::ALLOC_BOUND_FRAME(me.Position, rot));
         }
 
-        const float inLen = engine::math::Len2(dir[0], dir[2]);
+        const float inLen = ::engine::math::Len2(dir[0], dir[2]);
         const float len = (inLen > 1e-4f) ? inLen : 1.0f;
         dir[0] = std::sin(targetYaw) * len;
         dir[2] = std::cos(targetYaw) * len;
@@ -626,7 +626,7 @@ namespace gameplay::melee {
         mag[0] = mag[1] = mag[2] = mag[3] = std::max(mag[0], 1.0f);
 
         TO1_LOG("[MELEE] lock-on: slot%d dist=%.2f yaw %.1f -> %.1f (sprint=%d speed=%.2f)\n",
-            c.slot, c.dist, curYaw * engine::math::kRadToDeg, targetYaw * engine::math::kRadToDeg,
+            c.slot, c.dist, curYaw * ::engine::math::kRadToDeg, targetYaw * ::engine::math::kRadToDeg,
             s_swing.sprint ? 1 : 0, s_swing.speed);
         return true;
     }
@@ -670,7 +670,7 @@ namespace gameplay::melee {
             const float dist = me.hdistance(them);
             if (dist > bestDist) continue;
             if (std::fabs(dy) > kSubstituteMaxHeightDeltaM) continue;
-            if (std::fabs(WrapRad(std::atan2(dx, dz) - refYaw)) * engine::math::kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
+            if (std::fabs(WrapRad(std::atan2(dx, dz) - refYaw)) * ::engine::math::kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
 
             const uintptr_t ptr = p.Ptr();
             if (!ptr) continue;

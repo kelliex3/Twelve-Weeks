@@ -3,6 +3,7 @@
 // seams stay in this owner. No new network message.
 
 #include "net/audio/exec/exec-beg.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/exec/exec-beg-data.hpp"
 #include "net/audio/exec/exec-sp.hpp"
@@ -42,7 +43,6 @@ namespace net::audio::exec_beg {
         uint32_t    g_activeUid = 0;              // paired-move dedupe key
         uint64_t    g_finLast[kMaxNetPlayers + 1] = {};
 
-        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
         bool MeleeOff()        { return engine::flag::Present(kMeleeOff, 120); }
         bool KeepScream()      { return engine::flag::Present(kKeepScream, 120); }
@@ -86,7 +86,7 @@ namespace net::audio::exec_beg {
         {
             if (!cue.line)
                 return false;
-            const uint64_t r = DC::Call<"say">(cue.ent, cue.line, 2, 0);
+            const uint64_t r = AUDIO::PLAY_VOICE_LINE(cue.ent, cue.line);
             TO1_LOG("[EXECBEG] say %llx record %llx -> %llx\n",
                     static_cast<unsigned long long>(cue.ent),
                     static_cast<unsigned long long>(cue.line),
@@ -105,7 +105,7 @@ namespace net::audio::exec_beg {
                 const uint64_t effort = ::net::audio::effort::EffortSid(
                     cue.ent, ::net::audio::effort::core::Kind::kPain);
                 const uint64_t sid = effort ? effort : SID(name);
-                const uint64_t r = DC::Call<"say">(cue.ent, sid, 2, 0);
+                const uint64_t r = AUDIO::PLAY_VOICE_LINE(cue.ent, sid);
                 TO1_LOG("[EXECBEG] effort event %s on %llx -> %llx\n",
                         name, static_cast<unsigned long long>(cue.ent),
                         static_cast<unsigned long long>(r));
@@ -124,7 +124,7 @@ namespace net::audio::exec_beg {
                         static_cast<double>(r.duckWant ? core::kMusicDuck : 1.0f));
             }
             if (r.boost)
-                DC::Call<"set-per-frame-mixer-override">(core::kPleaSnap);
+                AUDIO::SET_PER_FRAME_MIXER_OVERRIDE(core::kPleaSnap);
 
             bool hadSpeak = false;
             bool spoke = false;
@@ -167,9 +167,7 @@ namespace net::audio::exec_beg {
         {
             const uint32_t vs = start.vicSlot >= 0
                 ? static_cast<uint32_t>(start.vicSlot) : 0u;
-            return (vs + 1u) * 0x2545f491u
-                 ^ (static_cast<uint32_t>(pair) + 1u) * 0x9e3779b1u
-                 ^ start.uid * 0x85ebca6bu;
+            return ::engine::math::Fold32(vs + 1u, static_cast<uint32_t>(pair) + 1u, static_cast<uint32_t>(start.uid));
         }
 
         void GapOnce(const char* what)
@@ -186,7 +184,7 @@ namespace net::audio::exec_beg {
 
     void OnPairedStart(const PairedStart& start, bool armPlea)
     {
-        if (ExtOwns() || Off() || MeleeOff() || !start.vicEnt
+        if (Off() || MeleeOff() || !start.vicEnt
             || start.vicEnt == ~0ULL)
             return;
 
@@ -237,7 +235,7 @@ namespace net::audio::exec_beg {
         // No authored EST_BEG rows for this pair: the move's kill frame is the
         // only blow moment available, so one short plea is armed at the start
         // and cut there (the ext's effect with its first row at the first blow).
-        core::BeginMeleePlea(g_state, r, data::Table(), GetTickCount64(),
+        core::BeginMeleePlea(g_state, r, data::Table(), engine::frame::Ms(),
                              0.0, cutMs, core::kMeleePleaSalt);
         Handle(r);
         TO1_LOG("[EXECBEG] melee plea armed on %llx for %s at %.0f ms (effort events; "
@@ -249,7 +247,7 @@ namespace net::audio::exec_beg {
 
     bool ScheduleMeleePlea(const MeleePleaFeed& feed)
     {
-        if (ExtOwns() || !g_state.on || g_state.nshot > 0)
+        if (!g_state.on || g_state.nshot > 0)
             return false;
         core::Result r;
         if (!core::ScheduleMeleePlea(g_state, r, data::Table(), feed.ems,
@@ -261,8 +259,6 @@ namespace net::audio::exec_beg {
 
     bool BeginGun(const GunFeed& feed)
     {
-        if (ExtOwns())
-            return false;
         if (Off() || !feed.ent || feed.ent == ~0ULL || !feed.shots
             || feed.shotCount <= 0 || feed.fac < 0 || feed.female < 0
             || feed.voice < 0 || !data::kHave) {
@@ -294,14 +290,14 @@ namespace net::audio::exec_beg {
 
     void FinGasp(const FinisherFeed& feed)
     {
-        if (ExtOwns() || Off() || FinVoicesOff() || !feed.ent
+        if (Off() || FinVoicesOff() || !feed.ent
             || feed.ent == ~0ULL || !net::player_status::MatchLive())
             return;
         const uint32_t li = feed.ent == SID("player")
             ? static_cast<uint32_t>(kMaxNetPlayers) : feed.slot;
         if (li > static_cast<uint32_t>(kMaxNetPlayers))
             return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (g_finLast[li] && now - g_finLast[li] < 3000)
             return;                         // once per finisher
         if (g_state.on) {
@@ -327,7 +323,7 @@ namespace net::audio::exec_beg {
             // Same engine fallback as the ext when no authored take answers.
             sid = SID("vox-eff-gen-begs-for-life-stun");
         }
-        const uint64_t r = DC::Call<"say">(feed.ent, sid, 2, 0);
+        const uint64_t r = AUDIO::PLAY_VOICE_LINE(feed.ent, sid);
         TO1_LOG("[EXECBEG] fin gasp on %llx (%s): %llx -> %llx\n",
                 static_cast<unsigned long long>(feed.ent),
                 feed.why ? feed.why : "?", static_cast<unsigned long long>(sid),
@@ -336,8 +332,6 @@ namespace net::audio::exec_beg {
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
 
         const net::anim::paired::State& ps = net::anim::paired::Get();
         if (g_state.on && g_activeUid != 0
@@ -347,7 +341,7 @@ namespace net::audio::exec_beg {
             Handle(ended);
         }
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         uint64_t checkReply = ~0ULL;
         if (core::CheckDue(g_state, now))
             checkReply = DC::Call<"is-speaking?">(g_state.ent);
@@ -366,8 +360,6 @@ namespace net::audio::exec_beg {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         const bool ducked = g_state.ducked;
         core::Reset(g_state);
         g_activeUid = 0;
@@ -378,22 +370,16 @@ namespace net::audio::exec_beg {
 
     bool Active() noexcept
     {
-        if (ExtOwns())
-            return false;
         return g_state.on;
     }
 
     bool CoversGun(double ems) noexcept
     {
-        if (ExtOwns())
-            return false;
         return core::CoversGun(g_state, ems);
     }
 
     bool Covers(double ems) noexcept
     {
-        if (ExtOwns())
-            return false;
         return CoversGun(ems) || exec_sp::HoldsVictimVoice();
     }
 

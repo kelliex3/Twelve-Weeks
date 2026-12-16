@@ -247,7 +247,7 @@ namespace gameplay::melee_duel_parry {
         ap7[3] = 0; ap7[4] = ::sinf(yaw * 0.5f); ap7[5] = 0; ap7[6] = ::cosf(yaw * 0.5f);
         engine::anim::ApToLoc8(ap7, a8);
         engine::anim::PsCompose(a8, ca, sa);
-        if (da) *da = std::sqrt((sa[0]-me[0])*(sa[0]-me[0]) + (sa[2]-me[2])*(sa[2]-me[2]));
+        if (da) *da = ::engine::math::HDistance(sa, me);
         if (saOut) { saOut[0] = sa[0]; saOut[1] = sa[1]; saOut[2] = sa[2]; }
         return true;
     }

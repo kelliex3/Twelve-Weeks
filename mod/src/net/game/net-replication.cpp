@@ -158,7 +158,7 @@
 #include "net/audio/world/vintage.hpp"
 #include "net/audio/vox/voxchar.hpp"
 #include "net/audio/vox/vox-effort.hpp"
-#include "net/audio/hud/bomb-roll.hpp"
+#include "net/audio/world/bomb-roll.hpp"
 #include "net/audio/music/death-theme.hpp"
 #include "net/audio/music/downed-music.hpp"
 #include "player-status.hpp"
@@ -225,10 +225,7 @@ namespace net::replication {
       out[2] = wa * a[2] + wb * bz;
       out[3] = wa * a[3] + wb * bw;
     }
-    float len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]);
-    if (len > 0.0001f) {
-      out[0] /= len; out[1] /= len; out[2] /= len; out[3] /= len;
-    }
+    ::engine::math::QNormalize(out);
   }
 
   // runs every frame whether networked or not
@@ -269,7 +266,7 @@ namespace net::replication {
     out.inBackpack = PLAYER::IS_IN_STATE(SID("Inventory")) ? 1 : 0;
     out.isFiring = PLAYER::IS_FIRING() ? 1 : 0;
     out.isReloading = DC::Call<"player-is-reloading?">() ? 1 : 0;
-    out.inMelee = DC::Call<"character-in-melee-attack?">(SID("player")) ? 1 : 0;
+    out.inMelee = MELEE::IN_ATTACK(SID("player")) ? 1 : 0;
     out.isMnk = DC::Call<"is-mnk-primary-input-device?">() ? 1 : 0;
 
     uintptr_t local = NetPlayers::LocalPtr();
@@ -846,10 +843,10 @@ namespace net::replication {
     const float y = a.y + (b.y * s - a.y) * t;
     const float z = a.z + (b.z * s - a.z) * t;
     const float w = a.w + (b.w * s - a.w) * t;
-    const float len = sqrtf(x * x + y * y + z * z + w * w);
-    if (len < 1e-6f) return b;            // degenerate -> just take the target
-    const float inv = 1.0f / len;
-    return Quaternion{ x * inv, y * inv, z * inv, w * inv };
+    float q[4] = { x, y, z, w };
+    if (::engine::math::QuatLength(q) < 1e-6f) return b;   // degenerate -> just take the target
+    ::engine::math::QNormalize(q);
+    return Quaternion{ q[0], q[1], q[2], q[3] };
   }
 
   static bool SpectateTargetValid(int slot)
@@ -1985,9 +1982,7 @@ namespace net::replication {
         std::isfinite(evt.launchVel[1]) &&
         std::isfinite(evt.launchVel[2]);
       const float launchSpeed = velFinite
-        ? std::sqrt(evt.launchVel[0] * evt.launchVel[0] +
-          evt.launchVel[1] * evt.launchVel[1] +
-          evt.launchVel[2] * evt.launchVel[2])
+        ? ::engine::math::Length(evt.launchVel)
         : 0.0f;
       TO1_LOG("[FIRE] recv shot slot=%d npcSid=%llx exists=%d launch |v|=%.2f\n",
         senderSlot, static_cast<unsigned long long>(sender.npcSid), exists, launchSpeed);
@@ -2495,7 +2490,10 @@ namespace net::replication {
     // compose owner rejects bad payloads and stale slot names.
     case NEVT_CUSTOM_LOOK: {
       net::ui::customize::compose::NotePeer(static_cast<int>(senderSlot),
-                         data, size, sender. These
+                         data, size, sender.name);
+      break;
+    }
+
     // pins are shared with the ext transport, so no payload is coerced here.
     case NEVT_CLOOT: {
       net::match::containers::OnEvent(senderSlot, data, size);

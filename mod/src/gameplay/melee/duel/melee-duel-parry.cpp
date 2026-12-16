@@ -160,7 +160,7 @@ namespace gameplay::melee_duel_parry {
         const bool okMe = PlayerLocator(me8);
         if (!okVl || !okMe) { Abandon("no positions"); return; }
         if (g.pendPr < 0 && p28) {
-            float dn = std::sqrt((vl8[0] - me8[0]) * (vl8[0] - me8[0]) + (vl8[2] - me8[2]) * (vl8[2] - me8[2])), auth = 0.0f;
+            float dn = ::engine::math::HDistance(vl8, me8), auth = 0.0f;
             bool exact = false;
             int fa = 0, fc = 0, fex = 0;
             const int ri = Row28(g.pendSw, g.pendBset, dn, h, &exact, &auth);

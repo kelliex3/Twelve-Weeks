@@ -104,7 +104,6 @@ namespace net::match::weather {
 
         uint8_t* Base() noexcept { return reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr)); }
 
-        bool ExtOwns() noexcept { return false; }
 
         bool LogCap() noexcept { return g_logN < 40 ? (++g_logN, true) : false; }
 
@@ -560,7 +559,7 @@ namespace net::match::weather {
     {
         if (g_installTried.exchange(true, std::memory_order_acq_rel))
             return;
-        if (ExtOwns() || !engine::flag::Absent(core::kNoAudio, 120)
+        if (!engine::flag::Absent(core::kNoAudio, 120)
             || !PrologueOk(kRvaGate, kGatePrologue, sizeof kGatePrologue)
             || !PrologueOk(kRvaSpawn, kSpawnPrologue, sizeof kSpawnPrologue)
             || !PrologueOk(kRvaStop, kStopPrologue, sizeof kStopPrologue)) {
@@ -595,8 +594,6 @@ namespace net::match::weather {
     void OnWire(int senderSlot, const uint8_t* data, uint8_t size) noexcept
     {
         (void)senderSlot;
-        if (ExtOwns())
-            return;
         float v = 0.0f;
         if (!core::Decode(data, size, v))
             return;                       // short pod / unknown version: ignore
@@ -610,8 +607,6 @@ namespace net::match::weather {
 
     void Tick(uint64_t now) noexcept
     {
-        if (ExtOwns())
-            return;
 
         const bool inMatch = net::match::Get().InLiveMatch();
         const float dt = core::FrameDt(now, g.lastMs, g.haveMs);

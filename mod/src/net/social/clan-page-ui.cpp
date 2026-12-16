@@ -648,7 +648,7 @@ namespace net::clan::pageui {
         // ---- input ----------------------------------------------------------
         const bool sel = Edge("menu-select", g.hSel);
         const bool back = Edge("menu-back", g.hBack);
-        const bool escNow = engine::window::KeyDown(VK_ESCAPE);
+        const bool escNow = engine::window::KeyDown(engine::window::kEscape);
         const bool esc = escNow && !g.hEsc; g.hEsc = escNow;
         bool up = Rep("menu-up", g.hUp, g.tUp);
         bool down = Rep("menu-down", g.hDown, g.tDown);

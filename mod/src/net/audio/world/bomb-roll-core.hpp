@@ -7,6 +7,8 @@
 // state is the ext's 12-entry tracker ring plus its RNG / last-pick-per-group caches.
 // Tests: mod/tests/bomb_roll_core_test.cpp.
 
+#include "engine/core/time/frame.hpp"
+#include "engine/core/math.hpp"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -76,14 +78,9 @@ namespace net::audio::bomb_roll::core {
     // 64-bit shifts and the uint32_t(x >> 33) truncation are deliberate.
     inline uint32_t NextRand(uint64_t& state, uint64_t nowMs) noexcept
     {
-        uint64_t x = state;
-        if (!x)
-            x = (nowMs * 0x9E3779B97F4A7C15ULL) | 1ULL;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        state = x;
-        return static_cast<uint32_t>(x >> 33);
+        if (!state)
+            state = (nowMs * ::engine::math::kGolden64) | 1ULL;
+        return static_cast<uint32_t>(::engine::math::XorShift64(state) >> 33);
     }
 
     // ext br_gain: 0.12 + 0.88 * (min(str / 9, 1))^0.7.
@@ -117,7 +114,7 @@ namespace net::audio::bomb_roll::core {
     // ---- state ------------------------------------------------------------------
 
     // One ext g_br[i] record. `q` / QPC is deliberately NOT here: the owner keeps
-    // the clock and hands Feed() a ready dt (GetTickCount64 for the cooldowns, QPC
+    // the clock and hands Feed() a ready dt (engine::frame::Ms for the cooldowns, QPC
     // for the velocity). `slot < 0` is our own throw, as in the ext.
     struct Tracker {
         uint64_t h       = 0;
@@ -294,7 +291,7 @@ namespace net::audio::bomb_roll::core {
                 t = Tracker{};
     }
 
-    // One ext br_feed frame. `nowMs` is GetTickCount64 and `dt` is the QPC delta in
+    // One ext br_feed frame. `nowMs` is engine::frame::Ms and `dt` is the QPC delta in
     // seconds, both supplied by the owner. First sight only seeds the record; a
     // stalled / jumping frame sets skip=2 and zeroes the stored velocity; a skipped
     // frame stores velocity but judges no contact. The stored velocity is updated
@@ -362,12 +359,12 @@ namespace net::audio::bomb_roll::core {
             return out;
         }
 
-        const float hs = std::sqrt(v[0] * v[0] + v[2] * v[2]);
+        const float hs = engine::math::Len2(v[0], v[2]);
         const float dvy = v[1] - t.v[1];
         const float dvx = v[0] - t.v[0];
         const float dvz = v[2] - t.v[2];
-        const float hp = std::sqrt(t.v[0] * t.v[0] + t.v[2] * t.v[2]);
-        const float dvh = std::sqrt(dvx * dvx + dvz * dvz);
+        const float hp = engine::math::Len2(t.v[0], t.v[2]);
+        const float dvh = ::engine::math::Len2(dvx, dvz);
 
         float str = 0.0f;
         if (t.v[1] < kFloorVy && dvy > kFloorDvy)

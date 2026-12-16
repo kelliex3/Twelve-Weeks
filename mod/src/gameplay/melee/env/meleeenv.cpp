@@ -103,7 +103,7 @@ namespace gameplay::meleeenv {
             const Transform t = LOCATOR::GET_TRANSFORM(p.npcSid);
             if (!std::isfinite(me.Position.x) || !std::isfinite(t.Position.x)) return -1.0f;
             const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
-            return engine::math::Len2(dx, dz);
+            return ::engine::math::Len2(dx, dz);
         }
 
         // a row of the generated move table exists here (mdu_row_named + its pair)
@@ -128,7 +128,7 @@ namespace gameplay::meleeenv {
         const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
         if (std::isfinite(me.Position.x) && std::isfinite(me.Position.z)) {
             float fwd[2];
-            engine::math::QForwardXZ(&me.Rotation.x, fwd);
+            ::engine::math::QForwardXZ(&me.Rotation.x, fwd);
             const float fx = fwd[0], fz = fwd[1];
             for (int s = 0; s < kMaxPeers; ++s) {
                 if (!net::player_status::PuppetAlive(s)) continue;
@@ -140,7 +140,7 @@ namespace gameplay::meleeenv {
                 if (!std::isfinite(t.Position.x) || !std::isfinite(t.Position.z)) continue;
                 const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
                 const float dy = t.Position.y - me.Position.y;
-                const float d = engine::math::Len2(dx, dz);
+                const float d = ::engine::math::Len2(dx, dz);
                 if (d > bd || dy > kHeightM || dy < -kHeightM) continue;
                 if (d > 0.15f && (dx * fx + dz * fz) / d < kConeCos) continue;   // cos 70 deg
                 best = s; bd = d;

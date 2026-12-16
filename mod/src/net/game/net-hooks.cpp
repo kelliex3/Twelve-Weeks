@@ -28,6 +28,7 @@
 #include "net/match/exec-gore.hpp"
 #include "net/match/melee-bridge.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/vox/downed-vox.hpp"
@@ -43,7 +44,7 @@ namespace net::hooks {
 
     static float Length3(const float* v)
     {
-        return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return ::engine::math::Length(v);
     }
 
     static NetPlayer* RemoteByPtr(uintptr_t v)

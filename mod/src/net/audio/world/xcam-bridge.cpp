@@ -1,6 +1,7 @@
 // native xcam audio bridge: paired-move producer -> pure route -> exec music / shiv sting
 
 #include "net/audio/world/xcam-bridge.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "boot.hpp"
 #include "net/audio/exec/exec-beg.hpp"
@@ -23,14 +24,13 @@ namespace net::audio::xcam_bridge {
 
     namespace {
 
-        bool ExtOwns() noexcept { return false; }
 
         struct Bridge final : xcam::Sink {
             void Exec(float killS) override
             {
                 static std::mt19937 rng{ std::random_device{}() };
                 const int pick = static_cast<int>(rng() % static_cast<uint32_t>(exec_music::kCues));
-                exec_music::Start(GetTickCount64(), killS, pick);
+                exec_music::Start(engine::frame::Ms(), killS, pick);
             }
             void Shiv(const char* name) override
             {
@@ -132,13 +132,13 @@ namespace net::audio::xcam_bridge {
 
     void Init()
     {
-        if (kEnabled && !ExtOwns())
+        if (kEnabled)
             xcam::SetSink(&g_bridge);
     }
 
     void Tick()
     {
-        if (!kEnabled || ExtOwns())
+        if (!kEnabled)
             return;
         const net::anim::paired::State& ps = net::anim::paired::Get();
         if (ps.role == 0) {
@@ -156,7 +156,7 @@ namespace net::audio::xcam_bridge {
 
     void OnCameraStart(int role, const char* name, float killS, bool upgradedOneShot)
     {
-        if (!kEnabled || ExtOwns())
+        if (!kEnabled)
             return;
         xcam::Dispatch(role, name, killS, upgradedOneShot);
     }

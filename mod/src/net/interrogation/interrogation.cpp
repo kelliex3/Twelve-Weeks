@@ -122,7 +122,6 @@ namespace net::interrogation {
                       int sp = 0; int win = 0; uint64_t open_at = 0, warn_at = 0; };
         News g_inn{};
 
-        bool ExtOwns() { return false; }
 
         int MySlot()
         {
@@ -497,15 +496,12 @@ namespace net::interrogation {
 
     bool Active()
     {
-        if (ExtOwns()) return false;
-        if (engine::flag::Present("t2r-no-interrogation.txt")) return false;
         return g_int.ok && g_int.on
             && net::match::Get().InLiveMatch();
     }
 
     void Tick(uint64_t now)
     {
-        if (ExtOwns()) return;
         if (engine::flag::Present("t2r-no-interrogation.txt")) return;
 
         HandleHave(now);
@@ -800,7 +796,6 @@ namespace net::interrogation {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns()) return;
         if (engine::flag::Present("t2r-no-interrogation.txt")) return;
         if (senderSlot >= kMaxNetPlayers) return;
         if (!net::match::Get().InLiveMatch()) return;

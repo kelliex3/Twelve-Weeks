@@ -114,7 +114,7 @@ namespace gameplay::melee_camcont {
         float px = 0.0f, pz = 0.0f;
         if (!SpmPivot(&px, &pz)) return false;   // no framing pivot: the ray is unavailable
         const float dx = w[0] - px, dz = w[2] - pz;
-        gSd = ::sqrtf(dx*dx + dz*dz);
+        gSd = ::engine::math::Len2(dx, dz);
         gClr = -1;
         const float bmax = SpmBmax();
         if (!SpmOk() || !(bmax > 0.0f)) return false;
@@ -136,18 +136,18 @@ namespace gameplay::melee_camcont {
     void RollClamp(float q[4])
     {
         Quaternion qv{ q[0], q[1], q[2], q[3] };
-        if (!engine::math::QNormalize(&qv.x, 0.5f, 2.0f)) return;
+        if (!::engine::math::QNormalize(&qv.x, 0.5f, 2.0f)) return;
         static const Vector3 Z{ 0, 0, 1 }, X{ 1, 0, 0 };
         Vector3 f, rg;
-        engine::math::QRotate(&qv.x, &Z.x, &f.x);
-        engine::math::QRotate(&qv.x, &X.x, &rg.x);
-        const float hl = engine::math::Len2(f.x, f.z);
+        ::engine::math::QRotate(&qv.x, &Z.x, &f.x);
+        ::engine::math::QRotate(&qv.x, &X.x, &rg.x);
+        const float hl = ::engine::math::Len2(f.x, f.z);
         if (!(hl > 0.43f)) return;                       // steeper than ~65 deg: no horizon to hold
         Vector3 r0{ f.z / hl, 0.0f, -f.x / hl };
         if (r0.x * rg.x + r0.z * rg.z < 0.0f) { r0.x = -r0.x; r0.z = -r0.z; }
         const Vector3 cx{ r0.y * rg.z - r0.z * rg.y, r0.z * rg.x - r0.x * rg.z, r0.x * rg.y - r0.y * rg.x };
-        const float ph = std::atan2(engine::math::Dot(&cx.x, &f.x),
-                                    engine::math::Dot(&r0.x, &rg.x));
+        const float ph = std::atan2(::engine::math::Dot(&cx.x, &f.x),
+                                    ::engine::math::Dot(&r0.x, &rg.x));
         if (!(ph == ph) || std::fabs(ph) <= kS41RollMax) return;
         const float ex = ph - (ph > 0.0f ? kS41RollMax : -kS41RollMax);
         Quaternion best = qv;
@@ -157,12 +157,12 @@ namespace gameplay::melee_camcont {
             const float sn = std::sin(hh);
             const Quaternion qr{ f.x * sn, f.y * sn, f.z * sn, std::cos(hh) };
             Quaternion o = qr * qv;
-            if (!engine::math::QNormalize(&o.x, 0.5f, 2.0f)) continue;
+            if (!::engine::math::QNormalize(&o.x, 0.5f, 2.0f)) continue;
             Vector3 g2;
-            engine::math::QRotate(&o.x, &X.x, &g2.x);
+            ::engine::math::QRotate(&o.x, &X.x, &g2.x);
             const Vector3 c2{ r0.y * g2.z - r0.z * g2.y, r0.z * g2.x - r0.x * g2.z, r0.x * g2.y - r0.y * g2.x };
-            const float p2 = std::atan2(engine::math::Dot(&c2.x, &f.x),
-                                        engine::math::Dot(&r0.x, &g2.x));
+            const float p2 = std::atan2(::engine::math::Dot(&c2.x, &f.x),
+                                        ::engine::math::Dot(&r0.x, &g2.x));
             const float d = std::fabs(std::fabs(p2) - kS41RollMax);
             if (d < bd) { bd = d; best = o; }
         }

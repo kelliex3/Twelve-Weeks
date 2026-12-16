@@ -75,7 +75,7 @@ namespace gameplay::melee_duel_pin {
                     const float hx = g.wallFrom[0] + (g.wallTo[0] - g.wallFrom[0]) * t;
                     const float hz = g.wallFrom[2] + (g.wallTo[2] - g.wallFrom[2]) * t;
                     const float dx = g.wallTo[0] - g.wallFrom[0], dz = g.wallTo[2] - g.wallFrom[2];
-                    const float dl = engine::math::Len2(dx, dz);
+                    const float dl = ::engine::math::Len2(dx, dz);
                     const float yaw = dl > 0.01f ? std::atan2(-dx / dl, -dz / dl) : 0.0f;
                     float ap[7] = { hx, g.wallFrom[1], hz, 0.0f,
                                     std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
@@ -89,7 +89,7 @@ namespace gameplay::melee_duel_pin {
                     int best = en[0];
                     float bestScore = 1e9f;
                     if (MyLoc8(me8)) {
-                        const float vd = std::sqrt((vl8[0] - me8[0]) * (vl8[0] - me8[0]) + (vl8[2] - me8[2]) * (vl8[2] - me8[2]));
+                        const float vd = ::engine::math::HDistance(vl8, me8);
                         for (int i = 0; i < n; ++i) {
                             float tryAp[7], da = 0.0f, sa[3];
                             if (!melee_duel_parry::CdAnchorAt(en[i], h, vl8, me8, 0.0f, tryAp, &da, sa)) continue;
@@ -180,7 +180,7 @@ namespace gameplay::melee_duel_pin {
             return false;   // our own hit reaction runs (a simultaneous trade): plain blow
         // The victim must be in front of us and within reach.
         const float dx = vl[0] - me[0], dz = vl[2] - me[2];
-        const float d = std::sqrt(dx * dx + dz * dz);
+        const float d = ::engine::math::Len2(dx, dz);
         if (d > core::kAttMax + 1.4f || std::fabs(vl[1] - me[1]) > 1.3f)
             return false;
         // Kick the wall probe behind the victim (away from us) - read on a later frame.

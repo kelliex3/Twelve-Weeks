@@ -25,10 +25,10 @@ namespace gameplay::melee_camcont {
         const Vector3 ap = p - a;
         const float den = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;
         float t = den > 1e-6f ? (ap.x * ab.x + ap.y * ab.y + ap.z * ab.z) / den : 0.0f;
-        t = engine::math::Clamp(t, 0.0f, 1.0f);
+        t = ::engine::math::Clamp(t, 0.0f, 1.0f);
         const Vector3 q = a + ab * t;
         const Vector3 d = p - q;
-        return engine::math::Length(&d.x);
+        return ::engine::math::Length(&d.x);
     }
 
     // The lens guard's corrected position (or U unchanged when nothing applies).
@@ -40,7 +40,7 @@ namespace gameplay::melee_camcont {
         const Vector3 Uv{ U[0], U[1], U[2] };
         const Vector3 P{ rootRaw[0], rootRaw[1] + 1.45f, rootRaw[2] };
         const Vector3 d = Uv - P;
-        const float D = engine::math::Length(&d.x);
+        const float D = ::engine::math::Length(&d.x);
         if (!(D > 0.05f) || D > 20.0f)
             return;
         g_clg.in = Uv;
@@ -78,7 +78,7 @@ namespace gameplay::melee_camcont {
             if (D > 0.6f && D < 12.0f) {
                 g_clg.dir = d * (1.0f / D);
                 Vector3 u{ g_clg.dir.z, 0.0f, -g_clg.dir.x };
-                const float ul = engine::math::Len2(u.x, u.z);
+                const float ul = ::engine::math::Len2(u.x, u.z);
                 if (ul > 0.05f) {
                     u.x /= ul;
                     u.z /= ul;

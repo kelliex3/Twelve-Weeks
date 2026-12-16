@@ -337,7 +337,7 @@ namespace net::ui::customize::stage::core {
         if (setup < 1 || setup > kCineCount || !front || !cam) return;
         const float chest[3] = {front[0], front[1] + 1.35f, front[2]};
         float hx = cam[0] - front[0], hz = cam[2] - front[2];
-        float hl = std::sqrt(hx * hx + hz * hz);
+        float hl = ::engine::math::Len2(hx, hz);
         if (hl < 0.01f) { hx = front[0] - cam[0]; hz = front[2] - cam[2]; hl = 1.0f; }
         hx /= hl; hz /= hl;
         for (int i = 0; i < 3; ++i) {
@@ -450,7 +450,7 @@ namespace net::ui::customize::stage::core {
     [[nodiscard]] inline float Ease(float t) noexcept
     {
         t = std::clamp(t, 0.0f, 1.0f);
-        return engine::math::SmoothStep(t);
+        return ::engine::math::SmoothStep(t);
     }
 
     [[nodiscard]] inline float PercentToStrength(float percent) noexcept

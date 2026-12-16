@@ -68,7 +68,7 @@ namespace gameplay::melee_duel_contact {
             for (int j = 0; j < 2; ++j) {
                 if (!okh[i] || !okv[j])
                     continue;
-                const float d = engine::math::Distance(hp[i], vp[j]);
+                const float d = ::engine::math::Distance(hp[i], vp[j]);
                 if (best < 0.0f || d < best) {
                     best = d;
                     if (jn)
@@ -91,7 +91,7 @@ namespace gameplay::melee_duel_contact {
         if (!GxJointPos(att, "r_elbow", eb) || !GxJointPos(att, "r_wrist", wr))
             return best;
         const float arm[3] = { wr[0] - eb[0], wr[1] - eb[1], wr[2] - eb[2] };
-        const float al = engine::math::Length(arm);
+        const float al = ::engine::math::Length(arm);
         if (!(al > 0.05f))
             return best;
         const float ax = arm[0] / al, ay = arm[1] / al, az = arm[2] / al;
@@ -100,10 +100,10 @@ namespace gameplay::melee_duel_contact {
             if (!GxJointPos(vic, V[j], vp))
                 continue;
             const float off[3] = { vp[0] - wr[0], vp[1] - wr[1], vp[2] - wr[2] };
-            const float t = engine::math::Clamp(off[0] * ax + off[1] * ay + off[2] * az,
+            const float t = ::engine::math::Clamp(off[0] * ax + off[1] * ay + off[2] * az,
                                                0.0f, kWpnLenM);
             const float miss[3] = { off[0] - ax * t, off[1] - ay * t, off[2] - az * t };
-            const float d = engine::math::Length(miss);
+            const float d = ::engine::math::Length(miss);
             if (best < 0.0f || d < best) {
                 best = d;
                 if (jn)
@@ -136,7 +136,7 @@ namespace gameplay::melee_duel_contact {
             if (!pl || !me || !PsLocOk(pl))
                 return;
             const float ddx = me[0] - pl[0], ddz = me[2] - pl[2];
-            const float dd = engine::math::Len2(ddx, ddz);
+            const float dd = ::engine::math::Len2(ddx, ddz);
             if (!(dd > 1.5f))
                 return;   // closer: nothing that blocks a body fits between the two capsules
             const float k = (dd - 0.7f) / dd, k0 = 0.6f / dd;
@@ -162,7 +162,7 @@ namespace gameplay::melee_duel_contact {
             const float yaw0 = engine::anim::YawDeg(l);
 
             const float dx = P[0] - me[0], dz = P[2] - me[2];
-            const float d = engine::math::HDistance(P, me);
+            const float d = ::engine::math::HDistance(P, me);
             if (d > 4.0f || d < 0.05f) {
                 w.on = 0;
                 return 0;
@@ -217,7 +217,7 @@ namespace gameplay::melee_duel_contact {
                         w.os[0] = dx / d * gap;
                         w.os[1] = dz / d * gap;
                         const float px = P[0] + w.os[0], pz = P[2] + w.os[1];
-                        w.dys = engine::math::WrapDegrees(std::atan2(me[0] - px, me[2] - pz) * engine::math::kRadToDeg + w.da - yaw0);
+                        w.dys = ::engine::math::WrapDegrees(std::atan2(me[0] - px, me[2] - pz) * ::engine::math::kRadToDeg + w.da - yaw0);
                         if (!engine::flag::Present("t2r-mct-yaw-old.txt") && (w.dys > kDyawCap || w.dys < -kDyawCap)) w.dys = w.dys > 0 ? kDyawCap : -kDyawCap;
                         w.nset = 1;
                     }
@@ -225,18 +225,18 @@ namespace gameplay::melee_duel_contact {
                     const float on0 = w.oArm[0] * (1.0f - s) + w.os[0] * s;
                     const float on1 = w.oArm[1] * (1.0f - s) + w.os[1] * s;
                     const float oyn = w.oyArm * (1.0f - s) + w.dys * s;
-                    float ex = on0 - w.o[0], ez = on1 - w.o[1], el = engine::math::Len2(ex, ez);
+                    float ex = on0 - w.o[0], ez = on1 - w.o[1], el = ::engine::math::Len2(ex, ez);
                     if (el > kStep) {
                         ex *= kStep / el;
                         ez *= kStep / el;
                     }
                     w.o[0] += ex;
                     w.o[1] += ez;
-                    float ey = engine::math::WrapDegrees(oyn - w.oy);
+                    float ey = ::engine::math::WrapDegrees(oyn - w.oy);
                     if (ey > kYStep) ey = kYStep;
                     else if (ey < -kYStep) ey = -kYStep;
-                    w.oy = engine::math::WrapDegrees(w.oy + ey);
-                    const float ol = engine::math::Len2(w.o[0], w.o[1]);
+                    w.oy = ::engine::math::WrapDegrees(w.oy + ey);
+                    const float ol = ::engine::math::Len2(w.o[0], w.o[1]);
                     if (ol > w.pullMax) w.pullMax = ol;
                 } else {
                     const float s = Smooth((float)((t - w.fadeT0) / kFadeMs));
@@ -249,7 +249,7 @@ namespace gameplay::melee_duel_contact {
                     w.oy = w.oyF * (1.0f - s);
                 }
             }
-            const float y = (yaw0 + w.oy) * (engine::math::kDegToRad * 0.5f);
+            const float y = (yaw0 + w.oy) * (::engine::math::kDegToRad * 0.5f);
             float o8[8] = {
                 P[0] + w.o[0], P[1], P[2] + w.o[1], 1.0f,
                 0.0f, std::sin(y), 0.0f, std::cos(y),
@@ -314,7 +314,7 @@ namespace gameplay::melee_duel_contact {
                 const bool plOk = PsyncLoc(w.h, vb) != 0, meOk = PlayerLocator(mb);
                 const float * pl = plOk ? vb : nullptr;
                 const float * me = meOk ? mb : nullptr;
-                w.rdReach = pl && me ? engine::math::HDistance(pl, me) : -1.0f;
+                w.rdReach = pl && me ? ::engine::math::HDistance(pl, me) : -1.0f;
                 TO1_LOG("mct: slot %u's replica on its contact frame %+lld ms vs the planned START arrival: hand %.2f m from our %s, roots %.2f m (authored %.2f)%s",
                 w.slot, static_cast<long long>(static_cast<int64_t>(now) - static_cast<int64_t>(w.T)),
                 static_cast<double>(w.hdReach), jn, static_cast<double>(w.rdReach), static_cast<double>(w.D),
@@ -362,7 +362,7 @@ namespace gameplay::melee_duel_contact {
                 m.dur[1] = static_cast<float>(PsyncDur(PsyncEntVic(), PsyncVicSid())) / 1000.0f;
                 float ca[8], cv[8];
                 m.auth = PsyncOffset(PsyncEntAtt(), PsyncAttSid(), ca) && PsyncOffset(PsyncEntVic(), PsyncVicSid(), cv)
-                ? engine::math::HDistance(ca, cv) : -1.0f;
+                ? ::engine::math::HDistance(ca, cv) : -1.0f;
             }
             if (!m.uid || m.done) return;
             if (!run || PsyncUid() != m.uid) {
@@ -390,7 +390,7 @@ namespace gameplay::melee_duel_contact {
                     engine::perf::SubCost(subReach, engine::perf::Qpc() - qReach);
                     float a[16], v[16];
                     const bool pa = PsyncLoc(PsyncEntAtt(), a) != 0, pv = PsyncLoc(PsyncEntVic(), v) != 0;
-                    const float rd0 = pa && pv ? engine::math::HDistance(a, v) : -1.0f;
+                    const float rd0 = pa && pv ? ::engine::math::HDistance(a, v) : -1.0f;
                     if (hd >= 0.0f && (m.dmin < 0.0f || hd < m.dmin)) { m.dmin = hd; m.jn = jn; m.cmin = ct; m.rmin = rd0; }
                     if (m.ai <= 0.0 && ct >= kImpactMs) { m.ai = t; m.d35 = hd; m.j35 = jn; m.roots = rd0; }
                 } else if (k == 0 && m.ai <= 0.0 && ct >= kImpactMs) { m.ai = t; m.d35 = -1.0f; m.roots = -1.0f; }

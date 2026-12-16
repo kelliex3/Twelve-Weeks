@@ -3,6 +3,7 @@
 // seams stay here.
 
 #include "net/audio/hud/stun-cough.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/hud/stun-cough-pcm.hpp"
 
@@ -30,7 +31,6 @@ namespace net::audio::stun_cough {
         std::vector<core::Sample> g_muffled;
         bool g_built = false;
 
-        bool ExtOwns() noexcept { return false; }
 
         bool EnsureMuffled()
         {
@@ -55,44 +55,32 @@ namespace net::audio::stun_cough {
 
     void NoteOwnStun(uint64_t startMs)
     {
-        if (ExtOwns())
-            return;
         core::NoteOwnStun(g_state, startMs);
     }
 
     void ClearOwnStun()
     {
-        if (ExtOwns())
-            return;
         core::ClearOwnStun(g_state);
     }
 
     void SetOwnFemale(bool female)
     {
-        if (ExtOwns())
-            return;
         core::SetOwnFemale(g_state, female);
     }
 
     void NotePeerStun(int slot, uint64_t stunAtMs, bool female, uint64_t handle,
                       const float wpos[3])
     {
-        if (ExtOwns())
-            return;
         core::NotePeerStun(g_state, slot, stunAtMs, female, handle, wpos);
     }
 
     void ClearPeer(int slot)
     {
-        if (ExtOwns())
-            return;
         core::ClearPeer(g_state, slot);
     }
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         // No private data: no voices, no cadence / RNG / freshness consumption and
         // no playback logs. The feed APIs above remain live.
         if constexpr (!sink::kHave)
@@ -100,7 +88,7 @@ namespace net::audio::stun_cough {
         if (!EnsureMuffled())
             return;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         // If the lock module is producing, it is authoritative (the ext read
         // g_stun_until here). An explicit NoteOwnStun still works before it lands.
         const uint64_t until = gameplay::stun_lock::Until();
@@ -162,9 +150,7 @@ namespace net::audio::stun_cough {
 
     bool Active() noexcept
     {
-        if (ExtOwns())
-            return false;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (g_state.ownUntil && now < g_state.ownUntil)
             return true;
         for (int i = 0; i < core::kCoreMaxPeers; ++i)

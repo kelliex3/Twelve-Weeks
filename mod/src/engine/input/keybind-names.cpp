@@ -19,44 +19,44 @@ namespace engine::keybind {
         };
 
         constexpr KeyNameEntry kKeyNames[] = {
-            { VK_MBUTTON,     "MOUSE 3"      },
-            { VK_XBUTTON1,    "MOUSE 4"      },
-            { VK_XBUTTON2,    "MOUSE 5"      },
-            { VK_RBUTTON,     "MOUSE 2"      },
-            { VK_CAPITAL,     "CAPS LOCK"    },
-            { VK_SPACE,       "SPACE"        },
-            { VK_RETURN,      "ENTER"        },
-            { VK_TAB,         "TAB"          },
-            { VK_SHIFT,       "SHIFT"        },
-            { VK_LSHIFT,      "LEFT SHIFT"   },
-            { VK_RSHIFT,      "RIGHT SHIFT"  },
-            { VK_CONTROL,     "CTRL"         },
-            { VK_LCONTROL,    "LEFT CTRL"    },
-            { VK_RCONTROL,    "RIGHT CTRL"   },
-            { VK_MENU,        "ALT"          },
-            { VK_LMENU,       "LEFT ALT"     },
-            { VK_RMENU,       "RIGHT ALT"    },
-            { VK_UP,          "UP"           },
-            { VK_DOWN,        "DOWN"         },
-            { VK_LEFT,        "LEFT"         },
-            { VK_RIGHT,       "RIGHT"        },
-            { VK_INSERT,      "INSERT"       },
-            { VK_HOME,        "HOME"         },
-            { VK_END,         "END"          },
-            { VK_PRIOR,       "PAGE UP"      },
-            { VK_NEXT,        "PAGE DOWN"    },
-            { VK_NUMPAD0,     "NUM 0"        },
-            { VK_OEM_3,       "`"            },
-            { VK_OEM_MINUS,   "-"            },
-            { VK_OEM_PLUS,    "="            },
-            { VK_OEM_4,       "["            },
-            { VK_OEM_6,       "]"            },
-            { VK_OEM_5,       "\\"           },
-            { VK_OEM_1,       ";"            },
-            { VK_OEM_7,       "'"            },
-            { VK_OEM_COMMA,   ","            },
-            { VK_OEM_PERIOD,  "."            },
-            { VK_OEM_2,       "/"            },
+            { engine::window::kMButton,     "MOUSE 3"      },
+            { engine::window::kXButton1,    "MOUSE 4"      },
+            { engine::window::kXButton2,    "MOUSE 5"      },
+            { engine::window::kRButton,     "MOUSE 2"      },
+            { engine::window::kCapital,     "CAPS LOCK"    },
+            { engine::window::kSpace,       "SPACE"        },
+            { engine::window::kReturn,      "ENTER"        },
+            { engine::window::kTab,         "TAB"          },
+            { engine::window::kShift,       "SHIFT"        },
+            { engine::window::kLShift,      "LEFT SHIFT"   },
+            { engine::window::kRShift,      "RIGHT SHIFT"  },
+            { engine::window::kControl,     "CTRL"         },
+            { engine::window::kLControl,    "LEFT CTRL"    },
+            { engine::window::kRControl,    "RIGHT CTRL"   },
+            { engine::window::kMenu,        "ALT"          },
+            { engine::window::kLMenu,       "LEFT ALT"     },
+            { engine::window::kRMenu,       "RIGHT ALT"    },
+            { engine::window::kUp,          "UP"           },
+            { engine::window::kDown,        "DOWN"         },
+            { engine::window::kLeft,        "LEFT"         },
+            { engine::window::kRight,       "RIGHT"        },
+            { engine::window::kInsert,      "INSERT"       },
+            { engine::window::kHome,        "HOME"         },
+            { engine::window::kEnd,         "END"          },
+            { engine::window::kPrior,       "PAGE UP"      },
+            { engine::window::kNext,        "PAGE DOWN"    },
+            { engine::window::kNumpad0,     "NUM 0"        },
+            { engine::window::kOem3,       "`"            },
+            { engine::window::kOemMinus,   "-"            },
+            { engine::window::kOemPlus,    "="            },
+            { engine::window::kOem4,       "["            },
+            { engine::window::kOem6,       "]"            },
+            { engine::window::kOem5,       "\\"           },
+            { engine::window::kOem1,       ";"            },
+            { engine::window::kOem7,       "'"            },
+            { engine::window::kOemComma,   ","            },
+            { engine::window::kOemPeriod,  "."            },
+            { engine::window::kOem2,       "/"            },
         };
 
         constexpr const char* kDigitNames[10] = {
@@ -82,13 +82,13 @@ namespace engine::keybind {
             return;
         }
 
-        if (vk >= VK_F1 && vk <= VK_F24) {
-            std::snprintf(out, static_cast<size_t>(n), "F%d", vk - VK_F1 + 1);
+        if (vk >= engine::window::kF1 && vk <= engine::window::kF24) {
+            std::snprintf(out, static_cast<size_t>(n), "F%d", vk - engine::window::kF1 + 1);
             return;
         }
 
-        if (vk > VK_NUMPAD0 && vk <= VK_NUMPAD9) {
-            std::snprintf(out, static_cast<size_t>(n), "NUM %d", vk - VK_NUMPAD0);
+        if (vk > engine::window::kNumpad0 && vk <= engine::window::kNumpad9) {
+            std::snprintf(out, static_cast<size_t>(n), "NUM %d", vk - engine::window::kNumpad0);
             return;
         }
 
@@ -114,11 +114,11 @@ namespace engine::keybind {
 
         // `kb_glyph`; arrows / END / F13+ have no glyph and fall back to key name.
         switch (vk) {
-        case VK_SPACE:  name = "space";     break;
-        case VK_RETURN: name = "enter";     break;
-        case VK_TAB:    name = "tab";       break;
-        case VK_ESCAPE: name = "esc";       break;
-        case VK_BACK:   name = "backspace"; break;
+        case engine::window::kSpace:  name = "space";     break;
+        case engine::window::kReturn: name = "enter";     break;
+        case engine::window::kTab:    name = "tab";       break;
+        case engine::window::kEscape: name = "esc";       break;
+        case engine::window::kBack:   name = "backspace"; break;
         default:        break;
         }
 

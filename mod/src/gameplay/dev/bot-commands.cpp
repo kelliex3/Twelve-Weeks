@@ -20,7 +20,7 @@ namespace gameplay::bot {
         // our melee attack state (ext g_ms_atk)
         bool OurSwing()
         {
-            return DC::Call<"character-in-melee-attack?">(SID("player")) != 0;
+            return MELEE::IN_ATTACK(SID("player")) != 0;
         }
 
     } // namespace cmd

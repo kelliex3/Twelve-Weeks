@@ -19,13 +19,14 @@
 // it is inert until a producer calls it. The sidecars are read-only.
 
 #include "net/audio/world/immersion-core.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net/audio/world/immersion-feel-core.hpp"
 
 #include <cstdint>
 
 namespace net::audio::immersion {
 
-    // Stamp an own throw (molotov / bomb / bottle). `nowMs` is GetTickCount64;
+    // Stamp an own throw (molotov / bomb / bottle). `nowMs` is engine::frame::Ms;
     // the core only plays a throw line inside 400 ms of the stamp. The native
     // feed comes from bomb_roll.cpp's throw-projectile hook (slot < 0 = ours).
     void NoteThrow(uint64_t nowMs) noexcept;

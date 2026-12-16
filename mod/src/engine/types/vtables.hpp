@@ -14,6 +14,7 @@ namespace engine::vtable_slots {
         inline constexpr std::size_t kEffectInfoBuilder = 0x508; // the character's effect-info builder
         inline constexpr std::size_t kGetJointModifiers = 0x540; // the joint-modifier container getter
         inline constexpr std::size_t kPropSet         = 0x620;  // prop-set table getter
+        inline constexpr std::size_t kVoxController     = 0x648; // the body's VoxController getter
         inline constexpr std::size_t kUsesAmmo        = 0xBF8;  // uses-ammo? vfunc
         inline constexpr std::size_t kHeldWeapon      = 0xD38;  // held-weapon getter
         inline constexpr std::size_t kMeleeAction     = 0xE90;  // the melee-action getter
@@ -32,6 +33,12 @@ namespace engine::vtable_slots {
     // An animation instance (the layer's playing clip).
     namespace anim_instance {
         inline constexpr std::size_t kPhase = 0x28;   // phase getter
+    }
+
+    // The VoxController slots the lipsync owner swaps.
+    namespace lipsync {
+        inline constexpr std::size_t kArt  = 0xf0;   // the articulation blend
+        inline constexpr std::size_t kTalk = 0x140;  // the talk blend
     }
 
     // The TAB backpack anim controller.

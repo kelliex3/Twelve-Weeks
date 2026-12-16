@@ -133,7 +133,7 @@ static Vector3 QuatGetForward(const Quaternion& q)
 
 std::pair<float, float> ClampPositionRadarIconToBorder(float dx, float dz, float relX, float relZ, float radarX, float radarY) {
 
-    float distSq = dx * dx + dz * dz;
+    float distSq = engine::math::SqLen2(dx, dz);
     if (distSq > RADAR_RANGE * RADAR_RANGE) {
         if (net::gui2::GetRadarMode() == net::gui2::RadarMode::Square)
         {
@@ -155,7 +155,7 @@ std::pair<float, float> ClampPositionRadarIconToBorder(float dx, float dz, float
         }
         else
         {
-            float dist = sqrtf(distSq);
+            float dist = engine::math::Len2(dx, dz);
             radarX = RADAR_CX - (relX / dist) * (RADAR_SIZE * 0.5f - RADAR_DOT);
             radarY = RADAR_CY - (relZ / dist) * (RADAR_SIZE * 0.5f - RADAR_DOT);
         }

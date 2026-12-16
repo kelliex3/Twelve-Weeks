@@ -107,7 +107,7 @@ namespace net::audio::effort {
         const uint64_t fem = EffortSid(ent, kind);
         if (fem)
             sid = fem;
-        return DC::Call<"say">(ent, sid, 2, 0);
+        return AUDIO::PLAY_VOICE_LINE(ent, sid);
     }
 
     void Reset() noexcept

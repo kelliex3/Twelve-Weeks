@@ -3,6 +3,7 @@
 // engine / audio / net seams stay here.
 
 #include "net/audio/hud/stun-tone.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/hud/stun-tone-pcm.hpp"
 
@@ -30,7 +31,6 @@ namespace net::audio::stun_tone {
         std::vector<core::Sample> g_bedL, g_bedR;
         bool g_built = false;
 
-        bool ExtOwns() noexcept { return false; }
 
         bool Live() noexcept
         {
@@ -79,7 +79,7 @@ namespace net::audio::stun_tone {
     void Burst(int slot, const float at[3], float radius)
     {
         (void)slot;                                // log-only in debug builds
-        if (ExtOwns() || !at)
+        if (!at)
             return;
         // ext: match_substate()==6, !g_downed, !g_down_dying, !g_uc4_dying_until,
         // local_hp > 0. The mod's dying latch is LocalDownState()==2; the separate
@@ -99,7 +99,7 @@ namespace net::audio::stun_tone {
         if (!core::BurstInRange(at, local, radius))
             return;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (core::VoiceUsable(g_state, now, Live()))
             return;                              // the ext never restarts within 1500 ms
 
@@ -121,9 +121,7 @@ namespace net::audio::stun_tone {
 
     void Stunned()
     {
-        if (ExtOwns())
-            return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (core::CanConfirm(g_state, now, Live())) {
             core::Confirm(g_state);              // no new voice (ext confirmed return)
             TO1_LOG("[STUNTONE] confirmed %llu ms after the burst\n",
@@ -144,9 +142,9 @@ namespace net::audio::stun_tone {
 
     void Tick()
     {
-        if (ExtOwns() || !g_state.started)
+        if (!g_state.started)
             return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         // Ext stun_fx_live covers the lock or the Launcher stun fx. Only the lock
         // is ported in the mod (gameplay/stun-lock.*), so it is the whole answer.
         const bool stunFx = gameplay::stun_lock::Active(now);
@@ -183,7 +181,7 @@ namespace net::audio::stun_tone {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && g_state.started && Live();
+        return g_state.started && Live();
     }
 
     uint64_t StartedAt() noexcept

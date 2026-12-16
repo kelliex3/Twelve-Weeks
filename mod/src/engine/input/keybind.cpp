@@ -21,7 +21,7 @@ namespace engine::keybind {
 
     } // namespace
 
-    int PttVk() { return g_ptt ? g_ptt : VK_SPACE; }
+    int PttVk() { return g_ptt ? g_ptt : engine::window::kSpace; }
     int MarkVk() { return g_mark; }
 
     void SetPttVk(int vk) { g_ptt = vk; }
@@ -67,7 +67,7 @@ namespace engine::keybind {
             && engine::window::Focused()
             && engine::text_input::Holder() != engine::text_input::Owner::Chat
             && net::match::Get().InLiveMatch()
-            && (::GetAsyncKeyState(vk) & engine::window::kAsyncDownBit);
+            && engine::window::KeyDown(vk);
 
         if (down && !g_was) {
             engine::padinject::Press("flashlight-toggle", 120);

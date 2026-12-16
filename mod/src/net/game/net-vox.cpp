@@ -148,10 +148,12 @@ namespace net::vox {
     {
         const uint64_t avatar = AvatarSidForSlot(slot);
         if (!avatar || !lineSid) return false;
-        AUDIO::PLAY_VOICE_LINE(avatar, lineSid);
-        TO1_LOG("[vox] play slot%d avatar=%llx line=%llx\n", slot,
+        // 2 = the ext's normal voice-line priority (say(ent, line, 2, 0))
+        const uint64_t r = AUDIO::PLAY_VOICE_LINE(avatar, lineSid, 2);
+        TO1_LOG("[vox] play slot%d avatar=%llx line=%llx -> %llx\n", slot,
                 static_cast<unsigned long long>(avatar),
-                static_cast<unsigned long long>(lineSid));
+                static_cast<unsigned long long>(lineSid),
+                static_cast<unsigned long long>(r));
         return true;
     }
 

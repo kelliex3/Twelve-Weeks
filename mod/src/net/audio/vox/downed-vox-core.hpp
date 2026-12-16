@@ -28,6 +28,7 @@
 // names chosen here deterministically and do not depend on the private table.
 // Tests: mod/tests/downed_vox_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <array>
 #include <cstdint>
 
@@ -138,14 +139,9 @@ namespace net::audio::downed_vox::core {
     // ext t2r_rand: 64-bit xorshift32-family generator, seeded from `now`.
     inline uint32_t NextRand(uint64_t& state, uint64_t nowMs) noexcept
     {
-        uint64_t x = state;
-        if (!x)
-            x = (nowMs * 0x9E3779B97F4A7C15ULL) | 1ULL;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        state = x;
-        return static_cast<uint32_t>(x >> 33);
+        if (!state)
+            state = (nowMs * ::engine::math::kGolden64) | 1ULL;
+        return static_cast<uint32_t>(::engine::math::XorShift64(state) >> 33);
     }
 
     struct LinePick {

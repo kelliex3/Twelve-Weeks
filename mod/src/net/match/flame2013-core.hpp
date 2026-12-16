@@ -9,6 +9,7 @@
 // peer timing, the two wire packets and the npc-fire guard.
 
 #include <cmath>
+#include "engine/core/math.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -179,7 +180,7 @@ namespace net::match::flame2013::core {
         const float px = vx - s.along * dir[0];
         const float py = vy - s.along * dir[1];
         const float pz = vz - s.along * dir[2];
-        s.lat = std::sqrt(px * px + py * py + pz * pz);
+        s.lat = ::engine::math::Length3(px, py, pz);
         s.limit = cfg.r0 + cfg.spread * s.along;
         s.inside = s.along >= 0.0f && s.along <= cfg.range && s.lat <= s.limit;
         return s;

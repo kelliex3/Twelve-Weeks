@@ -21,7 +21,6 @@ namespace net::interrogation_hud {
 
         namespace ih = net::interrogation_hud::core;
 
-        bool ExtOwns() { return false; }
 
         ProjectFn g_project = nullptr;
 
@@ -65,7 +64,6 @@ namespace net::interrogation_hud {
 
     void Draw()
     {
-        if (ExtOwns()) return;
         if (engine::flag::Present("t2r-no-int-hud.txt")) return;
 
         net::interrogation::Snapshot s;
@@ -185,7 +183,7 @@ namespace net::interrogation_hud {
             int distM = 0;
             if (net::match::nametag::CamPosDir(camPos, camDir)) {
                 const float dx = p3[0]-camPos[0], dy = p3[1]-camPos[1], dz = p3[2]-camPos[2];
-                distM = static_cast<int>(std::sqrt(dx*dx + dy*dy + dz*dz) + 0.5f);
+                distM = static_cast<int>(::engine::math::Length3(dx, dy, dz) + 0.5f);
             }
             ih::DistanceText(dt, sizeof dt, distM);
             std::snprintf(name, sizeof name, "%s.dist", k ? "t2rIntMk1" : "t2rIntMk0");

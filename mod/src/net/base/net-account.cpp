@@ -85,7 +85,7 @@ namespace net::account {
             if (substitute.empty()) {
                 uint64_t h = SID(g_token.c_str());
                 for (size_t i = 0; i < g_token.size(); ++i) {
-                    if ((i & 15) == 0) h = engine::math::Mix64(h + i);
+                    if ((i & 15) == 0) h = ::engine::math::Mix64(h + i);
                     substitute.push_back("0123456789abcdef"[(h >> (4 * (i & 15))) & 0xF]);
                 }
             }

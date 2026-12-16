@@ -321,24 +321,24 @@ namespace gameplay::mv3_glue {
                 in.px = static_cast<int32_t>(std::lround(ml.Position.x * kMmPerM));
                 in.pz = static_cast<int32_t>(std::lround(ml.Position.z * kMmPerM));
                 in.py = static_cast<int32_t>(std::lround(ml.Position.y * kMmPerM));
-                const float yawRad = engine::math::YawFromQuat(&ml.Rotation.x);
-                const float yawC = engine::math::Clamp(
-                    yawRad * engine::math::kRadToDeg * 100.0f,           // 1/100 deg
+                const float yawRad = ::engine::math::YawFromQuat(&ml.Rotation.x);
+                const float yawC = ::engine::math::Clamp(
+                    yawRad * ::engine::math::kRadToDeg * 100.0f,           // 1/100 deg
                     -static_cast<float>(kYawLimit), static_cast<float>(kYawLimit));
                 in.yaw = static_cast<int16_t>(std::lround(yawC));
 
                 // screen stick -> body frame (ext mv3g_stick_body)
-                const float m = std::sqrt(x * x + y * y);
+                const float m = ::engine::math::Len2(x, y);
                 if (m < kStickDead) { in.sx = 0; in.sy = 0; }
                 else {
-                    const float mm = engine::math::Clamp(m, 0.0f, 1.0f);
+                    const float mm = ::engine::math::Clamp(m, 0.0f, 1.0f);
                     const float by = static_cast<float>(in.yaw) * 0.01f;
                     float cy = by;
                     float cp[3], cd[3];
-                    if (engine::render_camera::Get(cp, cd) && engine::math::SqHLength(cd) > kDirEpsSq)
-                        cy = std::atan2(cd[0], cd[2]) * engine::math::kRadToDeg;
-                    const float world = cy + std::atan2(-x, y) * engine::math::kRadToDeg;
-                    const float r = (world - by) * engine::math::kDegToRad;   // relative to the body (+ = toward its left)
+                    if (engine::render_camera::Get(cp, cd) && ::engine::math::SqHLength(cd) > kDirEpsSq)
+                        cy = std::atan2(cd[0], cd[2]) * ::engine::math::kRadToDeg;
+                    const float world = cy + std::atan2(-x, y) * ::engine::math::kRadToDeg;
+                    const float r = (world - by) * ::engine::math::kDegToRad;   // relative to the body (+ = toward its left)
                     in.sx = static_cast<int8_t>(std::lround(-std::sin(r) * mm * kStickMax));   // sx+ = right
                     in.sy = static_cast<int8_t>(std::lround(std::cos(r) * mm * kStickMax));
                 }
@@ -368,7 +368,7 @@ namespace gameplay::mv3_glue {
             if (!std::isfinite(me.Position.x) || !std::isfinite(t.Position.x)) return false;
             if (std::fabs(t.Position.y - me.Position.y) > kFloorM) return false;   // another floor is no melee
             const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
-            if (dOut) *dOut = std::sqrt(dx * dx + dz * dz);
+            if (dOut) *dOut = ::engine::math::Len2(dx, dz);
             return true;
         }
 
@@ -702,7 +702,7 @@ namespace gameplay::mv3_glue {
                     const float dx = (f.px / kMmPerM) - g_prevPx[s];
                     const float dy = (f.py / kMmPerM) - g_prevPy[s];
                     const float dz = (f.pz / kMmPerM) - g_prevPz[s];
-                    const float yaw = static_cast<float>(f.yaw) * 0.01f * engine::math::kDegToRad;
+                    const float yaw = static_cast<float>(f.yaw) * 0.01f * ::engine::math::kDegToRad;
                     // world delta -> body frame (forward = +z rotated by yaw)
                     root[0] = dx * std::cos(yaw) - dz * std::sin(yaw);
                     root[1] = dy;

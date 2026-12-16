@@ -13,6 +13,7 @@ namespace engine::math {
     // pi, the same value the engine's script TUs define locally as M_PI.
     inline constexpr float kPi = 3.14159265358979323846f;
     inline constexpr float kTwoPi = 2.0f * kPi;
+    inline constexpr float kHalfPi = 0.5f * kPi;
 
     inline constexpr float kDegToRad = 0.017453292519943295f;
     inline constexpr float kRadToDeg = 57.29577951308232f;
@@ -31,6 +32,44 @@ namespace engine::math {
     inline constexpr std::uint32_t kFnv32Offset = 2166136261u;
     inline constexpr std::uint32_t kFnv32Prime  = 16777619u;
 
+    // The murmur3 32-bit finalizer's multipliers and a small xorshift seed.
+    inline constexpr std::uint32_t kMurmur32C1 = 0x85ebca6bu;
+    inline constexpr std::uint32_t kMurmur32C2 = 0xc2b2ae35u;
+    inline constexpr std::uint32_t kMix32Seed  = 0x2545f491u;
+
+    // A seeded 3-word 32-bit mix (the local pick hashes).
+    constexpr std::uint32_t Mix32Seeded(std::uint32_t seed, std::uint32_t a, std::uint32_t b) noexcept
+    {
+        return (seed ^ (a * kKnuth32) ^ (b * kMurmur32C1)) * kKnuth32;
+    }
+
+    // The xor-fold of three scaled words (the local identity hashes).
+    constexpr std::uint32_t Fold32(std::uint32_t a, std::uint32_t b, std::uint32_t c,
+        std::uint32_t sa = kMix32Seed, std::uint32_t sb = kKnuth32,
+        std::uint32_t sc = kMurmur32C1) noexcept
+    {
+        return a * sa ^ b * sb ^ c * sc;
+    }
+
+    // The xor-fold of four scaled words (the local identity hashes).
+    constexpr std::uint32_t Fold4(std::uint32_t a, std::uint32_t b, std::uint32_t c,
+        std::uint32_t d, std::uint32_t sa = kMix32Seed, std::uint32_t sb = kKnuth32,
+        std::uint32_t sc = kMurmur32C1, std::uint32_t sd = kMurmur32C2) noexcept
+    {
+        return a * sa ^ b * sb ^ c * sc ^ d * sd;
+    }
+
+    // murmur3's fmix32: the avalanche every local 32-bit hash re-derives.
+    constexpr std::uint32_t Mix32(std::uint32_t h) noexcept
+    {
+        h ^= h >> 16;
+        h *= kMurmur32C1;
+        h ^= h >> 13;
+        h *= kMurmur32C2;
+        h ^= h >> 16;
+        return h;
+    }
+
     // ---- xxHash64 ----
     // The primes xxHash64 mixes with (the engine's hash mixes borrow them).
     inline constexpr std::uint64_t kXxPrime64_1 = 0x9E3779B185EBCA87ull;
@@ -38,6 +77,19 @@ namespace engine::math {
     inline constexpr std::uint64_t kXxPrime64_3 = 0x165667B19E3779F9ull;
     inline constexpr std::uint64_t kXxPrime64_4 = 0x85EBCA77C2B2AE63ull;
     inline constexpr std::uint64_t kXxPrime64_5 = 0x27D4EB2F165667C5ull;
+    inline constexpr std::uint32_t kXxPrime32_1 = 0x9E3779B1u;   // == kKnuth32
+    inline constexpr std::uint32_t kXxPrime32_2 = 0x85EBCA77u;
+    inline constexpr std::uint32_t kXxPrime32_3 = 0xC2B2AE3Du;
+
+    // The xxHash32-style 2-round finalizer the audio pickers and the QTE open
+    // moment re-derive.
+    constexpr std::uint32_t XxFinalize32(std::uint32_t h) noexcept
+    {
+        h ^= h >> 15;
+        h *= kXxPrime32_2;
+        h ^= h >> 13;
+        return h;
+    }
 
     // Rotate left (the hash rounds use it).
     constexpr std::uint64_t Rotl64(std::uint64_t x, int r) noexcept
@@ -145,6 +197,23 @@ namespace engine::math {
         return bits <= 0 ? 0u : bits >= 32 ? h : h >> (32 - bits);
     }
 
+    // The Numerical Recipes LCG, returning its high bits: the cheap generator
+    // the mouth-shape and test paths use.
+    constexpr std::uint32_t Lcg32(std::uint32_t& s) noexcept
+    {
+        s = s * 1664525u + 1013904223u;
+        return s >> 8;
+    }
+
+    // xorshift64 (13/7/17): the audio cores' generator.
+    inline std::uint64_t XorShift64(std::uint64_t& s) noexcept
+    {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        return s;
+    }
+
     // xorshift32 (13/17/5): the small generator several ext ports replay
     // deterministically.
     inline std::uint32_t XorShift32(std::uint32_t& s) noexcept
@@ -208,6 +277,9 @@ namespace engine::math {
     {
         return v < lo ? lo : v > hi ? hi : v;
     }
+
+    // dB -> linear gain (10^(db / 20)): the audio owners' conversion.
+    inline float DbToLinear(float db) noexcept { return std::pow(10.0f, db / 20.0f); }
 
     // Linear interpolation and the Catmull-Rom segment: the interpolation
     // primitives features keep re-deriving (camera tracks, shift profiles).
@@ -290,6 +362,12 @@ namespace engine::math {
     inline float SqLength(const float v[3]) noexcept
     {
         return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    }
+
+    // The length of (x, y, z) given as scalars (the ext's inline sqrt form).
+    inline float Length3(float x, float y, float z) noexcept
+    {
+        return std::sqrt(x * x + y * y + z * z);
     }
 
     inline float Length(const float v[3]) noexcept
@@ -413,6 +491,9 @@ namespace engine::math {
             q[i] /= n;
         return true;
     }
+
+    // The length of an xyzw quaternion.
+    inline float QuatLength(const float q[4]) noexcept { return std::sqrt(Dot4(q, q)); }
 
     // The conjugate (inverse of a unit quaternion).
     inline void QConj(const float q[4], float o[4]) noexcept

@@ -131,7 +131,7 @@ namespace net::ui::achieve::core {
     {
         if (t <= 0.0f) return 0.0f;
         if (t >= 1.0f) return 1.0f;
-        return engine::math::SmoothStep(t);
+        return ::engine::math::SmoothStep(t);
     }
 
     // achievements.wire_text: "ACH <unlocked> <tot>\n" then up to kMax rows of

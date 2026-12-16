@@ -31,7 +31,7 @@ namespace gameplay::bot::cmd {
             SetPose(c.me, c.me[0], c.me[2], yaw);
             if (c.el < static_cast<uint64_t>(ms)) return 0;
             std::snprintf(c.why, c.wn, "faced slot %d (yaw %.0f deg, flat dist %.2f m)", s, static_cast<double>(yaw * 57.2958f),
-                static_cast<double>(std::sqrt((c.o[0] - c.me[0]) * (c.o[0] - c.me[0]) + (c.o[2] - c.me[2]) * (c.o[2] - c.me[2]))));
+                static_cast<double>(::engine::math::HDistance(c.o, c.me)));
             return 1;
         }
         if (std::strcmp(c.cmd, "pullpos") == 0) {
@@ -50,13 +50,13 @@ namespace gameplay::bot::cmd {
             const float bearing = std::strcmp(side, "left") == 0 ? 90.0f
                                 : std::strcmp(side, "right") == 0 ? -90.0f
                                 : std::strcmp(side, "head") == 0 ? 0.0f : 180.0f;
-            const float a = bearing * engine::math::kDegToRad;
+            const float a = bearing * ::engine::math::kDegToRad;
             // +x is the body's left when facing +z: left = (fz, -fx)
             const float dx = fx * std::cos(a) + fz * std::sin(a);
             const float dz = fz * std::cos(a) - fx * std::sin(a);
             const float px = vt.Position.x + dx * m, pz = vt.Position.z + dz * m;
             const float yaw = std::atan2(vt.Position.x - px, vt.Position.z - pz);
-            float t[4] = { px, vt.Position.y, pz, yaw * engine::math::kRadToDeg };
+            float t[4] = { px, vt.Position.y, pz, yaw * ::engine::math::kRadToDeg };
             Teleport(t);
             std::snprintf(c.why, c.wn, "pullpos %s %.2f m at slot %d -> %.2f %.2f yaw %.0f", side, static_cast<double>(m), s,
                 static_cast<double>(px), static_cast<double>(pz), static_cast<double>(yaw * 57.2958f));
@@ -90,7 +90,7 @@ namespace gameplay::bot::cmd {
                 return -1;
             }
             float dx = c.me[0] - t.Position.x, dz = c.me[2] - t.Position.z;
-            float dl = std::sqrt(dx * dx + dz * dz);
+            float dl = ::engine::math::Len2(dx, dz);
             if (dl < 0.05f) {
                 dx = 0.0f;
                 dz = 1.0f;
@@ -115,7 +115,7 @@ namespace gameplay::bot::cmd {
             const int s = Opp(c.o);
             if (s < 0 || !c.haveMe) return c.el > kTimeoutDefault ? (std::snprintf(c.why, c.wn, "no live enemy"), -1) : 0;
             float dx = c.o[0] - c.me[0], dz = c.o[2] - c.me[2];
-            const float d = std::sqrt(dx * dx + dz * dz);
+            const float d = ::engine::math::Len2(dx, dz);
             if (c.el < 60) {
                 g.pvT = 0;
                 g.walkT0 = 0;
@@ -242,8 +242,8 @@ namespace gameplay::bot::cmd {
                 std::snprintf(c.why, c.wn, "no flat wall within 25 m");
                 return -1;
             }
-            const float a = static_cast<float>(best) * engine::math::kDegToRad, sx = std::sin(a), sz = std::cos(a);
-            float t[4] = { cast.org[0] + sx * (bd - gap), cast.org[1], cast.org[2] + sz * (bd - gap), std::atan2(-sx, -sz) * engine::math::kRadToDeg };
+            const float a = static_cast<float>(best) * ::engine::math::kDegToRad, sx = std::sin(a), sz = std::cos(a);
+            float t[4] = { cast.org[0] + sx * (bd - gap), cast.org[1], cast.org[2] + sz * (bd - gap), std::atan2(-sx, -sz) * ::engine::math::kRadToDeg };
             Teleport(t);
             std::snprintf(c.why, c.wn, "wall %.2f m away at %d deg - placed %.2f m off it, facing away", static_cast<double>(bd), best * 225 / 10, static_cast<double>(gap));
             return 1;

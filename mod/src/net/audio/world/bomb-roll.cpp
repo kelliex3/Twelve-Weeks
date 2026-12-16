@@ -1,9 +1,10 @@
 // ported from tools/ext/bomb_roll.c (br_feed / br_impact / br_roll / br_steer).
 // All rules live in bomb-roll-core.hpp; the engine / audio / net / clock seams stay here.
 
-#include "net/audio/hud/bomb-roll.hpp"
+#include "net/audio/world/bomb-roll.hpp"
+#include "engine/core/time/frame.hpp"
 
-#include "net/audio/hud/bomb-roll-pcm.hpp"
+#include "net/audio/world/bomb-roll-pcm.hpp"
 
 #include "net/audio/world/immersion.hpp"
 
@@ -67,7 +68,7 @@ namespace net::audio::bomb_roll {
             // ext send_hook type 2 stamps g_own_throw_ms only for our own throw
             // (slot < 0); the native breath owner reads the stamp in its 100 ms poll.
             if (slot < 0)
-                net::audio::immersion::NoteThrow(::GetTickCount64());
+                net::audio::immersion::NoteThrow(engine::frame::Ms());
             t_nextSlot = -1;                    // one-shot, even when this throw is not ours
             return ret;
         }
@@ -101,7 +102,6 @@ namespace net::audio::bomb_roll {
         int                                 g_logN = 0;
         bool                                g_configured = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept
         {
             return engine::flag::Present("t2r-no-bomb-roll.txt", 120);
@@ -129,22 +129,15 @@ namespace net::audio::bomb_roll {
             g_configured = true;
         }
 
+        // The engine's millisecond clock (the ext's GetTickCount64 base).
         double QpcNow() noexcept
         {
-            LARGE_INTEGER q{};
-            QueryPerformanceCounter(&q);
-            return static_cast<double>(q.QuadPart);
+            return static_cast<double>(engine::frame::Ms());
         }
 
         double QpcInvFreq() noexcept
         {
-            static double inv = 0.0;
-            if (inv == 0.0) {
-                LARGE_INTEGER f{};
-                if (QueryPerformanceFrequency(&f) && f.QuadPart > 0)
-                    inv = 1.0 / static_cast<double>(f.QuadPart);
-            }
-            return inv;
+            return 0.001;   // seconds per millisecond
         }
 
         // Find / age one clock record, ext-style: exact handle, else free / stale,
@@ -271,8 +264,6 @@ namespace net::audio::bomb_roll {
 
     void Install()
     {
-        if (ExtOwns())
-            return;
         if (s_hookTried)
             return;
         s_hookTried = true;
@@ -301,29 +292,25 @@ namespace net::audio::bomb_roll {
 
     void SetNextFeedSlot(int slot)
     {
-        if (ExtOwns())
-            return;
         t_nextSlot = slot;
     }
 
     void Watch(uint64_t handle, int kind, int slot)
     {
-        if (ExtOwns() || !handle || !ValidKind(kind))
+        if (!handle || !ValidKind(kind))
             return;
-        (void)SlotForWatch(handle, kind, slot, GetTickCount64());
+        (void)SlotForWatch(handle, kind, slot, engine::frame::Ms());
     }
 
     void Unwatch(uint64_t handle)
     {
-        if (ExtOwns() || !handle)
+        if (!handle)
             return;
         DropHandle(handle);
     }
 
     void Feed(uint64_t h, int kind, int slot, const float pos[3])
     {
-        if (ExtOwns())
-            return;
         if (Off() || !h || !pos || !ValidKind(kind)
             || !std::isfinite(pos[0] + pos[1] + pos[2])) {
             t_nextSlot = -1;
@@ -334,26 +321,24 @@ namespace net::audio::bomb_roll {
         t_nextSlot = -1;
         if (Watched(h))
             return;                             // Tick() owns this handle's clock
-        FeedImpl(h, kind, slot, pos, GetTickCount64(), QpcNow());
+        FeedImpl(h, kind, slot, pos, engine::frame::Ms(), QpcNow());
     }
 
     void Steer(uint64_t h)
     {
-        if (ExtOwns() || !h)
+        if (!h)
             return;
         core::Steer(g, h);
     }
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         if (Off()) {
             g_pendingN = 0;
             return;
         }
         EnsureConfigured();
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
 
         // Watch-list sampler: the ext saw every projectile through ob_tick / the
         // g_rproj loop; here the net path registers a handle and we read its world
@@ -409,8 +394,6 @@ namespace net::audio::bomb_roll {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         core::Reset(g);
         g_watch.fill(WatchEntry{});
         g_clock.fill(ClockEntry{});
@@ -423,8 +406,6 @@ namespace net::audio::bomb_roll {
 
     int KindFromSid(uint64_t sid) noexcept
     {
-        if (ExtOwns())
-            return 0;
         if (sid == 0xcf576d288d014eacULL)          // nail / pipe bomb
             return static_cast<int>(core::Kind::PipeBomb);
         if (sid == 0x8502a9c43b674354ULL           // stun bomb
@@ -437,9 +418,7 @@ namespace net::audio::bomb_roll {
 
     bool Active() noexcept
     {
-        if (ExtOwns())
-            return false;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         for (const core::Tracker& t : g.slots)
             if (t.h && now - t.seenMs <= core::kStaleMs)
                 return true;

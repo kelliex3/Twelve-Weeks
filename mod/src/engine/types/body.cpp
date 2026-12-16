@@ -18,11 +18,11 @@ namespace engine::body {
         s.handle = handle;
         if (!handle)
             return s;
-        s.process = engine::object::ProcessOf(handle);
+        s.process = reinterpret_cast<engine::types::Process*>(engine::object::ProcessOf(handle));
         if (!s.process)
             return s;
 
-        if (engine::transform::ProcessWorld(s.process, s.world))
+        if (engine::transform::ProcessWorld(reinterpret_cast<uintptr_t>(s.process), s.world))
             s.valid = std::isfinite(s.world[0] + s.world[1] + s.world[2]);
 
         // a collapsed / exploded pose reads as a vanished body

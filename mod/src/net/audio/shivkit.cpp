@@ -5,6 +5,7 @@
 // Log "shivkit:". Not runtime-verified.
 
 #include "net/audio/shivkit.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
@@ -276,7 +277,7 @@ namespace net::audio::shivkit {
             } else if (R->kind == 2) {    // voice: one per speaker, tiered
                 const int sp = qe.role ? 1 : 0;
                 const int tier = VoxTier(R->name);
-                const uint64_t now = static_cast<uint64_t>(GetTickCount64());
+                const uint64_t now = static_cast<uint64_t>(engine::frame::Ms());
                 uint64_t last = sp ? g_vicVoxMs : g_attVoxMs;
                 if (g_voxMs[sp] > last) last = g_voxMs[sp];
                 if (g_voxTier[sp] == 2 && tier < 2) return;   // the dying line already played
@@ -287,7 +288,7 @@ namespace net::audio::shivkit {
                 g_voxMs[sp] = now;
                 if (tier > g_voxTier[sp]) g_voxTier[sp] = static_cast<uint8_t>(tier);
                 if (sp && tier == 2) g_vicDying = 1;
-                r = DC::Call<"say">(ent, R->sid, 2, 0);
+                r = AUDIO::PLAY_VOICE_LINE(ent, R->sid);
                 if (sp) g_vicVoxMs = now; else g_attVoxMs = now;
             } else if (R->kind == 3) {    // a ripped knife cue on the body (blade PCM)
                 r = static_cast<uint64_t>(net::audio::bladesfx::CuePlay(R->vk,

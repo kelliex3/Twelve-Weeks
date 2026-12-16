@@ -114,10 +114,10 @@ namespace net::anim::handback {
             // net locator still carries the older yaw: hold the clip's placement
             // until the net yaw is within 20 deg (cap 500 ms), then glide.
             float nc[4], dq[4];
-            engine::math::QConj(net + 4, nc);
-            engine::math::QMul(e.from + 4, nc, dq);
-            engine::math::QNormalize(dq);
-            const float ang = engine::math::QuatAngle(dq) * engine::math::kRadToDeg;
+            ::engine::math::QConj(net + 4, nc);
+            ::engine::math::QMul(e.from + 4, nc, dq);
+            ::engine::math::QNormalize(dq);
+            const float ang = ::engine::math::QuatAngle(dq) * ::engine::math::kRadToDeg;
             if (now - static_cast<double>(e.armedMs) < 500.0 && ang > 20.0f) {
                 LOCATOR::SET_OBJECT_LOCATOR(static_cast<StringId64>(h),
                     MEMORY::ALLOC_BOUND_FRAME(
@@ -130,14 +130,14 @@ namespace net::anim::handback {
         if (!e.n) {
             const float dx = e.from[0] - net[0], dy = e.from[1] - net[1], dz = e.from[2] - net[2];
             const float dvec[3] = { dx, dy, dz };
-            const float d = engine::math::Length(dvec);
+            const float d = ::engine::math::Length(dvec);
             float nc[4];
-            engine::math::QConj(net + 4, nc);
-            engine::math::QMul(e.from + 4, nc, e.offQ);   // from.q = offQ * net.q
-            engine::math::QNormalize(e.offQ);
+            ::engine::math::QConj(net + 4, nc);
+            ::engine::math::QMul(e.from + 4, nc, e.offQ);   // from.q = offQ * net.q
+            ::engine::math::QNormalize(e.offQ);
             e.offP[0] = dx; e.offP[1] = dy; e.offP[2] = dz;
             e.d0 = d;
-            e.y0 = engine::math::QuatAngle(e.offQ) * engine::math::kRadToDeg;
+            e.y0 = ::engine::math::QuatAngle(e.offQ) * ::engine::math::kRadToDeg;
             e.firstMs = static_cast<uint64_t>(now);
             const float w = kMinS + kPerM * d;
             e.win = w > kMaxS ? kMaxS : w;
@@ -149,18 +149,18 @@ namespace net::anim::handback {
             (now - static_cast<double>(e.firstMs)) / (static_cast<double>(e.win) * 1000.0));
         if (u >= 1.0f) { End(s, "done"); return false; }
         const float uk = u < 0.0f ? 0.0f : u;
-        const float k = 1.0f - engine::math::SmoothStep(uk);   // offset weight: 1 -> 0
+        const float k = 1.0f - ::engine::math::SmoothStep(uk);   // offset weight: 1 -> 0
         float o[8] = {};
         for (int i = 0; i < 3; ++i)
             o[i] = net[i] + e.offP[i] * k;
         o[3] = 1.0f;
         float rv[3], q[4];
-        engine::math::QuatToRotVec(e.offQ, rv);
+        ::engine::math::QuatToRotVec(e.offQ, rv);
         for (int i = 0; i < 3; ++i)
             rv[i] *= k;
-        engine::math::RotVecToQuat(rv, q);
-        engine::math::QMul(q, net + 4, o + 4);
-        engine::math::QNormalize(o + 4);
+        ::engine::math::RotVecToQuat(rv, q);
+        ::engine::math::QMul(q, net + 4, o + 4);
+        ::engine::math::QNormalize(o + 4);
         if (!engine::anim::PsLocOk(o)) { End(s, "aborted - non-finite blend"); return false; }
         LOCATOR::SET_OBJECT_LOCATOR(static_cast<StringId64>(h),
             MEMORY::ALLOC_BOUND_FRAME(Vector3{ o[0], o[1], o[2] },

@@ -10,6 +10,8 @@
 // The generated FS_WAVE / FS_TIER table and footsteps.pcm are private and do
 // not ship here. With no data view the owner does not start any voice.
 
+#include "engine/core/time/frame.hpp"
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -207,7 +209,7 @@ namespace net::audio::footsteps::core {
     struct Input {
         uint64_t body = 0;          // puppet SID; a change reseeds the gait state
         double   nowMs = 0.0;
-        uint64_t tick = 0;          // GetTickCount64, for the wave mixer
+        uint64_t tick = 0;          // engine::frame::Ms, for the wave mixer
         uint32_t slot = 0;
         float    pos[3] = {0, 0, 0};
         bool     havePos = false;
@@ -293,7 +295,7 @@ namespace net::audio::footsteps::core {
         const float dx = in.pos[0] - p.last[0];
         const float dz = in.pos[2] - p.last[2];
         const float dy = in.pos[1] - p.last[1];
-        const float vi = std::sqrt(dx * dx + dz * dz) / dt;
+        const float vi = ::engine::math::Len2(dx, dz) / dt;
         const float vyi = dy / dt;
         for (int i = 0; i < 3; ++i)
             p.last[i] = in.pos[i];

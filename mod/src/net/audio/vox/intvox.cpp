@@ -3,6 +3,7 @@
 // sidecar, voice and foley seams stay in this owner. No new network message.
 
 #include "net/audio/vox/intvox.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/vox/intvox-data.hpp"
 
@@ -49,7 +50,6 @@ namespace net::audio::intvox {
         int         g_lookN[2] = { 0, 0 };
         bool        g_gapped = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
         bool LookOff()         { return engine::flag::Present(kLookOff, 120); }
         bool OldSlams()        { return engine::flag::Present(kSlamOff, 120); }
@@ -163,7 +163,7 @@ namespace net::audio::intvox {
             const uint64_t line = t.Line(cue.rec);
             if (!line)
                 return ~0ULL;
-            const uint64_t r = DC::Call<"say">(ent, line, cue.priority, 0);
+            const uint64_t r = AUDIO::PLAY_VOICE_LINE(ent, line, cue.priority);
             TO1_LOG("[INTVOX] say %llx rec %llx prio %d -> %llx\n",
                     static_cast<unsigned long long>(ent),
                     static_cast<unsigned long long>(line), cue.priority,
@@ -186,7 +186,7 @@ namespace net::audio::intvox {
                 uint64_t sid = i == 0 ? effort::EffortSid(ent, kind) : 0;
                 if (!sid)
                     sid = SID(name);
-                r = DC::Call<"say">(ent, sid, 2, 0);
+                r = AUDIO::PLAY_VOICE_LINE(ent, sid);
                 TO1_LOG("[INTVOX] effort %s on %llx -> %llx\n", name,
                         static_cast<unsigned long long>(ent),
                         static_cast<unsigned long long>(r));
@@ -246,7 +246,7 @@ namespace net::audio::intvox {
                     continue;
                 const uint64_t ent = g_state.ent[w];
                 if (ent && ent != ~0ULL) {
-                    const uint64_t r = DC::Call<"npc-clear-look-at">(ent);
+                    const uint64_t r = NPC::CLEAR_LOOK_AT(ent);
                     TO1_LOG("[INTVOX] clear look %d -> %llx\n", w,
                             static_cast<unsigned long long>(r));
                 }
@@ -365,14 +365,12 @@ namespace net::audio::intvox {
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
 
         const net::anim::paired::State& ps = net::anim::paired::Get();
         if (g_state.on && (ps.role == 0 || ps.uid != g_uid)) {
             core::Result ended;
             core::Cut(g_state, ended, "paired interrogation ended");
-            Handle(ended, ::GetTickCount64(), 0.0);
+            Handle(ended, engine::frame::Ms(), 0.0);
             g_uid = 0;
         }
         if (Off()) {
@@ -380,9 +378,9 @@ namespace net::audio::intvox {
             return;
         }
         if (!g_state.on && ps.role != 0)
-            Begin(ps, ::GetTickCount64());
+            Begin(ps, engine::frame::Ms());
 
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         bool speaking = false;
         bool checkDue = false;
         if (core::CheckDue(g_state, now)) {
@@ -416,12 +414,12 @@ namespace net::audio::intvox {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && g_state.on != 0;
+        return g_state.on != 0;
     }
 
     bool Quiet(uint64_t now) noexcept
     {
-        return !ExtOwns() && now < g_quietUntil;
+        return now < g_quietUntil;
     }
 
 } // namespace net::audio::intvox

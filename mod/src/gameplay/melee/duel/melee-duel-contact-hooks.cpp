@@ -28,7 +28,7 @@ namespace gameplay::melee_duel_contact {
         float mb[16], ab[16];
         const bool meOk = PlayerLocator(mb);
         const bool paOk = PsyncLoc(net::anim::paired::Get().entAtt, ab) != 0;
-        const float d = meOk && paOk ? std::sqrt((ab[0]-mb[0])*(ab[0]-mb[0]) + (ab[2]-mb[2])*(ab[2]-mb[2])) : -1.0f;
+        const float d = meOk && paOk ? ::engine::math::HDistance(ab, mb) : -1.0f;
         (void)d;   // logged only
         g.pend.uid = PsyncUid();
         g.pend.held = w.held;

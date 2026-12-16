@@ -88,7 +88,6 @@ namespace net::match::containers {
         State        g;
         int          g_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
@@ -332,8 +331,6 @@ namespace net::match::containers {
 
     bool RegisterMap(const ContainerDef* defs, int n)
     {
-        if (ExtOwns())
-            return false;
         if (!defs || n < 1 || n > core::kCL_MAX)
             return false;
         OwnedDef copy[core::kCL_MAX];
@@ -353,7 +350,7 @@ namespace net::match::containers {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || !data || !OptIn())
+        if (!data || !OptIn())
             return;
         if (!net::player_status::MatchLive())
             return;
@@ -418,8 +415,6 @@ namespace net::match::containers {
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         const bool live = net::player_status::MatchLive();
         if (!live || !OptIn()) {
             if (g.liveMs)
@@ -567,8 +562,6 @@ namespace net::match::containers {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         ClearRuntime();
         g_logN = 0;
         engine::flag::Reset();

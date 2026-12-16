@@ -75,7 +75,7 @@ namespace gameplay::melee_aimkeep {
             const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
             if (!d || !engine::ptr::Readable(d, 12)) return false;
             const float c[3] = { d->x, d->y, d->z };
-            const float h = std::sqrt(c[0] * c[0] + c[2] * c[2]);
+            const float h = ::engine::math::Len2(c[0], c[2]);
             if (!std::isfinite(c[0] + c[1] + c[2]) || h + std::fabs(c[1]) < 0.5f) return false;
             *yaw = std::atan2(c[0], c[2]) * 57.29578f;
             *pit = std::atan2(c[1], h > 1e-3f ? h : 1e-3f) * 57.29578f;
@@ -88,7 +88,7 @@ namespace gameplay::melee_aimkeep {
         {
             float pos[3], fwd[3];
             if (!engine::render_camera::Get(pos, fwd)) return false;
-            const float h = std::sqrt(fwd[0] * fwd[0] + fwd[2] * fwd[2]);
+            const float h = ::engine::math::Len2(fwd[0], fwd[2]);
             *yaw = std::atan2(fwd[0], fwd[2]) * 57.29578f;
             *pit = std::atan2(fwd[1], h > 1e-3f ? h : 1e-3f) * 57.29578f;
             return true;
@@ -172,7 +172,7 @@ namespace gameplay::melee_aimkeep {
                 g.what, static_cast<double>(sy0), static_cast<double>(sp0),
                 eng ? "(measured)" : "(NOT readable - the shown lens is used)",
                 static_cast<double>(y), static_cast<double>(p));
-            g.e0 = std::sqrt(ey * ey + ep * ep);
+            g.e0 = ::engine::math::Len2(ey, ep);
             const bool old = Old();
             TO1_LOG("aimkeep: %s - aim before yaw %.0f pitch %.0f; at the hand-back (%llu ms after the start) the live camera yaw %.0f pitch %.0f = %.0f deg off (yaw %+.0f, pitch %+.0f) -> %s",
                 g.what, static_cast<double>(g.y0), static_cast<double>(g.p0),

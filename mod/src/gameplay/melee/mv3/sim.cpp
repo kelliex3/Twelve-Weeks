@@ -2599,7 +2599,7 @@ static void Mv3bMotion(Mv3World *w, int i)
 void Mv3SimInit(Mv3World *w, uint32_t seed)
 {
     memset(w, 0, sizeof *w);
-    w->rng = seed ? seed : engine::math::kGolden32;
+    w->rng = seed ? seed : ::engine::math::kGolden32;
     for (int i = 0; i < MV3_MAX_F; i++) {
         w->f[i].slot = MV3B_NONE;
         w->f[i].move = -1;
@@ -2688,7 +2688,7 @@ static uint32_t Mv3bH(uint32_t h, uint32_t v, int bytes)
 {
     for (int k = 0; k < bytes; k++) {
         h ^= static_cast<uint8_t>(v >> (8 * k));
-        h *= engine::math::kFnv32Prime;
+        h *= ::engine::math::kFnv32Prime;
     } return h;
 }
 

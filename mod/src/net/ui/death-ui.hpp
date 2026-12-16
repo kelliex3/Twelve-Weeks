@@ -61,7 +61,7 @@ namespace net::ui::death_ui {
             if (static_cast<int64_t>(el) <= from) return 0.0f;
             if (static_cast<int64_t>(el) >= to)   return 1.0f;
             const float x = float(int64_t(el) - from) / float(to - from);
-            return engine::math::SmoothStep(x);
+            return ::engine::math::SmoothStep(x);
         }
 
         struct Track {

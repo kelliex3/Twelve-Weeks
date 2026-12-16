@@ -161,7 +161,7 @@ namespace engine::menu_input {
 
     void BeginFrame(uint64_t now)
     {
-        const bool down = engine::window::KeyDown(VK_LBUTTON);
+        const bool down = engine::window::KeyDown(engine::window::kLButton);
         g.now = now;
         g.click = down && !g.lbDown;
         if (!down && g.lbDown)
@@ -174,8 +174,8 @@ namespace engine::menu_input {
         // ext ui_input_mode_tick: the last device used wins. Keyboard / mouse input
         // clears pad mode; any real pad button, trigger or stick past the dead zone
         // sets it. The pages use this to pick key labels vs button glyphs.
-        static const int keys[] = { VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN,
-                                    'A', 'D', 'W', 'S', VK_SPACE, VK_RETURN, VK_TAB };
+        static const int keys[] = { engine::window::kLeft, engine::window::kRight, engine::window::kUp, engine::window::kDown,
+                                    'A', 'D', 'W', 'S', engine::window::kSpace, engine::window::kReturn, engine::window::kTab };
         bool mnk = g.click || g.wheel != 0;
         if (engine::window::Focused())
             for (int k : keys) mnk = mnk || engine::window::KeyDown(k);
@@ -201,9 +201,9 @@ namespace engine::menu_input {
 
     bool SelectIsMouse()
     {
-        if (engine::window::KeyDown(VK_SPACE) || engine::window::KeyDown(VK_RETURN))
+        if (engine::window::KeyDown(engine::window::kSpace) || engine::window::KeyDown(engine::window::kReturn))
             return false;
-        if (engine::window::KeyDown(VK_LBUTTON))
+        if (engine::window::KeyDown(engine::window::kLButton))
             return true;
         return g.lbUpAt && g.now - g.lbUpAt < kMouseSelectMs;
     }

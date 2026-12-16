@@ -874,18 +874,18 @@ namespace net::chat {
         {
             if (!g_ed.on) return EditResult::None;
             EditResult result = EditResult::None;
-            const bool ctrl = engine::text_input::Down(VK_CONTROL);
+            const bool ctrl = engine::text_input::Down(engine::window::kControl);
             engine::text_input::Key key;
             while (result == EditResult::None && engine::text_input::Next(key)) {
                 switch (key.vk) {
-                case VK_RETURN: result = EditResult::Send; break;
-                case VK_ESCAPE: result = EditResult::Cancel; break;
-                case VK_TAB:    result = EditResult::Tab; break;
-                case VK_UP:     result = EditResult::Up; break;     // scroll back a row
-                case VK_DOWN:   result = EditResult::Down; break;   // scroll forward a row
-                case VK_PRIOR:  result = EditResult::PgUp; break;   // scroll back a box
-                case VK_NEXT:   result = EditResult::PgDn; break;   // scroll forward a box
-                case VK_BACK:
+                case engine::window::kReturn: result = EditResult::Send; break;
+                case engine::window::kEscape: result = EditResult::Cancel; break;
+                case engine::window::kTab:    result = EditResult::Tab; break;
+                case engine::window::kUp:     result = EditResult::Up; break;     // scroll back a row
+                case engine::window::kDown:   result = EditResult::Down; break;   // scroll forward a row
+                case engine::window::kPrior:  result = EditResult::PgUp; break;   // scroll back a box
+                case engine::window::kNext:   result = EditResult::PgDn; break;   // scroll forward a box
+                case engine::window::kBack:
                     if (ctrl) {
                         int to = g_ed.caret;
                         while (to > 0 && g_ed.buf[to - 1] == ' ') to--;
@@ -893,11 +893,11 @@ namespace net::chat {
                         Cut(g_ed, to, g_ed.caret);
                     } else Cut(g_ed, PrevCh(g_ed, g_ed.caret), g_ed.caret);
                     break;
-                case VK_DELETE: Cut(g_ed, g_ed.caret, NextCh(g_ed, g_ed.caret)); break;
-                case VK_LEFT:  g_ed.caret = PrevCh(g_ed, g_ed.caret); g_ed.edit = now; break;
-                case VK_RIGHT: g_ed.caret = NextCh(g_ed, g_ed.caret); g_ed.edit = now; break;
-                case VK_HOME:  g_ed.caret = 0; g_ed.edit = now; break;
-                case VK_END:   g_ed.caret = g_ed.len; g_ed.edit = now; break;
+                case engine::window::kDelete: Cut(g_ed, g_ed.caret, NextCh(g_ed, g_ed.caret)); break;
+                case engine::window::kLeft:  g_ed.caret = PrevCh(g_ed, g_ed.caret); g_ed.edit = now; break;
+                case engine::window::kRight: g_ed.caret = NextCh(g_ed, g_ed.caret); g_ed.edit = now; break;
+                case engine::window::kHome:  g_ed.caret = 0; g_ed.edit = now; break;
+                case engine::window::kEnd:   g_ed.caret = g_ed.len; g_ed.edit = now; break;
                 default:
                     if (ctrl && key.vk == 'V') Paste(g_ed);
                     else if (!ctrl && key.ch >= 0x20) Put(g_ed, key.ch);
@@ -925,7 +925,7 @@ namespace net::chat {
             else if (r == EditResult::PgUp) ScrollBy(4);
             else if (r == EditResult::PgDn) ScrollBy(-4);
             if (r == EditResult::Tab) {
-                if (g_where != 3) SwitchTab(engine::text_input::Down(VK_SHIFT) ? -1 : 1);
+                if (g_where != 3) SwitchTab(engine::text_input::Down(engine::window::kShift) ? -1 : 1);
                 else if (InParty() && InLobby()) {
                     g_store.tab = g_store.tab == Channel::kLobby ? Channel::kParty : Channel::kLobby;
                     g_store.dot[g_store.tab] = 0;
@@ -1329,7 +1329,7 @@ namespace net::chat {
 
             // Enter is consumed here while the panel can open, exactly like the ext's
             // Enter-only catcher: SPACE / the pad still select the menu row.
-            const bool enter = engine::text_input::TakeEdge(VK_RETURN);
+            const bool enter = engine::text_input::TakeEdge(engine::window::kReturn);
             if (g_ed.on && g_where == 3) {
                 if (!enabled) StopEditor("MP menu left");
                 else if (!foc) StopEditor("game lost focus");
@@ -1471,7 +1471,7 @@ namespace net::chat {
                 && !net::friends13::PanelOpen());
         const bool foc = engine::window::Focused();
 
-        const bool enter = engine::text_input::TakeEdge(VK_RETURN);
+        const bool enter = engine::text_input::TakeEdge(engine::window::kReturn);
         if (g_ed.on) {
             if (!foc) StopEditor("game lost focus");
             else if ((g_where == 1 && !hud) || (g_where == 2 && !onPause)) StopEditor("page changed");

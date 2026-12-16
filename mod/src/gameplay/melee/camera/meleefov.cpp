@@ -69,9 +69,9 @@ namespace gameplay::meleefov {
         }
 
         // Half-angle tangent of a fov in degrees (all fov math here is in degrees).
-        float TanHalfDeg(float deg) { return std::tan(engine::math::DegToRad(deg) * 0.5f); }
+        float TanHalfDeg(float deg) { return std::tan(::engine::math::DegToRad(deg) * 0.5f); }
         // The fov whose half-angle tangent is `t`.
-        float FovOfTan(float t) { return engine::math::RadToDeg(2.0f * std::atan(t)); }
+        float FovOfTan(float t) { return ::engine::math::RadToDeg(2.0f * std::atan(t)); }
 
         // SP's fov (against its 70.1 gameplay fov) on this user's base
         float PinTanFov(float spDeg)

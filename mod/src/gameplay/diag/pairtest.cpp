@@ -325,7 +325,7 @@ namespace gameplay::pairtest {
                 const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
                 pos[0] = t.Position.x; pos[1] = t.Position.y; pos[2] = t.Position.z;
             }
-            TeleportPlayer(pos, engine::math::DegToRad(m.f[3]));
+            TeleportPlayer(pos, ::engine::math::DegToRad(m.f[3]));
             TO1_LOG("pairtest: v #%u moved to %.2f %.2f %.2f yaw %.0f", m.k,
                 static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]),
                 static_cast<double>(m.f[3]));
@@ -454,9 +454,9 @@ namespace gameplay::pairtest {
         float t[8];
         if (!PuppetLoc(slot, t)) return 0;
         float fwd[2];
-        engine::math::QForwardXZ(t + 4, fwd);
+        ::engine::math::QForwardXZ(t + 4, fwd);
         float fx = fwd[0], fz = fwd[1];
-        float l = engine::math::Len2(fx, fz);
+        float l = ::engine::math::Len2(fx, fz);
         if (l < 1e-3f) { fx = 0.0f; fz = 1.0f; l = 1.0f; }
         fx /= l; fz /= l;
         // +x is the body's LEFT when facing +z
@@ -467,7 +467,7 @@ namespace gameplay::pairtest {
         TeleportPlayer(pos, yaw);
         TO1_LOG("pairtest: A moved to side %d of slot %u at %.2f m -> %.2f %.2f %.2f yaw %.0f (target at %.2f %.2f %.2f)",
             side, slot, static_cast<double>(dist), static_cast<double>(pos[0]), static_cast<double>(pos[1]),
-            static_cast<double>(pos[2]), static_cast<double>(yaw * engine::math::kRadToDeg), static_cast<double>(t[0]),
+            static_cast<double>(pos[2]), static_cast<double>(yaw * ::engine::math::kRadToDeg), static_cast<double>(t[0]),
             static_cast<double>(t[1]), static_cast<double>(t[2]));
         return 1;
     }
@@ -581,8 +581,8 @@ namespace gameplay::pairtest {
                 // turn it away so its back is toward us
                 const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
                 float fwd[2];
-                engine::math::QForwardXZ(&me.Rotation.x, fwd);
-                const float ft[4] = { 0, 0, 0, std::atan2(fwd[0], fwd[1]) * engine::math::kRadToDeg };
+                ::engine::math::QForwardXZ(&me.Rotation.x, fwd);
+                const float ft[4] = { 0, 0, 0, std::atan2(fwd[0], fwd[1]) * ::engine::math::kRadToDeg };
                 SendMsg(kTp, k, static_cast<uint8_t>(slot), 1, ft);
             }
             SendMsg(kHp, k, static_cast<uint8_t>(slot), 0, f);

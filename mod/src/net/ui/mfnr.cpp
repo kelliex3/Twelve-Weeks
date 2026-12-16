@@ -1245,7 +1245,7 @@ namespace net::ui::mfnr {
         {
             static bool missing = false;
             if (missing) return;
-            const uint64_t r = DC::Call<"set-per-frame-mixer-override">(
+            const uint64_t r = AUDIO::SET_PER_FRAME_MIXER_OVERRIDE(
                 SID("mix-rl-under-black-duck-all-except-music"));
             if (r == ~uint64_t{ 0 }) missing = true;
         }

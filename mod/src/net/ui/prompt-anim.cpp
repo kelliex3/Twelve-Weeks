@@ -225,10 +225,10 @@ namespace net::ui::prompt_anim {
         const bool key = engine::window::KeyDown('E') ||
             engine::window::KeyDown('F') || engine::window::KeyDown('W') ||
             engine::window::KeyDown('A') || engine::window::KeyDown('S') ||
-            engine::window::KeyDown('D') || engine::window::KeyDown(VK_SPACE) ||
-            engine::window::KeyDown(VK_LSHIFT) ||
-            engine::window::KeyDown(VK_LBUTTON) ||
-            engine::window::KeyDown(VK_RBUTTON);
+            engine::window::KeyDown('D') || engine::window::KeyDown(engine::window::kSpace) ||
+            engine::window::KeyDown(engine::window::kLShift) ||
+            engine::window::KeyDown(engine::window::kLButton) ||
+            engine::window::KeyDown(engine::window::kRButton);
         const bool keyEdge = (engine::window::KeyDown('E') ||
                               engine::window::KeyDown('F')) && !gIn.keyWas;
         gIn.keyWas = key;

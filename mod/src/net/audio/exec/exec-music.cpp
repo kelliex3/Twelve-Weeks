@@ -23,7 +23,6 @@ namespace net::audio::exec_music {
         engine::pcm::Voice g_fadeL, g_fadeR; // copies kept while the ext's fade rings
         bool g_noDataLogged = false;
 
-        bool ExtOwns() noexcept { return false; }
 
         // ext exmus_live: g_mix_state == 1 and either slot still on with OUR src.
         // engine::pcm::Live validates both the slot and the source, and the fade
@@ -133,8 +132,6 @@ namespace net::audio::exec_music {
 
     void Start(uint64_t nowMs, float killS, int pick)
     {
-        if (ExtOwns())
-            return;
         const uint64_t hold = core::Start(g_state, nowMs, killS, pick,
                                           music_hold::HoldUntil());
         music_hold::Hold(hold);
@@ -149,8 +146,6 @@ namespace net::audio::exec_music {
 
     void Tick(uint64_t nowMs, bool inPlayState)
     {
-        if (ExtOwns())
-            return;
 
         core::Input in;
         in.nowMs     = nowMs;
@@ -198,15 +193,11 @@ namespace net::audio::exec_music {
 
     void Fade(uint64_t nowMs, const char* why)
     {
-        if (ExtOwns())
-            return;
         ApplyFade(core::Fade(g_state, nowMs), why);
     }
 
     void SetDuck(float duck) noexcept
     {
-        if (ExtOwns())
-            return;
         // ext eb_music_duck: no duck while fading, or once the cue is gone.
         if (!g_state.haveVoice || g_state.fading) {
             core::ClearDuck(g_state.duck);
@@ -237,57 +228,41 @@ namespace net::audio::exec_music {
 
     bool Pending(uint64_t nowMs) noexcept
     {
-        if (ExtOwns())
-            return false;
         return g_state.pendingAt != 0 && nowMs >= g_state.pendingAt;
     }
 
     bool Playing() noexcept
     {
-        if (ExtOwns())
-            return false;
         return g_state.haveVoice;
     }
 
     bool Fading() noexcept
     {
-        if (ExtOwns())
-            return false;
         return g_state.fading;
     }
 
     uint64_t PendingAt() noexcept
     {
-        if (ExtOwns())
-            return 0;
         return g_state.pendingAt;
     }
 
     uint64_t StartedAt() noexcept
     {
-        if (ExtOwns())
-            return 0;
         return g_state.t0;
     }
 
     float Duck() noexcept
     {
-        if (ExtOwns())
-            return 1.0f;
         return g_state.duck.value;
     }
 
     int Cue() noexcept
     {
-        if (ExtOwns())
-            return -1;
         return g_state.pick;
     }
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         core::Reset(g_state);
         HardCutAll();
         TO1_LOG("exec music: reset\n");

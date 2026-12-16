@@ -46,7 +46,6 @@ namespace net::report {
         char g_wname[48] = {}, g_wtext[640] = {}, g_wmsg[128] = {};
         uint8_t g_wbits = 0;
 
-        bool ExtOwns() { return false; }
         bool Off() { return engine::flag::Present("t2r-no-report.txt"); }
 
         void Say(uint64_t w, const char* t) { if (w) engine::widget::SetText(w, t); }
@@ -140,14 +139,14 @@ namespace net::report {
     } // namespace
 
     bool Active() { return g.open; }
-    bool Gate() { return g.open && g.shown && !ExtOwns(); }
+    bool Gate() { return g.open && g.shown; }
     bool Busy() { return g_busy.load() != 0; }
     int  LastResult() { return g_res.load(); }
     const char* LastMessage() { return g_wmsg; }
 
     void Open(const char* name)
     {
-        if (ExtOwns() || Off()) return;
+        if (Off()) return;
         if (g.open) return;
         // g_rp.cand sourcing (sbteam/rankbadge g_rkb_sbn/g_rkb_sbw + mfnr_is_me)
         // has no native accessor here; seed with the requested name when given.
@@ -175,7 +174,7 @@ namespace net::report {
 
     bool Send()
     {
-        if (ExtOwns() || Off()) return false;
+        if (Off()) return false;
         if (g.ci < 0 || g.ci >= g.ncand || !core::ValidReason(g.reason)) return false;
         int expected = 0;
         if (!g_busy.compare_exchange_strong(expected, 1)) return false;
@@ -200,7 +199,7 @@ namespace net::report {
     void Tick(uint64_t now)
     {
         (void)now;
-        if (ExtOwns() || Off()) return;
+        if (Off()) return;
         if (!g.open) return;
 
         const int r = g_res.exchange(0);

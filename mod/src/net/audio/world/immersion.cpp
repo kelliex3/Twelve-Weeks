@@ -11,6 +11,7 @@
 #include "boot.hpp"
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "gameplay/melee/dodge/stun-lock.hpp"
+#include "gameplay/melee/hit/melee-hitfx.hpp"
 #include "log.hpp"               // script.hpp's template diagnostics use TO1_LOG
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -46,7 +47,6 @@ namespace net::audio::immersion {
         uint64_t s_lastBlastMs = 0;
         int      s_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
 
         bool LogCap(int cap) noexcept
         {
@@ -61,7 +61,7 @@ namespace net::audio::immersion {
             {
                 if (!event)
                     return false;
-                const uint64_t r = DC::Call<"say">(SID("player"), SID(event), 2, 0);
+                const uint64_t r = AUDIO::PLAY_VOICE_LINE(SID("player"), SID(event));
                 return r != ~uint64_t{0};
             }
         } g_saySink;
@@ -104,7 +104,7 @@ namespace net::audio::immersion {
             if (!(sinceEnd >= 0.0f)
                 || !feel::EndDuckActive(static_cast<uint64_t>(sinceEnd * 1000.0f)))
                 return;
-            const uint64_t r = DC::Call<"set-per-frame-mixer-override">(
+            const uint64_t r = AUDIO::SET_PER_FRAME_MIXER_OVERRIDE(
                 SID("mix-rl-post-match-ducking"));
             if (LogCap(4))
                 TO1_LOG("[IMMERSION] end-of-match duck -> %llx\n",
@@ -149,10 +149,11 @@ namespace net::audio::immersion {
             const float dx = pos[0] - w[0];
             const float dy = pos[1] - (w[1] + 0.9f);
             const float dz = pos[2] - w[2];
-            const float d2 = dx * dx + dy * dy + dz * dz;
+            const float dv[3] = { dx, dy, dz };
+            const float d2 = engine::math::SqLength(dv);
             if (!std::isfinite(d2))
                 return false;
-            out = std::sqrt(d2);
+            out = engine::math::Length(dv);
             return true;
         }
 
@@ -197,21 +198,20 @@ namespace net::audio::immersion {
 
     void NoteBlast(int kind, const float pos[3]) noexcept
     {
-        if (ExtOwns())
-            return;
         float dist = 0.0f;
         if (!BlastDistance(pos, dist) || engine::local_player::Health() <= 0.0f)
             return;
-        s_lastBlastMs = ::GetTickCount64();
+        s_lastBlastMs = engine::frame::Ms();
 
-        // Molotov: camera shake only. No native gsh_add sink is ported, so the
-        // amplitude is computed by the pure core and logged, never written to a
-        // camera the mod does not own.
+        // Molotov: camera shake only, through the positional-shake owner
+        // (ext gsh_add(amp, 0.9 s, 9 Hz)).
         const float shake = feel::BlastShake(dist, kind == 2);
-        if (shake > 0.0f && engine::flag::Absent("t2r-no-cam-shake.txt", 180)
-            && LogCap(20))
-            TO1_LOG("[IMMERSION] blast shake %.2f deg at %.1f m (no native camera sink)\n",
-                    static_cast<double>(shake), static_cast<double>(dist));
+        if (shake > 0.0f && engine::flag::Absent("t2r-no-cam-shake.txt", 180)) {
+            gameplay::melee_hitfx::GshAdd(shake, 0.9f, 9.0f);
+            if (LogCap(20))
+                TO1_LOG("[IMMERSION] blast shake %.2f deg at %.1f m -> gsh_add\n",
+                        static_cast<double>(shake), static_cast<double>(dist));
+        }
         if (kind == 2)
             return;
 
@@ -228,8 +228,6 @@ namespace net::audio::immersion {
 
     void Tick(uint64_t now)
     {
-        if (ExtOwns())
-            return;
 
         const bool inMatch = net::match::Get().InLiveMatch();
         ApplyEndDuck(now);
@@ -275,7 +273,7 @@ namespace net::audio::immersion {
         const bool muffleWindow = feel::MuffleActive(g_muffle, now) || stunned;
         if (muffleWindow && live
             && engine::flag::Absent("t2r-no-blast-muffle.txt", 180)) {
-            const uint64_t r = DC::Call<"set-per-frame-mixer-override">(
+            const uint64_t r = AUDIO::SET_PER_FRAME_MIXER_OVERRIDE(
                 SID("mix-tut-slowdown"));
             (void)r;
         }

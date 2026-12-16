@@ -27,9 +27,14 @@ namespace AUDIO
         DC::Call<"play-sound-at-position">(sfxName, positionPtr, 0, 0);
     }
 
-    void PLAY_VOICE_LINE(StringId64 npc, StringId64 voiceLineID)
+    uint64_t PLAY_VOICE_LINE(StringId64 npc, StringId64 voiceLineID, uint64_t priority)
     {
-        DC::Call<"say">(npc, voiceLineID, 2, 0);
+        return DC::Call<"say">(npc, voiceLineID, priority, 0);
+    }
+
+    uint64_t CURRENT_MUSIC_PLAYLIST()
+    {
+        return DC::Call<"get-current-music-playlist">();
     }
 
     void AUDIO_GAMEPLAY_EVENT(StringId64 eventId, uint64_t position, StringId64 causeEntity) // causeEntity = entity that caused the event

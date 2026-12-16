@@ -16,6 +16,7 @@
 //     reports that the native animation is actually slowed.
 // Tests: mod/tests/intvox_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <cstdint>
 
 namespace net::audio::intvox::core {
@@ -40,6 +41,10 @@ namespace net::audio::intvox::core {
     // false by default (the move clock is already real ms). A future native
     // intwarp producer can set it true and get the ext's 7.98 s kill moment.
     inline constexpr int kClipMs = 7000;     // ext IW_N
+
+    // capacity slack: one sample per ms + the endpoints, and a cue per step + 2
+    inline constexpr int kClipSamples = kClipMs + 1;
+    inline constexpr int kCueCap      = kMaxSteps + 2;
     inline constexpr double kWarpHoldCenter = 1500.0;
     inline constexpr double kWarpHoldLen    = 300.0;
 
@@ -108,7 +113,7 @@ namespace net::audio::intvox::core {
 
         inline const double* WarpTable() noexcept
         {
-            static double tab[kClipMs + 1] = {};
+            static double tab[kClipSamples] = {};
             static bool built = false;
             if (!built) {
                 tab[0] = 0.0;
@@ -131,7 +136,7 @@ namespace net::audio::intvox::core {
             return t[kClipMs] + (clipMs - static_cast<double>(kClipMs));
         const int i = static_cast<int>(clipMs);
         const double f = clipMs - i;
-        return t[i] + (t[i + 1] - t[i]) * f;
+        return ::engine::math::Lerp(t[i], t[i + 1], f);
     }
 
     // ext IW_EXTRA: how much later the kill lands in real time.
@@ -246,11 +251,8 @@ namespace net::audio::intvox::core {
 
     inline uint32_t PickHash(uint32_t seed, int kind, uint32_t salt) noexcept
     {
-        uint32_t hs = (seed ^ (static_cast<uint32_t>(kind) * 0x9e3779b1u)
-                            ^ (salt * 0x85ebca6bu)) * 2654435761u;
-        hs ^= hs >> 15;
-        hs *= 2246822519u;
-        hs ^= hs >> 13;
+        const uint32_t hs = ::engine::math::XxFinalize32(
+            ::engine::math::Mix32Seeded(seed, static_cast<uint32_t>(kind), salt));
         return hs;
     }
 
@@ -402,9 +404,8 @@ namespace net::audio::intvox::core {
         const uint32_t sa = static_cast<uint32_t>(in.attSlot + 1);
         const uint32_t sv = static_cast<uint32_t>(in.vicSlot + 7);
         const uint32_t uid = in.uid ? in.uid : static_cast<uint32_t>(in.t0);
-        return (uid * 0x2545f491u)
-             ^ (static_cast<uint32_t>(in.pair + 1) * 0x9e3779b1u)
-             ^ (sa * 0x85ebca6bu) ^ (sv * 0xc2b2ae35u);
+        return ::engine::math::Fold4(static_cast<uint32_t>(uid),
+            static_cast<uint32_t>(in.pair + 1), sa, sv);
     }
 
     // ext intvox_tick's first-frame timeline construction. `Begin` clears the
@@ -549,7 +550,7 @@ namespace net::audio::intvox::core {
     };
 
     struct Result {
-        Cue cues[kMaxSteps + 2];
+        Cue cues[kCueCap];
         int  count = 0;
         LineFeed line;
         bool lineClear = false;

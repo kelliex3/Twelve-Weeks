@@ -28,7 +28,7 @@ namespace {
         ClosestApproach a = ClosestPointOnSegment(o, d, 120.0f, head);
         assert(Near(a.t, 10.0f));
         assert(Near(a.lat, 2.0f));
-        assert(Near(a.cp[0], 10.0f) && Near(a.cp[1], 0.0f));
+        assert(Near(a.cp.x, 10.0f) && Near(a.cp.y, 0.0f));
         assert(ShotIsNear(a));
 
         // Behind / at the muzzle (t < 1) is rejected even though the lateral is small.
@@ -47,7 +47,7 @@ namespace {
         // is the end and the lateral grows to the rest of the distance.
         a = ClosestPointOnSegment(o, d, 5.0f, head);
         assert(Near(a.t, 5.0f));
-        assert(Near(a.cp[0], 5.0f));
+        assert(Near(a.cp.x, 5.0f));
         assert(Near(a.lat, std::sqrt(25.0f + 4.0f)));
         assert(!ShotIsNear(a));
 
@@ -185,7 +185,7 @@ namespace {
         assert(s.pending[0].due == 1100 + kDelayMs);
         assert(s.pending[0].shot == r.ms && s.pending[0].slot == 1);
         assert(Near(s.pending[0].lat, 1.5f) && Near(s.pending[0].along, 10.0f));
-        assert(Near(s.pending[0].cp[0], 10.0f));
+        assert(Near(s.pending[0].cp.x, 10.0f));
 
         for (int i = 1; i < kMaxPending; ++i)
             Queue(s, r, a, 1100);

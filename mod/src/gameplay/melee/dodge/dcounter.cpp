@@ -252,7 +252,7 @@ namespace gameplay::dcounter {
                 }
                 if (best < 1e8f && best > 0.5f) {
                     const float gx = me[0] - bsa[0], gz = me[2] - bsa[2];
-                    const float gl = std::sqrt(gx * gx + gz * gz);
+                    const float gl = ::engine::math::Len2(gx, gz);
                     const float st = std::fmin(0.9f, 0.5f * gl);
                     if (gl > 0.01f) {
                         bap[0] += gx / gl * st;
@@ -378,7 +378,7 @@ namespace gameplay::dcounter {
             if (slot < 0 || slot >= kMaxNetPlayers || NetPlayers::SlotIsFriendly(slot) ||
                 NetPlayers::BySlot(slot).dead) return "the attacker is gone / down";
             if (net::anim::psync::BusySlot(static_cast<uint32_t>(slot))) return "the attacker is in another paired move";
-            const float dx = vl[0] - me[0], dz = vl[2] - me[2], d = std::sqrt(dx * dx + dz * dz);
+            const float dx = vl[0] - me[0], dz = vl[2] - me[2], d = ::engine::math::Len2(dx, dz);
             if (d > core::kMaxDist || d < core::kMinDist) return "out of reach";
             if (std::fabs(vl[1] - me[1]) > 1.3f) return "not on our level";
             return nullptr;

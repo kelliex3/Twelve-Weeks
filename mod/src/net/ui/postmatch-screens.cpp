@@ -279,9 +279,9 @@ namespace net::ui::postmatch {
                 }
                 d.px[k] += d.vx[k] * dt;
                 d.py[k] += d.vy[k] * dt;
-                const float d2 = d.px[k] * d.px[k] + d.py[k] * d.py[k];
+                const float d2 = engine::math::SqLen2(d.px[k], d.py[k]);
                 if (d2 > d.r * d.r) {
-                    const float dd = std::sqrt(d2);
+                    const float dd = engine::math::Len2(d.px[k], d.py[k]);
                     const float nx = d.px[k] / dd, ny = d.py[k] / dd;
                     const float dot = d.vx[k] * nx + d.vy[k] * ny;
                     if (dot > 0) {
@@ -896,7 +896,7 @@ namespace net::ui::postmatch {
             const int lost = mode == 2 && atk ? c.levl : 0;
             const int join = mode == 2 && !atk ? c.levg : 0;
             float p = mode == 2 ? EvRamp(el, kEvTGo, kEvTHit - kEvTGo) : 0.0f;
-            p = engine::math::SmoothStep(p);
+            p = ::engine::math::SmoothStep(p);
             int na = atk ? 6 + EvLossPct(day, 0) / 8
                  : mode == 1 ? 6 : (join ? (join < 10 ? join : 10) : 4);
             if (na > kActors) na = kActors;
@@ -1359,7 +1359,7 @@ namespace net::ui::postmatch {
             bool sel = MenuEdge(SID("menu-select"), g_xp.hSel);
             const bool back = MenuEdge(SID("menu-back"), g_xp.hBack);
             const bool fNow = engine::window::KeyDown('F');
-            const bool escNow = engine::window::KeyDown(VK_ESCAPE);
+            const bool escNow = engine::window::KeyDown(engine::window::kEscape);
             const bool act = MenuEdge(SID("menu-action"), g_xp.hAct) || (fNow && !g_xp.hF);
             const bool esc = escNow && !g_xp.hEsc;
             g_xp.hF = fNow;

@@ -519,6 +519,8 @@ namespace RAYCAST
 
 namespace AUDIO
 {
+	// set-per-frame-mixer-override <...> (argc preserved)
+	template <typename... Args> uint64_t SET_PER_FRAME_MIXER_OVERRIDE(Args... a) { return DC::Call<"set-per-frame-mixer-override">(a...); }
 	void PLAY_SOUND(StringId64 sfxName);
 	void PLAY_SOUND_AT_POSITION(StringId64 sfxName, uint64_t positionPtr);
 	// play-sound-at-joint: named once, forwards the exact argument list (the
@@ -528,7 +530,10 @@ namespace AUDIO
 	{
 		return DC::Call<"play-sound-at-joint">(args...);
 	}
-	void PLAY_VOICE_LINE(StringId64 npc, StringId64 voiceLineID);// from vox-igc
+	// say(npc, line, priority, 0): the voice line on a body.
+	uint64_t PLAY_VOICE_LINE(StringId64 npc, StringId64 voiceLineID, uint64_t priority = 2);// from vox-igc
+	// get-current-music-playlist: the playing playlist id (0 = none).
+	uint64_t CURRENT_MUSIC_PLAYLIST();
 	void AUDIO_GAMEPLAY_EVENT(StringId64 eventId, uint64_t position, StringId64 causeEntity); // causeEntity = entity that caused the event
 	void PLAY_MUSIC_PLAYLIST(StringId64 playlistId);
 	void STOP_MUSIC_PLAYLIST();
@@ -550,6 +555,8 @@ namespace SYSTEM
 	Vector3 QUAT_TO_EULER(Quaternion quaternion);
 	Quaternion EULER_TO_QUAT(Vector3 euler);
 	Vector2 WORLD_TO_SCREEN(Vector3 position);
+	// The same, false when the native refuses (out untouched then).
+	bool WORLD_TO_SCREEN(Vector3 position, Vector2& out);
 	float UINT64_TO_FLOAT(uint64_t value);
 	float GET_SCREEN_WIDTH();
 }
@@ -567,6 +574,8 @@ namespace PLAYER
 	template <typename... Args> uint64_t IS_CROUCHED(Args... a) { return DC::Call<"player-is-crouched?">(a...); }
 	template <typename... Args> uint64_t IS_AIMING(Args... a) { return DC::Call<"player-is-aiming?">(a...); }
 	template <typename... Args> uint64_t HAS_WEAPON(Args... a) { return DC::Call<"has-weapon?">(a...); }
+	// get-player-weapon-ammo-in-clip [weapon]
+	template <typename... Args> uint64_t WEAPON_AMMO_IN_CLIP(Args... a) { return DC::Call<"get-player-weapon-ammo-in-clip">(a...); }
 	template <typename... Args> uint64_t HOLSTER_WEAPON_INSTANTLY(Args... a) { return DC::Call<"holster-player-weapon-instantly">(a...); }
 	template <typename... Args> uint64_t INSTANT_DRAW_WEAPON_BY_NAME(Args... a) { return DC::Call<"player-instant-draw-weapon-by-name">(a...); }
 	int GET_HEALTH();
@@ -635,6 +644,8 @@ namespace LEVEL
 
 namespace NPC
 {
+	// npc-set-emotion <...> (argc preserved)
+	template <typename... Args> uint64_t SET_EMOTION(Args... a) { return DC::Call<"npc-set-emotion">(a...); }
 	const char* GET_FACTION_NAME(StringId64 npc);
 	Faction GET_FACTION_ID(StringId64 npc);
 	bool CAN_SEE(StringId64 npc, StringId64 target);
@@ -642,12 +653,15 @@ namespace NPC
 	void SET_FACTION_ID(StringId64 npc, Faction faction);
 	void HIGHLIGHT(StringId64 npc, float r, float g, float b, float a);
 	bool IS_ALIVE(StringId64 npc);
+	uint64_t CLEAR_LOOK_AT(StringId64 npc);   // npc-clear-look-at
 	// npc-teleport-to(npc, boundFrame)
 	uint64_t TELEPORT_TO(StringId64 npc, uint64_t boundFrame);
 }
 
 namespace MELEE
 {
+	// character-in-melee-attack? - the body is in a melee attack
+	uint64_t IN_ATTACK(StringId64 entity);
 	const char* GET_CURRENT_MELEE_ACTION_NAME(StringId64 entity);
 	StringId64 GET_CURRENT_MELEE_ACTION(StringId64 entity);
 }

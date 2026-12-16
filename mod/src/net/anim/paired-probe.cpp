@@ -143,7 +143,7 @@ float HalfPhase(int half) noexcept
             g_ps.uid, t, static_cast<double>(ph),
             static_cast<double>(w[0]), static_cast<double>(w[2]),
             static_cast<double>(bb[0]), static_cast<double>(bb[2]),
-            static_cast<double>(engine::math::HDistance(w, bb)));
+            static_cast<double>(::engine::math::HDistance(w, bb)));
     }
 
 } // namespace net::anim::paired

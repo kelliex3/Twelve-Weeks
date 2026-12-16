@@ -239,7 +239,7 @@ namespace gameplay::melee_feel {
         if (!(dmg > 0.0f) || !MhsIsBlow(weapon) || !On()) return;
         // ext: only a blow of a running swing / duel pair
         const bool swinging = gameplay::melee_duel::State().swOn ||
-            DC::Call<"character-in-melee-attack?">(SID("player")) != 0;
+            MELEE::IN_ATTACK(SID("player")) != 0;
         if (!swinging) return;
         uint64_t now = NowMs();
         if (now - last < 140) return;
@@ -290,15 +290,15 @@ namespace gameplay::melee_feel {
             Transform at = LOCATOR::GET_TRANSFORM(NetPlayers::BySlot(slot).npcSid);
             if (std::isfinite(me.Position.x) && std::isfinite(at.Position.x)) {
                 const float dx = at.Position.x - me.Position.x, dz = at.Position.z - me.Position.z;
-                const float dl = engine::math::Len2(dx, dz);
+                const float dl = ::engine::math::Len2(dx, dz);
                 if (dl > kMhsReach) return;   // a thrown brick, not a blow (ext MHS_REACH)
                 if (dl > 0.05f) {
                     float fwd[2];
-                    engine::math::QForwardXZ(&me.Rotation.x, fwd);
+                    ::engine::math::QForwardXZ(&me.Rotation.x, fwd);
                     const float fwd3[3] = { fwd[0], 0.0f, fwd[1] };
                     const float dir3[3] = { dx, 0.0f, dz };
                     side = (fwd[1] * dx - fwd[0] * dz) / dl;
-                    front = engine::math::Dot(fwd3, dir3) / dl;
+                    front = ::engine::math::Dot(fwd3, dir3) / dl;
                 }
             }
         }
@@ -361,9 +361,9 @@ namespace gameplay::melee_feel {
         const uintptr_t cam = CAMERA::GET_CAMERA_LOCATOR();
         if (!cam) return;
 
-        const float pr = engine::math::DegToRad(pitch);
-        const float yr = engine::math::DegToRad(yaw);
-        const float rr = engine::math::DegToRad(roll);
+        const float pr = ::engine::math::DegToRad(pitch);
+        const float yr = ::engine::math::DegToRad(yaw);
+        const float rr = ::engine::math::DegToRad(roll);
 
         const float cp = std::cos(pr * 0.5f), sp = std::sin(pr * 0.5f);
         const float cy = std::cos(yr * 0.5f), sy = std::sin(yr * 0.5f);
@@ -378,7 +378,7 @@ namespace gameplay::melee_feel {
         const Transform ct = LOCATOR::GET_TRANSFORM(cam);
 
         float res[4];
-        engine::math::QMul(&qk.x, &ct.Rotation.x, res);   // kick onto the current rotation
+        ::engine::math::QMul(&qk.x, &ct.Rotation.x, res);   // kick onto the current rotation
 
         CAMERA::SET_CAMERA_POSITION(ct.Position,
             Quaternion{ res[0], res[1], res[2], res[3] });

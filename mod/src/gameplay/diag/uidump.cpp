@@ -33,6 +33,7 @@ namespace gameplay::uidump {
         constexpr int kMaxWidgets  = 8000;
         constexpr int kMaxDepth    = 28;
         constexpr int kMaxChildren = 600;
+        constexpr int kF6Key = 0x75;
 
         // Raw bytes after the widget's vtable copied into each line.
         constexpr int kRawBytes = 0x40;
@@ -213,7 +214,7 @@ namespace gameplay::uidump {
         const uint64_t m = engine::widget::TopPage(MenuStack::hudMenuStack);
         const uint64_t t = engine::widget::TopPage(MenuStack::main);
         if (m != g_lastM || t != g_lastT) { g_lastM = m; g_lastT = t; if (m || t) g_due = now + 800; }
-        const int k = engine::window::Focused() && engine::window::KeyDown(VK_F6);
+        const int k = engine::window::Focused() && engine::window::KeyDown(kF6Key);
         // (F6 while a rebind prompt is open would be bound as the new key.) F6 = a burst: 12
         // page-only dumps 400 ms apart, the first 1 s after the press - press it on the row,
         // then click the cell and hold the new key: the prompt, the fill and the result are caught.

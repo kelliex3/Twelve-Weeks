@@ -77,7 +77,7 @@ namespace gameplay::p1_fire_flicker {
         //                         * sin(t * crossFreqB + crossPhaseB * ph)
         // with ph = k * phaseStep, clamped to [min, max], times the record base.
         // The layered-sine evaluation itself is engine::math.
-        constexpr engine::math::SineLayer kHarmonics[] = {
+        constexpr ::engine::math::SineLayer kHarmonics[] = {
             { 0.07, 10.7, 1.0 },
             { 0.05, 27.3, 2.0 },
             { 0.04, 4.1,  0.5 },
@@ -179,8 +179,8 @@ namespace gameplay::p1_fire_flicker {
         float Flicker(double t, int k)
         {
             const double ph = k * kPhaseStep;
-            const double f = engine::math::SineSum(t, ph, kHarmonics, kHarmonicN, kMean)
-                + engine::math::SineProduct(t, kCrossAmp, kCrossFreqA, kCrossPhaseA * ph,
+            const double f = ::engine::math::SineSum(t, ph, kHarmonics, kHarmonicN, kMean)
+                + ::engine::math::SineProduct(t, kCrossAmp, kCrossFreqA, kCrossPhaseA * ph,
                     kCrossFreqB, kCrossPhaseB * ph);
             return static_cast<float>(kBaseIntensity[k]
                 * std::clamp(f, kMinFactor, kMaxFactor));

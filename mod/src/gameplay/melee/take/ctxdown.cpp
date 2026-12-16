@@ -238,8 +238,8 @@ namespace gameplay::ctxdown {
         engine::anim::PsCompose(a8, cv, sv);
         engine::anim::PsCompose(a8, ca, sa);
         // horizontal distances only: the pair is placed on the ground plane
-        r.mv = engine::math::HDistance(sv, V);
-        r.da = engine::math::HDistance(sa, me);
+        r.mv = ::engine::math::HDistance(sv, V);
+        r.da = ::engine::math::HDistance(sa, me);
         r.sa[0] = sa[0];
         r.sa[1] = sa[1];
         r.sa[2] = sa[2];

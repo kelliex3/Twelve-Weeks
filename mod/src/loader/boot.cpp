@@ -185,17 +185,17 @@ namespace boot {
 						gameplay::melee_camcont::Filter(quat, pos, 1.0f / 60.0f, net::anim::paired::Active() || net::anim::psync::Active(), resPos, resRot);
 						// the continuity residual (rotation vector rad, position m) eases back to 0:
 						// the displayed camera = engine camera o residual^-1
-						const float a = engine::math::Length(resRot);
+						const float a = ::engine::math::Length(resRot);
 						float qresArr[4];
-						engine::math::RotVecToQuat(resRot, qresArr);
+						::engine::math::RotVecToQuat(resRot, qresArr);
 						const Quaternion qres{ qresArr[0], qresArr[1], qresArr[2], qresArr[3] };
 						const Quaternion qout{ quat[0], quat[1], quat[2], quat[3] };
 						// qdisp = qout * conj(qres)
 						float conj[4];
-						engine::math::QConj(&qres.x, conj);
+						::engine::math::QConj(&qres.x, conj);
 						Quaternion qdisp;
-						engine::math::QMul(&qout.x, conj, &qdisp.x);
-						if (engine::math::QNormalize(&qdisp.x)
+						::engine::math::QMul(&qout.x, conj, &qdisp.x);
+						if (::engine::math::QNormalize(&qdisp.x)
 						    && (resPos[0] != 0.0f || resPos[1] != 0.0f || resPos[2] != 0.0f || a > 1e-5f)) {
 							CAMERA::SET_CAMERA_POSITION(
 								Vector3{ ct.Position.x - resPos[0], ct.Position.y - resPos[1], ct.Position.z - resPos[2] },

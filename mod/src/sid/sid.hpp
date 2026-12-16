@@ -92,22 +92,22 @@ struct Vector3 {
     inline float hdistance(const Vector3& other) const {
         const float _x = x - other.x;
         const float _z = z - other.z;
-        return std::sqrt(_x * _x + _z * _z);
+        return ::engine::math::Len2(_x, _z);
     }
 
     inline float lengthSquared() const {
-        return engine::math::SqLength(&x);
+        return ::engine::math::SqLength(&x);
     }
 
     inline float length() const {
-        return engine::math::Length(&x);
+        return ::engine::math::Length(&x);
     }
 
     inline float distance(const Vector3& other) const {
         const float _x = x - other.x;
         const float _y = y - other.y;
         const float _z = z - other.z;
-        return std::sqrt(_x * _x + _y * _y + _z * _z);
+        return ::engine::math::Length3(_x, _y, _z);
     }
 };
 
@@ -120,13 +120,13 @@ struct Quaternion {
     // The formulae live in engine/core/math.hpp; these are the members.
     Quaternion operator*(const Quaternion& other) const {
         Quaternion r;
-        engine::math::QMul(&x, &other.x, &r.x);
+        ::engine::math::QMul(&x, &other.x, &r.x);
         return r;
     }
 
     Vector3 rotate(const Vector3& v) const {
         Vector3 r;
-        engine::math::QRotate(&x, &v.x, &r.x);
+        ::engine::math::QRotate(&x, &v.x, &r.x);
         return r;
     }
 

@@ -157,7 +157,7 @@ namespace net::match::bloodbuild::core {
     inline CrawlStep StepCrawl(float speed, float crawlM, float dx, float dz,
                                float frameMs, bool downed) noexcept
     {
-        const float dist = std::sqrt(dx * dx + dz * dz);
+        const float dist = ::engine::math::Len2(dx, dz);
         float v = dist * 1000.0f / frameMs;
         if (v > kTeleportSpeed)
             v = 0.0f;

@@ -38,9 +38,9 @@ namespace gameplay::bot::cmd {
                 g.a0 = 0;
             }
             const float tx = c.o[0] - cp[0], ty = c.o[1] + h - cp[1], tz = c.o[2] - cp[2];
-            const float fl = std::sqrt(tx * tx + tz * tz);
+            const float fl = ::engine::math::Len2(tx, tz);
             const float ey = std::atan2(tx, tz) - std::atan2(cd[0], cd[2]);
-            const float ep = std::atan2(ty, fl) - std::atan2(cd[1], std::sqrt(cd[0] * cd[0] + cd[2] * cd[2]));
+            const float ep = std::atan2(ty, fl) - std::atan2(cd[1], ::engine::math::Len2(cd[0], cd[2]));
             static float sy = 1.0f, sp = 1.0f, pey = 0.0f, pep = 0.0f;
             if (!g.a0 || c.now - g.a0 >= 250) {
                 if (g.a0) {

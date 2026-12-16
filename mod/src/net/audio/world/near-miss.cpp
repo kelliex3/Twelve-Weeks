@@ -9,6 +9,8 @@
 
 #include "boot.hpp"
 #include "engine/character/backpack-prop.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/object.hpp"
@@ -91,6 +93,11 @@ namespace net::audio::near_miss {
 
         constexpr uintptr_t kOffAimHelper = 0x3278;   // player -> PlayerAimController
         constexpr size_t    kPlayerBytes  = 0x5530;
+        // the ammo natives' opaque identifier for the held ammo record
+        using AmmoToken = uint64_t;
+        // the held-weapon frame the ammo natives read (its only modelled fact is
+        // the uses-ammo vtable slot; no field is read by offset)
+        constexpr size_t    kWeaponFrameBytes = 0xB30;
         constexpr size_t    kAimBytes     = 0x40;
         constexpr uintptr_t kMinAimObj    = 0x10000;
 
@@ -177,7 +184,7 @@ namespace net::audio::near_miss {
                 reinterpret_cast<engine::types::Player*>(player)->itemController);
             if (!ctrl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ctrl), 8))
                 return nullptr;
-            return GameFn<uint8_t* (*)(void*)>(0xBDC1F0)(ctrl);
+            return engine::exe::Function<uint8_t* (*)(void*)>(engine::addresses::kNearMissWeaponCtrl)(ctrl);
         }
 
         // ext cant_gun_empty()'s raw ammo read (uses-ammo? vfunc +0xBF8, exe+0x1185160 /
@@ -188,22 +195,24 @@ namespace net::audio::near_miss {
             uint8_t* w = HeldWeapon(player);
             if (!w) w = PlayerWeapon(player);
             if (!w) return;
-            uint8_t* fw = GameFn<uint8_t* (*)(void*)>(0x1184B60)(w);
-            if (!fw || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(fw), 0xB30)) return;
+            // the held-weapon frame (its vtable gates the ammo read)
+            auto* fw = reinterpret_cast<engine::types::WeaponFrame*>(
+                engine::exe::Function<uint8_t* (*)(void*)>(engine::addresses::kNearMissHeldFrame)(w));
+            if (!fw || !engine::ptr::Readable(fw, sizeof *fw)) return;
             const auto usesAmmo = engine::vtable::Function<int (*)(void*)>(
                 fw, engine::vtable_slots::character::kUsesAmmo);
             if (!usesAmmo || (usesAmmo(fw) & 0xff) <= 0) return;
-            uint64_t ammo = 0;
-            GameFn<uint64_t* (*)(void*, uint64_t*)>(0x1185160)(fw, &ammo);
-            void* inv = GameFn<void* (*)(void*)>(0xDAA1C0)(player);
-            reserve = GameFn<int (*)(void*, uint64_t, void*)>(0x1185EC0)(fw, ammo, inv);
-            clip = GameFn<int (*)(void*, uint64_t)>(0x1185EA0)(fw, ammo);
+            AmmoToken ammo = 0;
+            engine::exe::Function<uint64_t* (*)(void*, uint64_t*)>(engine::addresses::kNearMissAmmoOf)(fw, &ammo);
+            void* inv = engine::exe::Function<void* (*)(void*)>(engine::addresses::kNearMissInventory)(player);
+            reserve = engine::exe::Function<int (*)(void*, uint64_t, void*)>(engine::addresses::kNearMissReserve)(fw, ammo, inv);
+            clip = engine::exe::Function<int (*)(void*, uint64_t)>(engine::addresses::kNearMissClip)(fw, ammo);
         }
 
         int HeldClipRounds() noexcept
         {
             // ext VMA(0x180050390)() is the local player object (g_base + 0x50390).
-            uint8_t* me = GameFn<uint8_t* (*)()>(0x50390)();
+            uint8_t* me = engine::exe::Function<uint8_t* (*)()>(engine::addresses::kPlayerProcess)();
             int clip = -1, reserve = -1;
             if (!me || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(me) + 0x2F60, 0x30))
                 return -1;
@@ -215,9 +224,9 @@ namespace net::audio::near_miss {
             constexpr uint64_t kInvalid = ~0ULL;
             const uint64_t wid = engine::backpack_prop::CurrentWeapon();
             const uint64_t r1 = (wid && wid != kInvalid)
-                ? DC::Call<"get-player-weapon-ammo-in-clip">(wid) : kInvalid;
+                ? PLAYER::WEAPON_AMMO_IN_CLIP(wid) : kInvalid;
             const uint64_t r0 = (r1 == kInvalid || static_cast<uint32_t>(r1) > 500u)
-                ? DC::Call<"get-player-weapon-ammo-in-clip">() : kInvalid;
+                ? PLAYER::WEAPON_AMMO_IN_CLIP() : kInvalid;
             const uint64_t r2 = DC::Call<"get-weapon-ammo-in-clip">(wid);
             if (r1 != kInvalid && static_cast<uint32_t>(r1) <= 500u)
                 clip = static_cast<int>(static_cast<uint32_t>(r1));
@@ -242,7 +251,7 @@ namespace net::audio::near_miss {
 
             // ext exe+0xDABEA0 / +0xC72440: the aim helper the bow arc uses. Sending stays
             // here; no raw hook ever calls SendEvent.
-            uint8_t* pl = GameFn<uint8_t* (*)()>(0xDABEA0)();
+            uint8_t* pl = engine::exe::Function<uint8_t* (*)()>(engine::addresses::kNearMissAimHelper)();
             if (!pl || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(pl), kPlayerBytes))
                 return;
             uint8_t* aimo = *reinterpret_cast<uint8_t**>(pl + kOffAimHelper);
@@ -255,25 +264,22 @@ namespace net::audio::near_miss {
                 return;
             }
             alignas(16) float out[12] = {};
-            GameFn<void (*)(void*, void*)>(0xC72440)(aimo, out);
-            const float* org = out + 4;
-            const float* dir = out + 8;
-            if (!core::AimRayValid(org, dir)) {
+            engine::exe::Function<void (*)(void*, void*)>(engine::addresses::kNearMissAimSolve)(aimo, out);
+            const Vector3 orgv{ out[4], out[5], out[6] };
+            const Vector3 dirv{ out[8], out[9], out[10] };
+            if (!core::AimRayValid(orgv, dirv)) {
                 if (LogCapped(s_nBad, 4))
                     TO1_LOG("[NEARMISS] shotray: camera ray invalid - line not sent\n");
                 return;
             }
-            float d[3], o[3];
-            const float dd = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
-            const float inv = 1.0f / std::sqrt(dd);
-            for (int j = 0; j < 3; ++j) {
-                d[j] = dir[j] * inv;
-                o[j] = org[j];
-            }
+            Vector3 d, o;
+            const float inv = 1.0f / ::engine::math::Length(&dirv.x);
+            d = dirv * inv;
+            o = orgv;
             float w[8] = {};
             if (engine::object::LocalPlayerWorld(w)
                 && std::isfinite(w[0] + w[1] + w[2])) {
-                const float chest[3] = { w[0], w[1] + core::kHeadUpM, w[2] };
+                const Vector3 chest{ w[0], w[1] + core::kHeadUpM, w[2] };
                 core::SlideOriginToChest(o, d, chest);
             }
             if (!core::ShotValid(o, d)) {
@@ -284,10 +290,8 @@ namespace net::audio::near_miss {
 
             ShotRayEvent evt{};
             evt.reserved = 0;
-            for (int j = 0; j < 3; ++j) {
-                evt.origin[j] = o[j];
-                evt.dir[j] = core::QuantDir(d[j]);
-            }
+            evt.origin[0] = o.x; evt.origin[1] = o.y; evt.origin[2] = o.z;
+            evt.dir[0] = core::QuantDir(d.x); evt.dir[1] = core::QuantDir(d.y); evt.dir[2] = core::QuantDir(d.z);
             evt.lenM = 0;          // unknown hit distance: the receiver uses 120 m
             net::session::SendEvent(NEVT_SHOTRAY, evt);
             core::NoteSent(g, now);
@@ -295,9 +299,9 @@ namespace net::audio::near_miss {
                 TO1_LOG("[NEARMISS] shotray: sent - weapon %llx clip %d, "
                         "origin (%.1f %.1f %.1f) dir (%.2f %.2f %.2f)\n",
                         static_cast<unsigned long long>(weapon), clip,
-                        static_cast<double>(o[0]), static_cast<double>(o[1]),
-                        static_cast<double>(o[2]), static_cast<double>(d[0]),
-                        static_cast<double>(d[1]), static_cast<double>(d[2]));
+                        static_cast<double>(o.x), static_cast<double>(o.y),
+                        static_cast<double>(o.z), static_cast<double>(d.x),
+                        static_cast<double>(d.y), static_cast<double>(d.z));
         }
 
         void TickSender(uint64_t now, bool live)
@@ -368,10 +372,10 @@ namespace net::audio::near_miss {
                              core::DequantDir(evt.dir[2]) };
         if (!core::ShotValid(o, d))
             return;
-        const float inv = 1.0f / std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const float inv = 1.0f / ::engine::math::Length(d);
         const float unit[3] = { d[0] * inv, d[1] * inv, d[2] * inv };
         const float len = evt.lenM ? static_cast<float>(evt.lenM) : core::kMaxLen;
-        core::StoreShot(g, static_cast<uint32_t>(slot), GetTickCount64(), o, unit, len);
+        core::StoreShot(g, static_cast<uint32_t>(slot), engine::frame::Ms(), o, unit, len);
     }
 
     void NoteHitFrom(int slot, uint64_t nowMs) noexcept
@@ -381,7 +385,7 @@ namespace net::audio::near_miss {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const bool live = net::player_status::MatchLive();
         TickSender(now, live);                     // ext imm_sray_send_tick; independent of ReceiverOn
 
@@ -408,8 +412,8 @@ namespace net::audio::near_miss {
                 bool played = false;
                 if constexpr (sink::kHave) {
                     gain = core::WhizzGain(p.lat, p.along);
-                    float lp[3], ld[3];
-                    if (Listener(lp, ld))
+                    Vector3 lp, ld;
+                    if (Listener(&lp.x, &ld.x))
                         pan = core::PanOf(p.cp, lp, ld);
                     else
                         pan = (core::NextRand(g.rng, now) & 1u) ? 0.7f : -0.7f;
@@ -440,11 +444,11 @@ namespace net::audio::near_miss {
             core::AdvanceSeen(g, end);
             return;
         }
-        const float ourRoot[3] = { w[0], w[1], w[2] };
-        const float head[3] = { w[0], w[1] + core::kHeadUpM, w[2] };
+        const Vector3 ourRoot{ w[0], w[1], w[2] };
+        const Vector3 head{ w[0], w[1] + core::kHeadUpM, w[2] };
 
         if (core::WarmReady(g, now)) {
-            WarmLos(ourRoot, t60, frame);        // ext warms the nearby verdicts every 300 ms
+            WarmLos(&ourRoot.x, t60, frame);    // ext warms the nearby verdicts every 300 ms
             core::NoteWarmed(g, now);
         }
 
@@ -466,8 +470,8 @@ namespace net::audio::near_miss {
                 continue;
             if (!core::QueueReady(g, now, r, true))
                 continue;
-            const float o[3] = { r.o[0], r.o[1], r.o[2] };
-            const float d[3] = { r.d[0], r.d[1], r.d[2] };
+            const Vector3 o{ r.o[0], r.o[1], r.o[2] };
+            const Vector3 d{ r.d[0], r.d[1], r.d[2] };
             const core::ClosestApproach a = core::ClosestPointOnSegment(o, d, r.len, head);
             if (!core::ShotIsNear(a, core::kMinAlong, core::kMaxLat))
                 continue;
@@ -477,8 +481,8 @@ namespace net::audio::near_miss {
                 float tw[8] = {};
                 if (engine::object::EntityWorld(p.npcSid, tw)
                     && std::isfinite(tw[0] + tw[1] + tw[2])) {
-                    const float target[3] = { tw[0], tw[1], tw[2] };
-                    if (!core::LosGate(g, handle, t60, frame, ourRoot, target, KickRay, RayT))
+                    const Vector3 target{ tw[0], tw[1], tw[2] };
+                    if (!core::LosGate(g, handle, t60, frame, &ourRoot.x, &target.x, KickRay, RayT))
                         continue;               // a wall between shooter and us
                 }
             }                   // ext skips the LOS veto when the shooter has no live locator

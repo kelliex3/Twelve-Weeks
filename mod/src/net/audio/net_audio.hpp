@@ -5,7 +5,7 @@
 
 #include "net/audio/hud/alertsting.hpp"
 #include "net/audio/bladesfx.hpp"
-#include "net/audio/hud/bomb-roll.hpp"
+#include "net/audio/world/bomb-roll.hpp"
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "net/audio/music/death-theme.hpp"
 #include "net/audio/music/downed-music.hpp"

@@ -650,7 +650,7 @@ namespace net::match::melee_pullout_bridge {
         !engine::object::JointLocator(SID("player"), "neck", neck, nullptr))
         return;
       const float x = pelvis[0] - neck[0], z = pelvis[2] - neck[2];
-      const float n = std::sqrt(x * x + z * z);
+      const float n = ::engine::math::Len2(x, z);
       if (!(n > 0.15f))
         return;         // sitting up / degenerate: no lying axis
       const float fx = x / n, fz = z / n;
@@ -664,7 +664,7 @@ namespace net::match::melee_pullout_bridge {
       const NetPlayer& peer = NetPlayers::BySlot(slot);
       const float ax = peer.stateNew.posX - pelvis[0];
       const float az = peer.stateNew.posZ - pelvis[2];
-      const float ad = std::sqrt(ax * ax + az * az);
+      const float ad = ::engine::math::Len2(ax, az);
       if (!std::isfinite(ad) || ad <= 0.5f || ad >= 15.0f)
         return;
       const float rel = std::atan2(fz * ax - fx * az, fx * ax + fz * az);
@@ -775,7 +775,7 @@ namespace net::match::melee_pullout_bridge {
           const float dx = g_supAim[0] - head[0];
           const float dy = g_supAim[1] - head[1];
           const float dz = g_supAim[2] - head[2];
-          const float flat = std::sqrt(dx * dx + dz * dz);
+          const float flat = ::engine::math::Len2(dx, dz);
           const float yaw = std::atan2(dx, dz) * 57.29578f;
           const float pitch = std::atan2(dy, flat > 1e-3f ? flat : 1e-3f) *
                     57.29578f;

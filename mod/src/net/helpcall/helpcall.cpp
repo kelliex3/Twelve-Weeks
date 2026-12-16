@@ -52,7 +52,6 @@ namespace net::helpcall {
         int       g_rush = -1;                       // ext g_hc_rush (ping producer absent)
         int       g_logN = 0;
 
-        bool ExtOwns() { return false; }
 
         bool LogCap()
         {
@@ -158,7 +157,7 @@ namespace net::helpcall {
         bool CallPressed()
         {
             const bool space = engine::window::Focused()
-                && (::GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
+                && engine::window::KeyDown(engine::window::kSpace);
             return space || engine::pad::Held("jump");
         }
 
@@ -224,7 +223,7 @@ namespace net::helpcall {
     bool Mark(uint8_t slot, bool& help)
     {
         help = false;
-        if (ExtOwns() || slot >= kMaxNetPlayers) return false;
+        if (slot >= kMaxNetPlayers) return false;
         const MarkState& m = g_mark[slot];
         if (!m.until || ::GetTickCount64() >= m.until) return false;
         help = m.help != 0;
@@ -233,13 +232,13 @@ namespace net::helpcall {
 
     int RushSlot()
     {
-        return ExtOwns() ? -1 : g_rush;
+        return g_rush;
     }
 
     bool GlowOf(uint8_t slot, float& pulse, bool& help)
     {
         pulse = 0.0f; help = false;
-        if (ExtOwns() || slot >= kMaxNetPlayers) return false;
+        if (slot >= kMaxNetPlayers) return false;
         const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch) return false;
         const uint64_t now = ::GetTickCount64();
@@ -260,7 +259,6 @@ namespace net::helpcall {
 
     void Tick()
     {
-        if (ExtOwns()) return;
         const uint64_t now = ::GetTickCount64();
 
         // The jump input bit is learned while the command is still enabled.
@@ -313,7 +311,6 @@ namespace net::helpcall {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns()) return;
         if (senderSlot >= kMaxNetPlayers) return;
         if (!net::match::Get().InLiveMatch()) return;
 
@@ -370,7 +367,7 @@ namespace net::helpcall {
 
     bool SendPing(uint8_t slot)
     {
-        if (ExtOwns() || slot >= kMaxNetPlayers) return false;
+        if (slot >= kMaxNetPlayers) return false;
         const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch || PingOff() || downed::IsDown()) return false;
         if (!DownedMate(slot)) return false;
@@ -387,7 +384,7 @@ namespace net::helpcall {
 
     bool RushTowards(float vx, float vz)
     {
-        if (ExtOwns() || g_rush < 0) return false;
+        if (g_rush < 0) return false;
         const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch || !DownedMate(static_cast<uint32_t>(g_rush))) { g_rush = -1; return false; }
         float me[3], dp[3];

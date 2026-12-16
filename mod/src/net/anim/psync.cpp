@@ -165,19 +165,19 @@ namespace net::anim::psync {
         const float* c = probe[0];
 
         // upright C / anchor: drop the non-yaw rotation (uc4_yaw).
-        const float ryc[3] = { 0.0f, engine::math::YawFromQuat(c + 4), 0.0f };
-        const float rya[3] = { 0.0f, engine::math::YawFromQuat(anchor + 4), 0.0f };
+        const float ryc[3] = { 0.0f, ::engine::math::YawFromQuat(c + 4), 0.0f };
+        const float rya[3] = { 0.0f, ::engine::math::YawFromQuat(anchor + 4), 0.0f };
         float qc[4], qa[4], ic[4];
-        engine::math::RotVecToQuat(ryc, qc);
-        engine::math::RotVecToQuat(rya, qa);
-        engine::math::QConj(qc, ic);
+        ::engine::math::RotVecToQuat(ryc, qc);
+        ::engine::math::RotVecToQuat(rya, qa);
+        ::engine::math::QConj(qc, ic);
 
         // ps_compose(au, ic): rotation qa * ic, position anchor + ic * (-C.pos).
         float qr[4];
-        engine::math::QMul(qa, ic, qr);
+        ::engine::math::QMul(qa, ic, qr);
         const float negC[3] = { -c[0], -c[1], -c[2] };
         float icPos[3];
-        engine::math::QRotate(ic, negC, icPos);
+        ::engine::math::QRotate(ic, negC, icPos);
 
         ap7[0] = anchor[0] + icPos[0];
         ap7[1] = anchor[1] + icPos[1];

@@ -68,7 +68,6 @@ namespace net::match::flashlight {
         bool         g_inertLogged = false;
         int          g_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
@@ -160,7 +159,7 @@ namespace net::match::flashlight {
                             2.0f * (q[1] * q[2] - q[3] * q[0]),
                             1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1])
                         };
-                        const float n = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+                        const float n = ::engine::math::Length(f);
                         if (n > 0.9f && n < 1.1f) {
                             f[0] /= n;
                             f[1] /= n;
@@ -292,7 +291,7 @@ namespace net::match::flashlight {
         bool ToggleEdge(uint64_t now) noexcept
         {
             const bool command = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("flashlight-toggle"));
-            const bool keyT = Sidecar(core::kKeyT) && (::GetAsyncKeyState('T') & 0x8000) != 0;
+            const bool keyT = Sidecar(core::kKeyT) && engine::window::KeyDown(engine::window::kT);
             const bool held = engine::window::Focused() && (command || keyT);
             const bool edge = held && !g.wasToggle;
             g.wasToggle = held;
@@ -408,7 +407,7 @@ namespace net::match::flashlight {
 
     void Install()
     {
-        if (ExtOwns() || g_installTried)
+        if (g_installTried)
             return;
         g_installTried = true;
         if (!OptIn()) {
@@ -449,7 +448,7 @@ namespace net::match::flashlight {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || !data || !OptIn())
+        if (!data || !OptIn())
             return;
         if (!net::player_status::MatchLive())
             return;
@@ -474,8 +473,6 @@ namespace net::match::flashlight {
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         const uint64_t now = NowMs();
         if (!net::player_status::MatchLive()) {
             if (g.wasIn)
@@ -532,8 +529,6 @@ namespace net::match::flashlight {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         // Restore the winmm site and drop every runtime latch. The Install()
         // result is pinned for the process: Install() runs once at boot, so a
         // network reset must not make this module permanently unable to re-arm.

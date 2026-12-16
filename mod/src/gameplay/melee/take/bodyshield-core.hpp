@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 
@@ -81,10 +82,7 @@ namespace gameplay::bodyshield::core {
     // from one grab to the next.
     inline int QteOpenMs(uint32_t uid) noexcept
     {
-        uint32_t h = uid * 2654435761u;
-        h ^= h >> 15;
-        h *= 2246822519u;
-        h ^= h >> 13;
+        const uint32_t h = ::engine::math::XxFinalize32(uid * ::engine::math::kXxPrime32_1);
         return kQteOpenLoMs + static_cast<int>(h % static_cast<uint32_t>(
             kQteOpenHiMs - kQteOpenLoMs + 1));
     }

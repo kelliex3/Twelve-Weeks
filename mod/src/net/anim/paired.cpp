@@ -333,9 +333,9 @@ namespace net::anim::paired {
     // ext psync drive weight: the quadratic ease-out or the smoothstep of w.
     float DriveWeight(float w) noexcept
     {
-        w = engine::math::Clamp(w, 0.0f, 1.0f);
+        w = ::engine::math::Clamp(w, 0.0f, 1.0f);
         return g_ps.driveEaseout ? 1.0f - (1.0f - w) * (1.0f - w)
-                                : engine::math::SmoothStep(w);
+                                : ::engine::math::SmoothStep(w);
     }
 
     void StartHalves() noexcept

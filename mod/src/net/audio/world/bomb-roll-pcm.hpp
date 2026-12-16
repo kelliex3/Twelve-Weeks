@@ -31,7 +31,8 @@
 // false, kRate is 0, Volume() is 1, Play() returns false and starts no voice and
 // consumes no RNG of its own.
 
-#include "net/audio/hud/bomb-roll-core.hpp"
+#include "net/audio/world/bomb-roll-core.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/audio/pcm.hpp"
@@ -54,7 +55,7 @@ namespace net::audio::bomb_roll::pcm {
     {
         static float    v = 1.0f;
         static uint64_t at = 0;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (now - at > 2000) {
             at = now;
             v = 1.0f;

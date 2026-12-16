@@ -155,11 +155,11 @@ namespace gameplay::melee_pullout::core {
         if (covered)
             return true;
         const float dx = meX - victimX, dz = meZ - victimZ;
-        const float d = engine::math::Len2(dx, dz);
-        const float b = engine::math::Len2(backX, backZ);
+        const float d = ::engine::math::Len2(dx, dz);
+        const float b = ::engine::math::Len2(backX, backZ);
         if (!(d > 1e-4f) || !(b > 1e-4f))
             return false;
-        const float cosHalf = std::cos(engine::math::DegToRad(kConeDeg));
+        const float cosHalf = std::cos(::engine::math::DegToRad(kConeDeg));
         return (dx * backX + dz * backZ) / (d * b) >= cosHalf;
     }
 
@@ -200,7 +200,7 @@ namespace gameplay::melee_pullout::core {
 
     inline float Smooth01(float x) noexcept
     {
-        return std::isfinite(x) ? engine::math::SmoothStep(x) : 0.0f;
+        return std::isfinite(x) ? ::engine::math::SmoothStep(x) : 0.0f;
     }
 
     inline float PcpAt(const float* table, float seconds) noexcept
@@ -230,7 +230,7 @@ namespace gameplay::melee_pullout::core {
 
     inline float Wrap180(float a) noexcept
     {
-        return engine::math::WrapDegrees(a);
+        return ::engine::math::WrapDegrees(a);
     }
 
     // The camera-side inputs of the ext's pul_proc_frame (g_pulp.side audit).
@@ -256,19 +256,19 @@ namespace gameplay::melee_pullout::core {
     inline int PulSide(const SpCamIn& in) noexcept
     {
         float ux = in.other[0] - in.me[0], uz = in.other[2] - in.me[2];
-        const float ul = engine::math::Len2(ux, uz);
+        const float ul = ::engine::math::Len2(ux, uz);
         if (ul > 0.2f) { ux /= ul; uz /= ul; }
         else {
-            const float cl = engine::math::Len2(in.camDirX, in.camDirZ);
+            const float cl = ::engine::math::Len2(in.camDirX, in.camDirZ);
             if (cl > 1e-3f) { ux = -in.camDirX / cl; uz = -in.camDirZ / cl; }
             else { ux = 0.0f; uz = 1.0f; }
         }
-        const float yb = std::atan2(-ux, -uz) * engine::math::kRadToDeg;   // straight behind the subject
+        const float yb = std::atan2(-ux, -uz) * ::engine::math::kRadToDeg;   // straight behind the subject
         const bool vsp = in.role == 2 && !in.victimShotOld;
         int side = 0;
         if (vsp) {
-            const float ya = engine::math::DegToRad(yb + 25.0f);
-            const float yc2 = engine::math::DegToRad(yb - 25.0f);
+            const float ya = ::engine::math::DegToRad(yb + 25.0f);
+            const float yc2 = ::engine::math::DegToRad(yb - 25.0f);
             float rx = 0.0f, rz = 0.0f;
             if (in.haveJoints
                 && std::fabs(in.rShoulder[0] - in.lShoulder[0]) + std::fabs(in.rShoulder[2] - in.lShoulder[2]) > 0.05f) {
@@ -276,14 +276,14 @@ namespace gameplay::melee_pullout::core {
                 rz = in.rShoulder[2] - in.lShoulder[2];
             } else {
                 // heading (sin y, cos y); (cos y, -sin y) is the LEFT, so the right is (-cos y, sin y)
-                const float yy = engine::math::DegToRad(in.yawMeDeg);
+                const float yy = ::engine::math::DegToRad(in.yawMeDeg);
                 rx = -std::cos(yy); rz = std::sin(yy);
                 if (in.sideOld) { rx = -rx; rz = -rz; }
             }
             side = (std::sin(ya) * rx + std::cos(ya) * rz) >= (std::sin(yc2) * rx + std::cos(yc2) * rz) ? 1 : -1;
         }
         if (!side) {
-            const float th = std::atan2(-in.camDirX, -in.camDirZ) * engine::math::kRadToDeg;
+            const float th = std::atan2(-in.camDirX, -in.camDirZ) * ::engine::math::kRadToDeg;
             side = Wrap180(th - yb) >= 0.0f ? 1 : -1;
         }
         return side;
@@ -304,7 +304,7 @@ namespace gameplay::melee_pullout::core {
         const bool attacker = in.role == 1;
         const float t = in.seconds > 0.0f ? in.seconds : 0.0f;
         const float dx = other[0] - me[0], dz = other[2] - me[2];
-        const float gap = std::min(2.5f, engine::math::Len2(dx, dz));
+        const float gap = std::min(2.5f, ::engine::math::Len2(dx, dz));
 
         const int side = PulSide(in);
         out.side = side;
@@ -327,7 +327,7 @@ namespace gameplay::melee_pullout::core {
         }
 
         const float behind = std::atan2(-dx, -dz);
-        const float a = behind + static_cast<float>(side) * engine::math::DegToRad(off);
+        const float a = behind + static_cast<float>(side) * ::engine::math::DegToRad(off);
         out.pos[0] = me[0] + std::sin(a) * D;
         out.pos[1] = H;
         out.pos[2] = me[2] + std::cos(a) * D;
@@ -339,7 +339,7 @@ namespace gameplay::melee_pullout::core {
             me[2] + dz * blend
         };
         const float ax = aim[0] - out.pos[0], az = aim[2] - out.pos[2];
-        const float flat = engine::math::Len2(ax, az);
+        const float flat = ::engine::math::Len2(ax, az);
         out.yaw = std::atan2(ax, az);
         out.pitch = std::atan2(aim[1] - out.pos[1], flat > 1e-4f ? flat : 1e-4f);
         out.fov = 70.0f + 3.7f * Smooth01(t / kSpSwingSecs);
@@ -358,9 +358,9 @@ namespace gameplay::melee_pullout::core {
         if (me && other) {
             for (int i = 0; i < 3; ++i) { in.me[i] = me[i]; in.other[i] = other[i]; }
             const float dx = other[0] - me[0], dz = other[2] - me[2];
-            const float dl = engine::math::Len2(dx, dz);
+            const float dl = ::engine::math::Len2(dx, dz);
             if (dl > 0.2f) { in.camDirX = dx / dl; in.camDirZ = dz / dl; }
-            in.yawMeDeg = std::atan2(dx, dz) * engine::math::kRadToDeg;
+            in.yawMeDeg = std::atan2(dx, dz) * ::engine::math::kRadToDeg;
         }
         return SpCamera(in);
     }

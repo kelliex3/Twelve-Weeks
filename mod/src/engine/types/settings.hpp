@@ -44,4 +44,28 @@ namespace engine::types {
     static_assert(offsetof(SettingsControl, header) == 0x9608);
     static_assert(offsetof(SettingsControl, header) + offsetof(SettingsHeader, maxSettings) == 0x9990);
 
+    // The settings pool object the VOIP owner reads: a ready flag and the
+    // per-group user scale (group <= 0x40).
+    struct VoipGroupSettings {
+        std::uint8_t reserved000[0x80];
+        std::uint8_t ready;              // +0x80
+        std::uint8_t reserved081[0x1d8f8 - 0x81];
+        float        groupScale[0x41];    // +0x1d8f8
+    };
+    static_assert(offsetof(VoipGroupSettings, ready) == 0x80);
+    static_assert(offsetof(VoipGroupSettings, groupScale) == 0x1d8f8);
+
+    // One sound bank in the VOIP owner's list: its magic ('SBlk'), entry count
+    // and the next bank.
+    struct SoundBank {
+        std::uint32_t  magic;        // +0x000
+        std::uint8_t   reserved004[0x1d8 - 0x04];
+        std::uint16_t  count;        // +0x1d8
+        std::uint8_t   reserved1da[0x1e8 - 0x1da];
+        std::uintptr_t next;         // +0x1e8
+    };
+    static_assert(offsetof(SoundBank, count) == 0x1d8);
+    static_assert(offsetof(SoundBank, next) == 0x1e8);
+    inline constexpr std::uint32_t kSoundBankMagic = 0x6b6c4253u;   // 'SBlk'
+
 } // namespace engine::types

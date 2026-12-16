@@ -37,6 +37,11 @@ namespace engine::window {
         return (GetAsyncKeyState(virtualKey) & kAsyncDownBit) != 0;
     }
 
+    bool KeyToggled(int virtualKey)
+    {
+        return (GetKeyState(virtualKey) & kKeyToggledBit) != 0;
+    }
+
     uint32_t ScanCode(int virtualKey)
     {
         return static_cast<uint32_t>(MapVirtualKeyW(static_cast<UINT>(virtualKey), MAPVK_VK_TO_VSC));

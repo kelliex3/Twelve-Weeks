@@ -43,7 +43,7 @@ namespace gameplay::melee_camcont {
         float Eq[4] = { outQuat[0], outQuat[1], outQuat[2], outQuat[3] };
         float Up[3] = { outPos[0], outPos[1], outPos[2] };
         float Uq[4] = { outQuat[0], outQuat[1], outQuat[2], outQuat[3] };
-        if (!engine::math::QNormalize(Eq, 0.5f, 2.0f) || !engine::math::QNormalize(Uq, 0.5f, 2.0f)) return;
+        if (!::engine::math::QNormalize(Eq, 0.5f, 2.0f) || !::engine::math::QNormalize(Uq, 0.5f, 2.0f)) return;
         if (ExecShown()) RollClamp(Uq);
 
         float root[3] = {0, 0, 0};
@@ -66,9 +66,9 @@ namespace gameplay::melee_camcont {
         // our offset this frame
         float dp[3] = { Up[0] - Ep[0], Up[1] - Ep[1], Up[2] - Ep[2] };
         float eqc[4], dq[4];
-        engine::math::QConj(Eq, eqc);
-        engine::math::QMul(Uq, eqc, dq);
-        engine::math::QNormalize(dq, 0.5f, 2.0f);
+        ::engine::math::QConj(Eq, eqc);
+        ::engine::math::QMul(Uq, eqc, dq);
+        ::engine::math::QNormalize(dq, 0.5f, 2.0f);
 
         const double now = NowS();
         const float fdt = S.ok ? static_cast<float>(now - S.t) : 0.0f;
@@ -78,7 +78,7 @@ namespace gameplay::melee_camcont {
         bool reset = !S.ok || fdt > 0.25f || fdt < 0.0f;
         if (!reset && rok) {
             const float rd[3] = { root[0]-S.root[0], root[1]-S.root[1], root[2]-S.root[2] };
-            if (engine::math::Length(rd) > 2.0f) reset = true;
+            if (::engine::math::Length(rd) > 2.0f) reset = true;
         }
         if (reset) {
             S = View{};
@@ -106,31 +106,31 @@ namespace gameplay::melee_camcont {
         if (dq[0]*S.tq[0] + dq[1]*S.tq[1] + dq[2]*S.tq[2] + dq[3]*S.tq[3] < 0.0f)
             for (int i = 0; i < 4; ++i) dq[i] = -dq[i];
         float tqc[4], so[4];
-        engine::math::QConj(S.tq, tqc);
-        engine::math::QMul(dq, tqc, so);
-        const float aO = engine::math::QuatAngle(so) * engine::math::kRadToDeg;
+        ::engine::math::QConj(S.tq, tqc);
+        ::engine::math::QMul(dq, tqc, so);
+        const float aO = ::engine::math::QuatAngle(so) * ::engine::math::kRadToDeg;
         (void)aO;   // logged only
 
         // ---- the engine camera's step ----------------------------------------------
         float epc[4], se[4];
-        engine::math::QConj(S.eq, epc);
-        engine::math::QMul(Eq, epc, se);
-        engine::math::QNormalize(se, 0.5f, 2.0f);
-        const float aE = engine::math::QuatAngle(se) * engine::math::kRadToDeg;
+        ::engine::math::QConj(S.eq, epc);
+        ::engine::math::QMul(Eq, epc, se);
+        ::engine::math::QNormalize(se, 0.5f, 2.0f);
+        const float aE = ::engine::math::QuatAngle(se) * ::engine::math::kRadToDeg;
         float off0[3] = { S.ep[0]-S.root[0], S.ep[1]-S.root[1], S.ep[2]-S.root[2] }, offr[3];
-        engine::math::QRotate(se, off0, offr);
+        ::engine::math::QRotate(se, off0, offr);
         float ue[3], de[3], rdl[3];
         for (int i = 0; i < 3; ++i) {
             ue[i] = Ep[i] - (root[i] + offr[i]);
             de[i] = Ep[i] - S.ep[i];
             rdl[i] = rok ? root[i] - S.root[i] : 0.0f;
         }
-        const float mE = rok ? engine::math::Length(ue) : 0.0f;
+        const float mE = rok ? ::engine::math::Length(ue) : 0.0f;
         bool inwardE;
         {
             float c[3], e[3];
             for (int i = 0; i < 3; ++i) { c[i] = S.ep[i] - S.root[i]; e[i] = Ep[i] - root[i]; }
-            inwardE = rok && engine::math::Length(e) < engine::math::Length(c) - 0.10f;
+            inwardE = rok && ::engine::math::Length(e) < ::engine::math::Length(c) - 0.10f;
         }
         const bool inExc = S.exc > 0;
         bool engROk = aE <= limEd;
@@ -154,23 +154,23 @@ namespace gameplay::melee_camcont {
         if (uq[0]*S.uq[0] + uq[1]*S.uq[1] + uq[2]*S.uq[2] + uq[3]*S.uq[3] < 0.0f)
             for (int i = 0; i < 4; ++i) uq[i] = -uq[i];
         float upc[4], su[4], sac[4], sx[4], mX[3], mX2[3];
-        engine::math::QConj(S.uq, upc);
-        engine::math::QMul(uq, upc, su);
-        engine::math::QConj(sa, sac);
-        engine::math::QMul(su, sac, sx);
-        float aX = engine::math::QuatAngle(sx) * engine::math::kRadToDeg;
-        const float aS = engine::math::QuatAngle(su) * engine::math::kRadToDeg;
-        if (aS < aX) { aX = aS; sa[0] = sa[1] = sa[2] = 0.0f; sa[3] = 1.0f; engine::math::QConj(sa, sac); }
+        ::engine::math::QConj(S.uq, upc);
+        ::engine::math::QMul(uq, upc, su);
+        ::engine::math::QConj(sa, sac);
+        ::engine::math::QMul(su, sac, sx);
+        float aX = ::engine::math::QuatAngle(sx) * ::engine::math::kRadToDeg;
+        const float aS = ::engine::math::QuatAngle(su) * ::engine::math::kRadToDeg;
+        if (aS < aX) { aX = aS; sa[0] = sa[1] = sa[2] = 0.0f; sa[3] = 1.0f; ::engine::math::QConj(sa, sac); }
         for (int i = 0; i < 3; ++i) {
             mX[i] = (Up[i] - S.up[i]) - ma[i];
             mX2[i] = (Up[i] - S.up[i]) - rdl[i];
         }
-        float mXl = engine::math::Length(mX);
-        if (engine::math::Length(mX2) < mXl) { mXl = engine::math::Length(mX2); std::memcpy(mX, mX2, 12); std::memcpy(ma, rdl, 12); }
+        float mXl = ::engine::math::Length(mX);
+        if (::engine::math::Length(mX2) < mXl) { mXl = ::engine::math::Length(mX2); std::memcpy(mX, mX2, 12); std::memcpy(ma, rdl, 12); }
         {
             const float mX3[3] = { Up[0]-S.up[0], Up[1]-S.up[1], Up[2]-S.up[2] };
-            if (engine::math::Length(mX3) < mXl) {
-                mXl = engine::math::Length(mX3);
+            if (::engine::math::Length(mX3) < mXl) {
+                mXl = ::engine::math::Length(mX3);
                 std::memcpy(mX, mX3, 12);
                 std::memset(ma, 0, 12);
             }
@@ -181,14 +181,14 @@ namespace gameplay::melee_camcont {
         else if (absP && !engJump && !inExc && mXl < kInwardMax) {
             float a[3], b[3];
             for (int i = 0; i < 3; ++i) { a[i] = S.up[i] + ma[i] - root[i]; b[i] = Up[i] - root[i]; }
-            const float al = engine::math::Length(a);
+            const float al = ::engine::math::Length(a);
             const float along = al > 0.05f ? -(mX[0]*a[0] + mX[1]*a[1] + mX[2]*a[2]) / al : 0.0f;
             float shw[3];
             for (int i = 0; i < 3; ++i) shw[i] = S.dp[i] + ma[i];
             const bool clear = duel && absorb && aX <= 20.0f && LensClear(shw);
-            if (clear && rok && engine::math::Length(b) < al - 0.10f && along > 0.7f * mXl) {
+            if (clear && rok && ::engine::math::Length(b) < al - 0.10f && along > 0.7f * mXl) {
                 engInEase = true;
-            } else if (rok && engine::math::Length(b) < al - 0.10f && along > 0.7f * mXl) {
+            } else if (rok && ::engine::math::Length(b) < al - 0.10f && along > 0.7f * mXl) {
                 absP = false;
                 if (aX > 20.0f) absR = false;
             }
@@ -198,12 +198,12 @@ namespace gameplay::melee_camcont {
         if (S.exc > 0) {
             ++S.excN;
             float bq[4], sb[4];
-            engine::math::QConj(S.exq, bq);
-            engine::math::QMul(Eq, bq, sb);
-            engine::math::QNormalize(sb, 0.5f, 2.0f);
+            ::engine::math::QConj(S.exq, bq);
+            ::engine::math::QMul(Eq, bq, sb);
+            ::engine::math::QNormalize(sb, 0.5f, 2.0f);
             float back[3];
             for (int i = 0; i < 3; ++i) back[i] = Ep[i] - S.exp_[i] - (root[i] - S.exroot[i]);
-            if (engine::math::QuatAngle(sb) * engine::math::kRadToDeg < 15.0f && engine::math::Length(back) < 0.5f) S.exc = 0;
+            if (::engine::math::QuatAngle(sb) * ::engine::math::kRadToDeg < 15.0f && ::engine::math::Length(back) < 0.5f) S.exc = 0;
             else if (--S.exc <= 0) S.exc = 0;
         }
         if (glitch && !S.exc) {
@@ -215,15 +215,15 @@ namespace gameplay::melee_camcont {
             if (absorb) {
                 if (absR) {
                     float R[4], t1[4], t2[4], ucq[4], Rn[4];
-                    engine::math::RotVecToQuat(S.rr, R);
-                    engine::math::QMul(sa, R, t1); engine::math::QMul(t1, S.uq, t2);
-                    engine::math::QConj(uq, ucq); engine::math::QMul(t2, ucq, Rn);
-                    engine::math::QNormalize(Rn, 0.5f, 2.0f);
-                    engine::math::QuatToRotVec(Rn, S.rr);
+                    ::engine::math::RotVecToQuat(S.rr, R);
+                    ::engine::math::QMul(sa, R, t1); ::engine::math::QMul(t1, S.uq, t2);
+                    ::engine::math::QConj(uq, ucq); ::engine::math::QMul(t2, ucq, Rn);
+                    ::engine::math::QNormalize(Rn, 0.5f, 2.0f);
+                    ::engine::math::QuatToRotVec(Rn, S.rr);
                 }
                 if (absP) for (int i = 0; i < 3; ++i) S.rp[i] -= mX[i];
                 if (glitch) S.hold = kHoldFrames;
-                if (engine::math::Length(S.rp) > 4.0f) { std::memset(S.rp, 0, 12); std::memset(S.vp, 0, 12); }
+                if (::engine::math::Length(S.rp) > 4.0f) { std::memset(S.rp, 0, 12); std::memset(S.vp, 0, 12); }
             }
         }
 
@@ -255,8 +255,8 @@ namespace gameplay::melee_camcont {
             --S.hold;
             std::memset(S.vp, 0, 12); std::memset(S.vr, 0, 12);
         } else {
-            engine::math::SpringToZero(S.rr, S.vr, fdt, kOmega, kResRate);
-            engine::math::SpringToZero(S.rp, S.vp, fdt, kOmega, kResMps);
+            ::engine::math::SpringToZero(S.rr, S.vr, fdt, kOmega, kResRate);
+            ::engine::math::SpringToZero(S.rp, S.vp, fdt, kOmega, kResMps);
         }
         if (!absorb) { std::memset(S.rr, 0, 12); std::memset(S.vr, 0, 12); std::memset(S.rp, 0, 12); std::memset(S.vp, 0, 12); }
 
@@ -264,7 +264,7 @@ namespace gameplay::melee_camcont {
         if (duel && rok && absorb) {
             float a[3], b[3], pw[3];
             for (int i = 0; i < 3; ++i) { a[i] = Up[i] + S.rp[i] - rin[i]; b[i] = S.dp[i] - S.rin[i]; pw[i] = rin[i] + b[i]; }
-            const float la = engine::math::Length(a), lb = engine::math::Length(b);
+            const float la = ::engine::math::Length(a), lb = ::engine::math::Length(b);
             float lim = 6.0f * fdt;
             if (lim < 0.10f) lim = 0.10f;
             if (lb > 0.2f && la > 0.05f && la < lb - lim) {

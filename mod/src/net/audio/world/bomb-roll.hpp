@@ -32,7 +32,8 @@
 // and no RNG of its own. The pure rules are in bomb-roll-core.hpp and are covered by
 // mod/tests/bomb_roll_core_test.cpp. Logs are tagged "[BOMBROLL]".
 
-#include "net/audio/hud/bomb-roll-core.hpp"
+#include "net/audio/world/bomb-roll-core.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <cstdint>
 
@@ -48,7 +49,7 @@ namespace net::audio::bomb_roll {
     void Watch(uint64_t handle, int kind, int slot);
     void Unwatch(uint64_t handle);
 
-    // Direct position feed (dt comes from QPC; cooldowns from GetTickCount64).
+    // Direct position feed (dt comes from QPC; cooldowns from engine::frame::Ms).
     void Feed(uint64_t h, int kind, int slot, const float pos[3]);
     void Steer(uint64_t h);
     void Tick();

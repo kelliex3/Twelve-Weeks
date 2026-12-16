@@ -67,7 +67,6 @@ namespace net::match::explosives2013 {
 
         int g_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
         uint64_t NowMs() noexcept
@@ -430,7 +429,7 @@ namespace net::match::explosives2013 {
 
         void ProcessQueues() noexcept
         {
-            if (ExtOwns() || Off() || OldMolotov()) return;
+            if (Off() || OldMolotov()) return;
             const uint64_t now = NowMs();
             PruneBursts(now);
 
@@ -459,7 +458,7 @@ namespace net::match::explosives2013 {
 
         void TickFire() noexcept
         {
-            if (ExtOwns() || Off() || OldMolotov() || No2013Fire()) return;
+            if (Off() || OldMolotov() || No2013Fire()) return;
             if (!net::player_status::MatchLive()) return;
             const uint64_t now = NowMs();
             PruneFires(now);
@@ -539,7 +538,7 @@ namespace net::match::explosives2013 {
 
     void QueueLauncher(const float pos[3], uint8_t thrower)
     {
-        if (ExtOwns() || Off() || OldMolotov()) return;
+        if (Off() || OldMolotov()) return;
         if (!ValidPos(pos)) return;
         LauncherBurst b;
         b.thrower = thrower;
@@ -550,7 +549,6 @@ namespace net::match::explosives2013 {
 
     void Tick()
     {
-        if (ExtOwns()) return;
         if (!net::player_status::MatchLive()) {
             // keep queues bounded but do not process damage outside live match
             PruneBursts(NowMs());
@@ -565,7 +563,7 @@ namespace net::match::explosives2013 {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || !data) return;
+        if (!data) return;
         if (Off() || OldMolotov()) return;
         // Only 0x93 result is owned by this module's OnEvent.
         core::BlastResult r;

@@ -695,7 +695,7 @@ namespace net::ui::customize::challenges {
         const bool left = engine::menu_input::CommandRepeat(SID("menu-left"), g.hLeft, g.tLeft, now);
         const bool right = engine::menu_input::CommandRepeat(SID("menu-right"), g.hRight, g.tRight, now);
         const bool back = engine::menu_input::CommandEdge(SID("menu-back"), g.hBack);
-        const bool escNow = engine::window::KeyDown(VK_ESCAPE);
+        const bool escNow = engine::window::KeyDown(engine::window::kEscape);
         const bool esc = escNow && !g.hEsc;
         g.hEsc = escNow;
         const bool qNow = engine::window::KeyDown('Q'), eNow = engine::window::KeyDown('E');

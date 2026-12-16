@@ -324,7 +324,7 @@ namespace gameplay::melee_duel {
             const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
             if (!std::isfinite(mt.Position.x)) return;
             const Vector3 f = mt.Rotation.rotate(Vector3{ 0.0f, 0.0f, 1.0f });
-            const float fl = std::sqrt(f.x * f.x + f.z * f.z);
+            const float fl = ::engine::math::Len2(f.x, f.z);
             float best = kReachM;
             for (int s = 0; s < kMaxPeers; ++s) {
                 if (s == static_cast<int>(mySlot)) continue;
@@ -334,7 +334,7 @@ namespace gameplay::melee_duel {
                 const Transform pt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(p.npcSid));
                 if (!std::isfinite(pt.Position.x)) continue;
                 const float dx = pt.Position.x - mt.Position.x, dz = pt.Position.z - mt.Position.z;
-                const float d = std::sqrt(dx * dx + dz * dz);
+                const float d = ::engine::math::Len2(dx, dz);
                 if (d > best || d < kMinDistM) continue;
                 if (fl > 1e-3f && (f.x * dx + f.z * dz) / (fl * d) < kConeCos) continue;
                 best = d; slot = s;

@@ -325,7 +325,7 @@ namespace gameplay::melee_seq {
                     // a gap: the pair moves toward us by 40 % of it (the hit player
                     // steps into the blow, our slide shrinks) - ext msq_attempt
                     const float gx = me8[0] - sa[0], gz = me8[2] - sa[2];
-                    const float gl = engine::math::Len2(gx, gz);
+                    const float gl = ::engine::math::Len2(gx, gz);
                     const float st = std::min(0.45f, 0.4f * gl);
                     if (gl > 0.01f) {
                         ap[0] += gx / gl * st; ap[2] += gz / gl * st; da -= st;

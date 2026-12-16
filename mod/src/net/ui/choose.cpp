@@ -861,7 +861,7 @@ namespace net::ui::choose {
                  || Over("anim-group.side.chUi.chSelIcon", true));
     bool click = sel && engine::menu_input::SelectIsMouse();
     if (click) sel = false;
-    const bool rb = engine::window::KeyDown(VK_RBUTTON);
+    const bool rb = engine::window::KeyDown(engine::window::kRButton);
     const bool rclick = live && rb && !g.rbHeld;
     g.rbHeld = rb;
 

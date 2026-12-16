@@ -55,7 +55,7 @@ namespace gameplay::throwtest {
         float target4[4] = { target[0], target[1], target[2], 0.0f };
         float vel4[4] = {};
         const float flight = j.from / 6.0f + 0.5f;   // flight time of the ballistic arc
-        engine::math::BallisticVelocity(start, target, flight, engine::math::kGravity, vel4);
+        ::engine::math::BallisticVelocity(start, target, flight, ::engine::math::kGravity, vel4);
         const engine::spawn::ThrowableHandle h = engine::spawn::Throw(sid, start4, target4, vel4);
         if (h.object) {
             // the throw message every peer uses to mirror the projectile

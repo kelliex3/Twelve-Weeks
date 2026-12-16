@@ -22,6 +22,7 @@
 // result when its waves are long enough. The native owner (stun-tone.cpp) is the
 // sole owner of this sub-feature. Tests: mod/tests/stun_audio_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -37,7 +38,6 @@ namespace net::audio::stun_tone::core {
     inline constexpr float kRingInSeconds    = 0.40f;   // ext STT_RING_IN
     inline constexpr float kImpactTailSeconds = 0.40f;  // ext's impact hf fade
     inline constexpr float kClamp            = 32000.0f;
-    inline constexpr float kPi               = 3.14159265f;
 
     inline constexpr uint64_t kObserveMs     = 1500;    // burst / confirm reuse window
     inline constexpr uint64_t kConfirmByMs   = 700;     // fade a burst that did not stun
@@ -83,7 +83,7 @@ namespace net::audio::stun_tone::core {
                 float env = t < kIntroSeconds ? t / kIntroSeconds : 1.0f;
                 if (t > T - kFadeSeconds) {
                     const float u = (t - (T - kFadeSeconds)) / kFadeSeconds;
-                    env *= 0.5f * (1.0f + std::cos(kPi * u));
+                    env *= 0.5f * (1.0f + std::cos(::engine::math::kPi * u));
                 }
 
                 const int ri = i - ringAt;
@@ -112,7 +112,8 @@ namespace net::audio::stun_tone::core {
         const float dx = at[0] - localRoot[0];
         const float dy = at[1] + 0.0f - (localRoot[1] + 1.0f);
         const float dz = at[2] - localRoot[2];
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float d[3] = { dx, dy, dz };
+        return ::engine::math::Length(d);
     }
 
     inline bool BurstInRange(const float at[3], const float localRoot[3],

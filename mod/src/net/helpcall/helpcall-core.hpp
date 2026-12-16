@@ -43,7 +43,7 @@ namespace net::helpcall::core {
     {
         if (!a || !b) return -1.0f;
         const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Length3(dx, dy, dz);
     }
 
     // Pure: are we the nearest standing teammate to the downed one?

@@ -233,20 +233,22 @@ namespace net::match::weather::core {
     {
         if (!cam || s.nOpenings <= 0)
             return 0.0f;
-        float best = 1e9f;
+        float best = 1e9f, bestV[3] = {};
         for (int i = 0; i < s.nOpenings; ++i) {
             const float* b = s.openings[i].box;
-            float q = 0.0f;
+            float e3[3];
             for (int a = 0; a < 3; ++a) {
                 const float v = cam[a];
                 const float lo = b[a], hi = b[3 + a];
-                const float e = v < lo ? lo - v : v > hi ? v - hi : 0.0f;
-                q += e * e;
+                e3[a] = v < lo ? lo - v : v > hi ? v - hi : 0.0f;
             }
-            if (q < best)
+            const float q = engine::math::SqLength(e3);
+            if (q < best) {
                 best = q;
+                bestV[0] = e3[0]; bestV[1] = e3[1]; bestV[2] = e3[2];
+            }
         }
-        return best < 1e8f ? std::sqrt(best) : 0.0f;
+        return best < 1e8f ? engine::math::Length(bestV) : 0.0f;
     }
 
     // ext wx_rand: xorshift32, seeded from GetTickCount64() on the first call.
@@ -353,7 +355,7 @@ namespace net::match::weather::core {
     // Smoothstep unless t2r-weather-linear.txt exists: zero slope at both ends.
     [[nodiscard]] inline float Ease(float env, bool linear) noexcept
     {
-        return linear ? env : engine::math::SmoothStep(env);
+        return linear ? env : ::engine::math::SmoothStep(env);
     }
 
     // ext's earlier camera-global gate: the first two layers scale by (1 -

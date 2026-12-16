@@ -63,7 +63,6 @@ namespace net::match::flame2013 {
         uint64_t g_lastLookupMs = 0;
         int  g_installLogN = 0;
 
-        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
         bool NpcFireLogCap() noexcept { return g_npcFireLogN < kNpcFireLogCap ? (++g_npcFireLogN, true) : false; }
 
@@ -129,7 +128,7 @@ namespace net::match::flame2013 {
             if (!dir) return false;
             const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
             if (!d || !::engine::ptr::Readable(d, 12)) return false;
-            const float l = std::sqrt(d->x * d->x + d->y * d->y + d->z * d->z);
+            const float l = ::engine::math::Length(&d->x);
             if (!(l > 0.5f) || !(l < 1.5f)) return false;
             dir[0] = d->x / l;
             dir[1] = d->y / l;
@@ -157,7 +156,7 @@ namespace net::match::flame2013 {
             const uint64_t w = net::engine::GetPlayerWeaponId(::engine::local_player::Ptr());
             if (w) {
                 uint64_t a1[2] = { w, 0 };
-                const uint64_t cl = DC::Call<"get-player-weapon-ammo-in-clip">(a1[0]);
+                const uint64_t cl = PLAYER::WEAPON_AMMO_IN_CLIP(a1[0]);
                 if (cl != ~0ULL) clip = static_cast<int>(static_cast<uint32_t>(cl));
             }
             if (clip >= 0 && g_prevClip >= 0 && clip < g_prevClip)
@@ -423,7 +422,6 @@ namespace net::match::flame2013 {
     void Install()
     {
         if (g_npcFireHooked || g_installTried) return;
-        if (ExtOwns()) return; // the ext owns rec+8; leave the retry state for later
 
         const uint64_t now = NowMs();
         if (g_lookupTried && now - g_lastLookupMs < kLookupRetryMs) return;
@@ -473,7 +471,6 @@ namespace net::match::flame2013 {
 
     void Tick()
     {
-        if (ExtOwns()) return;
         if (!net::player_status::MatchLive()) {
             g_ownOn = false;
             return;
@@ -484,7 +481,7 @@ namespace net::match::flame2013 {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || !data) return;
+        if (!data) return;
         if (senderSlot >= kMaxNetPlayers) return;
         bool on = false;
         if (!core::Decode(data, size, on)) return;
@@ -512,7 +509,7 @@ namespace net::match::flame2013 {
 
     bool EngineFireSeen(int slot, uint64_t withinT60)
     {
-        if (ExtOwns() || slot < 0 || slot >= kMaxNetPlayers) return false;
+        if (slot < 0 || slot >= kMaxNetPlayers) return false;
         const uint64_t seen = g_engineFireT60[slot];
         const uint64_t now = NowT60();
         if (!seen || !now || now < seen) return false;

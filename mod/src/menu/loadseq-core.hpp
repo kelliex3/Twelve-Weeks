@@ -27,13 +27,13 @@ namespace menu::loadseq::core {
 
     inline float Clamp01(float u) noexcept
     {
-        return engine::math::Clamp(u, 0.0f, 1.0f);
+        return ::engine::math::Clamp(u, 0.0f, 1.0f);
     }
 
     // ext LdsSmooth: clamped smootherstep (zero first and second derivative at both ends).
     inline float Smooth(float u) noexcept
     {
-        return engine::math::SmootherStep(u);
+        return ::engine::math::SmootherStep(u);
     }
 
     inline float Fade(uint64_t now, uint64_t t0, uint64_t atMs, uint64_t ms) noexcept

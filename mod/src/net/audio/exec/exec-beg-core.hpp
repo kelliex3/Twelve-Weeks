@@ -17,6 +17,7 @@
 //     snapshot window, the melee-plea boost window and the 8 s voice cover.
 // Tests: mod/tests/exec_beg_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <cstdint>
 
 namespace net::audio::exec_beg::core {
@@ -93,12 +94,8 @@ namespace net::audio::exec_beg::core {
     // then two avalanche rounds.
     inline uint32_t PickHash(uint32_t seed, int kind, uint32_t salt) noexcept
     {
-        uint32_t hs = (seed ^ (static_cast<uint32_t>(kind) * 0x9e3779b1u)
-                            ^ (salt * 0x85ebca6bu)) * 2654435761u;
-        hs ^= hs >> 15;
-        hs *= 2246822519u;
-        hs ^= hs >> 13;
-        return hs;
+        return ::engine::math::XxFinalize32(
+            ::engine::math::Mix32Seeded(seed, static_cast<uint32_t>(kind), salt));
     }
 
     // ext's FB[8][5]: the plea, the three hit grunts and the four scream / cry

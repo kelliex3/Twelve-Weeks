@@ -282,7 +282,7 @@ namespace gameplay::melee_duel_contact {
         if (!std::isfinite(w[0]) || !std::isfinite(t.Position.x)) return false;
         const float s8[8] = { t.Position.x, t.Position.y, t.Position.z, 1.0f,
                             t.Rotation.x, t.Rotation.y, t.Rotation.z, t.Rotation.w };
-        *od = std::sqrt((w[0] - s8[0]) * (w[0] - s8[0]) + (w[2] - s8[2]) * (w[2] - s8[2]));
+        *od = ::engine::math::HDistance(w, s8);
         *oy = std::fabs(engine::anim::WrapDeg(engine::anim::YawDeg(w) - engine::anim::YawDeg(s8)));
         return true;
     }

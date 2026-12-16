@@ -2,6 +2,10 @@
 // cough sub-features are separate and not ported). Pure rules: alertsting-core.hpp.
 
 #include "net/audio/hud/alertsting.hpp"
+#include "net/audio/hud/stun-cough.hpp"
+#include "net/audio/hud/crossbow-hud.hpp"
+#include "net/audio/hud/stun-tone.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/hud/alertsting-pcm.hpp"
 
@@ -27,17 +31,16 @@ namespace net::audio::alertsting {
 
         core::State g_state;
 
-        bool ExtOwns() noexcept { return false; }
 
     }
 
     void Play(float level, const char* why)
     {
-        if (ExtOwns() || engine::flag::Present("t2r-no-alert-sting.txt"))
+        if (engine::flag::Present("t2r-no-alert-sting.txt"))
             return;
         const char* tag = why ? why : "?";
         (void)tag;                             // log-only when TO1_DEBUG is off
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const float gain = level * engine::pcm::MusicUserVolume();
         const core::PlayGate gate = core::CheckPlay(g_state, now,
                                                     net::player_status::MatchLive(), gain);
@@ -64,26 +67,24 @@ namespace net::audio::alertsting {
 
     void Combat(const char* why)
     {
-        if (ExtOwns())
-            return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         core::Combat(g_state, now, net::player_status::MatchLive(),
                      music_tier::Dead(), net::player_status::LocalDowned(), why);
     }
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         // music_tier::Tick runs first in boot::FrameTick, so this is the same frame's tier.
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const core::Due due = core::Tick(g_state, now, music_tier::Tier() == 0,
                                          music_tier::Dead(),
                                          net::player_status::LocalDowned());
         if (due.fire)
             Play(due.level, due.why);
-        // (the ext also ticks the stun tone, the crossbow HUD and the stun cough here; those
-        // are separate features and are not ported)
+        // the ext ticks these audio owners from this same hook
+        stun_tone::Tick();
+        crossbow_hud::Tick();
+        stun_cough::Tick();
     }
 
     void Reset()

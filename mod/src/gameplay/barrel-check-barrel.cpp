@@ -77,7 +77,7 @@ namespace gameplay::barrelcheck {
         float Dist(const Vector3& a, const Vector3& b)
         {
             const Vector3 d = a - b;
-            return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            return ::engine::math::Length(&d.x);
         }
 
         bool WorldToScreen(const Vector3& p, Vector2& out)
@@ -102,7 +102,7 @@ namespace gameplay::barrelcheck {
             if (w < 1e-4f)
                 return { 1.0f, 0.0f, 0.0f, 0.0f };
             Quaternion q(-d.y, d.x, 0.0f, w);
-            engine::math::QNormalize(&q.x);
+            ::engine::math::QNormalize(&q.x);
             return q;
         }
 
@@ -399,7 +399,7 @@ namespace gameplay::barrelcheck {
                 Vector3 camPos{};
                 if (ReadLocatorPos(camFrom, camPos)) {
                     const Vector3 d = camHit - camPos;
-                    const float len = engine::math::Length(&d.x);
+                    const float len = ::engine::math::Length(&d.x);
                     if (len > 0.1f)
                         engine::meshray::Kick(camPos, camHit + d / len * 0.5f);
                 }

@@ -9,4 +9,37 @@ namespace engine::thread {
         return ::GetCurrentThreadId();
     }
 
+    Handle Event() noexcept
+    {
+        return ::CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    }
+
+    void Signal(Handle h) noexcept
+    {
+        if (h)
+            ::SetEvent(h);
+    }
+
+    bool Wait(Handle h, unsigned long ms) noexcept
+    {
+        return h && ::WaitForSingleObject(h, ms) == WAIT_OBJECT_0;
+    }
+
+    Handle Start(unsigned long(__stdcall* fn)(void*), void* arg) noexcept
+    {
+        return fn ? ::CreateThread(nullptr, 0, fn, arg, 0, nullptr) : nullptr;
+    }
+
+    void PriorityAboveNormal(Handle h) noexcept
+    {
+        if (h)
+            ::SetThreadPriority(h, THREAD_PRIORITY_ABOVE_NORMAL);
+    }
+
+    void Close(Handle h) noexcept
+    {
+        if (h)
+            ::CloseHandle(h);
+    }
+
 } // namespace engine::thread

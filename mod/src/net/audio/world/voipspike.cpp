@@ -3,6 +3,12 @@
 #include "net/audio/world/voipspike-core.hpp"
 
 #include "engine/core/config/exe_side.hpp"
+#include "engine/types/character.hpp"
+#include "engine/types/settings.hpp"
+#include "engine/core/exec/scan.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "engine/script/entity/object.hpp"
 #include "engine/audio/pcm.hpp"
 #include "engine/core/memory/ptr.hpp"
@@ -37,7 +43,7 @@ namespace {
     // ext: *(void **)(exe + 0x9625ba0) = the external-tone grain callback slot the engine calls.
     inline void** CallbackSlot()
     {
-        return reinterpret_cast<void**>(ExeBase() + 0x9625ba0);
+        return reinterpret_cast<void**>(engine::exe::At(engine::addresses::kVoipCbSlot));
     }
 
     // ext: settings object via a function pointer stored at exe + 0x1270a80, called (0xb, 0);
@@ -46,12 +52,12 @@ namespace {
     {
         if (g < 0 || g > 0x40)
             return nullptr;
-        uint8_t* exe = ExeBase();
         using FnSettings = uint8_t * (__cdecl *)(unsigned, unsigned);
-        uint8_t* o = reinterpret_cast<FnSettings>(*reinterpret_cast<uintptr_t*>(exe + 0x1270a80))(0xb, 0);
-        if (!o || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(o), 0x1d9fc) || !o[0x80])
+        auto* o = reinterpret_cast<engine::types::VoipGroupSettings*>(
+            engine::exe::Function<FnSettings>(engine::addresses::kVoipSettingsGet)(0xb, 0));
+        if (!o || !engine::ptr::Readable(o, sizeof *o) || !o->ready)
             return nullptr;
-        return reinterpret_cast<float*>(o + 0x1d8f8 + 4 * g);
+        return &o->groupScale[g];
     }
 
     // ---- ext globals mirrored ------------------------------------------------
@@ -64,8 +70,8 @@ namespace {
     uint32_t g_vsp_flags = 0;
     uint64_t g_vsp_sid = 0;
     uint64_t g_vsp_ctl_sid = 0;
-    uint8_t g_vsp_info[0x100]{};
-    uint8_t* g_vsp_info_src = nullptr;
+    engine::types::VspInfo g_vsp_info{};
+    engine::types::VspInfo* g_vsp_info_src = nullptr;
     float g_vsp_info_r0 = -1.0f, g_vsp_info_h0 = -1.0f;
     int g_vsp_oldgrp = -1;
     int g_vsp_grp_want = 0;
@@ -101,45 +107,44 @@ namespace {
     // Replaces the ext's alloc_near trampoline + inline 0xE9 patch with a safetyhook inline hook.
     char VspSpawnok(uint8_t* si)
     {
+        auto* arg = reinterpret_cast<engine::types::VspSpawnArg*>(si);
         uint64_t sid = 0;
-        if (si && !IsBadReadPtr(si + 0x178, 8))
-            std::memcpy(&sid, si + 0x178, sizeof sid);
+        if (si && !IsBadReadPtr(&arg->sid, sizeof arg->sid))
+            sid = arg->sid;
 
         const bool ours = sid && sid == g_vsp_sid;
         const bool ctl = sid && sid == g_vsp_ctl_sid;
         float r0 = -1.0f, h0 = -1.0f;
 
-        if (ours && !IsBadReadPtr(si + 0x190, 8)) {
-            uint8_t* inf = *reinterpret_cast<uint8_t**>(si + 0x190);
-            if (inf && inf != g_vsp_info && !IsBadReadPtr(inf, sizeof g_vsp_info)) {
+        if (ours && !IsBadReadPtr(&arg->info, sizeof arg->info)) {
+            engine::types::VspInfo* inf = arg->info;
+            if (inf && inf != &g_vsp_info && !IsBadReadPtr(inf, sizeof g_vsp_info)) {
                 if (inf != g_vsp_info_src) {
-                    std::memcpy(g_vsp_info, inf, sizeof g_vsp_info);
-                    g_vsp_info_r0 = *reinterpret_cast<float*>(inf + 0x4c);
-                    g_vsp_info_h0 = *reinterpret_cast<float*>(inf + 0x50);
-                    float* r = reinterpret_cast<float*>(g_vsp_info + 0x4c);
-                    float* h = reinterpret_cast<float*>(g_vsp_info + 0x50);
-                    if (*r < core::VSP_RANGE) *r = core::VSP_RANGE;
-                    if (*h > 0.0f && *h < core::VSP_RANGE) *h = core::VSP_RANGE;
+                    g_vsp_info = *inf;
+                    g_vsp_info_r0 = inf->r0;
+                    g_vsp_info_h0 = inf->h0;
+                    if (g_vsp_info.r0 < core::VSP_RANGE) g_vsp_info.r0 = core::VSP_RANGE;
+                    if (g_vsp_info.h0 > 0.0f && g_vsp_info.h0 < core::VSP_RANGE) g_vsp_info.h0 = core::VSP_RANGE;
                     MemoryBarrier();
                     g_vsp_info_src = inf;
                 }
-                *reinterpret_cast<uint8_t**>(si + 0x190) = g_vsp_info;
+                arg->info = &g_vsp_info;
             }
             r0 = g_vsp_info_r0;
             h0 = g_vsp_info_h0;
         }
-        else if (ctl && !IsBadReadPtr(si + 0x190, 8)) {
-            uint8_t* inf = *reinterpret_cast<uint8_t**>(si + 0x190);
-            if (inf && !IsBadReadPtr(inf + 0x4c, 8)) {
-                r0 = *reinterpret_cast<float*>(inf + 0x4c);
-                h0 = *reinterpret_cast<float*>(inf + 0x50);
+        else if (ctl && !IsBadReadPtr(&arg->info, sizeof arg->info)) {
+            engine::types::VspInfo* inf = arg->info;
+            if (inf && !IsBadReadPtr(&inf->r0, 8)) {
+                r0 = inf->r0;
+                h0 = inf->h0;
             }
         }
 
         const char ok = g_spawnHook.fastcall<char>(si);
 
         // record the cull event if this spawn info matches the cull logger's params
-        const bool hit = g_tapSi.load(std::memory_order_acquire) == (si + 0xf8);
+        const bool hit = g_tapSi.load(std::memory_order_acquire) == arg->tapId;
         if (hit && (ours || ctl)) {
             g_cevRing.Record(ok != 0, r0, h0);
             TO1_LOG("voip spike: spawn check %s -> %s (sfx-info range %.1f m, height %.1f m%s)\n",
@@ -161,16 +166,14 @@ namespace {
     void InstallSpawnHook()
     {
         if (g_spawnHookInstalled) return;
-        uint8_t* exe = ExeBase();
-        uint8_t* f = exe + 0x1ddbc10;
-        static const uint8_t pro[12] = {0x40, 0x56, 0x57, 0x41, 0x57, 0x48, 0x81, 0xec,
-                                        0xf0, 0x00, 0x00, 0x00};  // push rsi; push rdi; push r15; sub rsp,0xf0
-        if (std::memcmp(f, pro, sizeof pro)) {
-            TO1_LOG("voip spike: spawn check exe+0x1ddbc10 differs - range raise not installed\n");
+        if (!engine::scan::Pinned(Patterns::VoipSpawnCheck,
+                engine::exe::GameModule() + engine::addresses::kVoipSpawnCheck)) {
+            TO1_LOG("voip spike: spawn check differs - range raise not installed\n");
             return;
         }
         try {
-            g_spawnHook = safetyhook::create_inline(f, reinterpret_cast<void*>(&VspSpawnok));
+            g_spawnHook = safetyhook::create_inline(
+                engine::exe::At(engine::addresses::kVoipSpawnCheck), reinterpret_cast<void*>(&VspSpawnok));
         }
         catch (...) {
             TO1_LOG("voip spike: spawn hook threw - range raise not installed\n");
@@ -206,49 +209,53 @@ namespace {
         uint8_t* exe = ExeBase();
         using FnHash = uint32_t (*)(uint8_t*, const char*, uint64_t);
         using FnSfx = uint8_t* (*)(uint8_t*, uint32_t);
-        uint64_t hs = reinterpret_cast<FnHash>(*reinterpret_cast<uintptr_t*>(exe + 0x2674fd0))
+        uint64_t hs = engine::exe::Function<FnHash>(engine::addresses::kVoipNameHash)
             (nullptr, name, kFnvOffset64);
         int found = 0, nb = 0;
         for (int li = 0; li < 2; li++) {
-            uint8_t* bank = *reinterpret_cast<uint8_t**>(exe + (li ? 0x9626dc8 : 0x9626de0));
+            auto* bank = *reinterpret_cast<engine::types::SoundBank**>(
+                exe + engine::addresses::kVoipBanks[li]);
             for (int guard = 0; bank && guard < 2000; guard++, nb++) {
                 if (IsBadReadPtr(bank, 0x1f0)) break;
-                uint8_t* next = *reinterpret_cast<uint8_t**>(bank + 0x1e8);
-                if (*(uint32_t*)bank == 0x6b6c4253 && *(uint16_t*)(bank + 0x1d8)) {
-                    uint32_t i = reinterpret_cast<FnHash>(*reinterpret_cast<uintptr_t*>(exe + 0x2645cb0))
-                        (bank, name, hs);
+                auto* next = reinterpret_cast<engine::types::SoundBank*>(bank->next);
+                if (bank->magic == engine::types::kSoundBankMagic && bank->count) {
+                    uint32_t i = engine::exe::Function<FnHash>(engine::addresses::kVoipBankLookup)
+                        (reinterpret_cast<uint8_t*>(bank), name, hs);
                     if (i < 0x80000000u) {
-                        uint8_t* sfx = reinterpret_cast<FnSfx>(
-                            *reinterpret_cast<uintptr_t*>(exe + 0x2654870))(bank, i);
-                        if (sfx && !IsBadReadPtr(sfx, 0x28) && *(int16_t*)(sfx + 0x12) == 1) {
-                            uint32_t fl = *(uint32_t*)(sfx + 4);
-                            g_vsp_flags = fl;
-                            uint64_t tb = *reinterpret_cast<uint64_t*>(
-                                bank + (fl & 0x40 ? 0x168 : (fl >> 9) & 1 ? 0x178 : 0x148));
-                            uint8_t* g = bank + tb + *reinterpret_cast<uint64_t*>(sfx + 0x20);
+                        uint8_t* sfx = engine::exe::Function<FnSfx>(engine::addresses::kVoipSfxAt)(
+                            reinterpret_cast<uint8_t*>(bank), i);
+                        auto* rec = reinterpret_cast<engine::types::SfxRecord*>(sfx);
+                        if (sfx && !IsBadReadPtr(sfx, sizeof *rec) && rec->type == 1) {
+                            const engine::types::SfxFlags fl{ .raw = rec->flags.raw };
+                            g_vsp_flags = fl.raw;
+                            const uint64_t tb = *reinterpret_cast<uint64_t*>(
+                                reinterpret_cast<uint8_t*>(bank)
+                                + (fl.table64 ? 0x168 : fl.table1 ? 0x178 : 0x148));
+                            uint8_t* g = reinterpret_cast<uint8_t*>(bank) + tb + rec->offset;
                             if (!IsBadWritePtr(g, 16)) {
-                                uint8_t ty = g[3] & 0x7f, was = g[3];
+                                auto* grain = reinterpret_cast<engine::types::GrainRecord*>(g);
+                                const uint8_t ty = grain->typeByte.type, was = grain->typeByte.raw;
                                 if (patch && ty == 1)
-                                    g[3] = (uint8_t)((g[3] & 0x80) | 0x38);
+                                    grain->typeByte.type = 0x38;
                                 if (!patch && ty == 0x38)
-                                    g[3] = (uint8_t)((g[3] & 0x80) | 1);
-                                if (!IsBadWritePtr(sfx + 0xf, 1)) {
+                                    grain->typeByte.type = 1;
+                                if (!IsBadWritePtr(&rec->group, 1)) {
                                     if (patch && g_vsp_oldgrp < 0)
-                                        g_vsp_oldgrp = sfx[0xf];
-                                    if (patch && sfx[0xf] != g_vsp_grp_want) {
-                                        sfx[0xf] = (uint8_t)g_vsp_grp_want;
+                                        g_vsp_oldgrp = rec->group;
+                                    if (patch && rec->group != g_vsp_grp_want) {
+                                        rec->group = (uint8_t)g_vsp_grp_want;
                                         TO1_LOG("voip spike: %s record group %d -> %d (own %d)\n",
-                                            name, sfx[0xf], g_vsp_grp_want, g_vsp_oldgrp);
+                                            name, rec->group, g_vsp_grp_want, g_vsp_oldgrp);
                                     }
                                     if (!patch && g_vsp_oldgrp >= 0)
-                                        sfx[0xf] = (uint8_t)g_vsp_oldgrp;
+                                        rec->group = (uint8_t)g_vsp_oldgrp;
                                 }
                                 found++;
-                                if (was != g[3]) {
+                                if (was != grain->typeByte.raw) {
                                     TO1_LOG("voip spike: %s in bank %p (list %d) idx %u group %u "
                                             "grain %p type %u -> %u\n",
-                                        name, (void*)bank, li, i, sfx[0xf], (void*)g, ty,
-                                        g[3] & 0x7f);
+                                        name, (void*)bank, li, i, rec->group, (void*)g, ty,
+                                        grain->typeByte.type);
                                 }
                             }
                         }
@@ -305,7 +312,7 @@ namespace {
         bool hb = peer && engine::object::JointLocator(
             reinterpret_cast<StringId64>(peer), "headb", b, nullptr);
         float d = ha && hb
-            ? std::sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
+            ? ::engine::math::Distance(a, b)
             : -1.0f;
         TO1_LOG("voip spike: peer probe (%s) handle %llx -> process %p, head-to-head %.1f m "
                 "(own %s, peer %s at %.1f %.1f %.1f)\n",
@@ -383,13 +390,8 @@ namespace {
                         TO1_LOG("voip spike: neither %s nor %s patchable - no burst\n",
                                 g_vsp_name, core::VSP_FALLBACK);
                 }
-                {
-                    LARGE_INTEGER q, f;
-                    QueryPerformanceCounter(&q);
-                    QueryPerformanceFrequency(&f);
-                    TO1_LOG("voip spike: qpc %lld (freq %lld) native burst %d %s vol %.2f\n",
-                            (long long)q.QuadPart, (long long)f.QuadPart, g_cycle, tgt, g_vol);
-                }
+                TO1_LOG("voip spike: ms %llu native burst %d %s vol %.2f\n",
+                        (unsigned long long)engine::frame::Ms(), g_cycle, tgt, g_vol);
                 g_vsp_pos.store(0, std::memory_order_relaxed);
                 uint64_t r = PlayAtJoint(core::Fnv64Rt(nm), g_ent, "headb");
                 TO1_LOG("voip spike: native burst %s on %s %llx/headb -> %llx (flags %x)\n",
@@ -415,13 +417,8 @@ namespace {
                     g_gv_old = -1.0f;
                     g_mute_grp = -1;
                 }
-                {
-                    LARGE_INTEGER q, f;
-                    QueryPerformanceCounter(&q);
-                    QueryPerformanceFrequency(&f);
-                    TO1_LOG("voip spike: qpc %lld (freq %lld) waveOut copy %d %s vol 1.00\n",
-                            (long long)q.QuadPart, (long long)f.QuadPart, g_cycle, tgt);
-                }
+                TO1_LOG("voip spike: ms %llu waveOut copy %d %s vol 1.00\n",
+                        (unsigned long long)engine::frame::Ms(), g_cycle, tgt);
                 int ok = g_is_peer
                     ? static_cast<int>(engine::pcm::PlayAt(g_vsp_pcm, core::VSP_N, 1.0f,
                                                            core::VSP_RATE,
@@ -492,13 +489,8 @@ namespace {
         if (g_is_peer)
             PeerProbe(g_ent, "cycle start");
 
-        {
-            LARGE_INTEGER q, f;
-            QueryPerformanceCounter(&q);
-            QueryPerformanceFrequency(&f);
-            TO1_LOG("voip spike: qpc %lld (freq %lld) control %d %s vol %.2f\n",
-                    (long long)q.QuadPart, (long long)f.QuadPart, g_cycle, tgt, g_vol);
-        }
+        TO1_LOG("voip spike: ms %llu control %d %s vol %.2f\n",
+                (unsigned long long)engine::frame::Ms(), g_cycle, tgt, g_vol);
         uint64_t a[5] = {core::Fnv64Rt("sfx-switchblade-hit-face-skin"), g_ent,
                          core::Fnv64Rt("spined"), 0, 0};
         uint64_t r = AUDIO::PLAY_SOUND_AT_JOINT(a[0], a[1], a[2], a[3], a[4]);

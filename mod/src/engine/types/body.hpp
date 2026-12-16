@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sid/sid.hpp"
+#include "engine/types/process.hpp"
 
 #include <cstdint>
 
@@ -11,7 +12,7 @@ namespace engine::body {
 
     struct Snapshot {
         StringId64     handle = 0;
-        std::uintptr_t process = 0;
+        engine::types::Process* process = nullptr;
         float          world[8] = {};           // position xyz + rotation xyzw
         float          pelvisOverRoot = -1.0f;  // < 0 = no pelvis locator
         int            drawControlByte = -1;    // draw control +0x48, -1 = none

@@ -3,6 +3,12 @@
 // seams. No ext / wire changes.
 
 #include "net/audio/world/sp-parity.hpp"
+#include "engine/core/time/frame.hpp"
+#include "engine/core/exec/scan.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/memory/patch.hpp"
+#include "engine/types/effect-control.hpp"
 #include "net/match/match.hpp"
 #include "engine/core/exec/exe.hpp"
 
@@ -53,9 +59,6 @@ namespace net::audio::sp_parity {
         constexpr uint64_t kSuffixSid   = Fnv64("suffix");
         constexpr uint64_t kRelaxedSid  = Fnv64("t2r-silenced-reload-vox");
 
-        constexpr uintptr_t kEcVtableRva = 0x2b27490;
-        constexpr uintptr_t kGateRva     = 0x38b3df;
-        constexpr uintptr_t kSndHookRva  = 0x1dd7630;
 
         // Set once the callbacks are registered on clipfx::Fire's native seam.
         // That seam is what gates Agility's soft (event-drop) silence; the ext's
@@ -63,7 +66,7 @@ namespace net::audio::sp_parity {
         std::atomic<int> g_clipSeam{ 0 };
 
 
-        uint64_t Now() noexcept { return ::GetTickCount64(); }
+        uint64_t Now() noexcept { return engine::frame::Ms(); }
 
         // ---- sidecars: every file is re-checked at most every 2 s -------------
 
@@ -213,23 +216,24 @@ namespace net::audio::sp_parity {
 
         uint8_t* EcOf(uintptr_t obj) noexcept
         {
-            if (!obj || !engine::ptr::Readable(obj + 0x1c8, sizeof(void*)))
+            const auto* oec = reinterpret_cast<const engine::types::ObjectEffectControl*>(obj);
+            if (!obj || !engine::ptr::Readable(&oec->ec, sizeof oec->ec))
                 return nullptr;
-            uint8_t* ec = *reinterpret_cast<uint8_t**>(obj + 0x1c8);
-            if (!ec || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ec), core::kEcCount + 4))
+            uint8_t* ec = reinterpret_cast<uint8_t*>(oec->ec);
+            if (!ec || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ec), sizeof(engine::types::EffectControl)))
                 return nullptr;
             const uintptr_t vt = *reinterpret_cast<uintptr_t*>(ec);
             uint8_t* exe = engine::exe::Bytes();
-            if (!exe || vt != reinterpret_cast<uintptr_t>(exe) + kEcVtableRva) {
+            if (!exe || vt != reinterpret_cast<uintptr_t>(exe) + engine::addresses::kSpParityEcVtable) {
                 if (!g_warnedEc) {
                     g_warnedEc = true;
                     TO1_LOG("[SPPAR] EffectControl vtable exe+%llx, not exe+%llx: left alone\n",
                             static_cast<unsigned long long>(vt - reinterpret_cast<uintptr_t>(exe)),
-                            static_cast<unsigned long long>(kEcVtableRva));
+                            static_cast<unsigned long long>(engine::addresses::kSpParityEcVtable));
                 }
                 return nullptr;
             }
-            const uint32_t n = *reinterpret_cast<const uint32_t*>(ec + core::kEcCount);
+            const uint32_t n = reinterpret_cast<const engine::types::EffectControl*>(ec)->count;
             if (n > core::kMaxConfigs)
                 return nullptr;
             Track(ec);
@@ -238,9 +242,8 @@ namespace net::audio::sp_parity {
 
         core::ConfigSlotView View(uint8_t* ec) noexcept
         {
-            return { reinterpret_cast<uint8_t**>(ec + core::kEcCfg),
-                     reinterpret_cast<const uint32_t*>(ec + core::kEcTypes),
-                     *reinterpret_cast<const uint32_t*>(ec + core::kEcCount) };
+            const auto* ecv = reinterpret_cast<const engine::types::EffectControl*>(ec);
+            return { ecv->slots, ecv->types, ecv->count };
         }
 
         int Swap(core::ConfigPool& pool, uint8_t* ec, bool restore,
@@ -480,30 +483,26 @@ namespace net::audio::sp_parity {
                 return;
             }
             uint8_t* exe = engine::exe::Bytes();
-            if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kGateRva, 9)) {
+            if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + engine::addresses::kSpParityGate, 9)) {
                 TO1_LOG("[SPPAR] bag gate bytes unreadable - not patched\n");
                 return;
             }
             bool already = false;
-            if (!core::BagGateBytes(exe + kGateRva, already)) {
+            if (!core::BagGateBytes(exe + engine::addresses::kSpParityGate, already)) {
                 TO1_LOG("[SPPAR] bag foley gate %s\n",
                         already ? "already patched" : "code differs - not patched");
                 return;
             }
             uint8_t* word = reinterpret_cast<uint8_t*>(
-                (reinterpret_cast<uintptr_t>(exe + kGateRva) + 1) & ~static_cast<uintptr_t>(7));
+                (reinterpret_cast<uintptr_t>(exe + engine::addresses::kSpParityGate) + 1) & ~static_cast<uintptr_t>(7));
             if (!engine::ptr::Writable(reinterpret_cast<uintptr_t>(word), 8))
                 return;
+            // the 6-byte multi-byte NOP over the je
             static const uint8_t nop6[6] = { 0x66, 0x0f, 0x1f, 0x44, 0x00, 0x00 };
-            uint64_t patch = *reinterpret_cast<const uint64_t*>(word);
+            uint64_t patch = engine::ptr::Load<uint64_t>(word);
             std::memcpy(reinterpret_cast<uint8_t*>(&patch) + 2, nop6, sizeof nop6);
-            DWORD old = 0;
-            if (!::VirtualProtect(word, 8, PAGE_EXECUTE_READWRITE, &old))
+            if (!engine::patch::WriteCode(word, &patch, sizeof patch))
                 return;
-            ::InterlockedExchange64(reinterpret_cast<volatile LONG64*>(word),
-                                    static_cast<LONG64>(patch));
-            ::VirtualProtect(word, 8, old, &old);
-            ::FlushInstructionCache(::GetCurrentProcess(), word, 8);
             TO1_LOG("[SPPAR] bag foley gate patched (exe+0x38b3e2 je -> nop6)\n");
         }
 
@@ -660,7 +659,7 @@ namespace net::audio::sp_parity {
                     const float dx = s.pos[0].load(std::memory_order_relaxed) - g_listener[0];
                     const float dy = s.pos[1].load(std::memory_order_relaxed) - g_listener[1];
                     const float dz = s.pos[2].load(std::memory_order_relaxed) - g_listener[2];
-                    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    const float dist = ::engine::math::Length3(dx, dy, dz);
                     if (dist > range) {
                         if (g_logRange.fetch_add(1) < 24)
                             TO1_LOG("[EFFORT] dropped %016llx of slot %d at %.1f m (limit %.1f m)\n",
@@ -798,18 +797,14 @@ namespace net::audio::sp_parity {
             if (g_sndTried)
                 return;
             g_sndTried = -1;
-            uint8_t* exe = engine::exe::Bytes();
-            if (!exe || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + kSndHookRva, 5)) {
-                TO1_LOG("[SPPAR] sound request prologue unreadable - hook not installed\n");
-                return;
-            }
-            static const uint8_t prologue[5] = { 0x48, 0x89, 0x5c, 0x24, 0x08 };
-            if (std::memcmp(exe + kSndHookRva, prologue, sizeof prologue)) {
+            if (!engine::scan::Pinned(Patterns::SpParitySndHook,
+                    engine::exe::GameModule() + engine::addresses::kSpParitySndHook)) {
                 TO1_LOG("[SPPAR] sound request prologue differs - hook not installed\n");
                 return;
             }
             try {
-                g_sndHook = safetyhook::create_mid(exe + kSndHookRva, OnSoundRequest);
+                g_sndHook = safetyhook::create_mid(
+                    engine::exe::At(engine::addresses::kSpParitySndHook), OnSoundRequest);
                 if (!g_sndHook) {
                     TO1_LOG("[SPPAR] sound request hook failed\n");
                     return;
@@ -820,7 +815,7 @@ namespace net::audio::sp_parity {
             }
             g_sndTried = 1;
             TO1_LOG("[SPPAR] sound request hook installed at exe+%llx\n",
-                    static_cast<unsigned long long>(kSndHookRva));
+                    static_cast<unsigned long long>(engine::addresses::kSpParitySndHook));
         }
 
     } // namespace

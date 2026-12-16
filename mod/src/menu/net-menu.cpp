@@ -179,7 +179,7 @@ void NetMenuTick() {
 
     // Keyboard toggle.
     static bool wasKeyDown = false;
-    bool keyDown = (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
+    bool keyDown = engine::window::KeyDown(engine::window::kF1);
     if (keyDown && !wasKeyDown)
         ToggleMenu();
     wasKeyDown = keyDown;

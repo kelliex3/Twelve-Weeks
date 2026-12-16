@@ -65,7 +65,7 @@ namespace engine::free_camera {
             float p[3], f[3];
             if (!render_camera::Get(p, f)) return;
             g.pos[0] = p[0]; g.pos[1] = p[1]; g.pos[2] = p[2];
-            const float fl = std::sqrt(f[0] * f[0] + f[2] * f[2]);
+            const float fl = engine::math::Len2(f[0], f[2]);
             g.yaw = std::atan2(f[0], f[2]);
             g.pitch = std::atan2(f[1], fl > 1e-4f ? fl : 1e-4f);
             g.taken = true;
@@ -80,14 +80,14 @@ namespace engine::free_camera {
         pad::LeftStick(lx, ly);
         float fwd = (window::KeyDown('W') ? 1.0f : 0.0f) - (window::KeyDown('S') ? 1.0f : 0.0f) + ly;
         float strafe = (window::KeyDown('D') ? 1.0f : 0.0f) - (window::KeyDown('A') ? 1.0f : 0.0f) + lx;
-        float rise = (window::KeyDown(VK_SPACE) ? 1.0f : 0.0f) - (window::KeyDown(VK_CONTROL) ? 1.0f : 0.0f);
+        float rise = (window::KeyDown(engine::window::kSpace) ? 1.0f : 0.0f) - (window::KeyDown(engine::window::kControl) ? 1.0f : 0.0f);
         if (window::KeyDown('Q')) g.yaw += 1.6f * dt;
         if (window::KeyDown('E')) g.yaw -= 1.6f * dt;
         if (window::KeyDown('R')) g.pitch += 1.2f * dt;
         if (window::KeyDown('F')) g.pitch -= 1.2f * dt;
         g.pitch = Clamp(g.pitch, -1.45f, 1.45f);
 
-        const float speed = window::KeyDown(VK_SHIFT) ? 18.0f : 6.0f;
+        const float speed = window::KeyDown(engine::window::kShift) ? 18.0f : 6.0f;
         const float sn = std::sin(g.yaw), cs = std::cos(g.yaw);
         g.pos[0] += (sn * fwd + cs * strafe) * speed * dt;
         g.pos[2] += (cs * fwd - sn * strafe) * speed * dt;

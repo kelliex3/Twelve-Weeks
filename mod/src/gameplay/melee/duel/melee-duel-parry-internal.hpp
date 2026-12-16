@@ -103,7 +103,7 @@ namespace gameplay::melee_duel_parry {
 
     inline bool Flag(const char* f) { return engine::flag::Present(f); }
 
-    inline float Wrap180(float a) { return engine::math::WrapDegrees(a); }
+    inline float Wrap180(float a) { return ::engine::math::WrapDegrees(a); }
 
     inline uint64_t Fnv64Rt(const char* s) noexcept
     {

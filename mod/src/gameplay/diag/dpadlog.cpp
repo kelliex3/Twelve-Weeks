@@ -85,7 +85,7 @@ namespace gameplay::dpadlog {
         constexpr int      kProbeBufCap = 1400;
         constexpr int      kProbeReserve = 64;
         constexpr int      kAnswerValueBits = 32;   // above this an answer is a name / SID, not a flag
-        constexpr int      kMiddleMouseVk = 0x04;    // VK_MBUTTON
+        constexpr int      kMiddleMouseVk = 0x04;    // engine::window::kMButton
         constexpr char     kOpenCommandPrefix[] = "weapon-cross-open";
 
     } // namespace

@@ -366,7 +366,7 @@ namespace gameplay::bodyshield {
     bool AimHeld()
     {
       return engine::local_player::IsAiming() ||
-          engine::window::KeyDown(VK_RBUTTON) ||
+          engine::window::KeyDown(engine::window::kRButton) ||
           engine::pad::Held("aim");
     }
 
@@ -413,10 +413,10 @@ namespace gameplay::bodyshield {
         const float dx = me.Position.x - them.Position.x;
         const float dz = me.Position.z - them.Position.z;
         const float dy = me.Position.y - them.Position.y;
-        const float d2 = dx * dx + dz * dz;
+        const float d2 = engine::math::SqLen2(dx, dz);
         if (!std::isfinite(d2) || d2 > bestD2 || dy * dy > 0.36f)
           continue;
-        const float d = std::sqrt(d2);
+        const float d = engine::math::Len2(dx, dz);
         if (d < 0.05f)
           continue;
         float fx = 0.0f, fz = 0.0f;

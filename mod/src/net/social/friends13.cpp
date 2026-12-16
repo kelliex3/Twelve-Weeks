@@ -1228,21 +1228,21 @@ namespace net::friends13 {
             bool send = false, cancel = false;
             engine::text_input::Key key;
             while (engine::text_input::Next(key)) {
-                if (key.vk == VK_RETURN) { send = true; break; }
-                if (key.vk == VK_ESCAPE) { cancel = true; break; }
+                if (key.vk == engine::window::kReturn) { send = true; break; }
+                if (key.vk == engine::window::kEscape) { cancel = true; break; }
                 switch (key.vk) {
-                case VK_BACK: MsgCut(MsgPrevCh(g_panel.msgCaret), g_panel.msgCaret); break;
-                case VK_DELETE: MsgCut(g_panel.msgCaret, MsgNextCh(g_panel.msgCaret)); break;
-                case VK_LEFT: g_panel.msgCaret = MsgPrevCh(g_panel.msgCaret); g_panel.msgEditMs = now; break;
-                case VK_RIGHT: g_panel.msgCaret = MsgNextCh(g_panel.msgCaret); g_panel.msgEditMs = now; break;
-                case VK_HOME: g_panel.msgCaret = 0; g_panel.msgEditMs = now; break;
-                case VK_END: g_panel.msgCaret = g_panel.msgLen; g_panel.msgEditMs = now; break;
+                case engine::window::kBack: MsgCut(MsgPrevCh(g_panel.msgCaret), g_panel.msgCaret); break;
+                case engine::window::kDelete: MsgCut(g_panel.msgCaret, MsgNextCh(g_panel.msgCaret)); break;
+                case engine::window::kLeft: g_panel.msgCaret = MsgPrevCh(g_panel.msgCaret); g_panel.msgEditMs = now; break;
+                case engine::window::kRight: g_panel.msgCaret = MsgNextCh(g_panel.msgCaret); g_panel.msgEditMs = now; break;
+                case engine::window::kHome: g_panel.msgCaret = 0; g_panel.msgEditMs = now; break;
+                case engine::window::kEnd: g_panel.msgCaret = g_panel.msgLen; g_panel.msgEditMs = now; break;
                 default:
-                    if (!KeyDown(VK_CONTROL) && key.ch >= 0x20) MsgPut(key.ch);
+                    if (!KeyDown(engine::window::kControl) && key.ch >= 0x20) MsgPut(key.ch);
                     break;
                 }
             }
-            if (KeyDown(VK_CONTROL) && KeyEdge('V')) MsgPaste();
+            if (KeyDown(engine::window::kControl) && KeyEdge('V')) MsgPaste();
             if (cancel) MsgTypingStop();
             else if (send) MsgSendTyped();
         }
@@ -1512,7 +1512,7 @@ namespace net::friends13 {
             if (right) { g_net.qf = (g_net.qf + 1) % kQuickN; Sfx("sfx-cycle"); g_panel.dirty = true; }
             int q = -1;
             for (int k = 0; k < kQuickN; k++)
-                if (KeyEdge('1' + k) || KeyEdge(VK_NUMPAD1 + k)) q = k;
+                if (KeyEdge('1' + k) || KeyEdge(engine::window::kNumpad1 + k)) q = k;
             if (click && g_hvMsgQ >= 0) q = g_hvMsgQ;
             if (act && q < 0) q = g_net.qf;
             if (q >= 0 && g_net.with[0]) {
@@ -1912,12 +1912,12 @@ namespace net::friends13 {
         {
             if (vk >= 'A' && vk <= 'Z') return shift ? vk : vk + 32;
             if (vk >= '0' && vk <= '9') return vk;
-            if (vk == VK_SPACE) return ' ';
-            if (vk == VK_OEM_MINUS) return shift ? '_' : '-';
-            if (vk == VK_OEM_PERIOD) return shift ? ':' : '.';
-            if (vk == VK_OEM_1) return shift ? ':' : ';';
-            if (vk == VK_OEM_4) return shift ? '{' : '[';
-            if (vk == VK_OEM_6) return shift ? '}' : ']';
+            if (vk == engine::window::kSpace) return ' ';
+            if (vk == engine::window::kOemMinus) return shift ? '_' : '-';
+            if (vk == engine::window::kOemPeriod) return shift ? ':' : '.';
+            if (vk == engine::window::kOem1) return shift ? ':' : ';';
+            if (vk == engine::window::kOem4) return shift ? '{' : '[';
+            if (vk == engine::window::kOem6) return shift ? '}' : ']';
             return 0;
         }
         void Paste()
@@ -1932,29 +1932,29 @@ namespace net::friends13 {
             // letter that reads as menu-back (escape rebound to e.g. C) cannot
             // cancel typing; only a real menu-back with no typing key down
             // (pad B / right click) cancels.
-            if (KeyDown(VK_BACK)) g_panel.bsMs = now;
+            if (KeyDown(engine::window::kBack)) g_panel.bsMs = now;
             for (int vk = 0x30; vk <= 0x6F; vk++)
                 if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F)) {
                     if (KeyDown(vk)) { g_panel.bsMs = now; break; }
                 }
             for (int vk = 0xBA; vk <= 0xDF; vk++)
                 if (vk <= 0xC0 || vk >= 0xDB) { if (KeyDown(vk)) { g_panel.bsMs = now; break; } }
-            if (KeyDown(VK_SPACE)) g_panel.bsMs = now;
-            if (KeyEdge(VK_LEFT))  g_panel.caret = PrevCh(g_panel.caret);
-            if (KeyEdge(VK_RIGHT)) g_panel.caret = NextCh(g_panel.caret);
-            if (KeyEdge(VK_HOME))  g_panel.caret = 0;
-            if (KeyEdge(VK_END))   g_panel.caret = g_panel.blen;
-            if (KeyEdge(VK_BACK))  Cut(PrevCh(g_panel.caret), g_panel.caret);
-            if (KeyEdge(VK_DELETE)) Cut(g_panel.caret, NextCh(g_panel.caret));
-            if (KeyDown(VK_CONTROL) && KeyEdge('V')) Paste();
+            if (KeyDown(engine::window::kSpace)) g_panel.bsMs = now;
+            if (KeyEdge(engine::window::kLeft))  g_panel.caret = PrevCh(g_panel.caret);
+            if (KeyEdge(engine::window::kRight)) g_panel.caret = NextCh(g_panel.caret);
+            if (KeyEdge(engine::window::kHome))  g_panel.caret = 0;
+            if (KeyEdge(engine::window::kEnd))   g_panel.caret = g_panel.blen;
+            if (KeyEdge(engine::window::kBack))  Cut(PrevCh(g_panel.caret), g_panel.caret);
+            if (KeyEdge(engine::window::kDelete)) Cut(g_panel.caret, NextCh(g_panel.caret));
+            if (KeyDown(engine::window::kControl) && KeyEdge('V')) Paste();
             else {
-                const bool shift = KeyDown(VK_SHIFT);
+                const bool shift = KeyDown(engine::window::kShift);
                 for (int vk = '0'; vk <= 'Z'; vk++) {
                     if (!KeyEdge(vk)) continue;
                     int c = VkChar(vk, shift);
                     if (c) { char b[2] = { static_cast<char>(c), 0 }; Insert(b, 1); }
                 }
-                const int oem[] = { VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_1, VK_OEM_4, VK_OEM_6 };
+                const int oem[] = { engine::window::kOemMinus, engine::window::kOemPeriod, engine::window::kOem1, engine::window::kOem4, engine::window::kOem6 };
                 for (int vk : oem) {
                     if (!KeyEdge(vk)) continue;
                     int c = VkChar(vk, shift);
@@ -2055,7 +2055,7 @@ namespace net::friends13 {
             bool prev = MenuEdge(g_held.prev, g_hPrev);
             bool next = MenuEdge(g_held.next, g_hNext);
             bool act = MenuEdge(g_held.act, g_hAct);
-            bool esc = KeyEdge(VK_ESCAPE);
+            bool esc = KeyEdge(engine::window::kEscape);
 
             // Click-to-nav (ext FrScan + the click_f gate): a row click ONLY moves the
             // selection -- a mouse-sourced menu-select always belongs to the engine's
@@ -2071,9 +2071,9 @@ namespace net::friends13 {
 
             if (g_panel.typing) {
                 TypingTick(now);
-                const bool kbBs = KeyDown(VK_BACK) || (g_panel.bsMs && now - g_panel.bsMs < 300);
+                const bool kbBs = KeyDown(engine::window::kBack) || (g_panel.bsMs && now - g_panel.bsMs < 300);
                 if (esc || (back && !kbBs)) { TypingStop(); esc = back = false; }   // build-202 R-J9TL
-                else if (KeyEdge(VK_RETURN)) SendTyped();
+                else if (KeyEdge(engine::window::kReturn)) SendTyped();
                 else if (click && !g_hvBack
                     && !(g_hvCol == 1 && g_hvRow == 0 && g_panel.off[1] == 0))
                     TypingStop();                  // a click elsewhere leaves the field
@@ -2115,10 +2115,10 @@ namespace net::friends13 {
 
             if (KeyEdge('W')) upEdge = true;
             if (KeyEdge('S')) downEdge = true;
-            bool x = KeyEdge('X') || KeyEdge(VK_DELETE);
+            bool x = KeyEdge('X') || KeyEdge(engine::window::kDelete);
             bool r = KeyEdge('R'), l = KeyEdge('L');
             bool m = KeyEdge('M');
-            bool sw = KeyEdge(VK_TAB) || KeyEdge('Q') || KeyEdge('E');
+            bool sw = KeyEdge(engine::window::kTab) || KeyEdge('Q') || KeyEdge('E');
             if (!g_net.have) { selEdge = upEdge = downEdge = x = r = l = m = 0; }
             if (selEdge && g_clickFrame && engine::frame::Count() - g_clickFrame <= 8)
                 selEdge = false;                   // the engine's select rode on the click
@@ -2743,7 +2743,7 @@ namespace net::friends13 {
 
         // ext UiClickGateTick: the left-button rising edge, sampled every frame even
         // with the panel closed so a button held across the page opening is not a click.
-        const bool lb = engine::window::KeyDown(VK_LBUTTON);
+        const bool lb = engine::window::KeyDown(engine::window::kLButton);
         g_click = lb && !g_lbHeld;
         g_lbHeld = lb;
 

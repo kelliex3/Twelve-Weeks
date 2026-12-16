@@ -235,7 +235,7 @@ namespace net::match::containers::core {
         const float dx = out[0] - p0[0];
         const float dy = out[1] - p0[1];
         const float dz = out[2] - p0[2];
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Length3(dx, dy, dz);
     }
 
 }   // namespace net::match::containers::core

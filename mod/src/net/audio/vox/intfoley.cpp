@@ -30,7 +30,6 @@ namespace net::audio::intfoley {
         double         g_t0 = 0.0;
         bool           g_logged = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept
         {
             return engine::flag::Present(kOff, 120)
@@ -49,7 +48,7 @@ namespace net::audio::intfoley {
     void Tick()
     {
         const net::anim::paired::State& ps = net::anim::paired::Get();
-        if (ExtOwns() || ps.role == 0 || ps.kind != net::anim::paired::kMeleeExec) {
+        if (ps.role == 0 || ps.kind != net::anim::paired::kMeleeExec) {
             Reset();
             return;
         }

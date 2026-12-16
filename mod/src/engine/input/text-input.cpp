@@ -133,11 +133,11 @@ namespace engine::text_input {
         bool Modifier(int vk)
         {
             switch (vk) {
-            case VK_SHIFT: case VK_LSHIFT: case VK_RSHIFT:
-            case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
-            case VK_MENU: case VK_LMENU: case VK_RMENU:
-            case VK_LWIN: case VK_RWIN:
-            case VK_CAPITAL: case VK_NUMLOCK:
+            case engine::window::kShift: case engine::window::kLShift: case engine::window::kRShift:
+            case engine::window::kControl: case engine::window::kLControl: case engine::window::kRControl:
+            case engine::window::kMenu: case engine::window::kLMenu: case engine::window::kRMenu:
+            case engine::window::kLWin: case engine::window::kRWin:
+            case engine::window::kCapital: case engine::window::kNumlock:
                 return true;
             default:
                 return false;
@@ -171,14 +171,14 @@ namespace engine::text_input {
         uint32_t Translate(int vk, UINT scan, HKL layout)
         {
             BYTE ks[256]{};
-            if (::GetAsyncKeyState(VK_SHIFT) & engine::window::kAsyncDownBit)
-                ks[VK_SHIFT] = ks[VK_LSHIFT] = engine::window::kKeyDownBit;
-            if (::GetAsyncKeyState(VK_CONTROL) & engine::window::kAsyncDownBit)
-                ks[VK_CONTROL] = ks[VK_LCONTROL] = engine::window::kKeyDownBit;
-            if (::GetAsyncKeyState(VK_MENU) & engine::window::kAsyncDownBit)
-                ks[VK_MENU] = ks[VK_RMENU] = engine::window::kKeyDownBit;
-            if (::GetKeyState(VK_CAPITAL) & engine::window::kKeyToggledBit)
-                ks[VK_CAPITAL] = engine::window::kKeyToggledBit;
+            if (engine::window::KeyDown(engine::window::kShift))
+                ks[engine::window::kShift] = ks[engine::window::kLShift] = engine::window::kKeyDownBit;
+            if (engine::window::KeyDown(engine::window::kControl))
+                ks[engine::window::kControl] = ks[engine::window::kLControl] = engine::window::kKeyDownBit;
+            if (engine::window::KeyDown(engine::window::kMenu))
+                ks[engine::window::kMenu] = ks[engine::window::kRMenu] = engine::window::kKeyDownBit;
+            if (engine::window::KeyToggled(engine::window::kCapital))
+                ks[engine::window::kCapital] = engine::window::kKeyToggledBit;
             WCHAR wb[4]{};
             const int n = ::ToUnicodeEx(static_cast<UINT>(vk), scan, ks, wb, 4, 4, layout);
             if (n <= 0)
@@ -189,13 +189,13 @@ namespace engine::text_input {
 
         bool AltWithoutControl()
         {
-            return (::GetAsyncKeyState(VK_MENU) & engine::window::kAsyncDownBit)
-                && !(::GetAsyncKeyState(VK_CONTROL) & engine::window::kAsyncDownBit);
+            return engine::window::KeyDown(engine::window::kMenu)
+                && !engine::window::KeyDown(engine::window::kControl);
         }
 
         bool WindowsDown()
         {
-            return ((::GetAsyncKeyState(VK_LWIN) | ::GetAsyncKeyState(VK_RWIN)) & engine::window::kAsyncDownBit) != 0;
+            return engine::window::KeyDown(engine::window::kLWin) || engine::window::KeyDown(engine::window::kRWin);
         }
 
         // GetAsyncKeyState gives the virtual key, not the character. This is the

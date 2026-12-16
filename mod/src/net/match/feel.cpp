@@ -457,7 +457,7 @@ namespace net::match::feel {
                 && now - static_cast<double>(g_move.ms) < 400.0) {
                 const float dt = static_cast<float>(now - static_cast<double>(g_move.ms)) * 0.001f;
                 const float dx = loc[0] - g_move.x, dz = loc[2] - g_move.z;
-                const float v = std::sqrt(dx * dx + dz * dz) / dt;
+                const float v = ::engine::math::Len2(dx, dz) / dt;
                 if (v < 15.0f) g_move.speed += (v - g_move.speed) * 0.5f;
                 else g_move.speed = 0.0f;
             } else {

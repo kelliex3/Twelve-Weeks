@@ -841,7 +841,7 @@ namespace net::ui::achieve {
             const bool prev = engine::menu_input::CommandEdge(SID("menu-prev-tab"), g.hPrev);
             const bool next = engine::menu_input::CommandEdge(SID("menu-next-tab"), g.hNext);
 
-            const bool escNow = engine::window::KeyDown(VK_ESCAPE);
+            const bool escNow = engine::window::KeyDown(engine::window::kEscape);
             const bool fNow = engine::window::KeyDown('F');
             const bool qNow = engine::window::KeyDown('Q');
             const bool eNow = engine::window::KeyDown('E');

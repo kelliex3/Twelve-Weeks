@@ -7,6 +7,8 @@
 
 #include "net/protocol/net-protocol.hpp"
 
+#include "engine/core/math.hpp"
+#include "sid/sid.hpp"
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -47,7 +49,7 @@ namespace net::audio::near_miss::core {
     struct ClosestApproach {
         float t;        // projection along the ray from origin (upper-clamped to len)
         float lat;      // lateral distance from head to the closest point
-        float cp[3];    // closest point on the segment
+        Vector3 cp;     // closest point on the segment
     };
 
     // Closest approach of the segment o + t*d, t in [0, len], to `head`. `d` must be unit
@@ -61,11 +63,12 @@ namespace net::audio::near_miss::core {
                 + (head[2] - o[2]) * d[2];
         if (t > len)
             t = len;
-        const float cp[3] = { o[0] + t * d[0], o[1] + t * d[1], o[2] + t * d[2] };
-        const float dx = head[0] - cp[0];
-        const float dy = head[1] - cp[1];
-        const float dz = head[2] - cp[2];
-        return { t, std::sqrt(dx * dx + dy * dy + dz * dz), { cp[0], cp[1], cp[2] } };
+        const float cpa[3] = { o[0] + t * d[0], o[1] + t * d[1], o[2] + t * d[2] };
+        const float dx = head[0] - cpa[0];
+        const float dy = head[1] - cpa[1];
+        const float dz = head[2] - cpa[2];
+        const float dd[3] = { dx, dy, dz };
+        return { t, ::engine::math::Length(dd), Vector3{ cpa[0], cpa[1], cpa[2] } };
     }
 
     inline bool ShotIsNear(const ClosestApproach& a,
@@ -151,10 +154,10 @@ namespace net::audio::near_miss::core {
                        const float fwd[3]) noexcept
     {
         const float rx = fwd[2], rz = -fwd[0];
-        const float rl = std::sqrt(rx * rx + rz * rz);
+        const float rl = ::engine::math::Len2(rx, rz);
         const float vx = cp[0] - listener[0];
         const float vz = cp[2] - listener[2];
-        const float hl = std::sqrt(vx * vx + vz * vz);
+        const float hl = ::engine::math::Len2(vx, vz);
         if (rl < 1e-3f || hl < 0.5f)
             return 0.0f;                        // sfx_spatial returns clear with pan 0
         float pan = (vx * rx + vz * rz) / (hl * rl);
@@ -174,14 +177,9 @@ namespace net::audio::near_miss::core {
     // The ext's shared xorshift32 (t2r_rand), seeded from the clock on first use.
     inline uint32_t NextRand(uint64_t& state, uint64_t nowMs) noexcept
     {
-        uint64_t x = state;
-        if (!x)
-            x = (nowMs * 0x9E3779B97F4A7C15ULL) | 1ULL;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        state = x;
-        return static_cast<uint32_t>(x >> 33);
+        if (!state)
+            state = (nowMs * ::engine::math::kGolden64) | 1ULL;
+        return static_cast<uint32_t>(::engine::math::XorShift64(state) >> 33);
     }
 
     inline int PickWave(uint64_t& state, uint64_t nowMs, int count) noexcept
@@ -211,7 +209,7 @@ namespace net::audio::near_miss::core {
         int      slot = -1;
         float    lat = 0.0f;
         float    along = 0.0f;
-        float    cp[3] = {};
+        Vector3  cp;
     };
 
     // ext's los_ent, keyed by a caller-supplied target handle (the native owner passes
@@ -320,8 +318,7 @@ namespace net::audio::near_miss::core {
         p.slot = r.slot;
         p.lat = a.lat;
         p.along = a.t;
-        for (int j = 0; j < 3; ++j)
-            p.cp[j] = a.cp[j];
+            p.cp = a.cp;
     }
 
     inline void NoteHit(State& s, int slot, uint64_t now) noexcept
@@ -479,6 +476,48 @@ namespace net::audio::near_miss::core {
         s.lastSend = 0;
         s.nextLos = 0;
         s.rng = 0;
+    }
+
+    // ---- the typed front (Vector3) over the array core above ----------------------
+    // The array forms stay the verified implementation; these name the vectors and
+    // forward to them, so callers can migrate one at a time.
+    inline Vector3 CpOf(const ClosestApproach& a) noexcept
+    {
+        return a.cp;
+    }
+    inline ClosestApproach ClosestPointOnSegment(
+        const Vector3& o, const Vector3& d, float len, const Vector3& head) noexcept
+    {
+        const float oa[3] = { o.x, o.y, o.z }, da[3] = { d.x, d.y, d.z }, ha[3] = { head.x, head.y, head.z };
+        return ClosestPointOnSegment(static_cast<const float*>(oa), static_cast<const float*>(da), len, static_cast<const float*>(ha));
+    }
+    inline bool DirValid(const Vector3& d) noexcept
+    {
+        const float da[3] = { d.x, d.y, d.z };
+        return DirValid(static_cast<const float*>(da));
+    }
+    inline bool ShotValid(const Vector3& o, const Vector3& d) noexcept
+    {
+        const float oa[3] = { o.x, o.y, o.z }, da[3] = { d.x, d.y, d.z };
+        return ShotValid(static_cast<const float*>(oa), static_cast<const float*>(da));
+    }
+    inline bool AimRayValid(const Vector3& o, const Vector3& d) noexcept
+    {
+        const float oa[3] = { o.x, o.y, o.z }, da[3] = { d.x, d.y, d.z };
+        return AimRayValid(static_cast<const float*>(oa), static_cast<const float*>(da));
+    }
+    inline void SlideOriginToChest(Vector3& o, const Vector3& d, const Vector3& chest) noexcept
+    {
+        float oa[3] = { o.x, o.y, o.z };
+        const float da[3] = { d.x, d.y, d.z }, ca[3] = { chest.x, chest.y, chest.z };
+        SlideOriginToChest(oa, static_cast<const float*>(da), static_cast<const float*>(ca));
+        o = Vector3{ oa[0], oa[1], oa[2] };
+    }
+    inline float PanOf(const Vector3& cp, const Vector3& listener, const Vector3& fwd) noexcept
+    {
+        const float ca[3] = { cp.x, cp.y, cp.z }, la[3] = { listener.x, listener.y, listener.z },
+                    fa[3] = { fwd.x, fwd.y, fwd.z };
+        return PanOf(static_cast<const float*>(ca), static_cast<const float*>(la), static_cast<const float*>(fa));
     }
 
 } // namespace net::audio::near_miss::core

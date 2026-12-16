@@ -28,7 +28,6 @@ namespace net::audio::pmsfx {
         engine::pcm::Voice  g_count;
         bool                g_gapped = false;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off()             { return engine::flag::Present(kOff, 120); }
 
         void Gap(const char* what)
@@ -106,8 +105,6 @@ namespace net::audio::pmsfx {
 
     void OnEnter(uint64_t now)
     {
-        if (ExtOwns())
-            return;
         core::Result r;
         core::Enter(g_state, r);
         Handle(r);
@@ -116,8 +113,6 @@ namespace net::audio::pmsfx {
 
     void OnSkip(uint64_t)
     {
-        if (ExtOwns())
-            return;
         core::Result r;
         core::Skip(g_state, r);
         Handle(r);
@@ -125,8 +120,6 @@ namespace net::audio::pmsfx {
 
     void OnTick(uint64_t, bool ready, int64_t elapsedMs, int countDurMs)
     {
-        if (ExtOwns())
-            return;
         core::Result r;
         core::Tick(g_state, r, ready, elapsedMs, countDurMs);
         Handle(r);
@@ -134,8 +127,6 @@ namespace net::audio::pmsfx {
 
     void OnFinish(uint64_t)
     {
-        if (ExtOwns())
-            return;
         core::Result r;
         core::Finish(g_state, r);
         Handle(r);
@@ -143,8 +134,6 @@ namespace net::audio::pmsfx {
 
     void OnPage(uint64_t)
     {
-        if (ExtOwns())
-            return;
         core::Result r;
         core::Page(r);
         Handle(r);
@@ -161,7 +150,7 @@ namespace net::audio::pmsfx {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && g_state.armed;
+        return g_state.armed;
     }
 
 } // namespace net::audio::pmsfx

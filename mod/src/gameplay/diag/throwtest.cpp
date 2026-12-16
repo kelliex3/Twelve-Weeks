@@ -115,7 +115,7 @@ namespace gameplay::throwtest {
 
     void Dir(int i, float* dx, float* dz) noexcept
     {
-        const float a = engine::math::DegToRad(static_cast<float>(g.baseAng + i * 45));
+        const float a = ::engine::math::DegToRad(static_cast<float>(g.baseAng + i * 45));
         if (dx) *dx = std::sin(a);
         if (dz) *dz = std::cos(a);
     }
@@ -166,7 +166,7 @@ namespace gameplay::throwtest {
             float target[3] = {};
             const char* why = NotReady(j, &slot, target);
             if (!why) {
-                if (engine::math::Distance(target, g.stablePos) > 0.3f || !g.stableMs) {
+                if (::engine::math::Distance(target, g.stablePos) > 0.3f || !g.stableMs) {
                     std::memcpy(g.stablePos, target, sizeof g.stablePos);
                     g.stableMs = now;
                 }
@@ -220,7 +220,7 @@ namespace gameplay::throwtest {
             const float tg = engine::raycast::RayT(g.ray[i][1]);
             const float tr = engine::raycast::RayT(g.ray[i][2]);
             const float span[3] = { j.dist, 0.75f, 0.0f };   // reach + chest-to-landing drop
-            const float len = engine::math::Length(span);
+            const float len = ::engine::math::Length(span);
             const int blocked = tc >= 0.0f && tc < 0.999f;
             const int hitd = static_cast<int>(tc * len * 100.0f);
             const float gy = 3.0f - tg * 4.0f;

@@ -9,6 +9,8 @@
 // settings object which this tree does not expose, so it is compiled out unless provided.
 
 #include "sid/sid.hpp"
+#include "engine/types/spawn-info.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -34,11 +36,7 @@ namespace net::audio::voipspike::core {
     // Runtime FNV-1a 64 (ext fnv64_rt): hashes runtime strings such as the sidecar sound name.
     inline uint64_t Fnv64Rt(const char* s) noexcept
     {
-        uint64_t h = kFnvOffset64;
-        if (s)
-            while (*s)
-                h = kFnvPrime64 * (h ^ static_cast<unsigned char>(*s++));
-        return h;
+        return Fnv64(s);   // the engine's FNV-1a 64
     }
 
     // ---- external-tone grain callback contract (ext vsp_desc / vsp_cb) ---------
@@ -89,15 +87,11 @@ namespace net::audio::voipspike::core {
     class CullRing {
     public:
         // Called by clipfx's cull logger. `pp` is spawn info +0xf8; the sound sid lives at +0x80.
-        void Tap(uint32_t code, const uint8_t* pp, float v, float l,
+        void Tap(uint32_t code, const engine::types::SpawnInfo* pp, float v, float l,
                  uint64_t burstSid, uint64_t controlSid) noexcept
         {
             if (!pp) return;
-            uint64_t sid = 0;
-            if (reinterpret_cast<uintptr_t>(pp + 0x80) && pp) {
-                // read sid at pp+0x80 guarded by caller; here we trust pp+0x80 is readable
-                std::memcpy(&sid, pp + 0x80, sizeof sid);
-            }
+            const uint64_t sid = pp->soundSid;
             if (!sid || (sid != burstSid && sid != controlSid)) return;
 
             CullEvent& e = events_[w_++ & (VSP_CEV_N - 1)];
@@ -151,7 +145,7 @@ namespace net::audio::voipspike::core {
 
     // ---- cycle state ---------------------------------------------------------
     struct Cycle {
-        uint64_t t0 = 0;          // cycle start (GetTickCount64)
+        uint64_t t0 = 0;          // cycle start (engine::frame::Ms)
         int      stage = 1;       // 1 control, 2 native burst, 3 waveOut copy
         int      cycle = 0;       // cycle counter
         bool     isPeer = false;  // target alternates peer / own

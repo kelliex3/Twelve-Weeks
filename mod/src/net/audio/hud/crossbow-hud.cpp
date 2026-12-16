@@ -2,6 +2,7 @@
 // live in crossbow-hud-core.hpp; the engine / audio / net seams stay here.
 
 #include "net/audio/hud/crossbow-hud.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/hud/crossbow-hud-pcm.hpp"
 
@@ -24,7 +25,6 @@ namespace net::audio::crossbow_hud {
         core::State g_state;
         engine::pcm::Voice g_pulse, g_one;
 
-        bool ExtOwns() noexcept { return false; }
 
         void PlayOne(sink::Wave wave, float gain, engine::pcm::Voice& voice,
                      const char* what)
@@ -40,28 +40,22 @@ namespace net::audio::crossbow_hud {
 
     void NoteBolt(int slot, uint64_t hitMs)
     {
-        if (ExtOwns())
-            return;
         core::NoteBolt(g_state, slot, hitMs);
     }
 
     void NoteClear(bool pulledOut)
     {
-        if (ExtOwns())
-            return;
         core::NoteClear(g_state, pulledOut);
     }
 
     void Tick()
     {
-        if (ExtOwns())
-            return;
         // No private data: no voice, no hit_seen / next_pulse consumption and no
         // playback log. Wire feeds are still accepted above.
         if constexpr (!sink::kHave)
             return;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const core::Actions a = core::Tick(g_state, now,
                                            net::player_status::MatchLive(),
                                            sink::PulsePeriodMs());
@@ -88,7 +82,7 @@ namespace net::audio::crossbow_hud {
 
     bool Active() noexcept
     {
-        return !ExtOwns() && core::Active(g_state, net::player_status::MatchLive());
+        return core::Active(g_state, net::player_status::MatchLive());
     }
 
 } // namespace net::audio::crossbow_hud

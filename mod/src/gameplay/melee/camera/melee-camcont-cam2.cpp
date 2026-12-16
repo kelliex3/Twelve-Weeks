@@ -98,11 +98,11 @@ namespace gameplay::melee_camcont {
 
     float Cam2QDiff(const Quaternion& a, const Quaternion& b)
     {
-        return engine::math::QuatAngleBetween(&a.x, &b.x);
+        return ::engine::math::QuatAngleBetween(&a.x, &b.x);
     }
     void Cam2Slerp(const Quaternion& a, const Quaternion& b, float s, Quaternion& o)
     {
-        engine::math::QSlerp(&a.x, &b.x, s, &o.x);
+        ::engine::math::QSlerp(&a.x, &b.x, s, &o.x);
     }
 
     void Cam2Frame(float Up[3], float Uq[4], const float root[3], bool rok, float dt)
@@ -128,7 +128,7 @@ namespace gameplay::melee_camcont {
         Vector3 Ur = Upv - rootv;
         const Vector3 rstep = rootv - S.root;
         const bool reset = !S.ok || dt > 0.25f || dt < 0.0f
-            || (rok && engine::math::Length(&rstep.x) > 2.0f);
+            || (rok && ::engine::math::Length(&rstep.x) > 2.0f);
         if (reset) {
             S.ok = true; S.st = st; S.bl = false;
             S.Dp = Ur; S.Dq = Uqv;
@@ -151,20 +151,20 @@ namespace gameplay::melee_camcont {
         {
             const bool keep = (st == kCam2F || st == kCam2G) && !engine::local_player::IsAiming();
             float fwd[2];
-            engine::math::QForwardXZ(&Uqv.x, fwd);
+            ::engine::math::QForwardXZ(&Uqv.x, fwd);
             const float ya = std::atan2(fwd[0], fwd[1]);
-            const float hl = engine::math::Len2(Ur.x, Ur.z);
+            const float hl = ::engine::math::Len2(Ur.x, Ur.z);
             const float pa = std::atan2(Ur.x, Ur.z);
             if (keep && S.fok) {
-                const float sy = std::remainder(ya - S.ly, engine::math::kTwoPi);
-                const float sp = hl > 0.6f && S.lhl > 0.6f ? std::remainder(pa - S.lpa, engine::math::kTwoPi) : 0.0f;
-                int ry = std::fabs(sy) > engine::math::kPi * 0.5f, rp = std::fabs(sp) > engine::math::kPi * 0.5f;
+                const float sy = std::remainder(ya - S.ly, ::engine::math::kTwoPi);
+                const float sp = hl > 0.6f && S.lhl > 0.6f ? std::remainder(pa - S.lpa, ::engine::math::kTwoPi) : 0.0f;
+                int ry = std::fabs(sy) > ::engine::math::kPi * 0.5f, rp = std::fabs(sp) > ::engine::math::kPi * 0.5f;
                 if (ry || rp) {   // not when the live lens itself jumped (a teleport)
                     const Vector3 jw = Upv - S.Lw;
-                    if (S.wok && engine::math::Length(&jw.x) > 2.0f) ry = rp = 0;
+                    if (S.wok && ::engine::math::Length(&jw.x) > 2.0f) ry = rp = 0;
                 }
-                if (ry) { S.yc = std::remainder(S.yc - (sy > 0.0f ? engine::math::kPi : -engine::math::kPi), engine::math::kTwoPi); if (std::fabs(S.yc) < 1e-3f) S.yc = 0.0f; ++g_c2m.nFlip; }
-                if (rp) { S.pc = std::remainder(S.pc - sp, engine::math::kTwoPi); ++g_c2m.nFlip; }
+                if (ry) { S.yc = std::remainder(S.yc - (sy > 0.0f ? ::engine::math::kPi : -::engine::math::kPi), ::engine::math::kTwoPi); if (std::fabs(S.yc) < 1e-3f) S.yc = 0.0f; ++g_c2m.nFlip; }
+                if (rp) { S.pc = std::remainder(S.pc - sp, ::engine::math::kTwoPi); ++g_c2m.nFlip; }
             } else if (!keep && (S.yc != 0.0f || S.pc != 0.0f)) {
                 // release with a 0.6 s blend, never cut
                 S.yc = S.pc = 0.0f;
@@ -178,7 +178,7 @@ namespace gameplay::melee_camcont {
             const float sn = std::sin(S.yc * 0.5f), cs = std::cos(S.yc * 0.5f);
             const Quaternion ry{ 0.0f, sn, 0.0f, cs };
             Quaternion o = ry * Uqv;
-            engine::math::QNormalize(&o.x, 0.5f, 2.0f);
+            ::engine::math::QNormalize(&o.x, 0.5f, 2.0f);
             Uqv = o;
         }
         if (S.pc != 0.0f) {
@@ -187,14 +187,14 @@ namespace gameplay::melee_camcont {
             Ur.z = -x * sn + z * cs;
         }
         const Vector3 dv = Ur - S.Dp;
-        const float sm = engine::math::Length(&dv.x), sd = Cam2QDiff(S.Dq, Uqv) * engine::math::kRadToDeg;
-        const float dl = engine::math::Length(&Ur.x), dd = engine::math::Length(&S.Dp.x);
+        const float sm = ::engine::math::Length(&dv.x), sd = Cam2QDiff(S.Dq, Uqv) * ::engine::math::kRadToDeg;
+        const float dl = ::engine::math::Length(&Ur.x), dd = ::engine::math::Length(&S.Dp.x);
         const bool inward = dl < dd - 0.05f && sd < kCamSwDeg;
         float jsd = sd, jsm = sm;
         bool jin = inward;
         {
             const Vector3 lv = Ur - S.Lp;
-            if (S.lok) { jsm = engine::math::Length(&lv.x); jsd = Cam2QDiff(S.Lq, Uqv) * engine::math::kRadToDeg; jin = dl < engine::math::Length(&S.Lp.x) - 0.05f && jsd < kCamSwDeg; }
+            if (S.lok) { jsm = ::engine::math::Length(&lv.x); jsd = Cam2QDiff(S.Lq, Uqv) * ::engine::math::kRadToDeg; jin = dl < ::engine::math::Length(&S.Lp.x) - 0.05f && jsd < kCamSwDeg; }
             S.Lp = Ur; S.Lq = Uqv; S.lok = true;
         }
         int trig = 0, eng = 0;
@@ -222,18 +222,18 @@ namespace gameplay::melee_camcont {
             const float x = S.T > 0.0f ? S.bt / S.T : 1.0f;
             if (x >= 1.0f) { S.bl = false; Op = Ur; Oq = Uqv; }
             else {
-                const float s = engine::math::SmootherStep(x);
+                const float s = ::engine::math::SmootherStep(x);
                 Op = S.Fp + (Ur - S.Fp) * s;
                 Cam2Slerp(S.Fq, Uqv, s, Oq);
-                const float ol = engine::math::Length(&Op.x);
+                const float ol = ::engine::math::Length(&Op.x);
                 if (dl < ol - 0.02f && ol > 1e-3f) { Op = Op * (dl / ol); ++g_c2m.nInward; }   // never farther out than the live camera
             }
         } else { Op = Ur; Oq = Uqv; }
         // per-source metrics: the shown step relative to our body, then the 30 s summary
         {
-            const float ed = Cam2QDiff(S.Dq, Oq) * engine::math::kRadToDeg / n60;
+            const float ed = Cam2QDiff(S.Dq, Oq) * ::engine::math::kRadToDeg / n60;
             const Vector3 ev = Op - S.Dp;
-            const float em = engine::math::Length(&ev.x) / n60;
+            const float em = ::engine::math::Length(&ev.x) / n60;
             if (ed > g_c2m.maxDeg) g_c2m.maxDeg = ed;
             if (em > g_c2m.maxM) g_c2m.maxM = em;
             ++g_c2m.nFrames;

@@ -110,7 +110,7 @@ namespace net::match::explosives2013::core {
     inline float Dist3(const Point& a, const Point& b) noexcept
     {
         const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Length3(dx, dy, dz);
     }
 
     // The ext rewinds only x / z: the victim's y is the current one. The blast
@@ -219,7 +219,7 @@ namespace net::match::explosives2013::core {
         const float dx = burst.x - feet.x;
         const float dz = burst.z - feet.z;
         float hx = -dz, hz = dx;
-        float hl = std::sqrt(hx * hx + hz * hz);
+        float hl = ::engine::math::Len2(hx, hz);
         if (hl < 0.001f) {                   // straight above / below: pick +x
             hx = 1.0f;
             hz = 0.0f;
@@ -241,7 +241,7 @@ namespace net::match::explosives2013::core {
         out[0] = base;
         out[1] = Point{ burst.x, burst.y + 0.8f, burst.z };
         const float dx = burst.x - body.x, dz = burst.z - body.z;
-        float tl = std::sqrt(dx * dx + dz * dz);
+        float tl = ::engine::math::Len2(dx, dz);
         if (tl < 0.001f)
             tl = 1.0f;
         const float tx = -dx / tl * 0.25f, tz = -dz / tl * 0.25f;
@@ -250,7 +250,7 @@ namespace net::match::explosives2013::core {
         out[4] = base;
         if (kind == kMolo) {
             float px = -tz, pz = tx;
-            const float pl = std::sqrt(px * px + pz * pz);
+            const float pl = ::engine::math::Len2(px, pz);
             if (pl > 0.0001f) {
                 px = px / pl * 0.35f;
                 pz = pz / pl * 0.35f;

@@ -80,10 +80,21 @@ namespace SYSTEM
         return q;
     }
 
+    bool WORLD_TO_SCREEN(Vector3 position, Vector2& out)
+    {
+        const Vector2* r = DC::Call<"world-space-to-screen-space", Vector2>(
+            0, MEMORY::ALLOC_VECTOR(position));
+        if (!r)
+            return false;   // the native refused
+        out = *r;
+        return true;
+    }
+
     Vector2 WORLD_TO_SCREEN(Vector3 position)
     {
-        Vector2* w2sResult = DC::Call<"world-space-to-screen-space", Vector2>(0, MEMORY::ALLOC_VECTOR(position));
-        return *w2sResult;
+        Vector2 r{};
+        WORLD_TO_SCREEN(position, r);
+        return r;
     }
 
     uint64_t FRAME_COUNT()

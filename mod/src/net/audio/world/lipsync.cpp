@@ -15,6 +15,13 @@
 // Log "lipsync:" / "lip test:". Not runtime-verified.
 
 #include "net/audio/world/lipsync.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/memory/patch.hpp"
+
+#include "engine/core/vtable.hpp"
+#include "engine/types/vtables.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/entity/local-player.hpp"
@@ -30,6 +37,7 @@
 #include "net/ui/customize-stage.hpp"
 #include "sid/sid.hpp"
 
+#include <atomic>
 #include <windows.h>
 
 #include <cmath>
@@ -41,12 +49,8 @@ namespace net::audio::lipsync {
 
     namespace {
 
-        constexpr uint64_t kImageBase = 0x140000000ULL;
-        constexpr uint32_t kVtSlot    = 0xf0;
-        constexpr uint32_t kFnRva     = 0x32bf50;
-        constexpr uint32_t kTalkSlot  = 0x140;
-        constexpr uint32_t kTalkRva   = 0x32d4e0;
-        constexpr uint32_t kTalkRa    = 0x161e1c0;   // the face Update's call of slot +0x140
+        constexpr std::size_t kVtSlot   = engine::vtable_slots::lipsync::kArt;
+        constexpr std::size_t kTalkSlot = engine::vtable_slots::lipsync::kTalk;
         constexpr int      kMax       = 10;
 
         // NdLipsyncArticulationBlend, 0x24 bytes.
@@ -71,7 +75,7 @@ namespace net::audio::lipsync {
         uint8_t  g_set[40];
 
         volatile int g_testOvr;
-        volatile LONG g_hits, g_ours, g_talks;
+        std::atomic<long> g_hits{ 0 }, g_ours{ 0 }, g_talks{ 0 };
         volatile LONG g_nb;
 
         uint64_t g_nextCfg, g_tclk, g_tlast;
@@ -81,8 +85,8 @@ namespace net::audio::lipsync {
         struct Measure { float base[4]; int baseOk, nOff, nOn; float off, on; } g_m[3];
         struct Acc { float sOff, sOn; int n; } g_acc[3][42];
 
-        uintptr_t Exe() { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)); }
-        uint32_t Rand(uint32_t* s) { *s = *s * 1664525u + 1013904223u; return *s >> 8; }
+        uintptr_t Exe() { return engine::exe::GameModule(); }
+        uint32_t Rand(uint32_t* s) { return ::engine::math::Lcg32(*s); }
 
         uint8_t* Body(int slot)
         {
@@ -94,13 +98,12 @@ namespace net::audio::lipsync {
         // The VoxController of a body (character->vt[0x648]()); null when it cannot be read.
         void* VcOf(uint8_t* obj)
         {
-            if (!obj || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(obj), 8)) return nullptr;
-            void** vt = *reinterpret_cast<void***>(obj);
-            const uintptr_t exe = Exe();
-            if (!vt || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(vt) + 0x648, 8)) return nullptr;
-            const uintptr_t fn = reinterpret_cast<uintptr_t>(vt[0x648 / 8]);
-            if (fn < exe || fn > exe + 0x4000000) return nullptr;   // not an exe method: not a character
-            void* vc = reinterpret_cast<void* (*)(void*)>(fn)(obj);
+            using VcFn = void* (*)(void*);
+            const auto fn = engine::vtable::Function<VcFn>(
+                obj, engine::vtable_slots::character::kVoxController);
+            if (!fn || !engine::exe::InImage(reinterpret_cast<uintptr_t>(fn)))
+                return nullptr;   // not an exe method: not a character
+            void* vc = fn(obj);
             return vc && engine::ptr::Readable(reinterpret_cast<uintptr_t>(vc), 0x40) ? vc : nullptr;
         }
 
@@ -122,14 +125,14 @@ namespace net::audio::lipsync {
         void* ArtHook(void* vc, Blend* out)
         {
             void* r = g_origArt(vc, out);
-            InterlockedIncrement(&g_hits);
+            g_hits.fetch_add(1);
             if (!out || g_off) return r;
             if (g_test) {
                 const int p = g_testOvr;
                 if (p < 1 || p > 41) return r;          // 42 = the talk facial anim only
                 std::memset(out, 0, sizeof *out);
                 if (p == 41) {                          // "mix": every phoneme allowed, a new pair every 90 ms
-                    uint32_t s = 0x2545f491u ^ static_cast<uint32_t>(GetTickCount64() / 90);
+                    uint32_t s = ::engine::math::kMix32Seed ^ static_cast<uint32_t>(engine::frame::Ms() / 90);
                     Rand(&s);
                     out->ph[0] = static_cast<uint8_t>(1 + Rand(&s) % 40); out->w[0] = 100;
                     out->ph[1] = static_cast<uint8_t>(1 + Rand(&s) % 40); out->w[1] = 40;
@@ -141,7 +144,7 @@ namespace net::audio::lipsync {
                 return r;
             }
             if (!g_nset) return r;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = engine::frame::Ms();
             const int i = Find(vc, now);
             if (i < 0) return r;
             float a = g_talk[i].amp;
@@ -153,7 +156,7 @@ namespace net::audio::lipsync {
             out->ph[0] = g_set[Rand(&s) % g_nset]; out->w[0] = static_cast<uint8_t>(a * 100.0f);
             out->ph[1] = g_set[Rand(&s) % g_nset]; out->w[1] = static_cast<uint8_t>(a * 40.0f);
             if (out->ph[1] == out->ph[0]) out->ph[1] = out->w[1] = 0;
-            InterlockedIncrement(&g_ours);
+            g_ours.fetch_add(1);
             return r;
         }
 
@@ -163,14 +166,14 @@ namespace net::audio::lipsync {
             if (r || g_off) return r;
             const uint32_t ra = static_cast<uint32_t>(
                 reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - Exe());
-            if (ra != kTalkRa) return r;
+            if (ra != engine::addresses::kLipsyncFaceUpdate) return r;
             if (g_test) {
-                if (g_testOvr && g_testOvr <= 42) { InterlockedIncrement(&g_talks); return 1; }
+                if (g_testOvr && g_testOvr <= 42) { g_talks.fetch_add(1); return 1; }
                 return r;
             }
-            const int i = Find(vc, GetTickCount64());
+            const int i = Find(vc, engine::frame::Ms());
             if (i < 0 || g_talk[i].amp <= 0.02f) return r;
-            InterlockedIncrement(&g_talks);
+            g_talks.fetch_add(1);
             return 1;
         }
 
@@ -178,30 +181,26 @@ namespace net::audio::lipsync {
         {
             if (g_hooked) return;
             const uintptr_t exe = Exe();
-            g_origArt = reinterpret_cast<ArtFn>(exe + kFnRva);
-            g_origTalk = reinterpret_cast<TalkFn>(exe + kTalkRva);
-            static const uint64_t VT[] = { 0x142b09a78ULL, 0x142b0fce0ULL, 0x142b6f830ULL,
-                                           0x142c4e940ULL, 0x142c4eb10ULL, 0x142ced4f8ULL, 0x142ced6f8ULL };
+            g_origArt = reinterpret_cast<ArtFn>(engine::exe::At(engine::addresses::kLipsyncArtFn));
+            g_origTalk = reinterpret_cast<TalkFn>(engine::exe::At(engine::addresses::kLipsyncTalkFn));
             int n = 0, nt = 0, bad = 0;
-            for (size_t i = 0; i < sizeof VT / sizeof *VT; i++)
+            for (size_t i = 0; i < sizeof engine::addresses::kLipsyncVtables / sizeof engine::addresses::kLipsyncVtables[0]; i++)
                 for (int k = 0; k < 2; k++) {
                     // VT[] = the +0xf0 slot itself; +0x140 = VT[] + 0x50 (same in all 7)
-                    void** slot = reinterpret_cast<void**>(exe + (VT[i] - kImageBase) + (k ? kTalkSlot - kVtSlot : 0));
+                    void** slot = reinterpret_cast<void**>(engine::exe::At(
+                        engine::addresses::kLipsyncVtables[i] + (k ? kTalkSlot - kVtSlot : 0)));
                     void* want = k ? reinterpret_cast<void*>(g_origTalk) : reinterpret_cast<void*>(g_origArt);
                     void* ours = k ? reinterpret_cast<void*>(&TalkHook) : reinterpret_cast<void*>(&ArtHook);
                     if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), 8)) { bad++; continue; }
                     if (*slot != ours) {
                         if (*slot != want) { bad++; continue; }
-                        DWORD old;
-                        if (!VirtualProtect(slot, 8, PAGE_READWRITE, &old)) { bad++; continue; }
-                        *slot = ours;
-                        VirtualProtect(slot, 8, old, &old);
+                        if (!engine::patch::WritePointer(slot, ours)) { bad++; continue; }
                     }
                     if (k) nt++; else n++;
                 }
             g_hooked = n ? 1 : -1;
             TO1_LOG("lipsync: articulation slot +0x%x patched in %d, talk slot +0x%x in %d of %d VoxController vtables%s (marker lip-1124o)",
-                kVtSlot, n, kTalkSlot, nt, static_cast<int>(sizeof VT / sizeof *VT),
+                kVtSlot, n, kTalkSlot, nt, static_cast<int>(sizeof engine::addresses::kLipsyncVtables / sizeof engine::addresses::kLipsyncVtables[0]),
                 bad ? " - some slots differ" : "");
         }
 
@@ -266,7 +265,7 @@ namespace net::audio::lipsync {
             float d = std::fabs(r[0] * g_m[f].base[0] + r[1] * g_m[f].base[1]
                              + r[2] * g_m[f].base[2] + r[3] * g_m[f].base[3]);
             if (d > 1.0f) d = 1.0f;
-            const float deg = 2.0f * std::acos(d) * 57.29578f;
+            const float deg = ::engine::math::QuatAngleBetween(r, g_m[f].base) * ::engine::math::kRadToDeg;
             if (t < 1500) { if (deg > g_m[f].off) g_m[f].off = deg; g_m[f].nOff++; }
             else if (t >= 2000) { if (deg > g_m[f].on) g_m[f].on = deg; g_m[f].nOn++; }
         }
@@ -278,12 +277,12 @@ namespace net::audio::lipsync {
                 // a real vox line: play the screen line at exe+0xA7660[(now/4000)%7]
                 // through the engine's vox-play function at exe+0x4B800.
                 const uintptr_t exe = Exe();
-                const char* const* scr = reinterpret_cast<const char* const*>(exe + 0xA7660);
+                const char* const* scr = reinterpret_cast<const char* const*>(engine::exe::GameModule() + engine::addresses::kLipsyncScreenNames);
                 if (!engine::ptr::Readable(reinterpret_cast<uintptr_t>(scr), 8)) return;
                 const char* line = scr[(now / 4000) % 7];
                 if (!line || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(line), 1)) return;
                 using VoxPlay = void(__fastcall*)(uint64_t, uint32_t, uint64_t);
-                const uintptr_t voxFn = exe + 0x4B800;
+                const uintptr_t voxFn = engine::exe::GameModule() + engine::addresses::kLipsyncVoxPlay;
                 if (voxFn < exe || voxFn > exe + 0x4000000 || !engine::ptr::Readable(voxFn, 8)) return;
                 const int me = net::session::MySlot();
                 if (me < 0) return;
@@ -296,7 +295,7 @@ namespace net::audio::lipsync {
                 for (int m = 0; m < 2; m++) {
                     const uint64_t id = net::ui::customize::stage::ModelId(m);
                     if (!id) continue;
-                    const uint64_t r = DC::Call<"npc-set-emotion">(id, SID("shout"), secs, fade, w);
+                    const uint64_t r = NPC::SET_EMOTION(id, SID("shout"), secs, fade, w);
                     TO1_LOG("lip test: stage model %d shout -> %llx", m, static_cast<unsigned long long>(r));
                 }
             }
@@ -306,7 +305,7 @@ namespace net::audio::lipsync {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (!g_nextCfg || now >= g_nextCfg) {
             g_nextCfg = now + 3000;
             const int was = g_test, wset = g_nset;
@@ -357,7 +356,7 @@ namespace net::audio::lipsync {
                     }
                 if (idx == 0 && g_testLast >= 0) {
                     TO1_LOG("lip test: cycle done (articulation calls so far %ld, talk says %ld)",
-                        static_cast<long>(g_hits), static_cast<long>(g_talks));
+                        g_hits.load(), g_talks.load());
                     for (int f = 0; f < 3; f++) {
                         char ln[900]; int o = 0;
                         for (int q = 1; q <= 41 && o < static_cast<int>(sizeof ln) - 24; q++)
@@ -402,7 +401,7 @@ namespace net::audio::lipsync {
             nextLog = now + 30000;
             nl++;
             TO1_LOG("lipsync: %d talking bod%s, articulation calls %ld, ours %ld, talk %ld",
-                n, n == 1 ? "y" : "ies", static_cast<long>(g_hits), static_cast<long>(g_ours), static_cast<long>(g_talks));
+                n, n == 1 ? "y" : "ies", g_hits.load(), g_ours.load(), g_talks.load());
         }
     }
 

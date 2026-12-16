@@ -162,7 +162,7 @@ namespace gameplay::motion {
     {
         float fx = 2.0f * (q[0] * q[2] + q[3] * q[1]);
         float fz = 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]);
-        return WrapDeg(std::atan2(fx, fz) * engine::math::kRadToDeg);
+        return WrapDeg(std::atan2(fx, fz) * ::engine::math::kRadToDeg);
     }
 
     // ---- per-frame body flush ---------------------------------------------------
@@ -244,7 +244,7 @@ namespace gameplay::motion {
             if (prev_ok) {
                 const float dx = pos[0] - r->pos[0], dy = pos[1] - r->pos[1], dz = pos[2] - r->pos[2];
                 const float dv[3] = { dx, dy, dz };
-                step = engine::math::Length(dv);
+                step = ::engine::math::Length(dv);
 
                 // speed cap: this write may move the body at most cap m/s from the last committed pose
                 if (g_mo_cap > 0.0f && !(fl & MO_F_HARD)) {
@@ -265,7 +265,7 @@ namespace gameplay::motion {
             const float* ep = body == SID("player") ? &et.Position.x : nullptr;
             if (ep && std::isfinite(ep[0]) && std::isfinite(ep[1]) && std::isfinite(ep[2]) && std::fabs(ep[0]) < 1e6f) {
                 const float dv[3] = { pos[0] - ep[0], pos[1] - ep[1], pos[2] - ep[2] };
-                eng = engine::math::Length(dv);
+                eng = ::engine::math::Length(dv);
                 if (quat) yaw = WrapDeg(yq - YawOfQuat(&et.Rotation.x));
             }
         }
@@ -344,7 +344,7 @@ namespace gameplay::motion {
         const float h = YawOfQuat(rot);
         const float rv[3] = { 0.0f, h, 0.0f };
         float qa[4];
-        engine::math::RotVecToQuat(rv, qa);
+        ::engine::math::RotVecToQuat(rv, qa);
         const uint64_t bf = MEMORY::ALLOC_BOUND_FRAME(v, Quaternion{ qa[0], qa[1], qa[2], qa[3] });
         LOCATOR::SET_OBJECT_LOCATOR(SID("player"), bf);
         (void)src; (void)flags;
@@ -435,7 +435,7 @@ namespace gameplay::motion {
         float fy = 2.0f * (q[1] * q[2] - q[3] * q[0]);
         if (fy > 1.0f) fy = 1.0f;
         if (fy < -1.0f) fy = -1.0f;
-        return std::asin(fy) * engine::math::kRadToDeg;
+        return std::asin(fy) * ::engine::math::kRadToDeg;
     }
 
     // per-frame camera-native notes (two alternating buffers)
@@ -476,7 +476,7 @@ namespace gameplay::motion {
         float dp = PitchOfQuat(out + 4) - PitchOfQuat(in + 4);
         g_cs[g_ncs].name = name; g_cs[g_ncs].dy = dy; g_cs[g_ncs].dp = dp; g_cs[g_ncs].sub = sub;
         const float ev[3] = { out[0] - in[0], out[1] - in[1], out[2] - in[2] };
-        float dm = engine::math::Length(ev);
+        float dm = ::engine::math::Length(ev);
         g_cs[g_ncs].dm = dm == dm ? dm : 0.0f;
         ++g_ncs;
     }
@@ -666,9 +666,9 @@ namespace gameplay::motion {
         // teleport_player_to(pos, rot) seam - teleport the player to pos/yaw.
         if (!pos) return;
         const Vector3 v{pos[0], pos[1], pos[2]};
-        const float rv[3] = { 0.0f, engine::math::DegToRad(yaw), 0.0f };
+        const float rv[3] = { 0.0f, ::engine::math::DegToRad(yaw), 0.0f };
         float qa[4];
-        engine::math::RotVecToQuat(rv, qa);
+        ::engine::math::RotVecToQuat(rv, qa);
         const uint64_t bf = MEMORY::ALLOC_BOUND_FRAME(v, Quaternion{ qa[0], qa[1], qa[2], qa[3] });
         LOCATOR::SET_OBJECT_LOCATOR(static_cast<StringId64>(ent), bf);
     }

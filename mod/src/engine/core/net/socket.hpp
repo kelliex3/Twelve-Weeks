@@ -1,0 +1,24 @@
+#pragma once
+
+#include <cstdint>
+
+// The socket seam: the UDP transport the voice helper talks over. The WinAPI is
+// the only implementation; features ask here instead of calling it themselves.
+namespace engine::net {
+
+    using Socket = std::uintptr_t;
+    inline constexpr Socket kInvalid = ~Socket{ 0 };
+
+    // A UDP endpoint (IPv4, host byte order).
+    struct UdpAddr {
+        std::uint32_t ip = 0;
+        std::uint16_t port = 0;
+    };
+
+    Socket OpenUdp() noexcept;
+    bool   Connect(Socket s, const UdpAddr& to) noexcept;
+    bool   NonBlocking(Socket s) noexcept;
+    int    Send(Socket s, const void* b, int n) noexcept;
+    void   Close(Socket s) noexcept;
+
+} // namespace engine::net

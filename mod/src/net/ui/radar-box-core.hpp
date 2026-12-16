@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include "engine/core/math.hpp"
 #include <cstdint>
 
 // Pure placement / visibility core of tools/ext/radar_box.c. The widget lookup,
@@ -36,7 +37,7 @@ namespace net::ui::radar_box::core {
     inline float Distance(float x, float y, float cx, float cy) noexcept
     {
         const float dx = x - cx, dy = y - cy;
-        return std::sqrt(dx * dx + dy * dy);
+        return ::engine::math::Len2(dx, dy);
     }
 
     // A pinned blip is one outside the radar's range. The producer knows the
@@ -64,7 +65,7 @@ namespace net::ui::radar_box::core {
     {
         if (!page) return false;
         const float dx = x - kRadarCx, dy = y - kRadarCy;
-        const float d = std::sqrt(dx * dx + dy * dy);
+        const float d = ::engine::math::Len2(dx, dy);
         if (d <= kClampD || d <= 0.0f) return false;
         x = kRadarCx + dx * kClampD / d;
         y = kRadarCy + dy * kClampD / d;

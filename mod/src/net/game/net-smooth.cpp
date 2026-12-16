@@ -1,4 +1,5 @@
 #include "net-smooth.hpp"
+#include "engine/core/math.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -104,9 +105,8 @@ namespace {
 
     void Norm4(float* q)
     {
-        float l = sqrtf(Dot4(q, q));
-        if (l > 1e-6f)
-            for (int i = 0; i < 4; i++) q[i] /= l;
+        if (::engine::math::QuatLength(q) > 1e-6f)
+            ::engine::math::QNormalize(q);
     }
 
     void Slerp(float* o, const float* a, const float* b0, float f)
@@ -174,7 +174,7 @@ namespace {
 
         for (int i = 0; i < 3; i++)
             v[i] = (nw->p[i] - ref->p[i]) / static_cast<float>(nw->t - ref->t);
-        float sp = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        float sp = ::engine::math::Length(v);
         if (sp > kMaxSpeed)
             for (int i = 0; i < 3; i++) v[i] *= kMaxSpeed / sp;
         return ref;
@@ -239,13 +239,14 @@ namespace {
             if (dts > 1.0 && dts < 1000.0) {
                 float eCv = 0.0f, eHold = 0.0f;
                 double cap = kExtrapMaxMs + 100.0;
+                float dCv[3], dHold[3];
                 for (int i = 0; i < 3; i++) {
-                    float pr = pv->p[i] + v[i] * static_cast<float>(dts > cap ? cap : dts);
-                    eCv += (x.p[i] - pr) * (x.p[i] - pr);
-                    eHold += (x.p[i] - pv->p[i]) * (x.p[i] - pv->p[i]);
+                    const float pr = pv->p[i] + v[i] * static_cast<float>(dts > cap ? cap : dts);
+                    dCv[i] = x.p[i] - pr;
+                    dHold[i] = x.p[i] - pv->p[i];
                 }
-                eCv = sqrtf(eCv);
-                eHold = sqrtf(eHold);
+                eCv = ::engine::math::Length(dCv);
+                eHold = ::engine::math::Length(dHold);
                 s.st.predN++;
                 s.st.predCvSum += eCv;
                 s.st.predHoldSum += eHold;
@@ -445,7 +446,7 @@ namespace {
     {
         if (*ok && dt > 1.0 && dt < 100.0) {
             float dx = p[0] - last[0], dz = p[2] - last[2];
-            float v = sqrtf(dx * dx + dz * dz) / static_cast<float>(dt * 0.001);
+            float v = ::engine::math::Len2(dx, dz) / static_cast<float>(dt * 0.001);
             if (moving && (v > 1.0f || *lv > 1.0f)) (*moving)++;
             if ((v > 1.0f || *lv > 1.0f) && fabsf(v - *lv) > kStutterMps
                 && v < 40.0f && *lv < 40.0f) (*cnt)++;
@@ -600,12 +601,10 @@ namespace {
             for (int i = 0; i < 3; i++) s.E[i] *= dec;
             s.holdB *= dec;
             if (s.extrap && !ex) {
-                float e[3], el = 0.0f;
-                for (int i = 0; i < 3; i++) {
+                float e[3];
+                for (int i = 0; i < 3; i++)
                     e[i] = s.outP[i] + s.vel[i] * static_cast<float>(odt) - P[i];
-                    el += e[i] * e[i];
-                }
-                el = sqrtf(el);
+                const float el = ::engine::math::Length(e);
                 if (el > kSnapM) {
                     std::memset(s.E, 0, 12);
                     s.holdB = 0.0f;
@@ -645,7 +644,7 @@ namespace {
         else
             std::memset(s.vel, 0, 12);
         if (ex) {
-            float sp = sqrtf(s.vel[0] * s.vel[0] + s.vel[1] * s.vel[1] + s.vel[2] * s.vel[2]);
+            float sp = ::engine::math::Length(s.vel);
             if (sp > kMaxSpeed)
                 for (int i = 0; i < 3; i++) s.vel[i] *= kMaxSpeed / sp;
         }
@@ -657,8 +656,7 @@ namespace {
         Stutter(s.oLast, &s.oV, &s.oOk, O, dt, &s.st.stutterSmooth, nullptr);
 
         if (handover) {
-            float lag = sqrtf((O[0] - handover->pos[0]) * (O[0] - handover->pos[0])
-                            + (O[2] - handover->pos[2]) * (O[2] - handover->pos[2]));
+            float lag = ::engine::math::Len2(O[0] - handover->pos[0], O[2] - handover->pos[2]);
             s.st.lagSum += lag;
             s.st.lagN++;
         }

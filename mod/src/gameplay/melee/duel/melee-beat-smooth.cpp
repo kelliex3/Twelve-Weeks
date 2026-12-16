@@ -104,9 +104,9 @@ namespace gameplay::melee_beat {
         float ax = 0, az = 0, vx = 0, vz = 0;
         if (!LocXz0(a, &ax, &az) || !LocXz0(o, &vx, &vz)) return false;
         const float d[3] = { ax - vx, 0.0f, az - vz };
-        const float d2 = engine::math::SqHLength(d);
+        const float d2 = ::engine::math::SqHLength(d);
         if (d2 < 0.09f || d2 > 25.0f) return false;
-        const float y = engine::math::WrapRadians(std::atan2(d[0], d[2]));
+        const float y = ::engine::math::WrapRadians(std::atan2(d[0], d[2]));
         *x = vx; *z = vz; *yaw = y;
         return true;
     }
@@ -116,7 +116,7 @@ namespace gameplay::melee_beat {
         g.al.valid = 1; g.al.att = a; g.al.vic = o;
         g.al.x = x; g.al.z = z; g.al.yaw = yaw; g.al.until = until; g.al.logged = 0;
         TO1_LOG("smooth: align point agreed for slot %d -> slot %d: x %.2f z %.2f, bearing %.0f deg",
-            a, o, static_cast<double>(x), static_cast<double>(z), static_cast<double>(yaw * engine::math::kRadToDeg));
+            a, o, static_cast<double>(x), static_cast<double>(z), static_cast<double>(yaw * ::engine::math::kRadToDeg));
     }
 
     bool AlignFit(int vicSlot, const float* vl, const float* me, float* vlOut, float* meOut)
@@ -127,7 +127,7 @@ namespace gameplay::melee_beat {
             engine::flag::Present("t2r-smooth-align-off.txt")) return false;
         const float dx = me[0] - vl[0], dz = me[2] - vl[2];
         const float dv[3] = { dx, 0.0f, dz };
-        const float d = engine::math::Clamp(engine::math::HLength(dv), 0.7f, 1.6f);
+        const float d = ::engine::math::Clamp(::engine::math::HLength(dv), 0.7f, 1.6f);
         std::memcpy(vlOut, vl, 8 * sizeof(float));
         std::memcpy(meOut, me, 8 * sizeof(float));
         vlOut[0] = g.al.x; vlOut[2] = g.al.z;
@@ -139,8 +139,8 @@ namespace gameplay::melee_beat {
             const float view = std::atan2(dx, dz);
             (void)diff; (void)view;   // logged only
             TO1_LOG("smooth: align - the pair is placed on the agreed point: victim spot moved %.2f m from our view of it, attacker bearing %+.0f deg from ours",
-                static_cast<double>(engine::math::HLength(diff)),
-                static_cast<double>((view - (g.al.yaw - view)) * engine::math::kRadToDeg));
+                static_cast<double>(::engine::math::HLength(diff)),
+                static_cast<double>((view - (g.al.yaw - view)) * ::engine::math::kRadToDeg));
         }
         return true;
     }

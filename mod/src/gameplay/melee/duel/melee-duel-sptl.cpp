@@ -318,8 +318,8 @@ namespace gameplay::melee_duel_sptl {
             return o;
         engine::anim::PsCompose(a8, c, w);
         for (int i = 0; i < 8; ++i) o.loc[i] = w[i];
-        o.distM = engine::math::HDistance(w, ps.startLoc[k]);
-        o.yawDeg = std::fabs(engine::math::WrapDegrees(
+        o.distM = ::engine::math::HDistance(w, ps.startLoc[k]);
+        o.yawDeg = std::fabs(::engine::math::WrapDegrees(
             engine::anim::YawDeg(w) - engine::anim::YawDeg(ps.startLoc[k])));
         o.ok = true;
         return o;

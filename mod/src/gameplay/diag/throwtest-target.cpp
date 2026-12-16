@@ -91,7 +91,7 @@ namespace gameplay::throwtest {
             float world[8];
             if (g_tgt.spotOn && now - g_vresTms > 3000
                 && engine::object::EntityWorld(SID("player"), world)) {
-                if (engine::math::SqHDistance(world, g_tgt.spot) > 1.0f) {
+                if (::engine::math::SqHDistance(world, g_tgt.spot) > 1.0f) {
                     const float q[4] = { world[4], world[5], world[6], world[7] };
                     engine::object::SetLocator(SID("player"), g_tgt.spot, q);
                     TO1_LOG("throwtest: target moved to its spot %.2f %.2f %.2f",
@@ -160,7 +160,7 @@ namespace gameplay::throwtest {
         g_vresTms = detail::NowMs();
         const float body[3] = { feet[0], feet[1] + 0.9f, feet[2] };
         TO1_LOG("throwtest: result kind=%s slot=%d dist=%.2f probes=%d/6 best=%d ratio=%.2f dmg_calc=%.0f hp_before=%.1f hp_after=%.1f vest_before=%.0f vest_after=%.0f downed=%d killed=%d tms=%llu",
-            KindName(kind), slot, static_cast<double>(engine::math::Distance(pos, body)),
+            KindName(kind), slot, static_cast<double>(::engine::math::Distance(pos, body)),
             g_vres.reached, g_vres.best, static_cast<double>(g_vres.ratio), static_cast<double>(g_vres.dmg),
             static_cast<double>(hpBefore), static_cast<double>(hpAfter),
             static_cast<double>(vestBefore), static_cast<double>(vestAfter),
@@ -174,7 +174,7 @@ namespace gameplay::throwtest {
         TO1_LOG("throwtest: copy nearest %.2f %.2f %.2f vs burst %.2f %.2f %.2f (%.2f m)",
             static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]),
             static_cast<double>(burst[0]), static_cast<double>(burst[1]), static_cast<double>(burst[2]),
-            static_cast<double>(engine::math::Distance(pos, burst)));
+            static_cast<double>(::engine::math::Distance(pos, burst)));
     }
 
     void VerdictStunned() noexcept { if (ThrowTarget()) TO1_LOG("throwtest: stunned"); }

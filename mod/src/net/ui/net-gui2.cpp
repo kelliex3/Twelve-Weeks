@@ -917,7 +917,7 @@ namespace {
         }
 
         if (gearUp) {
-            const bool f1 = engine::window::KeyDown(VK_F1);
+            const bool f1 = engine::window::KeyDown(engine::window::kF1);
             static bool f1Held = false;
             const bool changeClick = pauseOpen && pressed(SID("menu-select"))
                 && selectTarget(node("anim-group.menuList.changeLoadout"));
@@ -1570,7 +1570,7 @@ namespace net::gui2 {
 
         bool EndPeekEdge()
         {
-            bool on = engine::window::KeyDown(VK_ESCAPE);
+            bool on = engine::window::KeyDown(engine::window::kEscape);
 
             if (!on) {
                 WORD pb = 0; BYTE lt = 0, rt = 0; SHORT lx = 0, ly = 0;
@@ -1780,7 +1780,7 @@ namespace net::gui2 {
         if (!want || GetTickCount64() - g_menuMusicFiredMs < kMenuMusicRefireGraceMs)
             return;
 
-        uint64_t cur = DC::Call<"get-current-music-playlist">();
+        uint64_t cur = AUDIO::CURRENT_MUSIC_PLAYLIST();
         if (cur != kMenuMusicPlaylist)
         {
             TO1_LOG("[music] lobby playlist ended (cur=%016llX), re-firing\n", cur);

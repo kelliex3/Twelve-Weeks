@@ -237,7 +237,7 @@ namespace net::anim::paired {
         float    halfYaw[2] = {};
         bool     halfYawOk[2] = {};
         // ext bf_att / bf_vic: the apReference frames the halves were started on.
-        engine::types::BoundFrame bfAtt{}, bfVic{};
+        ::engine::types::BoundFrame bfAtt{}, bfVic{};
         bool     bfAttOk = false, bfVicOk = false;
         uint64_t lastPutMs = 0;
         bool     lastPutOk = false;

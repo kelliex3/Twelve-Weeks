@@ -16,9 +16,6 @@ namespace net::audio::sp_parity::core {
 
     inline constexpr std::size_t  kPeers         = 8;
     inline constexpr std::size_t  kPrefixOff     = 0x10;   // mesh-audio-config +0x10 = name prefix ptr
-    inline constexpr std::size_t  kEcCfg         = 0x218;  // EffectControl config pointers
-    inline constexpr std::size_t  kEcTypes       = 0x2b8;  // EffectControl config types
-    inline constexpr std::size_t  kEcCount       = 0x308;  // config count (<= 20)
     inline constexpr std::size_t  kCfgSize       = 0x90;
     inline constexpr std::size_t  kMaxConfigs    = 20;
     inline constexpr std::size_t  kPoolSlots     = 24;
@@ -199,7 +196,7 @@ namespace net::audio::sp_parity::core {
             if (dt <= 0.0f)
                 continue;
             const float dx = st.x[cur] - st.x[i], dz = st.z[cur] - st.z[i];
-            const float v = std::sqrt(dx * dx + dz * dz) / dt;
+            const float v = ::engine::math::Len2(dx, dz) / dt;
             if (v > threshold && v < kSprintMaxMps)
                 st.sprintUntil = nowMs + kAgiHoldMs;
             break;                              // the ext uses the NEWEST old sample only

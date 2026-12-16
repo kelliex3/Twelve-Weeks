@@ -184,6 +184,34 @@ namespace engine::types {
     static_assert(offsetof(DrawControl, visible0) == 0x48);
     static_assert(offsetof(DrawControl, hideUntil) == 0x50);
 
+    // The character controller prefix voxchar reads.
+    struct CharacterController {
+        std::uint8_t   reserved00[0x50];
+        std::uintptr_t slot;        // +0x50 the slot table
+        std::uint32_t  ownerId;     // +0x58 matched against the process id
+        std::uint8_t   reserved5c[0x660 - 0x5c];
+        std::uintptr_t character;   // +0x660
+    };
+    static_assert(offsetof(CharacterController, slot) == 0x50);
+    static_assert(offsetof(CharacterController, ownerId) == 0x58);
+    static_assert(offsetof(CharacterController, character) == 0x660);
+
+    // The slot table a character controller points at: the process in the
+    // second word (voxchar reads it).
+    struct SlotTable {
+        std::uintptr_t reserved0;
+        std::uintptr_t process;   // +0x08
+    };
+    static_assert(offsetof(SlotTable, process) == 0x08);
+
+    // The held-weapon frame the ammo natives read (0xB30 bytes). Only its
+    // vtable and size are modelled: no field is read by offset.
+    struct WeaponFrame {
+        void* const* vtable;             // +0x00
+        std::uint8_t reserved008[0xb30 - 0x08];
+    };
+    static_assert(sizeof(WeaponFrame) == 0xb30);
+
     // The world-transform sub-object a Process carries at +0x100. Opaque:
     // only the engine's locator reader interprets its contents.
     struct WorldTransform {

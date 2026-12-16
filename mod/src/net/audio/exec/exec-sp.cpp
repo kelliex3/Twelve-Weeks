@@ -31,7 +31,6 @@ namespace net::audio::exec_sp {
         uint64_t    g_att = 0;
         uint64_t    g_vic = 0;
 
-        bool ExtOwns() noexcept { return false; }
         bool Off() noexcept { return engine::flag::Present(kOff, 120); }
         bool VoiceOn() noexcept { return engine::flag::Present(kVoice, 120); }
         bool ContactsOn() noexcept { return engine::flag::Present(kContacts, 120); }
@@ -74,7 +73,7 @@ namespace net::audio::exec_sp {
                 const uint64_t female = ::net::audio::effort::EffortSid(
                     ent, static_cast<::net::audio::effort::core::Kind>(kind));
                 const uint64_t line = female ? female : SID(key);
-                if (DC::Call<"say">(ent, line, 2, 0) != ~0ULL)
+                if (AUDIO::PLAY_VOICE_LINE(ent, line) != ~0ULL)
                     return true;
             }
             return false;
@@ -116,7 +115,7 @@ namespace net::audio::exec_sp {
 
     void OnPairedStart(const MeleeFeed& feed)
     {
-        if (ExtOwns() || Off() || !feed.name || !feed.vicEnt
+        if (Off() || !feed.name || !feed.vicEnt
             || feed.vicEnt == ~0ULL)
             return;
         if (!core::Begin(g_state, 1, feed.pair, feed.name, feed.t0, false,
@@ -137,7 +136,7 @@ namespace net::audio::exec_sp {
 
     bool BeginGun(const GunFeed& feed)
     {
-        if (ExtOwns() || Off() || !feed.name || !feed.vicEnt
+        if (Off() || !feed.name || !feed.vicEnt
             || feed.vicEnt == ~0ULL)
             return false;
         const bool ok = core::Begin(g_state, 0, feed.pair, feed.name, feed.t0,
@@ -155,7 +154,7 @@ namespace net::audio::exec_sp {
 
     void Contact(core::ContactLabel label)
     {
-        if (ExtOwns() || Off() || !ContactsOn() || !g_state.on
+        if (Off() || !ContactsOn() || !g_state.on
             || g_state.kind != 1 || !g_name || !g_vic || g_vic == ~0ULL)
             return;
         core::Contact out;
@@ -172,14 +171,12 @@ namespace net::audio::exec_sp {
 
     void ShiftClock(double fromT0, double deltaMs)
     {
-        if (ExtOwns())
-            return;
         core::Shift(g_state, fromT0, deltaMs);
     }
 
     void Tick()
     {
-        if (ExtOwns() || !g_state.on)
+        if (!g_state.on)
             return;
 
         const net::anim::paired::State& ps = net::anim::paired::Get();
@@ -204,8 +201,6 @@ namespace net::audio::exec_sp {
 
     void Reset()
     {
-        if (ExtOwns())
-            return;
         core::Reset(g_state);
         g_name = nullptr;
         g_att = g_vic = 0;
@@ -213,21 +208,17 @@ namespace net::audio::exec_sp {
 
     bool Active() noexcept
     {
-        if (ExtOwns())
-            return false;
         return g_state.on;
     }
 
     bool HasPleas(const char* name) noexcept
     {
-        if (ExtOwns())
-            return false;
         return core::HasPleas(name);
     }
 
     bool HoldsVictimVoice() noexcept
     {
-        if (ExtOwns() || !g_state.on || !g_state.ownVic || !VoiceOn())
+        if (!g_state.on || !g_state.ownVic || !VoiceOn())
             return false;
         return Ems() < core::kOwnsVoiceMs;
     }

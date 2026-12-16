@@ -173,6 +173,53 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kAnimOverlayRemap    = 0x15ba320; // the overlay remap walk
     inline constexpr std::uintptr_t kAnimStateOf         = 0x16017d0; // the state-instance reader
 
+    // ---- voice character (net/audio/vox/voxchar.cpp) -----------------------------------
+    inline constexpr std::uintptr_t kSetCharacter = 0x336b20; // the character setter
+
+    // ---- SP audio parity (net/audio/world/sp-parity.cpp) -------------------------------
+    inline constexpr std::uintptr_t kSpParityEcVtable = 0x2b27490; // the effect-control vtable
+    inline constexpr std::uintptr_t kSpParityGate     = 0x38b3df;  // the bag foley gate
+    inline constexpr std::uintptr_t kSpParitySndHook  = 0x1dd7630; // the sound hook
+
+    // ---- voip spike (net/audio/world/voipspike.cpp) -------------------------------------
+    inline constexpr std::uintptr_t kVoipSpawnCheck = 0x1ddbc10; // the spawn check
+    inline constexpr std::uintptr_t kVoipCbSlot     = 0x9625ba0; // the waveform callback slot
+    inline constexpr std::uintptr_t kVoipSettingsGet = 0x1270a80; // the settings pool object
+    inline constexpr std::uintptr_t kVoipNameHash   = 0x2674fd0; // name -> hash
+    inline constexpr std::uintptr_t kVoipBankLookup = 0x2645cb0; // bank, name, hash -> index
+    inline constexpr std::uintptr_t kVoipSfxAt      = 0x2654870; // bank, index -> sfx
+    // the two sound banks (list 0 / list 1)
+    inline constexpr std::uintptr_t kVoipBanks[2]   = { 0x9626de0, 0x9626dc8 };
+
+    // ---- near-miss (net/audio/world/near-miss.cpp) --------------------------------------
+    inline constexpr std::uintptr_t kPlayerProcess      = 0x50390;    // the local player process
+    inline constexpr std::uintptr_t kNearMissWeaponCtrl = 0xbdc1f0;   // player -> weapon controller
+    inline constexpr std::uintptr_t kNearMissHeldFrame  = 0x1184b60;  // weapon -> its ammo frame
+    inline constexpr std::uintptr_t kNearMissAmmoOf     = 0x1185160;  // frame -> ammo
+    inline constexpr std::uintptr_t kNearMissInventory  = 0xdaa1c0;   // player -> inventory
+    inline constexpr std::uintptr_t kNearMissReserve    = 0x1185ec0;  // frame, ammo, inv -> reserve
+    inline constexpr std::uintptr_t kNearMissClip       = 0x1185ea0;  // frame, ammo -> clip
+    inline constexpr std::uintptr_t kNearMissAimHelper  = 0xdabea0;   // player -> aim helper
+    inline constexpr std::uintptr_t kNearMissAimSolve   = 0xc72440;   // aim solve into a 12-float buffer
+
+    // ---- lipsync (net/audio/world/lipsync.cpp) -----------------------------------------
+    inline constexpr std::uintptr_t kLipsyncScreenNames = 0xa7660; // the screen-name table
+    inline constexpr std::uintptr_t kLipsyncArtFn      = 0x32bf50;  // the articulation blend
+    inline constexpr std::uintptr_t kLipsyncTalkFn     = 0x32d4e0;  // the talk blend
+    inline constexpr std::uintptr_t kLipsyncFaceUpdate = 0x161e1c0; // the face Update's call site
+    // the seven VoxController vtables (image base removed)
+    inline constexpr std::uintptr_t kLipsyncVtables[] = {
+        0x2b09a78, 0x2b0fce0, 0x2b6f830, 0x2c4e940, 0x2c4eb10, 0x2ced4f8, 0x2ced6f8,
+    };
+    inline constexpr std::uintptr_t kLipsyncVoxPlay     = 0x4b800; // the voice-play method
+
+    // ---- music sight tag projection (net/audio/music/music-sight.cpp) --------------------
+    inline constexpr std::uintptr_t kMusicSightCamFn   = 0x13904d0; // camera getter
+    inline constexpr std::uintptr_t kMusicSightProjFn  = 0x1393b00; // world -> screen
+    inline constexpr std::uintptr_t kMusicSightSite    = 0x13af1a4; // the call-site block
+    inline constexpr std::uintptr_t kMusicSightScreenW = 0x3614600;
+    inline constexpr std::uintptr_t kMusicSightScreenH = 0x3614604;
+
     // ---- animation hooks (net/anim/anim-hooks.cpp) -------------------------------------
     inline constexpr std::uintptr_t kAnimPostAnim        = 0x1ceb380; // PostAnimBlending_Async body
     inline constexpr std::uintptr_t kAnimCreateAnimCmds  = 0x14427a0; // AnimControl::CreateAnimCmds

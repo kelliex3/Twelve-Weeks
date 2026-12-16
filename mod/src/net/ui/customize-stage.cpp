@@ -875,7 +875,7 @@ namespace net::ui::customize::stage {
       const float secs = kFaceSecs;
       const float fade = m.tFace ? 0.0f : 0.1f;
       const float weight = 1.0f;
-      DC::Call<"npc-set-emotion">(m.id, ToStringId64(g.tuning.face),
+      NPC::SET_EMOTION(m.id, ToStringId64(g.tuning.face),
                     secs, fade, weight);
       m.tFace = now;
     }
@@ -899,7 +899,7 @@ namespace net::ui::customize::stage {
         const uint64_t pt = MEMORY::ALLOC_POINT(cam[0], cam[1], cam[2], 0.0f);
         if (Valid(pt)) DC::Call<"npc-look-at-point">(m.id, pt, kEyesSecs);
       } else if (m.eyesOn) {
-        DC::Call<"npc-clear-look-at">(m.id);
+        NPC::CLEAR_LOOK_AT(m.id);
       }
       m.eyesOn = want;
     }
@@ -1125,10 +1125,10 @@ namespace net::ui::customize::stage {
 
     void PoseBrowse(uint16_t pressed, uint64_t now)
     {
-      const int dir = Edge(VK_NEXT) || (pressed & kPadRight) ? 1
-        : Edge(VK_PRIOR) || (pressed & kPadLeft) ? -1 : 0;
-      const bool other = Edge(VK_HOME) || (pressed & kPadX);
-      const bool save = Edge(VK_END) || (pressed & kPadY);
+      const int dir = Edge(engine::window::kNext) || (pressed & kPadRight) ? 1
+        : Edge(engine::window::kPrior) || (pressed & kPadLeft) ? -1 : 0;
+      const bool other = Edge(engine::window::kHome) || (pressed & kPadX);
+      const bool save = Edge(engine::window::kEnd) || (pressed & kPadY);
       if (other) g.browser.sel = !g.browser.sel;
       Model& m = g.m[g.browser.sel & 1];
       if (!Alive(m)) {
@@ -1243,7 +1243,7 @@ namespace net::ui::customize::stage {
       const uint16_t pad = engine::menu_input::PadButtons();
       const uint16_t pressed = static_cast<uint16_t>(pad & ~g.fc.pbLast);
       g.fc.pbLast = pad;
-      bool toggle = Edge(VK_F8) || Edge(VK_SCROLL);
+      bool toggle = Edge(engine::window::kF8) || Edge(engine::window::kScroll);
       if ((pad & (kPadL3 | kPadR3)) == (kPadL3 | kPadR3)) {
         if (!g.fc.l3r3) {
           g.fc.l3r3 = true;
@@ -1256,7 +1256,7 @@ namespace net::ui::customize::stage {
         if (g.fc.on) SetFreecam(false, cam, viewYawDeg, "t2r-freecam.txt removed");
         return false;
       }
-      if (g.fc.on && Edge(VK_ESCAPE)) {
+      if (g.fc.on && Edge(engine::window::kEscape)) {
         SetFreecam(false, cam, viewYawDeg, "Esc");
         g.fcShield = 1; // let the page latch Esc before it sees the camera return
         return false;
@@ -1270,11 +1270,11 @@ namespace net::ui::customize::stage {
       float dt = g.fc.lastMs ? static_cast<float>(now - g.fc.lastMs) / 1000.0f : 0.016f;
       g.fc.lastMs = now;
       dt = std::clamp(dt, 0.001f, 0.1f);
-      const float speedKey = Edge(VK_SHIFT) || engine::window::KeyDown(VK_SHIFT) ? 4.0f
-        : engine::window::KeyDown(VK_CONTROL) ? 0.15f : 1.0f;
+      const float speedKey = Edge(engine::window::kShift) || engine::window::KeyDown(engine::window::kShift) ? 4.0f
+        : engine::window::KeyDown(engine::window::kControl) ? 0.15f : 1.0f;
 
       const bool mouse = engine::window::Focused()
-        && ((engine::window::KeyDown(VK_LBUTTON) || engine::window::KeyDown(VK_RBUTTON)));
+        && ((engine::window::KeyDown(engine::window::kLButton) || engine::window::KeyDown(engine::window::kRButton)));
       POINT cursor{};
       if (mouse && ::GetCursorPos(&cursor)) {
         if (!g.fc.look) {
@@ -1294,11 +1294,11 @@ namespace net::ui::customize::stage {
       engine::menu_input::Triggers(lt, rt);
       if (rsx * rsx + rsy * rsy < 0.24f * 0.24f) rsx = rsy = 0.0f;
       if (lsx * lsx + lsy * lsy < 0.24f * 0.24f) lsx = lsy = 0.0f;
-      g.fc.yaw += (((engine::window::KeyDown(VK_LEFT) ? 1.0f : 0.0f)
-            - (engine::window::KeyDown(VK_RIGHT) ? 1.0f : 0.0f)) * 40.0f * speedKey
+      g.fc.yaw += (((engine::window::KeyDown(engine::window::kLeft) ? 1.0f : 0.0f)
+            - (engine::window::KeyDown(engine::window::kRight) ? 1.0f : 0.0f)) * 40.0f * speedKey
             - rsx * 90.0f) * dt;
-      g.fc.pitch += (((engine::window::KeyDown(VK_DOWN) ? 1.0f : 0.0f)
-             - (engine::window::KeyDown(VK_UP) ? 1.0f : 0.0f)) * 40.0f * speedKey
+      g.fc.pitch += (((engine::window::KeyDown(engine::window::kDown) ? 1.0f : 0.0f)
+             - (engine::window::KeyDown(engine::window::kUp) ? 1.0f : 0.0f)) * 40.0f * speedKey
              - rsy * 60.0f) * dt;
       g.fc.pitch = ClampPitch(g.fc.pitch);
       g.fc.yaw = WrapDegrees(g.fc.yaw);
@@ -1321,9 +1321,9 @@ namespace net::ui::customize::stage {
       FreecamMove(g.fc.p, g.fc.yaw, g.fc.pitch, forward, right, up,
             3.0f * speedKey * dt);
 
-      if (Edge(VK_F9) || (pressed & kPadR3)) SaveFreecamShot(sc);
+      if (Edge(engine::window::kF9) || (pressed & kPadR3)) SaveFreecamShot(sc);
 
-      if (!g.fc.rayWait && (Edge(VK_F10) || (pressed & kPadY))) {
+      if (!g.fc.rayWait && (Edge(engine::window::kF10) || (pressed & kPadY))) {
         float spot[4] = {};
         SpotFromCamera(g.fc.p, g.fc.yaw, g.fc.p[1] - kFrontY, spot);
         g.fc.gx = spot[0];
@@ -1417,13 +1417,13 @@ namespace net::ui::customize::stage {
         const float hy = framing[cat].y * (g.m[g.front].sex ? 0.955f : 1.0f);
         const float dx = front[0] - cam[0], dz = front[2] - cam[2];
         const float dy = front[1] + hy - cam[1];
-        const float d = std::sqrt(dx * dx + dz * dz);
+        const float d = ::engine::math::Len2(dx, dz);
         if (d > 0.5f) {
           float feet = WrapDegrees(std::atan2(dx, dz) / kRad - baseYaw);
           const float part = std::tan(feet * kRad)
             / std::tan(baseFov * 0.5f * kRad);
           tf = 2.0f * std::atan(framing[cat].w * 0.5f
-            / std::sqrt(d * d + dy * dy)) / kRad;
+            / ::engine::math::Len2(d, dy)) / kRad;
           if (tf > baseFov) tf = baseFov;
           tf = baseFov * std::pow(tf / baseFov, ZoomUse());
           if (tf < 3.0f) tf = 3.0f;
@@ -1649,7 +1649,7 @@ namespace net::ui::customize::stage {
     // or the pad triggers. The freecam owns its own look keys.
     float cx = 0.0f, cy = 0.0f;
     const bool lb = !g.fc.on && engine::window::CursorCanvas(&cx, &cy)
-      && engine::window::KeyDown(VK_LBUTTON);
+      && engine::window::KeyDown(engine::window::kLButton);
     if (lb) {
       if (!g.drag && FrontHovered()) {
         g.drag = true;

@@ -417,7 +417,7 @@ namespace net::match::backpack {
                 out[k] = tb[a][k] + (sg * tb[b][k] - tb[a][k]) * t;
                 n += out[k] * out[k];
             }
-            n = std::sqrt(n);
+            n = engine::math::QuatLength(out + 3);   // the quat part is 4 wide
             if (n < 1e-3f)
                 return 0;
             for (int k = 3; k < 7; k++)
@@ -1534,14 +1534,15 @@ namespace net::match::backpack {
                     float pw[3], q[4];
                     Qrotv(loc + 4, r7, pw);
                     BpQmul(loc + 4, r7 + 3, q);
-                    const float qn = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    const float qn = ::engine::math::QuatLength(q);
                     if (qn > 0.5f) {
+                        ::engine::math::QNormalize(q);
                         c[0] = loc[0] + pw[0];
                         c[1] = loc[1] + pw[1];
                         c[2] = loc[2] + pw[2];
                         c[3] = 1.0f;
                         for (int k = 0; k < 4; k++)
-                            c[4 + k] = q[k] / qn;
+                            c[4 + k] = q[k];
                         PropOnBody(g_bpp[s].prop, c);
                         return;
                     }
@@ -1587,7 +1588,7 @@ namespace net::match::backpack {
                         for (int k = 0; k < 3; k++)
                             c[k] = g_bpp[s].lastSet[k] + w[k] - pj[k];
                         const float dx = c[0] - loc[0], dy = c[1] - loc[1], dz = c[2] - loc[2];
-                        const float dl = std::sqrt(dx * dx + dy * dy + dz * dz);
+                        const float dl = ::engine::math::Length3(dx, dy, dz);
                         if (dl > 1.0f)
                             for (int k = 0; k < 3; k++)
                                 c[k] = loc[k] + (c[k] - loc[k]) / dl;
@@ -1615,7 +1616,7 @@ namespace net::match::backpack {
                 }
                 if (ok) {
                     float d[3] = { bp_[0] - pp[0], bp_[1] - pp[1], bp_[2] - pp[2] };
-                    const float L = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    const float L = ::engine::math::Length(d);
                     if (L > 0.15f) {
                         const float k = 0.15f / L;
                         d[0] *= k; d[1] *= k; d[2] *= k;
@@ -1639,7 +1640,7 @@ namespace net::match::backpack {
                     float x = bj[0] + g_bpp[s].bpoff[0] * cs + g_bpp[s].bpoff[2] * sn;
                     float z = bj[2] - g_bpp[s].bpoff[0] * sn + g_bpp[s].bpoff[2] * cs;
                     const float dx = x - loc[0], dz = z - loc[2];
-                    const float dl = std::sqrt(dx * dx + dz * dz);
+                    const float dl = ::engine::math::Len2(dx, dz);
                     if (dl > 0.6f) {
                         x = loc[0] + dx * 0.6f / dl;
                         z = loc[2] + dz * 0.6f / dl;

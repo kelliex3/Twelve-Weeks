@@ -3,6 +3,7 @@
 // here. No new network message, no ext edit, no sidecar writes and no raw detours.
 
 #include "net/audio/world/vintage.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "net/audio/world/vintage-core.hpp"
 #include "net/audio/world/vintage-data.hpp"
@@ -42,7 +43,7 @@ namespace net::audio::vintage {
         constexpr uint64_t kSidecarMs = 2000;
         constexpr int kLogCap = 40;
 
-        uint64_t Now() noexcept { return GetTickCount64(); }
+        uint64_t Now() noexcept { return engine::frame::Ms(); }
 
         int g_logged = 0;
 
@@ -227,7 +228,7 @@ namespace net::audio::vintage {
             const uint64_t wid = engine::backpack_prop::CurrentWeapon();
             int clip = -1;
             if (wid && wid != ~0ULL) {
-                const uint64_t r = DC::Call<"get-player-weapon-ammo-in-clip">(wid);
+                const uint64_t r = PLAYER::WEAPON_AMMO_IN_CLIP(wid);
                 if (r != ~0ULL && static_cast<uint32_t>(r) <= 500u)
                     clip = static_cast<int>(static_cast<uint32_t>(r));
             }

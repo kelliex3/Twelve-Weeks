@@ -68,7 +68,6 @@ namespace net::match::dragon2013 {
         bool               g_sendingTick = false;
         int                g_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
         uint64_t NowMs() noexcept
@@ -223,7 +222,7 @@ namespace net::match::dragon2013 {
 
     void NoteSentHit(const uint8_t* buf, uint64_t len, uint8_t victim)
     {
-        if (ExtOwns() || g_sendingTick || !buf || len < core::kHitPacketLen)
+        if (g_sendingTick || !buf || len < core::kHitPacketLen)
             return;
         if (victim >= kMaxNetPlayers || victim == LocalSlot())
             return;
@@ -264,7 +263,7 @@ namespace net::match::dragon2013 {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || senderSlot >= kMaxNetPlayers) return;
+        if (senderSlot >= kMaxNetPlayers) return;
         core::Wire wire;
         if (!core::DecodeWire(data, size, wire)) return;
         if (!net::player_status::MatchLive()) return;
@@ -292,7 +291,6 @@ namespace net::match::dragon2013 {
 
     void Tick()
     {
-        if (ExtOwns()) return;
         RefreshConfig();
         const uint64_t now = NowMs();
         const bool inMatch = net::player_status::MatchLive();
@@ -361,7 +359,6 @@ namespace net::match::dragon2013 {
 
     void Reset()
     {
-        if (ExtOwns()) return;
         for (auto& burn : g_burn)
             core::Stop(burn);
         for (std::size_t i = 0; i < kVisCount; ++i) {

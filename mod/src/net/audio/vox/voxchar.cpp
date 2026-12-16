@@ -10,6 +10,12 @@
 // no live A/B was run in this workspace.
 
 #include "log.hpp"
+#include "engine/types/process.hpp"
+#include "engine/core/vtable.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/scan.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/addresses.hpp"
 
 #include "net/audio/vox/voxchar.hpp"
 
@@ -39,16 +45,6 @@ namespace net::audio::voxchar {
 
         namespace core = net::audio::voxchar::core;
 
-        constexpr uintptr_t kRvaSetCharacter = 0x336b20;
-        constexpr uint8_t kPrologue[18] = {
-            0x48, 0x89, 0x5C, 0x24, 0x10,       // mov [rsp+10],rbx
-            0x48, 0x89, 0x74, 0x24, 0x18,       // mov [rsp+18],rsi
-            0x55,                               // push rbp
-            0x57,                               // push rdi
-            0x41, 0x54,                         // push r12
-            0x41, 0x56,                         // push r14
-            0x41, 0x57                          // push r15
-        };
 
         SafetyHookInline g_hook;
         bool g_hookTried = false;
@@ -116,9 +112,9 @@ namespace net::audio::voxchar {
 
         bool CtlReadable(uintptr_t ctl) noexcept
         {
+            const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(ctl);
             return ctl != 0
-                && engine::ptr::Readable(ctl, 8)
-                && engine::ptr::Readable(ctl + 0x660, 8);
+                && engine::ptr::Readable(cc, sizeof *cc);
         }
 
         bool Alive(uintptr_t ctl, uintptr_t capturedVt) noexcept
@@ -131,21 +127,25 @@ namespace net::audio::voxchar {
 
         uintptr_t OwnerProcess(uintptr_t ctl) noexcept
         {
-            if (!engine::ptr::Readable(ctl + 0x50, 16)) return 0;
-            const uintptr_t slotPtr = *reinterpret_cast<const uintptr_t*>(ctl + 0x50);
-            const uint32_t gen = *reinterpret_cast<const uint32_t*>(ctl + 0x58);
+            const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(ctl);
+            if (!engine::ptr::Readable(cc, sizeof *cc)) return 0;
+            const uintptr_t slotPtr = cc->slot;
+            const uint32_t gen = cc->ownerId;
             if (!slotPtr || !engine::ptr::Readable(slotPtr, 16)) return 0;
-            const uintptr_t proc = *reinterpret_cast<const uintptr_t*>(slotPtr + 8);
-            if (!proc || !engine::ptr::Readable(proc + 0x94, 4)) return 0;
-            const uint32_t procGen = *reinterpret_cast<const uint32_t*>(proc + 0x94);
-            if (procGen != gen) return 0;
+            const auto* st = reinterpret_cast<const engine::types::SlotTable*>(slotPtr);
+            if (!engine::ptr::Readable(&st->process, sizeof st->process)) return 0;
+            const uintptr_t proc = st->process;
+            const auto* pr = reinterpret_cast<const engine::types::Process*>(proc);
+            if (!proc || !engine::ptr::Readable(&pr->id, sizeof pr->id)) return 0;
+            if (pr->id != gen) return 0;
             return proc;
         }
 
         uint64_t CtlCharacter(uintptr_t ctl) noexcept
         {
-            if (!engine::ptr::Readable(ctl + 0x660, 8)) return ~0ULL;
-            return *reinterpret_cast<const uint64_t*>(ctl + 0x660);
+            const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(ctl);
+            if (!engine::ptr::Readable(&cc->character, sizeof cc->character)) return ~0ULL;
+            return cc->character;
         }
 
         core::FemaleMode ReadFemaleModeFile() noexcept
@@ -267,17 +267,17 @@ namespace net::audio::voxchar {
             const uint64_t r = g_hook.fastcall<uint64_t>(ctl, key, flag);
             if (ctl) {
                 const uintptr_t c = reinterpret_cast<uintptr_t>(ctl);
-                if (engine::ptr::Readable(c + 0x660, 8)
-                    && *reinterpret_cast<const uint64_t*>(c + 0x660) == 0) {
-                    uintptr_t vt = 0;
-                    if (engine::ptr::Readable(c, 8))
-                        vt = *reinterpret_cast<const uintptr_t*>(c);
+                const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(c);
+                if (engine::ptr::Readable(&cc->character, sizeof cc->character)
+                    && cc->character == 0) {
+                    const uintptr_t vt = reinterpret_cast<uintptr_t>(
+                        engine::vtable::Of(reinterpret_cast<const void*>(c)));
                     if (VtImageValid(vt)) {
                         core::Observation obs;
                         obs.ctl = c;
                         obs.vt = vt;
                         obs.owner = 0;
-                        obs.nowMs = static_cast<uint64_t>(::GetTickCount64());
+                        obs.nowMs = static_cast<uint64_t>(engine::frame::Ms());
                         obs.alive = true;
                         obs.engineHasCharacter = false;
                         SpinGuard guard(g_lock);
@@ -299,16 +299,16 @@ namespace net::audio::voxchar {
                 TO1_LOG("[VOXCHAR] no module image bounds, not hooked\n");
                 return;
             }
-            const uintptr_t target = b.base + kRvaSetCharacter;
-            if (!engine::ptr::Readable(target, sizeof(kPrologue))
-                || std::memcmp(reinterpret_cast<const void*>(target), kPrologue, sizeof(kPrologue)) != 0) {
+            if (!engine::scan::Pinned(Patterns::SetCharacter,
+                    engine::exe::GameModule() + engine::addresses::kSetCharacter)) {
                 TO1_LOG("[VOXCHAR] SetCharacter prologue differs at %p, not hooked\n",
-                        reinterpret_cast<void*>(target));
+                        reinterpret_cast<void*>(engine::exe::At(engine::addresses::kSetCharacter)));
                 return;
             }
 
-            g_hook = safetyhook::create_inline(reinterpret_cast<void*>(target),
-                                               reinterpret_cast<void*>(&SetCharacterHook));
+            g_hook = safetyhook::create_inline(
+                engine::exe::At(engine::addresses::kSetCharacter),
+                reinterpret_cast<void*>(&SetCharacterHook));
             if (!g_hook) {
                 TO1_LOG("[VOXCHAR] SetCharacter hook install failed\n");
                 return;

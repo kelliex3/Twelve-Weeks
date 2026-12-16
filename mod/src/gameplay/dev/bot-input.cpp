@@ -72,7 +72,7 @@ namespace gameplay::bot {
             if (s == BotSelf() || NetPlayers::SlotIsFriendly(s)) continue;
             float p[8];
             if (!SlotLoc(s, p)) continue;
-            const float d = haveMe ? engine::math::SqHDistance(p, me) : 0.0f;
+            const float d = haveMe ? ::engine::math::SqHDistance(p, me) : 0.0f;
             if (d < bd) { bd = d; best = s; std::memcpy(loc8, p, sizeof p); }
         }
         return best;
@@ -100,9 +100,9 @@ namespace gameplay::bot {
     {
         float cp[3], cd[3];
         if (!engine::render_camera::Get(cp, cd)) return 1;
-        if (!(engine::math::SqHLength(cd) > 0.01f)) return 1;
+        if (!(::engine::math::SqHLength(cd) > 0.01f)) return 1;
         const float c = std::atan2(cd[0], cd[2]);
-        const float a = engine::math::WrapRadians(hd - c);
+        const float a = ::engine::math::WrapRadians(hd - c);
         PadStick(std::sin(a) * mag, std::cos(a) * mag, 0.0f, 0.0f);
         return 0;
     }
@@ -135,7 +135,7 @@ namespace gameplay::bot {
         if (!std::isfinite(me.Position.x) || !std::isfinite(tt.Position.x)) return 0.0f;
         const float a[3] = { me.Position.x, me.Position.y, me.Position.z };
         const float b[3] = { tt.Position.x, tt.Position.y, tt.Position.z };
-        return engine::math::Distance(a, b);
+        return ::engine::math::Distance(a, b);
     }
 
 } // namespace gameplay::bot

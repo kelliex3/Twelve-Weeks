@@ -4,6 +4,7 @@
 // No engine / Windows headers: standalone C++17 testable from mod/tests/flashlight_core_test.cpp.
 
 #include <cmath>
+#include "engine/core/math.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -186,7 +187,7 @@ namespace net::match::flashlight::core {
         r.sm[0] += (r.dir[0] - r.sm[0]) * 0.25f;
         r.sm[1] += (r.dir[1] - r.sm[1]) * 0.25f;
         r.sm[2] += (r.dir[2] - r.sm[2]) * 0.25f;
-        const float m = std::sqrt(r.sm[0] * r.sm[0] + r.sm[1] * r.sm[1] + r.sm[2] * r.sm[2]);
+        const float m = engine::math::Length(r.sm);
         if (m > 0.0f) {
             r.sm[0] /= m;
             r.sm[1] /= m;

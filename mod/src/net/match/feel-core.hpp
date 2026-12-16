@@ -183,7 +183,7 @@ namespace net::match::feel::core {
     {
         if (!posValid || !(frameMs > 0.0f)) return speed;
         const float dx = x - px, dz = z - pz;
-        float v = std::sqrt(dx * dx + dz * dz) * 1000.0f / frameMs;
+        float v = ::engine::math::Len2(dx, dz) * 1000.0f / frameMs;
         if (!std::isfinite(v) || v > kBloodTeleportSpeed) v = 0.0f;
         return speed + (v - speed) * kBloodSpeedEma;
     }

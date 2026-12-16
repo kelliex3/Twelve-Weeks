@@ -1,14 +1,13 @@
 // ported from tools/ext/blade_sfx.h
 
 #include "net/audio/bladesfx.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/audio/pcm.hpp"
 
 #include "log.hpp"
-
-#include <windows.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -39,12 +38,12 @@ namespace net::audio::bladesfx {
         {
             static float    v = 0.45f;
             static uint64_t last = 0;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = engine::frame::Ms();
             if (now - last <= kFileCacheMs)
                 return v;
             last = now;
             v = 0.45f;
-            if (FILE* f = engine::exe_side::Open("t2r-melee-sfx-gain.txt", "r")) {
+            if (std::FILE* f = engine::exe_side::Open("t2r-melee-sfx-gain.txt", "r")) {
                 int pc = 0;
                 if (std::fscanf(f, "%d", &pc) == 1 && pc >= 0 && pc <= 400)
                     v = pc / 100.0f;
@@ -77,7 +76,7 @@ namespace net::audio::bladesfx {
         if (cue < 0 || cue >= BC_N || !T2B_CUE[cue].count)
             return 0;
         const unsigned v =
-            T2B_CUE[cue].first + (rot++ * 5u + static_cast<unsigned>(GetTickCount64() >> 4))
+            T2B_CUE[cue].first + (rot++ * 5u + static_cast<unsigned>(engine::frame::Ms() >> 4))
                 % T2B_CUE[cue].count;
         const engine::pcm::Voice voice =
             engine::pcm::PlayAt(t2b_blob + T2B_WAVE[v].off, static_cast<int>(T2B_WAVE[v].n),
@@ -152,7 +151,7 @@ namespace net::audio::bladesfx {
 
     void PendingTick()
     {
-        const double now = static_cast<double>(GetTickCount64());
+        const double now = static_cast<double>(engine::frame::Ms());
         for (Pend& p : g_pend) {
             if (p.cue >= 0 && p.due && now >= p.due) {
                 if (now - p.due < 600.0)
@@ -189,7 +188,7 @@ namespace net::audio::bladesfx {
         if (post < BC_N) {
             for (Pend& p : g_pend)
                 if (!p.due) {
-                    p.due = static_cast<double>(GetTickCount64()) + kPostMs;
+                    p.due = static_cast<double>(engine::frame::Ms()) + kPostMs;
                     p.cue = post;
                     p.ent = vic;
                     std::snprintf(p.tag, sizeof p.tag, "%s", pair ? pair : "");

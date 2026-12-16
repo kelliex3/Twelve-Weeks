@@ -515,6 +515,11 @@ namespace NPC
         DC::Call<"character-highlight">(npc, 0, MEMORY::ALLOC_COLOR(r, g, b, a));
     }
 
+    uint64_t CLEAR_LOOK_AT(StringId64 npc)
+    {
+        return DC::Call<"npc-clear-look-at">(npc);
+    }
+
     bool IS_ALIVE(StringId64 npc)
     {
         return DC::Call<"npc-alive?">(npc);
@@ -528,6 +533,11 @@ namespace NPC
 
 namespace MELEE
 {
+    uint64_t IN_ATTACK(StringId64 entity)
+    {
+        return DC::Call<"character-in-melee-attack?">(entity);
+    }
+
     const char* GET_CURRENT_MELEE_ACTION_NAME(StringId64 entity)
     {
         return NdGameSdk::Sidbase::StringIdToStringInternal(DC::Call<"get-current-melee-action-name">(entity));

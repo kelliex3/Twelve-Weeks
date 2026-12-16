@@ -76,7 +76,6 @@ namespace net::match::expbow2013 {
         bool               g_hookOn = false;
         int                g_logN = 0;
 
-        bool ExtOwns() noexcept { return false; }
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
         uint64_t NowMs() noexcept
@@ -170,7 +169,7 @@ namespace net::match::expbow2013 {
 
         void EnsureHook() noexcept
         {
-            if (g_hookTried || ExtOwns() || NoDetonation()
+            if (g_hookTried || NoDetonation()
                 || ::engine::frame::Count() < 3)
                 return;
             g_hookTried = true;
@@ -383,7 +382,7 @@ namespace net::match::expbow2013 {
 
     void NoteDetonation(const float pos[3], bool launcher)
     {
-        if (ExtOwns() || !ValidPos(pos)) return;
+        if (!ValidPos(pos)) return;
         if (!net::player_status::MatchLive()) return;
 
         float at[3] = { pos[0], core::DetY(pos[1]), pos[2] };
@@ -416,7 +415,7 @@ namespace net::match::expbow2013 {
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
-        if (ExtOwns() || senderSlot >= kMaxNetPlayers) return;
+        if (senderSlot >= kMaxNetPlayers) return;
         if (senderSlot == LocalSlot()) return;
         if (!net::player_status::MatchLive()) return;
 
@@ -451,7 +450,6 @@ namespace net::match::expbow2013 {
 
     void Tick()
     {
-        if (ExtOwns()) return;
         EnsureHook();
         const uint64_t frame = NowFrame();
         const uint64_t now = NowMs();
@@ -481,7 +479,6 @@ namespace net::match::expbow2013 {
 
     void Reset()
     {
-        if (ExtOwns()) return;
         for (auto& f : g_filter) f = core::BurstFilter{};
         for (auto& tr : g_trackers) tr = core::ArrowTracker{};
         std::memset(g_trackerLauncher, 0, sizeof g_trackerLauncher);
