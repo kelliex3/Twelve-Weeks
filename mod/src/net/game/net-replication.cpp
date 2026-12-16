@@ -26,7 +26,7 @@
 #include "glass.hpp"
 #include "net/game/peertrust.hpp"
 #include "engine/core/weapon-def.hpp"
-#include "gunlimit/gunlimit.hpp"
+#include "net/match/gunlimit/gunlimit.hpp"
 #include "helpcall/helpcall.hpp"
 #include "interrogation/interrogation.hpp"
 #include "interrogation_hud/interrogation-hud.hpp"

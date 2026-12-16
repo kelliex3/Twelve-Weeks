@@ -42,7 +42,7 @@ namespace net::ui::gearup13 {
   void LocalSkillRows(uint8_t id[4], uint8_t lv[4]) noexcept;
   int LocalSkillLevel(int id) noexcept;
 
-  // ---- gunlimit seams (net/gunlimit/gunlimit.cpp calls these; no header cycle -
+  // ---- gunlimit seams (net/match/gunlimit/gunlimit.cpp calls these; no header cycle -
   // gearup13.hpp does not include gunlimit.hpp and vice versa) ----------------
 
   // The limit mask of loadout idx: bit i set when any of its 3 weapon rows

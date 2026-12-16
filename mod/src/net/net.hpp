@@ -12,7 +12,7 @@
 #include "net/chat/chat.hpp"
 #include "net/game/net_game.hpp"
 #include "net/match/gift/gift.hpp"
-#include "net/gunlimit/gunlimit.hpp"
+#include "net/match/gunlimit/gunlimit.hpp"
 #include "net/helpcall/helpcall.hpp"
 #include "net/interrogation/interrogation.hpp"
 #include "net/interrogation_hud/interrogation-hud.hpp"

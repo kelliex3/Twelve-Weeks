@@ -388,7 +388,7 @@ enum class NetDaemonOp : uint8_t {
   // Per-team gun limit (tools/ext/gunlimit.c, op 0xDE / 0xDF): [64B token][u16 mask] ->
   // "on=.. team=.. mask=.. deny=.. full=.. pend=..".
   kGunlimitReq  = 0xDE,  // [64B token][u16 intended limit mask] -> kGunlimitRep
-  kGunlimitRep  = 0xDF,  // key=value reply, parsed by net/gunlimit/gunlimit-core.hpp
+  kGunlimitRep  = 0xDF,  // key=value reply, parsed by net/match/gunlimit/gunlimit-core.hpp
   // Interrogation mode (tools/ext/interrogation.c, op 0xDC / 0xDD): [64B token][u8 sub][u16 seq][u8 arg] ->
   // key=value reply.
   kInterrogatReq = 0xDC,  // [64B token][u8 sub][u16 seq][u8 arg] -> kInterrogatRep
