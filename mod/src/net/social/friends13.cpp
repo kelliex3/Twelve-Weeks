@@ -362,7 +362,7 @@ namespace net::friends13 {
                 g_keyCur[i] = engine::text_input::Down(i);   // one shared sampler (native hooks when ext absent)
             }
         }
-        bool KeyDown(int vk) { return g_keyCur[vk & 0xff]; }
+        bool KeyHeld(int vk) { return g_keyCur[vk & 0xff]; }
         bool KeyEdge(int vk) { return g_keyCur[vk & 0xff] && !g_keyPrev[vk & 0xff]; }
 
         void SampleMenu()
@@ -1238,11 +1238,11 @@ namespace net::friends13 {
                 case engine::window::kHome: g_panel.msgCaret = 0; g_panel.msgEditMs = now; break;
                 case engine::window::kEnd: g_panel.msgCaret = g_panel.msgLen; g_panel.msgEditMs = now; break;
                 default:
-                    if (!KeyDown(engine::window::kControl) && key.ch >= 0x20) MsgPut(key.ch);
+                    if (!KeyHeld(engine::window::kControl) && key.ch >= 0x20) MsgPut(key.ch);
                     break;
                 }
             }
-            if (KeyDown(engine::window::kControl) && KeyEdge('V')) MsgPaste();
+            if (KeyHeld(engine::window::kControl) && KeyEdge('V')) MsgPaste();
             if (cancel) MsgTypingStop();
             else if (send) MsgSendTyped();
         }
@@ -1932,23 +1932,23 @@ namespace net::friends13 {
             // letter that reads as menu-back (escape rebound to e.g. C) cannot
             // cancel typing; only a real menu-back with no typing key down
             // (pad B / right click) cancels.
-            if (KeyDown(engine::window::kBack)) g_panel.bsMs = now;
+            if (KeyHeld(engine::window::kBack)) g_panel.bsMs = now;
             for (int vk = 0x30; vk <= 0x6F; vk++)
                 if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F)) {
-                    if (KeyDown(vk)) { g_panel.bsMs = now; break; }
+                    if (KeyHeld(vk)) { g_panel.bsMs = now; break; }
                 }
             for (int vk = 0xBA; vk <= 0xDF; vk++)
-                if (vk <= 0xC0 || vk >= 0xDB) { if (KeyDown(vk)) { g_panel.bsMs = now; break; } }
-            if (KeyDown(engine::window::kSpace)) g_panel.bsMs = now;
+                if (vk <= 0xC0 || vk >= 0xDB) { if (KeyHeld(vk)) { g_panel.bsMs = now; break; } }
+            if (KeyHeld(engine::window::kSpace)) g_panel.bsMs = now;
             if (KeyEdge(engine::window::kLeft))  g_panel.caret = PrevCh(g_panel.caret);
             if (KeyEdge(engine::window::kRight)) g_panel.caret = NextCh(g_panel.caret);
             if (KeyEdge(engine::window::kHome))  g_panel.caret = 0;
             if (KeyEdge(engine::window::kEnd))   g_panel.caret = g_panel.blen;
             if (KeyEdge(engine::window::kBack))  Cut(PrevCh(g_panel.caret), g_panel.caret);
             if (KeyEdge(engine::window::kDelete)) Cut(g_panel.caret, NextCh(g_panel.caret));
-            if (KeyDown(engine::window::kControl) && KeyEdge('V')) Paste();
+            if (KeyHeld(engine::window::kControl) && KeyEdge('V')) Paste();
             else {
-                const bool shift = KeyDown(engine::window::kShift);
+                const bool shift = KeyHeld(engine::window::kShift);
                 for (int vk = '0'; vk <= 'Z'; vk++) {
                     if (!KeyEdge(vk)) continue;
                     int c = VkChar(vk, shift);
@@ -2071,7 +2071,7 @@ namespace net::friends13 {
 
             if (g_panel.typing) {
                 TypingTick(now);
-                const bool kbBs = KeyDown(engine::window::kBack) || (g_panel.bsMs && now - g_panel.bsMs < 300);
+                const bool kbBs = KeyHeld(engine::window::kBack) || (g_panel.bsMs && now - g_panel.bsMs < 300);
                 if (esc || (back && !kbBs)) { TypingStop(); esc = back = false; }   // build-202 R-J9TL
                 else if (KeyEdge(engine::window::kReturn)) SendTyped();
                 else if (click && !g_hvBack

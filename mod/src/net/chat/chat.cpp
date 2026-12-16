@@ -24,6 +24,7 @@
 // packet / filter / JSON core is chat-core.hpp with its own standalone test.
 
 #include "chat.hpp"
+#include "chat-internal.hpp"
 #include "net/match/match.hpp"
 #include "chat-core.hpp"
 
@@ -59,25 +60,15 @@
 #include <cstring>
 
 namespace net::chat {
+    using namespace detail;
 
-    namespace {
+    namespace detail {
 
         using core::Channel;
         using core::kLineBytes;
 
-        constexpr int    kChannels   = 4;       // MATCH / TEAM / PARTY / LOBBY
-        constexpr int    kKeep       = 40;      // ext CH_KEEP
-        constexpr int    kTabCount   = 3;       // HUD / ESC tabs (LOBBY is menu-only)
-        constexpr uint64_t kIdleMs   = 8000;
-        constexpr uint64_t kFadeMs   = 600;
         constexpr uint64_t kPollMs   = 2000;
-        constexpr float  kFit        = 0.94f;
         constexpr float  kFitField   = 0.98f;
-        constexpr float  kTabGap     = 1.5f;
-        constexpr int    kRows       = 8;
-        constexpr size_t kRowBytes   = kLineBytes + 96;
-        constexpr size_t kArgCap     = kLineBytes + 4;
-        constexpr size_t kReplyCap   = 24000;
         constexpr size_t kQueueCap   = 6;
         constexpr uint64_t kMutePollMs = 60000;   // S_MUTE "am I muted" once a minute
 
@@ -88,9 +79,6 @@ namespace net::chat {
         // default #E6E6E6 - nothing else uses purple. (Twelve-Weeks-Main 5c1f540 CH_ADMIN_COL.)
         const char* const kAdminCol = "#B070E0";
 
-        const char* const kTabEn[kChannels] = { "MATCH", "TEAM", "PARTY", "LOBBY" };
-        const char* const kTabPl[kChannels] = { "MECZ", "DRUŻYNA", "GRUPA", "LOBBY" };
-        const char* const kCol[kChannels]   = { "#D7D7D7", "#48A8D8", "#D9D86A", "#8FB0C8" };
 
         uint64_t Now() { return ::GetTickCount64(); }
         bool Pl() { return engine::locale::IsPolish(); }
@@ -113,25 +101,6 @@ namespace net::chat {
         const char* TabName(int c) { return Pl() ? kTabPl[c] : kTabEn[c]; }
 
         // ---- line stores ----------------------------------------------------------------
-        struct Line {
-            char     who[48]{};
-            char     text[kLineBytes]{};
-            const char* col = "#E6E6E6";
-            uint64_t ms = 0;
-            int      team = 0;   // the tab a line shown on MATCH too came from (kTeam / kParty), 0 = its own
-        };
-
-        struct Store {
-            std::array<Line, kKeep> lines[kChannels]{};
-            int    n[kChannels]{};
-            int    tab = Channel::kMatch;
-            int    dot[kChannels]{};
-            uint64_t lastMs[kChannels]{};
-            unsigned gen = 0;
-        };
-
-        Store g_store;
-
         // Admin lines (5c1f540 CH_S_ACHAT): last admin line id seen; the server is too
         // old for admin lines (no more polls this match); next admin poll.
         int      g_adminLast = 0;
@@ -240,7 +209,6 @@ namespace net::chat {
         }
 
         // ---- rows (a long line wraps into several rows, bottom aligned) -------------------
-        using Row = char[kRowBytes];
 
         int LineRows(const Line& l, float maxw, float pt, Row* out)
         {
@@ -355,24 +323,6 @@ namespace net::chat {
         // ---- the one editor --------------------------------------------------------------
         enum class EditResult { None, Send, Cancel, Tab, Up, Down, PgUp, PgDn };   // CED_* + 5c1f540 CED_UP/DOWN/PGUP/PGDN
 
-        struct Editor {
-            bool     on = false;
-            char     buf[kLineBytes]{};
-            int      len = 0, caret = 0, nch = 0, scroll = 0;
-            uint64_t t0 = 0, edit = 0;
-        };
-
-        int g_where = 0;      // 1 HUD, 2 ESC menu, 3 FIND MATCH / MP menu
-        Editor g_ed;
-
-        // Rows the open box is scrolled back (0 = the newest at the bottom); only while
-        // typing, every box starts at the newest (5c1f540 g_ch_scroll). The top is
-        // clamped by the row builder (TabRowsOff). Scrolled-back keys Up / Down a row,
-        // Page Up / Down a box (CED_*). The ext's mouse-wheel / d-pad scrolling has no
-        // native seam here (no wheel_notches / pad_state in engine::window / engine::pad
-        // for this panel) - keyboard only; honest gap, not faked.
-        int g_scroll = 0;
-
         void ScrollBy(int d)
         {
             const int was = g_scroll;
@@ -485,48 +435,6 @@ namespace net::chat {
         }
 
         // ---- server RPC (chat-sized 0xD8 argument, one request at a time) ------------------
-        struct Job {
-            uint8_t req[64 + 3 + kArgCap]{};
-            int     n = 0;
-            uint8_t sub = 0;
-        };
-
-        std::atomic<int> g_busy{ 0 }, g_have{ 0 }, g_replyLen{ 0 };
-        Job              g_job;
-        char             g_reply[kReplyCap + 16]{};
-
-        DWORD WINAPI Worker(LPVOID)
-        {
-            Job job = g_job;
-            int result = 3;
-            sockaddr_in a{};
-            if (net::daemon::Addr(&a)) {
-                uint8_t frame[2 + 1 + sizeof(job.req)]{};
-                const int n = job.n + 1;
-                frame[0] = static_cast<uint8_t>(n);
-                frame[1] = static_cast<uint8_t>(n >> 8);
-                frame[2] = static_cast<uint8_t>(NetDaemonOp::kFriendsRequest);
-                std::memcpy(frame + 3, job.req, static_cast<size_t>(job.n));
-                char rep[kReplyCap + 16];
-                int sent = 0;
-                const int got = net::daemon::Rpc(a, frame, n + 2, rep,
-                    static_cast<int>(sizeof rep) - 1, 2500, 3000, 3000, &sent);
-                if (sent) result = 2;
-                const int len = got >= 3
-                    ? (static_cast<unsigned char>(rep[0]) | (static_cast<unsigned char>(rep[1]) << 8))
-                    : 0;
-                if (len >= 2 && got >= len + 2
-                    && static_cast<uint8_t>(rep[2]) == static_cast<uint8_t>(NetDaemonOp::kFriendsReply)
-                    && static_cast<size_t>(len - 1) < kReplyCap) {
-                    std::memcpy(g_reply, rep + 3, static_cast<size_t>(len) - 1);
-                    g_replyLen.store(len - 1);
-                    result = 1;
-                }
-            }
-            g_have.store(result);
-            g_busy.store(0);
-            return 0;
-        }
 
         bool Request(uint8_t sub, const char* arg)
         {
@@ -576,7 +484,6 @@ namespace net::chat {
 
         int  g_partyLast = -1, g_lobbyLast = -1, g_lobbyKey = 0;
         uint64_t g_pollAt = 0, g_lobbyPollAt = 0;
-        bool g_menuUp = false;
 
         bool InParty() { return net::friends13::InParty(); }
 
@@ -964,470 +871,7 @@ namespace net::chat {
                 end - g_ed.caret, g_ed.buf + g_ed.caret);
         }
 
-        // ---- flicker-free text leaves (ext chtw_t, overlapped swap) ------------------------
-        void SetTextSafe(uint64_t w, const char* s)
-        {
-            if (w) engine::widget::SetText(w, s && *s ? s : " ");  // an empty write leaves the old text
-        }
-
-        class Twin {
-        public:
-            void Bind(uint64_t a, uint64_t b, const char* init, bool visible, int lead)
-            {
-                m_a = a; m_b = b; m_vis = visible; m_lead = lead;
-                m_shb = m_pend = false;
-                m_at = 0;
-                std::snprintf(m_want, sizeof m_want, "%s", init ? init : "");
-                SetTextSafe(a, m_want);
-                if (b) SetTextSafe(b, m_want);
-                Show();
-            }
-            uint64_t A() const { return m_a; }
-            uint64_t B() const { return m_b; }
-            bool Has() const { return m_a != 0; }
-
-            void Text(const char* s)
-            {
-                if (!m_a || !s || !std::strcmp(m_want, s)) return;
-                std::snprintf(m_want, sizeof m_want, "%s", s);
-                if (!m_b) { SetTextSafe(m_a, m_want); return; }
-                if (!m_pend) Write();
-            }
-            void Visible(bool on)
-            {
-                if (!m_a || m_vis == on) return;
-                m_vis = on;
-                Show();
-            }
-            void Tick()
-            {
-                if (!m_a || !m_b || !m_pend
-                    || engine::frame::Count() - m_at < static_cast<uint64_t>(m_lead)) return;
-                m_pend = false;
-                m_shb = !m_shb;
-                Show();
-                if (std::strcmp(m_want, m_written)) Write();
-            }
-            void Reset() { *this = Twin{}; }
-
-        private:
-            void Show()
-            {
-                if (!m_a) return;
-                if (!m_b) { engine::widget::Visible(m_a, m_vis); return; }
-                engine::widget::Visible(m_shb ? m_b : m_a, m_vis);
-                engine::widget::Visible(m_shb ? m_a : m_b, m_vis && m_pend);
-            }
-            void Write()
-            {
-                SetTextSafe(m_shb ? m_a : m_b, m_want);
-                std::snprintf(m_written, sizeof m_written, "%s", m_want);
-                m_pend = true;
-                m_at = engine::frame::Count();
-                Show();
-            }
-            uint64_t m_a = 0, m_b = 0, m_at = 0;
-            bool     m_shb = false, m_pend = false, m_vis = true;
-            int      m_lead = 2;
-            char     m_want[kRowBytes]{}, m_written[kRowBytes]{};
-        };
-
-        // ---- HUD leaves -------------------------------------------------------------------
-        enum HLeaf {
-            kBox, kBg, kBgI, kLbl, kT0, kT1, kT2, kU0, kU1, kU2,
-            kL0, kL1, kL2, kL3, kL4, kFld, kFu0, kFu1, kFu2, kFtx, kFch, kHint, kIdl, kN
-        };
-        const char* const kHLeaf[kN] = {
-            nullptr, "chBg", "chBgI", "chLbl", "chT0", "chT1", "chT2", "chU0", "chU1", "chU2",
-            "chL0", "chL1", "chL2", "chL3", "chL4", "chFld", "chFu0", "chFu1", "chFu2",
-            "chFtx", "chFch", "chHint", "chIdl"
-        };
-
-        uint64_t g_hudLeaf[kN]{};
-        Twin     g_hudTwin[kN];
-        bool     g_hudResolved = false;
-        bool     IsTwin(int i) { return (i >= kL0 && i <= kL4) || i == kFtx; }
-
-        uint64_t HudLeaf(const char* base, const char* leaf)
-        {
-            char rel[96];
-            if (leaf) std::snprintf(rel, sizeof rel, "%s.%s", base, leaf);
-            else      std::snprintf(rel, sizeof rel, "%s", base);
-            uint64_t w = engine::widget::Hud(rel);
-            if (w) return w;
-            // Older widget paks had the box under currency-hud. Both resolve through
-            // the shared seam; neither is written when the definitions are absent.
-            if (leaf) std::snprintf(rel, sizeof rel, "chatHud.chatBox.%s", leaf);
-            else      std::snprintf(rel, sizeof rel, "chatHud.chatBox");
-            return engine::widget::Hud(rel);
-        }
-
-        void ResolveHud()
-        {
-            if (g_hudResolved) return;
-            uint64_t box = engine::widget::Hud("t2rChat.chatBox");
-            const char* base = "t2rChat.chatBox";
-            if (!box) {
-                box = engine::widget::Hud("chatHud.chatBox");
-                base = "chatHud.chatBox";
-            }
-            if (!box) return;
-            g_hudLeaf[kBox] = box;
-            for (int i = 1; i < kN; i++) {
-                g_hudLeaf[i] = HudLeaf(base, kHLeaf[i]);
-                if (!g_hudLeaf[i] || !IsTwin(i)) continue;
-                char twin[96];
-                std::snprintf(twin, sizeof twin, "%sB", kHLeaf[i]);
-                g_hudTwin[i].Bind(g_hudLeaf[i], HudLeaf(base, twin), "", false, 2);
-            }
-            g_hudResolved = true;
-        }
-
-        void HudText(int i, const char* s)
-        {
-            if (!g_hudLeaf[i]) return;
-            if (IsTwin(i)) { g_hudTwin[i].Text(s); return; }
-            engine::widget::SetText(g_hudLeaf[i], s && *s ? s : " ");
-        }
-
-        void HudVisible(int i, bool on)
-        {
-            if (!g_hudLeaf[i]) return;
-            if (IsTwin(i)) g_hudTwin[i].Visible(on);
-            else engine::widget::Visible(g_hudLeaf[i], on);
-        }
-
-        constexpr float kHLinePt = 40.0f, kHLineW = 1012.0f;
-        constexpr float kHFldX = 36.0f, kHChR = 1040.0f, kHChPt = 28.0f;
-        constexpr float kHTabsR = 1044.0f, kHTabPt = 30.0f, kHTabY = 44.0f;
-        constexpr float kHUnderY = 70.0f, kHChGap = 28.0f, kHRuleW = 200.0f;
-        constexpr float kHRowY0 = 116.0f, kHRowDy = 62.0f, kHIdleDy = 36.0f;
-
-        float FieldWidth(float x0, float nameRight, float namePt, int tab)
-        {
-            const float w = nameRight - Width(TabName(tab), namePt) - kHChGap - x0;
-            return w > 0.0f ? w : 0.0f;
-        }
-
-        void HudTick(uint64_t now, bool show)
-        {
-            if (!show) {
-                if (g_hudLeaf[kBox]) HudVisible(kBox, false);
-                return;
-            }
-            ResolveHud();
-            if (!g_hudLeaf[kBox]) return;
-            for (int i = kL0; i < kN; i++) if (IsTwin(i)) g_hudTwin[i].Tick();
-
-            const bool typing = g_ed.on && g_where == 1;
-            const int tab = g_store.tab;
-            const uint64_t age = g_store.lastMs[tab] ? now - g_store.lastMs[tab] : ~0ULL;
-            float a = typing ? 1.0f
-                : age < kIdleMs ? 1.0f
-                : age < kIdleMs + kFadeMs ? 1.0f - static_cast<float>(age - kIdleMs) / static_cast<float>(kFadeMs)
-                : 0.0f;
-            if (!typing && !g_store.n[tab]) a = 0.0f;
-            const int q = static_cast<int>(a * 20.0f + 0.5f);
-            engine::widget::Alpha(g_hudLeaf[kBox], q / 20.0f);
-            HudVisible(kBox, q > 0);
-            if (q <= 0) return;
-
-            for (int i = kBg; i < kN; i++) {
-                bool on = true;
-                if (i == kBgI || i == kIdl) on = !typing;
-                else if (i == kBg || i == kLbl || (i >= kT0 && i <= kT2)
-                      || i == kFld || i == kFtx || i == kFch || i == kHint) on = typing;
-                else if (i >= kU0 && i <= kU2) on = typing && i - kU0 == tab;
-                else if (i >= kFu0 && i <= kFu2) on = typing && i - kFu0 == tab;
-                else if (i == kL0 || i == kL1) on = typing;
-                HudVisible(i, on);
-            }
-
-            const int nl = typing ? 5 : 3;
-            Row rows[5];
-            {   // scrolled back g_scroll rows while typing; clamps g_scroll to what the tab holds
-                const int off = TabRowsOff(tab, kHLineW * kFit, kHLinePt, rows + 5 - nl, nl, typing ? g_scroll : 0);
-                if (typing) g_scroll = off;
-            }
-            for (int k = 2; k < 5; k++) {
-                const float y = kHRowY0 + kHRowDy * static_cast<float>(k)
-                    + (typing ? 0.0f : kHIdleDy);
-                if (g_hudTwin[kL0 + k].A()) engine::widget::Pivot(g_hudTwin[kL0 + k].A(), 32.0f, y);
-                if (g_hudTwin[kL0 + k].B()) engine::widget::Pivot(g_hudTwin[kL0 + k].B(), 32.0f, y);
-            }
-            for (int k = 0; k < 5; k++) HudText(kL0 + k, k < 5 - nl ? "" : rows[k]);
-
-            if (typing) {
-                char names[kTabCount][96];
-                TabsText(names);
-                float x[kTabCount], w[kTabCount];
-                TabsPack(names, kHTabsR, kHTabPt, x, w);
-                for (int c = 0; c < kTabCount; c++) {
-                    HudText(kT0 + c, names[c]);
-                    if (g_hudLeaf[kT0 + c]) engine::widget::Pivot(g_hudLeaf[kT0 + c], x[c], kHTabY);
-                }
-                if (g_hudLeaf[kU0 + tab]) {
-                    const float px = x[tab] - Width(names[tab], kHTabPt);
-                    engine::widget::Pivot(g_hudLeaf[kU0 + tab], px, kHUnderY);
-                    engine::widget::Scale(g_hudLeaf[kU0 + tab], w[tab] / kHRuleW, 1.0f);
-                }
-                HudText(kLbl, Pl() ? "CZAT" : "CHAT");
-                char ed[kLineBytes + 96];
-                EditorView(ed, sizeof ed, now,
-                    FieldWidth(kHFldX, kHChR, kHChPt, tab), kHLinePt);
-                HudText(kFtx, ed);
-                char b[kRowBytes];
-                std::snprintf(b, sizeof b, "<font color=%c%s%c>%s</font>",
-                    34, kCol[tab], 34, TabName(tab));
-                HudText(kFch, b);
-                HudText(kHint, Pl()
-                    ? "<font color=\"#E8E8E8\">ENTER</font> WYŚLIJ      <font color=\"#E8E8E8\">TAB</font> ZMIEŃ KANAŁ      <font color=\"#E8E8E8\">ESC</font> ZAMKNIJ"
-                    : "<font color=\"#E8E8E8\">ENTER</font> SEND      <font color=\"#E8E8E8\">TAB</font> SWITCH TAB      <font color=\"#E8E8E8\">ESC</font> CLOSE");
-            } else {
-                char b[kRowBytes];
-                std::snprintf(b, sizeof b, "<font color=%c%s%c>%s</font>",
-                    34, kCol[tab], 34, TabName(tab));
-                HudText(kIdl, b);
-            }
-        }
-
-        // ---- ESC menu block ---------------------------------------------------------------
-        constexpr float kPTabR = 1060.0f, kPTabPt = 25.5f, kPTabY = 30.0f;
-        constexpr float kPUnderY = 58.0f, kPLinePt = 31.5f, kPLineW = 1004.0f;
-        constexpr float kPFldPt = 27.0f, kPFldX = 34.0f, kPChR = 1034.0f, kPChPt = 24.0f;
-
-        uint64_t g_pauseGrp = 0;
-        Twin     g_pauseTwin[5];
-        unsigned g_pauseUiGen = 0;
-
-        void PageText(const char* rel, const char* s)
-        {
-            const uint64_t w = engine::widget::Page(rel);
-            if (w) engine::widget::SetText(w, s && *s ? s : " ");
-        }
-        void PageVisible(const char* rel, bool on)
-        {
-            const uint64_t w = engine::widget::Page(rel);
-            if (w) engine::widget::Visible(w, on);
-        }
-        void PagePivot(const char* rel, float x, float y)
-        {
-            const uint64_t w = engine::widget::Page(rel);
-            if (w) engine::widget::Pivot(w, x, y);
-        }
-
-        void PauseBind()
-        {
-            char p[80], pb[88];
-            for (int k = 0; k < 5; k++) {
-                std::snprintf(p, sizeof p, k < 4 ? "anim-group.pzChat.pcL%d" : "anim-group.pzChat.pcFtx", k);
-                std::snprintf(pb, sizeof pb, "%sB", p);
-                g_pauseTwin[k].Bind(engine::widget::Page(p), engine::widget::Page(pb),
-                    "", true, 4);
-            }
-        }
-
-        void PauseTick(uint64_t now, bool onPause)
-        {
-            const uint64_t g = onPause && PauseOwns() ? engine::widget::Page("anim-group.pzChat") : 0;
-            if (!g) {
-                g_pauseGrp = 0;
-                if (g_where == 2) StopEditor("ESC menu left");
-                return;
-            }
-            for (Twin& t : g_pauseTwin) t.Tick();
-            const unsigned uiGen = static_cast<unsigned>(engine::frame::Count() >> 8);
-            if (g != g_pauseGrp || uiGen != g_pauseUiGen) {
-                g_pauseGrp = g;
-                g_pauseUiGen = uiGen;
-                PauseBind();
-                PageText("anim-group.pzChat.pcSec", Pl() ? "CZAT" : "CHAT");
-                engine::widget::Visible(g, true);
-            }
-            const bool typing = g_ed.on && g_where == 2;
-            const int tab = g_store.tab;
-            char names[kTabCount][96];
-            TabsText(names);
-            float x[kTabCount], w[kTabCount];
-            TabsPack(names, kPTabR, kPTabPt, x, w);
-            for (int c = 0; c < kTabCount; c++) {
-                char p[80];
-                std::snprintf(p, sizeof p, "anim-group.pzChat.pcT%d", c);
-                PageText(p, names[c]);
-                PagePivot(p, x[c], kPTabY);
-                std::snprintf(p, sizeof p, "anim-group.pzChat.pcU%d", c);
-                PageVisible(p, c == tab);
-                std::snprintf(p, sizeof p, "anim-group.pzChat.pcFu%d", c);
-                PageVisible(p, c == tab);
-            }
-            Row rows[4];
-            {   // scrolled back g_scroll rows while typing
-                const int off = TabRowsOff(tab, kPLineW * kFit, kPLinePt, rows, 4, typing ? g_scroll : 0);
-                if (typing) g_scroll = off;
-            }
-            for (int k = 0; k < 4; k++) g_pauseTwin[k].Text(rows[k]);
-            if (typing) {
-                char b[kLineBytes + 96];
-                EditorView(b, sizeof b, now,
-                    FieldWidth(kPFldX, kPChR, kPChPt, tab), kPFldPt);
-                g_pauseTwin[4].Text(b);
-            } else {
-                g_pauseTwin[4].Text(Pl()
-                    ? "<font color=\"#6E7074\">ENTER - PISZ,  TAB - ZMIEŃ</font>"
-                    : "<font color=\"#6E7074\">ENTER to type,  TAB switch</font>");
-            }
-            char b[kRowBytes];
-            std::snprintf(b, sizeof b, "<font color=%c%s%c>%s</font>",
-                34, kCol[tab], 34, TabName(tab));
-            PageText("anim-group.pzChat.pcFch", b);
-
-            // P FRIENDS unread badge: the ext's prompt layout is owned by clancard; the
-            // native port only drives the authored badge leaves when they exist.
-            if (net::friends13::Enabled()) {
-                const int unread = net::friends13::UnreadTotal();
-                PageVisible("anim-group.pzPBadge", unread > 0);
-                if (unread > 0) {
-                    char t[8];
-                    std::snprintf(t, sizeof t, "%d", std::min(unread, 9));
-                    PageText("anim-group.pzPBadge.pzPBadgeTx", t);
-                }
-            } else PageVisible("anim-group.pzPBadge", false);
-        }
-
-        // ---- MP / FIND MATCH panel ---------------------------------------------------------
-        constexpr float kMTabR = 1126.0f, kMTabPt = 30.0f;
-        constexpr float kMLinePt = 30.0f, kMLineW = 1070.0f;
-        constexpr float kMHdrH = 88.0f, kMUnderY = kMHdrH / 2.0f + 24.0f;
-
-        uint64_t g_menuGrp = 0;
-        Twin     g_menuTwin[5];
-        unsigned g_menuUiGen = 0;
-        int      g_menuTab = Channel::kParty;
-
-        void MenuBind()
-        {
-            char p[80], pb[88];
-            for (int k = 0; k < 5; k++) {
-                std::snprintf(p, sizeof p, k < 4 ? "anim-group.mnChat.mcL%d" : "anim-group.mnChat.mcFtx", k);
-                std::snprintf(pb, sizeof pb, "%sB", p);
-                g_menuTwin[k].Bind(engine::widget::Page(p), engine::widget::Page(pb),
-                    "", true, 4);
-            }
-        }
-
-        void MenuTicks(uint64_t now, bool inMatch)
-        {
-            const uint64_t top = engine::widget::TopPage();
-            const bool enabled = !inMatch && engine::flag::Absent("t2r-no-chat.txt")
-                && (top == engine::widget::PageId("main-menu")
-                    || top == engine::widget::PageId("find-match-menu"));
-            const uint64_t g = enabled ? engine::widget::Page("anim-group.mnChat") : 0;
-            g_menuUp = g != 0;
-            const bool foc = engine::window::Focused();
-            const bool party = g_menuUp && InParty();
-            const bool lobby = g_menuUp && InLobby();
-
-            // Enter is consumed here while the panel can open, exactly like the ext's
-            // Enter-only catcher: SPACE / the pad still select the menu row.
-            const bool enter = engine::text_input::TakeEdge(engine::window::kReturn);
-            if (g_ed.on && g_where == 3) {
-                if (!enabled) StopEditor("MP menu left");
-                else if (!foc) StopEditor("game lost focus");
-                else if (!party && !lobby) StopEditor("not in a party or a lobby any more");
-                else HandleEditor(now);
-            // (not under REPORT PLAYER - its keys are the box's; 5c1f540 !g_rp_up;
-            // native seam net::report::Active)
-            } else if (enter && (party || lobby) && !net::report::Active()) {
-                g_store.tab = g_menuTab == Channel::kLobby && lobby ? Channel::kLobby
-                    : party ? Channel::kParty : Channel::kLobby;
-                // muted: the line says so, the typing line never opens (5c1f540)
-                if (MuteLeft()) MuteNote(g_store.tab);
-                else StartEditor(3, now);
-            }
-            if (!g) { g_menuGrp = 0; return; }
-
-            static bool wasLobby = false;
-            if (g_ed.on && g_where == 3)
-                g_menuTab = g_store.tab == Channel::kLobby && lobby ? Channel::kLobby : Channel::kParty;
-            else if (lobby != wasLobby) g_menuTab = lobby ? Channel::kLobby : Channel::kParty;
-            else if (!lobby) g_menuTab = Channel::kParty;
-            wasLobby = lobby;
-
-            for (Twin& t : g_menuTwin) t.Tick();
-            const unsigned uiGen = static_cast<unsigned>(engine::frame::Count() >> 8);
-            if (g != g_menuGrp || uiGen != g_menuUiGen) {
-                g_menuGrp = g;
-                g_menuUiGen = uiGen;
-                MenuBind();
-                PageText("anim-group.mnChat.mcHdr", Pl() ? "CZAT" : "CHAT");
-                engine::widget::Visible(g, true);
-            }
-
-            const float r = kMTabR;
-            const float wl = Width(TabName(Channel::kLobby), kMTabPt);
-            const float wp = Width(TabName(Channel::kParty), kMTabPt);
-            const float rp = lobby ? r - wl - kTabGap * kMTabPt : r;
-            char t[160];
-            std::snprintf(t, sizeof t, "<font color=%c%s%c>%s</font>", 34,
-                g_menuTab == Channel::kParty ? kCol[Channel::kParty] : "#6E7074", 34,
-                TabName(Channel::kParty));
-            PageText("anim-group.mnChat.mcT0", t);
-            PagePivot("anim-group.mnChat.mcT0", rp, kMHdrH / 2.0f);
-            PageVisible("anim-group.mnChat.mcU0", g_menuTab == Channel::kParty);
-            PageVisible("anim-group.mnChat.mcT1", lobby);
-            PageVisible("anim-group.mnChat.mcU1", lobby && g_menuTab == Channel::kLobby);
-            if (lobby) {
-                std::snprintf(t, sizeof t, "<font color=%c%s%c>%s</font>", 34,
-                    g_menuTab == Channel::kLobby ? kCol[Channel::kLobby] : "#6E7074", 34,
-                    TabName(Channel::kLobby));
-                PageText("anim-group.mnChat.mcT1", t);
-            }
-            if (g_menuTab == Channel::kLobby)
-                PagePivot("anim-group.mnChat.mcU1", r - wl, kMUnderY);
-            else
-                PagePivot("anim-group.mnChat.mcU0", rp - wp, kMUnderY);
-
-            const bool typing = g_ed.on && g_where == 3;
-            Row rows[4];
-            {   // scrolled back g_scroll rows while typing
-                const int off = TabRowsOff(g_menuTab, kMLineW * kFit, kMLinePt, rows, 4, typing ? g_scroll : 0);
-                if (typing) g_scroll = off;
-            }
-            for (int k = 0; k < 4; k++) g_menuTwin[k].Text(rows[k]);
-            PageVisible("anim-group.mnChat.mcFu", typing);
-            if (typing) {
-                char b[kLineBytes + 96];
-                EditorView(b, sizeof b, now, FieldWidth(kPFldX, kPChR, kPChPt, g_menuTab), kMLinePt);
-                g_menuTwin[4].Text(b);
-                std::snprintf(b, sizeof b, "<font color=%c%s%c>%s</font>",
-                    34, kCol[g_menuTab], 34, TabName(g_menuTab));
-                PageText("anim-group.mnChat.mcFch", b);
-            } else {
-                if (g_menuTab == Channel::kLobby)
-                    g_menuTwin[4].Text(Pl() ? "<font color=\"#6E7074\">ENTER - PISZ DO LOBBY</font>"
-                                            : "<font color=\"#6E7074\">ENTER to chat with the lobby</font>");
-                else if (party)
-                    g_menuTwin[4].Text(Pl() ? "<font color=\"#6E7074\">ENTER - PISZ DO GRUPY</font>"
-                                            : "<font color=\"#6E7074\">ENTER to chat with your party</font>");
-                else
-                    g_menuTwin[4].Text(Pl() ? "<font color=\"#6E7074\">BRAK GRUPY - P ZNAJOMI, BY ZAPROSIĆ</font>"
-                                            : "<font color=\"#6E7074\">NO PARTY - P FRIENDS TO INVITE</font>");
-                PageText("anim-group.mnChat.mcFch", "");
-            }
-        }
-
-        void ClearCaches()
-        {
-            for (int i = 0; i < kN; i++) g_hudTwin[i].Reset();
-            for (Twin& t : g_pauseTwin) t.Reset();
-            for (Twin& t : g_menuTwin) t.Reset();
-            std::memset(g_hudLeaf, 0, sizeof g_hudLeaf);
-            g_hudResolved = false;
-            g_pauseGrp = g_menuGrp = 0;
-            g_pauseUiGen = g_menuUiGen = 0;
-        }
-
-    } // namespace
+    } // namespace detail
 
     // ---- public API -----------------------------------------------------------------------
     void Tick(uint64_t now)
