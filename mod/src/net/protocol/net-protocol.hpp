@@ -250,11 +250,11 @@ enum NetEventType : uint8_t {
   NEVT_KFWEAPON  = 0x94,
   NEVT_MEX     = 0x9C,  // ext MSG_MEX: melee exchange window
   // ext MSG_HELPCALL 0x9D (tools/ext/helpcall.c): [u8 kind 1 ping / 2 help][u8 downed slot].
-  // Pinned to the ext's own byte for cutover interop. Handled by net/helpcall/*.
+  // Pinned to the ext's own byte for cutover interop. Handled by net/match/helpcall/*.
   NEVT_HELPCALL  = 0x9D,  // HelpCallEvent
   NEVT_MV3     = 0x9E,  // ext MSG_MV3: melee-v3 bubble / inputs / hash
   // ext MSG_INTERROGATE 0x60 (tools/ext/interrogation.c): [u8 victim slot][u8 1 start / 2 done / 3 stopped / 4 dial tick / 5 unlock interrupted][u8 killer/team].
-  // Pinned to the ext's own byte for cutover interop. Handled by net/interrogation/*.
+  // Pinned to the ext's own byte for cutover interop. Handled by net/match/interrogation/*.
   NEVT_INTERROGATE = 0x60,  // InterrogateEvent
 
   // ext MSG_WEATHER 0xAC (tools/ext/weather.c): the host's current blizzard strength.
@@ -392,7 +392,7 @@ enum class NetDaemonOp : uint8_t {
   // Interrogation mode (tools/ext/interrogation.c, op 0xDC / 0xDD): [64B token][u8 sub][u16 seq][u8 arg] ->
   // key=value reply.
   kInterrogatReq = 0xDC,  // [64B token][u8 sub][u16 seq][u8 arg] -> kInterrogatRep
-  kInterrogatRep = 0xDD,  // key=value reply, parsed by net/interrogation/interrogation-core.hpp
+  kInterrogatRep = 0xDD,  // key=value reply, parsed by net/match/interrogation/interrogation-core.hpp
   // Dedicated match client half (tools/ext/dedicated.c, op 0xC4 / 0xC5):
   // [64B token][u8 canPlay][u8 n][n x (u8 index,u16 rtt)][u8 pref] -> kDedicatedCapsReply.
   kDedicatedCaps   = 0xC4,

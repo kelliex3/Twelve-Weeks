@@ -25,8 +25,6 @@
 
 namespace net::audio::exec_music {
 
-    namespace core = net::audio::exec_music::core;
-
     using core::kLevel;
     using core::kCapMs;
     using core::kFadeMs;

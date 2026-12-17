@@ -6,7 +6,7 @@
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"        // DC::Call<"match-end">
-#include "net/interrogation/interrogation.hpp"
+#include "net/match/interrogation/interrogation.hpp"
 #include "net/match/match.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"

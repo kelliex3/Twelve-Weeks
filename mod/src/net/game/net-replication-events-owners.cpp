@@ -19,7 +19,7 @@
 #include "net/match/flashlight.hpp"
 #include "net/match/skill-sync.hpp"
 #include "net/audio/vox/voice.hpp"
-#include "net/helpcall/helpcall.hpp"
+#include "net/match/helpcall/helpcall.hpp"
 #include "net/ui/scopeglint.hpp"
 #include "gameplay/melee/take/bodyshield.hpp"
 

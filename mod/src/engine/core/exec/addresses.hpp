@@ -32,6 +32,10 @@ namespace engine::addresses {
     // ---- render / highlight (engine/render/highlight.cpp) -----------------------------
     inline constexpr std::uintptr_t kCharacterHighlight = 0xBD50;  // character-highlight
 
+    // ---- match end (net/match/interrogation.cpp) ---------------------------------------
+    // winmm's match-end call (ext exe 0x180062B00): GameFn<void(*)(int)>(kMatchEnd)(win).
+    inline constexpr std::uintptr_t kMatchEnd = 0x62b00;
+
     // ---- throwable spawn chain (engine/spawn.cpp; ext throwtest.c) ----------------------
     inline constexpr std::uintptr_t kSpawnThrowable       = 0x654cd0;   // DC throw-projectile wrapper
     inline constexpr std::uintptr_t kCastThrowable        = 0x11c7070;  // spawned object -> projectile

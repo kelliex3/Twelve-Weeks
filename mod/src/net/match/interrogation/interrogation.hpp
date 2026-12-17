@@ -15,21 +15,16 @@
 // Pure rules (wire, reply, awards, tie-break, lockbox data) live in
 // interrogation-core.hpp / lockbox-data.hpp; this owner supplies the daemon
 // worker thread, the clock, the sidecar opt-out, the notifications and the
-// peer wire. Honest gaps, all documented at the call sites:
-//  - the lockbox props / safe-dial pose / collision blocks have no native
-//   spawn or animate seam, so no physical lockbox is spawned (markers alone
-//   mark the spot when the positions are known);
-//  - the hold-to-continue "Interrogating" prompt / world prompt has no native
-//   widget seam, so it is not drawn;
-//  - lobby lives / clock writes (+0x2b84/+0x2b8c/+0x2b94) have no native
-//   write seam, so the tie-break clock-end and the lives top-up stay inert;
-//  - winmm's match-end call (exe 0x180062B00) has no native seam, so the
-//   match-end on a lockbox win is not triggered;
-//  - the lockbox stage / spin PCM blobs are absent, so the stage stingers and
-//   the dial spin sound are inert;
-//  - mname/kill_at are not visible here: pair detection uses
-//   net::anim::paired::Get() + gameplay::melee2013::ByMove() mapping to
-//   kInterrogate/kIntShiv.
+// peer wire. Seams wired: the hold prompt draws through
+// gameplay::world_prompt, the safe-dial idle / open-success clips animate through
+// engine::anim (AnimateFrom / ANIMATION::STOP_ANIMATING), the lockbox win applies
+// the native match end (ApplyMatchEnd -> `match-end`), the lives top-up /
+// tie-break write through net::match::SetLivesAbsolute, the intwarp producer
+// feeds net::intwarp from the paired segment speed, and the lockbox prop spawns
+// through the native SPAWN_ENTITY + SET_COLLISION seams once a producer supplies
+// the spawner (SetLockboxSpawner). Remaining gap, documented at the call site:
+//  - the lockbox stage / spin PCM is physically out-of-tree: the seam exists
+//   (TO1_LB_STING / TO1_LB_SPIN -> engine::pcm) but no blob ships in the repo.
 //
 // Tick() runs once per frame from boot::FrameTick in tick::Session(), before
 // net::requeue::Tick(). Reset() runs from net::replication::ResetRuntime().
@@ -102,7 +97,10 @@ namespace net::interrogation {
   // seam `match-end` + `net::clan::NoteAward("Interrogation",1)`.
   void ApplyMatchEnd(int winningTeam);
 
-  // Lockbox prop seam (no spawn in tree): `SpawnLockbox` records pos/yaw.
+  // Lockbox prop seam: `SpawnLockbox` records pos/yaw and, once a producer
+  // supplies the spawner asset (`SetLockboxSpawner`), spawns the prop through
+  // the native SPAWN_ENTITY seam.
+  void SetLockboxSpawner(uint64_t spawnerSid);
   void SpawnLockbox(int team, const float pos[3], float yaw);
   void OpenLockbox(int team);     // ext int_safe_evt / open + sfx
   bool LockboxOpened(int team);

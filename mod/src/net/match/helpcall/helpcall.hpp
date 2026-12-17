@@ -10,12 +10,12 @@
 // receive side (marker state + "needs a revive" notice) and the local call button
 // while downed.
 //
-// Honest gaps, all documented at the call sites:
-//   - the enemy-mark button latch (exe 0x18013A7D0) has no native seam, so a ping
-//     cannot be produced locally (receiving one still works);
-//   - there is no native world prompt (ext world_prompt "Call for help" glyph), so
-//     the prompt is not drawn; the call button itself is read;
-//   - the voice lines (VX_ALLYDOWN / VX_DOWNED) have no native mapping.
+// Seams: the mark button reads the native flashlight-toggle command (+ T), the
+// aimed downed teammate uses the native `tag_project` (nametag), the prompts go
+// through gameplay::world_prompt, and the voice lines play through
+// AUDIO::PLAY_VOICE_LINE once a producer supplies their SIDs (SetVoiceLines).
+// Remaining gap: the winmm latch/voice-name tables themselves are not in the
+// tree; downed-body groans/breaths are handled by the downed-vox owner.
 
 namespace net::helpcall {
 
@@ -24,9 +24,14 @@ namespace net::helpcall {
 
     // build-202 hc_ping_tick send side. `slot` a downed teammate. Cooldown
     // kPingCdMs; `t2r-no-downed-ping.txt`; in match; not downed. Sends
-    // NEVT_HELPCALL [kPing][slot], marks + rushes. Caller supplies the aim
-    // (native `hc_aimed_downed` tag_project seam is not auto-driven).
+    // NEVT_HELPCALL [kPing][slot], marks + rushes. Tick drives it from the mark
+    // button edge + the native `tag_project` aimed-target search.
     bool SendPing(uint8_t slot);
+
+    // ext VxEventEx(VX_ALLYDOWN / VX_DOWNED) line SIDs. The winmm voice names
+    // are not in the tree; a producer that knows them installs them here and the
+    // native AUDIO::PLAY_VOICE_LINE seam plays them (0 = off).
+    void SetVoiceLines(uint64_t pingLine, uint64_t callLine);
 
     // NEVT_HELPCALL receive path.
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size);

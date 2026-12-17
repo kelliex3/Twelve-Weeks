@@ -4,6 +4,7 @@
 
 #include "loader/boot.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
 #include "log.hpp"                  // TO1_LOG / AUDIO::PLAY_SOUND before engine/script.hpp
 #include "engine/script/script.hpp"
 #include "net/base/net-account.hpp"
@@ -191,7 +192,7 @@ void Say(uint32_t blocked, int to)
     // No notice panel anywhere right now: hold it for the loadout page (gl_say_held_tick).
     std::snprintf(g_held.text, sizeof g_held.text, "%s", msg);
     g_held.secs = secs;
-    g_held.until = ::GetTickCount64() + 20000;
+    g_held.until = ::engine::frame::NowMs() + 20000;
     TO1_LOG("gunlimit: notice held for the loadout page (substate %d)\n",
         net::match::Get().InLiveMatch() ? 6 : 0);
 }
@@ -279,7 +280,7 @@ bool InMatchContext()
 
 bool Active()
 {
-    return ActiveAt(::GetTickCount64());
+    return ActiveAt(::engine::frame::NowMs());
 }
 
 bool RowBlocked(int idx)
@@ -349,7 +350,7 @@ void SpawnFix()
     if (!inCtx) return;
     const uint32_t want = gui::IntendedLimitMask();
     if (!want) return;
-    const uint64_t now = ::GetTickCount64();
+    const uint64_t now = ::engine::frame::NowMs();
     // no usable cached decision: don't risk a second limited gun
     if (!ActiveAt(now)) { Switch(want); return; }
     const uint32_t b = want & g_gl.limits.full & ~g_gl.limits.held;

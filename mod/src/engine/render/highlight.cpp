@@ -12,7 +12,7 @@
 #include "engine/core/exec/scan.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
-#include "net/helpcall/helpcall.hpp"
+#include "net/match/helpcall/helpcall.hpp"
 #include "net/match/net-player.hpp"
 #include "log.hpp"
 

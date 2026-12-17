@@ -17,8 +17,12 @@
 // fallback keeps the intel readable. Draw() runs inside the match-HUD draw
 // block of net::replication::Tick, next to net::notify::Draw().
 //
-// Honest gaps: no native tag_project / attachable-widget producer, generated
-// widget JSON / GUI pak absent, LB stage icons (NTF_LB1O..NTF_LB3T) absent.
+// tag_project is the native nametag seam (FallbackProject -> TagProject) and
+// the attachable-widget seam exists at engine::widget::AttachWidgetOnRoot;
+// what is absent is the generated widget JSON / GUI pak (t2rIntHud and the
+// marker widgets) and the LB stage icons (NTF_LB1O..NTF_LB3T). The HUD draws
+// guarded widgets + text fallback, and pivot writes fail closed, keeping the
+// intel readable without the pak.
 
 namespace net::interrogation_hud {
 

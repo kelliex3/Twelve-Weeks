@@ -242,13 +242,13 @@ namespace net::match::weather::core {
                 const float lo = b[a], hi = b[3 + a];
                 e3[a] = v < lo ? lo - v : v > hi ? v - hi : 0.0f;
             }
-            const float q = engine::math::SqLength(e3);
+            const float q = ::engine::math::SqLength(e3);
             if (q < best) {
                 best = q;
                 bestV[0] = e3[0]; bestV[1] = e3[1]; bestV[2] = e3[2];
             }
         }
-        return best < 1e8f ? engine::math::Length(bestV) : 0.0f;
+        return best < 1e8f ? ::engine::math::Length(bestV) : 0.0f;
     }
 
     // ext wx_rand: xorshift32, seeded from GetTickCount64() on the first call.

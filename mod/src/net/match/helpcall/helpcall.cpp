@@ -4,6 +4,8 @@
 #include "helpcall.hpp"
 #include "net/match/match.hpp"
 #include "helpcall-core.hpp"
+#include "gameplay/world-prompt.hpp"
+#include "net/audio/vox/downed-vox.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp"                 // TO1_LOG / AUDIO before engine/script.hpp
@@ -16,6 +18,7 @@
 #include "engine/core/config/window.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/downed-state.hpp"
+#include "net/match/nametag.hpp"
 #include "net/match/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
@@ -49,8 +52,11 @@ namespace net::helpcall {
         uint64_t  g_lastPoll = 0;
         uint64_t  g_lastProbe = 0;
         int       g_prevOn = 1;                      // treated as down while not downed
-        int       g_rush = -1;                       // ext g_hc_rush (ping producer absent)
+        int       g_prevMark = 1;                    // mark button was held (no press from before)
+        int       g_rush = -1;                       // ext g_hc_rush
         int       g_logN = 0;
+        uint64_t  g_vxPing = 0;                      // ext VX_ALLYDOWN line SID (producer-supplied)
+        uint64_t  g_vxCall = 0;                      // ext VX_DOWNED line SID (producer-supplied)
 
 
         bool LogCap()
@@ -171,7 +177,51 @@ namespace net::helpcall {
                     body, sizeof body, static_cast<uint8_t>(t));
                 ++sent;
             }
+            // ext VxEventEx(VX_ALLYDOWN / VX_DOWNED): the line SIDs are supplied
+            // by a producer (not in the tree); the play seam is native.
+            const uint64_t line = kind == core::kPing ? g_vxPing : g_vxCall;
+            if (line)
+                AUDIO::PLAY_VOICE_LINE(SID("player"), line, 2);
+            if (LogCap())
+                TO1_LOG("helpcall: help call sent to %u teammate(s)\n", sent);
             return sent;
+        }
+
+        // The mark button (ext reads winmm's latch 0x18013A7D0): the native
+        // flashlight-toggle command + the T key are the same input.
+        bool MarkPressed()
+        {
+            return engine::pad::Held("flashlight-toggle")
+                || (engine::window::Focused() && engine::window::KeyDown('T'));
+        }
+
+        // ext HcAimedDowned: the downed teammate nearest to the reticle, using the
+        // native `tag_project` (nametag) and the ext's generous 110 px + body cone.
+        int AimedDowned()
+        {
+            float me[3];
+            if (!LocalPos(me)) return -1;
+            int best = -1;
+            float bestD = 1e9f;
+            for (int slot = 0; slot < kMaxNetPlayers; ++slot) {
+                if (!DownedMate(slot)) continue;
+                float them[3];
+                if (!PeerPos(slot, them)) continue;
+                const float dxm = them[0]-me[0], dym = them[1]-me[1], dzm = them[2]-me[2];
+                if (::engine::math::Length3(dxm, dym, dzm) > core::kRange) continue;
+                const float c[4] = { them[0], them[1] + 0.3f, them[2], 1.0f };   // lying body's middle
+                const float u[4] = { them[0], them[1] + 1.3f, them[2], 1.0f };   // a metre above (scale)
+                float cx, cy, ux, uy;
+                if (!net::match::nametag::TagProject(c, cx, cy, nullptr)
+                    || !net::match::nametag::TagProject(u, ux, uy, nullptr)) continue;
+                float ppm = cy - uy;
+                if (ppm < 0.0f) ppm = -ppm;
+                const float dx = cx - 640.0f, dy = cy - 360.0f;
+                const float d = std::sqrt(dx * dx + dy * dy);
+                if (d > 110.0f + ppm * 0.9f) continue;
+                if (d < bestD) { bestD = d; best = slot; }
+            }
+            return best;
         }
 
         // Are we the nearest standing teammate (ext hc_closest / core::Closest)?
@@ -261,10 +311,11 @@ namespace net::helpcall {
     {
         const uint64_t now = ::GetTickCount64();
 
-        // The jump input bit is learned while the command is still enabled.
+        // The jump / mark input bits are learned while the commands are enabled.
         if (!HelpOff() && !downed::IsDown() && now - g_lastProbe >= 2000) {
             g_lastProbe = now;
             engine::pad::ProbeRead("jump");
+            engine::pad::ProbeRead("flashlight-toggle");
         }
 
         if (now - g_lastPoll < 33) return;   // ~30 Hz is plenty for a button edge
@@ -281,7 +332,30 @@ namespace net::helpcall {
         if (!inMatch) {
             g_downSince = 0;
             g_prevOn = 1;
+            g_prevMark = 1;
             return;
+        }
+
+        // The ping (ext HcPingTick): the mark button edge with the reticle on a
+        // downed teammate. Standing only; a held key from before is not a press.
+        if (!downed::IsDown() && engine::local_player::Health() > 0.0f
+            && !net::anim::paired::Active()) {
+            const bool markOn = !PingOff() && MarkPressed();
+            const bool markEdge = markOn && !g_prevMark;
+            g_prevMark = markOn ? 1 : 0;
+            if (markEdge) {
+                const int slot = AimedDowned();
+                if (slot >= 0 && SendPing(static_cast<uint8_t>(slot)) && LogCap())
+                    TO1_LOG("helpcall: we pinged downed slot %d\n", slot);
+            }
+        } else {
+            g_prevMark = 1;
+        }
+
+        // The downed caller's prompt (ext world_prompt "Call for help").
+        if (CanCall() && !HelpOff()) {
+            if (::GetTickCount64() >= g_helpReady)
+                gameplay::world_prompt::Prompt(SID("player"), "Call for help", -1.0f);
         }
 
         if (HelpOff() || !CanCall()) {
@@ -340,6 +414,14 @@ namespace net::helpcall {
         MarkSet(tgt, senderSlot, wire.kind == core::kHelp);
         if (!downed::IsDown() && engine::local_player::Health() > 0.0f)
             NotifyMate(tgt, senderSlot, wire.kind == core::kHelp);
+
+        // world-prompt: show "Calling for help" glyph over the downed teammate
+        if (wire.kind == core::kHelp && tgt < kMaxNetPlayers) {
+            const NetPlayer& p = NetPlayers::BySlot(tgt);
+            if (p.npcSid) {
+                gameplay::world_prompt::Prompt(p.npcSid, engine::locale::Translate("CALLING FOR HELP"), -1.0f);
+            }
+        }
     }
 
     void Reset()
@@ -352,8 +434,17 @@ namespace net::helpcall {
         g_lastPoll = 0;
         g_lastProbe = 0;
         g_prevOn = 1;
+        g_prevMark = 1;
         g_rush = -1;
         g_logN = 0;
+        g_vxPing = 0;
+        g_vxCall = 0;
+    }
+
+    void SetVoiceLines(uint64_t pingLine, uint64_t callLine)
+    {
+        g_vxPing = pingLine;
+        g_vxCall = callLine;
     }
 
     void TagLine(char* out, size_t n, float dist, bool help)

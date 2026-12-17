@@ -5,8 +5,6 @@
 
 namespace net::intwarp {
 
-    namespace core = net::intwarp::core;
-
 namespace {
 
     bool   g_warped = false;

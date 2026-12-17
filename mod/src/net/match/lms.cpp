@@ -6,7 +6,7 @@
 #include "engine/core/config/flag.hpp"
 #include "match.hpp"
 #include "net/game/net-replication.hpp"
-#include "net/interrogation/interrogation.hpp"
+#include "net/match/interrogation/interrogation.hpp"
 #include "net/match/match-liveness.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/net-session.hpp"

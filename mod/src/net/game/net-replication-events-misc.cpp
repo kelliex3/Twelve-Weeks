@@ -14,7 +14,7 @@
 #include "net/audio/hud/stun-tone.hpp"
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/world/near-miss.hpp"
-#include "net/interrogation/interrogation.hpp"
+#include "net/match/interrogation/interrogation.hpp"
 #include "net/ui/customize-compose.hpp"
 
 #include "engine/script/script.hpp"

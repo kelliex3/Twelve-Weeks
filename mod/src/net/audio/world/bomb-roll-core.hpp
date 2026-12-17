@@ -359,11 +359,11 @@ namespace net::audio::bomb_roll::core {
             return out;
         }
 
-        const float hs = engine::math::Len2(v[0], v[2]);
+        const float hs = ::engine::math::Len2(v[0], v[2]);
         const float dvy = v[1] - t.v[1];
         const float dvx = v[0] - t.v[0];
         const float dvz = v[2] - t.v[2];
-        const float hp = engine::math::Len2(t.v[0], t.v[2]);
+        const float hp = ::engine::math::Len2(t.v[0], t.v[2]);
         const float dvh = ::engine::math::Len2(dvx, dvz);
 
         float str = 0.0f;

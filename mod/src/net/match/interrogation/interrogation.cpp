@@ -30,7 +30,11 @@
 #include "net/game/net-replication.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/notify.hpp"
+#include "net/match/intwarp/intwarp.hpp"
 #include "gameplay/melee/take/melee2013.hpp"
+#include "gameplay/world-prompt.hpp"
+#include "engine/script/anim/anim-prims.hpp"
+#include "engine/core/exec/addresses.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -42,8 +46,6 @@
 #include <cstring>
 
 namespace net::interrogation {
-
-    namespace core = net::interrogation::core;
 
     namespace {
 
@@ -102,6 +104,7 @@ namespace net::interrogation {
         bool     g_input_locked = false;    // ext input-lock / force-crouch seam
         bool     g_lb_opened[2] = { false, false };
         bool     g_lb_spawned[2] = { false, false };
+        uint64_t g_lb_spawner = 0;   // producer-supplied lockbox spawner SID
         uint64_t g_lb_obj[2] = { 0, 0 };
         bool     g_lb_safe[2] = { false, false };
         float    g_lb_spawn_pos[2][3] = {{0,0,0},{0,0,0}};
@@ -111,6 +114,8 @@ namespace net::interrogation {
         float    g_int_total_s = 4.6f;
         // g_int_victim_at equivalent: t60 frame we were interrogated (death gate).
         uint64_t g_victim_at = 0;
+        // intwarp producer: the paired move clock at the last hold tick.
+        double   g_iwLastMs = 0.0;
 
         // First-in-game frame of this match.
         uint64_t g_live_frame = 0;
@@ -256,6 +261,9 @@ namespace net::interrogation {
 
         void ReleaseHold()
         {
+            if (g_lb_holding)    // ext LbClipOut: the idle pose blends out
+                ANIMATION::STOP_ANIMATING(SID("player"), 2, 0.2f,
+                    SID("ellie-systemic-safe-idle"), 0);
             g_lb_holding = 0;
             g_lb_hold_last = 0;
             uint64_t d = g_lb_rel_t60 && engine::frame::T60() > g_lb_rel_t60
@@ -270,7 +278,8 @@ namespace net::interrogation {
 
         // The running interrogation pair of OUR half (attacker): 1 fists, 2 shiv,
         // 0 none. Mirrors ext int_pair via the ported paired state + the
-        // melee2013 move table (native lacks mname/kill_at).
+        // melee2013 move table (native Move has `name` = mname and `killS` = kill_at;
+        // the kind mapping below is the pair test).
         int Pair()
         {
             const auto& ps = net::anim::paired::Get();
@@ -344,12 +353,16 @@ namespace net::interrogation {
         }
 
         // TLOU2 native safe sfx at the safe's joint (ext int_safe_evt, play-sound-at-joint).
-        // `play-sound-at-joint` native seam + safe object not spawned here; fall back
-        // to AUDIO::PLAY_SOUND-style event + lb spin. Canary-verified later.
+        // The lockbox entity is the object when it spawned (SpawnLockbox ->
+        // SetLockboxObject); the joint sound goes through the native
+        // AUDIO::PLAY_SOUND_AT_JOINT seam. Falls back to the lb spin sound.
         void SafeEvt(const char* ev, int t)
         {
-            (void)t;
-            if (ev) { /* DC::Call<"play-sound-at-joint"> needs safe object + joint */ }
+            if (ev) {
+                const uint64_t obj = LockboxObject(t);
+                if (obj)
+                    AUDIO::PLAY_SOUND_AT_JOINT(SID(ev), obj, SID("root"), 0, 0);
+            }
             LbSpinAt(t);
         }
 
@@ -426,7 +439,9 @@ namespace net::interrogation {
             if (g->win >= 0 && !g_inn.win && g->st[g->win] >= 3) {
                 if (g->win == team) { PushToast(net::notify::NTF_LB3O, "You Win - Enemy lockbox opened", 4.0f); LbStingPlay(2, "our lockbox win"); }
                 else { PushToast(net::notify::NTF_LB3T, "You Lose - Your team's lockbox was opened", 4.0f); LbStingPlay(5, "their lockbox win"); }
-                // winmm's match-end call (exe 0x180062B00): no native seam -> inert gap
+                // winmm's match-end call: the native seam is ApplyMatchEnd
+                // (`match-end` DC op + the interrogation award).
+                ApplyMatchEnd(g->win);
             }
 
             if (full[0] > g_inn.full[0]) g_inn.full[0] = full[0];
@@ -567,15 +582,15 @@ namespace net::interrogation {
         NewsTick(team, enemy);
 
         // The match is decided: winmm's own match end (host's copy sends 0x12).
-        // exe 0x180062B00 has no native seam -> documented gap.
         if (g_int.win >= 0 && !g_ended_sent) {
             g_ended_sent = 1;
             TO1_LOG("interrogation: team %d stole the lockbox - match end\n", g_int.win);
             // winmm match-end on every client (host's copy sends op 0x12):
-            // `((void(*)(int))0x180062B00)(win)`. Native `GameFn<void(int)>(0x628B00)`.
+            // `((void(*)(int))0x180062B00)(win)`. Native `GameFn<void(int)>(kMatchEnd)`.
             // Canary/live-verification deferred; RVA from reference tlou-ii 1.6.10721.
             {
-                auto matchEnd = GameFn<void(*)(int)>(0x628B00);
+                auto matchEnd = GameFn<void(*)(int)>(
+                    static_cast<uint32_t>(engine::addresses::kMatchEnd));
                 matchEnd(g_int.win);
             }
             return;
@@ -697,9 +712,22 @@ namespace net::interrogation {
                         ? static_cast<uint64_t>(elapsedMs * 60.0 / 1000.0) : 1;
                     const float pg = static_cast<float>(g_int_hold_frames)
                         / (g_int_total_s * 60.0f);
-                    (void)pg;
-                    // World prompt "Interrogating" + hold ring: no native widget
-                    // seam -> documented gap.
+                    // World prompt "Interrogating" + hold ring over the victim
+                    // (gameplay::world_prompt is the native widget seam).
+                    {
+                        const NetPlayer& vp = NetPlayers::BySlot(g_run.slot);
+                        if (vp.npcSid)
+                            gameplay::world_prompt::Prompt(vp.npcSid, "Interrogating", pg);
+                    }
+                    // intwarp producer: the paired segment speed is the
+                    // animation-speed signal the ext's slowed hold reads.
+                    net::intwarp::NoteAnimSpeed(ps.speed);
+                    {
+                        const double iwMs = net::anim::paired::Ms();
+                        if (g_iwLastMs > 0.0 && iwMs > g_iwLastMs)
+                            net::intwarp::AdvanceBase(iwMs - g_iwLastMs);
+                        g_iwLastMs = iwMs;
+                    }
                     // kill frame passed with us alive and up: victim dead.
                     const double killAtMs = ps.t0Ms
                         + (ps.killS > 0.0f ? ps.killS * 1000.0 : g_int_total_s * 1000.0);
@@ -711,6 +739,16 @@ namespace net::interrogation {
                         TO1_LOG("interrogation: slot %d interrogated\n", g_run.slot);
                     }
                 }
+            }
+            // Hold over (booked / denied / released / pair gone): hide the
+            // prompt and close the intwarp producer.
+            if (!(g_run.start && !g_run.booked && !g_run.denied)) {
+                if (g_run.slot >= 0 && g_run.slot < kMaxNetPlayers) {
+                    const NetPlayer& vp = NetPlayers::BySlot(g_run.slot);
+                    if (vp.npcSid) gameplay::world_prompt::Withdraw(vp.npcSid);
+                }
+                net::intwarp::End();
+                g_iwLastMs = 0.0;
             }
         }
 
@@ -772,7 +810,15 @@ namespace net::interrogation {
                     b, sizeof b, kBroadcastSlot);
             }
             if (fresh) {
-                // animate_now(dial-anim): no native animate seam -> inert gap
+                // Safe-dial pose (ext lb_pose): the hand-on-dial idle on our
+                // body and the safe's dial, through the native animate seam.
+                engine::anim::AnimateFrom(SID("player"), "ellie-systemic-safe-idle", 0.2f, 0.0f);
+                const uint64_t safeObj = LockboxObject(enemy);
+                if (safeObj)
+                    engine::anim::AnimateFromSid(safeObj, SID("dial-anim"), 0.2f, 0.0f);
+                // intwarp hold starts here: Begin() makes Warped() live once
+                // the paired segment speed reports a slowed animation.
+                net::intwarp::Begin(0.0);
             }
         }
 
@@ -788,8 +834,22 @@ namespace net::interrogation {
             }
             g_lb_hold_frames = 0; g_lb_hold_last = 0;
             if (stage >= 3) {
-                // open-success clip on the body + safe door: no native pose/
-                // animate seam -> inert gap
+                // Open-success clip on the body + the safe door (ext
+                // IntLockboxOpen), through the native animate seam.
+                engine::anim::AnimateFrom(SID("player"),
+                    "ellie-systemic-safe-open-success", 0.3f, 0.0f);
+                const uint64_t safeObj = LockboxObject(enemy);
+                if (safeObj) {
+                    const bool safeOb = LockboxSafe(enemy);
+                    uint64_t r = engine::anim::AnimateFrom(safeObj,
+                        safeOb ? "ellie-systemic-safe-open-success--safe" : "open", 0.5f, 0.0f);
+                    if (safeOb && (r == 0 || r == ~0ULL))
+                        engine::anim::AnimateFromSid(safeObj, SID("door-anim"), 0.5f, 0.0f);
+                    // The safe's own open sound stands in for the out-of-tree
+                    // stage stinger PCM (ext IntLockboxOpen).
+                    SafeEvt((std::rand() & 1) ? "sfx-gbl-safe-open-success--safe-1"
+                                             : "sfx-gbl-safe-open-success--safe-2", enemy);
+                }
             }
         }
     }
@@ -973,6 +1033,11 @@ namespace net::interrogation {
         DC::Call<"match-end">(winningTeam);          // winmm match-end seam
     }
 
+    void SetLockboxSpawner(uint64_t spawnerSid)
+    {
+        g_lb_spawner = spawnerSid;
+    }
+
     void SpawnLockbox(int team, const float pos[3], float yaw)
     {
         if (team < 0 || team > 1 || !pos) return;
@@ -982,6 +1047,22 @@ namespace net::interrogation {
         g_lb_spawn_pos[team][1] = pos[1];
         g_lb_spawn_pos[team][2] = pos[2];
         g_lb_spawn_yaw[team] = yaw;
+        // The physical prop: the spawner asset name is not in the tree, so a
+        // producer supplies it (`SetLockboxSpawner`) and the native
+        // SPAWN_ENTITY seam spawns it at the recorded pos/yaw.
+        if (g_lb_spawner) {
+            const Quaternion q = SYSTEM::EULER_TO_QUAT(Vector3{ 0.0f, yaw, 0.0f });
+            const StringId64 e = ENTITY::SPAWN_ENTITY(g_lb_spawner,
+                Vector3{ pos[0], pos[1], pos[2] }, q);
+            // The spawned prop is the object the safe sfx / HUD markers attach to.
+            if (e) {
+                SetLockboxObject(team, e);
+                ENTITY::SET_COLLISION(e, true);   // the prop blocks movement
+            }
+            TO1_LOG("interrogation: lockbox prop for team %d spawned at %.1f %.1f %.1f "
+                    "(entity %llx)\n", team, pos[0], pos[1], pos[2],
+                    (unsigned long long) e);
+        }
     }
 
     void OpenLockbox(int team)

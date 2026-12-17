@@ -17,7 +17,7 @@
 #include "engine/script/script.hpp"
 #include "gameplay/melee/take/melee2013.hpp"
 #include "net/anim/paired.hpp"
-#include "net/intwarp/intwarp.hpp"
+#include "net/match/intwarp/intwarp.hpp"
 #include "net/match/bloodbuild.hpp"
 #include "net/match/net-player.hpp"
 #include "net/protocol/net-protocol.hpp"

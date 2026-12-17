@@ -30,7 +30,7 @@
 #include "net-common.hpp"
 #include "net-player.hpp"
 #include "paired.hpp"
-#include "net/interrogation/interrogation.hpp"
+#include "net/match/interrogation/interrogation.hpp"
 #include "player-status.hpp"
 
 #include <windows.h>
