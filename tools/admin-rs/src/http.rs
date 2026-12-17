@@ -606,6 +606,23 @@ impl App {
         m
     }
 
+    /// The owner (a web-admins.txt line whose note says "(owner)" or "(top)", the "owner" login token, or this machine): may
+    /// remove moderation history entries.
+    fn is_owner(&self, ident: &Ident) -> bool {
+        match ident {
+            Ident::Local => true,
+            Ident::Token(u) => u == "owner",
+            Ident::Steam(sid) => {
+                let want = sid.to_string();
+                py::splitlines(&read_text(&self.cfg.web_admins)).into_iter().any(|ln| {
+                    let (id, note) = ln.split_once('#').unwrap_or((ln, ""));
+                    let note = note.to_lowercase();
+                    id.trim() == want && (note.contains("(owner)") || note.contains("(top)"))
+                })
+            }
+        }
+    }
+
     fn who_label(&self, ident: &Ident) -> String {
         let w = self.whoami(ident);
         for k in ["name", "id", "kind"] {
@@ -708,7 +725,11 @@ impl App {
         let qs = |k: &str, d: &str| q.get(k).cloned().unwrap_or_else(|| d.to_string());
         match p {
             "/login-token" => return self.bytes(302, Vec::new(), "text/plain", vec![("Location", "/".into())]),
-            "/api/whoami" => return self.json(200, &Value::Object(self.whoami(&ident))),
+            "/api/whoami" => {
+                let mut w = self.whoami(&ident);
+                w.insert("owner".into(), json!(self.is_owner(&ident)));
+                return self.json(200, &Value::Object(w));
+            }
             "/api/server" => {
                 let is_test = self.is_test(a);
                 return self.json(200, &json!({"server": if is_test { "test" } else { "live" }, "test": self.test.is_some()}));
@@ -847,6 +868,12 @@ impl App {
             "/api/unban" => self.result(a.unban(&s("id"), &self.who_label(&ident))),
             "/api/mute" => self.result(a.mute(&s("id"), body.get("minutes").unwrap_or(&Value::Null), &s_or("reason"), &self.who_label(&ident))),
             "/api/unmute" => self.result(a.unmute(&s("id"), &self.who_label(&ident))),
+            "/api/history-remove" => {
+                if !self.is_owner(&ident) {
+                    return self.json(403, &json!({"ok": false, "error": "only the owner can remove history entries"}));
+                }
+                self.result(a.history_remove(&s("id"), &s("ref"), &self.who_label(&ident)))
+            }
             "/api/kick" => self.json(200, &a.kick(&s("pid"), &s_or("reason"))),
             "/api/chat-say" => self.json(200, &a.chat_say(&s("mid"), &s("name"), &s("text"), &self.who_label(&ident))),
             "/api/clan-reset" => self.result(a.clan_reset(&s("id"), &s("confirm"), flag("names", false))),

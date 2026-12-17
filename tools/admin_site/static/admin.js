@@ -393,7 +393,7 @@ function viewPlayer(p) {
     (p.matches === 0 ? "" : "") + "</div>" +
     (p.kills || p.deaths ? "" : '<div class="faint" style="font-size:11.5px;margin-top:8px;line-height:1.5">Kills, deaths and executions are not recorded by the server (the engine keeps them in the match).</div>') +
     '</div><div class="sec"><h3>CLAN</h3>' + clanBlock(p.clan, p.morale) + "</div></div>";
-  h += sanctionsBlock(p.sanctions);
+  h += sanctionsBlock(p.sanctions, "", p.id);
   if (p.playerReports && p.playerReports.length) h += `<div class="sec"><h3>PLAYER REPORTS AGAINST THEM (${p.playerReports.length})</h3>${prepTable(p.playerReports, true)}</div>`;
   if (p.clan && p.clan.status) h += `<div class="sec"><h3>CLAN, AS THE PLAYER SEES IT <span class="faint">(the launcher's CLAN tab, read-only; EN / PL button inside)</span></h3><iframe class="clanframe" title="clan" src="/clan.html?id=${encodeURIComponent(p.id)}"></iframe></div>`;
   if (p.feed.length) {      // English only (both sites get localisation later), the newest few open, the rest behind SHOW ALL
@@ -622,15 +622,18 @@ function viewPreports(d) {
 }
 const SANC = { BAN: ["BANNED", "bad"], UNBAN: ["UNBANNED", "ok"], "BAN ENDED": ["BAN ENDED", "dim"], MUTE: ["MUTED", "warn"], UNMUTE: ["UNMUTED", "ok"], "NOTICE TO": ["NOTICE", "dim"], "AUTO MUTE": ["AUTO MUTED", "warn"] };
 function sancLen(x) { return x.minutes === null ? "for good" : typeof x.minutes === "number" ? dur(x.minutes * 60) : ""; }
-function sanctionsBlock(s, title) {
+function sanctionsBlock(s, title, pid) {
   if (!s) return "";
   let h = `<div class="sec"><h3>${title || "MODERATION HISTORY"} <span class="faint">(admin site bans, mutes and notices, and the slur filter's automatic mutes, newest first)</span></h3>`;
   if (!s.list.length) return h + '<div class="empty">NO BANS, MUTES OR NOTICES RECORDED</div></div>';
   h += '<div class="facts" style="margin:0 0 10px">' + fact("BANS", s.bans, s.everForGood ? "one was for good" : s.longestBanMin ? "longest " + dur(s.longestBanMin * 60) : "") + fact("MUTES", s.mutes) + fact("NOTICES", s.notices) + "</div>";
-  h += '<div class="tbl" style="--cols:140px 110px 90px 170px 1fr"><div class="tr th"><span>WHEN</span><span>ACTION</span><span>LENGTH</span><span>BY</span><span>REASON</span></div>';
+  // the owner can take a line out of the history (a REMOVE button per admin-site entry; the slur filter's strikes have none)
+  const rm = !!(pid && S.who && S.who.owner);
+  h += `<div class="tbl" style="--cols:140px 110px 90px 170px 1fr${rm ? " 78px" : ""}"><div class="tr th"><span>WHEN</span><span>ACTION</span><span>LENGTH</span><span>BY</span><span>REASON</span>${rm ? "<span></span>" : ""}</div>`;
   for (const x of s.list) {
     const [t, c] = SANC[x.kind] || [x.kind, ""];
-    h += `<div class="tr"><span class="dim">${esc(x.at)}</span><span class="${c}">${esc(t)}</span><span class="dim">${esc(sancLen(x))}</span><span class="dim">${esc(x.by || "")}</span><span>${esc(x.reason || "")}</span></div>`;
+    const btn = rm ? `<span>${x.ref ? `<button class="btn sm" data-hrm="${esc(x.ref)}" data-pid="${esc(pid)}" data-kind="${esc(x.kind)}" data-at="${esc(x.at)}" title="Take this entry out of the history">REMOVE</button>` : ""}</span>` : "";
+    h += `<div class="tr"><span class="dim">${esc(x.at)}</span><span class="${c}">${esc(t)}</span><span class="dim">${esc(sancLen(x))}</span><span class="dim">${esc(x.by || "")}</span><span>${esc(x.reason || "")}</span>${btn}</div>`;
   }
   return h + "</div></div>";
 }
@@ -649,7 +652,7 @@ function viewPreport(r) {
   if (r.mute) h += note((r.mute.auto ? "AUTO MUTED NOW (slur filter) " : "MUTED NOW ") + muteLeft(r.mute.left) + (r.mute.reason ? ": " + r.mute.reason : ""), true);
   if (r.ban) h += note("BANNED NOW " + banLeft(r.ban.left) + (r.ban.reason ? ": " + r.ban.reason : ""), true);
   h += `<div class="sec"><h3>WHAT THE REPORTER WROTE</h3><pre class="txt">${esc(r.text || "(no text)")}</pre></div>`;
-  h += sanctionsBlock(r.targetSanctions, "MODERATION HISTORY OF " + esc(String(tname || "").toUpperCase()));
+  h += sanctionsBlock(r.targetSanctions, "MODERATION HISTORY OF " + esc(String(tname || "").toUpperCase()), r.targetId);
   if (r.targetReports && r.targetReports.length) h += `<div class="sec"><h3>OTHER REPORTS AGAINST THIS PLAYER (${r.targetReports.length})</h3>${prepTable(r.targetReports, true)}</div>`;
   const ev = r.events || [];
   h += `<div class="sec"><h3>ANTI-CHEAT FINDINGS IN THIS MATCH (${ev.length}) <span class="faint">(against the reported player)</span></h3>`;
@@ -1259,6 +1262,17 @@ document.addEventListener("click", async e => {
     flash(r.ok ? `Clan of ${name} restored (${r.restored} rows)` : "Restore failed: " + (r.error || "unknown"), !r.ok);
     S.last.body = null; return refresh(true);
   }
+  const hrm = t.closest("[data-hrm]");
+  if (hrm) {
+    e.stopPropagation();
+    const kind = hrm.dataset.kind, label = (SANC[kind] || [kind])[0];
+    const keeps = { BAN: "It does <b>not</b> unban the player: the ban stays in force. Use UNBAN for that.", MUTE: "It does <b>not</b> unmute the player: the mute stays in force. Use UNMUTE for that." }[kind] || "";
+    const ok = await confirmBox("REMOVE HISTORY ENTRY", `Remove this <b>${esc(label)}</b> entry from ${esc(hrm.dataset.at)} from the moderation history? Other admins will no longer see it. A hidden copy stays on the server.` + (keeps ? `<br><br>${keeps}` : ""), "REMOVE", true);
+    if (!ok) return;
+    const r = await post("/api/history-remove", { id: hrm.dataset.pid, ref: hrm.dataset.hrm });
+    flash(r.ok ? "History entry removed" : "Remove failed: " + (r.error || "unknown"), !r.ok);
+    S.last.body = null; return refresh(true);
+  }
   const ube = t.closest("[data-unban-entry]");
   if (ube) {
     e.stopPropagation();
@@ -1422,6 +1436,7 @@ window.addEventListener("hashchange", onRoute);
 // who is logged in (Steam admin: name / id + Log out link to the website; token user: name; loopback: nothing to show)
 fetch("/api/whoami", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(w => {
   S.who = w;
+  if (w && w.owner) { S.last.body = null; refresh(true); }      // draw the moderation history REMOVE buttons
   const fr = $("#nwframe");
   if (fr && w && fr.getAttribute("src") !== notesSrc()) fr.setAttribute("src", notesSrc());
   if (S.route && S.route.tab === "wiki" && w && !$("#wkframe") && wikiSrc()) setHTML($("#body"), "body", viewWiki());

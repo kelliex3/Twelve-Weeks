@@ -291,6 +291,8 @@ pub struct Admin {
     update_data: String,
     st: Mutex<State>,
     file_lock: Mutex<()>,
+    // admin-actions.log: appends (audit) and the history-entry removal rewrite never overlap
+    audit_lock: Mutex<()>,
     // one player list / clan list build at a time (see build_once)
     groups_build: Mutex<()>,
     clans_build: Mutex<()>,
@@ -348,6 +350,7 @@ impl Admin {
                 preports_new: None,
             }),
             file_lock: Mutex::new(()),
+            audit_lock: Mutex::new(()),
             groups_build: Mutex::new(()),
             clans_build: Mutex::new(()),
         }
@@ -2145,7 +2148,7 @@ impl Admin {
                 "NOTICE TO" => notes += 1,
                 _ => {}
             }
-            out.push(json!({"at": ts, "kind": kind, "minutes": minutes, "by": by, "reason": reason}));
+            out.push(json!({"at": ts, "kind": kind, "minutes": minutes, "by": by, "reason": reason, "ref": history_ref(line)}));
         }
         // the slur filter's automatic mutes: one per strike (1 day, 7 days, 30 days), from automod.json
         let keys: HashSet<String> = mute_keys(g).into_iter().collect();
@@ -2160,6 +2163,62 @@ impl Admin {
         out.sort_by(|a, b| a["at"].as_str().unwrap_or("").cmp(b["at"].as_str().unwrap_or("")));
         out.reverse();
         json!({"bans": bans, "mutes": mutes, "notices": notes, "everForGood": forever, "longestBanMin": longest, "list": out})
+    }
+
+    /// Take one line out of a player's moderation history (admin-actions.log). Only the line goes: a ban or mute it records stays
+    /// in force (bans.txt / mutes.txt are not touched). The removed line is kept in admin-actions-removed.log, which the site never
+    /// shows; the audit line names the kind and time of the entry, never its text.
+    pub fn history_remove(&self, pid: &str, r: &str, who: &str) -> Result<Value, String> {
+        use std::io::Write;
+        let r = r.trim().to_ascii_lowercase();
+        if r.len() != 16 || !r.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Ok(json!({"ok": false, "error": "bad entry"}));
+        }
+        let pg = self.player_groups()?;
+        let Some(g) = pg.get(pid) else {
+            return Ok(json!({"ok": false, "error": "no such player"}));
+        };
+        // the entry must be one of THIS player's history lines (the same matching the page uses)
+        let hist = self.sanctions(g);
+        let Some(entry) = hist["list"].as_array().and_then(|l| l.iter().find(|x| x["ref"].as_str() == Some(r.as_str()))).cloned() else {
+            return Ok(json!({"ok": false, "error": "that entry is not in this player's history any more"}));
+        };
+        let path = self.dbdir.join("admin-actions.log");
+        {
+            let _a = self.audit_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("admin-actions.log: {}", e))?;
+            let mut keep = String::with_capacity(text.len());
+            let mut gone: Option<String> = None;
+            for seg in text.split_inclusive('\n') {
+                let line = seg.trim_end_matches(['\n', '\r']);
+                if gone.is_none() && history_ref(line) == r {
+                    gone = Some(line.to_string());
+                    continue;
+                }
+                keep.push_str(seg);
+            }
+            let Some(line) = gone else {
+                return Ok(json!({"ok": false, "error": "that entry is not in admin-actions.log any more"}));
+            };
+            // the hidden copy first, so a failed rewrite never loses the line
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(self.dbdir.join("admin-actions-removed.log"))
+                .map_err(|e| format!("admin-actions-removed.log: {}", e))?;
+            writeln!(f, "{} removed by {}: {}", timeutil::datetime_str(timeutil::now()), if who.is_empty() { "?" } else { who }, line)
+                .map_err(|e| format!("admin-actions-removed.log: {}", e))?;
+            let tmp = self.dbdir.join("admin-actions.log.tmp");
+            std::fs::write(&tmp, keep.as_bytes()).map_err(|e| format!("admin-actions.log.tmp: {}", e))?;
+            if let Ok(m) = std::fs::metadata(&path) {
+                let _ = std::fs::set_permissions(&tmp, m.permissions());
+            }
+            std::fs::rename(&tmp, &path).map_err(|e| format!("admin-actions.log: {}", e))?;
+        }
+        let kind = entry["kind"].as_str().unwrap_or("?").to_string();
+        let at = entry["at"].as_str().unwrap_or("?").to_string();
+        self.audit(&format!("HISTORY ENTRY REMOVED ({}, {}) by {}", kind, at, if who.is_empty() { "?" } else { who }));
+        Ok(json!({"ok": true, "kind": kind, "at": at}))
     }
 
     // ------------------------------------------------------------------ player reports (launcher + in-game REPORT PLAYER)
@@ -2362,6 +2421,7 @@ impl Admin {
 
     fn audit(&self, line: &str) {
         use std::io::Write;
+        let _a = self.audit_lock.lock().unwrap_or_else(|e| e.into_inner());
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(self.dbdir.join("admin-actions.log")) {
             let _ = writeln!(f, "{} {}", timeutil::datetime_str(timeutil::now()), line);
         }
@@ -3328,4 +3388,10 @@ mod tests {
         assert_eq!(fmt_g(1234567.0), "1.23457e+06");
         assert_eq!(fmt_g(0.00001), "1e-05");
     }
+}
+
+/// A moderation history entry's id: the first 16 hex digits of the SHA-256 of its exact admin-actions.log line.
+fn history_ref(line: &str) -> String {
+    let d = Sha256::digest(line.trim_end_matches(['\n', '\r']).as_bytes());
+    d.iter().take(8).map(|b| format!("{:02x}", b)).collect()
 }
