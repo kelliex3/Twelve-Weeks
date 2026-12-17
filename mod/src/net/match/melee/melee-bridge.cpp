@@ -29,7 +29,7 @@
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/audio/vox/vox-effort.hpp"
 #include "sid/sid-name.hpp"

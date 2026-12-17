@@ -10,7 +10,7 @@
 #include "log.hpp"
 #include "engine/script/entity/object.hpp"
 #include "engine/script/world/raycast.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/anim/paired.hpp"
 #include "sid/sid.hpp"

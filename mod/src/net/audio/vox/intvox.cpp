@@ -19,7 +19,7 @@
 #include "net/anim/paired.hpp"
 #include "net/match/modes/interrogation/intwarp.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/customize-compose.hpp"
 #include "sid/sid.hpp"

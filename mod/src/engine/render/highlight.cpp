@@ -13,7 +13,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
 #include "net/match/downed/helpcall.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>

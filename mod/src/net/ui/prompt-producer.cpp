@@ -30,7 +30,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/melee/melee-bridge.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/ui/net-gui2.hpp"
 
 #include <algorithm>

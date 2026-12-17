@@ -7,7 +7,7 @@
 #include "net/match/modes/interrogation/interrogation.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/net-session.hpp"
 #include "net/ui/modepick.hpp"

@@ -27,7 +27,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "net/audio/vox/vox-effort-core.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/jip-report.hpp"
 #include "net/ui/customize.hpp"
 

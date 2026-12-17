@@ -18,7 +18,7 @@
 #include "net/anim/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 
 #include <cstdio>

@@ -7,7 +7,7 @@
 #include "net/match/flow/match.hpp"
 #include "net-engine.hpp"
 #include "net-gui2.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-protocol.hpp"
 #include "net-replication.hpp"
 #include "net-matchmaking.hpp"

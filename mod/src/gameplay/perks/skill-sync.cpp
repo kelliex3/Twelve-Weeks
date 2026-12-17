@@ -8,7 +8,7 @@
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/entity/object.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/game/peertrust.hpp"

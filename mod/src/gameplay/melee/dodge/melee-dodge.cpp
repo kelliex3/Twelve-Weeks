@@ -8,7 +8,7 @@
 #include "net/anim/psync.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 #include "net/online/net-session.hpp"

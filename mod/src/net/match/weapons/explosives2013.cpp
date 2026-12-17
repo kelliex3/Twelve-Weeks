@@ -15,7 +15,7 @@
 #include "net/game/net-engine.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/melee/hit-rel.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 
 #include <algorithm>

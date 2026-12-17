@@ -14,7 +14,7 @@
 #include "net/base/net-account.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "engine/script/script.hpp"

@@ -15,7 +15,7 @@
 #include "net-transport.hpp"
 #include "net-session.hpp"
 #include "net-gui2.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-replication.hpp"
 #include "net/match/flow/dedicated.hpp"
 

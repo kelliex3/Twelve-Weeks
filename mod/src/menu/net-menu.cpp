@@ -8,7 +8,7 @@
 #include "net-debug.hpp"
 #include "gameplay/perks/perk-registry.hpp"
 #include <gameplay/loadout/purchase.hpp>
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-session.hpp"
 
 

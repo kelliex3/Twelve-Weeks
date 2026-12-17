@@ -21,7 +21,7 @@
 #include "net/game/net-direct.hpp"
 #include "net/match/flow/dedicated.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/online/net-transport.hpp"
 #include "net/protocol/net-protocol.hpp"

@@ -39,7 +39,7 @@
 #include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-session.hpp"
 #include "net/online/requeue.hpp"
 #include "net/report/report.hpp"

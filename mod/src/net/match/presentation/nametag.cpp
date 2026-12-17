@@ -6,7 +6,7 @@
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "net/match/downed/helpcall.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

@@ -19,7 +19,7 @@
 #include "net-protocol.hpp"
 #include "net-session.hpp"
 #include "net-gui2.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-engine.hpp"
 #include "player-status.hpp"
 

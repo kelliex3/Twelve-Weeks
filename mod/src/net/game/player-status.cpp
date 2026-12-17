@@ -2,7 +2,7 @@
 
 #include "player-status.hpp"
 
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/flow/match.hpp"
 #include "net-gui2.hpp"
 

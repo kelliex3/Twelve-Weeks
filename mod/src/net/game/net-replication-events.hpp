@@ -1,6 +1,6 @@
 #pragma once
 
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 
 #include <cstdint>
 #include <cstring>

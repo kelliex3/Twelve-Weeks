@@ -24,7 +24,7 @@
 #include "engine/script/script.hpp"
 #include "gameplay/melee/dodge/slowdown.hpp"
 #include "net/audio/world/footsteps.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/game/player-status.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 

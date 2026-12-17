@@ -36,11 +36,11 @@ namespace engine::addresses {
     // winmm's match-end call (ext exe 0x180062B00): GameFn<void(*)(int)>(kMatchEnd)(win).
     inline constexpr std::uintptr_t kMatchEnd = 0x62b00;
 
-    // ---- ragdoll handoff (net/match/flow/net-player-death.cpp) -------------------------
+    // ---- ragdoll handoff (net/match/player/net-player-death.cpp) -------------------------
     inline constexpr std::uintptr_t kPhysicalizeRagdoll = 0x1CEB020;  // (npc, full, settings, 0, noCollide) -> char
     inline constexpr std::uintptr_t kRagdollSetOn      = 0x1E143C0;  // (ctrl, on) -> int64
 
-    // ---- pathfind request handles (net/match/flow/net-player-spawn.cpp) ----------------
+    // ---- pathfind request handles (net/match/player/net-player-spawn.cpp) ----------------
     inline constexpr std::uintptr_t kPathfindManager = 0x93BD110;             // PathfindManager object
     inline constexpr std::uintptr_t kPathfindManagerRemoveRequest = 0x1CE2320; // (manager, &handle)
 

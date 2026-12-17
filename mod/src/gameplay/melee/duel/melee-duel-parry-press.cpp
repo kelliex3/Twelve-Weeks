@@ -14,7 +14,7 @@
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/protocol/net-protocol.hpp"

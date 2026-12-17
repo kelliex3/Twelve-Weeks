@@ -1,5 +1,5 @@
-#include "net/match/flow/net-player.hpp"
-#include "net/match/flow/net-player-internal.hpp"
+#include "net/match/player/net-player.hpp"
+#include "net/match/player/net-player-internal.hpp"
 #include "net/match/flow/match.hpp"
 #include "net-engine.hpp"
 #include "net-patches.hpp"

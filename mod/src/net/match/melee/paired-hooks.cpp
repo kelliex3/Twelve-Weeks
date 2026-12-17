@@ -7,7 +7,7 @@
 #include "boot.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/core/memory/ptr.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/melee/paired-hold-core.hpp"
 

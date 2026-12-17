@@ -13,7 +13,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/ui/death-ui.hpp"
 #include "net/ui/net-gui2.hpp"
 #include "net/online/net-session.hpp"

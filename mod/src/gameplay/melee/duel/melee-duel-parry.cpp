@@ -21,7 +21,7 @@
 #include "net/match/downed/downed-state.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "net/anim/psync.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "net/online/net-session.hpp"
 #include "net/game/net-engine.hpp"

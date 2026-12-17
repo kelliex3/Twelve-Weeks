@@ -40,7 +40,7 @@
 #include "engine/core/config/window.hpp"            // engine::window::Focused (ext GameFocused -> fg)
 #include "engine/input/pad/pad.hpp"               // engine::pad (native pad; DC::Call joypad-command-active?)
 #include "net-session.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/anim/paired.hpp"
 #include "net/audio/exec/shivsting.hpp"
 #include "net/audio/music/death-theme.hpp"

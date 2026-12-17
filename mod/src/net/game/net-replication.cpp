@@ -1,7 +1,7 @@
 #include "log.hpp"      // TO1_LOG must precede net-common.hpp -> engine/script.hpp
 #include "net-replication.hpp"
 #include "net-replication-events.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "anim.hpp"
 #include "net-engine.hpp"
 #include "net-session.hpp"
@@ -110,7 +110,7 @@
 #include "net/match/items/nrbox.hpp"
 #include "net/match/weapons/placed-bomb.hpp"
 #include "net/match/weapons/revive2013.hpp"
-#include "net/match/flow/hwid.hpp"
+#include "net/match/player/hwid.hpp"
 #include "net/rpcstate.hpp"
 #include "net/match/items/supplybox.hpp"
 #include "net/match/items/stockpickup.hpp"

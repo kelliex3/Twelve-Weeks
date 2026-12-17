@@ -13,7 +13,7 @@
 #include "engine/render/vfx.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/melee/hit-rel.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net-protocol.hpp"
 

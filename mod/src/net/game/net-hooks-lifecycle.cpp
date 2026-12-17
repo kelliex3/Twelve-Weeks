@@ -5,7 +5,7 @@
 #include "net-hooks-internal.hpp"
 
 #include "net-engine.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-session.hpp"
 
 #include "engine/core/exec/addresses.hpp"

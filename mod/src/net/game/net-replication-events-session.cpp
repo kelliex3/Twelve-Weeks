@@ -9,7 +9,7 @@
 #include "net-timer.hpp"
 #include "net/game/peertrust.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/audio/vox/net-vox.hpp"
 #include "net/ui/net-gui2.hpp"
 

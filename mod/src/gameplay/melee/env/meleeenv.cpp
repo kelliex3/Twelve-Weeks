@@ -18,7 +18,7 @@
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/take/ctxdown.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

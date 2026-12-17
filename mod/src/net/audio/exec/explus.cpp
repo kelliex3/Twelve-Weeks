@@ -17,7 +17,7 @@
 #include "log.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/audio/vox/vox-effort.hpp"
 
 #include "sid/sid.hpp"

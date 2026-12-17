@@ -4,7 +4,7 @@
 #include "log.hpp"            // TO1_LOG must precede net-common.hpp -> engine/script.hpp
 #include "net-hooks-internal.hpp"
 
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-session.hpp"
 
 #include "engine/core/exec/addresses.hpp"

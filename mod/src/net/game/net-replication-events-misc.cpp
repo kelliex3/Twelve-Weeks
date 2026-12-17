@@ -7,7 +7,7 @@
 #include "net-protocol.hpp"
 #include "net-session.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/presentation/weather.hpp"
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "net/audio/hud/stun-cough.hpp"

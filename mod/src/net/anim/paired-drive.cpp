@@ -13,12 +13,12 @@
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/world/raycast.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/object.hpp"
 #include "engine/core/config/flag.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/anim/psync.hpp"
 #include <cstring>
 #include <windows.h>

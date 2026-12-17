@@ -9,7 +9,7 @@
 // engine/core/exec/addresses.hpp, and this file stays in net/game.
 
 #include "net-engine.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-patches.hpp"
 #include "net-debug.hpp"
 

@@ -8,7 +8,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/world-prompt.hpp"

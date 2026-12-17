@@ -28,7 +28,7 @@
 
 #include "net/match/flow/match.hpp"
 #include "net-common.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "paired.hpp"
 #include "net/match/modes/interrogation/interrogation.hpp"
 #include "player-status.hpp"

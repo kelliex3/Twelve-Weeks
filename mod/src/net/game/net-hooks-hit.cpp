@@ -5,7 +5,7 @@
 #include "net-hooks-internal.hpp"
 
 #include "net/match/flow/match.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-protocol.hpp"
 #include "net-replication.hpp"
 

@@ -4,7 +4,7 @@
 #include "engine/core/vtable.hpp"
 #include "engine/types/process.hpp"
 #include "engine/core/math.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"
 #include "net-engine.hpp"

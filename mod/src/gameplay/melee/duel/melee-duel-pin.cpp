@@ -17,7 +17,7 @@
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-hooks.hpp"

@@ -9,7 +9,7 @@
 #include "net/anim/paired.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"
 
 #include <cstring>

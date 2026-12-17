@@ -8,7 +8,7 @@
 #include "engine/render/vfx.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "net/match/melee/hit-rel.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"

@@ -16,7 +16,7 @@
 #include "loader/boot.hpp"
 #include "log.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 
 #include <safetyhook.hpp>

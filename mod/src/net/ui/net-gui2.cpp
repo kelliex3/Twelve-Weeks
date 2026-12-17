@@ -9,7 +9,7 @@
 #include "net-replication.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"
-#include "net/match/flow/net-player.hpp"
+#include "net/match/player/net-player.hpp"
 #include "net-debug.hpp"
 #include "engine/core/time/framecap.hpp"
 #include "engine/script/entity/local-player.hpp"
