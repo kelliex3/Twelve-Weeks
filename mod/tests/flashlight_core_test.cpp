@@ -5,7 +5,7 @@
 // Covers wire round-trip / legacy / pitch reject / direction, verdict marked / nomark /
 // timeout, remote stale / aim / puppet, fog, source shrink / grow, and pool prologue.
 
-#include "flashlight-core.hpp"
+#include "net/match/presentation/flashlight-core.hpp"
 
 #include <cmath>
 #include <cstdint>

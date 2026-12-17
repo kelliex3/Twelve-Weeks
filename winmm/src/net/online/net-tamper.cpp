@@ -3,7 +3,7 @@
 #include "log.hpp"
 #include "net-matchmaking.hpp"
 #include "net-session.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "loader/anti-debugging.hpp"
 #include "sid/sid.hpp"
 

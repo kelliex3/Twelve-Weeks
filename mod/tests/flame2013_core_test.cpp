@@ -5,7 +5,7 @@
 // Covers tools/ext/flame2013.c's config bounds, cone sampling, peer timing,
 // MSG_FLAME, the 22-byte flame hit packet and the npc-fire-weapon guard.
 
-#include "flame2013-core.hpp"
+#include "net/match/weapons/flame2013-core.hpp"
 
 #include <cmath>
 #include <cstdint>

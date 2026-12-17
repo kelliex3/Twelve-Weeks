@@ -1,7 +1,7 @@
 #pragma once
 
 #include "net-hooks.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 
 #include "engine/types/attack-info.hpp"
 #include "engine/types/process.hpp"

@@ -11,7 +11,7 @@
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
 #include "engine/types/character.hpp"

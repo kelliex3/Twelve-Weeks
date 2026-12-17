@@ -6,7 +6,7 @@
 // nearest-first piece absorption, the 5-byte blast result, probe / origin
 // geometry (including the molotov's asymmetric wall origins) and fire windows.
 
-#include "explosives2013-core.hpp"
+#include "net/match/weapons/explosives2013-core.hpp"
 
 #include <cmath>
 #include <cstdint>

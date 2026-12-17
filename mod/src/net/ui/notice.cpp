@@ -18,7 +18,7 @@
 #include "net-gui2.hpp"
 #include "notify.hpp"
 #include "daemon-rpc.hpp"
-#include "net/match/kick-state.hpp"
+#include "net/match/flow/kick-state.hpp"
 
 #include <atomic>
 #include <cstdio>

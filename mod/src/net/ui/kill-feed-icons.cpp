@@ -5,7 +5,7 @@
 // The ext's 0x94 wire layout is kept byte-for-byte for peer compatibility.
 
 #include "kill-feed-icons.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "kill-feed-core.hpp"
 
 #include "boot.hpp"
@@ -13,7 +13,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/ui/death-ui.hpp"
 #include "net/ui/net-gui2.hpp"
 #include "net/online/net-session.hpp"

@@ -3,8 +3,8 @@
 #include "boot.hpp"
 #include "log.hpp"              // TO1_LOG must precede net-common.hpp / engine/script.hpp
 #include "net-common.hpp"
-#include "net-player.hpp"
-#include "match.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-engine.hpp"
 #include "net-matchmaking.hpp"
 #include "net-replication.hpp"

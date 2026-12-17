@@ -4,10 +4,10 @@
 #include "log.hpp"            // TO1_LOG must precede net-common.hpp -> engine/script.hpp
 #include "net-hooks-internal.hpp"
 
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-engine.hpp"
 #include "net-gui2.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-protocol.hpp"
 #include "net-replication.hpp"
 #include "net-matchmaking.hpp"
@@ -24,7 +24,7 @@
 #include "gameplay/barrel-check.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/melee/take/bodyshield.hpp"
-#include "net/match/exec-gore.hpp"
+#include "net/match/weapons/exec-gore.hpp"
 
 #include <cmath>
 #include <cstring>

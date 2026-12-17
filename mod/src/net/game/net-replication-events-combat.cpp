@@ -5,7 +5,7 @@
 
 #include "net-protocol.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/audio/world/bomb-roll.hpp"
 #include "net-replication.hpp"
 

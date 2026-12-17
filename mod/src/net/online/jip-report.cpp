@@ -3,7 +3,7 @@
 
 #include "jip-report.hpp"
 #include "net/online/net-session.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -18,8 +18,8 @@
 #include "net-gui2.hpp"
 #include "net-session.hpp"
 #include "net-timer.hpp"
-#include "afk.hpp"
-#include "match.hpp"
+#include "net/match/flow/afk.hpp"
+#include "net/match/flow/match.hpp"
 
 #include <atomic>
 #include <cstdint>

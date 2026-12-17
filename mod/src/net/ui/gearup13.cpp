@@ -4,7 +4,7 @@
 // shared input seams, the 2013 skill / weapon data and the guarded lobby writes.
 
 #include "gearup13.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "gearup13-core.hpp"
 
 #include "boot.hpp"
@@ -20,10 +20,10 @@
 #include "log.hpp"       // TO1_LOG must be visible before engine/script.hpp
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/social/clanperk.hpp"
-#include "net/match/gunlimit/gunlimit.hpp"
-#include "net/match/gunlimit/gunlimit-core.hpp"
+#include "net/match/weapons/gunlimit.hpp"
+#include "net/match/weapons/gunlimit-core.hpp"
 #include "net/ui/denynote.hpp"
 #include "net/ui/notify.hpp"
 #include "net/ui/nrui.hpp"

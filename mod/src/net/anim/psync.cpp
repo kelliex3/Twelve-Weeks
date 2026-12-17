@@ -11,7 +11,7 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "net/anim/paired.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/game/peertrust.hpp"

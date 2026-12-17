@@ -1,4 +1,4 @@
-#include "net/match/nrbox-core.hpp"
+#include "net/match/items/nrbox-core.hpp"
 #include <cstdio>
 int main(){ int f=0; auto C=[&](bool ok,const char*w){std::printf("%s %s\n",ok?"ok  ":"FAIL",w);if(!ok)++f;};
  namespace c=net::match::nrbox::core;

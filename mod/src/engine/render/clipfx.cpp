@@ -3,7 +3,7 @@
 
 #include "engine/render/clipfx.hpp"
 #include "engine/core/exec/thread.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "clipfx-hooks.hpp"
 #include "clipfx-sidearm.hpp"
 #include "engine/core/exec/exe.hpp"

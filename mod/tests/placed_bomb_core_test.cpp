@@ -1,4 +1,4 @@
-#include "net/match/placed-bomb-core.hpp"
+#include "net/match/weapons/placed-bomb-core.hpp"
 
 #include <cmath>
 #include <cstdio>

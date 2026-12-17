@@ -14,8 +14,8 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/script/script.hpp"
 #include "gameplay/armor.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/online/net-session.hpp"
 #include "sid/sid.hpp"
 

@@ -3,8 +3,8 @@
 
 #include "net-replication-events.hpp"
 
-#include "net/match/match.hpp"
-#include "net/match/melee-bridge.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/melee/melee-bridge.hpp"
 #include "net-protocol.hpp"
 #include "net-session.hpp"
 #include "net/game/peertrust.hpp"

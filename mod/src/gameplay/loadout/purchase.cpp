@@ -4,7 +4,7 @@
 #include "net-common.hpp"
 #include "net-session.hpp"
 #include "net-debug.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 
 namespace gameplay::purchase {
 

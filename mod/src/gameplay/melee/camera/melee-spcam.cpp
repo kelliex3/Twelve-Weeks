@@ -21,7 +21,7 @@
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
-#include "net/match/downed-state.hpp"
+#include "net/match/downed/downed-state.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>

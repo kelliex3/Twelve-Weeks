@@ -1,7 +1,7 @@
 // Standalone C++17 tests for net/match/mp-snow-core.hpp (pure winter-snow rules).
 // No engine / material-table / file dependency.
 
-#include "mp-snow-core.hpp"
+#include "net/match/presentation/mp-snow-core.hpp"
 
 #include <cmath>
 #include <cstdio>

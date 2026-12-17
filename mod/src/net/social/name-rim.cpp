@@ -5,7 +5,7 @@
 // deliberately NOT ported: see name-rim.hpp for why.
 
 #include "name-rim.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "name-rim-core.hpp"
 
 #include <windows.h>

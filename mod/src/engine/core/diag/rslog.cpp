@@ -30,7 +30,7 @@
 #include "engine/types/level-set.hpp"
 #include "engine/core/time/frame.hpp"
 #include "log.hpp"
-#include "net/match/nametag.hpp"
+#include "net/match/presentation/nametag.hpp"
 #include "sid/sid-name.hpp"
 #include "sid/sid.hpp"
 

@@ -21,8 +21,8 @@
 #include "engine/core/time/frame.hpp"
 #include "loader/boot.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <safetyhook.hpp>

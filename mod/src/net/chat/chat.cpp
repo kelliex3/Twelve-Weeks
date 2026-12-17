@@ -25,7 +25,7 @@
 
 #include "chat.hpp"
 #include "chat-internal.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "chat-core.hpp"
 
 #include "log.hpp"          // TO1_LOG / AUDIO::PLAY_SOUND must see it before engine/script.hpp
@@ -39,13 +39,13 @@
 #include "engine/core/config/window.hpp"
 #include "daemon-rpc.hpp"
 #include "net-account.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-session.hpp"
 #include "net/online/requeue.hpp"
 #include "net/report/report.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/net-gui2.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/audio/vox/voice.hpp"
 #include "net/social/friends-state.hpp"
 #include "net/social/friends13.hpp"

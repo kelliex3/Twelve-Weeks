@@ -4,7 +4,7 @@
 //       mod/tests/skill_sync_core_test.cpp -o /tmp/opencode/skill_sync_check
 //   /tmp/opencode/skill_sync_check
 
-#include "net/match/skill-sync-core.hpp"
+#include "net/match/flow/skill-sync-core.hpp"
 
 #include <cstdio>
 

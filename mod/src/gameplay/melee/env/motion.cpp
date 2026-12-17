@@ -27,7 +27,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "engine/types/bound-frame.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "sid/sid.hpp"
 
 namespace gameplay::motion {

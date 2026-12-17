@@ -18,7 +18,7 @@
 #include "net/anim/paired.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/anim/psync.hpp"
-#include "net/match/downed-state.hpp"
+#include "net/match/downed/downed-state.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"

@@ -1,4 +1,4 @@
-#include "net/match/revive2013-core.hpp"
+#include "net/match/weapons/revive2013-core.hpp"
 #include <cstdio>
 int main(){int f=0;auto C=[&](bool ok,const char*w){std::printf("%s %s\n",ok?"ok  ":"FAIL",w);if(!ok)++f;};namespace c=net::match::revive2013::core;
 C(c::kMaxSpd==1.6f&&c::kSkipSpd==1.3f&&c::kTailMs==800.0f&&c::kReviveSeconds==5.0f,"constants");

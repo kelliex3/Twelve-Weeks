@@ -1,5 +1,5 @@
-#include "net-player.hpp"
-#include "match.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-engine.hpp"
 #include "net-patches.hpp"
 #include "anim.hpp"        // NetClearRemoteAnim -- the clear-then-kill lifetime contract

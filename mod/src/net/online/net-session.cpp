@@ -8,15 +8,15 @@
 #include "anim.hpp"
 #include "net-transport.hpp"
 #include "net-events.hpp"
-#include "net-player.hpp"
-#include "match.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-replication.hpp"
 #include "net-direct.hpp"
 #include "net-matchmaking.hpp"
 #include "net-account.hpp"
 #include "net-debug.hpp"
 #include "net/game/net-smooth-bridge.hpp"
-#include "dedicated.hpp"
+#include "net/match/flow/dedicated.hpp"
 
 namespace net::session {
 

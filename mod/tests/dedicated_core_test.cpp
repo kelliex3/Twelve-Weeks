@@ -5,7 +5,7 @@
 // Covers IPv4/region lookup, the carrier-State gate, the 0xC4/0xC5 capability
 // report, the ping median, and both spawn-report frames.
 
-#include "dedicated-core.hpp"
+#include "net/match/flow/dedicated-core.hpp"
 
 #include <cstdio>
 #include <cstring>

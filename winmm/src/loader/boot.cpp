@@ -12,7 +12,7 @@
 #include "sid/sidbase.hpp"
 #include "menu/net-menu.hpp"
 #include "gameplay/barrel-check.hpp"
-#include "hwid.hpp"
+#include "net/match/flow/hwid.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>

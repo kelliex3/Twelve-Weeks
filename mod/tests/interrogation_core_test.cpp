@@ -5,7 +5,7 @@
 // Covers the wire parse, reply parse, live predicate, part awards, tie-break
 // bonus, and lockbox position lookup.
 
-#include "interrogation-core.hpp"
+#include "net/match/modes/interrogation/interrogation-core.hpp"
 
 #include <cstdio>
 #include <cstring>

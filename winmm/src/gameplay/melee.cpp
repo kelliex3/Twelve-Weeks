@@ -1,6 +1,6 @@
 #include "melee.hpp"
 #include "engine/script.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"
 #include "net-engine.hpp"

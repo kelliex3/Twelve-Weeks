@@ -1,6 +1,6 @@
 #pragma once
 
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-matchmaker-protocol.hpp"
 #include "net-timer.hpp"
 #include "gameplay/perks/perk.hpp"

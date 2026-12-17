@@ -26,8 +26,8 @@
 
 #include "net/base/net-common.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/match.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/online/net-session.hpp"
 
 #include <windows.h>

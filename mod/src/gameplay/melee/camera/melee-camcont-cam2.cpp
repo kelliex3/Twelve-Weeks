@@ -15,7 +15,7 @@
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/match/downed-state.hpp"
+#include "net/match/downed/downed-state.hpp"
 
 #include <cmath>
 #include <cstdio>

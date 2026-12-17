@@ -3,7 +3,7 @@
 //     mod/tests/bloodbuild_core_test.cpp -o /tmp/opencode/bloodbuild_core_test
 //     && /tmp/opencode/bloodbuild_core_test
 
-#include "bloodbuild-core.hpp"
+#include "net/match/presentation/bloodbuild-core.hpp"
 
 #include <cassert>
 #include <cmath>

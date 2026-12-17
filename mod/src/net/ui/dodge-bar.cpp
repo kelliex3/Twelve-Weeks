@@ -14,8 +14,8 @@
 #include "engine/script/entity/local-player.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/dodge/melee-qte.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

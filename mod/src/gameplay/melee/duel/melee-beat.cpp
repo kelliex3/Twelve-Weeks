@@ -16,9 +16,9 @@
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 #include "net/anim/psync.hpp"
-#include "net/match/net-player.hpp"
-#include "net/match/bloodbuild-core.hpp"
-#include "net/match/skill-sync.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/presentation/bloodbuild-core.hpp"
+#include "net/match/flow/skill-sync.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
@@ -30,7 +30,7 @@
 #include "gameplay/melee/dodge/dcounter.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/entity/object.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 
 #include <algorithm>
 #include <cmath>

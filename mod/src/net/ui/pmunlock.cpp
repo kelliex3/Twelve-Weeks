@@ -12,7 +12,7 @@
 #include "nrui-core.hpp"
 #include "engine/core/config/locale.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "log.hpp"
 
 #include <cstdio>

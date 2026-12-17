@@ -9,7 +9,7 @@
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/memory/patch.hpp"
 #include "engine/types/effect-control.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "engine/core/exec/exe.hpp"
 
 #include "net/audio/world/sp-parity-core.hpp"
@@ -24,9 +24,9 @@
 #include "engine/script/script.hpp"
 #include "gameplay/melee/dodge/slowdown.hpp"
 #include "net/audio/world/footsteps.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/skill-sync.hpp"
+#include "net/match/flow/skill-sync.hpp"
 
 #include <windows.h>
 

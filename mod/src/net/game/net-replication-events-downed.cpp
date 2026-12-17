@@ -5,8 +5,8 @@
 
 #include "net-protocol.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/match/downed-bridge.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/downed/downed-bridge.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/social/clanperk.hpp"
 #include "net/ui/kill-feed-icons.hpp"
 

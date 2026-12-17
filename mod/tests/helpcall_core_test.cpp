@@ -4,7 +4,7 @@
 //
 // Covers the wire parse, distance, nearest-teammate, and notice text.
 
-#include "helpcall-core.hpp"
+#include "net/match/downed/helpcall-core.hpp"
 
 #include <cstdio>
 #include <cstring>

@@ -2,7 +2,7 @@
 
 #include "net-common.hpp"
 #include "net-protocol.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-session.hpp"
 #include "net-matchmaking.hpp"
 #include "net-gui2.hpp"

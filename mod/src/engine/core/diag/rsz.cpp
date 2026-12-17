@@ -11,7 +11,7 @@
 #include "engine/script/script.hpp"
 #include "engine/core/time/frame.hpp"
 #include "log.hpp"
-#include "net/match/nametag.hpp"
+#include "net/match/presentation/nametag.hpp"
 #include "sid/sid.hpp"
 
 #include <array>

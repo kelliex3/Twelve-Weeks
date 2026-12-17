@@ -16,8 +16,8 @@
 #include "gameplay/melee/dodge/slowdown.hpp"
 #include "log.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/net-player.hpp"
-#include "net/match/skill-sync.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/flow/skill-sync.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include "sid/sid.hpp"

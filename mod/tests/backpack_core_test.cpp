@@ -6,7 +6,7 @@
 // clip choice, per-stance track rows, chunk validation and sample validators. The runtime
 // module (backpack.cpp) is checked by a syntax compile; only the pure core runs here.
 
-#include "backpack-core.hpp"
+#include "net/match/items/backpack-core.hpp"
 
 #include <cmath>
 #include <cstdint>

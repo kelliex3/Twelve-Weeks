@@ -5,7 +5,7 @@
 // Covers the smoothstep, energy, rate function, clip<->real mapping, and the
 // total extra ms the warp adds.
 
-#include "intwarp-core.hpp"
+#include "net/match/modes/interrogation/intwarp-core.hpp"
 
 #include <cstdio>
 #include <cmath>

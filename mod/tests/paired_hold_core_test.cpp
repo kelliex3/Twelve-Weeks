@@ -3,7 +3,7 @@
 //     mod/tests/paired_hold_core_test.cpp -o /tmp/opencode/paired_hold_core_test
 //     && /tmp/opencode/paired_hold_core_test
 
-#include "paired-hold-core.hpp"
+#include "net/match/melee/paired-hold-core.hpp"
 
 #include <cassert>
 #include <cmath>

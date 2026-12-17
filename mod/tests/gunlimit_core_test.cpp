@@ -5,7 +5,7 @@
 // Covers the GL_TABLE limit mask, blocked rows, the fallback-class pick, and the
 // daemon reply parse / apply.
 
-#include "gunlimit-core.hpp"
+#include "net/match/weapons/gunlimit-core.hpp"
 
 #include <cstdio>
 #include <cstring>

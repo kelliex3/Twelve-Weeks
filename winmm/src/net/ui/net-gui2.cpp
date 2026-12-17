@@ -1,5 +1,5 @@
 #include "net-gui2.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-matchmaking.hpp"
 #include "net-vox.hpp"
 #include "net-account.hpp"
@@ -9,7 +9,7 @@
 #include "net-replication.hpp"
 #include "net-session.hpp"
 #include "net-hooks.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-debug.hpp"
 #include "engine/framecap.hpp"
 #include <windows.h>

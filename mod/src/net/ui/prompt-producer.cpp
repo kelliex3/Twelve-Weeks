@@ -8,7 +8,7 @@
 #include "prompt-producer-core.hpp"
 #include "prompt-label-core.hpp"
 
-#include "net/match/gift/gift-core.hpp"
+#include "net/match/items/gift-core.hpp"
 
 #include "prompt-anim.hpp"
 
@@ -26,11 +26,11 @@
 
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/duel/melee-exchange.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/match-liveness.hpp"
-#include "net/match/match.hpp"
-#include "net/match/melee-bridge.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/match-liveness.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/melee/melee-bridge.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/ui/net-gui2.hpp"
 
 #include <algorithm>

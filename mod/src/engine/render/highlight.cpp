@@ -2,7 +2,7 @@
 // teammate outline. The RVA and prologue live in the shared registries.
 
 #include "engine/render/highlight.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
@@ -12,8 +12,8 @@
 #include "engine/core/exec/scan.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
-#include "net/match/helpcall/helpcall.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/downed/helpcall.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "log.hpp"
 
 #include <safetyhook.hpp>

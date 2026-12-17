@@ -3,7 +3,7 @@
 //     mod/tests/death_react_core_test.cpp -o /tmp/opencode/death_react_core_test
 //     && /tmp/opencode/death_react_core_test
 
-#include "death-react-core.hpp"
+#include "net/match/presentation/death-react-core.hpp"
 
 #include <cassert>
 #include <cmath>

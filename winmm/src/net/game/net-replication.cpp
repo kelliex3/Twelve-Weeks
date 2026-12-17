@@ -1,5 +1,5 @@
 #include "net-replication.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "anim.hpp"
 #include "net-engine.hpp"
 #include "net-session.hpp"
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <array>
 #include "net-matchmaking.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-vox.hpp"
 #include "net-debug.hpp"
 #include "gameplay/perks/definitions/hawk_eyed.hpp"

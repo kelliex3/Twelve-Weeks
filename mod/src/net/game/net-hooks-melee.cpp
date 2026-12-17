@@ -5,7 +5,7 @@
 #include "net-hooks-internal.hpp"
 
 #include "net-engine.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-protocol.hpp"
 #include "net-session.hpp"
 
@@ -26,7 +26,7 @@
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
 #include "gameplay/melee/take/wpnbreak.hpp"
-#include "net/match/melee-bridge.hpp"
+#include "net/match/melee/melee-bridge.hpp"
 
 #include <bit>
 #include <cmath>

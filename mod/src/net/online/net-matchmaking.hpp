@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include "net-matchmaker-protocol.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 
 namespace net::matchmaking {
 

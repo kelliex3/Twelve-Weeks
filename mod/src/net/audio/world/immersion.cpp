@@ -4,7 +4,7 @@
 // seams stay here. The near-miss row stays in near-miss.cpp.
 
 #include "net/audio/world/immersion.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 
 #include "net/audio/world/immersion-pcm.hpp"
 
@@ -21,7 +21,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 
 #include <windows.h>
 

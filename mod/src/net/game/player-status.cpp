@@ -2,12 +2,12 @@
 
 #include "player-status.hpp"
 
-#include "net-player.hpp"
-#include "match.hpp"
+#include "net/match/flow/net-player.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-gui2.hpp"
 
-#include "net/match/downed-state.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/match-liveness.hpp"
 
 #include "engine/script/entity/local-player.hpp"
 #include "gameplay/melee/melee.hpp"

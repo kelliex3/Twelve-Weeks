@@ -4,8 +4,8 @@
 #include "log.hpp"            // TO1_LOG must precede net-common.hpp -> engine/script.hpp
 #include "net-hooks-internal.hpp"
 
-#include "match.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-protocol.hpp"
 #include "net-replication.hpp"
 
@@ -19,9 +19,9 @@
 #include "gameplay/perks/perk-registry.hpp"
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/vox/downed-vox.hpp"
-#include "net/match/bloodbuild-core.hpp"
-#include "net/match/bloodbuild.hpp"
-#include "net/match/melee-bridge.hpp"
+#include "net/match/presentation/bloodbuild-core.hpp"
+#include "net/match/presentation/bloodbuild.hpp"
+#include "net/match/melee/melee-bridge.hpp"
 
 namespace net::hooks {
 

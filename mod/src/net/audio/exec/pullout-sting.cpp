@@ -13,7 +13,7 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/audio/music/music-hold.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/audio/vox/vox-effort.hpp"
 #include "sid/sid.hpp"
 

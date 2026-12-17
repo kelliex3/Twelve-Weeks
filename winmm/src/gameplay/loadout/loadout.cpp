@@ -1,7 +1,7 @@
 #include "loadout.hpp"
 
 #include "../perks/perk-registry.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 
 namespace gameplay::loadout {
 

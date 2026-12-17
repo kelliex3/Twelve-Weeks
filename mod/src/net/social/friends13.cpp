@@ -5,7 +5,7 @@
 #include "sid/sid.hpp"
 #include "net/online/net-session.hpp"
 #include "net/base/net-common.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -28,7 +28,7 @@
 #include "chat/chat-core.hpp"
 #include "net/chat/chat.hpp"
 #include "loader/boot.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/online/requeue.hpp"
 #include "net/ui/settext-core.hpp"

@@ -9,7 +9,7 @@
 
 #include "mfnr.hpp"
 #include "net/online/net-session.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "mfnr-core.hpp"
 #include "nrui.hpp"
 

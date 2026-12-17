@@ -3,7 +3,7 @@
 //       mod/tests/gift_core_test.cpp -o /tmp/gift_core_test
 //   /tmp/gift_core_test
 
-#include "gift-core.hpp"
+#include "net/match/items/gift-core.hpp"
 
 #include <cstdio>
 

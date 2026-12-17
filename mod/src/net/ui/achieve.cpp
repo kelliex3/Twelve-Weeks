@@ -22,7 +22,7 @@
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/base/net-account.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/social/mission.hpp"

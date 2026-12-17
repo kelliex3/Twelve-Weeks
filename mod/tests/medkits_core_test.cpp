@@ -1,4 +1,4 @@
-#include "net/match/medkits-core.hpp"
+#include "net/match/items/medkits-core.hpp"
 #include <cstdio>
 int main(){ int f=0; auto C=[&](bool ok,const char*w){std::printf("%s %s\n",ok?"ok  ":"FAIL",w);if(!ok)++f;};
  namespace c=net::match::medkits::core;

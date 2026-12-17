@@ -15,8 +15,8 @@
 #include "engine/script/script.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "net/chat/chat.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/online/clan-state.hpp"
 #include "net/ui/net-gui2.hpp"
 

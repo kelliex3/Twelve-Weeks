@@ -6,7 +6,7 @@
 // wire, container state and follow-the-container quaternion math. The runtime module
 // (containers.cpp) is checked separately; only the pure core runs here.
 
-#include "containers-core.hpp"
+#include "net/match/items/containers-core.hpp"
 
 #include <cmath>
 #include <cstdint>

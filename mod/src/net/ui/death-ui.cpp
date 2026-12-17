@@ -33,14 +33,14 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "net-gui2.hpp"
-#include "net/match/match-liveness.hpp"
-#include "net/match/downed-state.hpp"   // net::match::downed (ext g_downed / downed_ms)
-#include "net/match/match.hpp"          // net::match::Get() (team lives; ext VMA lives)
+#include "net/match/flow/match-liveness.hpp"
+#include "net/match/downed/downed-state.hpp"   // net::match::downed (ext g_downed / downed_ms)
+#include "net/match/flow/match.hpp"          // net::match::Get() (team lives; ext VMA lives)
 #include "engine/core/memory/ptr.hpp"               // engine::ptr::Readable (ext IsBadReadPtr)
 #include "engine/core/config/window.hpp"            // engine::window::Focused (ext GameFocused -> fg)
 #include "engine/input/pad/pad.hpp"               // engine::pad (native pad; DC::Call joypad-command-active?)
 #include "net-session.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/anim/paired.hpp"
 #include "net/audio/exec/shivsting.hpp"
 #include "net/audio/music/death-theme.hpp"

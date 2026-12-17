@@ -11,7 +11,7 @@
 #include "engine/core/math.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/world/spawn.hpp"
-#include "net/match/placed-bomb.hpp"
+#include "net/match/weapons/placed-bomb.hpp"
 #include "net/online/net-session.hpp"
 #include "sid/sid.hpp"
 

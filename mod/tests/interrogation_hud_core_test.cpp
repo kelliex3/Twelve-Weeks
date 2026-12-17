@@ -4,7 +4,7 @@
 //
 // Covers the intel segments, unlock pips, progress ring, hold bar fraction, and distance text.
 
-#include "interrogation-hud-core.hpp"
+#include "net/match/modes/interrogation/interrogation-hud-core.hpp"
 
 #include <cstdio>
 #include <cstring>

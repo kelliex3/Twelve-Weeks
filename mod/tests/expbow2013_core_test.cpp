@@ -7,7 +7,7 @@
 // base rule and unwound-arrow detonation state. The runtime module
 // (expbow2013.cpp) is checked by a syntax compile; only the pure core runs here.
 
-#include "expbow2013-core.hpp"
+#include "net/match/weapons/expbow2013-core.hpp"
 
 #include <cmath>
 #include <cstdint>

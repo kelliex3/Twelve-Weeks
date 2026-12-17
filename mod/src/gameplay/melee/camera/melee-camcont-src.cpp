@@ -18,8 +18,8 @@
 #include "gameplay/melee/camera/melee-spcam.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/match/downed-state.hpp"
-#include "net/match/melee-pullout-bridge.hpp"
+#include "net/match/downed/downed-state.hpp"
+#include "net/match/melee/melee-pullout-bridge.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

@@ -1,7 +1,7 @@
 // Standalone C++17 tests for net/match/joelmm-core.hpp (pure Joel MM rules).
 // No engine / process / file dependency.
 
-#include "joelmm-core.hpp"
+#include "net/match/melee/joelmm-core.hpp"
 
 #include <cstdio>
 

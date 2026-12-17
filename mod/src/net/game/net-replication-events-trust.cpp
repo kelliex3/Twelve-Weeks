@@ -7,7 +7,7 @@
 
 #include "net-protocol.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 
 #include "engine/core/weapon-def.hpp"
 #include "engine/script/script.hpp"

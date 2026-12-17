@@ -3,7 +3,7 @@
 //     mod/tests/feel_core_test.cpp -o /tmp/opencode/feel_core_test
 //     && /tmp/opencode/feel_core_test
 
-#include "feel-core.hpp"
+#include "net/match/presentation/feel-core.hpp"
 
 #include <cassert>
 #include <cmath>

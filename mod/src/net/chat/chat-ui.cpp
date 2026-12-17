@@ -7,7 +7,7 @@
 #include "net/chat/chat-internal.hpp"
 #include "net/chat/chat.hpp"
 
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 #include "net-protocol.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"

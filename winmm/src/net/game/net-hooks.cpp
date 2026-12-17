@@ -1,5 +1,5 @@
 #include "net-hooks.hpp"
-#include "net-player.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net-engine.hpp"
 #include "net-session.hpp"
 #include "net-replication.hpp"
@@ -9,7 +9,7 @@
 #include <intrin.h>
 #include "net-gui2.hpp"
 #include "net-matchmaking.hpp"
-#include "match.hpp"
+#include "net/match/flow/match.hpp"
 #include "gameplay/perks/perk-registry.hpp"
 #include "gameplay/barrel-check.hpp"
 #include "gameplay/melee.hpp"

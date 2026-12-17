@@ -8,8 +8,8 @@
 #include "net-session.hpp"
 #include "net-timer.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/match/match.hpp"
-#include "net/match/net-player.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/flow/net-player.hpp"
 #include "net/audio/vox/net-vox.hpp"
 #include "net/ui/net-gui2.hpp"
 

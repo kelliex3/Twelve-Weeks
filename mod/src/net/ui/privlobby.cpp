@@ -1,11 +1,11 @@
 #include "privlobby.hpp"
-#include "net/match/match.hpp"
+#include "net/match/flow/match.hpp"
 
 #include "log.hpp"                  // TO1_LOG must precede engine/script.hpp
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"        // MENU2
 #include "net/base/net-account.hpp"
-#include "net/match/match-liveness.hpp"
+#include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
 

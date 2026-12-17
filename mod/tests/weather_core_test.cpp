@@ -1,8 +1,8 @@
 // Standalone C++17 tests for net/match/weather-core.hpp (pure blizzard rules).
 // No engine / net / file / render dependency.
 
-#include "weather-core.hpp"
-#include "weather-data.hpp"
+#include "net/match/presentation/weather-core.hpp"
+#include "net/match/presentation/weather-data.hpp"
 
 #include <cmath>
 #include <cstdio>
