@@ -46,7 +46,7 @@ namespace boot::feature_reg {
         Add(Phase::kPreNet, net::match::downed_bridge::Install, "downed_bridge_install");
         Add(Phase::kPreNet, net::anim::pairshift::Install, "pairshift_install");
         Add(Phase::kPreNet, net::match::melee_pullout_bridge::Install, "pullout_install");
-        Add(Phase::kPreNet, gameplay::bodyshield::Install, "bodyshield_install");
+        Add(Phase::kPreNet, gameplay::perks::bodyshield::Install, "bodyshield_install");
         Add(Phase::kPreNet, gameplay::dcounter::Install, "dcounter_install");
         Add(Phase::kPreNet, net::gift::Install, "gift_install");
         Add(Phase::kPreNet, net::audio::bomb_roll::Install, "bomb_roll_install");
@@ -185,7 +185,6 @@ namespace boot::feature_reg {
         Add(Phase::kPreNet, [] (uint64_t) { net::anim::pairshift::Tick(engine::frame::Count()); }, "pairshift_tick");
         Add(Phase::kPreNet, net::anim::psync::Tick, "psync");
         Add(Phase::kPreNet, net::match::melee_pullout_bridge::Tick, "pullout");
-        Add(Phase::kPreNet, gameplay::bodyshield::Tick, "bodyshield");
         Add(Phase::kPreNet, gameplay::dcounter::Tick, "dcounter");
         Add(Phase::kPreNet, net::gift::Tick, "gift");
         Add(Phase::kPreNet, [] (uint64_t now) {
@@ -208,12 +207,12 @@ namespace boot::feature_reg {
         Add(Phase::kNet, net::match::flame2013::Install, "flame2013_install");
         Add(Phase::kNet, net::match::flashlight::Install, "flashlight_install");
         Add(Phase::kNet, net::anim::paired::hold::Install, "paired_hold_install");
-        Add(Phase::kNet, net::match::skill_sync::Tick, "skill_sync");
+        Add(Phase::kNet, gameplay::perks::skill_sync::Tick, "skill_sync");
         Add(Phase::kNet, [] (uint64_t) {
             engine::perf::Scope sc(engine::perf::PfReg("pullout::PostNetTick"));
             net::match::melee_pullout_bridge::PostNetTick();
         }, "pullout_post_net");
-        Add(Phase::kNet, gameplay::bodyshield::PostNetTick, "bodyshield_post_net");
+        Add(Phase::kNet, gameplay::perks::bodyshield::PostNetTick, "bodyshield_post_net");
         Add(Phase::kNet, net::audio::xcam_bridge::Tick, "xcam_bridge_tick");
     }
 
@@ -335,7 +334,6 @@ namespace boot::feature_reg {
         Add(Phase::kSession, net::match::nrbox::Tick, "nrbox");
         Add(Phase::kSession, net::match::placed_bomb::Tick, "placed_bomb");
         Add(Phase::kSession, net::match::revive2013::Tick, "revive2013");
-        Add(Phase::kSession, net::match::skills::Tick, "skills");
         Add(Phase::kSession, net::match::hwid::Tick, "hwid");
         Add(Phase::kSession, net::rpcstate::Tick, "rpcstate");
         Add(Phase::kSession, net::match::supplybox::Tick, "supplybox");

@@ -4,13 +4,13 @@
 //       mod/tests/skill_sync_core_test.cpp -o /tmp/opencode/skill_sync_check
 //   /tmp/opencode/skill_sync_check
 
-#include "net/match/flow/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
 
 #include <cstdio>
 
 namespace {
 
-    using namespace net::match::skill_sync::core;
+    using namespace gameplay::perks::skill_sync::core;
 
     int fails = 0;
     void Check(bool ok, const char* what)

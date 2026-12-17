@@ -7,8 +7,8 @@
 #include "net/audio/vox/vox-effort.hpp"
 #include "net/anim/pairshift.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
-#include "net/match/flow/skills.hpp"
-#include "net/match/flow/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
@@ -157,8 +157,8 @@ namespace gameplay::melee_duel_parry {
     }   // g_md50_narrow (dodger's priority)
     int Md50ParryWMs() noexcept { return 90; }      // MD50_PARRY_W_MS
     bool BqReady() noexcept { return gameplay::melee_beat::DuelActive(); }   // the beat is running for this duel
-    bool SkSteady() noexcept { return net::match::skills::Skl(net::match::skill_sync::core::kSteady) > 0; }
-    bool SkCounterLate() noexcept { return net::match::skills::Skl(net::match::skill_sync::core::kRiposte) >= 2; }
+    bool SkSteady() noexcept { return gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kSteady) > 0; }
+    bool SkCounterLate() noexcept { return gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kRiposte) >= 2; }
     bool Md56CounterFrom(uint32_t slot, uint64_t now) noexcept { return gameplay::melee_dodge::Md56CounterFrom(static_cast<int>(slot), now); }
     uint64_t Md56DodgedMs(uint32_t slot) noexcept { return gameplay::melee_dodge::Md56DodgedMs(static_cast<int>(slot)); }
 

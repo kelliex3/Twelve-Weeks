@@ -18,7 +18,7 @@
 #include "net/anim/psync.hpp"
 #include "net/match/flow/net-player.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
@@ -722,7 +722,7 @@ namespace gameplay::melee_beat {
         return w && w != ~0ULL && (bb::MeleeClassOf(w) != bb::kNotMelee || bb::MeleeClassOf(bb::BaseWeapon(w)) != bb::kNotMelee);
     }
     void DcArm(uint32_t slot) noexcept { dcounter::Arm(static_cast<int>(slot), NowMs()); }
-    bool SkCounterLate() noexcept { return net::match::skill_sync::LocalEffectiveLevel(net::match::skill_sync::core::kRiposte) >= 2; }
+    bool SkCounterLate() noexcept { return gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kRiposte) >= 2; }
     bool LocXz(int slot, float* x, float* z) noexcept { return LocXz0(slot, x, z); }
     bool AlignPick(int a, int o, float* x, float* z, float* yaw) noexcept { return AlignPick0(a, o, x, z, yaw); }
     int  DuelRowCount() noexcept

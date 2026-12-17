@@ -23,7 +23,7 @@
 
 #include "gameplay/barrel-check.hpp"
 #include "gameplay/melee/melee.hpp"
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 #include "net/match/weapons/exec-gore.hpp"
 
 #include <cmath>

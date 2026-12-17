@@ -449,7 +449,7 @@ namespace net::ui::customize::stage {
     void KillEntity(uint64_t id)
     {
       if (!id) return;
-      DC::Call<"kill-entity">(id);
+      ENTITY::KILL_ENTITY(id);
       g.killFrame = Frame();
       // dc_call() in the ext holds this compaction pass and the next two.
       g.skipUntil = g.killFrame + 2;

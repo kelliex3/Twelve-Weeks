@@ -48,7 +48,7 @@
 #include "engine/input/text-input.hpp"
 #include "gameplay/melee/hit/melee-hit-react.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 #include "gameplay/melee/dodge/dcounter.hpp"
 #include "gameplay/melee/camera/melee-camcont.hpp"
 #include "gameplay/melee/drop/melee-drop.hpp"
@@ -95,7 +95,7 @@
 #include "net/match/presentation/feel.hpp"
 #include "engine/render/clipfx.hpp"
 #include "engine/render/camera/down-cam.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/game/net-smooth-bridge.hpp"
 #include "net/social/friends13.hpp"
@@ -110,7 +110,6 @@
 #include "net/match/items/nrbox.hpp"
 #include "net/match/weapons/placed-bomb.hpp"
 #include "net/match/weapons/revive2013.hpp"
-#include "net/match/flow/skills.hpp"
 #include "net/match/flow/hwid.hpp"
 #include "net/rpcstate.hpp"
 #include "net/match/items/supplybox.hpp"
@@ -1988,7 +1987,7 @@ namespace net::replication {
             net::ui::sbteam::Reset();
             net::match::melee_bridge::Reset();
             net::match::melee_pullout_bridge::Reset();
-            gameplay::bodyshield::Reset();
+            gameplay::perks::bodyshield::Reset();
             gameplay::dcounter::Reset();
             gameplay::melee_stagger::Reset();
             gameplay::melee_pace::Reset();
@@ -2050,7 +2049,7 @@ namespace net::replication {
             net::intwarp::Reset();        // intwarp: no session state
             net::report::Reset();         // REPORT PLAYER box + worker intent
             net::gift::Reset();
-            net::match::skill_sync::Reset();
+            gameplay::perks::skill_sync::Reset();
             net::netsmooth::bridge::ResetAll();
             net::match::dedicated::Reset();
             net::match::liveness::Reset();
@@ -2064,7 +2063,6 @@ namespace net::replication {
             net::match::nrbox::Reset();
             net::match::placed_bomb::Reset();
             net::match::revive2013::Reset();
-            net::match::skills::Reset();
             net::match::hwid::Reset();
             net::rpcstate::Reset();
             net::match::supplybox::Reset();

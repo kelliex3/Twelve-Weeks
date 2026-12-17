@@ -16,7 +16,7 @@
 // Times are milliseconds of each machine's own clock from the grab start. The victim's start
 // is its arrival; the one-way latency is already skipped by the pair start, as the pin QTE does.
 
-namespace gameplay::bodyshield::core {
+namespace gameplay::perks::bodyshield::core {
 
     inline constexpr int kLevels = 3;
 
@@ -585,4 +585,4 @@ namespace gameplay::bodyshield::core {
         return out;
     }
 
-} // namespace gameplay::bodyshield::core
+} // namespace gameplay::perks::bodyshield::core

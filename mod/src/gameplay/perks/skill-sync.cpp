@@ -2,7 +2,7 @@
 // in skill-sync-core.hpp; the launcher JSON, teammate positions, clock, wire
 // and slots stay here. The ext's exact byte 0x50 is pinned in net-protocol.hpp.
 
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
@@ -20,11 +20,11 @@
 #include <cstdint>
 #include <cstdio>
 
-namespace net::match::skill_sync {
+namespace gameplay::perks::skill_sync {
 
     namespace {
 
-        namespace core = net::match::skill_sync::core;
+        namespace core = gameplay::perks::skill_sync::core;
 
         core::Peer g_peers[kMaxNetPlayers];
         uint8_t    g_id[core::kRows] = {};
@@ -85,7 +85,7 @@ namespace net::match::skill_sync {
                     || !std::isfinite(pos[0]) || !std::isfinite(pos[2]))
                     continue;
                 const float dx = pos[0] - me[0], dz = pos[2] - me[2];
-                if (dx * dx + dz * dz < 20.0f * 20.0f)
+                if (engine::math::SqLen2(dx, dz) < 20.0f * 20.0f)
                     return false;
             }
             return true;
@@ -133,13 +133,6 @@ namespace net::match::skill_sync {
         return core::Fresh(p, Now()) ? core::Effective(p, core::kAgility) : 0;
     }
 
-    int SkillLevel(int slot, int id) noexcept
-    {
-        if (slot < 0 || slot >= kMaxNetPlayers)
-            return 0;
-        return core::KnownLevel(g_peers[slot], id, Now());
-    }
-
     bool PeerKnown(int slot) noexcept
     {
         if (slot < 0 || slot >= kMaxNetPlayers)
@@ -152,11 +145,6 @@ namespace net::match::skill_sync {
         if (slot < 0 || slot >= kMaxNetPlayers)
             return 0;
         return core::KnownLevel(g_peers[slot], id, Now());
-    }
-
-    bool LocalAlone() noexcept
-    {
-        return Alone();
     }
 
     int LocalEffectiveLevel(int id) noexcept
@@ -182,4 +170,4 @@ namespace net::match::skill_sync {
         g_sendAt = 0;
     }
 
-} // namespace net::match::skill_sync
+} // namespace gameplay::perks::skill_sync

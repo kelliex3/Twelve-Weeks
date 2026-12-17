@@ -26,7 +26,7 @@
 #include "net/audio/world/footsteps.hpp"
 #include "net/match/flow/net-player.hpp"
 #include "net/game/player-status.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 
 #include <windows.h>
 
@@ -404,7 +404,7 @@ namespace net::audio::sp_parity {
                 s.posOk.store(0, std::memory_order_release);
             }
 
-            const int level = net::match::skill_sync::AgilityLevel(slot);
+            const int level = gameplay::perks::skill_sync::AgilityLevel(slot);
             const bool sprintAudible = Present(kSprintAudible, g_sprintAudible, now);
             const bool fxAvailable = !Present(kFxDropOff, g_fxDropOff, now)
                                   && g_clipSeam.load(std::memory_order_acquire) == 1;

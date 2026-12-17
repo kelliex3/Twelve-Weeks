@@ -16,7 +16,7 @@
 #include "engine/types/melee.hpp"
 #include "engine/types/process.hpp"
 
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 #include "gameplay/melee/duel/melee-duel-parry.hpp"
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
@@ -282,7 +282,7 @@ namespace net::hooks {
 
                         if (local && attacker == local) {
                             if (NetPlayers::SlotIsFriendly(puppet->netSlot) &&
-                                !gameplay::bodyshield::FriendlyFireAllowed(puppet->netSlot))
+                                !gameplay::perks::bodyshield::FriendlyFireAllowed(puppet->netSlot))
                                 return 0;
 
                             // The finisher deals its own (instantly lethal) damage as it plays.

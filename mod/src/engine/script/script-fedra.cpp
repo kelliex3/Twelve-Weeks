@@ -319,19 +319,27 @@ namespace FEDRA
         }
     }
 
-    // NOTE: starlight-mod-menu level must be loaded in memory for this to work
-    void CHANGE_MODEL(const char* lookId)
+    // The shared spawn-player method: place the model-changer spawner at the
+    // wanted transform with `lookId`, then spawn. NOTE: starlight-mod-menu
+    // level must be loaded in memory for this to work.
+    void SPAWN_PLAYER_AT(const char* lookId, Vector3 position, Quaternion rotation)
     {
         Spawner* spawner = ENTITY::GET_SPAWNER("starlight-model-changer");
-        Transform playerTransform = LOCATOR::GET_TRANSFORM(SID("player"));
+        if (!spawner) return;
 
-        spawner->m_pos = playerTransform.Position;
+        spawner->m_pos = position;
         spawner->m_posW = 0.0f;
-        spawner->m_rot = playerTransform.Rotation;
+        spawner->m_rot = rotation;
 
         std::strcpy(reinterpret_cast<char*>(reinterpret_cast<uintptr_t>(spawner) + kSpawnerLookName), lookId);
 
         DC::Call<"spawn-player">(MEMORY::ALLOC_SPAWN_PLAYER(SID("starlight-model-changer")), 0);
+    }
+
+    void CHANGE_MODEL(const char* lookId)
+    {
+        Transform playerTransform = LOCATOR::GET_TRANSFORM(SID("player"));
+        SPAWN_PLAYER_AT(lookId, playerTransform.Position, playerTransform.Rotation);
     }
 }
 

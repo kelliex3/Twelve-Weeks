@@ -41,8 +41,8 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/net-player.hpp"
-#include "net/match/flow/skill-sync-core.hpp"
-#include "net/match/flow/skills.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/online/net-session.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "sid/sid.hpp"
@@ -88,7 +88,7 @@ namespace gameplay::dcounter {
 
         int Riposte()
         {
-            return net::match::skills::Skl(net::match::skill_sync::core::kRiposte);
+            return gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kRiposte);
         }
 
         // ---- state (ext g_dcm) ----------------------------------------------------------

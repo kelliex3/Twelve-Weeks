@@ -275,7 +275,7 @@ namespace net::match::containers {
             const uint64_t h = g.handle[ci];
             g.handle[ci] = 0;
             if (h && ::ENTITY::DOES_EXIST(static_cast<StringId64>(h)))
-                DC::Call<"kill-entity">(static_cast<StringId64>(h));
+                ENTITY::KILL_ENTITY(static_cast<StringId64>(h));
         }
 
         void TakenLocal(int ci, uint64_t now, uint32_t seed) noexcept

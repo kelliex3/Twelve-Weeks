@@ -16,7 +16,7 @@
 // Honest gaps: the generated tables and PCM blobs are absent unless the private
 // TO1_EXPLUS_DATA / TO1_FOOTSTEPS_DATA builds are supplied, so no layer plays in
 // this tree. The peer effective Agility / slowdown feeds now come from
-// net::match::skill_sync and gameplay::slowdown, ground / vertical speeds from
+// gameplay::perks::skill_sync and gameplay::slowdown, ground / vertical speeds from
 // net::audio::footsteps, and female `say` takes from net::audio::effort; the
 // ctxdown / finisher / gun-exec record producers are still absent, as is a
 // direct engine voice-count API beyond read-only engine::pcm::ActiveVoices().

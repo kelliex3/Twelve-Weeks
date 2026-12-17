@@ -3,7 +3,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "net/match/flow/lms.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>
@@ -26,7 +26,7 @@ namespace net::match::supplybox {
         };
 
         State g;
-        net::match::skills::core::BoxMods g_mods;
+        net::match::supplybox::core::BoxMods g_mods;
 
         bool InMatch() { return net::match::Get().InLiveMatch(); }
 
@@ -63,7 +63,7 @@ namespace net::match::supplybox {
     // ---- plan / drops --------------------------------------------------------
 
     int BuildPlan(int /*fgc*/, int /*firstLifeBox*/, float /*kdr*/,
-                  const net::match::skills::core::BoxMods& mods)
+                  const net::match::supplybox::core::BoxMods& mods)
     {
         g_mods = mods;
         return g.n;   // `b13_crafting/health/comeback/melee/ammo` fill `e[]`

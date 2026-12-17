@@ -5,7 +5,7 @@
 
 #include "gameplay/armor.hpp"
 #include "gameplay/barrel-check.hpp"
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 #include "gameplay/dev/bot.hpp"
 #include "engine/core/diag/crashguard.hpp"
 #include "gameplay/melee/dodge/dcounter.hpp"

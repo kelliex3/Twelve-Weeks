@@ -426,6 +426,21 @@ namespace PLAYER
     {
         DC::Call_V2<"player-inventory-add-item-quantity">(item, count, 0);
     }
+
+    void GIVE_WEAPON(StringId64 weapon, uint64_t ammo, uint64_t a2, uint64_t draw)
+    {
+        DC::Call<"give-player-weapon">(weapon, ammo, a2, draw);
+    }
+
+    void SET_TOTAL_AMMO(StringId64 weapon, uint64_t ammo)
+    {
+        DC::Call<"set-total-ammo">(weapon, ammo);
+    }
+
+    uint64_t FORCE_CROUCH()
+    {
+        return DC::Call<"player-force-crouch">();
+    }
 }
 
 namespace CAMERA
@@ -537,6 +552,11 @@ namespace NPC
     void GIVE_WEAPON(StringId64 npc, StringId64 weapon, int ammo, int keep)
     {
         DC::Call<"npc-give-weapon">(npc, weapon, ammo, keep);
+    }
+
+    uint64_t SET_SCRIPT_MODE(StringId64 npc, uint64_t mode, uint64_t arg)
+    {
+        return DC::Call<"npc-set-script-mode">(npc, mode, arg);
     }
 
 }

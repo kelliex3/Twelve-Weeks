@@ -19,6 +19,7 @@ namespace gameplay {
         FIRSTAIDTRAINING = 1ull << 7,
 		SECONDCHANCE = 1ull << 8,
         COLLECTOR = 1ull << 9,
+        BODYSHIELD = 1ull << 10,
     };
 
     constexpr PerkId operator|(PerkId a, PerkId b) { return static_cast<PerkId>(static_cast<uint64_t>(a) | static_cast<uint64_t>(b)); }

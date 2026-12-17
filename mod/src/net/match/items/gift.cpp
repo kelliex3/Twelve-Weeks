@@ -16,8 +16,8 @@
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/flow/net-player.hpp"
-#include "net/match/flow/skill-sync-core.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/notify.hpp"
@@ -37,8 +37,8 @@ namespace net::gift {
 
     namespace {
         namespace core = net::gift::core;
-        namespace skill = net::match::skill_sync::core;
-        namespace skills = net::match::skill_sync;
+        namespace skill = gameplay::perks::skill_sync::core;
+        namespace skills = gameplay::perks::skill_sync;
 
         bool g_installed = false;
 

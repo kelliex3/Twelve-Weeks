@@ -7,11 +7,11 @@
 // No new network message: the pinned byte is NEVT_SKILLS in net-protocol.hpp.
 // Ticks belong in boot::FrameTick(), resets in net::replication::ResetRuntime().
 
-#include "net/match/flow/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
 
 #include <cstdint>
 
-namespace net::match::skill_sync {
+namespace gameplay::perks::skill_sync {
 
     void Tick();
     void OnEvent(uint8_t senderSlot, uint8_t type,
@@ -20,7 +20,6 @@ namespace net::match::skill_sync {
     // Effective level of a peer's skill; 0 for an unknown / stale peer. The
     // Agility accessor is what remote footsteps use (byte 8 includes Lone Wolf).
     int AgilityLevel(int slot) noexcept;
-    int SkillLevel(int slot, int id) noexcept;
 
     // True until the peer's MSG_SK_SYNC feed goes stale. Gift receipt treats an
     // unknown peer optimistically but a KNOWN peer without Crafter II as a lie.
@@ -30,7 +29,6 @@ namespace net::match::skill_sync {
     // Local equivalents, expanded through the same core rules as the wire feed:
     // the four authored rows plus Jack of All Trades and Lone Wolf grants.
     // Gift cadence / carry caps must read EFFECTIVE levels, not raw rows.
-    bool LocalAlone() noexcept;
     int  LocalEffectiveLevel(int id) noexcept;
 
     void Reset();

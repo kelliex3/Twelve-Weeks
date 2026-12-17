@@ -5,6 +5,16 @@
 // Pure core of tools/ext/supplybox.c.
 namespace net::match::supplybox::core {
 
+    // `box_mods_t` (ext skills.h / supplybox.c): the skill modifiers a supply
+    // box plan reads (Lucky Break etc.).
+    struct BoxMods {
+        int lucky = 0;
+        float pistolAmmoMul = 1.0f; float longAmmoMul = 1.0f;
+        int ammoRoundFix = 0; int craftBonus = 0;
+        float meleeMul = 1.0f; float comebackMul = 1.0f; float healthPctBias = 0.0f;
+    };
+
+
     inline constexpr int kMax = 24;                 // B13_MAX
     inline constexpr int kMeleeGap = 4;             // B13_MELEE_GAP
     inline constexpr int kMeleeNonePct = 60;        // B13_MELEE_NONE_PCT
@@ -13,7 +23,6 @@ namespace net::match::supplybox::core {
     inline constexpr int kHealCan = 20;             // B13_HEAL_CAN
     inline constexpr int kGapHurt = 1;              // hurt player extra gap
 
-    // `box_mods_t` from `net::match::skills`.
     enum Kind { kIng = 0, kAmmo, kKit, kMelee, kThrow };   // B13_K_*
 
     struct Entry { uint64_t item; uint32_t count; uint8_t kind; };

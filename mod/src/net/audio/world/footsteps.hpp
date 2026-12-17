@@ -9,7 +9,7 @@
 // net-replication.cpp calls Reset() on a level / session reset. The PCM layer is
 // opt-in via t2r-pcm-footsteps.txt and needs the private TO1_FOOTSTEPS_DATA
 // build; without either the owner stays inert. The gait feed now reads the
-// peer's effective Agility from net::match::skill_sync and the locomotion
+// peer's effective Agility from gameplay::perks::skill_sync and the locomotion
 // multiplier from gameplay::slowdown.
 
 #include <cstdint>

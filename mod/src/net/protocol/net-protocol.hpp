@@ -201,7 +201,7 @@ enum NetEventType : uint8_t {
   NEVT_BACKPACK = 0x5B,
 
   // Ported from tools/ext/bodyshield.c (MSG_BS): a BODYSHIELD grab's ACC / AIM / END / KILL
-  // ops on the 8-byte `gameplay::bodyshield::core::Wire` body. Pinned to the ext's exact
+  // ops on the 8-byte `gameplay::perks::bodyshield::core::Wire` body. Pinned to the ext's exact
   // byte for cutover interop; the native owner also sends its own kOpStart start wire.
   NEVT_BS     = 0x5C,
 

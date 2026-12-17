@@ -17,7 +17,7 @@
 #include "log.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/flow/net-player.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include "sid/sid.hpp"
@@ -139,7 +139,7 @@ namespace net::audio::footsteps {
             // ext FS_AGILITY2 silences an Agility II peer at every gait; its
             // effective level comes from the pinned MSG_SK_SYNC byte 8 (which
             // already includes Lone Wolf). SdMul() scales the speed thresholds.
-            in.agilityLevel = net::match::skill_sync::AgilityLevel(slot);
+            in.agilityLevel = gameplay::perks::skill_sync::AgilityLevel(slot);
             in.speedScale = gameplay::slowdown::Mul();
 
             if (in.sampleHead && engine::object::JointLocator(

@@ -148,7 +148,7 @@ namespace gameplay::bot::cmd {
                 std::snprintf(c.why, c.wn, "crouched");
                 return 1;
             }
-            DC::Call<"player-force-crouch">();
+            PLAYER::FORCE_CROUCH();
             return c.el > 2000 ? (std::snprintf(c.why, c.wn, "player-is-crouched? still no"), -1) : 0;
         }
         if (std::strcmp(c.cmd, "prone") == 0) {

@@ -17,11 +17,11 @@
 #include "net/match/presentation/feel.hpp"
 #include "net/match/weapons/flame2013.hpp"
 #include "net/match/presentation/flashlight.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/audio/vox/voice.hpp"
 #include "net/match/downed/helpcall.hpp"
 #include "net/ui/scopeglint.hpp"
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 
 namespace net::replication::events {
 
@@ -52,14 +52,14 @@ namespace net::replication::events {
         // the ext's byte, so an ext client keeps its own feed during cutover.
         void EvtSkills(Ctx& c)
         {
-            net::match::skill_sync::OnEvent(c.senderSlot, c.type, c.data, c.size);
+            gameplay::perks::skill_sync::OnEvent(c.senderSlot, c.type, c.data, c.size);
         }
 
         // ext MSG_BS 0x5C: a body-shield grab's ACC / AIM / END / KILL and the
         // native kOpStart. The owner validates the uid and both participants.
         void EvtBodyShield(Ctx& c)
         {
-            gameplay::bodyshield::OnEvent(c.senderSlot, c.data, c.size);
+            gameplay::perks::bodyshield::OnEvent(c.senderSlot, c.data, c.size);
         }
 
         // ext MSG_DEATHREACT 0x72 / MSG_HITREACT 0x73: the native sole owners. Both

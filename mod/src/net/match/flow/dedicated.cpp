@@ -15,8 +15,8 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/flow/net-player.hpp"
-#include "net/match/flow/skill-sync.hpp"
-#include "net/match/flow/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
 #include "engine/script/script.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/online/net-session.hpp"
@@ -442,8 +442,8 @@ namespace {
                 if (g.spawnBad[idx]) core::SetSpawnBit(bad, c);
             }
             uint8_t out[3 + 4 * core::kSpawnBits];
-            const int strat = net::match::skill_sync::LocalEffectiveLevel(
-                net::match::skill_sync::core::kStrat);
+            const int strat = gameplay::perks::skill_sync::LocalEffectiveLevel(
+                gameplay::perks::skill_sync::core::kStrat);
             int len = core::BuildVisibilityReport(static_cast<uint8_t>(g.spawnN),
                 static_cast<uint8_t>(strat > 0 ? (strat > 255 ? 255 : strat) : 0),
                 seen, pred, blocked, bad, out, static_cast<int>(sizeof out));

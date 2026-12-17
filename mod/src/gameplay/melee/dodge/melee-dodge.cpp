@@ -7,11 +7,10 @@
 #include "gameplay/melee/hit/melee-hit-react.hpp"
 #include "net/anim/psync.hpp"
 #include "net/anim/paired.hpp"
-#include "net/match/flow/skills.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/flow/net-player.hpp"
-#include "net/match/flow/skill-sync-core.hpp"
-#include "net/match/flow/skill-sync.hpp"
+#include "gameplay/perks/skill-sync-core.hpp"
+#include "gameplay/perks/skill-sync.hpp"
 #include "net/online/net-session.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/core/math.hpp"
@@ -118,7 +117,14 @@ namespace gameplay::melee_dodge {
         HeldBlow g_heldBlow;
         struct { uint64_t until = 0; uint8_t dir = 0xff; } g_imm[kMaxPeers];
 
-        uint64_t CooldownLen() { return static_cast<uint64_t>(static_cast<float>(g_strict ? 2500 : 1500) * net::match::skills::FootworkMul()); }
+        uint64_t CooldownLen()
+        {
+            // ext sk_footwork_mul: Dodge cooldown x0.90 / 0.85 / 0.80 by level.
+            const int l = gameplay::perks::skill_sync::LocalEffectiveLevel(
+                gameplay::perks::skill_sync::core::kFootwork);
+            const float mul = l >= 3 ? 0.80f : l == 2 ? 0.85f : l == 1 ? 0.90f : 1.0f;
+            return static_cast<uint64_t>(static_cast<float>(g_strict ? 2500 : 1500) * mul);
+        }
 
         uint16_t StreakWindow(uint64_t nowMs)
         {
@@ -491,7 +497,7 @@ namespace gameplay::melee_dodge {
             namespace bb = net::match::bloodbuild::core;
             const bool meleeW = aw && aw != ~0ULL &&
                 (bb::MeleeClassOf(aw) != bb::kNotMelee || bb::MeleeClassOf(bb::BaseWeapon(aw)) != bb::kNotMelee);
-            const bool lateOk = net::match::skill_sync::LocalEffectiveLevel(net::match::skill_sync::core::kRiposte) >= 2;
+            const bool lateOk = gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kRiposte) >= 2;
             const bool perfect = g_winEnd && g_pressMs && g_winEnd >= g_pressMs &&
                 g_winEnd - g_pressMs <= static_cast<uint64_t>(g_strict ? 200 : 350);
             TO1_LOG("dodge: slot %d says our dodge dropped its blow (%llu ms after our press) - %s",

@@ -8,7 +8,7 @@
 #include "definitions/agility.hpp"
 #include "definitions/first-aid-training.hpp"
 #include "definitions/collector.hpp"
-#include "definitions/hunker-down.hpp"
+#include "definitions/bodyshield.hpp"
 #include "net/match/flow/match.hpp"
 #include "net-debug.hpp"
 #include "../loadout/loadout.hpp"
@@ -27,6 +27,7 @@ namespace gameplay::perks {
         &SharpEars,
         //&SecondChance,
         &Collector,
+        &Bodyshield,
     };
     static constexpr int kPerkCount = int(sizeof(kAllPerks) / sizeof(kAllPerks[0]));
 

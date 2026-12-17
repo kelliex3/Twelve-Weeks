@@ -27,7 +27,7 @@
 #include "gameplay/melee/hit/melee-feel.hpp"
 #include "gameplay/melee/hit/melee-hit-react.hpp"
 #include "gameplay/melee/melee.hpp"
-#include "gameplay/melee/take/bodyshield.hpp"
+#include "gameplay/perks/bodyshield.hpp"
 
 #include <cstring>
 
@@ -68,7 +68,7 @@ namespace net::replication::events {
             uintptr_t attacker = c.sender->Ptr();
 
             // A body-shield attacker lets go on damage from anyone but the victim.
-            gameplay::bodyshield::OnDamage(static_cast<int>(c.senderSlot), evt.damage);
+            gameplay::perks::bodyshield::OnDamage(static_cast<int>(c.senderSlot), evt.damage);
             // a hit from a third party breaks any paired move at once (ext psync_abort)
             net::anim::psync::NoteThirdPartyHit(static_cast<int>(c.senderSlot));
 

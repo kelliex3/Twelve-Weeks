@@ -586,6 +586,11 @@ namespace PLAYER
 	// and add through the engine's own inventory.
 	uint64_t ITEM_QTY(StringId64 item);
 	void GIVE_ITEM(StringId64 item, uint64_t count);
+	// give-player-weapon(weapon, ammo, ?, draw) / set-total-ammo(weapon, ammo)
+	void GIVE_WEAPON(StringId64 weapon, uint64_t ammo, uint64_t a2 = 0, uint64_t draw = 1);
+	void SET_TOTAL_AMMO(StringId64 weapon, uint64_t ammo);
+	// player-force-crouch: put the local player into the crouch stance.
+	uint64_t FORCE_CROUCH();
 }
 
 namespace CAMERA
@@ -660,6 +665,8 @@ namespace NPC
 	// npc-destroy-weapon (argc preserved: callers pass one or two args)
 	template <typename... Args> void DESTROY_WEAPON(Args... a) { DC::Call<"npc-destroy-weapon">(a...); }
 	void GIVE_WEAPON(StringId64 npc, StringId64 weapon, int ammo = 999, int keep = 1); // npc-give-weapon
+	// npc-set-script-mode(npc, mode, arg)
+	uint64_t SET_SCRIPT_MODE(StringId64 npc, uint64_t mode, uint64_t arg);
 }
 
 namespace MELEE
@@ -684,6 +691,8 @@ namespace FEDRA
 	void SWAP_LOOK_ID(StringId64 lookId);
 	void LOAD_LOOK_ASSETS(const std::string& lookName, bool isRootCall = true);
 	void CHANGE_MODEL(const char* lookId); 	// NOTE: starlight-mod-menu level must be loaded in memory for CHANGE_MODEL to work
+	// spawn-player at an explicit transform (the shared method CHANGE_MODEL uses).
+	void SPAWN_PLAYER_AT(const char* lookId, Vector3 position, Quaternion rotation);
 }
 
 namespace SL

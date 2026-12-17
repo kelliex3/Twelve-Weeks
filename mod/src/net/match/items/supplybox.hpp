@@ -1,7 +1,6 @@
 #pragma once
 
 #include "net/match/items/supplybox-core.hpp"
-#include "net/match/flow/skills-core.hpp"
 
 #include <cstdint>
 
@@ -15,7 +14,7 @@ namespace net::match::supplybox {
     void FillBegin(uint64_t box); void FillEnd(uint64_t box); void AfterOpen(uint64_t box, int wasOpen);
 
     // produce a 2013 plan. `fgc`, `firstLifeBox`. `kdr`. `boxMods`.
-    int BuildPlan(int fgc, int firstLifeBox, float kdr, const net::match::skills::core::BoxMods& mods);
+    int BuildPlan(int fgc, int firstLifeBox, float kdr, const net::match::supplybox::core::BoxMods& mods);
     // `b13_drop_pick`: own-kill drop. `mode`. `handWeapon`/`lastWeapon` build-202 `pref_long`.
     bool DropPick(int mode, uint64_t& item, uint64_t& count, uint64_t handWeapon=0, uint64_t lastWeapon=0);
 
