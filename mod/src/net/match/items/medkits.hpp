@@ -23,5 +23,6 @@ namespace net::match::medkits {
     void NoteHealthKitQty(int qty);   // engine health-kit count seam
     void NotePickup(int kit);         // local pickup
     bool Shared();                    // t2r-medkit-shared.txt
+    void ResyncTo(uint32_t slot);     // host: send the cycle table to a newcomer (op 4)
 
 } // namespace net::match::medkits

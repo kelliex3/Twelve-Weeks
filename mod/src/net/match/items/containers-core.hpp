@@ -1,11 +1,14 @@
 #pragma once
 
 // Pure core of the map container loot layer (tools/ext/containers.c).
-// No engine / Windows headers: standalone C++17 testable from mod/tests/containers_core_test.cpp.
+// No engine state / Windows headers (engine::math is pure): standalone C++17 testable
+// from mod/tests/containers_core_test.cpp.
 //
 // Rolls and delays are pure functions of (match seed, container, roll number) so every
 // client agrees without per-roll traffic. The seed is host-authoritative; only "taken"
 // is replicated. The owner handles time, trust, spawning and entity lifetime.
+
+#include "engine/core/math.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -57,10 +60,8 @@ namespace net::match::containers::core {
     // ---- deterministic rolls --------------------------------------------------------------
     inline uint64_t Mix(uint64_t x) noexcept            // splitmix64 finaliser (cl_mix)
     {
-        x += 0x9E3779B97F4A7C15ULL;
-        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
-        x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
-        return x ^ (x >> 31);
+        // the golden-ratio add, then the engine's finalizer (bit-identical)
+        return ::engine::math::Mix64(x + 0x9E3779B97F4A7C15ULL);
     }
 
     inline uint64_t RollSeed(uint32_t seed, int ci, int n, int salt) noexcept
@@ -212,12 +213,7 @@ namespace net::match::containers::core {
     // ---- follow the opening drawer / door -------------------------------------------------
     inline void QuatRotate(const float q[4], const float v[3], float out[3]) noexcept
     {
-        const float tx = 2.0f * (q[1] * v[2] - q[2] * v[1]);
-        const float ty = 2.0f * (q[2] * v[0] - q[0] * v[2]);
-        const float tz = 2.0f * (q[0] * v[1] - q[1] * v[0]);
-        out[0] = v[0] + q[3] * tx + (q[1] * tz - q[2] * ty);
-        out[1] = v[1] + q[3] * ty + (q[2] * tx - q[0] * tz);
-        out[2] = v[2] + q[3] * tz + (q[0] * ty - q[1] * tx);
+        ::engine::math::QRotate(q, v, out);
     }
 
     // pos' = J + q * q0^-1 * (p0 - J0); returns how far that moves the pickup (m).
@@ -235,7 +231,7 @@ namespace net::match::containers::core {
         const float dx = out[0] - p0[0];
         const float dy = out[1] - p0[1];
         const float dz = out[2] - p0[2];
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Length3(dx, dy, dz);
     }
 
 }   // namespace net::match::containers::core

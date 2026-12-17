@@ -192,6 +192,45 @@ namespace net::match::backpack::core {
     inline constexpr std::size_t kBptrStride = 15;
     inline constexpr std::size_t kChunkHeaderLen = 6;
 
+    // The wire chunks (byte-packed): [ver][row][first u16][n][pad] then rows.
+#pragma pack(push, 1)
+    struct ChunkHeader {
+        uint8_t  ver;
+        uint8_t  row;
+        uint16_t first;   // first row index (0-based)
+        uint8_t  n;       // rows in this chunk
+        uint8_t  pad;
+    };
+    static_assert(sizeof(ChunkHeader) == kChunkHeaderLen);
+
+    // Body-relative spinec track row: ok + position (mm).
+    struct BptRow {
+        uint8_t ok;
+        int16_t q[3];
+    };
+    static_assert(sizeof(BptRow) == kBptStride);
+
+    // Root track row: ok + position (mm) + rotation (Q15).
+    struct BptrRow {
+        uint8_t ok;
+        int16_t pos[3];
+        int16_t rot[4];
+    };
+    static_assert(sizeof(BptrRow) == kBptrStride);
+
+    struct BptChunk {
+        ChunkHeader hdr;
+        BptRow      rows[kBptChunkN];
+    };
+
+    struct BptrChunk {
+        ChunkHeader hdr;
+        BptrRow     rows[kBptrChunkN];
+    };
+#pragma pack(pop)
+    static_assert(sizeof(BptChunk) == kChunkHeaderLen + kBptChunkN * kBptStride);
+    static_assert(sizeof(BptrChunk) == kChunkHeaderLen + kBptrChunkN * kBptrStride);
+
     constexpr int BPT_C(int stance, int clip) noexcept { return stance * 3 + clip; }
 
     inline constexpr uint32_t kBptMagic1  = 0x31545042u;   // "BPT1": rows 0..3 only

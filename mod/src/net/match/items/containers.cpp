@@ -258,7 +258,7 @@ namespace net::match::containers {
             g.moved[ci] = bk >= 0;
 
             float q[4] = { cur[4], cur[5], cur[6], cur[7] };
-            const float qn = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+            const float qn = ::engine::math::Dot4(q, q);
             if (!(qn > 0.25f && qn < 4.0f)) {
                 q[0] = q[1] = q[2] = 0.0f;
                 q[3] = 1.0f;
@@ -348,6 +348,17 @@ namespace net::match::containers {
         g_reg.n = n;
         g_reg.have = true;
         return true;
+    }
+
+    int RegisteredCount()
+    {
+        return g_reg.have ? g_reg.n : 0;
+    }
+
+    const char* RegisteredName(int i)
+    {
+        if (!g_reg.have || i < 0 || i >= g_reg.n) return nullptr;
+        return g_reg.defs[i].name.c_str();
     }
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
@@ -558,8 +569,8 @@ namespace net::match::containers {
         const float r2 = r * r;
         for (int i = 0; i < g.n; ++i) {
             const float* q = g.defs[i].p;
-            const float dx = q[0] - p[0], dz = q[2] - p[2], dy = q[1] - p[1];
-            if (dx * dx + dz * dz <= r2 && dy > -2.5f && dy < 2.5f) return true;
+            const float dy = q[1] - p[1];
+            if (::engine::math::SqHDistance(q, p) <= r2 && dy > -2.5f && dy < 2.5f) return true;
         }
         return false;
     }

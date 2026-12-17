@@ -725,6 +725,11 @@ namespace ITEM
 	// through DC::Call_V2; the plain Call path would crash on it.
 	StringId64 SPAWN_PICKUP(StringId64 item, uint64_t location, uint64_t count,
 	                       uint64_t a = 1, uint64_t b = 0);
+	// The pickup queries stockpickup reads (ps50):
+	uint64_t AMMO_PROCESS_FROM_WEAPON_PICKUP(StringId64 pickup);  // get-ammo-process-from-weapon-pickup
+	uint64_t PICKUP_ITEM_ID(StringId64 pickup);                   // item-pickup-get-item-id
+	uint64_t PICKUP_AMOUNT(StringId64 pickup);                    // item-pickup-get-amount
+	uint64_t OPENABLE_SPAWNED_PICKUP(StringId64 container);       // get-openable-spawned-pickup
 }
 
 namespace INPUT_DEVICE

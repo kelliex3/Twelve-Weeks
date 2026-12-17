@@ -17,6 +17,7 @@
 #include "net-debug.hpp"
 #include "net/game/net-smooth-bridge.hpp"
 #include "net/match/flow/dedicated.hpp"
+#include "net/match/items/medkits.hpp"
 
 namespace net::session {
 
@@ -374,6 +375,7 @@ namespace net::session {
         SendRaw(peer, NetPacketType::Welcome, static_cast<uint8_t>(g_mySlot), 0, &r, sizeof(r));
         BroadcastRoster();
         NetAnimTxReset();
+        net::match::medkits::ResyncTo(slot);   // the newcomer gets the host's kit cycles
     }
 
     static void HandleWelcome(const uint8_t* body, size_t len)

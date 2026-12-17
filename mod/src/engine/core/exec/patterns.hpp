@@ -99,6 +99,10 @@ namespace Patterns {
 #define TO1_PATTERN_ALIAS(Name, Base, Offset) \
 	inline constexpr ::Patterns::Pattern Name{ Base.data, Base.size, TO1_PATTERN_NAME(Name), Offset }
 
+	// PlayerBackpackAnimCtrl's art pick (net/match/items/backpack-prop.cpp): the two
+	// restored movs, the cmp against the forced art slot and the je that skips the spawn.
+	TO1_PATTERN(PlayerBackpackAnimCtrl_PickSite, L"48 8b bc 24 68 02 00 00 48 8b b4 24 60 02 00 00 4c 39 bc 24 98 01 00 00 0f 84 ?? ?? ?? ??");
+
 	TO1_PATTERN(EngineComponents_s_table, L"48 89 74 24 20 41 54 41 56 41 57 48 83 ec 30 8b f1 45 8b f8 4c 8d 25 ?? ?? ?? ?? 4c 8b f2 48 85 d2 0f 84 ?? ?? ?? ??", +0x14);
 	TO1_PATTERN(CommonGame_GameInit, L"40 53 48 83 ec 30 48 8b d9 48 8d 4c 24 20 e8 ?? ?? ?? ?? 8b 10 85 d2 7e 11 c5 f8 10 00 c5 f8 11 03 48 8b c3 48 83 c4 30 5b c3");
 	TO1_PATTERN(CommonGame_CommonGameLoop_GameDebugUpdate, L"48 8d 4d 08 e8 ?? ?? ?? ?? c7 44 24 30 01 00 00 00 4c", +0x51);

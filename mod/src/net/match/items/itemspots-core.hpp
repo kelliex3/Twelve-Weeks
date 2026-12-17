@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/math.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -40,21 +42,21 @@ namespace net::match::itemspots::core {
         int respawnSec = 0;           // 0 -> kIspRespawnMs
     };
 
-    // SplitMix64 (ext isp_mix).
+    // SplitMix64 (ext isp_mix): the golden add then the engine's finalizer
+    // (bit-identical to the previous inline form).
     [[nodiscard]] inline uint64_t Mix(uint64_t x) noexcept
     {
-        x += 0x9E3779B97F4A7C15ULL;
-        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
-        x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
-        return x ^ (x >> 31);
+        return ::engine::math::Mix64(x + 0x9E3779B97F4A7C15ULL);
     }
 
     [[nodiscard]] inline uint64_t Rnd(uint32_t seed, int spot, int roll, int salt) noexcept
     {
-        return Mix((static_cast<uint64_t>(seed) << 32)
-                 ^ (static_cast<uint64_t>(spot + 1) << 16)
-                 ^ (static_cast<uint64_t>(roll + 1) << 4)
-                 ^ static_cast<uint64_t>(salt));
+        // the ext's field packing: seed in the high half, the xor of the small
+        // fields in the low half (exact: the low half is below 2^32)
+        const uint32_t low = (static_cast<uint32_t>(spot + 1) << 16)
+                           ^ (static_cast<uint32_t>(roll + 1) << 4)
+                           ^ static_cast<uint32_t>(salt);
+        return Mix(::engine::math::Pack32(seed, low));
     }
 
     [[nodiscard]] inline int FillPct(const Spot& s) noexcept { return s.fillPct > 0 ? s.fillPct : kIspFillPct; }
@@ -130,13 +132,10 @@ namespace net::match::itemspots::core {
         return kIspPickupUp;
     }
 
-    // v' = v + 2w(u x v) + 2u x (u x v), ext isp_rotv.
+    // v' = v + 2w(u x v) + 2u x (u x v), ext isp_rotv: the engine's quat rotate.
     inline void RotV(const float q[4], const float v[3], float out[3]) noexcept
     {
-        const float cx = q[1]*v[2]-q[2]*v[1], cy = q[2]*v[0]-q[0]*v[2], cz = q[0]*v[1]-q[1]*v[0];
-        out[0] = v[0] + 2*(q[3]*cx + q[1]*cz - q[2]*cy);
-        out[1] = v[1] + 2*(q[3]*cy + q[2]*cx - q[0]*cz);
-        out[2] = v[2] + 2*(q[3]*cz + q[0]*cy - q[1]*cx);
+        ::engine::math::QRotate(q, v, out);
     }
 
 } // namespace net::match::itemspots::core

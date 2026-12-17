@@ -425,6 +425,30 @@ namespace engine::types {
     };
     static_assert(offsetof(BackpackPropProcess, visible) == 0x611);
 
+    // The supply box the fill runs on: its slot locator vector (+0x18 begin /
+    // +0x20 end) and the spawned-handle vector (+0x30).
+    struct SupplyBoxProcess {
+        std::uint8_t   reserved000[0x18];
+        std::uint64_t* slotsBegin;              // +0x18
+        std::uint64_t* slotsEnd;                // +0x20
+        std::uint8_t   reserved028[0x30 - 0x28];
+        std::uint64_t* spawnedBegin;            // +0x30
+        std::uint64_t* spawnedEnd;              // +0x38
+        std::uint64_t* spawnedCap;              // +0x40
+        std::uint8_t   reserved048[0x48 - 0x48];
+
+        std::size_t SlotCount() const noexcept
+        {
+            return slotsBegin && slotsEnd && slotsEnd > slotsBegin
+                ? static_cast<std::size_t>(slotsEnd - slotsBegin) : 0;
+        }
+    };
+    static_assert(offsetof(SupplyBoxProcess, slotsBegin) == 0x18);
+    static_assert(offsetof(SupplyBoxProcess, slotsEnd) == 0x20);
+    static_assert(offsetof(SupplyBoxProcess, spawnedBegin) == 0x30);
+    static_assert(offsetof(SupplyBoxProcess, spawnedEnd) == 0x38);
+    static_assert(offsetof(SupplyBoxProcess, spawnedCap) == 0x40);
+
     // ---- further Player views ----------------------------------------------------------
     // Alternatives to Player above (same object, different range): pick the one that
     // covers the fields you read so the Readable(sizeof) probe stays the modelled prefix.

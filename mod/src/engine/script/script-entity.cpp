@@ -606,6 +606,26 @@ namespace ITEM
     {
         return DC::Call_V2<"spawn-item-pickup">(item, location, count, a, b);
     }
+
+    uint64_t AMMO_PROCESS_FROM_WEAPON_PICKUP(StringId64 pickup)
+    {
+        return DC::Call<"get-ammo-process-from-weapon-pickup">(pickup);
+    }
+
+    uint64_t PICKUP_ITEM_ID(StringId64 pickup)
+    {
+        return DC::Call<"item-pickup-get-item-id">(pickup);
+    }
+
+    uint64_t PICKUP_AMOUNT(StringId64 pickup)
+    {
+        return DC::Call<"item-pickup-get-amount">(pickup);
+    }
+
+    uint64_t OPENABLE_SPAWNED_PICKUP(StringId64 container)
+    {
+        return DC::Call<"get-openable-spawned-pickup">(container);
+    }
 }
 
 

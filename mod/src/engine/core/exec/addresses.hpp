@@ -40,6 +40,16 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kPhysicalizeRagdoll = 0x1CEB020;  // (npc, full, settings, 0, noCollide) -> char
     inline constexpr std::uintptr_t kRagdollSetOn      = 0x1E143C0;  // (ctrl, on) -> int64
 
+    // ---- supply box slot count (net/match/items/supplybox.cpp) -------------------------
+    // winmm's fill: lea ecx,[rdi+rax+3] disp (ext kCode4CE9D); patched to 3 or 0x7F.
+    inline constexpr std::uintptr_t kSupplyBoxSlotCount = 0x4ce9d;
+
+    // ---- backpack prop spawn (net/match/items/backpack-prop.cpp) ----------------------
+    inline constexpr std::uintptr_t kBackpackSpawnProp   = 0xafd7f0;  // PlayerBackpackAnimCtrl::SpawnProp
+    inline constexpr std::uintptr_t kBackpackPickSite    = 0xafd9f6;  // the art pick (pattern: PlayerBackpackAnimCtrl_PickSite)
+    inline constexpr std::uintptr_t kProcessEventSender   = 0x15734d0; // the process event sender
+    inline constexpr std::uintptr_t kSetParentMsgBuilder  = 0x14cfc60; // set-parent argument builder
+
     // ---- pathfind request handles (net/match/player/net-player-spawn.cpp) ----------------
     inline constexpr std::uintptr_t kPathfindManager = 0x93BD110;             // PathfindManager object
     inline constexpr std::uintptr_t kPathfindManagerRemoveRequest = 0x1CE2320; // (manager, &handle)
