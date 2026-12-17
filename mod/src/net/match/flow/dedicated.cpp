@@ -4,6 +4,8 @@
 #include <windows.h>
 
 #include "net/match/flow/dedicated-core.hpp"
+#include "engine/core/math.hpp"
+#include "engine/script/world/raycast.hpp"
 #include "loader/boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
@@ -13,6 +15,9 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/flow/net-player.hpp"
+#include "net/match/flow/skill-sync.hpp"
+#include "net/match/flow/skill-sync-core.hpp"
+#include "engine/script/script.hpp"
 #include "net/online/daemon-rpc.hpp"
 #include "net/online/net-session.hpp"
 #include "net/online/net-transport.hpp"
@@ -70,6 +75,17 @@ namespace {
         int            spawnSentN = -1;
         int            spawnSentMap = -1;
         bool           spawnGapLogged = false;
+        uint64_t       spawnEnumMs = 0;      // last world-spawner enumeration
+
+        // op 2 visibility report state.
+        uint8_t        spawnBad[core::kSpawnWire]{};   // bad geometry per spawner
+        uint64_t       visJobs[core::kSpawnWire]{};    // pending raycast job IDs
+        uint8_t        visResult[core::kSpawnWire]{};  // 0=pending,1=seen,2=blocked,3=failed
+        int            visPending = 0;                // jobs in flight
+        int            visDone = 0;                   // jobs finished this cycle
+        uint64_t       spawnVisSentMs = 0;            // last op 2 send time
+        int            spawnVisSentN = -1;            // last sent spawner count
+        int            spawnVisSentMap = -1;          // last sent map
     } g;
 
     bool Off()
@@ -328,16 +344,134 @@ namespace {
             static_cast<unsigned>(info.yourSlot));
     }
 
-    // ---- spawn reports (documented residual) -------------------------------
+    // ---- spawn reports ------------------------------------------------------
+    // The world spawner enumeration (ext SpawnersRefresh): locate
+    // to1-spawn-point-1..N through the native spawner-locator seam and read
+    // each one's position + facing. Rows stay indexed by spawner number (the
+    // op 2 bitmap uses c = 1..n); three misses in a row end the scan.
+    void RefreshSpawners(uint64_t now)
+    {
+        if (now - g.spawnEnumMs < 2000) return;
+        g.spawnEnumMs = now;
+        const int n = net::match::Get().SpawnCount();
+        if (n <= 0) return;
+        core::SpawnRow rows[core::kSpawnWire]{};
+        int last = 0, miss = 0;
+        for (int i = 1; i <= n && i <= core::kSpawnWire && miss < 3; ++i) {
+            char nm[32];
+            std::snprintf(nm, sizeof nm, "to1-spawn-point-%d", i);
+            const uintptr_t loc = LOCATOR::GET_SPAWNER_LOCATOR(SID(nm));
+            if (!loc) { ++miss; continue; }
+            const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
+            if (!(p.x == p.x) || (p.x == 0.0f && p.y == 0.0f && p.z == 0.0f)) { ++miss; continue; }
+            const Quaternion q = LOCATOR::GET_LOCATOR_ROTATION(loc);
+            // +z rotated by xyzw (ext: 2(xz + wy), 1 - 2(x^2 + y^2)).
+            float fx = 2.0f * (q.x * q.z + q.w * q.y);
+            float fz = 1.0f - 2.0f * (q.x * q.x + q.y * q.y);
+            const float fl = std::sqrt(fx * fx + fz * fz);
+            if (fl > 0.1f && fl == fl) { fx /= fl; fz /= fl; } else { fx = fz = 0.0f; }
+            rows[i - 1].pos[0] = p.x; rows[i - 1].pos[1] = p.y; rows[i - 1].pos[2] = p.z;
+            rows[i - 1].fwd[0] = fx; rows[i - 1].fwd[1] = fz;
+            last = i;
+            miss = 0;
+        }
+        if (last >= 2)
+            SetSpawnerTable(rows, last, net::match::Get().MapIndex());
+    }
+
+    // op 2 visibility report: kick rays from the local player to each spawner,
+    // read results asynchronously, build and send the op 2 frame when complete.
+    void RefreshSpawnVis(uint64_t now)
+    {
+        if (!IsDedicated() || net::session::Role() != NetRole::Client) return;
+        if (!net::match::Get().InLiveMatch()) return;
+        if (g.spawnN < 2 || g.spawnMap < 0) return;
+
+        const NetPlayer* me = NetPlayers::Local();
+        if (!me || !me->hasState) return;
+
+        // Kick rays: one batch per spawner cycle.
+        if (g.visPending == 0) {
+            const Vector3 from = { me->State().posX, me->State().posY, me->State().posZ };
+            int started = 0;
+            for (int c = 1; c <= g.spawnN && c <= core::kSpawnWire; ++c) {
+                int idx = c - 1;
+                if (g.visJobs[idx] != 0 || g.visResult[idx] != 0) continue; // in flight or resolved
+                const core::SpawnRow& r = g.spawnRows[idx];
+                uint64_t j = engine::raycast::KickWorldRay(from, { r.pos[0], r.pos[1], r.pos[2] });
+                if (j) {
+                    g.visJobs[idx] = j;
+                    ++started;
+                } else {
+                    g.visResult[idx] = 3; // failed to kick
+                }
+            }
+            g.visPending = started;
+            g.visDone = 0;
+            if (started == 0) g.visDone = 1;   // all kicks refused: still close the cycle
+        }
+
+        // Read pending results.
+        int done = 0;
+        for (int c = 1; c <= g.spawnN && c <= core::kSpawnWire; ++c) {
+            int idx = c - 1;
+            if (!g.visJobs[idx]) continue; // no job in flight
+            uint64_t j = g.visJobs[idx];
+            float t = engine::raycast::RayT(j);
+            if (t < 0.0f) continue; // still pending
+            if (t >= 0.95f || t == -1.0f)
+                g.visResult[idx] = 1; // seen
+            else
+                g.visResult[idx] = 2; // blocked
+            g.visJobs[idx] = 0;
+            ++done;
+        }
+        g.visDone += done;
+        g.visPending -= done;
+
+        // All done: build and send op 2.
+        if (g.visPending == 0 && g.visDone > 0) {
+            uint8_t seen[core::kSpawnBits]{}, pred[core::kSpawnBits]{};
+            uint8_t blocked[core::kSpawnBits]{}, bad[core::kSpawnBits]{};
+            for (int c = 1; c <= g.spawnN && c <= core::kSpawnWire; ++c) {
+                int idx = c - 1;
+                int r = g.visResult[idx];
+                if (r == 1) { core::SetSpawnBit(seen, c); core::SetSpawnBit(pred, c); }
+                else if (r == 2) core::SetSpawnBit(blocked, c);
+                else if (r == 3) core::SetSpawnBit(blocked, c); // failed to kick -> treat as blocked
+                if (g.spawnBad[idx]) core::SetSpawnBit(bad, c);
+            }
+            uint8_t out[3 + 4 * core::kSpawnBits];
+            const int strat = net::match::skill_sync::LocalEffectiveLevel(
+                net::match::skill_sync::core::kStrat);
+            int len = core::BuildVisibilityReport(static_cast<uint8_t>(g.spawnN),
+                static_cast<uint8_t>(strat > 0 ? (strat > 255 ? 255 : strat) : 0),
+                seen, pred, blocked, bad, out, static_cast<int>(sizeof out));
+            if (len > 0)
+                net::session::SendEventRaw(core::kMsgSrvspn, out, static_cast<uint8_t>(len), /*targetSlot=*/0);
+            g.spawnVisSentN = g.spawnN;
+            g.spawnVisSentMap = g.spawnMap;
+            g.spawnVisSentMs = now;
+            // Reset for next cycle.
+            for (int i = 0; i < g.spawnN && i < core::kSpawnWire; ++i) {
+                g.visResult[i] = 0;
+                g.visJobs[i] = 0;
+            }
+            g.visPending = 0;
+            g.visDone = 0;
+        }
+    }
+
     void SpawnTick(uint64_t now)
     {
         if (!IsDedicated() || net::session::Role() != NetRole::Client) return;
         if (!net::match::Get().InLiveMatch()) return;
+        RefreshSpawners(now);
+        RefreshSpawnVis(now);
         if (g.spawnN < 2 || g.spawnMap < 0) {
             if (!g.spawnGapLogged) {
                 g.spawnGapLogged = true;
-                TO1_LOG("dedicated: spawn reports off - the native tree has no world spawner "
-                    "enumeration (wire ported in dedicated-core.hpp)\n");
+                TO1_LOG("dedicated: spawn reports idle - fewer than 2 spawners resolved\n");
             }
             return;
         }

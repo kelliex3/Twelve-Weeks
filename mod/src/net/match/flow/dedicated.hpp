@@ -18,10 +18,11 @@
 //   the event block is still read by net::session::HandleState;
 //  - spawn reports (MSG_SRVSPN 0xA1) and region pings (0xC4/0xC5).
 //
-// Honest residual: the native tree has no world spawner enumeration (the ext read the
-// interrogation spawn-picker tables), so the spawn report op 1 / op 2 is not sent. Its
-// wire is ported and tested in dedicated-core.hpp; SetSpawnerTable() is the seam a future
-// native producer can fill. Region pings and the capability report are live. t2r-no-dedicated.txt next to the exe
+// The world spawner enumeration is ported (RefreshSpawners: to1-spawn-point-1..N
+// located through the native spawner-locator seam, position + facing read per row)
+// and the spawn report op 1 (the spawner table) is sent from it. Op 2 (the
+// visibility cycle report) still has no native producer; its wire is ported and
+// tested in dedicated-core.hpp. Region pings and the capability report are live. t2r-no-dedicated.txt next to the exe
 // still reports the region preference but advertises canPlay=0 and opens no dedicated
 // match. t2r-dedicated.txt `pref=0..3` overrides the REGION PREFERENCE row (0 ANY,
 // 1 NORTH AMERICA, 2 EUROPE, 3 ASIA-PACIFIC).

@@ -113,15 +113,16 @@ namespace net::helpcall {
             return true;
         }
 
+        // ext PlayerLocator: the local player's world position, through the
+        // native locator seam (no "player-position" script op exists).
         bool LocalPos(float out[3])
         {
             if (!out) return false;
-            const uint64_t pos = DC::Call<"player-position">();
-            if (!pos || pos == ~0ULL) return false;
-            if (!engine::ptr::Readable(static_cast<uintptr_t>(pos), 12)) return false;
-            const float* p = reinterpret_cast<const float*>(static_cast<uintptr_t>(pos));
-            if (!std::isfinite(p[0] + p[1] + p[2])) return false;
-            out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+            const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
+            if (!loc) return false;
+            const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
+            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }
 
@@ -232,10 +233,14 @@ namespace net::helpcall {
             if (!LocalPos(me) || !PeerPos(downed, dp)) return -1;
             const float mine = core::Dist(me, dp);
 
+            float pingerDist = -1.0f;
+            int havePinger = 0;
             if (pinger >= 0 && pinger < kMaxNetPlayers && pinger != downed) {
                 float pp[3];
-                if (PeerPos(pinger, pp) && core::Dist(pp, dp) < mine)
-                    nearerThanPinger = 0;
+                if (PeerPos(pinger, pp)) {
+                    pingerDist = core::Dist(pp, dp);
+                    havePinger = 1;
+                }
             }
 
             float others[kMaxNetPlayers];
@@ -245,7 +250,7 @@ namespace net::helpcall {
                 float tp[3];
                 others[n++] = PeerPos(t, tp) ? core::Dist(tp, dp) : -1.0f;
             }
-            return core::Closest(mine, -1.0f, 0, n, others, &nearerThanPinger);
+            return core::Closest(mine, pingerDist, havePinger, n, others, &nearerThanPinger);
         }
 
         void NotifyMate(int downed, int by, bool help)
