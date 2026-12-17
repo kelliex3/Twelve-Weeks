@@ -246,9 +246,9 @@ namespace net::match::downed_bridge {
                 const float dy = them.Position.y - me.Position.y;
                 const float dz = them.Position.z - me.Position.z;
                 const float r = gReach.on ? kReviveKeep : kReviveReach;
-                if (!(::engine::math::Length3(dx, dy, dz) <= r * r))
+                if (!(::engine::math::Length3(dx, dy, dz) <= r))
                     continue;
-                const float d = ::engine::math::Distance(dx, dz);
+                const float d = ::engine::math::Len2(dx, dz);
                 if (d >= bestDist)
                     continue;
                 bestDist = d;
