@@ -7,6 +7,7 @@
 // kill plays the directional clip only; the engine's own fire groups / scream
 // are left to whatever the caller's burn feature supplies.
 
+#include "engine/core/exec/addresses.hpp"
 #include "net/match/presentation/death-react.hpp"
 
 #include "log.hpp"             // TO1_LOG before engine/script.hpp
@@ -42,7 +43,6 @@ namespace net::match::death_react {
         // uses. SafetyHookInline's trampoline copies the bytes at the target at
         // creation time, so a second inline hook here chains with the existing
         // one in either install order. No raw detours / VirtualAlloc patching.
-        constexpr uintptr_t kRvaHealthApplyDamage = 0x1FEB9A0;
 
         struct OwnState {
             bool active = false;
@@ -466,7 +466,7 @@ namespace net::match::death_react {
     {
         if (g_installed) return;
         g_damageHook = safetyhook::create_inline(
-            reinterpret_cast<void*>(g_base + kRvaHealthApplyDamage),
+            reinterpret_cast<void*>(g_base + engine::addresses::kHookHealthApplyDamage),
             reinterpret_cast<void*>(HkHealthApplyDamage));
         g_installed = static_cast<bool>(g_damageHook);
         TO1_LOG("[death-react] safetyhook on Health::ApplyDamage: %s",

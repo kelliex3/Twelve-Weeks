@@ -8,6 +8,8 @@
 // numbers to ApplyConfigValues. Everything below is state and byte-level logic
 // only: no file IO, no engine calls, no tick-count globals.
 
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -35,47 +37,45 @@ namespace net::match::dragon2013::core {
 
         inline uint32_t Swap32(uint32_t v) noexcept
         {
-            return ((v & 0x000000ffu) << 24) | ((v & 0x0000ff00u) << 8)
-                 | ((v & 0x00ff0000u) >> 8) | ((v & 0xff000000u) >> 24);
+            return ::engine::math::ByteSwap32(v);
         }
 
         inline uint64_t Swap64(uint64_t v) noexcept
         {
-            return ((v & 0x00000000000000ffULL) << 56)
-                 | ((v & 0x000000000000ff00ULL) << 40)
-                 | ((v & 0x0000000000ff0000ULL) << 24)
-                 | ((v & 0x00000000ff000000ULL) << 8)
-                 | ((v & 0x000000ff00000000ULL) >> 8)
-                 | ((v & 0x0000ff0000000000ULL) >> 24)
-                 | ((v & 0x00ff000000000000ULL) >> 40)
-                 | ((v & 0xff00000000000000ULL) >> 56);
+            return ::engine::math::ByteSwap64(v);
         }
 
-        inline void StoreLe32(uint8_t* out, uint32_t v) noexcept
+        // The ONE little-endian typed read / write: the field's own type is the
+        // only argument (engine::math owns the byte swap).
+        template <typename T>
+        inline void StoreLe(uint8_t* out, T v) noexcept
         {
-            const uint32_t x = LittleEndian() ? v : Swap32(v);
-            std::memcpy(out, &x, sizeof x);
+            if constexpr (sizeof(T) == 8) {
+                if (!LittleEndian()) v = static_cast<T>(Swap64(static_cast<uint64_t>(v)));
+            } else if constexpr (sizeof(T) == 4) {
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            }
+            std::memcpy(out, &v, sizeof v);
         }
 
-        inline void StoreLe64(uint8_t* out, uint64_t v) noexcept
+        template <typename T>
+        inline T LoadLe(const uint8_t* in) noexcept
         {
-            const uint64_t x = LittleEndian() ? v : Swap64(v);
-            std::memcpy(out, &x, sizeof x);
+            T v{};
+            std::memcpy(&v, in, sizeof v);
+            if constexpr (sizeof(T) == 8) {
+                if (!LittleEndian()) v = static_cast<T>(Swap64(static_cast<uint64_t>(v)));
+            } else if constexpr (sizeof(T) == 4) {
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            }
+            return v;
         }
 
-        inline uint32_t LoadLe32(const uint8_t* in) noexcept
-        {
-            uint32_t x = 0;
-            std::memcpy(&x, in, sizeof x);
-            return LittleEndian() ? x : Swap32(x);
-        }
-
-        inline uint64_t LoadLe64(const uint8_t* in) noexcept
-        {
-            uint64_t x = 0;
-            std::memcpy(&x, in, sizeof x);
-            return LittleEndian() ? x : Swap64(x);
-        }
+        // The fixed-width names stay as thin forwarders.
+        inline void StoreLe32(uint8_t* out, uint32_t v) noexcept { StoreLe(out, v); }
+        inline void StoreLe64(uint8_t* out, uint64_t v) noexcept { StoreLe(out, v); }
+        inline uint32_t LoadLe32(const uint8_t* in) noexcept { return LoadLe<uint32_t>(in); }
+        inline uint64_t LoadLe64(const uint8_t* in) noexcept { return LoadLe<uint64_t>(in); }
 
     }   // namespace detail
 
@@ -160,35 +160,45 @@ namespace net::match::dragon2013::core {
     }
 
     // ---- burn tick hit packet: [u64 weapon][u64 ammo][f32 damage][u8 0][u8 0] --------------
+    // The wire struct itself (little-endian on the wire).
+#pragma pack(push, 1)
     struct HitPacket {
         uint64_t weapon = 0;
         uint64_t ammo = 0;
-        float damage = 0.0f;
+        float    damage = 0.0f;
+        uint8_t  pad[2] = {};
     };
+#pragma pack(pop)
+    static_assert(sizeof(HitPacket) == kHitPacketLen, "hit packet");
 
     inline void BuildHitPacket(uint64_t weapon, uint64_t ammo, float damage,
                                uint8_t out[kHitPacketLen]) noexcept
     {
-        detail::StoreLe64(out, weapon);
-        detail::StoreLe64(out + 8, ammo);
+        HitPacket p;
+        p.weapon = detail::LittleEndian() ? weapon : detail::Swap64(weapon);
+        p.ammo   = detail::LittleEndian() ? ammo : detail::Swap64(ammo);
         uint32_t bits = 0;
         std::memcpy(&bits, &damage, sizeof bits);
-        detail::StoreLe32(out + 16, bits);
-        out[20] = 0;
-        out[21] = 0;
+        bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
+        std::memcpy(&p.damage, &bits, sizeof bits);
+        std::memcpy(out, &p, sizeof p);
     }
 
     inline bool DecodeHitPacket(const uint8_t* in, std::size_t len, HitPacket& out) noexcept
     {
         if (!in || len < kHitPacketLen)
             return false;
-        uint32_t bits = detail::LoadLe32(in + 16);
+        HitPacket p;
+        std::memcpy(&p, in, sizeof p);
+        uint32_t bits = 0;
+        std::memcpy(&bits, &p.damage, sizeof bits);
+        bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
         float damage = 0.0f;
         std::memcpy(&damage, &bits, sizeof damage);
         if (!std::isfinite(damage) || damage < 0.0f || damage > kDamageLimit)
             return false;
-        out.weapon = detail::LoadLe64(in);
-        out.ammo = detail::LoadLe64(in + 8);
+        out.weapon = detail::LittleEndian() ? p.weapon : detail::Swap64(p.weapon);
+        out.ammo   = detail::LittleEndian() ? p.ammo : detail::Swap64(p.ammo);
         out.damage = damage;
         return true;
     }

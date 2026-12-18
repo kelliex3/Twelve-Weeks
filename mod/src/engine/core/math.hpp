@@ -214,6 +214,19 @@ namespace engine::math {
         return s;
     }
 
+    // Byte order: the 32 / 64-bit byte swap.
+    constexpr std::uint32_t ByteSwap32(std::uint32_t v) noexcept
+    {
+        return ((v & 0x000000ffu) << 24) | ((v & 0x0000ff00u) << 8)
+             | ((v & 0x00ff0000u) >> 8) | ((v & 0xff000000u) >> 24);
+    }
+
+    constexpr std::uint64_t ByteSwap64(std::uint64_t v) noexcept
+    {
+        return (static_cast<std::uint64_t>(ByteSwap32(static_cast<std::uint32_t>(v))) << 32)
+             | ByteSwap32(static_cast<std::uint32_t>(v >> 32));
+    }
+
     // xorshift32 (13/17/5): the small generator several ext ports replay
     // deterministically.
     inline std::uint32_t XorShift32(std::uint32_t& s) noexcept
@@ -222,6 +235,17 @@ namespace engine::math {
         s ^= s >> 17;
         s ^= s << 5;
         return s;
+    }
+
+    // The 32-bit lowbias32 mixer (the ext's bb_hash; the blood / zone pickers).
+    constexpr std::uint32_t Hash32(std::uint32_t x) noexcept
+    {
+        x ^= x >> 16;
+        x *= 0x7feb352dU;
+        x ^= x >> 15;
+        x *= 0x846ca68bU;
+        x ^= x >> 16;
+        return x;
     }
 
     // The splitmix64 finalizer: a cheap, well-distributed 64-bit mixer used for

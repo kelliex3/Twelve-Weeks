@@ -113,6 +113,38 @@ namespace Patterns {
 	TO1_PATTERN(PairedHooks_SetHp, L"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20");
 	TO1_PATTERN(PairedHooks_PeerDead, L"56 57 48 81 EC 28 04 00 00 48 8B 05 ?? ?? ?? ?? 48 31 E0");
 
+	// The blood module pool functions (net/match/presentation/bloodbuild-pair.cpp).
+	TO1_PATTERN(BloodModulePool_Ref, L"48 89 5c 24 10 57 48 83");
+	TO1_PATTERN(BloodModulePool_Thunk, L"48 8b 49 70 e9 ?? ?? ?? ??");
+
+	// The weather / region audio seams (net/match/presentation/weather.cpp).
+	TO1_PATTERN(Weather_RegionGate, L"48 89 5c 24 10 48 89 6c 24 18 56 57 41 56");
+	TO1_PATTERN(Weather_RegionSpawn, L"48 89 5c 24 18 55 56 57 48 8d ac 24 80 fc ff ff");
+	TO1_PATTERN(Weather_RegionStop, L"40 53 48 83 ec 30 48 b8 64 c9 10 17 8d 60 b3 05");
+
+	// The MSVC x64 prologue prefixes the flame hook gate accepts
+	// (net/match/weapons/flame2013.cpp): short exact prefixes of this exe's
+	// natives. Stack immediates are validated by the caller.
+	namespace prologue {
+		inline constexpr uint8_t kHome[][5] = {
+			{ 0x48, 0x89, 0x5c, 0x24, 0x08 }, // mov [rsp+8],rbx
+			{ 0x48, 0x89, 0x5c, 0x24, 0x10 },
+			{ 0x48, 0x89, 0x5c, 0x24, 0x18 },
+			{ 0x48, 0x89, 0x6c, 0x24, 0x10 }, // mov [rsp+10],rbp
+			{ 0x48, 0x89, 0x6c, 0x24, 0x18 },
+			{ 0x48, 0x89, 0x74, 0x24, 0x18 }, // mov [rsp+18],rsi
+			{ 0x48, 0x89, 0x7c, 0x24, 0x18 }, // mov [rsp+18],rdi
+		};
+		inline constexpr uint8_t kSub8[] = { 0x48, 0x83, 0xec };              // sub rsp,imm8
+		inline constexpr uint8_t kSub32[] = { 0x48, 0x81, 0xec };             // sub rsp,imm32
+		inline constexpr uint8_t kPushRbxSub8[] = { 0x40, 0x53, 0x48, 0x83, 0xec };
+		inline constexpr uint8_t kPushRbxSub32[] = { 0x40, 0x53, 0x48, 0x81, 0xec };
+		inline constexpr uint8_t kPushRbpRsiRdi[] = { 0x55, 0x56, 0x57 };
+		inline constexpr uint8_t kPushRbpR14R15[] = { 0x55, 0x41, 0x56, 0x41, 0x57 };
+		inline constexpr uint8_t kPushRbpRsiRdiSub8[] = { 0x55, 0x56, 0x57, 0x48, 0x83, 0xec };
+		inline constexpr uint8_t kPushR14R15Sub8[] = { 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xec };
+	} // namespace prologue
+
 	TO1_PATTERN(EngineComponents_s_table, L"48 89 74 24 20 41 54 41 56 41 57 48 83 ec 30 8b f1 45 8b f8 4c 8d 25 ?? ?? ?? ?? 4c 8b f2 48 85 d2 0f 84 ?? ?? ?? ??", +0x14);
 	TO1_PATTERN(CommonGame_GameInit, L"40 53 48 83 ec 30 48 8b d9 48 8d 4c 24 20 e8 ?? ?? ?? ?? 8b 10 85 d2 7e 11 c5 f8 10 00 c5 f8 11 03 48 8b c3 48 83 c4 30 5b c3");
 	TO1_PATTERN(CommonGame_CommonGameLoop_GameDebugUpdate, L"48 8d 4d 08 e8 ?? ?? ?? ?? c7 44 24 30 01 00 00 00 4c", +0x51);

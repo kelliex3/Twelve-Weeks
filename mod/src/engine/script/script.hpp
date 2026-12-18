@@ -437,6 +437,12 @@ namespace RENDER
 	}
 }
 
+namespace RENDER
+{
+	// get-render-setting-value-float: one float render setting by key.
+	float GET_SETTING_VALUE_FLOAT(StringId64 key);
+}
+
 namespace HUD
 {
 	bool IS_READ_PAGE_ACTIVE();
@@ -536,6 +542,8 @@ namespace SYSTEM
 namespace PLAYER
 {
 	bool IS_IN_STATE(StringId64 state);
+	// get-player-flashlight: the local player's flashlight object (0 = none).
+	uint64_t GET_FLASHLIGHT();
 	uint64_t IS_PRONE(uint64_t arg = 0);   // player-is-prone?
 	uint64_t GET_WEAPON_ID();              // get-player-weapon-id: the held item
 	uint64_t IS_SPRINTING();              // player-is-sprinting?

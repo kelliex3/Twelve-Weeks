@@ -1,3 +1,5 @@
+#include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net/match/weapons/placed-bomb.hpp"
 #include "net/match/flow/match.hpp"
 
@@ -43,7 +45,16 @@ namespace net::match::placed_bomb {
 
         bool InMatch() { return net::match::Get().InLiveMatch(); }
         int Me() { return net::session::MySlot(); }
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return engine::frame::Ms(); }
+
+        // MSG_MINE op1 place body: [id u16][pos xyz 12].
+#pragma pack(push, 1)
+        struct PlaceBody {
+            uint16_t id;
+            float    pos[3];
+        };
+#pragma pack(pop)
+        static_assert(sizeof(PlaceBody) == 14, "place body");
 
         void Send(uint8_t op, const uint8_t* payload, uint8_t plen)
         {
@@ -129,11 +140,10 @@ namespace net::match::placed_bomb {
         ++g.n;
 
         // MSG_MINE op1 place [id u16][pos xyz]
-        uint8_t payload[14];
-        payload[0] = static_cast<uint8_t>(m.id);
-        payload[1] = static_cast<uint8_t>(m.id >> 8);
-        std::memcpy(payload + 2, m.pos, 12);
-        Send(core::kPlace, payload, 14);
+        PlaceBody pb{};
+        pb.id = static_cast<uint16_t>(m.id);
+        std::memcpy(pb.pos, m.pos, sizeof pb.pos);
+        Send(core::kPlace, reinterpret_cast<const uint8_t*>(&pb), sizeof pb);
         return true;
     }
 
@@ -188,15 +198,16 @@ namespace net::match::placed_bomb {
         const uint8_t* p = data + 1;
         const int plen = static_cast<int>(size) - 1;
 
-        if (op == core::kPlace && plen >= 14) {
+        if (op == core::kPlace && plen >= static_cast<int>(sizeof(PlaceBody))) {
+            const PlaceBody pb = ::engine::ptr::Load<PlaceBody>(p);
             Mine m;
             m.used = true;
-            m.id = static_cast<uint16_t>(p[0] | (p[1] << 8));
-            std::memcpy(m.pos, p + 2, 12);
+            m.id = pb.id;
+            std::memcpy(m.pos, pb.pos, sizeof m.pos);
             m.owner = static_cast<int>(sender);
             m.placedMs = Now();
             // peertrust mine: id high byte must name the sender, pos finite/in range.
-            const uint64_t ms = ::GetTickCount64();
+            const uint64_t ms = engine::frame::Ms();
             if (!net::peertrust::core::MineIdOk(sender, m.id, m.pos)) {
                 if (net::peertrust::Deny(net::peertrust::core::kMineId, sender, ms)) return;
                 // log-only: accept (ext would drop only on DROP)
@@ -224,7 +235,7 @@ namespace net::match::placed_bomb {
         if (static_cast<int>(sender) != m->owner) {
             // allow enemy interaction (shot/trigger) by default; mine_auth decides.
             if (op == core::kRemove) {
-                if (net::peertrust::Deny(net::peertrust::core::kMineAuth, sender, ::GetTickCount64())) return;
+                if (net::peertrust::Deny(net::peertrust::core::kMineAuth, sender, engine::frame::Ms())) return;
             }
             // trigger/shot by a non-owner is the normal enemy case; no deny.
         }

@@ -2,6 +2,10 @@
 // host/client wire, sidecar files, render-setting, camera and pinned-RVA hook
 // seams stay here.
 
+#include "engine/core/exec/scan.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
 #include "net/match/presentation/weather.hpp"
 #include "net/match/flow/match.hpp"
 
@@ -44,27 +48,12 @@ namespace net::match::weather {
         int      g_pinN = 0;
         int      g_shiftN = 0;
 
-        // ---- pinned exe seam (ext 1.6.10721 RVAs) -----------------------------
-        constexpr uintptr_t kRvaGate  = 0x1bc9dc0; // region_task_gate_active
-        constexpr uintptr_t kRvaSpawn = 0x1bc9ab0; // region aux SfxProcess spawn
-        constexpr uintptr_t kRvaStop  = 0x1bc8420; // region aux stop
-        constexpr uintptr_t kRvaVoice = 0x1aa5ba0; // AudioManager voice command
-        constexpr uintptr_t kRvaMgr   = 0x1270a80; // subsystem table getter (0xb, 0)
-
-        // The ext verifies these exact prologues before its detours; we do the
-        // same before handing the address to safetyhook::create_inline.
-        static const uint8_t kGatePrologue[14] = {
-            0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x6c, 0x24, 0x18,
-            0x56, 0x57, 0x41, 0x56
-        };
-        static const uint8_t kSpawnPrologue[16] = {
-            0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57, 0x48, 0x8d,
-            0xac, 0x24, 0x80, 0xfc, 0xff, 0xff
-        };
-        static const uint8_t kStopPrologue[16] = {
-            0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x48, 0xb8, 0x64, 0xc9,
-            0x10, 0x17, 0x8d, 0x60, 0xb3, 0x05
-        };
+        // ---- pinned exe seam: engine/core/exec/addresses.hpp -------------------
+        constexpr uintptr_t kRvaGate  = engine::addresses::kWeatherGate;
+        constexpr uintptr_t kRvaSpawn = engine::addresses::kWeatherSpawn;
+        constexpr uintptr_t kRvaStop  = engine::addresses::kWeatherStop;
+        constexpr uintptr_t kRvaVoice = engine::addresses::kWeatherVoice;
+        constexpr uintptr_t kRvaMgr   = engine::addresses::kSubsystemTableGetter;
 
         SafetyHookInline      g_gateHook;
         SafetyHookInline      g_spawnHook;
@@ -102,16 +91,15 @@ namespace net::match::weather {
         uint64_t    g_camAt = 0;
         bool        g_haveCam = false;
 
-        uint8_t* Base() noexcept { return reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr)); }
+        uint8_t* Base() noexcept { return reinterpret_cast<uint8_t*>(engine::exe::GameModule()); }
 
 
         bool LogCap() noexcept { return g_logN < 40 ? (++g_logN, true) : false; }
 
-        bool PrologueOk(uintptr_t rva, const uint8_t* bytes, size_t n) noexcept
+        bool PrologueOk(const Patterns::Pattern& pat, uintptr_t rva) noexcept
         {
             uint8_t* exe = Base();
-            return exe && engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + rva, 32)
-                && !std::memcmp(exe + rva, bytes, n);
+            return exe && engine::scan::Pinned(pat, reinterpret_cast<uintptr_t>(exe) + rva);
         }
 
         template <typename Hook>
@@ -387,15 +375,15 @@ namespace net::match::weather {
         uint8_t* Proc(uint8_t* aux) noexcept
         {
             if (!aux || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(aux), 0x28)
-                || *reinterpret_cast<const uint64_t*>(aux) != core::kAuxMagic)
+                || reinterpret_cast<const engine::types::AuxSfxProcess*>(aux)->magic != core::kAuxMagic)
                 return nullptr;
-            uint8_t* h = *reinterpret_cast<uint8_t**>(aux + 0x18);
-            const uint32_t id = *reinterpret_cast<const uint32_t*>(aux + 0x20);
+            uint8_t* h = reinterpret_cast<uint8_t*>(reinterpret_cast<const engine::types::AuxSfxProcess*>(aux)->handle);
+            const uint32_t id = reinterpret_cast<const engine::types::AuxSfxProcess*>(aux)->id;
             if (!h || !id || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(h), 16))
                 return nullptr;
-            uint8_t* pr = *reinterpret_cast<uint8_t**>(h + 8);
+            uint8_t* pr = reinterpret_cast<uint8_t*>(reinterpret_cast<const engine::types::HandleSlot*>(h)->process);
             if (!pr || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(pr), 0x4a0)
-                || *reinterpret_cast<const uint32_t*>(pr + 0x94) != id)
+                || reinterpret_cast<const engine::types::Process*>(pr)->id != id)
                 return nullptr;
             return pr;
         }
@@ -439,7 +427,7 @@ namespace net::match::weather {
         {
             const bool mine = g_bedsLive.load(std::memory_order_relaxed) && aux
                 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(aux), 16)
-                && *reinterpret_cast<const uint64_t*>(aux) == core::kAuxMagic;
+                && reinterpret_cast<const engine::types::AuxSfxProcess*>(aux)->magic == core::kAuxMagic;
             if (mine) {
                 // Re-entered while fading out: the old bed goes now.
                 for (int i = 0; i < 64; ++i)
@@ -463,7 +451,7 @@ namespace net::match::weather {
                         if (g_fades[i].aux)
                             continue;
                         g_fades[i].aux = aux;
-                        g_fades[i].t0 = ::GetTickCount64();
+                        g_fades[i].t0 = ::engine::frame::NowMs();
                         g_fades[i].tries = 0;
                         g_fades[i].fade = fade;
                         break;
@@ -477,7 +465,7 @@ namespace net::match::weather {
         {
             if (g_bedsLive.load(std::memory_order_relaxed) && aux
                 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(aux), 0x28)
-                && *reinterpret_cast<const uint64_t*>(aux) == core::kAuxMagic) {
+                && reinterpret_cast<const engine::types::AuxSfxProcess*>(aux)->magic == core::kAuxMagic) {
                 const int k = FindAux(aux);
                 const int cls = k >= 0 ? g_auxNames[k].cls : 0;
                 const char* nm = k >= 0 ? g_auxNames[k].name : nullptr;
@@ -487,17 +475,18 @@ namespace net::match::weather {
                         g_fades[i].aux = nullptr;
 
                 uint8_t* pr = Proc(aux);
-                if (pr && engine::ptr::Readable(reinterpret_cast<uintptr_t>(pr), 0x494)) {
-                    const uint32_t voice = *reinterpret_cast<const uint32_t*>(pr + 0x1d0);
-                    if (voice && !(*reinterpret_cast<const uint64_t*>(pr + 0x180) & 2)
+                if (pr && engine::ptr::Readable(reinterpret_cast<uintptr_t>(pr),
+                        offsetof(engine::types::VoiceProcess, fade) + sizeof(float))) {
+                    const uint32_t voice = reinterpret_cast<const engine::types::VoiceProcess*>(pr)->voice;
+                    if (voice && !(reinterpret_cast<const engine::types::VoiceProcess*>(pr)->flags.bits.inUse)
                         && !engine::flag::Present(core::kNoBedFade, 120)) {
                         for (int i = 0; i < 64; ++i) {
                             if (g_kills[i].aux)
                                 continue;
                             const float fade = core::FadeSeconds(cls, g.env);
                             VoiceCmd(voice, 6, fade);             // fade-out-and-stop
-                            *reinterpret_cast<uint64_t*>(pr + 0x180) |= 2;
-                            const uint64_t now = ::GetTickCount64();
+                            reinterpret_cast<engine::types::VoiceProcess*>(pr)->flags.bits.inUse = 1;
+                            const uint64_t now = ::engine::frame::NowMs();
                             g_kills[i].aux = aux;
                             g_kills[i].a2 = a2;
                             g_kills[i].killAt = core::KillAtMs(now, fade);
@@ -530,12 +519,13 @@ namespace net::match::weather {
                         g_fades[i].aux = nullptr;
                     continue;
                 }
-                const uint32_t voice = *reinterpret_cast<const uint32_t*>(pr + 0x1d0);
-                const uint64_t flags = *reinterpret_cast<const uint64_t*>(pr + 0x180);
+                const uint32_t voice = reinterpret_cast<const engine::types::VoiceProcess*>(pr)->voice;
+                const engine::types::ProcessFlags flags = reinterpret_cast<const engine::types::VoiceProcess*>(pr)->flags;
                 int how = 0;
-                if (!voice && !(flags & 1)
-                    && engine::ptr::Writable(reinterpret_cast<uintptr_t>(pr), 0x494)) {
-                    *reinterpret_cast<float*>(pr + 0x490) = g_fades[i].fade;
+                if (!voice && !(flags.raw & 1)
+                    && engine::ptr::Writable(reinterpret_cast<uintptr_t>(pr),
+                        offsetof(engine::types::VoiceProcess, fade) + sizeof(float))) {
+                    reinterpret_cast<engine::types::VoiceProcess*>(pr)->fade = g_fades[i].fade;
                     how = 1;                       // update will send the command
                 } else if (voice && now - g_fades[i].t0 < 400) {
                     VoiceCmd(voice, 0xa, g_fades[i].fade);
@@ -560,9 +550,9 @@ namespace net::match::weather {
         if (g_installTried.exchange(true, std::memory_order_acq_rel))
             return;
         if (!engine::flag::Absent(core::kNoAudio, 120)
-            || !PrologueOk(kRvaGate, kGatePrologue, sizeof kGatePrologue)
-            || !PrologueOk(kRvaSpawn, kSpawnPrologue, sizeof kSpawnPrologue)
-            || !PrologueOk(kRvaStop, kStopPrologue, sizeof kStopPrologue)) {
+            || !PrologueOk(Patterns::Weather_RegionGate, kRvaGate)
+            || !PrologueOk(Patterns::Weather_RegionSpawn, kRvaSpawn)
+            || !PrologueOk(Patterns::Weather_RegionStop, kRvaStop)) {
             g_installTried.store(false, std::memory_order_release);
             return;
         }
@@ -597,7 +587,7 @@ namespace net::match::weather {
         float v = 0.0f;
         if (!core::Decode(data, size, v))
             return;                       // short pod / unknown version: ignore
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::NowMs();
         const bool wasOn = g.hostTgt > 0.0f;
         core::Receive(g, now, v);
         if (wasOn != (v > 0.0f) && LogCap())

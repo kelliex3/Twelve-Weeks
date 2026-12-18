@@ -8,6 +8,8 @@
 // damage delivery. This header holds only the config bounds, cone geometry,
 // peer timing, the two wire packets and the npc-fire guard.
 
+#include "sid/sid.hpp"
+#include "engine/core/math.hpp"
 #include <cmath>
 #include "engine/core/math.hpp"
 #include <cstddef>
@@ -37,14 +39,10 @@ namespace net::match::flame2013::core {
     inline constexpr const char* kConfig = "t2r-flame.txt";
     inline constexpr const char* kNpcFire = "t2r-flame-npc-fire.txt";
 
-    // FNV-1a 64, the same hash as the mod's SID() / the ext's fnv64().
+    // FNV-1a 64: the SID library's shared constexpr hash.
     constexpr uint64_t Fnv1a64(const char* s) noexcept
     {
-        uint64_t h = 0xcbf29ce484222325ULL;
-        if (s)
-            while (*s)
-                h = (h ^ static_cast<unsigned char>(*s++)) * 0x100000001b3ULL;
-        return h;
+        return ::Fnv64(s);
     }
 
     inline constexpr uint64_t kAmmoSid = Fnv1a64(kAmmo);
@@ -59,47 +57,43 @@ namespace net::match::flame2013::core {
 
         inline uint32_t Swap32(uint32_t v) noexcept
         {
-            return ((v & 0x000000ffu) << 24) | ((v & 0x0000ff00u) << 8)
-                 | ((v & 0x00ff0000u) >> 8) | ((v & 0xff000000u) >> 24);
+            return ::engine::math::ByteSwap32(v);
         }
 
         inline uint64_t Swap64(uint64_t v) noexcept
         {
-            return ((v & 0x00000000000000ffULL) << 56)
-                 | ((v & 0x000000000000ff00ULL) << 40)
-                 | ((v & 0x0000000000ff0000ULL) << 24)
-                 | ((v & 0x00000000ff000000ULL) << 8)
-                 | ((v & 0x000000ff00000000ULL) >> 8)
-                 | ((v & 0x0000ff0000000000ULL) >> 24)
-                 | ((v & 0x00ff000000000000ULL) >> 40)
-                 | ((v & 0xff00000000000000ULL) >> 56);
+            return ::engine::math::ByteSwap64(v);
         }
 
-        inline void StoreLe32(uint8_t* out, uint32_t v) noexcept
+        // The ONE little-endian typed read / write (engine::math owns the swap).
+        template <typename T>
+        inline void StoreLe(uint8_t* out, T v) noexcept
         {
-            const uint32_t x = LittleEndian() ? v : Swap32(v);
-            std::memcpy(out, &x, sizeof x);
+            if constexpr (sizeof(T) == 8) {
+                if (!LittleEndian()) v = static_cast<T>(Swap64(static_cast<uint64_t>(v)));
+            } else if constexpr (sizeof(T) == 4) {
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            }
+            std::memcpy(out, &v, sizeof v);
         }
 
-        inline void StoreLe64(uint8_t* out, uint64_t v) noexcept
+        template <typename T>
+        inline T LoadLe(const uint8_t* in) noexcept
         {
-            const uint64_t x = LittleEndian() ? v : Swap64(v);
-            std::memcpy(out, &x, sizeof x);
+            T v{};
+            std::memcpy(&v, in, sizeof v);
+            if constexpr (sizeof(T) == 8) {
+                if (!LittleEndian()) v = static_cast<T>(Swap64(static_cast<uint64_t>(v)));
+            } else if constexpr (sizeof(T) == 4) {
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            }
+            return v;
         }
 
-        inline uint32_t LoadLe32(const uint8_t* in) noexcept
-        {
-            uint32_t x = 0;
-            std::memcpy(&x, in, sizeof x);
-            return LittleEndian() ? x : Swap32(x);
-        }
-
-        inline uint64_t LoadLe64(const uint8_t* in) noexcept
-        {
-            uint64_t x = 0;
-            std::memcpy(&x, in, sizeof x);
-            return LittleEndian() ? x : Swap64(x);
-        }
+        inline void     StoreLe32(uint8_t* out, uint32_t v) noexcept { StoreLe(out, v); }
+        inline void     StoreLe64(uint8_t* out, uint64_t v) noexcept { StoreLe(out, v); }
+        inline uint32_t LoadLe32(const uint8_t* in) noexcept { return LoadLe<uint32_t>(in); }
+        inline uint64_t LoadLe64(const uint8_t* in) noexcept { return LoadLe<uint64_t>(in); }
 
     }   // namespace detail
 
@@ -242,16 +236,28 @@ namespace net::match::flame2013::core {
     }
 
     // ---- hit packet: [u64 weapon][u64 ammo-flamethrower][f32 dmg][u8 0][u8 0] --------------
+    // The wire struct itself (little-endian on the wire).
+#pragma pack(push, 1)
+    struct HitPacket {
+        uint64_t weaponSid;
+        uint64_t ammoSid;
+        float    damage;
+        uint8_t  pad[2];
+    };
+#pragma pack(pop)
+    static_assert(sizeof(HitPacket) == kHitPacketLen, "hit packet");
+
     inline void BuildHitPacket(uint64_t weaponSid, float damage,
                                uint8_t out[kHitPacketLen]) noexcept
     {
-        detail::StoreLe64(out, weaponSid);
-        detail::StoreLe64(out + 8, kAmmoSid);
+        HitPacket p{};
+        p.weaponSid = detail::LittleEndian() ? weaponSid : detail::Swap64(weaponSid);
+        p.ammoSid   = detail::LittleEndian() ? kAmmoSid : detail::Swap64(kAmmoSid);
         uint32_t bits = 0;
         std::memcpy(&bits, &damage, sizeof bits);
-        detail::StoreLe32(out + 16, bits);
-        out[20] = 0;
-        out[21] = 0;
+        bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
+        std::memcpy(&p.damage, &bits, sizeof bits);
+        std::memcpy(out, &p, sizeof p);
     }
 
     inline bool DecodeHitPacket(const uint8_t* in, std::size_t len,
@@ -259,12 +265,17 @@ namespace net::match::flame2013::core {
     {
         if (!in || len < kHitPacketLen)
             return false;
-        uint32_t bits = detail::LoadLe32(in + 16);
+        HitPacket p;
+        std::memcpy(&p, in, sizeof p);
+        uint32_t bits = 0;
+        std::memcpy(&bits, &p.damage, sizeof bits);
+        bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
         std::memcpy(&damage, &bits, sizeof damage);
         if (!std::isfinite(damage))
             return false;
-        weaponSid = detail::LoadLe64(in);
-        return detail::LoadLe64(in + 8) == kAmmoSid;
+        weaponSid = detail::LittleEndian() ? p.weaponSid : detail::Swap64(p.weaponSid);
+        const uint64_t ammo = detail::LittleEndian() ? p.ammoSid : detail::Swap64(p.ammoSid);
+        return ammo == kAmmoSid;
     }
 
     // The engine's npc-fire-weapon replay on a flamethrower / Launcher puppet

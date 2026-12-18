@@ -533,14 +533,12 @@ namespace net::match::feel::core {
         return -1;
     }
 
-    // ext hrx_rnd()'s xorshift32, seeded from a wall clock by the owner.
+    // ext hrx_rnd()'s xorshift32, seeded from a wall clock by the owner:
+    // the algorithm lives in engine::math::XorShift32 (bit-exact).
     inline uint32_t NextRoll(uint32_t& state) noexcept
     {
-        if (!state) state = 0x9E3779B9u;
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        return state;
+        if (!state) state = 0x9E3779B9u;   // the ext seeds a zero state
+        return ::engine::math::XorShift32(state);
     }
 
     struct Wire {
@@ -548,18 +546,31 @@ namespace net::match::feel::core {
         bool    heavy = false;
     };
 
+#pragma pack(push, 1)
+    // The wire packet: [u8 clip][u8 flags].
+    struct WirePacket {
+        uint8_t clip;
+        uint8_t flags;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(WirePacket) == kMsgLen);
+
     inline void EncodeWire(uint8_t out[kMsgLen], int clip, bool heavy) noexcept
     {
         if (!out) return;
-        out[0] = clip >= 0 && clip < kHrxN ? static_cast<uint8_t>(clip) : 0;
-        out[1] = heavy ? kFlagHeavy : 0;
+        WirePacket pk{};
+        pk.clip = clip >= 0 && clip < kHrxN ? static_cast<uint8_t>(clip) : 0;
+        pk.flags = heavy ? kFlagHeavy : 0;
+        std::memcpy(out, &pk, sizeof pk);
     }
 
     inline bool DecodeWire(const uint8_t* data, uint8_t len, Wire& out) noexcept
     {
-        if (!data || len < kMsgLen || data[0] >= kHrxN) return false;
-        out.clip = data[0];
-        out.heavy = (data[1] & kFlagHeavy) != 0;
+        if (!data || len < sizeof(WirePacket)) return false;
+        const auto* pk = reinterpret_cast<const WirePacket*>(data);
+        if (pk->clip >= kHrxN) return false;
+        out.clip = pk->clip;
+        out.heavy = (pk->flags & kFlagHeavy) != 0;
         return true;
     }
 

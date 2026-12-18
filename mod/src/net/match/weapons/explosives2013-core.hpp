@@ -9,6 +9,8 @@
 // applies to a burst: ring table, probe / origin geometry, lag rewind, band,
 // ratio, damage, piece absorption, fire windows and the result wire bytes.
 
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -110,7 +112,7 @@ namespace net::match::explosives2013::core {
     inline float Dist3(const Point& a, const Point& b) noexcept
     {
         const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-        return std::sqrt(dx * dx + dy * dy + dz * dz);
+        return ::engine::math::Length3(dx, dy, dz);
     }
 
     // The ext rewinds only x / z: the victim's y is the current one. The blast
@@ -178,25 +180,41 @@ namespace net::match::explosives2013::core {
         return v > 255 ? 255 : static_cast<uint8_t>(v);
     }
 
+    // The result wire frame: [u8 kind][u8 reached][u8 band][u8 damage][u8 absorbed].
+#pragma pack(push, 1)
+    struct ResultPacket {
+        uint8_t kind;
+        uint8_t reached;
+        uint8_t band;
+        uint8_t damage;
+        uint8_t absorbed;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(ResultPacket) == 5, "result packet");
+
     inline void EncodeResult(const BlastResult& r, uint8_t out[5]) noexcept
     {
-        out[0] = ClampByte(r.kind);
-        out[1] = ClampByte(r.reached);
-        out[2] = ClampByte(r.band);
-        out[3] = ClampByte(r.damage);
-        out[4] = ClampByte(r.absorbed);
+        ResultPacket p{};
+        p.kind = ClampByte(r.kind);
+        p.reached = ClampByte(r.reached);
+        p.band = ClampByte(r.band);
+        p.damage = ClampByte(r.damage);
+        p.absorbed = ClampByte(r.absorbed);
+        std::memcpy(out, &p, sizeof p);
     }
 
     inline bool DecodeResult(const uint8_t* data, std::size_t len,
                              BlastResult& out) noexcept
     {
-        if (!data || len < 5)
+        if (!data || len < sizeof(ResultPacket))
             return false;
-        out.kind = data[0];
-        out.reached = data[1];
-        out.band = data[2];
-        out.damage = static_cast<float>(data[3]);
-        out.absorbed = static_cast<float>(data[4]);
+        ResultPacket p;
+        std::memcpy(&p, data, sizeof p);
+        out.kind = p.kind;
+        out.reached = p.reached;
+        out.band = p.band;
+        out.damage = static_cast<float>(p.damage);
+        out.absorbed = static_cast<float>(p.absorbed);
         return true;
     }
 
@@ -219,7 +237,7 @@ namespace net::match::explosives2013::core {
         const float dx = burst.x - feet.x;
         const float dz = burst.z - feet.z;
         float hx = -dz, hz = dx;
-        float hl = std::sqrt(hx * hx + hz * hz);
+        float hl = ::engine::math::Len2(hx, hz);
         if (hl < 0.001f) {                   // straight above / below: pick +x
             hx = 1.0f;
             hz = 0.0f;
@@ -241,7 +259,7 @@ namespace net::match::explosives2013::core {
         out[0] = base;
         out[1] = Point{ burst.x, burst.y + 0.8f, burst.z };
         const float dx = burst.x - body.x, dz = burst.z - body.z;
-        float tl = std::sqrt((dx) * (dx) + (dz) * (dz));
+        float tl = ::engine::math::Len2(dx, dz);
         if (tl < 0.001f)
             tl = 1.0f;
         const float tx = -dx / tl * 0.25f, tz = -dz / tl * 0.25f;
@@ -250,7 +268,7 @@ namespace net::match::explosives2013::core {
         out[4] = base;
         if (kind == kMolo) {
             float px = -tz, pz = tx;
-            const float pl = std::sqrt((px) * (px) + (pz) * (pz));
+            const float pl = ::engine::math::Len2(px, pz);
             if (pl > 0.0001f) {
                 px = px / pl * 0.35f;
                 pz = pz / pl * 0.35f;

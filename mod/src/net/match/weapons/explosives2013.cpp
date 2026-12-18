@@ -185,18 +185,13 @@ namespace net::match::explosives2013 {
         bool LocalPos(float out[3]) noexcept
         {
             if (!out) return false;
-            // Prefer locator/script position via local player ptr; fall back to player-position.
-            const uintptr_t lp = ::engine::local_player::Ptr();
-            if (lp && ::engine::ptr::Readable(lp + 0x100, 0x20)) {
-                // Read transform position from known player offset used elsewhere: +0x100 has pos in some builds,
-                // but avoid guessing raw offsets; use script call.
-            }
-            const uint64_t pos = DC::Call<"player-position">();
-            if (!pos || pos == ~0ULL) return false;
-            if (!::engine::ptr::Readable(static_cast<uintptr_t>(pos), 12)) return false;
-            const float* p = reinterpret_cast<const float*>(static_cast<uintptr_t>(pos));
-            if (!std::isfinite(p[0] + p[1] + p[2])) return false;
-            out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+            // The local player's world position through the native locator seam
+            // (there is no "player-position" script op).
+            const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
+            if (!loc) return false;
+            const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
+            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }
 
@@ -520,12 +515,8 @@ namespace net::match::explosives2013 {
                 return;
             }
 
-            // Best-effort burn: set health via script call when available.
-            uint64_t a[2] = { SID("player"), 0 };
-            uint32_t bits = 0;
-            std::memcpy(&bits, &want, sizeof bits);
-            a[1] = bits;
-            DC::Call<"set-object-health">(a[0], want);
+            // Best-effort burn: the engine's own set-health seam.
+            ENTITY::SET_HEALTH(SID("player"), want);
             if (LogCap() && now - g_lastLocalFireLogMs > 500) {
                 g_lastLocalFireLogMs = now;
                 TO1_LOG("[EXP2013] fire tick %.1f hp %.1f->%.1f src=%d\n",

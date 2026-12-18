@@ -36,42 +36,86 @@ namespace net::match::nametag {
     }
 
     namespace {
-        struct CamLead { uint64_t fr=0; bool ok=false; float cp[3]{0,0,0},cd[3]{0,0,1},pp[3]{0,0,0},pd[3]{0,0,1}; } g_lead;
+        // The one-frame camera lead: the previous frame's position / forward,
+        // the extrapolated ones, and whether a lead is usable.
+        struct CamLead {
+            uint64_t fr = 0;
+            bool     ok = false;
+            float    cp[3]{ 0, 0, 0 }, cd[3]{ 0, 0, 1 };   // current
+            float    pp[3]{ 0, 0, 0 }, pd[3]{ 0, 0, 1 };   // extrapolated
+        } g_lead;
     }
 
     void CamFrame()
     {
         float cp[3], cd[3];
         bool have = CamPosDir(cp, cd);
-        if (have) { const float l=::engine::math::Length(cd); if(l<1e-4f)have=false; else for(int i=0;i<3;++i)cd[i]/=l; }
+        if (have) {
+            const float l = ::engine::math::Length(cd);
+            if (l < 1e-4f) {
+                have = false;
+            } else {
+                for (int i = 0; i < 3; ++i) cd[i] /= l;
+            }
+        }
         const uint64_t fr = engine::frame::Count();
         bool consec = g_lead.fr && fr - g_lead.fr == 1 && have;
         if (consec) {
-            const float c=cd[0]*g_lead.cd[0]+cd[1]*g_lead.cd[1]+cd[2]*g_lead.cd[2];
-            const float dx=cp[0]-g_lead.cp[0],dy=cp[1]-g_lead.cp[1],dz=cp[2]-g_lead.cp[2];
-            if (c < 0.906f || dx*dx+dy*dy+dz*dz > 4.0f) consec = false;
+            const float c = cd[0] * g_lead.cd[0] + cd[1] * g_lead.cd[1] + cd[2] * g_lead.cd[2];
+            const float dx = cp[0] - g_lead.cp[0];
+            const float dy = cp[1] - g_lead.cp[1];
+            const float dz = cp[2] - g_lead.cp[2];
+            if (c < 0.906f || dx * dx + dy * dy + dz * dz > 4.0f) consec = false;
         }
         if (consec) {
-            float pd[3], l=0;
-            for (int i=0;i<3;++i){g_lead.pp[i]=2.0f*cp[i]-g_lead.cp[i];pd[i]=2.0f*cd[i]-g_lead.cd[i];l+=pd[i]*pd[i];}
-            l=::engine::math::Length(pd);
-            if (l>1e-4f){for(int i=0;i<3;++i)g_lead.pd[i]=pd[i]/l;}else consec=false;
+            float pd[3], l = 0;
+            for (int i = 0; i < 3; ++i) {
+                g_lead.pp[i] = 2.0f * cp[i] - g_lead.cp[i];
+                pd[i] = 2.0f * cd[i] - g_lead.cd[i];
+                l += pd[i] * pd[i];
+            }
+            l = ::engine::math::Length(pd);
+            if (l > 1e-4f) {
+                for (int i = 0; i < 3; ++i) g_lead.pd[i] = pd[i] / l;
+            } else {
+                consec = false;
+            }
         }
         g_lead.ok = consec && !engine::flag::Present("t2r-int-mk-no-lead.txt");
-        if (have){std::memcpy(g_lead.cp,cp,12);std::memcpy(g_lead.cd,cd,12);g_lead.fr=fr;}else g_lead.fr=0;
+        if (have) {
+            std::memcpy(g_lead.cp, cp, 12);
+            std::memcpy(g_lead.cd, cd, 12);
+            g_lead.fr = fr;
+        } else {
+            g_lead.fr = 0;
+        }
     }
 
     void LeadPoint(const float p[3], float q[3])
     {
-        std::memcpy(q,p,12);
-        if(!g_lead.ok)return;
-        const float*a=g_lead.pd;const float*b=g_lead.cd;
-        float v[3]={p[0]-g_lead.pp[0],p[1]-g_lead.pp[1],p[2]-g_lead.pp[2]};
-        float k[3]={a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
-        const float c=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-        float sn=::engine::math::Length(k); float r[3];
-        if(sn>1e-6f){for(int i=0;i<3;++i)k[i]/=sn;const float kv=k[0]*v[0]+k[1]*v[1]+k[2]*v[2];float kx[3]={k[1]*v[2]-k[2]*v[1],k[2]*v[0]-k[0]*v[2],k[0]*v[1]-k[1]*v[0]};for(int i=0;i<3;++i)r[i]=v[i]*c+kx[i]*sn+k[i]*kv*(1.0f-c);}else std::memcpy(r,v,12);
-        for(int i=0;i<3;++i)q[i]=g_lead.cp[i]+r[i];
+        std::memcpy(q, p, 12);
+        if (!g_lead.ok) return;
+        const float* a = g_lead.pd;
+        const float* b = g_lead.cd;
+        float v[3] = { p[0] - g_lead.pp[0], p[1] - g_lead.pp[1], p[2] - g_lead.pp[2] };
+        float k[3] = { a[1] * b[2] - a[2] * b[1],
+                       a[2] * b[0] - a[0] * b[2],
+                       a[0] * b[1] - a[1] * b[0] };
+        const float c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        float sn = ::engine::math::Length(k);
+        float r[3];
+        if (sn > 1e-6f) {
+            for (int i = 0; i < 3; ++i) k[i] /= sn;
+            const float kv = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+            float kx[3] = { k[1] * v[2] - k[2] * v[1],
+                            k[2] * v[0] - k[0] * v[2],
+                            k[0] * v[1] - k[1] * v[0] };
+            for (int i = 0; i < 3; ++i)
+                r[i] = v[i] * c + kx[i] * sn + k[i] * kv * (1.0f - c);
+        } else {
+            std::memcpy(r, v, 12);
+        }
+        for (int i = 0; i < 3; ++i) q[i] = g_lead.cp[i] + r[i];
     }
 
     // `tag_project`: world c -> screen sx/sy (1280x720). `scale` ~ pixels/metre.
@@ -89,20 +133,20 @@ namespace net::match::nametag {
         for (int i = 0; i < 3; ++i) fwd[i] /= fl;
 
         float worldUp[3] = { 0.0f, 1.0f, 0.0f };
-        float right[3] = { fwd[1]*worldUp[2]-fwd[2]*worldUp[1],
-                           fwd[2]*worldUp[0]-fwd[0]*worldUp[2],
-                           fwd[0]*worldUp[1]-fwd[1]*worldUp[0] };
+        float right[3] = { fwd[1] * worldUp[2] - fwd[2] * worldUp[1],
+                           fwd[2] * worldUp[0] - fwd[0] * worldUp[2],
+                           fwd[0] * worldUp[1] - fwd[1] * worldUp[0] };
         float rl = ::engine::math::Length(right);
         if (rl < 1e-4f) { right[0] = 1; right[1] = 0; right[2] = 0; rl = 1; }
         for (int i = 0; i < 3; ++i) right[i] /= rl;
-        float up[3] = { right[1]*fwd[2]-right[2]*fwd[1],
-                        right[2]*fwd[0]-right[0]*fwd[2],
-                        right[0]*fwd[1]-right[1]*fwd[0] };
+        float up[3] = { right[1] * fwd[2] - right[2] * fwd[1],
+                        right[2] * fwd[0] - right[0] * fwd[2],
+                        right[0] * fwd[1] - right[1] * fwd[0] };
 
-        const float rel[3] = { c[0]-camPos[0], c[1]-camPos[1], c[2]-camPos[2] };
-        const float x = rel[0]*right[0] + rel[1]*right[1] + rel[2]*right[2];
-        const float y = rel[0]*up[0]    + rel[1]*up[1]    + rel[2]*up[2];
-        const float z = rel[0]*fwd[0]   + rel[1]*fwd[1]   + rel[2]*fwd[2];
+        const float rel[3] = { c[0] - camPos[0], c[1] - camPos[1], c[2] - camPos[2] };
+        const float x = rel[0] * right[0] + rel[1] * right[1] + rel[2] * right[2];
+        const float y = rel[0] * up[0] + rel[1] * up[1] + rel[2] * up[2];
+        const float z = rel[0] * fwd[0] + rel[1] * fwd[1] + rel[2] * fwd[2];
         if (z < 0.01f) return false;                         // behind camera
 
         const float fovRad = FovDeg() * 3.14159265358979f / 180.0f;

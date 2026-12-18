@@ -21,6 +21,32 @@ namespace net::match::hwid {
         constexpr int kMaxTries = 3;
         constexpr size_t kTokenLen = 64;
 
+#pragma pack(push, 1)
+        // 0xB2 [token][ver][mask][12B per present bit] - the report body.
+        struct HwidReportHeader {
+            uint8_t ver;                   // 1
+            uint8_t mask;                  // bit0 machine guid, bit1 smbios, bit2 disk
+        };
+        // The full 0xB2 frame on the wire.
+        struct HwidReport {
+            uint16_t         len;
+            uint8_t          op;           // NetDaemonOp::kHwidReport
+            char             token[kTokenLen];
+            HwidReportHeader hdr;
+            uint8_t          comps[3 * kCompLen];
+        };
+        // 0xB3 [len][op][text "ok=1"] - the ack.
+        struct HwidAck {
+            uint16_t len;
+            uint8_t  op;                   // NetDaemonOp::kHwidAck
+            char     text[8];
+        };
+#pragma pack(pop)
+        static_assert(sizeof(HwidReportHeader) == 2);
+        static_assert(offsetof(HwidReport, token) == 3);
+        static_assert(offsetof(HwidReport, hdr) == 3 + kTokenLen);
+        static_assert(offsetof(HwidAck, op) == 2);
+
         // 0 not started, 1 gathering, 2 done; one gather per session.
         struct State {
             int done = 0, tries = 0, state = 0;
@@ -40,14 +66,15 @@ namespace net::match::hwid {
         void Build(State& s)
         {
             const ::hwid::Report& r = ::hwid::Get();
-            int o = 2;
-            s.buf[0] = 1;               // ver=1
-            s.buf[1] = 0;               // mask
+            auto* hdr = reinterpret_cast<HwidReportHeader*>(s.buf);
+            int o = sizeof(HwidReportHeader);
+            hdr->ver = 1;
+            hdr->mask = 0;
 
             auto put = [&](const ::hwid::ComponentHash& h, uint8_t bit) {
                 for (int i = 0; i < kCompLen && o < 2 + 36; ++i)
                     s.buf[o++] = static_cast<uint8_t>(h[static_cast<size_t>(i)]);
-                s.buf[1] |= bit;
+                hdr->mask |= bit;
             };
 
             if (r.hasMachineGuid) put(r.machineGuid, 1);
@@ -55,7 +82,7 @@ namespace net::match::hwid {
             if (!r.diskSerials.empty()) put(r.diskSerials[0], 4);
             // MACs left out. `::hwid::Serialize` available for matchmaker users.
 
-            s.len = s.buf[1] ? o : 0;
+            s.len = hdr->mask ? o : 0;
             s.state = 2;
             ++s.runs;
         }
@@ -87,26 +114,25 @@ namespace net::match::hwid {
         if (!token || std::strlen(token) != kTokenLen) { g.next = now + 20000; return; }
 
         // op kHwidReport 0xB2 [token][ver][mask][12B per present bit]
-        uint8_t frame[3 + kTokenLen + 2 + 36];
+        HwidReport frame{};
         const int plen = g.len;
         const int n = 1 + static_cast<int>(kTokenLen) + plen;   // + op
-        frame[0] = static_cast<uint8_t>(n);
-        frame[1] = static_cast<uint8_t>(n >> 8);
-        frame[2] = static_cast<uint8_t>(NetDaemonOp::kHwidReport);
-        std::memcpy(frame + 3, token, kTokenLen);
-        std::memcpy(frame + 3 + kTokenLen, g.buf, static_cast<size_t>(plen));
+        frame.len = static_cast<uint16_t>(n);
+        frame.op = static_cast<uint8_t>(NetDaemonOp::kHwidReport);
+        std::memcpy(frame.token, token, kTokenLen);
+        std::memcpy(&frame.hdr, g.buf, static_cast<size_t>(plen));
 
-        char reply[64];
+        HwidAck reply{};
         int sent = 0;
-        const int got = net::daemon::Rpc(addr, frame, n + 2, reply, sizeof reply - 1,
-                                         2000, 2000, 2000, &sent);
+        const int got = net::daemon::Rpc(addr, reinterpret_cast<const uint8_t*>(&frame),
+                                         n + 2, reinterpret_cast<char*>(&reply),
+                                         sizeof reply - 1, 2000, 2000, 2000, &sent);
 
         if (sent) { ++g.tries; g.next = now + 15000; } else { g.next = now + 20000; }
 
         // reply kHwidAck 0xB3 "ok=1": stop.
-        const int len = got >= 3 ? (static_cast<uint8_t>(reply[0]) | (static_cast<uint8_t>(reply[1]) << 8)) : 0;
-        if (len >= 1 && got >= len + 2
-            && static_cast<uint8_t>(reply[2]) == static_cast<uint8_t>(NetDaemonOp::kHwidAck))
+        if (got >= 3 && reply.len >= 1 && got >= reply.len + 2
+            && reply.op == static_cast<uint8_t>(NetDaemonOp::kHwidAck))
             g.done = 1;
     }
 

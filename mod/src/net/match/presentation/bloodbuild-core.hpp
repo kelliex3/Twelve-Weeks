@@ -6,6 +6,9 @@
 // native owner keeps the bodies, queue, sidecar checks, hooks and effect calls.
 // Tests: mod/tests/bloodbuild_core_test.cpp.
 
+#include "sid/sid.hpp"
+#include "engine/core/math.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -69,15 +72,11 @@ namespace net::match::bloodbuild::core {
     inline constexpr double kGxbWoundDelayMs = 30.0;
     inline constexpr uint32_t kPoolVariants = 8;           // blood-pool-01..08
 
-    // ext bb_hash / bb_zone.
+    // ext bb_hash / bb_zone: the engine's 32-bit mixer (the algorithm lives
+    // in engine::math::Hash32; bit-exact with the ext).
     constexpr uint32_t Hash(uint32_t x) noexcept
     {
-        x ^= x >> 16;
-        x *= 0x7feb352dU;
-        x ^= x >> 15;
-        x *= 0x846ca68bU;
-        x ^= x >> 16;
-        return x;
+        return ::engine::math::Hash32(x);
     }
 
     constexpr int PickZone(uint32_t seed) noexcept
@@ -94,15 +93,11 @@ namespace net::match::bloodbuild::core {
         return 1;                       // unreachable with the pinned weights
     }
 
-    // FNV-1a 64, the same hash the mod's SID() / the ext's fnv64() use. Only
-    // needed for the pure weapon-SID tables below.
+    // FNV-1a 64, the same hash the mod's SID() / the ext's fnv64() use: the
+    // SID library's constexpr Fnv64 is the shared form.
     constexpr uint64_t Fnv1a64(const char* s) noexcept
     {
-        uint64_t h = 0xcbf29ce484222325ULL;
-        if (s)
-            while (*s)
-                h = (h ^ static_cast<unsigned char>(*s++)) * 0x100000001b3ULL;
-        return h;
+        return ::Fnv64(s);
     }
 
     constexpr uint32_t HitZoneSeed(float hpAfter, int i) noexcept
@@ -157,7 +152,7 @@ namespace net::match::bloodbuild::core {
     inline CrawlStep StepCrawl(float speed, float crawlM, float dx, float dz,
                                float frameMs, bool downed) noexcept
     {
-        const float dist = std::sqrt(dx * dx + dz * dz);
+        const float dist = ::engine::math::Len2(dx, dz);
         float v = dist * 1000.0f / frameMs;
         if (v > kTeleportSpeed)
             v = 0.0f;

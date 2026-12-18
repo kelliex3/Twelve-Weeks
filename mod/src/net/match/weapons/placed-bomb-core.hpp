@@ -3,6 +3,10 @@
 #include <cstdint>
 
 // Pure core of tools/ext/placedbomb2013.c.
+// No endian / math code: the mine wire is field-typed (PlaceBody in
+// placed-bomb.cpp) and every number crosses it as a plain LE field of the
+// native struct, so there is nothing to swap or convert here.
+
 namespace net::match::placed_bomb::core {
 
     // capacity / arming / blast

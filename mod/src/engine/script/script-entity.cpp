@@ -364,8 +364,21 @@ namespace TIME
     }
 }
 
+namespace RENDER
+{
+    float GET_SETTING_VALUE_FLOAT(StringId64 key)
+    {
+        return floatFromUint64(DC::Call<"get-render-setting-value-float">(key));
+    }
+}
+
 namespace PLAYER
 {
+    uint64_t GET_FLASHLIGHT()
+    {
+        return DC::Call<"get-player-flashlight">();
+    }
+
     bool IS_IN_STATE(StringId64 state)
     {
         return DC::Call<"player-in-state?">(state);

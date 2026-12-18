@@ -60,11 +60,8 @@ namespace net::match::flashlight {
 
         Own          g;
         core::Remote g_rem[kMaxNetPlayers];
-        uint8_t*     g_winmm = nullptr;
         bool         g_installTried = false;
         bool         g_installed = false;
-        bool         g_patchApplied = false;
-        bool         g_patchBad = false;
         bool         g_inertLogged = false;
         int          g_logN = 0;
 
@@ -89,58 +86,6 @@ namespace net::match::flashlight {
 
         // Check writability without leaving a code page unprotected: a normal
         // executable page is RX until PatchBytes takes its own protection copy.
-        bool SiteWritable(uintptr_t p) noexcept
-        {
-            if (engine::ptr::Writable(p, 2))
-                return true;
-            const auto old = Utility::memory::Patch::protect(p, 2, PAGE_EXECUTE_READWRITE);
-            if (!old)
-                return false;
-            const bool ok = engine::ptr::Writable(p, 2);
-            Utility::memory::Patch::protect(p, 2, *old);
-            return ok;
-        }
-
-        bool Gate(bool suppress) noexcept
-        {
-            if (!g_installed || !g_winmm || g_patchBad)
-                return false;
-            if (g_patchApplied == suppress)
-                return true;
-            const uintptr_t p = reinterpret_cast<uintptr_t>(g_winmm);
-            if (!engine::ptr::Readable(p, 2))
-                return false;
-            uint8_t cur[2] = {};
-            std::memcpy(cur, g_winmm, 2);
-            const uint8_t* from = suppress ? core::kWinmmOrig : core::kWinmmPatch;
-            const uint8_t* want = suppress ? core::kWinmmPatch : core::kWinmmOrig;
-            if (std::memcmp(cur, from, 2) != 0) {
-                if (std::memcmp(cur, want, 2) == 0) {
-                    g_patchApplied = suppress;
-                    return true;
-                }
-                g_patchBad = true;
-                if (LogCap()) {
-                    TO1_LOG("[FLASH] winmm turn-off bytes changed - flashlight stays off\n");
-                }
-                return false;
-            }
-            const std::vector<int16_t> bytes = {
-                static_cast<int16_t>(want[0]), static_cast<int16_t>(want[1])
-            };
-            if (!Utility::memory::Patch::PatchBytes(p, bytes)) {
-                g_patchBad = true;
-                if (LogCap())
-                    TO1_LOG("[FLASH] winmm turn-off patch failed - flashlight stays off\n");
-                return false;
-            }
-            g_patchApplied = suppress;
-            if (LogCap()) {
-                TO1_LOG("[FLASH] winmm per-frame turn-off %s\n",
-                        suppress ? "SUPPRESSED" : "restored");
-            }
-            return true;
-        }
 
         void Broadcast(bool on) noexcept
         {
@@ -203,13 +148,12 @@ namespace net::match::flashlight {
             if (on == g.on)
                 return true;
             if (on) {
-                if (!g_installed || !Gate(true)) {
+                if (!g_installed) {
                     if (LogCap())
-                        TO1_LOG("[FLASH] ON %s refused - winmm gate unavailable\n", why);
+                        TO1_LOG("[FLASH] ON %s refused - not installed\n", why);
                     return false;
                 }
                 if (!EnsureOwnObject(now)) {
-                    Gate(false);
                     if (LogCap())
                         TO1_LOG("[FLASH] ON %s refused - player-get-flashlight has no object after spawn\n", why);
                     return false;
@@ -217,7 +161,6 @@ namespace net::match::flashlight {
                 ENTITY::SEND_EVENT(SID("turn-on-flashlight"), SID("player"));
                 if (!OwnObject()) {
                     ENTITY::SEND_EVENT(SID("turn-off-flashlight"), SID("player"));
-                    Gate(false);
                     if (LogCap())
                         TO1_LOG("[FLASH] ON %s rolled back - engine has no flashlight object\n", why);
                     return false;
@@ -230,7 +173,6 @@ namespace net::match::flashlight {
                 g.usingLogged = false;
             } else {
                 ENTITY::SEND_EVENT(SID("turn-off-flashlight"), SID("player"));
-                Gate(false);
                 g.on = false;
                 g.asserts = 0;
                 g.verdict = core::Verdict{};
@@ -239,8 +181,7 @@ namespace net::match::flashlight {
             if (!on)
                 Broadcast(false); // a lost off would leave a remote light on for 6 s
             if (LogCap()) {
-                TO1_LOG("[FLASH] %s (%s) - winmm turn-off %s\n",
-                        on ? "ON" : "OFF", why, g_patchApplied ? "suppressed" : "running");
+                TO1_LOG("[FLASH] %s (%s)\n", on ? "ON" : "OFF", why);
             }
             return true;
         }
@@ -352,7 +293,7 @@ namespace net::match::flashlight {
             }
             const uint64_t key = SID(kFogKey);
             const uint64_t global = SID(kFogGlobalKey);
-            const uint64_t rd = DC::Call<"get-render-setting-value-float">(key);
+            const uint64_t rd = RENDER::GET_SETTING_VALUE_FLOAT(key);
             const float cur = floatFromUint64(rd);
             const bool have = rd != static_cast<uint64_t>(-1) && std::isfinite(cur);
             const float gv = core::FogGlobal(have);
@@ -374,7 +315,7 @@ namespace net::match::flashlight {
             if (LogCap()) {
                 TO1_LOG("[FLASH] fogfix player-flashlight-mult %s -> %g, read-back %g (change %llx), global %g%s\n",
                         have ? "readable" : "UNREADABLE", static_cast<double>(cfg.mult),
-                        static_cast<double>(floatFromUint64(DC::Call<"get-render-setting-value-float">(key))),
+                        static_cast<double>(floatFromUint64(RENDER::GET_SETTING_VALUE_FLOAT(key))),
                         static_cast<unsigned long long>(first), static_cast<double>(gv),
                         have ? "" : " (fallback written)");
             }
@@ -396,8 +337,6 @@ namespace net::match::flashlight {
 
         void ClearRuntime()
         {
-            if (g_patchApplied)
-                Gate(false);
             g = Own{};
             for (auto& r : g_rem)
                 r = core::Remote{};
@@ -415,35 +354,13 @@ namespace net::match::flashlight {
                 TO1_LOG("[FLASH] OFF by default (t2r-flashlight-on.txt)\n");
             return;
         }
-        HMODULE winmm = ::GetModuleHandleW(L"winmm.dll");
-        if (!winmm) {
-            g_patchBad = true;
-            if (LogCap())
-                TO1_LOG("[FLASH] winmm.dll not loaded - flashlight stays off\n");
-            return;
-        }
-        const uintptr_t p = reinterpret_cast<uintptr_t>(winmm) + core::kWinmmRva;
-        if (!engine::ptr::Readable(p, 2) || !SiteWritable(p)) {
-            g_patchBad = true;
-            if (LogCap())
-                TO1_LOG("[FLASH] winmm turn-off site unreadable / unwritable - flashlight stays off\n");
-            return;
-        }
-        uint8_t cur[2] = {};
-        std::memcpy(cur, reinterpret_cast<const void*>(p), 2);
-        if (std::memcmp(cur, core::kWinmmOrig, 2) && std::memcmp(cur, core::kWinmmPatch, 2)) {
-            g_patchBad = true;
-            if (LogCap())
-                TO1_LOG("[FLASH] winmm 0x%llx bytes differ - flashlight stays off\n",
-                        static_cast<unsigned long long>(p));
-            return;
-        }
-        g_winmm = reinterpret_cast<uint8_t*>(p);
+        // No winmm byte patch: winmm is our own proxy module, and the engine's
+        // flashlight is driven through its own events (spawn / turn-on /
+        // turn-off) - the native path below is the whole mechanism.
         g_installed = true;
-        g_patchApplied = std::memcmp(cur, core::kWinmmPatch, 2) == 0;
         ReportInertPaths();
         if (LogCap())
-            TO1_LOG("[FLASH] winmm turn-off site validated at %llx\n", static_cast<unsigned long long>(p));
+            TO1_LOG("[FLASH] installed (native flashlight events)\n");
     }
 
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
@@ -483,8 +400,6 @@ namespace net::match::flashlight {
         if (!OptIn()) {
             if (g.on)
                 SetOwn(false, "opt-in sidecar absent", now);
-            else
-                Gate(false);
             return;
         }
         ReportInertPaths();

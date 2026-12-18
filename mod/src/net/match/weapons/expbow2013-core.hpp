@@ -36,8 +36,7 @@ namespace net::match::expbow2013::core {
 
         inline uint32_t Swap32(uint32_t v) noexcept
         {
-            return ((v & 0x000000ffu) << 24) | ((v & 0x0000ff00u) << 8)
-                 | ((v & 0x00ff0000u) >> 8) | ((v & 0xff000000u) >> 24);
+            return ::engine::math::ByteSwap32(v);
         }
 
         inline uint32_t FloatBits(float f) noexcept
@@ -54,18 +53,27 @@ namespace net::match::expbow2013::core {
             return f;
         }
 
-        inline void StoreLe32(uint8_t* out, uint32_t v) noexcept
+        // The ONE little-endian typed read / write (engine::math owns the swap).
+        template <typename T>
+        inline void StoreLe(uint8_t* out, T v) noexcept
         {
-            const uint32_t x = LittleEndian() ? v : Swap32(v);
-            std::memcpy(out, &x, sizeof x);
+            if constexpr (sizeof(T) == 4)
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            std::memcpy(out, &v, sizeof v);
         }
 
-        inline uint32_t LoadLe32(const uint8_t* in) noexcept
+        template <typename T>
+        inline T LoadLe(const uint8_t* in) noexcept
         {
-            uint32_t x = 0;
-            std::memcpy(&x, in, sizeof x);
-            return LittleEndian() ? x : Swap32(x);
+            T v{};
+            std::memcpy(&v, in, sizeof v);
+            if constexpr (sizeof(T) == 4)
+                if (!LittleEndian()) v = static_cast<T>(Swap32(static_cast<uint32_t>(v)));
+            return v;
         }
+
+        inline void     StoreLe32(uint8_t* out, uint32_t v) noexcept { StoreLe(out, v); }
+        inline uint32_t LoadLe32(const uint8_t* in) noexcept { return LoadLe<uint32_t>(in); }
 
     }   // namespace detail
 

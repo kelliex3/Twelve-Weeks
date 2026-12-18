@@ -1,3 +1,5 @@
+#include "engine/types/process.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "net/match/weapons/expbow2013.hpp"
 
 #include "net/match/weapons/expbow2013-core.hpp"
@@ -38,8 +40,8 @@ namespace net::match::expbow2013 {
                       "MSG_EXPBOW_BURST must stay pinned to NEVT_EXPBOW_BURST (0x7B)");
         static_assert(core::kBurstLen == 13, "EXPBOW burst body must be 13 bytes");
 
-        constexpr uintptr_t kRvaArrowUpdate = 0x1198510;
-        constexpr uintptr_t kRvaGetLocator = 0x133DB30;
+        constexpr uintptr_t kRvaArrowUpdate = ::engine::addresses::kExpBowArrowUpdate;
+        constexpr uintptr_t kRvaGetLocator = ::engine::addresses::kExpBowGetLocator;
 
         // FUN_141198510's entry (ext expbow2013.c): 24 bytes, no RIP-relative
         // operand. The mid hook only records the projectile in RCX; no engine
@@ -146,7 +148,9 @@ namespace net::match::expbow2013 {
             const uintptr_t obj = static_cast<uintptr_t>(handle);
             if (!::engine::ptr::Readable(obj, 0x180)) return false;
             const uintptr_t fn = ModuleBase() + kRvaGetLocator;
-            const uintptr_t locator = obj + 0x100;
+            // the locator is the Process's world slot (+0x100)
+            const uintptr_t locator = reinterpret_cast<uintptr_t>(
+                &reinterpret_cast<::engine::types::Process*>(obj)->world);
             if (!::engine::ptr::Readable(locator, sizeof(uintptr_t))) return false;
 
             using Fn = const float* (*)(uintptr_t, float*);

@@ -39,14 +39,6 @@ namespace net::anim::paired::hold {
 
         constexpr uint64_t kDeathState = 0xb05f8bdc266380cdULL;
 
-        template <typename T>
-        bool Load(uintptr_t at, T& out) noexcept
-        {
-            if (!engine::ptr::Readable(at, sizeof(T)))
-                return false;
-            out = *reinterpret_cast<const T*>(at);
-            return true;
-        }
 
         uint8_t* Local() noexcept
         {

@@ -6,6 +6,8 @@
 #include <cmath>
 #include "engine/core/math.hpp"
 #include <cstddef>
+#include "engine/core/exec/addresses.hpp"
+
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -20,10 +22,7 @@ namespace net::match::flashlight::core {
     inline constexpr uint64_t kStaleMs = 6000;
     inline constexpr float kRange = 120.0f;
     inline constexpr unsigned kMaxPup = 4;
-    inline constexpr uint64_t kWinmmRva = 0x32b73;   // base + 0x180032b73
 
-    inline constexpr uint8_t kWinmmOrig[2] = { 0xFF, 0xD6 };
-    inline constexpr uint8_t kWinmmPatch[2] = { 0x66, 0x90 };
 
     inline constexpr const char* kOn = "t2r-flashlight-on.txt";
     inline constexpr const char* kPuppets = "t2r-flashlight-puppets.txt";
@@ -57,16 +56,26 @@ namespace net::match::flashlight::core {
         out[0] = on ? 1u : 0u;
     }
 
+#pragma pack(push, 1)
+    // The wire packet: [u8 on][i16 yaw][i16 pitch] (pitch is 1e-4 rad per unit).
+    struct Packet {
+        uint8_t on;
+        int16_t yaw;
+        int16_t pitch;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(Packet) == 5);
+
     inline bool Decode(const uint8_t* data, std::size_t len, Wire& out) noexcept
     {
         if (!data || len < 1)
             return false;
         Wire w{};
         w.on = (data[0] & 1u) != 0;
-        if (len >= 5) {
-            int16_t y = 0, p = 0;
-            std::memcpy(&y, data + 1, 2);
-            std::memcpy(&p, data + 3, 2);
+        if (len >= sizeof(Packet)) {
+            const auto* pk = reinterpret_cast<const Packet*>(data);
+            const int16_t y = pk->yaw;
+            const int16_t p = pk->pitch;
             const float ph = static_cast<float>(p) * 0.0001f;
             if (!(ph > -1.6f && ph < 1.6f))
                 return false;

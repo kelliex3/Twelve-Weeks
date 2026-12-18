@@ -50,6 +50,25 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kProcessEventSender   = 0x15734d0; // the process event sender
     inline constexpr std::uintptr_t kSetParentMsgBuilder  = 0x14cfc60; // set-parent argument builder
 
+    // ---- explosive bow (net/match/weapons/expbow2013.cpp) -------------------------------
+    inline constexpr std::uintptr_t kExpBowArrowUpdate = 0x1198510;  // FUN_141198510
+    inline constexpr std::uintptr_t kExpBowGetLocator  = 0x133DB30;  // locator -> position ptr
+
+    // ---- weather / region audio (net/match/presentation/weather.cpp) -------------------
+    inline constexpr std::uintptr_t kWeatherGate  = 0x1bc9dc0;  // region_task_gate_active
+    inline constexpr std::uintptr_t kWeatherSpawn = 0x1bc9ab0;  // region aux SfxProcess spawn
+    inline constexpr std::uintptr_t kWeatherStop  = 0x1bc8420;  // region aux stop
+    inline constexpr std::uintptr_t kWeatherVoice = 0x1aa5ba0;  // AudioManager voice command
+    inline constexpr std::uintptr_t kSubsystemTableGetter = 0x1270a80;  // (0xb, 0) (same site as kPcmOptionsTable)
+
+    // ---- blood module pool (net/match/presentation/bloodbuild-pair.cpp) ----------------
+    inline constexpr std::uintptr_t kBloodPoolGlobal = 0x92d9720;  // +0x70 = the module pool
+    inline constexpr std::uintptr_t kBloodPoolRef    = 0x20803a0;  // (pool, sid) hold
+    inline constexpr std::uintptr_t kBloodPoolUnref  = 0x2080430;  // (pool, sid) release
+    inline constexpr std::uintptr_t kBloodPoolThunk  = 0x1b5a440;  // mov rcx,[rcx+70]; jmp
+    inline constexpr std::uintptr_t kBloodPoolHas    = 0x207cff0;  // (pool, sid) -> present
+    inline constexpr std::uintptr_t kBloodPoolSlotOf = 0x207cfc0;  // (pool, sid) -> slot
+
     // ---- paired-move hold hooks (net/match/melee/paired-hooks.cpp) ---------------------
     inline constexpr std::uintptr_t kPairedCompVt = 0x2ca7958;  // the comp vtable
     inline constexpr std::uintptr_t kPairedStart  = 0x2028660;  // death start

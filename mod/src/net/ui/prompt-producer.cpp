@@ -421,9 +421,9 @@ namespace net::ui::prompt_producer {
         FeedDodgeWindow();
         FeedPin(oldTexts);
         FeedPullout(oldTexts);
+        FeedRevive();
         FeedSupplyBox();
         FeedGift(hudNow);
-        FeedRevive();
 
         if (gSlot0.valid)
             prompt_anim::Show(0, gSlot0.label.kind, gSlot0.label.text,

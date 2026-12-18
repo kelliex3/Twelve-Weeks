@@ -260,6 +260,32 @@ namespace engine::types {
     static_assert(offsetof(DrawControl, visible0) == 0x48);
     static_assert(offsetof(DrawControl, hideUntil) == 0x50);
 
+    // The blood module pool (the particle module holder) and the global slot
+    // that points at it.
+    struct BloodPool : EngineObject {
+        std::uint8_t reserved000[0x300];
+        volatile std::int32_t busy;   // +0x300
+    };
+    static_assert(offsetof(BloodPool, busy) == 0x300);
+
+    struct BloodPoolSlot : EngineObject {
+        std::uint8_t reserved000[0x70];
+        BloodPool*   pool;           // +0x70
+    };
+    static_assert(offsetof(BloodPoolSlot, pool) == 0x70);
+
+    // A region aux SfxProcess: the magic at +0, the handle at +0x18 (a
+    // HandleSlot) and the process id at +0x20.
+    struct AuxSfxProcess : EngineObject {
+        std::uint64_t  magic;           // +0x00
+        std::uint8_t   reserved08[0x18 - 0x08];
+        std::uintptr_t handle;          // +0x18
+        std::uint32_t  id;              // +0x20
+    };
+    static_assert(offsetof(AuxSfxProcess, handle) == 0x18);
+    static_assert(offsetof(AuxSfxProcess, id) == 0x20);
+
+
     // The death-state chain: Process +0x98 -> holder -> state ref (+0x10 data)
     // -> data (+0x18 name). DeathState() walks it to the current state's name.
     struct DeathStateHolder : EngineObject {
@@ -310,6 +336,20 @@ namespace engine::types {
     static_assert(sizeof(WorldTransform) == 0x50);
 
     // ---- Process: the prefix every body / prop object shares ---------------------------
+    // The Process flags word (+0x180) as a bitfield.
+    struct ProcessFlagBits {
+        std::uint64_t reserved0 : 1;
+        std::uint64_t inUse     : 1;   // bit1: the weather voice path sets it
+        std::uint64_t rest      : 62;
+    };
+    static_assert(sizeof(ProcessFlagBits) == 8);
+
+    union ProcessFlags {
+        std::uint64_t   raw;          // the whole word
+        ProcessFlagBits bits;
+    };
+    static_assert(sizeof(ProcessFlags) == 8);
+
     struct Process : EngineObject {
         std::uintptr_t* vtable;                // +0x00
         std::uint8_t   reserved008[0x32 - 0x08];
@@ -323,7 +363,9 @@ namespace engine::types {
         std::uint64_t  levelSid;                // +0xc0  the object's level-name sid
         std::uint8_t   reservedc8[0x100 - 0xc8];
         WorldTransform world;                  // +0x100
-        std::uint8_t   reserved150[0x1b0 - 0x150];
+        std::uint8_t   reserved150[0x180 - 0x150];
+        ProcessFlags   flags;                  // +0x180
+        std::uint8_t   reserved188[0x1b0 - 0x188];
         DrawControl*   drawControl;            // +0x1b0
     };
     static_assert(sizeof(Process) == 0x1b8);    // modelled prefix only
@@ -334,10 +376,23 @@ namespace engine::types {
     static_assert(offsetof(Process, deathState) == 0x98);
     static_assert(offsetof(Process, levelSid) == 0xc0);
     static_assert(offsetof(Process, world) == 0x100);
+    static_assert(offsetof(Process, flags) == 0x180);
     static_assert(offsetof(Process, drawControl) == 0x1b0);
+
 
     // The ragdoll motion type that means "the physics drives the body".
     inline constexpr std::uint32_t kMotionPhysicsDriven = 3;
+
+    // The voice process: a Process with the voice id past its prefix (the
+    // flags word is Process::flags at +0x180).
+    struct VoiceProcess : Process {
+        std::uint8_t reserved1B8[0x1d0 - sizeof(Process)];
+        std::uint32_t voice;           // +0x1d0
+        std::uint8_t reserved1D4[0x490 - 0x1d4];
+        float         fade;            // +0x490 the bed fade the update sends
+    };
+    static_assert(offsetof(VoiceProcess, voice) == 0x1d0);
+    static_assert(offsetof(VoiceProcess, fade) == 0x490);
 
     // ---- NpcRagdoll: the ragdoll-handoff fields of an NPC process ----------------------
     // The death blow sets the ragdoll delay; the dying tick reads the composite's

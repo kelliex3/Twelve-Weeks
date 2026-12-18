@@ -39,12 +39,6 @@ namespace engine::anim {
         // The value slot's byte offset inside one entry.
         constexpr std::size_t kValueOffset = offsetof(AnimParamEntry, value);
 
-        template <typename T>
-        void WriteValue(uint8_t* e, T v)
-        {
-            engine::ptr::Store(e + kValueOffset, v);
-        }
-
         // The script array MEMORY::ALLOC_ARRAY hands back: an array header whose
         // first qword is a table of `count` entry pointers.
         uint8_t** AllocEntries(uint64_t& arr, uint32_t count)
@@ -117,9 +111,9 @@ namespace engine::anim {
         if (!tab || !EntriesOk(arr, tab, 2))
             return ~0ULL;
         engine::ptr::Store(tab[0], static_cast<uint32_t>(kParamBlendIn));
-        WriteValue(tab[0], blend);
+        (void)engine::ptr::Store(tab[0] + kValueOffset, blend);
         engine::ptr::Store(tab[1], static_cast<uint32_t>(kParamPhase));
-        WriteValue(tab[1], phase);
+        (void)engine::ptr::Store(tab[1] + kValueOffset, phase);
         return ENTITY::ANIMATE(entity, animSid, arr);
     }
 
@@ -140,11 +134,11 @@ namespace engine::anim {
         FillFrame(frame, ap7);
 
         engine::ptr::Store(tab[0], static_cast<uint32_t>(kParamBlendIn));
-        WriteValue(tab[0], blend);
+        (void)engine::ptr::Store(tab[0] + kValueOffset, blend);
         engine::ptr::Store(tab[1], static_cast<uint32_t>(kParamApRef));
-        WriteValue(tab[1], reinterpret_cast<uintptr_t>(&frame));
+        (void)engine::ptr::Store(tab[1] + kValueOffset, reinterpret_cast<uintptr_t>(&frame));
         engine::ptr::Store(tab[2], static_cast<uint32_t>(kParamHold));
-        WriteValue(tab[2], static_cast<uint8_t>(1));
+        (void)engine::ptr::Store(tab[2] + kValueOffset, static_cast<uint8_t>(1));
         return ENTITY::ANIMATE(entity, SID(anim), arr);
     }
 

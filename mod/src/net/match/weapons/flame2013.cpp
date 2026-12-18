@@ -114,12 +114,13 @@ namespace net::match::flame2013 {
         bool LocalPos(float out[3]) noexcept
         {
             if (!out) return false;
-            const uint64_t pos = DC::Call<"player-position">();
-            if (!pos || pos == ~0ULL) return false;
-            if (!::engine::ptr::Readable(static_cast<uintptr_t>(pos), 12)) return false;
-            const float* p = reinterpret_cast<const float*>(static_cast<uintptr_t>(pos));
-            if (!std::isfinite(p[0] + p[1] + p[2])) return false;
-            out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+            // The local player's world position through the native locator
+            // seam (there is no "player-position" script op).
+            const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
+            if (!loc) return false;
+            const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
+            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }
 
@@ -291,45 +292,27 @@ namespace net::match::flame2013 {
         // first byte sequence means we never hand the address to safetyhook.
         bool PrologueOk(const uint8_t* p) noexcept
         {
-            static constexpr uint8_t kHome[][5] = {
-                { 0x48, 0x89, 0x5c, 0x24, 0x08 }, // mov [rsp+8],rbx
-                { 0x48, 0x89, 0x5c, 0x24, 0x10 },
-                { 0x48, 0x89, 0x5c, 0x24, 0x18 },
-                { 0x48, 0x89, 0x6c, 0x24, 0x10 }, // mov [rsp+10],rbp
-                { 0x48, 0x89, 0x6c, 0x24, 0x18 },
-                { 0x48, 0x89, 0x74, 0x24, 0x18 }, // mov [rsp+18],rsi
-                { 0x48, 0x89, 0x7c, 0x24, 0x18 }, // mov [rsp+18],rdi
-            };
-            for (const auto& pat : kHome)
+            namespace pro = Patterns::prologue;
+            for (const auto& pat : pro::kHome)
                 if (BytesEq(p, pat, sizeof pat)) return true;
-
-            static constexpr uint8_t kSub8[] = { 0x48, 0x83, 0xec };              // sub rsp,imm8
-            static constexpr uint8_t kSub32[] = { 0x48, 0x81, 0xec };              // sub rsp,imm32
-            static constexpr uint8_t kPushRbxSub8[] = { 0x40, 0x53, 0x48, 0x83, 0xec };
-            static constexpr uint8_t kPushRbxSub32[] = { 0x40, 0x53, 0x48, 0x81, 0xec };
-            static constexpr uint8_t kPushRbpRsiRdi[] = { 0x55, 0x56, 0x57 };
-            static constexpr uint8_t kPushRbpR14R15[] = { 0x55, 0x41, 0x56, 0x41, 0x57 };
-            static constexpr uint8_t kPushRbpRsiRdiSub8[] = { 0x55, 0x56, 0x57, 0x48, 0x83, 0xec };
-            static constexpr uint8_t kPushR14R15Sub8[] = { 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xec };
-
-            if (BytesEq(p, kSub8, sizeof kSub8)) return SaneStack8(p[3]);
-            if (BytesEq(p, kSub32, sizeof kSub32)) {
+            if (BytesEq(p, pro::kSub8, sizeof pro::kSub8)) return SaneStack8(p[3]);
+            if (BytesEq(p, pro::kSub32, sizeof pro::kSub32)) {
                 uint32_t imm = 0;
-                std::memcpy(&imm, p + sizeof kSub32, sizeof imm);
+                std::memcpy(&imm, p + sizeof pro::kSub32, sizeof imm);
                 return SaneStack32(imm);
             }
-            if (BytesEq(p, kPushRbxSub8, sizeof kPushRbxSub8)) return SaneStack8(p[sizeof kPushRbxSub8]);
-            if (BytesEq(p, kPushRbxSub32, sizeof kPushRbxSub32)) {
+            if (BytesEq(p, pro::kPushRbxSub8, sizeof pro::kPushRbxSub8)) return SaneStack8(p[sizeof pro::kPushRbxSub8]);
+            if (BytesEq(p, pro::kPushRbxSub32, sizeof pro::kPushRbxSub32)) {
                 uint32_t imm = 0;
-                std::memcpy(&imm, p + sizeof kPushRbxSub32, sizeof imm);
+                std::memcpy(&imm, p + sizeof pro::kPushRbxSub32, sizeof imm);
                 return SaneStack32(imm);
             }
-            return BytesEq(p, kPushRbpRsiRdi, sizeof kPushRbpRsiRdi)
-                || BytesEq(p, kPushRbpR14R15, sizeof kPushRbpR14R15)
-                || (BytesEq(p, kPushRbpRsiRdiSub8, sizeof kPushRbpRsiRdiSub8)
-                    && SaneStack8(p[sizeof kPushRbpRsiRdiSub8]))
-                || (BytesEq(p, kPushR14R15Sub8, sizeof kPushR14R15Sub8)
-                    && SaneStack8(p[sizeof kPushR14R15Sub8]));
+            return BytesEq(p, pro::kPushRbpRsiRdi, sizeof pro::kPushRbpRsiRdi)
+                || BytesEq(p, pro::kPushRbpR14R15, sizeof pro::kPushRbpR14R15)
+                || (BytesEq(p, pro::kPushRbpRsiRdiSub8, sizeof pro::kPushRbpRsiRdiSub8)
+                    && SaneStack8(p[sizeof pro::kPushRbpRsiRdiSub8]))
+                || (BytesEq(p, pro::kPushR14R15Sub8, sizeof pro::kPushR14R15Sub8)
+                    && SaneStack8(p[sizeof pro::kPushR14R15Sub8]));
         }
 
         // engine::ptr::Readable only rules out non-committed / no-access pages; a
