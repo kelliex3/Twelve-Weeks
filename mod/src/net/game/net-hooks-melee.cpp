@@ -50,7 +50,7 @@ namespace net::hooks {
             char a9, uintptr_t attackList, char a11, uintptr_t moveUniqueId)
         {
             uintptr_t player = controller
-                ? reinterpret_cast<MeleeController*>(controller)->player : 0;
+                ? reinterpret_cast<uintptr_t>(reinterpret_cast<MeleeController*>(controller)->player) : 0;
             uintptr_t local = NetPlayers::LocalPtr();
 
             if (player && player == local && net::session::IsRunning()) {
@@ -364,7 +364,7 @@ namespace net::hooks {
         const uintptr_t player = NetPlayers::LocalPtr();
         if (!player) return;
         auto* ctrl = reinterpret_cast<MeleeController*>(
-            reinterpret_cast<::engine::types::PlayerMeleeView*>(player)->meleeController);
+            reinterpret_cast<::engine::types::Player*>(player)->meleeController);
         if (!ctrl || !ctrl->vtable) return;
         void* fn = reinterpret_cast<void*>(ctrl->vtable->stealthAvail);
         if (!fn) return;

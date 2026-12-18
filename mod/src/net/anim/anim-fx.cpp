@@ -66,8 +66,8 @@ using EffectScan_t = void(__fastcall*)(
 
 static void FireEffectRange(uintptr_t anim, float prevFrames, float curFrames, uintptr_t ac) {
     const auto* ao = reinterpret_cast<const engine::types::AnimObject*>(anim);
-    const uintptr_t clip = ao->clip;
-    const uintptr_t arr = ao->effects;
+    const uintptr_t clip = reinterpret_cast<uintptr_t>(ao->clip);
+    const uintptr_t arr = reinterpret_cast<uintptr_t>(ao->effects);
     if (!San(clip) || !San(arr) || !San(ac)) return;
     const auto* ea = reinterpret_cast<const engine::types::EffectArray*>(arr);
     if (ea->count <= 0 || !San(reinterpret_cast<uintptr_t>(ea))) return;   // no entries; callee would bail anyway

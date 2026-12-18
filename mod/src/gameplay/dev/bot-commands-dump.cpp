@@ -64,7 +64,7 @@ namespace gameplay::bot::cmd {
             return 1;
         }
         if (std::strcmp(c.cmd, "bpstance") == 0) {
-            const uint64_t pr = PLAYER::IS_PRONE(), su = DC::Call<"player-is-supine?">(), cr = PLAYER::IS_CROUCHED();
+            const uint64_t pr = PLAYER::IS_PRONE(), su = PLAYER::IS_SUPINE(), cr = PLAYER::IS_CROUCHED();
             std::snprintf(c.why, c.wn, "prone %d supine %d crouched %d",
                 DC::AnswerTrue(pr), DC::AnswerTrue(su), DC::AnswerTrue(cr));
             return 1;

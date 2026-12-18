@@ -76,9 +76,38 @@ namespace engine::vtable_slots {
         inline constexpr std::size_t kLeave = 0xc0;
     }
 
+    // The player stealth controller (GoProne).
+    namespace stealth {
+        inline constexpr std::size_t kGoProne = 0x1f0;
+    }
+
+    // The death-action controller vtable (Install checks its Start slot).
+    namespace death_comp {
+        inline constexpr std::size_t kStart = 0x28;
+    }
+
 } // namespace engine::vtable_slots
 
 namespace engine::types {
+
+    // Defined later in this header or in a sibling view header; referenced as
+    // pointers by the early structs.
+    struct Process;
+    struct CharacterView;
+    struct RagdollCtrl;
+    struct PathfindRequest;
+    struct HandleSlot;
+    struct CproneSubsystem;
+    struct DeathActionComp;
+    struct DeathStateHolder;
+    struct WeaponList;
+    struct StealthHandleSlot;
+
+    // The root of the engine-object hierarchy: an empty marker the object
+    // views inherit. It adds no data, so a derived view stays standard-layout
+    // and its offsetof pins keep working; the parent relationship is real C++
+    // inheritance instead of documentation.
+    struct EngineObject {};
 
     // The engine's mesh-instance table caps at this many entries.
     inline constexpr std::uint32_t kMaxMeshInstances = 256;
@@ -90,7 +119,7 @@ namespace engine::types {
     struct Material;
 
     // ---- DrawEntry (stride 0x200): one draw of a render mesh -------------------------
-    struct DrawEntry {
+    struct DrawEntry : EngineObject {
         std::uint8_t  reserved00[0x40];
         Material*     material;                 // +0x40
         std::uint8_t  reserved48[0xd8 - 0x48];
@@ -105,7 +134,7 @@ namespace engine::types {
     static_assert(offsetof(DrawEntry, indexCount) == 0xd8);
 
     // ---- RenderMesh: the per-LOD draw table -------------------------------------------
-    struct RenderMesh {
+    struct RenderMesh : EngineObject {
         std::uint8_t reserved000[0x140];
         DrawEntry*   entries;                   // +0x140
         std::uint8_t reserved148[0x170 - 0x148];
@@ -129,7 +158,7 @@ namespace engine::types {
         };
     };
 
-    struct SubMesh {
+    struct SubMesh : EngineObject {
         std::uint8_t reserved000[0x1b0];
         std::uint8_t drawn;                     // +0x1b0  final draw byte
         std::uint8_t reserved1B1[3];
@@ -160,7 +189,7 @@ namespace engine::types {
     };
     static_assert(sizeof(ModeHideBits) == 1);
 
-    struct MeshInstance {
+    struct MeshInstance : EngineObject {
         std::uint8_t reserved00[0x28];
         StringId64   sid;                       // +0x28
         SubMesh*     subMeshes[kMaxSubMeshes];  // +0x30, 8 bytes each
@@ -203,7 +232,7 @@ namespace engine::types {
     };
     static_assert(sizeof(DrawFlagBits) == 4);
 
-    struct DrawControl {
+    struct DrawControl : EngineObject {
         std::uint8_t  reserved00[8];
         MeshInstance* instances;                // +0x08
         std::uint8_t  reserved10[4];
@@ -231,13 +260,27 @@ namespace engine::types {
     static_assert(offsetof(DrawControl, visible0) == 0x48);
     static_assert(offsetof(DrawControl, hideUntil) == 0x50);
 
+    // The death-state chain: Process +0x98 -> holder -> state ref (+0x10 data)
+    // -> data (+0x18 name). DeathState() walks it to the current state's name.
+    struct DeathStateHolder : EngineObject {
+        std::uintptr_t state;            // +0x00
+    };
+    struct DeathStateRef : EngineObject {
+        std::uint8_t   reserved00[0x10];
+        std::uintptr_t data;             // +0x10
+    };
+    struct DeathStateData : EngineObject {
+        std::uint8_t   reserved00[0x18];
+        std::uint64_t  name;             // +0x18
+    };
+
     // The character controller prefix voxchar reads.
-    struct CharacterController {
+    struct CharacterController : EngineObject {
         std::uint8_t   reserved00[0x50];
         std::uintptr_t slot;        // +0x50 the slot table
         std::uint32_t  ownerId;     // +0x58 matched against the process id
         std::uint8_t   reserved5c[0x660 - 0x5c];
-        std::uintptr_t character;   // +0x660
+        CharacterView* character;   // +0x660
     };
     static_assert(offsetof(CharacterController, slot) == 0x50);
     static_assert(offsetof(CharacterController, ownerId) == 0x58);
@@ -245,15 +288,15 @@ namespace engine::types {
 
     // The slot table a character controller points at: the process in the
     // second word (voxchar reads it).
-    struct SlotTable {
+    struct SlotTable : EngineObject {
         std::uintptr_t reserved0;
-        std::uintptr_t process;   // +0x08
+        Process* process;   // +0x08
     };
     static_assert(offsetof(SlotTable, process) == 0x08);
 
     // The held-weapon frame the ammo natives read (0xB30 bytes). Only its
     // vtable and size are modelled: no field is read by offset.
-    struct WeaponFrame {
+    struct WeaponFrame : EngineObject {
         void* const* vtable;             // +0x00
         std::uint8_t reserved008[0xb30 - 0x08];
     };
@@ -261,13 +304,13 @@ namespace engine::types {
 
     // The world-transform sub-object a Process carries at +0x100. Opaque:
     // only the engine's locator reader interprets its contents.
-    struct WorldTransform {
+    struct WorldTransform : EngineObject {
         std::uint8_t opaque[0x50];
     };
     static_assert(sizeof(WorldTransform) == 0x50);
 
     // ---- Process: the prefix every body / prop object shares ---------------------------
-    struct Process {
+    struct Process : EngineObject {
         std::uintptr_t* vtable;                // +0x00
         std::uint8_t   reserved008[0x32 - 0x08];
         std::uint8_t   handleResolved;          // +0x32  set by the engine's handle resolve
@@ -275,7 +318,8 @@ namespace engine::types {
         std::uintptr_t handleSlot;             // +0x80  process handle slot (slot+0x8 = process)
         std::uint8_t   reserved088[0x94 - 0x88];
         std::uint32_t  id;                      // +0x94  process id
-        std::uint8_t   reserved098[0xc0 - 0x98];
+        DeathStateHolder* deathState;          // +0x98  the state chain root
+        std::uint8_t   reserved0A0[0xc0 - 0xa0];
         std::uint64_t  levelSid;                // +0xc0  the object's level-name sid
         std::uint8_t   reservedc8[0x100 - 0xc8];
         WorldTransform world;                  // +0x100
@@ -287,6 +331,7 @@ namespace engine::types {
     static_assert(offsetof(Process, handleResolved) == 0x32);
     static_assert(offsetof(Process, handleSlot) == 0x80);
     static_assert(offsetof(Process, id) == 0x94);
+    static_assert(offsetof(Process, deathState) == 0x98);
     static_assert(offsetof(Process, levelSid) == 0xc0);
     static_assert(offsetof(Process, world) == 0x100);
     static_assert(offsetof(Process, drawControl) == 0x1b0);
@@ -297,11 +342,11 @@ namespace engine::types {
     // ---- NpcRagdoll: the ragdoll-handoff fields of an NPC process ----------------------
     // The death blow sets the ragdoll delay; the dying tick reads the composite's
     // motion type and the allowed bit, and forces the ragdoll on through the ctrl.
-    struct NpcRagdoll {
-        std::uint8_t   reserved000[0x898];
+    struct NpcRagdoll : Process {              // Process inherited at +0
+        std::uint8_t   reserved000[0x898 - sizeof(Process)];
         std::uintptr_t composite;              // +0x898  RagdollComposite*
         std::uint8_t   reserved8A0[0x9FD - 0x8a0];
-        struct AllowedBits {
+        struct AllowedBits : EngineObject {
             std::uint8_t allowed : 1;          // bit0  ragdoll allowed
             std::uint8_t rest    : 7;
         } allowedFlags;                       // +0x9FD
@@ -313,19 +358,19 @@ namespace engine::types {
     static_assert(offsetof(NpcRagdoll, delay) == 0x1C2C);
 
     // ---- RagdollComposite: the ragdoll components of a character ----------------------
-    struct RagdollComposite {
+    struct RagdollComposite : EngineObject {
         std::uint8_t   reserved00[0x68];
         std::uint32_t  motionType;            // +0x68  kMotionPhysicsDriven = physics
         std::uint8_t   reserved6C[0x140 - 0x6c];
-        std::uintptr_t ctrl;                  // +0x140  RagdollCtrl*
+        RagdollCtrl* ctrl;                  // +0x140  RagdollCtrl*
     };
     static_assert(offsetof(RagdollComposite, motionType) == 0x68);
     static_assert(offsetof(RagdollComposite, ctrl) == 0x140);
 
     // ---- RagdollCtrl: the on/off latch of the ragdoll controller -----------------------
-    struct RagdollCtrl {
+    struct RagdollCtrl : EngineObject {
         std::uint8_t reserved00[0x44];
-        struct OnBits {
+        struct OnBits : EngineObject {
             std::uint8_t on   : 1;             // bit0  the ragdoll is on
             std::uint8_t rest : 7;
         } flags;                              // +0x44
@@ -333,9 +378,9 @@ namespace engine::types {
     static_assert(offsetof(RagdollCtrl, flags) == 0x44);
 
     // ---- PathfindManager: the nav request-handle allocator -----------------------------
-    struct PathfindManager {
+    struct PathfindManager : EngineObject {
         std::uint8_t   reserved00[0x10];
-        std::uintptr_t elements;               // +0x10  the request array
+        PathfindRequest* elements;               // +0x10  the request array
         std::uint8_t   reserved18[0x20 - 0x18];
         std::uint64_t* bitmap;                 // +0x20  one bit per live request
         std::uint32_t  capacity;               // +0x28
@@ -351,9 +396,9 @@ namespace engine::types {
     static_assert(offsetof(PathfindManager, stride) == 0x48);
 
     // ---- PathfindRequest: one entry of the manager's array -----------------------------
-    struct PathfindRequest {
+    struct PathfindRequest : EngineObject {
         std::uint8_t  reserved00[0x31];
-        struct FlagBits {
+        struct FlagBits : EngineObject {
             std::uint8_t reserved : 1;
             std::uint8_t stale    : 1;         // bit1  the request is no longer live
             std::uint8_t rest     : 6;
@@ -365,42 +410,63 @@ namespace engine::types {
     static_assert(offsetof(PathfindRequest, generation) == 0x38);
 
     // ---- NpcPathfind: the NPC process's pathfind request handle ------------------------
-    struct NpcPathfind {
-        std::uint8_t  reserved00[0x74F8];
+    struct NpcPathfind : Process {             // Process inherited at +0
+        std::uint8_t  reserved00[0x74F8 - sizeof(Process)];
         std::uint32_t requestHandle;          // +0x74F8  low 16 = index, high 16 = generation
     };
     static_assert(offsetof(NpcPathfind, requestHandle) == 0x74F8);
 
+
     // ---- Player: the local / remote body prefix features read --------------------------
-    struct Player {
-        Process       process;                 // +0x000
-        std::uint8_t  reserved1B8[0x1c0 - 0x1b8];
+    struct PlayerStealthController;
+    struct MeleeController;
+
+    struct Player : Process {                  // Process inherited at +0
+        std::uint8_t  reserved1B8[0x1c0 - sizeof(Process)];
         std::uintptr_t fgAnimData;              // +0x1c0 the animation data (feather SIDs resolve against it)
-        std::uint8_t  reserved1C8[0x2f58 - 0x1c8];
+        std::uint8_t  reserved1C8[0x610 - 0x1c8];
+        DeathActionComp* deathCompRef;       // +0x610  the death-action controller ref
+        std::uint8_t  reserved618[0x2f58 - 0x618];
         std::uintptr_t backpackAnimCtrl;        // +0x2f58  PlayerBackpackAnimCtrl
         std::uintptr_t itemController;         // +0x2f60  item / weapon controller
         std::uintptr_t aimController;          // +0x2f68  PlayerAimController
+        std::uint8_t  reserved2F70[0x2fd0 - 0x2f70];
+        DeathActionComp* deathActionCtrl;     // +0x2fd0  the death-action controller
+        std::uint8_t  reserved2FD8[0x3020 - 0x2fd8];
+        WeaponList*   weapons;               // +0x3020  the weapon list
+        std::uint8_t  reserved3028[0x3108 - 0x3028];
+        MeleeController* meleeController;     // +0x3108  the melee controller
+        std::uint8_t  reserved3110[0x31f8 - 0x3110];
+        PlayerStealthController* stealthCtrl;  // +0x31f8  PlayerStealthController
+        std::uint8_t  reserved3200[0x50b8 - 0x3200];
+        std::uintptr_t animList;              // +0x50b8  the animation command list
     };
     static_assert(offsetof(Player, fgAnimData) == 0x1c0);
+    static_assert(offsetof(Player, deathCompRef) == 0x610);
     static_assert(offsetof(Player, backpackAnimCtrl) == 0x2f58);
     static_assert(offsetof(Player, itemController) == 0x2f60);
     static_assert(offsetof(Player, aimController) == 0x2f68);
+    static_assert(offsetof(Player, meleeController) == 0x3108);
+    static_assert(offsetof(Player, deathActionCtrl) == 0x2fd0);
+    static_assert(offsetof(Player, weapons) == 0x3020);
+    static_assert(offsetof(Player, stealthCtrl) == 0x31f8);
+    static_assert(offsetof(Player, animList) == 0x50b8);
 
     // The aim controller's scoped-in byte.
-    struct AimController {
+    struct AimController : EngineObject {
         std::uint8_t reserved000[0x698];
         std::uint8_t scopeZoomedIn;             // +0x698
     };
     static_assert(offsetof(AimController, scopeZoomedIn) == 0x698);
 
     // The engine's TAB backpack controller prefix.
-    struct BackpackAnimCtrl {
+    struct BackpackAnimCtrl : EngineObject {
         std::uint8_t  reserved000[0x118];
         void*         owner;                   // +0x118  the Player it belongs to
         std::uint8_t  reserved120[0x190 - 0x120];
         std::uint32_t active;                  // +0x190  the bag is off, the prop is out
         std::uint8_t  reserved194[0x198 - 0x194];
-        void*         handleSlot;              // +0x198
+        HandleSlot*         handleSlot;              // +0x198
         std::uint32_t handleId;                // +0x1a0
     };
     static_assert(sizeof(BackpackAnimCtrl) == 0x1a8);   // 0x1a4 modelled + ABI padding to 8
@@ -410,24 +476,23 @@ namespace engine::types {
     static_assert(offsetof(BackpackAnimCtrl, handleId) == 0x1a0);
 
     // A process handle slot: the process pointer at +8, an id alongside.
-    struct HandleSlot {
+    struct HandleSlot : EngineObject {
         std::uint8_t reserved00[8];
         Process*     process;      // +0x08
     };
     static_assert(offsetof(HandleSlot, process) == 0x08);
 
-    // The prop process the TAB backpack shows: its visible byte sits past the
-    // Process prefix.
-    struct BackpackPropProcess {
-        Process      process;          // +0x000
-        std::uint8_t reserved1B8[0x611 - 0x1b8];
+    // The prop process the TAB backpack shows: it IS a Process (inherited at
+    // +0), with its visible byte past the Process prefix.
+    struct BackpackPropProcess : Process {
+        std::uint8_t reserved1B8[0x611 - sizeof(Process)];
         std::uint8_t visible;           // +0x611
     };
     static_assert(offsetof(BackpackPropProcess, visible) == 0x611);
 
     // The supply box the fill runs on: its slot locator vector (+0x18 begin /
     // +0x20 end) and the spawned-handle vector (+0x30).
-    struct SupplyBoxProcess {
+    struct SupplyBoxProcess : EngineObject {
         std::uint8_t   reserved000[0x18];
         std::uint64_t* slotsBegin;              // +0x18
         std::uint64_t* slotsEnd;                // +0x20
@@ -449,6 +514,120 @@ namespace engine::types {
     static_assert(offsetof(SupplyBoxProcess, spawnedEnd) == 0x38);
     static_assert(offsetof(SupplyBoxProcess, spawnedCap) == 0x40);
 
+    // ---- Pad: the engine Joypad the input hooks read / write ---------------------------
+    // Only what the mod touches is named: the four stick pairs at the front, the
+    // button mask at +0x528.
+    struct Pad : EngineObject {
+        float         stick[8];                    // +0x000..0x1f: four stick pairs
+        std::uint8_t  reserved020[0x138 - 0x20];
+        std::uint64_t heldMask;                    // +0x138 raw held input mask (ext Joypad+0x138)
+        std::uint8_t  reserved140[0x528 - 0x140];
+        std::uint64_t buttons;                     // +0x528 button mask
+        std::uint8_t  tail[0x540 - 0x528 - sizeof(std::uint64_t)];
+    };
+    static_assert(sizeof(Pad) == 0x540);
+    static_assert(offsetof(Pad, heldMask) == 0x138);
+    static_assert(offsetof(Pad, buttons) == 0x528);
+
+    // The local player's camera manager (ext IcamManager) and the slot it is
+    // reached through.
+    struct IcamManager : EngineObject {
+        std::uint8_t   reserved000[0x94];
+        std::int32_t   generation;      // +0x94
+        std::uint8_t   reserved098[0x130 - 0x98];
+        std::uintptr_t mainCamera;      // +0x130 the main view's camera destination
+    };
+    static_assert(offsetof(IcamManager, generation) == 0x94);
+    static_assert(offsetof(IcamManager, mainCamera) == 0x130);
+
+    struct IcamSlot : EngineObject {
+        std::uintptr_t reserved0;
+        IcamManager*   manager;         // +0x08
+    };
+    static_assert(offsetof(IcamSlot, manager) == 0x08);
+
+    // One row of the engine's input command table.
+    struct PadCommandEntry : EngineObject {
+        std::uint32_t kind;        // CommandKind
+        float         threshold;
+        std::uint64_t mask;        // input bit(s); bit 63 = must not be injected
+
+        constexpr PadCommandEntry() = default;
+        constexpr PadCommandEntry(std::uint32_t k, float th, std::uint64_t m)
+            : kind(k), threshold(th), mask(m) {}
+    };
+    static_assert(sizeof(PadCommandEntry) == 16);
+
+
+    // ---- the stealth controller chain (the prone subsystem) ----------------------------
+    // Player +0x31f8 -> PlayerStealthController; its handle -> a slot table -> the
+    // CharacterProne subsystem at handle.offset, whose id must match handle.id.
+    struct StealthHandle : EngineObject {
+        std::uintptr_t object;                 // +0x00
+        std::uint32_t  offset;                 // +0x08
+        std::uint32_t  id;                     // +0x0C
+    };
+    static_assert(offsetof(StealthHandle, object) == 0x00);
+    static_assert(offsetof(StealthHandle, offset) == 0x08);
+    static_assert(offsetof(StealthHandle, id) == 0x0C);
+
+    struct PlayerStealthController : EngineObject {
+        std::uint8_t  reserved000[0x118];
+        StealthHandle handle;                  // +0x118
+    };
+    static_assert(offsetof(PlayerStealthController, handle) == 0x118);
+
+    // What handle.object points at: the subsystem pointer at +8.
+    struct StealthHandleSlot : EngineObject {
+        std::uint8_t   reserved00[8];
+        CproneSubsystem* subsystem;              // +0x08
+    };
+    static_assert(offsetof(StealthHandleSlot, subsystem) == 0x08);
+
+    // The CharacterProne subsystem prefix (its id at +0x78).
+    struct CproneSubsystem : EngineObject {
+        std::uint8_t  reserved00[0x78];
+        std::uint32_t id;                      // +0x78
+        std::uint8_t  reserved7C[0x1e1 - 0x7c];
+        std::uint8_t  supine;                  // +0x1e1 the supine flag SetSupine writes
+    };
+    static_assert(offsetof(CproneSubsystem, id) == 0x78);
+    static_assert(offsetof(CproneSubsystem, supine) == 0x1e1);
+
+    // ---- BulletArgs: a projectile's bullet-args record, its Process at +0x6C0 ----------
+    inline constexpr std::uintptr_t kProjectileBulletArgs = 0x6C0;
+
+    struct BulletArgs : EngineObject {
+        std::uint8_t reserved000[kProjectileBulletArgs];
+        Process      process;          // +0x6C0
+    };
+    static_assert(offsetof(BulletArgs, process) == kProjectileBulletArgs);
+
+    // The death-action controller at Player +0x2fd0: its vtable must be the
+    // paired comp vtable, and it back-references the player at +0x118.
+    struct DeathActionComp : EngineObject {
+        void* const*  vtable;                 // +0x00
+        std::uint8_t  reserved008[0x40 - 0x08];
+        std::int32_t  hp;                    // +0x40 the body's current health
+        std::uint8_t  reserved044[0x118 - 0x44];
+        std::uintptr_t owner;                 // +0x118 the player back-reference
+    };
+    static_assert(offsetof(DeathActionComp, hp) == 0x40);
+    static_assert(offsetof(DeathActionComp, owner) == 0x118);
+
+    // The death action the Start hook receives: three process refs at
+    // +0x38/+0x40/+0x48 (the FadeToState animation; all null on the inert
+    // move-action the ragdoll itself starts).
+    struct DeathAction : EngineObject {
+        std::uint8_t   reserved000[0x38];
+        std::uintptr_t a38;            // +0x38
+        std::uintptr_t a40;            // +0x40
+        std::uintptr_t fts;            // +0x48  the FadeToState animation
+    };
+    static_assert(offsetof(DeathAction, a38) == 0x38);
+    static_assert(offsetof(DeathAction, a40) == 0x40);
+    static_assert(offsetof(DeathAction, fts) == 0x48);
+
     // ---- further Player views ----------------------------------------------------------
     // Alternatives to Player above (same object, different range): pick the one that
     // covers the fields you read so the Readable(sizeof) probe stays the modelled prefix.
@@ -457,22 +636,22 @@ namespace engine::types {
     struct IkControlVTable;
     struct HealthControlVTable;
 
-    struct IkController {
+    struct IkController : EngineObject {
         IkControlVTable* vtable;            // +0x0
     };
-    struct HealthController {
+    struct HealthController : EngineObject {
         HealthControlVTable* vtable;        // +0x0
     };
 
     // The weapon-IK controller pointer.
-    struct PlayerIkView {
+    struct PlayerIkView : EngineObject {
         std::uint8_t  reserved000[0x2fc8];
         IkController* ikController;         // +0x2fc8
     };
     static_assert(offsetof(PlayerIkView, ikController) == 0x2fc8);
 
     // The skeleton-override byte and the health object.
-    struct PlayerBodyView {
+    struct PlayerBodyView : EngineObject {
         std::uint8_t      reserved000[0x608];
         std::uint8_t      skeleton;          // +0x608  rig override (1 Ellie, 2 Abby)
         std::uint8_t      reserved609[0x610 - 0x609];
@@ -482,21 +661,21 @@ namespace engine::types {
     static_assert(offsetof(PlayerBodyView, health) == 0x610);
 
     // The gun-side word (1 = default, 0 = swapped).
-    struct PlayerGunSideView {
+    struct PlayerGunSideView : EngineObject {
         std::uint8_t  reserved000[0x4820];
         std::uint32_t gunSide;              // +0x4820
     };
     static_assert(offsetof(PlayerGunSideView, gunSide) == 0x4820);
 
     // The animation-parameter blob pointer.
-    struct PlayerAnimParamsView {
+    struct PlayerAnimParamsView : EngineObject {
         std::uint8_t   reserved000[0x50b8];
         std::uintptr_t animParams;          // +0x50b8
     };
     static_assert(offsetof(PlayerAnimParamsView, animParams) == 0x50b8);
 
     // ---- controller vtables the mod calls through (named slots, no magic offsets) ------
-    struct PlayerVTable {
+    struct PlayerVTable : EngineObject {
         std::uint8_t   reserved000[::engine::vtable_slots::character::kHeldWeapon];
         std::uintptr_t getNpcWeapon;         // +0xD38
         std::uint8_t   reservedD40[
@@ -510,48 +689,48 @@ namespace engine::types {
     static_assert(offsetof(PlayerVTable, getMeleeAction) == ::engine::vtable_slots::character::kMeleeAction);
     static_assert(offsetof(PlayerVTable, getHealthController) == 0x1180);
 
-    struct IkControlVTable {
+    struct IkControlVTable : EngineObject {
         std::uint8_t   reserved000[0x238];
         std::uintptr_t getFade;             // +0x238
     };
     static_assert(offsetof(IkControlVTable, getFade) == 0x238);
 
-    struct HealthControlVTable {
+    struct HealthControlVTable : EngineObject {
         std::uint8_t   reserved000[0x30];
         std::uintptr_t notify;              // +0x30
     };
     static_assert(offsetof(HealthControlVTable, notify) == 0x30);
 
     // ---- process list / GUI owner guards (net-patches) ---------------------------------    // One node of the engine process list: the process word at +0x8.
-    struct ProcessListNode {
+    struct ProcessListNode : EngineObject {
         std::uint8_t   reserved0[0x8];
         std::uintptr_t process;            // +0x8
     };
     static_assert(offsetof(ProcessListNode, process) == 0x8);
 
     // The list object: the guarded head the singleton relink returns.
-    struct ProcessList {
+    struct ProcessList : EngineObject {
         std::uint8_t   reserved000[0x481568];
         std::uintptr_t head;               // +0x481568
     };
     static_assert(offsetof(ProcessList, head) == 0x481568);
 
     // The GUI2 owner vtable slot the call guard validates (purecall check).
-    struct OwnerVTable {
+    struct OwnerVTable : EngineObject {
         std::uint8_t   reserved00[0x30];
         std::uintptr_t slot30;             // +0x30
     };
     static_assert(offsetof(OwnerVTable, slot30) == 0x30);
 
     // The owner object field the tail guard clears.
-    struct OwnerTail {
+    struct OwnerTail : EngineObject {
         std::uint8_t   reserved00[0x98];
         std::uintptr_t field98;            // +0x98
     };
     static_assert(offsetof(OwnerTail, field98) == 0x98);
 
     // The approximation-path manager the tap guard validates: its mask word at +0x20.
-    struct ApproxPathManager {
+    struct ApproxPathManager : EngineObject {
         std::uint8_t   reserved00[0x20];
         std::uintptr_t mask;             // +0x20
     };
@@ -559,7 +738,7 @@ namespace engine::types {
 
     // ---- physics composite + joint cache (net-hooks guards) ----------------------------
     // One body record of a composite (stride 0x110): its record index at +0x86.
-    struct CompositeBodyRecord {
+    struct CompositeBodyRecord : EngineObject {
         std::uint8_t  reserved00[0x86];
         std::uint16_t recordIndex;         // +0x86
         std::uint8_t  reserved88[0x110 - 0x88];
@@ -568,7 +747,7 @@ namespace engine::types {
     static_assert(offsetof(CompositeBodyRecord, recordIndex) == 0x86);
 
     // The composite body array owner the phys-fx bind guard validates.
-    struct CompositeBody {
+    struct CompositeBody : EngineObject {
         std::uint8_t   reserved00[0x8];
         std::uintptr_t owner;             // +0x8
         std::uint8_t   reserved10[0x14 - 0x10];
@@ -588,14 +767,14 @@ namespace engine::types {
     static_assert(offsetof(CompositeBody, joints) == 0xE0);
 
     // The joint cache's joint count (the joint-index guard bound).
-    struct JointCache {
+    struct JointCache : EngineObject {
         std::uint8_t  reserved00[0x48];
         std::uint64_t jointCount;         // +0x48
     };
     static_assert(offsetof(JointCache, jointCount) == 0x48);
 
     // The leg-IK modifier: a handle slot and an id resolved to the owning process.
-    struct LegModifier {
+    struct LegModifier : EngineObject {
         std::uint8_t   reserved00[0x38];
         HandleSlot*    handleSlot;        // +0x38
         std::uint32_t  id;                // +0x40
@@ -605,7 +784,7 @@ namespace engine::types {
 
     // The foot-plant IK parameters the puppet guard zeroes (the fields are
     // float bit patterns; the named ones are the engine's own defaults).
-    struct FootPlantParams {
+    struct FootPlantParams : EngineObject {
         std::uint32_t weight;             // +0x0   0.0f
         std::uint32_t blend;              // +0x4   0.2f
         std::uint32_t field08;            // +0x8
@@ -616,7 +795,7 @@ namespace engine::types {
     static_assert(offsetof(FootPlantParams, exit) == 0x10);
 
     // The puppet root-locator copy: the guard copies 32 bytes from +0x130 to +0x1E20.
-    struct PuppetRoot {
+    struct PuppetRoot : EngineObject {
         std::uint8_t reserved000[0x130];
         std::uint8_t src[32];             // +0x130
         std::uint8_t reserved150[0x1E20 - 0x150];

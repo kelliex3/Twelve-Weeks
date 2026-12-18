@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 #include <cstring>
 
@@ -11,8 +12,12 @@
 
 namespace engine::types {
 
+    // Defined further down; referenced as pointers above.
+    struct EffectArray;
+    struct AnimCmdSink;
+
     // A clip's timing fields.
-    struct AnimClip {
+    struct AnimClip : EngineObject {
         std::uint8_t  reserved00[0x22];
         std::uint16_t frameCount;      // +0x22
         std::uint8_t  reserved24[0x2c - 0x24];
@@ -22,27 +27,27 @@ namespace engine::types {
     static_assert(offsetof(AnimClip, secondsPerFrame) == 0x2c);
 
     // The animation object an entity plays: its clip, effect array and loop flag.
-    struct AnimObject {
+    struct AnimObject : EngineObject {
         std::uint8_t  reserved00[0x34];
         std::uint8_t  loopFlag;        // +0x34 (bit0 = loop)
         std::uint8_t  reserved35[0x38 - 0x35];
-        std::uintptr_t clip;          // +0x38
+        AnimClip* clip;          // +0x38
         std::uint8_t  reserved40[0x58 - 0x40];
-        std::uintptr_t effects;       // +0x58 the effect-track array
+        EffectArray* effects;       // +0x58 the effect-track array
     };
     static_assert(offsetof(AnimObject, loopFlag) == 0x34);
     static_assert(offsetof(AnimObject, clip) == 0x38);
     static_assert(offsetof(AnimObject, effects) == 0x58);
 
     // The effect-track array header.
-    struct EffectArray {
+    struct EffectArray : EngineObject {
         std::uint8_t  reserved00[0x10];
         std::int32_t  count;          // +0x10
     };
     static_assert(offsetof(EffectArray, count) == 0x10);
 
     // A command buffer under construction: a dword cursor with typed puts.
-    struct AnimCmdWriter {
+    struct AnimCmdWriter : EngineObject {
         std::uint32_t* d = nullptr;
         std::uint32_t  n = 0;
 
@@ -78,8 +83,8 @@ namespace engine::types {
 
     // The command-list descriptor a replay reads and advances: the command
     // buffer, its read cursor and the two slots cleared after a commit.
-    struct AnimCmdListDesc {
-        std::uintptr_t commands;    // +0x00
+    struct AnimCmdListDesc : EngineObject {
+        AnimCmdSink* commands;    // +0x00
         std::uint32_t  reserved08;
         std::uint32_t  cursor;      // +0x0c
         std::uintptr_t headerSlot;  // +0x10 (NOT a valid effect-list pointer)
@@ -91,7 +96,7 @@ namespace engine::types {
     static_assert(offsetof(AnimCmdListDesc, state) == 0x18);
 
     // The command-list sink the engine fills each frame.
-    struct AnimCmdSink {
+    struct AnimCmdSink : EngineObject {
         std::uint8_t  reserved00[0x08];
         std::uint32_t capacity;       // +0x08
         std::uint32_t count;          // +0x0c
@@ -100,7 +105,7 @@ namespace engine::types {
     static_assert(offsetof(AnimCmdSink, count) == 0x0c);
 
     // A joint-modifier: its eased weight and the spring that drives it.
-    struct JointModifier {
+    struct JointModifier : EngineObject {
         std::uint8_t reserved00[0x24];
         float        accum;           // +0x24
         float        weight;          // +0x28
@@ -121,7 +126,7 @@ namespace engine::types {
     static_assert(offsetof(JointModifier, springD) == 0x44);
 
     // The modifier container: a pointer table, and one blend node after it.
-    struct ModifierContainer {
+    struct ModifierContainer : EngineObject {
         std::uint8_t    reserved00[0x10];
         JointModifier** entries;      // +0x10
         std::uint8_t    reserved18[0x50 - 0x18];
@@ -131,7 +136,7 @@ namespace engine::types {
     static_assert(offsetof(ModifierContainer, blend) == 0x50);
 
     // The blend node behind the modifier.
-    struct BlendNode {
+    struct BlendNode : EngineObject {
         std::uint8_t reserved000[0xa0];
         float        w;               // +0xa0
         std::uint8_t reserved0a4[0x8c0 - 0xa4];
@@ -142,7 +147,7 @@ namespace engine::types {
 
     // One entry of a skeleton's local-pose array (48 bytes): the local
     // quaternion at +0x10. Entry 0 is the root, 1..5 are spinea..neck.
-    struct LocalPoseEntry {
+    struct LocalPoseEntry : EngineObject {
         std::uint8_t reserved00[0x10];
         float        quat[4];       // +0x10
         std::uint8_t reserved20[0x30 - 0x20];
@@ -151,7 +156,7 @@ namespace engine::types {
     static_assert(sizeof(LocalPoseEntry) == 0x30);
 
     // The skeleton object prefix: its id and the hierarchy it walks.
-    struct Skeleton {
+    struct Skeleton : EngineObject {
         std::uint8_t   reserved00[0x34];
         std::uint32_t  id;          // +0x34 SkeletonId
         std::uint32_t  cachedHierId; // +0x38 the hierarchy id's cached copy (the interpreter re-reads it)
@@ -164,7 +169,7 @@ namespace engine::types {
 
     // The hierarchy object: its id (what the interpreter compares), the joint /
     // float / vector counts and the buffer offsets the snapshot service uses.
-    struct AnimHierarchy {
+    struct AnimHierarchy : EngineObject {
         std::uint32_t  reserved0;
         std::uint32_t  id;         // +0x04
         std::uint8_t   reserved8[0x12 - 0x08];
@@ -184,7 +189,7 @@ namespace engine::types {
     static_assert(offsetof(AnimHierarchy, floatOff) == 0x24);
 
     // One feather-blend table entry.
-    struct FeatherBlendEntry {
+    struct FeatherBlendEntry : EngineObject {
         std::uint32_t  skelId;     // +0x00
         std::uint32_t  pad;
         std::uint64_t  sid;        // +0x08
@@ -193,7 +198,7 @@ namespace engine::types {
     static_assert(offsetof(FeatherBlendEntry, sid) == 0x08);
 
     // The anim state instance prefix (the offsets the ext confirmed).
-    struct AnimStateInstance {
+    struct AnimStateInstance : EngineObject {
         std::uint8_t  reserved000[0x108];
         std::uint64_t clip;       // +0x108 resolved clip SID
         std::uint8_t  reserved110[0x128 - 0x110];
@@ -211,7 +216,7 @@ namespace engine::types {
     static_assert(offsetof(AnimStateInstance, sharedTi) == 0x1e8);
 
     // An animation asset: the name id and skeleton id that key its registration.
-    struct AnimAsset {
+    struct AnimAsset : EngineObject {
         std::uint8_t   reserved00[0x18];
         std::uint64_t  nameId;    // +0x18
         std::uint8_t   reserved20[0x50 - 0x20];
@@ -222,7 +227,7 @@ namespace engine::types {
 
     // The 32-byte result an anim-table lookup fills: the ArtItemAnim pointer
     // sits at +0x10 (the table writes its 24-byte result, the caller keeps 32).
-    struct AnimLookupBuffer {
+    struct AnimLookupBuffer : EngineObject {
         std::uint8_t   reserved00[0x10];
         std::uintptr_t artItemAnim;   // +0x10
         std::uint8_t   reserved18[0x20 - 0x18];
@@ -231,20 +236,20 @@ namespace engine::types {
     static_assert(sizeof(AnimLookupBuffer) == 0x20);
 
     // One vector-channel mask entry (4 floats).
-    struct PoseVecMask { float v[4]; };
+    struct PoseVecMask : EngineObject { float v[4]; };
     static_assert(sizeof(PoseVecMask) == 16);
 
     // The object a post-anim pass reads its local pose from.
-    struct PoseSource {
+    struct PoseSource : EngineObject {
         std::uint8_t    reserved000[0xe0];
         LocalPoseEntry* entries;    // +0xe0
     };
     static_assert(offsetof(PoseSource, entries) == 0xe0);
 
     // The post-anim object: the pose source it holds.
-    struct PostAnimObject {
+    struct PostAnimObject : EngineObject {
         std::uint8_t  reserved000[0x1c0];
-        std::uintptr_t poseSource;  // +0x1c0
+        PoseSource* poseSource;  // +0x1c0
     };
     static_assert(offsetof(PostAnimObject, poseSource) == 0x1c0);
 

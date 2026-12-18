@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/types/process.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -27,16 +28,8 @@
 
 namespace engine::pad {
 
-    // The engine Pad the hooks read / write. Only what the mod touches is
-    // named: the four stick pairs at the front, the button mask at +0x528.
-    struct Pad {
-        float         stick[8];                    // +0x000..0x1f: four stick pairs
-        std::uint8_t  reserved[0x528 - sizeof(stick)];
-        std::uint64_t buttons;                     // +0x528 button mask
-        std::uint8_t  tail[0x540 - 0x528 - sizeof(std::uint64_t)];
-    };
-    static_assert(sizeof(Pad) == 0x540);
-    static_assert(offsetof(Pad, buttons) == 0x528);
+    // The engine Pad object view lives in engine/types/process.hpp.
+    using Pad = engine::types::Pad;
 
     struct CommandWatch;   // opaque; Watch() returns one of the fixed table entries
 

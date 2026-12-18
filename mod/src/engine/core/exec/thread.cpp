@@ -36,6 +36,16 @@ namespace engine::thread {
             ::SetThreadPriority(h, THREAD_PRIORITY_ABOVE_NORMAL);
     }
 
+    void PriorityBelowNormal(Handle h) noexcept
+    {
+        ::SetThreadPriority(h ? h : ::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    }
+
+    void YieldCpu() noexcept
+    {
+        ::Sleep(0);
+    }
+
     void Close(Handle h) noexcept
     {
         if (h)

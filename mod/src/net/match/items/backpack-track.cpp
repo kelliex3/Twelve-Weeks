@@ -331,7 +331,7 @@ namespace net::match::backpack::bpdetail {
             // supine before prone: a supine body may answer player-is-prone? too. The
             // natives return ~0ULL when missing; only their low byte is the answer.
             const uint64_t pr = PLAYER::IS_PRONE();
-            const uint64_t su = DC::Call<"player-is-supine?">();
+            const uint64_t su = PLAYER::IS_SUPINE();
             const uint64_t cr = PLAYER::IS_CROUCHED();
             const unsigned r =
                   (pr != static_cast<uint64_t>(-1) && (pr & 0xff) ? core::kRawProne : 0u)

@@ -13,11 +13,15 @@
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/core/exec/thread.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/time/frame.hpp"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
+#include <cstring>
 
 namespace net::match::joelmm {
 
@@ -44,27 +48,31 @@ namespace net::match::joelmm {
         // ext jm_scan: walk committed, readable non-image regions on a
         // below-normal-priority thread. A copy-on-write / read-only match is
         // counted and logged but never written.
-        DWORD WINAPI Scan(LPVOID)
+        unsigned long __stdcall Scan(void*)
         {
-            const uint64_t t0 = ::GetTickCount64();
-            ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-            uint8_t* a = nullptr;
+            const uint64_t t0 = engine::frame::Ms();
+            engine::thread::PriorityBelowNormal(nullptr);   // the current thread
             uint64_t readMb = 0;
             int nAll = 0, roHits = 0;
-            MEMORY_BASIC_INFORMATION mi{};
-            while (::VirtualQuery(a, &mi, sizeof mi) == sizeof mi) {
-                uint8_t* b = static_cast<uint8_t*>(mi.BaseAddress);
-                const bool rw = (mi.Protect & PAGE_READWRITE) != 0;
-                if (mi.State == MEM_COMMIT
-                    && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
-                    && (mi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY))
-                    && mi.Type != MEM_IMAGE) {
-                    for (size_t off = 0; off < mi.RegionSize; off += sizeof g_buf) {
-                        SIZE_T want = mi.RegionSize - off < sizeof g_buf
-                                    ? mi.RegionSize - off : sizeof g_buf;
-                        SIZE_T got = 0;
-                        if (!::ReadProcessMemory(::GetCurrentProcess(), b + off,
-                                                 g_buf, want, &got) || got < 16)
+            uintptr_t a = 0;
+            while (a < 0x7fffffff0000ULL) {
+                const engine::ptr::RegionFacts r = engine::ptr::RegionOf(a);
+                if (!r.size)
+                    break;
+                const bool rw = (r.protect & PAGE_READWRITE) != 0;
+                if (r.state == MEM_COMMIT
+                    && !(r.protect & (PAGE_GUARD | PAGE_NOACCESS))
+                    && (r.protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY))
+                    && r.type != MEM_IMAGE) {
+                    for (size_t off = 0; off < r.size; off += sizeof g_buf) {
+                        const size_t want = r.size - off < sizeof g_buf
+                                    ? r.size - off : sizeof g_buf;
+                        const uintptr_t at = r.base + off;
+                        if (!engine::ptr::Readable(at, want))
+                            continue;
+                        std::memcpy(g_buf, reinterpret_cast<const void*>(at), want);
+                        const size_t got = want;
+                        if (got < 16)
                             continue;
                         readMb += got;
                         for (size_t i = 0; i + 16 <= got; i += 8) {
@@ -80,28 +88,26 @@ namespace net::match::joelmm {
                                     TO1_LOG("[JOELMM] %s at %p is in a NON-writable "
                                             "region (type %lx prot %lx): not patched\n",
                                             core::kPairs[row].stock,
-                                            static_cast<void*>(b + off + i),
+                                            reinterpret_cast<void*>(at + i),
                                             static_cast<unsigned long>(mi.Type),
                                             static_cast<unsigned long>(mi.Protect));
                                 break;
                             }
                             if (g_nslot[row] < core::kSlots)
                                 g_slots[row][g_nslot[row]] =
-                                    reinterpret_cast<uint64_t*>(b + off + i);
+                                    reinterpret_cast<uint64_t*>(at + i);
                             g_nslot[row] = g_nslot[row] + 1;
                             ++nAll;
                             break;
                         }
-                        ::Sleep(0);
+                        engine::thread::YieldCpu();
                     }
                 }
-                a = b + mi.RegionSize;
-                if (reinterpret_cast<uint64_t>(a) >= 0x7fffffff0000ULL)
-                    break;
+                a = r.base + r.size;
             }
             TO1_LOG("[JOELMM] scan #%d done in %llu ms (read %llu MB): %d slot(s), "
                     "%d read-only copies%s\n", g_tries,
-                    static_cast<unsigned long long>(::GetTickCount64() - t0),
+                    static_cast<unsigned long long>(engine::frame::Ms() - t0),
                     static_cast<unsigned long long>(readMb >> 20), nAll, roHits,
                     nAll ? "" : " - no pose-database sid resident, staying idle");
             for (int k = 0; k < core::kN; ++k)
@@ -131,8 +137,7 @@ namespace net::match::joelmm {
                     }
                     const uint64_t want = core::Desired(g, k, joel);
                     if (cur != want) {
-                        ::InterlockedExchange64(reinterpret_cast<volatile LONG64*>(p),
-                                                static_cast<LONG64>(want));
+                        std::atomic_ref<uint64_t>(*p).exchange(want);
                         ++changed;
                     }
                 }
@@ -172,9 +177,9 @@ namespace net::match::joelmm {
                 g_scanning = 1;
                 for (int k = 0; k < core::kN; ++k)
                     g_nslot[k] = 0;
-                HANDLE h = ::CreateThread(nullptr, 0, Scan, nullptr, 0, nullptr);
+                engine::thread::Handle h = engine::thread::Start(&Scan);
                 if (h)
-                    ::CloseHandle(h);
+                    engine::thread::Close(h);
                 else
                     g_scanning = 0;
             }

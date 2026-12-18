@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/types/process.hpp"
 #include "engine/input/pad/pad-act.hpp"
 
 #include <atomic>
@@ -29,13 +30,9 @@ namespace engine::pad {
     inline uint64_t LowestBit(uint64_t mask) noexcept { return mask & (~mask + 1); }
     inline bool Injectable(uint64_t mask) noexcept { return mask && !(mask & kMaskNotInjectable); }
 
-    // One entry of the engine command table.
-    struct CommandEntry {
-        uint32_t kind;       // CommandKind
-        float    threshold;
-        uint64_t mask;       // input bit(s), see kMaskNotInjectable
-    };
-    static_assert(sizeof(CommandEntry) == 16);
+    // One entry of the engine command table (the object layout lives in
+    // engine/types/process.hpp).
+    using CommandEntry = engine::types::PadCommandEntry;
 
     // One watched command.
     struct CommandWatch {

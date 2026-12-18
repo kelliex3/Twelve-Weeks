@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 #include <cstring>
 
@@ -22,7 +23,7 @@ namespace engine::types {
 
     // One point light record (stride 0x54). Positions are the record's world
     // point; intensity is the scalar the flicker writes.
-    struct PointLight {
+    struct PointLight : EngineObject {
         std::uint8_t  reserved00[0x0c];  ///< <c>0x00</c>: colour / type prefix
         float         x;                  ///< <c>0x0c</c>: position x
         float         y;                  ///< <c>0x10</c>: position y
@@ -59,7 +60,7 @@ namespace engine::types {
 
     // One runtime light table (a 0x68-byte copy made at login). The mod reads
     // version / counts / the point record array only.
-    struct LightTable {
+    struct LightTable : EngineObject {
         std::uint32_t version;        ///< <c>0x00</c>: 0xa = runtime copy, 0xb = pak table
         std::uint8_t  reserved04[0x10 - 0x04];
         std::uint32_t pointCount;     ///< <c>0x10</c>: point light count
@@ -78,7 +79,7 @@ namespace engine::types {
 
     // A level object: the pak's own tables (+0x118) and the runtime copies
     // (+0x120) the renderer reads.
-    struct LevelLightObject {
+    struct LevelLightObject : EngineObject {
         std::uint8_t   reserved00[0x118];
         LightTable**   pakTables;       ///< <c>0x118</c>: the pak's tables
         LightTable**   runtimeTables;   ///< <c>0x120</c>: runtime copies
@@ -92,7 +93,7 @@ namespace engine::types {
     static_assert(sizeof(LevelLightObject) == 0x150);
 
     // The region manager: a count and an array of level objects.
-    struct RegionManager {
+    struct RegionManager : EngineObject {
         std::uint8_t        reserved00[0x1c8];
         std::uint32_t       levelCount;   ///< <c>0x1c8</c>: level object count
         std::uint32_t       reserved1CC;  ///< <c>0x1cc</c>: padding

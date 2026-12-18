@@ -58,7 +58,6 @@ namespace FEDRA
         static_assert(offsetof(AssetEntry, name) == 0x10);
 
         constexpr uint64_t  kMaxKitCount     = 100;
-        constexpr uintptr_t kSpawnerLookName = 0x188;
     }
 
     bool IS_PLAYER_AT_MAIN_MENU()
@@ -331,7 +330,7 @@ namespace FEDRA
         spawner->m_posW = 0.0f;
         spawner->m_rot = rotation;
 
-        std::strcpy(reinterpret_cast<char*>(reinterpret_cast<uintptr_t>(spawner) + kSpawnerLookName), lookId);
+        std::strcpy(spawner->m_lookName, lookId);
 
         DC::Call<"spawn-player">(MEMORY::ALLOC_SPAWN_PLAYER(SID("starlight-model-changer")), 0);
     }

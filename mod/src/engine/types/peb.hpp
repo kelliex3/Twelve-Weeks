@@ -1,6 +1,7 @@
 #pragma once
 
 #include <winternl.h>
+#include "engine/types/process.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +11,7 @@
 // here re-declares the PEB itself.
 namespace engine::types {
 
-    struct PebDebugFields {
+    struct PebDebugFields : EngineObject {
         std::uint8_t  reserved000[0xbc];
         std::uint32_t ntGlobalFlag;   // +0xbc, inside winternl's PEB::Reserved9
     };

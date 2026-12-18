@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // Typed view of a script "level set" record's payload.
@@ -16,7 +17,7 @@
 namespace engine::types {
 
     // One level entry: its display name and the string id the natives take.
-    struct LevelSetEntry {
+    struct LevelSetEntry : EngineObject {
         const char*   name;  ///< <c>0x00</c>: level name (NUL-terminated)
         std::uint64_t sid;   ///< <c>0x08</c>: level string id
     };
@@ -25,7 +26,7 @@ namespace engine::types {
     static_assert(offsetof(LevelSetEntry, sid) == 0x08);
 
     // The level array: a pointer-to-entries plus a 32-bit count.
-    struct LevelSetList {
+    struct LevelSetList : EngineObject {
         LevelSetEntry** entries;     ///< <c>0x00</c>: entry pointer array
         std::uint32_t   count;       ///< <c>0x08</c>: entry count
         std::uint32_t   reserved0C;  ///< <c>0x0c</c>: padding
@@ -35,7 +36,7 @@ namespace engine::types {
     static_assert(offsetof(LevelSetList, count) == 0x08);
 
     // The set object behind the DcValue record.
-    struct LevelSet {
+    struct LevelSet : EngineObject {
         std::uint8_t  reserved00[0x10];  ///< <c>0x00</c>: rest of the set
         LevelSetList* levels;            ///< <c>0x10</c>: the level array
     };

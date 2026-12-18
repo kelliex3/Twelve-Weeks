@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // Typed views of the material-patch queue and its parameter ring, modelled
@@ -9,16 +10,16 @@
 namespace engine::types {
 
     // The global material-patch queue count (addresses::kPatchMatPatchCount).
-    struct MaterialPatchQueue {
+    struct MaterialPatchQueue : EngineObject {
         std::uint32_t count;          // +0x0
     };
     static_assert(sizeof(MaterialPatchQueue) == 4);
 
     // One node of a material definition's parameter ring.
-    struct MaterialRingNode {
+    struct MaterialRingNode : EngineObject {
         MaterialRingNode* next;       // +0x0
         std::uint8_t      reserved08[0x10 - 0x08];
-        std::uintptr_t    defEntry;    // +0x10
+        MaterialDefEntry*    defEntry;    // +0x10
         std::uint8_t      reserved18[0x20 - 0x18];
         std::uint32_t     paramCount;  // +0x20
     };
@@ -27,7 +28,7 @@ namespace engine::types {
     static_assert(offsetof(MaterialRingNode, paramCount) == 0x20);
 
     // The material definition entry whose ring head the guard walks.
-    struct MaterialDefEntry {
+    struct MaterialDefEntry : EngineObject {
         std::uint8_t      reserved00[0x38];
         MaterialRingNode* ring;       // +0x38
     };

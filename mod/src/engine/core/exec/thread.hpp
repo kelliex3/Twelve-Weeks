@@ -19,6 +19,10 @@ namespace engine::thread {
     Handle Start(unsigned long(__stdcall* fn)(void*), void* arg = nullptr) noexcept;
     // The one priority the mod raises to (THREAD_PRIORITY_ABOVE_NORMAL).
     void   PriorityAboveNormal(Handle h) noexcept;
+    // A background worker's priority (THREAD_PRIORITY_BELOW_NORMAL); null = current thread.
+    void   PriorityBelowNormal(Handle h) noexcept;
+    // Give the rest of the system a slice (Sleep(0)).
+    void   YieldCpu() noexcept;
     // CloseHandle.
     void   Close(Handle h) noexcept;
 

@@ -98,30 +98,13 @@ namespace net::match::melee_bridge {
                                                  hit, 0x16);
         }
 
-        // Puppet reaction clips are keyed by sid (the ext's MhrAnimate). anim::AnimateFrom only
-        // takes a name, so write the same two-entry script array here and call animate_ directly.
+        // Puppet reaction clips are keyed by sid (the ext's MhrAnimate): the engine's
+        // own animate_ seam, which fills the blend-in / phase parameter array.
         uint64_t AnimateSid(uint64_t entity, uint64_t sid, float blend, float phase)
         {
             if (!entity || !sid)
                 return ~0ULL;
-            const uint64_t arr = MEMORY::ALLOC_ARRAY(16, 2, 1);
-            if (!arr || arr == ~0ULL || !::engine::ptr::Readable(static_cast<uintptr_t>(arr), 8))
-                return ~0ULL;
-            uint64_t* tab = *reinterpret_cast<uint64_t**>(static_cast<uintptr_t>(arr));
-            if (!tab || !::engine::ptr::Readable(reinterpret_cast<uintptr_t>(tab), 16))
-                return ~0ULL;
-            uint8_t* e0 = reinterpret_cast<uint8_t*>(tab[0]);
-            uint8_t* e1 = reinterpret_cast<uint8_t*>(tab[1]);
-            if (!e0 || !e1
-                || ::engine::anim::AllocEntryBad(reinterpret_cast<void*>(static_cast<uintptr_t>(arr)), e0, 16)
-                || ::engine::anim::AllocEntryBad(reinterpret_cast<void*>(static_cast<uintptr_t>(arr)), e1, 16))
-                return ~0ULL;
-            const int32_t kBlend = 28, kPhase = 58;
-            std::memcpy(e0, &kBlend, 4);
-            std::memcpy(e0 + 8, &blend, 4);
-            std::memcpy(e1, &kPhase, 4);
-            std::memcpy(e1 + 8, &phase, 4);
-            return DC::Call<"animate_">(entity, sid, arr);
+            return ::engine::anim::AnimateFromSid(entity, sid, blend, phase);
         }
 
         uint64_t BodyOf(uint8_t slot)
@@ -623,89 +606,95 @@ namespace net::match::melee_bridge {
         gameplay::melee_exchange::Tick(now, false);
     }
 
+    // ---- the net-event feature registry ------------------------------------------------
+    // One entry per handled wire type. The dispatcher below walks the table, so a new
+    // message is one row + its handler.
+    namespace {
+
+        using EventArgs = struct { uint8_t sender; const uint8_t* data; uint8_t size; uint64_t now; };
+
+        struct EventEntry {
+            NetEventType type;
+            void (*fn)(const EventArgs&);
+        };
+
+        void OnHitRel(const EventArgs& a)    { net::match::hitrel::Receive(a.sender, a.data, a.size); }
+        void OnDodgeSwing(const EventArgs& a)
+        {
+            // a tell (buf[0] bit 7) is the NPC windup, not a swing announce
+            if (gameplay::melee_npcwind::RecvTell(a.sender, a.data, a.size))
+                return;
+            gameplay::melee_dodge::RecvSwing(a.sender, a.now, a.data, a.size);
+            // v5-mdraw TRIGGER 1: a peer's swing reached us - the victim's own client
+            // draws the melee weapon it carries (ext melee_duel.c mdu_recv -> mad_note).
+            gameplay::melee_autodraw::Note(static_cast<int>(a.sender), "a duel swing arrived");
+        }
+        void OnDodgePress(const EventArgs& a) { gameplay::melee_dodge::RecvPress(a.sender, a.now, a.data, a.size); }
+        void OnDodgeRes(const EventArgs& a)   { gameplay::melee_dodge::RecvResult(a.sender, a.now, a.data, a.size); }
+        void OnHitReact(const EventArgs& a)   { gameplay::melee_hit_react::Receive(a.sender, a.data, a.size); }
+
+        // MSG_MEX: melee_beat family-5 ops BQO_* (15..17) are always fed; the family-5
+        // header then routes duel / parry / pin / pull-out / exchange.
+        void OnMex(const EventArgs& a)
+        {
+            gameplay::melee_beat::Recv(a.sender, a.data, a.size);
+            if (a.size < sizeof(wire::MexHeader)
+                || reinterpret_cast<const wire::MexHeader*>(a.data)->family != wire::kMexFamily) {
+                gameplay::melee_exchange::Receive(a.sender, a.data, a.size);
+                return;
+            }
+            const auto op = static_cast<wire::MexOp>(
+                reinterpret_cast<const wire::MexHeader*>(a.data)->op);
+            if (op <= wire::kDuelPlain) {
+                if (!gameplay::melee_duel::Recv(a.sender, a.data, a.size))
+                    gameplay::melee_exchange::Receive(a.sender, a.data, a.size);
+            } else if (op == wire::kParryClaim) {
+                gameplay::melee_duel_parry::Recv(a.sender, static_cast<int>(op), a.data, a.size);
+            } else if (op >= wire::kPinFirst && op <= wire::kPinLast) {
+                gameplay::melee_duel_pin::Recv(a.sender, a.data, a.size);
+            } else if (op >= wire::kPulloutFirst && op <= wire::kPulloutLast) {
+                net::match::melee_pullout_bridge::OnEvent(a.sender, a.data, a.size);
+            } else {
+                gameplay::melee_exchange::Receive(a.sender, a.data, a.size);
+            }
+        }
+
+        void OnArmorHit(const EventArgs& a) { gameplay::armor::HitRecv(a.sender, a.data, a.size); }
+        void OnArmor(const EventArgs& a)    { gameplay::armor::ArmorRecv(a.sender, a.data, a.size); }
+        void OnPairTest(const EventArgs& a) { gameplay::pairtest::Recv(a.sender, a.data, a.size); }
+        void OnMv3(const EventArgs& a)      { gameplay::mv3_glue::Recv(a.sender, a.data, a.size); }
+        void OnMown(const EventArgs& a)     { gameplay::melee_drop::Recv(a.sender, a.data, a.size); }
+        void OnWpnBreak(const EventArgs& a) { gameplay::wpnbreak::Recv(a.sender, a.data, a.size); }
+        void OnPsync(const EventArgs& a)    { net::anim::psync::Recv(a.sender, a.data, a.size); }
+
+        constexpr EventEntry kEventTable[] = {
+            { NEVT_HIT_REL,      &OnHitRel },
+            { NEVT_DODGE_SWING,  &OnDodgeSwing },
+            { NEVT_DODGE_PRESS,  &OnDodgePress },
+            { NEVT_DODGE_RES,    &OnDodgeRes },
+            { NEVT_HITREACT2,    &OnHitReact },
+            { NEVT_MEX,          &OnMex },
+            { NEVT_ARMOR_HIT,    &OnArmorHit },
+            { NEVT_ARMOR,        &OnArmor },
+            { NEVT_PAIRTEST,     &OnPairTest },
+            { NEVT_MV3,          &OnMv3 },
+            { NEVT_MOWN,         &OnMown },
+            { NEVT_WPNBREAK,     &OnWpnBreak },
+            { NEVT_PSYNC,        &OnPsync },
+        };
+
+    } // namespace
+
     void OnEvent(uint8_t sender, uint8_t type, const uint8_t* data, uint8_t size)
     {
         if (!g_installed || !data)
             return;
-        const uint64_t now = ClockMs();
-        switch (static_cast<NetEventType>(type)) {
-        case NEVT_HIT_REL:
-            net::match::hitrel::Receive(sender, data, size);
-            break;
-        case NEVT_DODGE_SWING:
-            // a tell (buf[0] bit 7) is the NPC windup, not a swing announce
-            if (gameplay::melee_npcwind::RecvTell(sender, data, size))
-                break;
-            gameplay::melee_dodge::RecvSwing(sender, now, data, size);
-            // v5-mdraw TRIGGER 1: a peer's swing reached us - the victim's own client
-            // draws the melee weapon it carries (ext melee_duel.c mdu_recv -> mad_note).
-            gameplay::melee_autodraw::Note(static_cast<int>(sender), "a duel swing arrived");
-            break;
-        case NEVT_DODGE_PRESS:
-            gameplay::melee_dodge::RecvPress(sender, now, data, size);
-            break;
-        case NEVT_DODGE_RES:
-            gameplay::melee_dodge::RecvResult(sender, now, data, size);
-            break;
-        case NEVT_HITREACT2:
-            gameplay::melee_hit_react::Receive(sender, data, size);
-            break;
-        case NEVT_MEX: {
-            // melee_beat family-5 ops BQO_* (15..17) on MSG_MEX (beat::Recv is
-            // always fed, matching the pre-bridge behaviour).
-            gameplay::melee_beat::Recv(sender, data, size);
-            // The ext multiplexes into MSG_MEX family 5: duel-parry CLAIM (6),
-            // duel-pin ops (7..10), pull-out QTE (11..14). Everything else is the
-            // exchange window.
-            if (size >= 2 && data[0] == 5) {
-                const uint8_t op = data[1];
-                if (op <= 5) {
-                    // duel ops: LATE 0, ENGAGE 1, SWING 2, END 3, BREAK 4, PLAIN 5
-                    if (!gameplay::melee_duel::Recv(sender, data, size))
-                        gameplay::melee_exchange::Receive(sender, data, size);
-                }
-                else if (op == 6)
-                    gameplay::melee_duel_parry::Recv(sender, static_cast<int>(op), data, size);
-                else if (op >= 7 && op <= 10)
-                    gameplay::melee_duel_pin::Recv(sender, data, size);
-                else if (op >= 11 && op <= 14)
-                    net::match::melee_pullout_bridge::OnEvent(sender, data, size);
-                else
-                    gameplay::melee_exchange::Receive(sender, data, size);
-            } else {
-                gameplay::melee_exchange::Receive(sender, data, size);
+        const EventArgs a{ sender, data, size, ClockMs() };
+        for (const EventEntry& e : kEventTable)
+            if (static_cast<uint8_t>(e.type) == type) {
+                e.fn(a);
+                return;
             }
-            break;
-        }
-        case NEVT_ARMOR_HIT:
-            // MSG_ARMOR_HIT 0x4A: [u8 victim][u8 piece][u8 broke][f32 absorbed][f32 left]
-            gameplay::armor::HitRecv(sender, data, size);
-            break;
-        case NEVT_ARMOR:
-            // MSG_ARMOR 0x42: [f32 total][f32 helmet][f32 vest]
-            gameplay::armor::ArmorRecv(sender, data, size);
-            break;
-        case NEVT_PAIRTEST:   // MSG_PAIRTEST: the dev paired-move test harness
-            gameplay::pairtest::Recv(sender, data, size);
-            break;
-        case NEVT_MV3:
-            // MSG_MV3: the rollback netcore's own packets (inputs / snapshots / control).
-            // mv3-glue owns the netcore instance and its Mv3nIo callbacks.
-            gameplay::mv3_glue::Recv(sender, data, size);
-            break;
-        case NEVT_MOWN:
-            gameplay::melee_drop::Recv(sender, data, size);
-            break;
-        case NEVT_WPNBREAK:
-            gameplay::wpnbreak::Recv(sender, data, size);
-            break;
-        case NEVT_PSYNC:
-            // ext MSG_PSYNC 0x4B: full paired-move wire lifecycle.
-            net::anim::psync::Recv(sender, data, size);
-            break;
-        default:
-            break;
-        }
     }
 
     void Reset()

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // Binary views of the character / gear / sound objects clipfx reads. Modelled
@@ -9,7 +10,7 @@
 namespace engine::types {
 
     // One worn-gear config (a name per gender + priority).
-    struct GearConfig {
+    struct GearConfig : EngineObject {
         std::uint8_t reserved00[0x1a];
         std::int16_t priority;      // +0x1a
         std::uint8_t reserved1C[0x30 - 0x1c];
@@ -23,7 +24,7 @@ namespace engine::types {
     inline constexpr std::uint32_t kGearMax = 20;
 
     // The worn-gear set: configs + their kinds, and a count.
-    struct GearSet {
+    struct GearSet : EngineObject {
         std::uint8_t      reserved000[0x218];
         const GearConfig* configs[kGearMax];   // +0x218
         std::uint32_t     kinds[kGearMax];     // +0x2b8
@@ -33,9 +34,10 @@ namespace engine::types {
     static_assert(offsetof(GearSet, kinds) == 0x2b8);
     static_assert(offsetof(GearSet, count) == 0x308);
 
+
     // The character object fields clipfx reads. Standalone: the interesting
     // fields straddle the Process prefix, so no composition.
-    struct CharacterView {
+    struct CharacterView : EngineObject {
         std::uint8_t  reserved000[0xc0];
         std::uint64_t ownerEntity;    // +0x0c0
         std::uint8_t  reserved0C8[0x1c8 - 0xc8];
@@ -45,7 +47,7 @@ namespace engine::types {
     static_assert(offsetof(CharacterView, gear) == 0x1c8);
 
     // A live sound process (the fields the sidearm check reports).
-    struct SfxParams {
+    struct SfxParams : EngineObject {
         std::uint8_t  reserved000[0x94];
         std::uint32_t id;             // +0x094
         std::uint8_t  reserved098[0x100 - 0x98];
@@ -79,7 +81,7 @@ namespace engine::types {
             std::uint32_t rest      : 22;
         };
     };
-    struct SfxRecord {
+    struct SfxRecord : EngineObject {
         std::uint8_t  reserved00[4];
         SfxFlags      flags;      // +0x04
         std::uint8_t  reserved08[0x0f - 0x08];
@@ -101,7 +103,7 @@ namespace engine::types {
         struct { std::uint8_t type : 7; std::uint8_t flag : 1; };
     };
     // The grain the SFX record offsets to.
-    struct GrainRecord {
+    struct GrainRecord : EngineObject {
         std::uint8_t  reserved000[3];
         GrainTypeBits typeByte;      // +0x03
     };

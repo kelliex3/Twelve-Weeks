@@ -1,9 +1,9 @@
 // sub-diag.cpp - subtitle diagnostics (port of tools/ext/sub_diag.c).
 //
 // The engine's subtitles are its own line queue: a voice line's subtitle leaves
-// by (a) its end time in LineQueue::Update (the fade), (b) Subtitles::ClearUniqueId
+// by (a) its end time in LineQueue::Update (the fade), (b) engine::types::Subtitles::ClearUniqueId
 // (a hard removal of every entry of that voice id, called when a voice instance is
-// stopped before it started) or (c) Subtitles::Clear (level teardown). Hooking the
+// stopped before it started) or (c) engine::types::Subtitles::Clear (level teardown). Hooking the
 // three names which path cuts a line. The hooks preserve the original return value
 // (ClearUniqueId returns a bool its callers may test).
 //
@@ -18,6 +18,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "engine/core/exec/addresses.hpp"
+#include "engine/types/subtitles.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/exec/module.hpp"
 #include "engine/core/exec/patterns.hpp"
@@ -43,56 +44,7 @@ namespace gameplay::sub_diag {
 
         // One displayed subtitle slot: the voice id first, the rest opaque (dumped
         // raw). Stride 0xd8 in the queue's slot array.
-        struct SubtitleSlot {
-            std::uint64_t id;                   ///< <c>0x00</c>: shown voice id (0 = gone)
-            std::uint8_t  reserved08[0xd8 - 0x08];
-        };
-        static_assert(offsetof(SubtitleSlot, id) == 0x00);
-        static_assert(sizeof(SubtitleSlot) == 0xd8);
 
-        // The subtitle line queue the ext validates as one 0xfe0-byte span: the
-        // two displayed slots, then the queued / displayed counts.
-        struct SubtitleQueue {
-            std::uint8_t reserved000[0xe00];
-            SubtitleSlot slots[2];              ///< <c>0xe00</c>: the displayed slots
-            std::uint8_t reservedBeyondSlots[0xfb8 - (0xe00 + 2 * 0xd8)];
-            std::int32_t queued;                ///< <c>0xfb8</c>: lines queued
-            std::int32_t displayed;             ///< <c>0xfbc</c>: lines displayed
-            std::uint8_t reservedFC0[0xfe0 - 0xfc0];
-        };
-        static_assert(offsetof(SubtitleQueue, slots) == 0xe00);
-        static_assert(offsetof(SubtitleQueue, queued) == 0xfb8);
-        static_assert(offsetof(SubtitleQueue, displayed) == 0xfbc);
-        static_assert(sizeof(SubtitleQueue) == 0xfe0);
-
-        // The Subtitles singleton at engine::addresses::kSubtitles: the line queue at
-        // +0x20c78 and the mode byte at +0x22ef9 (the ext's exe+0x8d38010 +
-        // 0x20c78 / exe+0x8d5af09).
-        struct Subtitles {
-            std::uint8_t  reserved00000[0x20c78];
-            SubtitleQueue queue;                ///< <c>0x20c78</c>: the line queue
-            std::uint8_t  reservedToMode[0x22ef9 - (0x20c78 + 0xfe0)];
-            std::uint8_t  modeByte;             ///< <c>0x22ef9</c>: subtitle mode
-        };
-        static_assert(offsetof(Subtitles, queue) == 0x20c78);
-        static_assert(offsetof(Subtitles, modeByte) == 0x22ef9);
-
-        // One entry as Subtitles::Show receives it (a pointer into the queue).
-        struct SubtitleShowEntry {
-            std::uint64_t sid;                  ///< <c>0x00</c>: subtitle id
-            std::uint8_t  reserved08[0x35 - 0x08];
-            std::uint8_t  flag35;               ///< <c>0x35</c>
-            std::uint8_t  reserved36[0x58 - 0x36];
-            std::uint64_t uniqueId;             ///< <c>0x58</c>: voice unique id
-            const char*   text;                 ///< <c>0x60</c>: the subtitle text
-            std::uint8_t  flag68;               ///< <c>0x68</c>
-            std::uint8_t  reserved69[0x70 - 0x69];
-        };
-        static_assert(offsetof(SubtitleShowEntry, sid) == 0x00);
-        static_assert(offsetof(SubtitleShowEntry, flag35) == 0x35);
-        static_assert(offsetof(SubtitleShowEntry, uniqueId) == 0x58);
-        static_assert(offsetof(SubtitleShowEntry, text) == 0x60);
-        static_assert(offsetof(SubtitleShowEntry, flag68) == 0x68);
 
         // ---- tuning -----------------------------------------------------------------
 
@@ -136,7 +88,7 @@ namespace gameplay::sub_diag {
             char from[kReturnAddrCap];
             Ret(__builtin_return_address(0), from, sizeof from);
             if (LOGCAP(g_logged, kMaxHookLines))
-                TO1_LOG("sub diag: Subtitles::Clear(%llu) from %s",
+                TO1_LOG("sub diag: engine::types::Subtitles::Clear(%llu) from %s",
                     static_cast<unsigned long long>(flag), from);
             return g_clear.call<std::uint64_t>(self, flag);
         }
@@ -146,7 +98,7 @@ namespace gameplay::sub_diag {
             char from[kReturnAddrCap];
             Ret(__builtin_return_address(0), from, sizeof from);
             if (LOGCAP(g_logged, kMaxHookLines))
-                TO1_LOG("sub diag: Subtitles::ClearUniqueId(%llx) from %s",
+                TO1_LOG("sub diag: engine::types::Subtitles::ClearUniqueId(%llx) from %s",
                     static_cast<unsigned long long>(id), from);
             return g_clearUniqueId.call<std::uint64_t>(self, id);
         }
@@ -156,10 +108,10 @@ namespace gameplay::sub_diag {
             char from[kReturnAddrCap];
             Ret(__builtin_return_address(0), from, sizeof from);
             if (g_logged++ < kMaxHookLines && p) {
-                const auto* entry = reinterpret_cast<const SubtitleShowEntry*>(p);
+                const auto* entry = reinterpret_cast<const engine::types::SubtitleShowEntry*>(p);
                 const char* text = entry->text && engine::ptr::Readable(entry->text, kTextProbeBytes)
                     ? entry->text : "";
-                TO1_LOG("sub diag: Subtitles::Show sid %llx uniqueId %llx flag35 %d flagD %d text '%.50s' from %s",
+                TO1_LOG("sub diag: engine::types::Subtitles::Show sid %llx uniqueId %llx flag35 %d flagD %d text '%.50s' from %s",
                     static_cast<unsigned long long>(entry->sid),
                     static_cast<unsigned long long>(entry->uniqueId),
                     entry->flag35, entry->flag68, text, from);
@@ -202,7 +154,7 @@ namespace gameplay::sub_diag {
             g_clearUniqueId, reinterpret_cast<void*>(&ClearUniqueIdHook), "ClearUniqueId");
         const bool c = HookAt(Patterns::SubtitlesShowPrologue, engine::addresses::kSubtitlesShow,
             g_show, reinterpret_cast<void*>(&ShowHook), "Show");
-        TO1_LOG("sub diag: Subtitles Clear/ClearUniqueId/Show hooks %s/%s/%s",
+        TO1_LOG("sub diag: engine::types::Subtitles Clear/ClearUniqueId/Show hooks %s/%s/%s",
             a ? "on" : "-", b ? "on" : "-", c ? "on" : "-");
     }
 
@@ -216,8 +168,8 @@ namespace gameplay::sub_diag {
             TO1_LOG("sub diag: slot dump %s (file t2r-sub-diag.txt next to the exe turns it on)", on ? "on" : "off");
         }
         if (!on || logged > kMaxSlotLines) return;
-        const auto* subtitles = engine::exe::At<Subtitles>(engine::addresses::kSubtitles);
-        const SubtitleQueue* queue = &subtitles->queue;
+        const auto* subtitles = engine::exe::At<engine::types::Subtitles>(engine::addresses::kSubtitles);
+        const engine::types::SubtitleQueue* queue = &subtitles->queue;
         if (!engine::ptr::Readable(queue, sizeof *queue)) return;
         const int queued = queue->queued, displayed = queue->displayed;
         if (queued != lastQueued || displayed != lastDisplayed) {
@@ -227,7 +179,7 @@ namespace gameplay::sub_diag {
             logged++;
         }
         for (int i = 0; i < static_cast<int>(std::size(queue->slots)); ++i) {
-            const SubtitleSlot& slot = queue->slots[i];
+            const engine::types::SubtitleSlot& slot = queue->slots[i];
             const std::uint64_t id = slot.id, now = ::engine::frame::Ms();
             if (id != lastSlot[i]) {
                 TO1_LOG("sub diag: slot %d %s id %llx", i, id ? "SHOWN" : "GONE",
@@ -239,8 +191,8 @@ namespace gameplay::sub_diag {
             if (id && now - dumpAt[i] >= kSlotDumpMs) {
                 dumpAt[i] = now;
                 const auto* bytes = reinterpret_cast<const std::uint8_t*>(&slot);
-                char b[sizeof(SubtitleSlot) * 2 + 1];
-                for (std::size_t k = 0; k < sizeof(SubtitleSlot); ++k)
+                char b[sizeof(engine::types::SubtitleSlot) * 2 + 1];
+                for (std::size_t k = 0; k < sizeof(engine::types::SubtitleSlot); ++k)
                     std::snprintf(b + k * 2, sizeof b - k * 2, "%02x", bytes[k]);
                 TO1_LOG("sub diag: slot %d raw %s", i, b);
                 logged++;

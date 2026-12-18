@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "engine/types/process.hpp"
 
 // The GUI2 widget object prefix the mod reads. The engine's widget is larger;
 // these are the fields the mod touches, at the ext's offsets. Every reader
@@ -21,7 +22,7 @@ namespace engine::types {
     inline constexpr int         kWidgetIconArray = 4;
 
     // The widget's base prefix: the vtable pointer every widget starts with.
-    struct WidgetBase {
+    struct WidgetBase : EngineObject {
         std::uintptr_t vtable;                          // +0x00
     };
     static_assert(sizeof(WidgetBase) == sizeof(std::uintptr_t));
@@ -49,7 +50,7 @@ namespace engine::types {
     };
     static_assert(sizeof(WidgetCompositeBits) == 1);
 
-    struct WidgetView {
+    struct WidgetView : EngineObject {
         std::uint8_t  reserved000[0x229];
         WidgetFlagBits flags;                           // +0x229: bit 4 = visible
         std::uint8_t  reserved22a[0x22d - 0x22a];
@@ -77,7 +78,7 @@ namespace engine::types {
     static_assert(sizeof(WidgetView) == kWidgetIconLast);
 
     // The hover byte sits INSIDE the icon scan range, so it is an overlay view.
-    struct WidgetHover {
+    struct WidgetHover : EngineObject {
         std::uint8_t reserved000[0x410];
         std::uint8_t hovered;                           // +0x410: nonzero = under the cursor
     };
@@ -87,5 +88,18 @@ namespace engine::types {
     {
         return w && reinterpret_cast<const WidgetHover*>(w)->hovered != 0;
     }
+
+
+    // The transform of a GUI2 widget: the pivot at +0x20 and the scale at
+    // +0x30 (the first two components are x / y).
+    struct WidgetTransform : EngineObject {
+        std::uint8_t reserved000[0x20];
+        float        pivot[2];      // +0x20
+        std::uint8_t reserved028[0x30 - 0x28];
+        float        scale[4];      // +0x30
+        std::uint8_t reserved040[0x60 - 0x40];
+    };
+    static_assert(offsetof(WidgetTransform, pivot) == 0x20);
+    static_assert(offsetof(WidgetTransform, scale) == 0x30);
 
 } // namespace engine::types

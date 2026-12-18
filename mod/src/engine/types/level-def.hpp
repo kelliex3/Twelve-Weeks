@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // The engine's LevelDefCollection: one fixed-capacity open-addressing hash
@@ -14,7 +15,7 @@
 namespace engine::types {
 
     // One table slot (0x18 bytes). `hash` is the empty sentinel for a free slot.
-    struct LevelDefEntry {
+    struct LevelDefEntry : EngineObject {
         std::uint64_t hash;  ///< <c>0x00</c>: slot hash (0xfffffffffffffffe = empty)
         std::uint64_t key;   ///< <c>0x08</c>: lookup key
         std::uint64_t def;   ///< <c>0x10</c>: pointer to the definition object
@@ -26,7 +27,7 @@ namespace engine::types {
     // The table header. The mod rebuilds the table by filling these fields
     // exactly as the engine's own init does, so they are named rather than
     // addressed as base + 0xNN.
-    struct LevelDefTable {
+    struct LevelDefTable : EngineObject {
         LevelDefEntry* entries;       ///< <c>0x00</c>: slot array
         LevelDefEntry* entriesEnd;    ///< <c>0x08</c>: entries + capacity (zeroed tail)
         std::uint64_t  size;          ///< <c>0x10</c>: 64-bit capacity view (init writes capacity)
@@ -47,7 +48,7 @@ namespace engine::types {
     // The table sits this far into the collection object.
     inline constexpr std::size_t kLevelDefTableOffset = 0x5dd8;
 
-    struct LevelDefCollection {
+    struct LevelDefCollection : EngineObject {
         std::uint8_t   reserved[kLevelDefTableOffset];  ///< <c>0x00</c>: rest of the collection
         LevelDefTable  table;                           ///< <c>0x5dd8</c>: the hash table header
     };

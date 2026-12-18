@@ -19,25 +19,8 @@
 #include <algorithm>
 #include <cstddef>
 
-template<std::size_t N>
-struct fixed_string {
-    char data[N]{};
-    constexpr fixed_string(const char (&str)[N]) {
-        std::copy_n(str, N, data);
-    }
-    constexpr operator const char*() const { return data; }
-};
-
-struct DcValue
-{
-	uint64_t val[64];
-};
-
-struct ScriptCFunc
-{
-	void** c_func_caller;
-	void* c_script_func;
-};
+// The DC interpreter ABI types live with the engine types.
+#include "engine/types/dc.hpp"
 
 enum BoxedValueType : uint16_t {
 	kInvalid = 0, // 0x00
@@ -364,17 +347,6 @@ namespace DC
 
 	// A native's answer word: the engine's conventions on val[0] - a bool in
 	// the low byte, a float in the low dword, ~0 = refused.
-	struct DcAnswer {
-		uint64_t raw = ~uint64_t{ 0 };
-		constexpr bool     Valid() const noexcept { return raw != ~uint64_t{ 0 }; }
-		constexpr bool     Bool()  const noexcept { return (raw & 0xff) != 0; }
-		constexpr bool     True()  const noexcept { return Valid() && Bool(); }
-		constexpr uint32_t U32()   const noexcept { return static_cast<uint32_t>(raw); }
-		constexpr int32_t  I32()   const noexcept { return static_cast<int32_t>(raw); }
-		constexpr int64_t  I64()   const noexcept { return std::bit_cast<int64_t>(raw); }
-		constexpr float    F32()   const noexcept { return std::bit_cast<float>(U32()); }
-	};
-
 	// A DC answer's boolean low byte (the engine packs bool answers there).
 	inline bool AnswerBool(uint64_t a) noexcept { return DcAnswer{ a }.Bool(); }
 	// True only when the native answered (not -1) and its bool is set.
@@ -572,6 +544,8 @@ namespace PLAYER
 
 	// Raw player queries, arg-count preserving (the native sees argc).
 	template <typename... Args> uint64_t IS_CROUCHED(Args... a) { return DC::Call<"player-is-crouched?">(a...); }
+	// player-is-supine?
+	template <typename... Args> uint64_t IS_SUPINE(Args... a) { return DC::Call<"player-is-supine?">(a...); }
 	template <typename... Args> uint64_t IS_AIMING(Args... a) { return DC::Call<"player-is-aiming?">(a...); }
 	template <typename... Args> uint64_t HAS_WEAPON(Args... a) { return DC::Call<"has-weapon?">(a...); }
 	// get-player-weapon-ammo-in-clip [weapon]
@@ -601,6 +575,9 @@ namespace CAMERA
 	// The game camera's vertical FOV in degrees (0 when the native refuses).
 	float GET_FOV_DEGREES();
 	void SET_OVERLAY(StringId64 overlay);
+	// camera-cancel-aim-override / camera-aim-override-direction(yawDeg, pitchDeg)
+	uint64_t CANCEL_AIM_OVERRIDE();
+	uint64_t AIM_OVERRIDE_DIRECTION(float yawDeg, float pitchDeg);
 	void OVERRIDE_FOV(float fov);
 	void SET_CAMERA_POSITION(Vector3 pos, Quaternion rot);
 	// camera-animation-enable <...> - a camera shake / animation (argc preserved).

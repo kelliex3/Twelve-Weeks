@@ -24,6 +24,24 @@
 
 namespace net::match::melee_bridge {
 
+    // The MSG_MEX family-5 multiplex header (ext melee_beat / melee_duel layout):
+    // [u8 family 5][u8 op]. The ops are routed in melee-bridge.cpp.
+    namespace wire {
+#pragma pack(push, 1)
+        struct MexHeader {
+            uint8_t family;   // kMexFamily
+            uint8_t op;
+        };
+#pragma pack(pop)
+        inline constexpr uint8_t kMexFamily = 5;
+        enum MexOp : uint8_t {
+            kDuelLate = 0, kDuelEngage, kDuelSwing, kDuelEnd, kDuelBreak, kDuelPlain,
+            kParryClaim,
+            kPinFirst = 7, kPinLast = 10,
+            kPulloutFirst = 11, kPulloutLast = 14,
+        };
+    }
+
     // Master gate. The wire / hit / dodge paths are live; see the gates above for what is not.
     inline constexpr bool kEnabled = true;
 

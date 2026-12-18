@@ -174,14 +174,10 @@ namespace gameplay::barrelcheck {
             uint32_t id = 0;
             bool     blocked = false;
         };
-        constexpr uintptr_t kProjectileBulletArgs = 0x6C0;
         constexpr unsigned  kLatchedSlots = 8;
-        // The bullet args' process: the Process prefix starts at +0x6C0.
-        struct BulletArgs {
-            std::uint8_t        reserved000[kProjectileBulletArgs];
-            engine::types::Process process;   // +0x6C0
-        };
-        static_assert(offsetof(BulletArgs, process) == kProjectileBulletArgs);
+        // The bullet args view lives in engine/types/process.hpp.
+        using engine::types::BulletArgs;
+        constexpr uintptr_t kProjectileBulletArgs = engine::types::kProjectileBulletArgs;
         std::mutex        s_latchLock;
         LatchedProjectile s_latched[kLatchedSlots];
         unsigned          s_latchNext = 0;

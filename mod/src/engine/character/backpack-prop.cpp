@@ -179,7 +179,7 @@ namespace engine::backpack_prop {
             && engine::ptr::Readable(reinterpret_cast<uintptr_t>(slot), sizeof(HandleSlot))) {
             auto* prop = reinterpret_cast<BackpackPropProcess*>(slot->process);
             if (prop && engine::ptr::Readable(reinterpret_cast<uintptr_t>(prop), 0x618)
-                && prop->process.id == ctrl->handleId)
+                && prop->id == ctrl->handleId)
                 s.vis = prop->visible != 0;
         }
         return s;

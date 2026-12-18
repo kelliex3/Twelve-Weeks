@@ -80,12 +80,12 @@ static constexpr long kAnimReacquireFrames = 3;
 // animates itself) drags it around on root motion.
 static uintptr_t EmitBindPoseList(uintptr_t a3) {
     auto* cld = reinterpret_cast<engine::types::AnimCmdListDesc*>(a3);
-    const uintptr_t buf = cld->commands;
+    const uintptr_t buf = reinterpret_cast<uintptr_t>(cld->commands);
     const uint32_t  cursorIn = cld->cursor;
     if (!San(buf)) return 0;
 
-    uint32_t out[6];
-    engine::types::AnimCmdWriter w{ out, 0 };
+    uint32_t out[6] = {};
+    engine::types::AnimCmdWriter w{ {}, out, 0 };   // {} = the EngineObject base
     w.Put(MakeCmd(OP_HEADER, 2)); w.Put(1);   // exactly one pose slot
     w.Put(MakeCmd(OP_EMPTY,  2)); w.Put(0);   // real producer -> slot 0, always finite
     w.Put(MakeCmd(OP_TERM,   2)); w.Put(0);   // terminator last; publishes slot 0
@@ -226,8 +226,8 @@ static uintptr_t __fastcall hk_PostAnim(uintptr_t obj) {
             }
             if (got) {
                 const auto* pa = reinterpret_cast<const engine::types::PostAnimObject*>(obj);
-                const auto* ps = San(pa->poseSource)
-                    ? reinterpret_cast<const engine::types::PoseSource*>(pa->poseSource) : nullptr;
+                const auto* ps = San(reinterpret_cast<uintptr_t>(pa->poseSource))
+                    ? pa->poseSource : nullptr;
                 auto* entries = ps ? ps->entries : nullptr;
                 if (San(reinterpret_cast<uintptr_t>(entries)))
                     for (int idx = 1; idx <= 5; ++idx) {      // write spinea..neck local quats

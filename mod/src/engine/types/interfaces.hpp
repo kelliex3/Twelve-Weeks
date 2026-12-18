@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/vtable.hpp"
+#include "engine/types/process.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,10 +20,10 @@
 //     unknown gaps are simply not listed);
 //   - Resolve() validates the slot exactly as vtable::Function does.
 //
-// Nothing includes this yet; engine/core/vtable.hpp remains the one in use
-// until each interface is verified against the shipped exe.
+// Lives with the object views it describes; engine/core/vtable.hpp remains
+// the one in use until each interface is verified against the shipped exe.
 
-namespace engine::vtable2 {
+namespace engine::types::interfaces {
 
     // One vtable entry: byte offset + exact signature.
     template <std::size_t Offset, typename Fn>
@@ -41,7 +42,7 @@ namespace engine::vtable2 {
 
     // A sparse interface description: the slots we have verified, nothing else.
     // Example:
-    //     struct Character : Interface<Character> {
+    //     struct Character : Interface<Character>, EngineObject {
     //         using GetLook    = Slot<0x390, std::uint64_t (*)(void*)>;
     //         using GetPropSet = Slot<0x620, std::uint8_t* (*)(void*)>;
     //     };
@@ -51,7 +52,7 @@ namespace engine::vtable2 {
     };
 
     // The engine classes modelled so far (mirrors vtable_slots::character).
-    struct Character : Interface<Character> {
+    struct Character : Interface<Character>, EngineObject {
         using GetLook    = Slot<0x390, std::uint64_t (*)(void*)>;
         using BuildInfo  = Slot<0x508, void (*)(void*, void*, void*)>;
         using GetPropSet = Slot<0x620, std::uint8_t* (*)(void*)>;
@@ -59,13 +60,13 @@ namespace engine::vtable2 {
         using HeldWeapon = Slot<0xD38, std::uint64_t (*)(void*)>;
     };
 
-    struct EffectControl : Interface<EffectControl> {
+    struct EffectControl : Interface<EffectControl>, EngineObject {
         using FireEffect = Slot<0x48, void* (*)(void*, void*, void*)>;
     };
 
-    struct BackpackAnimCtrl : Interface<BackpackAnimCtrl> {
+    struct BackpackAnimCtrl : Interface<BackpackAnimCtrl>, EngineObject {
         using Enter = Slot<0xb8, void (*)(void*, std::uint64_t, std::uint64_t)>;
         using Leave = Slot<0xc0, void (*)(void*, std::uint64_t)>;
     };
 
-} // namespace engine::vtable2
+} // namespace engine::types::interfaces

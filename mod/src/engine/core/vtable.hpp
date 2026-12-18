@@ -43,4 +43,23 @@ namespace engine::vtable {
         return reinterpret_cast<Fn>(entry);
     }
 
+    // A known vtable (not reached through an object): the entry at a byte offset.
+    inline void* Entry(void* const* vt, std::size_t byteOffset) noexcept
+    {
+        if (!vt || !engine::ptr::Readable(reinterpret_cast<std::uintptr_t>(vt) + byteOffset,
+                                         sizeof(void*)))
+            return nullptr;
+        return vt[byteOffset / sizeof(void*)];
+    }
+
+    // The entry as a typed callable; nullptr unless it is executable code.
+    template <typename Fn>
+    Fn FunctionOf(void* const* vt, std::size_t byteOffset) noexcept
+    {
+        void* entry = Entry(vt, byteOffset);
+        if (!entry || !engine::ptr::Executable(reinterpret_cast<std::uintptr_t>(entry)))
+            return nullptr;
+        return reinterpret_cast<Fn>(entry);
+    }
+
 } // namespace engine::vtable

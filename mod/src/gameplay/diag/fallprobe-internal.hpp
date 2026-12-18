@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "engine/types/settings.hpp"
 
 // The seam inside fallprobe: the fall-fix half (fallprobe-fix.cpp, the kill
 // thresholds and the G rewrite) and the logging half (fallprobe-probe.cpp, the
@@ -19,16 +20,9 @@ namespace gameplay::fallprobe::detail {
     //   +0x04 speed    the fast-fall kill speed (x4)
     //   +0x14 lethalH  the +0x278 fall-height compare
     //   +0x18 g        the shared G readers
-    struct LethalFallTuning {
-        float dieMin;      // +0x00
-        float speed[4];    // +0x04
-        float lethalH;     // +0x14
-        float g;           // +0x18
-    };
-    static_assert(sizeof(LethalFallTuning) == 0x1c);
-    static_assert(offsetof(LethalFallTuning, speed) == 0x04);
-    static_assert(offsetof(LethalFallTuning, lethalH) == 0x14);
-    static_assert(offsetof(LethalFallTuning, g) == 0x18);
+
+    // The engine tuning block lives in engine/types/settings.hpp.
+    using engine::types::LethalFallTuning;
 
     // The cave, once the fall-fix half has allocated it (nullptr before).
     LethalFallTuning* FallTuning() noexcept;

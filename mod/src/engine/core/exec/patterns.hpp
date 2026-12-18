@@ -103,6 +103,16 @@ namespace Patterns {
 	// restored movs, the cmp against the forced art slot and the je that skips the spawn.
 	TO1_PATTERN(PlayerBackpackAnimCtrl_PickSite, L"48 8b bc 24 68 02 00 00 48 8b b4 24 60 02 00 00 4c 39 bc 24 98 01 00 00 0f 84 ?? ?? ?? ??");
 
+	// The pull-out supine hooks (net/match/melee/melee-pullout-supine.cpp).
+	TO1_PATTERN(CharacterProne_SetSupine, L"48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 20");
+	TO1_PATTERN(CharacterProne_GoProne, L"40 55 53 56 57 41 54 41 56 41 57 48 8d 6c 24 f0");
+
+	// The paired-move hold hooks (net/match/melee/paired-hooks.cpp).
+	TO1_PATTERN(PairedHooks_CtrlClear, L"48 89 5c 24 18 55 56 57 48 83 ec 40");
+	TO1_PATTERN(PairedHooks_ListClear, L"48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18");
+	TO1_PATTERN(PairedHooks_SetHp, L"48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20");
+	TO1_PATTERN(PairedHooks_PeerDead, L"56 57 48 81 EC 28 04 00 00 48 8B 05 ?? ?? ?? ?? 48 31 E0");
+
 	TO1_PATTERN(EngineComponents_s_table, L"48 89 74 24 20 41 54 41 56 41 57 48 83 ec 30 8b f1 45 8b f8 4c 8d 25 ?? ?? ?? ?? 4c 8b f2 48 85 d2 0f 84 ?? ?? ?? ??", +0x14);
 	TO1_PATTERN(CommonGame_GameInit, L"40 53 48 83 ec 30 48 8b d9 48 8d 4c 24 20 e8 ?? ?? ?? ?? 8b 10 85 d2 7e 11 c5 f8 10 00 c5 f8 11 03 48 8b c3 48 83 c4 30 5b c3");
 	TO1_PATTERN(CommonGame_CommonGameLoop_GameDebugUpdate, L"48 8d 4d 08 e8 ?? ?? ?? ?? c7 44 24 30 01 00 00 00 4c", +0x51);

@@ -50,6 +50,18 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kProcessEventSender   = 0x15734d0; // the process event sender
     inline constexpr std::uintptr_t kSetParentMsgBuilder  = 0x14cfc60; // set-parent argument builder
 
+    // ---- paired-move hold hooks (net/match/melee/paired-hooks.cpp) ---------------------
+    inline constexpr std::uintptr_t kPairedCompVt = 0x2ca7958;  // the comp vtable
+    inline constexpr std::uintptr_t kPairedStart  = 0x2028660;  // death start
+    inline constexpr std::uintptr_t kPairedCtrl   = 0x20280a0;  // clear ctrl (PairedHooks_CtrlClear)
+    inline constexpr std::uintptr_t kPairedList   = 0x2029960;  // clear list (PairedHooks_ListClear)
+    inline constexpr std::uintptr_t kPairedSetHp  = 0x1fecf70;  // set hp (PairedHooks_SetHp)
+    inline constexpr std::uintptr_t kPairedDead   = 0x500b0;    // peer dead (PairedHooks_PeerDead)
+
+    // ---- pull-out supine hooks (net/match/melee/melee-pullout-supine.cpp) --------------
+    inline constexpr std::uintptr_t kSetSupine = 0xa68270;  // CharacterProne::SetSupine(cp, u8 on)
+    inline constexpr std::uintptr_t kGoProne   = 0xcdcf90;  // GoProne(ctrl, int mode, u8, u8, float, u8)
+
     // ---- pathfind request handles (net/match/player/net-player-spawn.cpp) ----------------
     inline constexpr std::uintptr_t kPathfindManager = 0x93BD110;             // PathfindManager object
     inline constexpr std::uintptr_t kPathfindManagerRemoveRequest = 0x1CE2320; // (manager, &handle)

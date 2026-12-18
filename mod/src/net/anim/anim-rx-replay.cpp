@@ -244,7 +244,7 @@ uintptr_t ReplayOntoNpc(uintptr_t ac, uintptr_t ctx, uintptr_t a3,
     if (rxSlot >= 0 && PuppetSuspended(rxSlot))
         return 0;
     auto* cld = reinterpret_cast<engine::types::AnimCmdListDesc*>(a3);
-    const uintptr_t buf = cld->commands;
+    const uintptr_t buf = reinterpret_cast<uintptr_t>(cld->commands);
     const uint32_t  cursorIn = cld->cursor;
     if (!San(buf)) return 0;
     // Feather masks must be built against the SENDER's rig, not the puppet's (the

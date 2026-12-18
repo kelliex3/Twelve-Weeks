@@ -455,6 +455,16 @@ namespace CAMERA
         return DC::Call<"camera-locator">(0);
     }
 
+    uint64_t CANCEL_AIM_OVERRIDE()
+    {
+        return DC::Call<"camera-cancel-aim-override">();
+    }
+
+    uint64_t AIM_OVERRIDE_DIRECTION(float yawDeg, float pitchDeg)
+    {
+        return DC::Call<"camera-aim-override-direction">(yawDeg, pitchDeg);
+    }
+
     float GET_FOV_DEGREES()
     {
         const DC::DcAnswer ans{ DC::Call<"camera-get-fov-degrees">() };

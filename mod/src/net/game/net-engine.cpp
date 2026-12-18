@@ -29,8 +29,6 @@ namespace net::engine {
     using ::engine::types::PlayerBodyView;
     using ::engine::types::PlayerGunSideView;
     using ::engine::types::PlayerIkView;
-    using ::engine::types::PlayerInventoryView;
-    using ::engine::types::PlayerMeleeView;
     using ::engine::types::PlayerVTable;
     using ::engine::types::Process;
     using ::engine::types::WeaponList;
@@ -46,7 +44,7 @@ namespace net::engine {
     void ForceMeleeAction(uintptr_t player, StringId64 sid)
     {
         if (!player) return;
-        auto* pl = reinterpret_cast<PlayerMeleeView*>(player);
+        auto* pl = reinterpret_cast<Player*>(player);
         const ::engine::types::MeleeController* ctrl = pl->meleeController;
         if (!ctrl || !ctrl->vtable || !ctrl->vtable->stopAction) return;
         reinterpret_cast<void(__fastcall*)(uintptr_t, uint64_t)>(ctrl->vtable->stopAction)(
@@ -91,7 +89,7 @@ namespace net::engine {
     {
         if (!process) return 0;
 
-        const auto* inv = reinterpret_cast<const PlayerInventoryView*>(process);
+        const auto* inv = reinterpret_cast<const Player*>(process);
         const WeaponList* list = inv->weapons;
         if (!list) return 0;
 
@@ -170,7 +168,7 @@ namespace net::engine {
     {
         if (playerPtr == 0) return 0;
         const auto* pl = reinterpret_cast<const Player*>(playerPtr);
-        const auto* vt = reinterpret_cast<const PlayerVTable*>(pl->process.vtable);
+        const auto* vt = reinterpret_cast<const PlayerVTable*>(pl->vtable);
         if (!vt || !vt->getMeleeAction) return 0;
         const uintptr_t result =
             reinterpret_cast<uintptr_t(__fastcall*)(uintptr_t)>(vt->getMeleeAction)(playerPtr);

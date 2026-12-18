@@ -25,6 +25,7 @@
 // camera *modification* or a track evaluator (that larger gap is in PHASE1.md §5).
 // FOV is not captured here; the ext reads it separately from camera-get-fov-degrees.
 
+#include "engine/types/process.hpp"
 #include "engine/core/math.hpp"
 
 #include <cmath>
@@ -61,22 +62,9 @@ namespace engine::render_camera {
 
   // ---- engine-facing API --------------------------------------------------------
 
-  // The local player's camera manager (ext IcamManager).
-  struct IcamManager {
-      std::uint8_t   reserved000[0x94];
-      std::int32_t   generation;      // +0x94
-      std::uint8_t   reserved098[0x130 - 0x98];
-      std::uintptr_t mainCamera;      // +0x130 the main view's camera destination
-  };
-  static_assert(offsetof(IcamManager, generation) == 0x94);
-  static_assert(offsetof(IcamManager, mainCamera) == 0x130);
-
-  // The icam slot the manager is reached through: the manager at +8.
-  struct IcamSlot {
-      std::uintptr_t reserved0;
-      IcamManager*   manager;         // +0x08
-  };
-  static_assert(offsetof(IcamSlot, manager) == 0x08);
+  // The camera manager object views live in engine/types/process.hpp.
+  using IcamManager = engine::types::IcamManager;
+  using IcamSlot    = engine::types::IcamSlot;
 
   // The local player's camera manager (ext IcamManager), or nullptr.
   IcamManager* Manager();

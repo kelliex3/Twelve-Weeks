@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // The engine's SettingsControl: the global settings slot pool (the exe global
@@ -12,6 +13,18 @@
 // settings probe / fail-soft / guard reads, every field carries its engine
 // offset, and a static_assert pins it.
 namespace engine::types {
+    // The fall system's tuning block (dieMin +0x00, speed +0x04, lethalH +0x14, g +0x18).
+    struct LethalFallTuning {
+        float dieMin;      // +0x00
+        float speed[4];    // +0x04
+        float lethalH;     // +0x14
+        float g;           // +0x18
+    };
+    static_assert(sizeof(LethalFallTuning) == 0x1c);
+    static_assert(offsetof(LethalFallTuning, speed) == 0x04);
+    static_assert(offsetof(LethalFallTuning, lethalH) == 0x14);
+    static_assert(offsetof(LethalFallTuning, g) == 0x18);
+
 
     // Pools (buckets) the control tracks - the ext's 75.
     inline constexpr std::uint32_t kSettingsBuckets = 0x4b;
@@ -46,7 +59,7 @@ namespace engine::types {
 
     // The settings pool object the VOIP owner reads: a ready flag and the
     // per-group user scale (group <= 0x40).
-    struct VoipGroupSettings {
+    struct VoipGroupSettings : EngineObject {
         std::uint8_t reserved000[0x80];
         std::uint8_t ready;              // +0x80
         std::uint8_t reserved081[0x1d8f8 - 0x81];
@@ -57,7 +70,7 @@ namespace engine::types {
 
     // One sound bank in the VOIP owner's list: its magic ('SBlk'), entry count
     // and the next bank.
-    struct SoundBank {
+    struct SoundBank : EngineObject {
         std::uint32_t  magic;        // +0x000
         std::uint8_t   reserved004[0x1d8 - 0x04];
         std::uint16_t  count;        // +0x1d8

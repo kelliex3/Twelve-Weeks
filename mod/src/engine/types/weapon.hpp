@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // Typed views of the held-weapon process, the item controller and the weapon
@@ -11,7 +12,7 @@ namespace engine::types {
 
     // The held-weapon process fields the mod reads: the art def sid and the
     // launch data the fire-shot event replicates.
-    struct WeaponView {
+    struct WeaponView : EngineObject {
         std::uint8_t  reserved000[0x840];
         std::uint64_t artDefSid;          // +0x840
         std::uint8_t  reserved848[0xDB0 - 0x848];
@@ -32,7 +33,7 @@ namespace engine::types {
     static_assert(offsetof(WeaponView, launchVelocity) == 0xF40);
 
     // The player's item / weapon controller.
-    struct ItemController {
+    struct ItemController : EngineObject {
         std::uint8_t   reserved00[0x68];
         std::uintptr_t owner;             // +0x68
         std::uintptr_t handle;            // +0x70  handle slot (slot+0x8 = process)
@@ -51,21 +52,15 @@ namespace engine::types {
     static_assert(offsetof(ItemController, valid) == 0x88);
 
     // The weapon list hanging off the player: a count then the entries.
-    struct WeaponList {
+    struct WeaponList : EngineObject {
         std::uint8_t  reserved000[0xA0];
         std::uint32_t count;             // +0xA0
     };
     static_assert(offsetof(WeaponList, count) == 0xA0);
 
-    // The player slot that points at the weapon list.
-    struct PlayerInventoryView {
-        std::uint8_t reserved000[0x3020];
-        WeaponList*  weapons;            // +0x3020
-    };
-    static_assert(offsetof(PlayerInventoryView, weapons) == 0x3020);
 
     // The fire-args object hk_Shot reads: the shooter instance id.
-    struct FireArgsView {
+    struct FireArgsView : EngineObject {
         std::uint8_t  reserved00[0x48];
         std::uint32_t ownerInstance;     // +0x48
     };

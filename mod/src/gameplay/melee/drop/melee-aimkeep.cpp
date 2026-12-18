@@ -97,7 +97,7 @@ namespace gameplay::melee_aimkeep {
         void Cancel()
         {
             if (!g.ovr) return;
-            DC::Call<"camera-cancel-aim-override">();
+            CAMERA::CANCEL_AIM_OVERRIDE();
             g.ovr = 0;
         }
 
@@ -219,7 +219,7 @@ namespace gameplay::melee_aimkeep {
         if (sp > cap) sp = cap; if (sp < -cap) sp = -cap;
         const float ty = Wrap(y + sy), tp = p + sp;
         const float a = -ty, b = tp;   // (-yaw, pitch): the A/B-proven argument order
-        DC::Call<"camera-aim-override-direction">(a, b);
+        CAMERA::AIM_OVERRIDE_DIRECTION(a, b);
         g.ovr = 1;
         ++g.frames;
     }
@@ -254,7 +254,7 @@ namespace gameplay::melee_aimkeep {
     }
     void SetAim(float yaw, float pitch) noexcept
     {
-        DC::Call<"camera-aim-override-direction">(-yaw, pitch);
+        CAMERA::AIM_OVERRIDE_DIRECTION(-yaw, pitch);
         g.ovr = 1;
     }
     bool AimFree() noexcept

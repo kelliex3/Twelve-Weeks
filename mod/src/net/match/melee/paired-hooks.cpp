@@ -1,6 +1,12 @@
 // Native owner of tools/ext/paired.c's vdf_* hooks and t2r-ext.c's
 // set_hp_hook / peer_dead_hook. Pure gates live in paired-hold-core.hpp.
 
+#include "engine/types/process.hpp"
+#include "engine/core/vtable.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/exec/patterns.hpp"
+#include "engine/core/exec/scan.hpp"
 #include "net/match/melee/paired-hooks.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (TO1_LOG in templates)
@@ -11,7 +17,7 @@
 #include "net/anim/paired.hpp"
 #include "net/match/melee/paired-hold-core.hpp"
 
-#include <windows.h>
+
 
 #include <safetyhook.hpp>
 
@@ -26,36 +32,12 @@ namespace net::anim::paired::hold {
 
         namespace core = net::anim::paired::hold::core;
 
-        // Pinned exe offsets (ext: VDF_COMP_VT, VDF_DEATH_STATE and the five
-        // function bases). All VAs are relative to 0x140000000.
-        constexpr uintptr_t kCompVtRva = 0x2ca7958;
-        constexpr uintptr_t kStartRva  = 0x2028660;
-        constexpr uintptr_t kCtrlRva   = 0x20280a0;
-        constexpr uintptr_t kListRva   = 0x2029960;
-        constexpr uintptr_t kSetHpRva  = 0x1fecf70;
-        constexpr uintptr_t kDeadRva   = 0x500b0;
-        constexpr uint64_t  kDeathState = 0xb05f8bdc266380cdULL;
-
-        static const uint8_t kCtrlPrologue[12] = {
-            0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57, 0x48, 0x83, 0xec, 0x40
-        };
-        static const uint8_t kListPrologue[15] = {
-            0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c, 0x24, 0x10,
-            0x48, 0x89, 0x74, 0x24, 0x18
-        };
-        static const uint8_t kSetHpPrologue[15] = {
-            0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10,
-            0x57, 0x48, 0x83, 0xEC, 0x20
-        };
-        static const uint8_t kDeadPrologue[19] = {
-            0x56, 0x57, 0x48, 0x81, 0xEC, 0x28, 0x04, 0x00, 0x00,
-            0x48, 0x8B, 0x05, 0x00, 0x86, 0x0E, 0x00, 0x48, 0x31, 0xE0
-        };
-
         uint8_t* Base() noexcept
         {
-            return reinterpret_cast<uint8_t*>(::GetModuleHandleW(nullptr));
+            return reinterpret_cast<uint8_t*>(engine::exe::GameModule());
         }
+
+        constexpr uint64_t kDeathState = 0xb05f8bdc266380cdULL;
 
         template <typename T>
         bool Load(uintptr_t at, T& out) noexcept
@@ -75,43 +57,47 @@ namespace net::anim::paired::hold {
         // its class vtable and by its back-reference to the player.
         uint8_t* DeathComp(uint8_t* me) noexcept
         {
-            uintptr_t comp = 0;
-            if (!me || !Load(reinterpret_cast<uintptr_t>(me) + 0x2fd0, comp))
+            auto* pl = reinterpret_cast<engine::types::Player*>(me);
+            if (!pl || !engine::ptr::Readable(
+                    reinterpret_cast<uintptr_t>(pl) + offsetof(engine::types::Player, deathActionCtrl), 8))
                 return nullptr;
+            auto* comp = pl->deathActionCtrl;
             if (!comp || !engine::ptr::Readable(comp, 0x240))
                 return nullptr;
             const uint8_t* exe = Base();
             if (!exe)
                 return nullptr;
-            uintptr_t vptr = 0, back = 0;
-            if (!Load(comp, vptr) || !Load(comp + 0x118, back))
-                return nullptr;
-            if (vptr != reinterpret_cast<uintptr_t>(exe + kCompVtRva) || back != reinterpret_cast<uintptr_t>(me))
+            // the engine's own vtable accessor, like the other Process objects
+            if (engine::vtable::Of(comp)
+                    != reinterpret_cast<void* const*>(exe + engine::addresses::kPairedCompVt)
+                || comp->owner != reinterpret_cast<uintptr_t>(me))
                 return nullptr;
             return reinterpret_cast<uint8_t*>(comp);
         }
 
         uint8_t* AnimList(uint8_t* me) noexcept
         {
-            uintptr_t list = 0;
-            if (!me || !Load(reinterpret_cast<uintptr_t>(me) + 0x50b8, list))
+            auto* pl = reinterpret_cast<engine::types::Player*>(me);
+            if (!pl || !engine::ptr::Readable(
+                    reinterpret_cast<uintptr_t>(pl) + offsetof(engine::types::Player, animList), 8))
                 return nullptr;
-            return reinterpret_cast<uint8_t*>(list);
+            return reinterpret_cast<uint8_t*>(pl->animList);
         }
 
         uint64_t DeathState(uint8_t* me) noexcept
         {
-            uintptr_t m = 0, st = 0, d = 0;
-            if (!me || !Load(reinterpret_cast<uintptr_t>(me) + 0x98, m) || !m)
+            using namespace engine::types;
+            auto* proc = reinterpret_cast<Process*>(me);
+            if (!proc || !engine::ptr::Readable(
+                    reinterpret_cast<uintptr_t>(proc) + offsetof(Process, deathState), 8))
                 return 0;
-            if (!Load(m, st) || !st)
+            const auto* h = reinterpret_cast<const DeathStateHolder*>(proc->deathState);
+            if (!h || !h->state || !engine::ptr::Readable(h->state, sizeof(DeathStateRef)))
                 return 0;
-            if (!Load(st + 0x10, d) || !d)
+            const auto* st = reinterpret_cast<const DeathStateRef*>(h->state);
+            if (!st->data || !engine::ptr::Readable(st->data, sizeof(DeathStateData)))
                 return 0;
-            uint64_t name = 0;
-            if (!Load(d + 0x18, name))
-                return 0;
-            return name;
+            return reinterpret_cast<const DeathStateData*>(st->data)->name;
         }
 
         int SlotOfEnginePtr(uintptr_t proc) noexcept
@@ -126,15 +112,20 @@ namespace net::anim::paired::hold {
             return -1;
         }
 
-        int SlotOfComp(uintptr_t comp) noexcept
+        int SlotOfComp(engine::types::DeathActionComp* comp) noexcept
         {
-            if (!comp || !engine::ptr::Readable(comp + 0x40, 8))
+            if (!comp || !engine::ptr::Readable(
+                    reinterpret_cast<uintptr_t>(comp) + offsetof(engine::types::DeathActionComp, hp), 8))
                 return -1;
             for (int s = 0; s < kMaxNetPlayers; ++s) {
                 const NetPlayer& p = NetPlayers::BySlot(s);
                 const uintptr_t proc = p.Ptr();
-                uintptr_t hc = 0;
-                if (p.IsActiveRemote() && proc && Load(proc + 0x610, hc) && hc == comp)
+                if (!p.IsActiveRemote() || !proc
+                    || !engine::ptr::Readable(
+                        proc + offsetof(engine::types::Player, deathCompRef), 8))
+                    continue;
+                const auto* pl = reinterpret_cast<const engine::types::Player*>(proc);
+                if (pl->deathCompRef == comp)
                     return s;
             }
             return -1;
@@ -185,20 +176,19 @@ namespace net::anim::paired::hold {
             uint32_t  uid = 0;
         } g_held;
 
-        void __fastcall HkDeathStart(uint8_t* ctrl, uint64_t layer, uint8_t* action)
+        void __fastcall HkDeathStart(uint8_t* ctrl, uint64_t layer, engine::types::DeathAction* action)
         {
             const core::Gate g = Gate();
             uint8_t* me = Local();
             if (action && ctrl == DeathComp(me) && OwnHoldActive(g)
-                && engine::ptr::Writable(reinterpret_cast<uintptr_t>(action) + 0x38, 24)) {
-                const uintptr_t fts = *reinterpret_cast<const uintptr_t*>(action + 0x48);
+                && engine::ptr::Writable(reinterpret_cast<uintptr_t>(action) + offsetof(engine::types::DeathAction, a38), 24)) {
                 // Only a real FadeToState action plays an animation. The inert
-                // move-action the ragdoll itself starts has +0x38/+0x40/+0x48
-                // all null; withholding that one re-queued the ragdoll forever.
-                if (fts && engine::ptr::Readable(fts, 0x18)) {
-                    *reinterpret_cast<uintptr_t*>(action + 0x48) = 0;
-                    *reinterpret_cast<uintptr_t*>(action + 0x40) = 0;
-                    *reinterpret_cast<uintptr_t*>(action + 0x38) = 0;
+                // move-action the ragdoll itself starts has a38/a40/fts all
+                // null; withholding that one re-queued the ragdoll forever.
+                if (action->fts && engine::ptr::Readable(action->fts, 0x18)) {
+                    action->fts = 0;
+                    action->a40 = 0;
+                    action->a38 = 0;
                 }
             }
             g_startHook.fastcall<void>(ctrl, layer, action);
@@ -223,13 +213,15 @@ namespace net::anim::paired::hold {
             g_listClearHook.fastcall<void>(list, layer);
         }
 
-        void __fastcall HkSetHp(uint8_t* comp, int32_t hp)
+        void __fastcall HkSetHp(engine::types::DeathActionComp* comp, int32_t hp)
         {
             if (hp < 1 && g_setHpHook) {
                 const core::Gate g = Gate();
-                const int slot = SlotOfComp(reinterpret_cast<uintptr_t>(comp));
-                int32_t current = 0;
-                const bool readable = Load(reinterpret_cast<uintptr_t>(comp) + 0x40, current);
+                const int slot = SlotOfComp(comp);
+                const bool readable = engine::ptr::Readable(
+                    reinterpret_cast<uintptr_t>(comp) + offsetof(engine::types::DeathActionComp, hp),
+                    sizeof(comp->hp));
+                const int32_t current = readable ? comp->hp : 0;
                 // ext: a body already dead at the kill passes through; no second
                 // death, no 2-frame respawn from a stale held lethal set.
                 if (readable && current >= 1 && core::PuppetLethalHold(g, slot)) {
@@ -253,11 +245,10 @@ namespace net::anim::paired::hold {
             return core::PuppetDeadHold(Gate(), slot) ? 0 : dead;
         }
 
-        bool PrologueOk(uintptr_t rva, const uint8_t* bytes, size_t n) noexcept
+        bool PrologueOk(const Patterns::Pattern& pat, uintptr_t rva) noexcept
         {
             const uint8_t* exe = Base();
-            return exe && engine::ptr::Readable(reinterpret_cast<uintptr_t>(exe) + rva, n)
-                && !std::memcmp(exe + rva, bytes, n);
+            return exe && engine::scan::Pinned(pat, reinterpret_cast<uintptr_t>(exe) + rva);
         }
 
         template <typename Hook>
@@ -287,8 +278,10 @@ namespace net::anim::paired::hold {
             g_held = HeldHp{};                       // one shot only
             if (!apply)
                 return;
-            uintptr_t now = 0;
-            if (!Load(proc + 0x610, now) || now != comp)
+            if (!engine::ptr::Readable(
+                    proc + offsetof(engine::types::Player, deathCompRef), 8)
+                || reinterpret_cast<uintptr_t>(
+                       reinterpret_cast<const engine::types::Player*>(proc)->deathCompRef) != comp)
                 return;                              // respawn / disconnect replaced the puppet
             g_setHpHook.fastcall<void>(reinterpret_cast<uint8_t*>(comp), hp);
             TO1_LOG("[PAIREDHOLD] held lethal hp %d applied to slot%d at the end of the pair\n",
@@ -340,21 +333,24 @@ namespace net::anim::paired::hold {
 
         // The controller Start hook must land on the real base function, not a
         // re-used vtable slot: the mod checks the slot instead of writing it.
-        uintptr_t slotFn = 0;
-        const bool startOk = Load(reinterpret_cast<uintptr_t>(exe + kCompVtRva) + 0x28, slotFn)
-            && slotFn == reinterpret_cast<uintptr_t>(exe + kStartRva);
+        using StartFn = void(__fastcall*)(uint8_t*, uint64_t, uint8_t*);
+        const StartFn slotFn = engine::vtable::FunctionOf<StartFn>(
+            reinterpret_cast<void* const*>(exe + engine::addresses::kPairedCompVt),
+            engine::vtable_slots::death_comp::kStart);
+        const bool startOk = slotFn
+            && reinterpret_cast<uintptr_t>(slotFn) == reinterpret_cast<uintptr_t>(exe + engine::addresses::kPairedStart);
 
         bool ok = true;
         if (startOk)
-            ok &= HookAt(g_startHook, kStartRva, reinterpret_cast<void*>(&HkDeathStart));
-        if (PrologueOk(kCtrlRva, kCtrlPrologue, sizeof kCtrlPrologue))
-            ok &= HookAt(g_ctrlClearHook, kCtrlRva, reinterpret_cast<void*>(&HkCtrlClear));
-        if (PrologueOk(kListRva, kListPrologue, sizeof kListPrologue))
-            ok &= HookAt(g_listClearHook, kListRva, reinterpret_cast<void*>(&HkListClear));
-        if (PrologueOk(kSetHpRva, kSetHpPrologue, sizeof kSetHpPrologue))
-            ok &= HookAt(g_setHpHook, kSetHpRva, reinterpret_cast<void*>(&HkSetHp));
-        if (PrologueOk(kDeadRva, kDeadPrologue, sizeof kDeadPrologue))
-            ok &= HookAt(g_deadHook, kDeadRva, reinterpret_cast<void*>(&HkPeerDead));
+            ok &= HookAt(g_startHook, engine::addresses::kPairedStart, reinterpret_cast<void*>(&HkDeathStart));
+        if (PrologueOk(Patterns::PairedHooks_CtrlClear, engine::addresses::kPairedCtrl))
+            ok &= HookAt(g_ctrlClearHook, engine::addresses::kPairedCtrl, reinterpret_cast<void*>(&HkCtrlClear));
+        if (PrologueOk(Patterns::PairedHooks_ListClear, engine::addresses::kPairedList))
+            ok &= HookAt(g_listClearHook, engine::addresses::kPairedList, reinterpret_cast<void*>(&HkListClear));
+        if (PrologueOk(Patterns::PairedHooks_SetHp, engine::addresses::kPairedSetHp))
+            ok &= HookAt(g_setHpHook, engine::addresses::kPairedSetHp, reinterpret_cast<void*>(&HkSetHp));
+        if (PrologueOk(Patterns::PairedHooks_PeerDead, engine::addresses::kPairedDead))
+            ok &= HookAt(g_deadHook, engine::addresses::kPairedDead, reinterpret_cast<void*>(&HkPeerDead));
 
         if (!ok)
             TO1_LOG("[PAIREDHOLD] one or more engine prologues differed - the missing gates pass through\n");

@@ -12,7 +12,7 @@
 namespace engine::types {
 
     // The look2 record prefix the prop names live in.
-    struct PropRecord {
+    struct PropRecord : EngineObject {
         std::uint8_t reserved00[0x20];
         const char*  name;         // +0x20
         std::uint8_t reserved28[8];
@@ -23,7 +23,7 @@ namespace engine::types {
     static_assert(offsetof(PropRecord, skeleton) == 0x30);
 
     // One prop-set entry (stride 0x28).
-    struct PropEntry {
+    struct PropEntry : EngineObject {
         std::uint8_t  reserved00[8];
         std::uint8_t* slot;        // +0x08  handle slot, +8 = the process
         std::uint32_t id;          // +0x10
@@ -36,7 +36,7 @@ namespace engine::types {
     static_assert(offsetof(PropEntry, record) == 0x20);
 
     // The prop-set object: a bounded entry array.
-    struct PropSet {
+    struct PropSet : EngineObject {
         std::uint8_t  reserved000[0xa0];
         std::uint32_t count;       // +0xa0
         std::uint32_t reserved0A4;
@@ -46,7 +46,7 @@ namespace engine::types {
     static_assert(offsetof(PropSet, entries) == 0xa8);
 
     // A {table pointer, process id} reference; the process lives at table+8.
-    struct ProcessRef {
+    struct ProcessRef : EngineObject {
         std::uint8_t* table;       // +0x00
         std::uint32_t id;          // +0x08
     };
@@ -54,7 +54,7 @@ namespace engine::types {
     static_assert(offsetof(ProcessRef, id) == 0x08);
 
     // One attach point of a prop (stride 0x40).
-    struct AttachEntry {
+    struct AttachEntry : EngineObject {
         float         local[8];    // +0x00  {position xyz + pad, quaternion xyzw}
         StringId64    sid;        // +0x20
         std::uint32_t tail[4];    // +0x28
@@ -64,7 +64,7 @@ namespace engine::types {
     static_assert(offsetof(AttachEntry, sid) == 0x20);
 
     // The attach system hanging off a prop: a bounded entry array.
-    struct AttachSystem {
+    struct AttachSystem : EngineObject {
         std::uint32_t reserved0;
         std::uint32_t count;       // +0x04
         AttachEntry*  entries;     // +0x08
@@ -74,17 +74,15 @@ namespace engine::types {
 
     // A held item process: the item's own id sits at +0x840 (ext pst_sid_of).
     // Its draw control is the Process prefix's (+0x1b0).
-    struct ItemProcess {
-        Process       process;          // +0x000
-        std::uint8_t  reserved1B8[0x840 - 0x1b8];
+    struct ItemProcess : Process {      // Process inherited at +0
+        std::uint8_t  reserved1B8[0x840 - sizeof(Process)];
         StringId64    sid;              // +0x840 the held item id
     };
     static_assert(offsetof(ItemProcess, sid) == 0x840);
 
     // A prop process prefix with its attach system appended.
-    struct PropProcess {
-        Process       process;    // +0x000
-        std::uint8_t  reserved1B8[0x1f0 - 0x1b8];
+    struct PropProcess : Process {      // Process inherited at +0
+        std::uint8_t  reserved1B8[0x1f0 - sizeof(Process)];
         AttachSystem* attach;     // +0x1f0
     };
     static_assert(offsetof(PropProcess, attach) == 0x1f0);

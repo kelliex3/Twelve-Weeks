@@ -25,6 +25,7 @@
 //   op 4  ACK of one seq               (4 bytes)
 // Callers hand us the bytes AFTER the ext message id; the core adds the four header bytes.
 
+
 namespace net::match::hitrel {
 
     inline constexpr int      kRingSize        = 64;
@@ -34,6 +35,23 @@ namespace net::match::hitrel {
     inline constexpr uint64_t kLogEveryMs      = 10000;
     inline constexpr uint16_t kRetransmitSchedule[] = { 60, 150, 300, 450, 600 };
 
+#pragma pack(push, 1)
+    // The wire header every message starts with (ext [u8 op][u16 seq][u8 victim]).
+    enum Op : uint8_t { kOpHello = 0, kOpHit = 1, kOpArmor = 2, kOpBurst = 3, kOpAck = 4 };
+
+    struct MsgHeader {
+        uint8_t  op;
+        uint16_t seq;
+        uint8_t  slot;   // the victim on the hit ops, 0 on hello / the ack
+    };
+    struct HelloMsg { MsgHeader h; };
+    struct HitMsg   { MsgHeader h; uint8_t hit[0x16]; };
+    struct ArmorMsg { MsgHeader h; uint8_t armor[11]; };
+    struct BurstMsg { MsgHeader h; uint8_t burst[20]; };
+    struct AckMsg   { MsgHeader h; };
+#pragma pack(pop)
+    static_assert(sizeof(MsgHeader) == 4);
+    
     // ext HitrelTick's g_hr_tx / g_hr_st counters, plus the sender-side delivery estimate.
     struct Stats {
         uint32_t sent = 0;       // reliable messages queued for this destination

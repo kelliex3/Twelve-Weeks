@@ -5,6 +5,7 @@
 // namespace keeps every instance private to its TU.
 
 #include "engine/script/ui/widget.hpp"
+#include "engine/types/widget.hpp"
 
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
@@ -107,15 +108,8 @@ namespace engine::widget {
     namespace {
 
         // The engine widget transform the gui2 accessors hand back.
-        struct WidgetTransform {
-            std::uint8_t reserved000[0x20];
-            float        pivot[2];      // +0x20
-            std::uint8_t reserved028[0x30 - 0x28];
-            float        scale[4];      // +0x30 (the first two are x / y)
-            std::uint8_t reserved040[0x60 - 0x40];
-        };
-        static_assert(offsetof(WidgetTransform, pivot) == 0x20);
-        static_assert(offsetof(WidgetTransform, scale) == 0x30);
+        // The widget transform object view lives in engine/types/widget.hpp.
+        using WidgetTransform = engine::types::WidgetTransform;
 
         const WidgetTransform* TransformOf(uint64_t widget)
         {

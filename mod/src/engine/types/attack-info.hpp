@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include "engine/types/process.hpp"
 #include <cstdint>
 
 // Typed view of the engine AttackInfo the mod builds (net::engine::FireAttack)
@@ -22,7 +23,7 @@ namespace engine::types {
     };
     static_assert(sizeof(AttackHitFlags) == 1);
 
-    struct AttackInfo {
+    struct AttackInfo : EngineObject {
         std::uint8_t   reserved00[0x08];
         std::uintptr_t attackerHandle;    // +0x08
         std::uint32_t  attackerInstance;  // +0x10

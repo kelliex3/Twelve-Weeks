@@ -27,7 +27,8 @@ namespace net::match::hitrel {
         };
 
         struct QueueEntry {
-            uint8_t  b[32] = {};
+            MsgHeader h{};
+            uint8_t  payload[32 - sizeof(MsgHeader)] = {};
             uint8_t  len = 0;
             uint8_t  dest = 0;
             uint8_t  step = 0;
@@ -55,11 +56,11 @@ namespace net::match::hitrel {
             for (QueueEntry& q : g_queue) {
                 if (q.len)
                     continue;
-                q.b[0] = op;
-                std::memcpy(q.b + 1, &seq, 2);
-                q.b[3] = victim;
-                std::memcpy(q.b + 4, payload, plen);
-                q.len = static_cast<uint8_t>(4u + plen);
+                q.h.op = op;
+                q.h.seq = seq;
+                q.h.slot = victim;
+                std::memcpy(q.payload, payload, plen);
+                q.len = static_cast<uint8_t>(sizeof(MsgHeader) + plen);
                 q.dest = dest;
                 q.seq = seq;
                 q.step = 0;
@@ -79,11 +80,12 @@ namespace net::match::hitrel {
                 seq = ++g_seq[dest];
             ++g_tx[dest].sent;
             uint8_t msg[32] = {};
-            msg[0] = op;
-            std::memcpy(msg + 1, &seq, 2);
-            msg[3] = victim;
-            std::memcpy(msg + 4, payload, plen);
-            const uint8_t len = static_cast<uint8_t>(4u + plen);
+            auto* h = reinterpret_cast<MsgHeader*>(msg);
+            h->op = op;
+            h->seq = seq;
+            h->slot = victim;
+            std::memcpy(msg + sizeof(MsgHeader), payload, plen);
+            const uint8_t len = static_cast<uint8_t>(sizeof(MsgHeader) + plen);
             g_sink->SendWire(dest, msg, len);
             Queue(op, payload, plen, victim, dest, seq, now);
         }
@@ -92,17 +94,17 @@ namespace net::match::hitrel {
         {
             if (!g_sink)
                 return;
-            const uint8_t hello[4] = { 0, 0, 0, 0 };
-            g_sink->SendWire(kInvalidSlot, hello, 4);
+            const HelloMsg hello{ { kOpHello, 0, 0 } };
+            g_sink->SendWire(kInvalidSlot, reinterpret_cast<const uint8_t*>(&hello), sizeof hello);
             (void)now;
         }
 
-        void SendAck(uint8_t from, const uint8_t* buf)
+        void SendAck(uint8_t from, uint16_t seq)
         {
             if (!g_sink)
                 return;
-            const uint8_t ack[4] = { 4, buf[1], buf[2], 0 };
-            g_sink->SendWire(from, ack, 4);
+            const AckMsg ack{ { kOpAck, seq, 0 } };
+            g_sink->SendWire(from, reinterpret_cast<const uint8_t*>(&ack), sizeof ack);
         }
 
         void ClearSlot(uint8_t slot, bool full)
@@ -232,21 +234,21 @@ namespace net::match::hitrel {
 
     void Receive(uint8_t from, const uint8_t* buf, uint64_t len)
     {
-        if (!g_sink || from >= kMaxNetPlayers || !buf || len < 4)
+        if (!g_sink || from >= kMaxNetPlayers || !buf || len < sizeof(MsgHeader))
             return;
-        const uint8_t op = buf[0];
-        uint16_t seq = 0;
-        std::memcpy(&seq, buf + 1, 2);
+        const auto* hdr = reinterpret_cast<const MsgHeader*>(buf);
+        const uint8_t op = hdr->op;
+        const uint16_t seq = hdr->seq;
         const uint64_t now = g_sink->NowMs();
 
-        if (op == 0) {
+        if (op == kOpHello) {
             if (!g_capMs[from])
                 g_sink->Log("hitrel: peer runs the reliable-hit build");
             g_capMs[from] = now ? now : 1;
             return;
         }
         g_capMs[from] = now ? now : 1;   // a sender of copies is capable too
-        if (op == 4) {
+        if (op == kOpAck) {
             for (QueueEntry& q : g_queue)
                 if (q.len && q.dest == from && q.seq == seq) {
                     q.len = 0;
@@ -255,10 +257,11 @@ namespace net::match::hitrel {
                 }
             return;
         }
-        if ((op == 1 && len < 4 + 0x16) || (op == 2 && len < 4 + 11)
-            || (op == 3 && len < 4 + 20) || op > 4)
+        if ((op == kOpHit && len < sizeof(HitMsg))
+            || (op == kOpArmor && len < sizeof(ArmorMsg))
+            || (op == kOpBurst && len < sizeof(BurstMsg)) || op > kOpAck)
             return;
-        SendAck(from, buf);              // ACK every copy; an ACK itself can be lost
+        SendAck(from, seq);              // ACK every copy; an ACK itself can be lost
 
         RecvStats& st = g_recv[from];
         if (!st.have) {
@@ -282,20 +285,22 @@ namespace net::match::hitrel {
         ++st.first;
         if (!g_sink->PeerActive(from))
             return;                      // copies up to 600 ms late are dropped
-        if (op == 1) {
-            const uint8_t victim = buf[3];
-            if (victim != g_sink->LocalSlot())
+        if (op == kOpHit) {
+            const auto* m = reinterpret_cast<const HitMsg*>(buf);
+            if (m->h.slot != g_sink->LocalSlot())
                 return;                  // not for us
             uint8_t hit[0x16];
-            std::memcpy(hit, buf + 4, sizeof hit);
+            std::memcpy(hit, m->hit, sizeof hit);
             g_applying = true;
             g_sink->ApplyHit(from, hit);
             g_applying = false;
-        } else if (op == 3) {
-            g_sink->ApplyBurst(from, buf + 4, 20);
+        } else if (op == kOpBurst) {
+            const auto* m = reinterpret_cast<const BurstMsg*>(buf);
+            g_sink->ApplyBurst(from, m->burst, 20);
         } else {
+            const auto* m = reinterpret_cast<const ArmorMsg*>(buf);
             uint8_t armor[11];
-            std::memcpy(armor, buf + 4, sizeof armor);
+            std::memcpy(armor, m->armor, sizeof armor);
             g_sink->ApplyArmor(from, armor);
         }
     }
@@ -336,7 +341,7 @@ namespace net::match::hitrel {
             const uint64_t due = q.t0 + kRetransmitSchedule[q.step];
             if (now < due)
                 continue;
-            g_sink->SendWire(q.dest, q.b, q.len);
+            g_sink->SendWire(q.dest, reinterpret_cast<const uint8_t*>(&q.h), q.len);
             if (q.step >= 2 && q.dest < kMaxNetPlayers)
                 ++g_tx[q.dest].retx;
             if (++q.step >= static_cast<int>(sizeof kRetransmitSchedule
