@@ -449,7 +449,7 @@ namespace net::replication {
     static constexpr float kPingInterval = 1.0f;
     static float      s_pingAccum = 0.0f;
 
-    uint32_t NowMs()
+    uint32_t Ms()
     {
         using namespace std::chrono;
         return static_cast<uint32_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
@@ -465,7 +465,7 @@ namespace net::replication {
             const int p = NetPlayers::BySlot(0).PingMs();
             if (p >= 0) hostPing = static_cast<uint16_t>(p);
         }
-        const PingEvent ping{ NowMs(), hostPing, 0 };
+        const PingEvent ping{ Ms(), hostPing, 0 };
         net::session::SendEvent(NEVT_PING, ping);
     }
 

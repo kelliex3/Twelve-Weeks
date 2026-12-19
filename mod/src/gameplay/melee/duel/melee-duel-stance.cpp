@@ -44,7 +44,7 @@ namespace gameplay::melee_duel_stance {
     namespace {
         inline constexpr int kMaxPeers = 8;
         State g;                                   // g_mst
-        uint64_t NowMs() { return engine::frame::Ms(); }
+        uint64_t Ms() { return engine::frame::Ms(); }
     }
 
     // ---- native seams ---------------------------------------------------------------
@@ -124,7 +124,7 @@ namespace gameplay::melee_duel_stance {
     // ---- mst_on --------------------------------------------------------------------
     bool MstOn()
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!g.cfgAt || now - g.cfgAt >= 2000) {
             g.cfgAt = now ? now : 1;
             // opt-in until fixed (keyboard moves never released it); `t2r-duel-no-stance.txt` off.
@@ -263,7 +263,7 @@ namespace gameplay::melee_duel_stance {
     void Tick()
     {
         if (!MstOn()) { for (int k = 0; k < 2; ++k) if (g.b[k].on) MstStop(k, kBlendWalk, "switched off"); return; }
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         // hit taken resets
         const float hp = LocalHp();
         if (g.hpLast > 0.0f && hp < g.hpLast - 0.5f) { g.hitUntil = now + kHitHoldMs; if (g.b[0].on) MstStop(0, kBlendMove, "hit taken"); }

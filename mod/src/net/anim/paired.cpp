@@ -105,7 +105,7 @@ namespace net::anim::paired {
 
     double Ms()
     {
-        return engine::frame::NowMs();
+        return engine::frame::Ms();
     }
 
     bool Active()

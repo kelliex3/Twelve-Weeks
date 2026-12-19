@@ -74,7 +74,7 @@ namespace gameplay::pairtest {
         uint64_t g_bpoll = 0;
         float g_maxhp = 0.0f;
 
-        uint64_t NowMs() { return static_cast<uint64_t>(GetTickCount64()); }
+        uint64_t Ms() { return static_cast<uint64_t>(GetTickCount64()); }
         bool PuppetLoc(uint32_t slot, float out8[8]);   // defined with the attacker helpers
 
         // ---- the watch (ext W, shared by both instances) ----
@@ -98,7 +98,7 @@ namespace gameplay::pairtest {
                 g_watch.uid, g_watch.role, g_watch.kind, g_watch.deaths, g_watch.vicDeadN,
                 net::match::downed::IsDown() ? 1 : 0, static_cast<double>(engine::local_player::Health()),
                 g_watch.camMs, CamsOn() ? 1 : 0, why ? why : "?",
-                static_cast<unsigned long long>(NowMs()));
+                static_cast<unsigned long long>(Ms()));
             g_watch.tail = 0;
         }
 
@@ -180,7 +180,7 @@ namespace gameplay::pairtest {
             g_a.job[g_a.n++] = j;
         }
         TO1_LOG("pairtest: loaded %d job(s) from t2r-pairtest.txt (A: moves and presses only through the game's own paths; B must have t2r-pairtest-target.txt) tms %llu",
-            g_a.n, static_cast<unsigned long long>(NowMs()));
+            g_a.n, static_cast<unsigned long long>(Ms()));
         return g_a.n;
     }
 
@@ -236,7 +236,7 @@ namespace gameplay::pairtest {
         if (g_targetAcc != was)
             TO1_LOG("pairtest: target mode %s (this instance obeys the attacker's pairtest messages%s) tms %llu",
                 g_targetAcc ? "ON" : "off", g_targetVest >= 0 ? ", vest set at every heal" : "",
-                static_cast<unsigned long long>(NowMs()));
+                static_cast<unsigned long long>(Ms()));
     }
 
     int FlagsNow() noexcept
@@ -271,7 +271,7 @@ namespace gameplay::pairtest {
         std::memcpy(&m, buf, sizeof m);
         const int self = net::session::MySlot();
         if (m.op == kStatus) {   // A: B's answer
-            g_bst.valid = 1; g_bst.k = m.k; g_bst.ms = NowMs();
+            g_bst.valid = 1; g_bst.k = m.k; g_bst.ms = Ms();
             g_bst.flags = m.flags; g_bst.hp = m.f[0]; g_bst.maxHp = m.f[1]; g_bst.vest = m.f[2];
             return;
         }
@@ -280,7 +280,7 @@ namespace gameplay::pairtest {
             static int nw = 0;
             if (nw++ < 3)
                 TO1_LOG("pairtest: v message op %u from slot %u IGNORED - no t2r-pairtest-target.txt here tms %llu",
-                    m.op, from, static_cast<unsigned long long>(NowMs()));
+                    m.op, from, static_cast<unsigned long long>(Ms()));
             return;
         }
         const int fl = FlagsNow();
@@ -364,7 +364,7 @@ namespace gameplay::pairtest {
                 g_watch.uid, g_watch.role, g_watch.kind,
                 static_cast<unsigned long long>(nowMs - g_watch.startMs),
                 static_cast<double>(lhp), net::match::downed::IsDown() ? 1 : 0,
-                static_cast<unsigned long long>(NowMs()));
+                static_cast<unsigned long long>(Ms()));
             g_watch.endMs = nowMs; g_watch.tail = 1; g_watch.camMs = -1; g_watch.role = 0;
         }
         if (role && !g_watch.role) {
@@ -377,7 +377,7 @@ namespace gameplay::pairtest {
             TO1_LOG("pairtest: ps START u%08x role=%d (%s) kind=%d att=%d vic=%d weapon=%llx kill_s=%.2f tms %llu",
                 ps.uid, role, role == 1 ? "attacker" : "victim", ps.kind, ps.att, ps.vic,
                 static_cast<unsigned long long>(ps.weapon), static_cast<double>(ps.killS),
-                static_cast<unsigned long long>(NowMs()));
+                static_cast<unsigned long long>(Ms()));
         }
         if (g_watch.role && !g_watch.killDone && ps.killS > 0.0f) {
             // where each body is at the kill / hand-off frame: our view of the other

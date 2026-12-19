@@ -157,7 +157,7 @@ namespace gameplay::melee_duel_contact {
                 return 0;
             const float* me = mb;
             const double t = PsyncMs();
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             const float P[3] = { l[0], l[1], l[2] };
             const float yaw0 = engine::anim::YawDeg(l);
 
@@ -456,7 +456,7 @@ namespace gameplay::melee_duel_contact {
             cb.hitstopArm = &HitstopArm;
             net::anim::psync::SetCallbacks(cb);
         }
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!On()) {
             g.w.on = 0;
             ReachTick(now);

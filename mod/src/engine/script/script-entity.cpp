@@ -524,6 +524,11 @@ namespace LEVEL
     {
         return DC::Call<"is-level-loaded?">(level);
     }
+
+    uint64_t WANT_FULLY_SPAWNED()
+    {
+        return LEVEL::WANT_FULLY_SPAWNED();
+    }
 }
 
 namespace NPC

@@ -60,7 +60,7 @@ namespace {
 
     uint64_t Now()
     {
-        return g_sink ? g_sink->NowMs() : 0;
+        return g_sink ? g_sink->Ms() : 0;
     }
 
     uint64_t Frame()

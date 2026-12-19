@@ -192,7 +192,7 @@ void Say(uint32_t blocked, int to)
     // No notice panel anywhere right now: hold it for the loadout page (gl_say_held_tick).
     std::snprintf(g_held.text, sizeof g_held.text, "%s", msg);
     g_held.secs = secs;
-    g_held.until = ::engine::frame::NowMs() + 20000;
+    g_held.until = ::engine::frame::Ms() + 20000;
     TO1_LOG("gunlimit: notice held for the loadout page (substate %d)\n",
         net::match::Get().InLiveMatch() ? 6 : 0);
 }
@@ -280,7 +280,7 @@ bool InMatchContext()
 
 bool Active()
 {
-    return ActiveAt(::engine::frame::NowMs());
+    return ActiveAt(::engine::frame::Ms());
 }
 
 bool RowBlocked(int idx)
@@ -350,7 +350,7 @@ void SpawnFix()
     if (!inCtx) return;
     const uint32_t want = gui::IntendedLimitMask();
     if (!want) return;
-    const uint64_t now = ::engine::frame::NowMs();
+    const uint64_t now = ::engine::frame::Ms();
     // no usable cached decision: don't risk a second limited gun
     if (!ActiveAt(now)) { Switch(want); return; }
     const uint32_t b = want & g_gl.limits.full & ~g_gl.limits.held;

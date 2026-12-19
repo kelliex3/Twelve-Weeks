@@ -246,7 +246,7 @@ namespace net::match::backpack {
 
     void Tick()
     {
-        const double now = NowMs();
+        const double now = Ms();
         const bool inLevel = InLevel();
         ::engine::backpack_prop::Install();
         InstallPickHook();   // ext InstallBackpackPropHook (first FeatureBackpackProp call)
@@ -275,7 +275,7 @@ namespace net::match::backpack {
             return;
         if (senderSlot == static_cast<uint8_t>(net::session::MySlot()))
             return;
-        const double now = NowMs();
+        const double now = Ms();
         const int s = senderSlot;
         const int changed = m.phase != g_bpp[s].phase || m.seq != g_bpp[s].seq;
         const float ow = OnewayMs(s);

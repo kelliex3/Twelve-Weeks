@@ -43,9 +43,9 @@ namespace gameplay::melee_duel {
             return static_cast<int>(std::lround(v));
         }
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
@@ -221,7 +221,7 @@ namespace gameplay::melee_duel {
     {
         // ext mdu_plain_str: strength of the partner's plain duel blow on us (-1 = none).
         if (slot < 0 || slot >= kMaxPeers || !g_plainAt[slot]) return -1;
-        if (NowMs() - g_plainAt[slot] >= 500) return -1;
+        if (Ms() - g_plainAt[slot] >= 500) return -1;
         if (engine::flag::Present("t2r-duel-no-plain-react.txt")) return -1;
         const int st = g_plainStep[slot];
         return st >= 4 ? 2 : st == 3 ? 1 : 0;
@@ -241,7 +241,7 @@ namespace gameplay::melee_duel {
         const uint16_t uid = static_cast<uint16_t>(buf[2] | (buf[3] << 8));
         if (op > 5) return 0;   // not a duel op
         if (!engine::flag::Present("t2r-melee-duel.txt")) return 1;   // the feature is off (ext mdu_on): consumed, nothing done
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (op == 0) {                   // MDUO_LATE
             g_lateRx[slot] = now;
             melee_dodge::NoteLateRelease(now);

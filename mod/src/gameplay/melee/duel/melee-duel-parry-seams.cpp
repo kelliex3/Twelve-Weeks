@@ -129,7 +129,7 @@ namespace gameplay::melee_duel_parry {
         const int ping = NetPlayers::BySlot(slot).PingMs();
         return ping > 0 ? ping / 2 : 0;
     }
-    uint64_t PsyncMs() noexcept { return NowMs(); }
+    uint64_t PsyncMs() noexcept { return Ms(); }
     float PsyncDur(uint64_t ent, uint64_t sid) noexcept
     {
         if (!ent || !sid) return 0.0f;
@@ -153,7 +153,7 @@ namespace gameplay::melee_duel_parry {
     {
         // ps50: the dodger's priority is active (we stay locked to its contact)
         return !Flag("t2r-duel-turnlock-ps40.txt") &&
-               gameplay::melee_duel::State().md50PriUntil > NowMs();
+               gameplay::melee_duel::State().md50PriUntil > Ms();
     }   // g_md50_narrow (dodger's priority)
     int Md50ParryWMs() noexcept { return 90; }      // MD50_PARRY_W_MS
     bool BqReady() noexcept { return gameplay::melee_beat::DuelActive(); }   // the beat is running for this duel
@@ -286,7 +286,7 @@ namespace gameplay::melee_duel_parry {
 
     bool PadInjBlock(const char* command, uint64_t until) noexcept
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (until <= now) return false;
         return engine::padinject::PressHeld(command, until - now);
     }

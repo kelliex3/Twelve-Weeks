@@ -41,7 +41,7 @@ namespace gameplay::bot {
 
     } // namespace
 
-    uint64_t Now() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+    uint64_t Now() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
     uint64_t PT_MS() { return Now(); }
 
     bool BotReady()

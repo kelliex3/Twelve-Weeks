@@ -93,9 +93,9 @@ namespace net::match::containers {
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -373,7 +373,7 @@ namespace net::match::containers {
         if (senderSlot >= kMaxNetPlayers)
             return;
 
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         core::Wire w;
         if (!core::Decode(data, size, w)) {
             net::peertrust::Deny(net::peertrust::core::kWire, senderSlot, now);
@@ -436,7 +436,7 @@ namespace net::match::containers {
                 ClearRuntime();
             return;
         }
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!g.liveMs)
             Begin(now);
         if (!g.active)

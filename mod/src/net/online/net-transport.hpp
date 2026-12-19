@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/net/socket.hpp"
 #include <cstdint>
 #include <winsock2.h>
 
@@ -15,8 +16,8 @@ namespace net::transport {
 	void Close();
 	bool IsOpen();
 
-	int  Send(const sockaddr_in& to, const void* data, int len);
-	int  Recv(void* buf, int cap, sockaddr_in* from);
+	int  Send(const ::engine::net::UdpAddr& to, const void* data, int len);
+	int  Recv(void* buf, int cap, ::engine::net::UdpAddr* from);
 
 	int  LastError();
 
@@ -26,14 +27,14 @@ namespace net::transport {
 	// The relay endpoint when it is the Steam helper's loopback socket (ext kNetCtx +0 /
 	// +0x10). netdirect uses this to find the helper's direct-message port; a non-loopback
 	// relay is a real server and must not be used as a helper.
-	bool RelayEndpoint(sockaddr_in* out);
+	bool RelayEndpoint(::engine::net::UdpAddr* out);
 
 	int  DatagramOverhead();
 
-	sockaddr_in RelayVirtualAddr(uint8_t slot);
-	bool RelaySlotForAddr(const sockaddr_in& a, uint8_t* slot);
+	::engine::net::UdpAddr RelayVirtualAddr(uint8_t slot);
+	bool RelaySlotForAddr(const ::engine::net::UdpAddr& a, uint8_t* slot);
 
-	bool SameAddr(const sockaddr_in& a, const sockaddr_in& b);
-	bool MakeAddr(const char* ip, uint16_t port, sockaddr_in* out); // false = bad IP
+	bool SameAddr(const ::engine::net::UdpAddr& a, const ::engine::net::UdpAddr& b);
+	bool MakeAddr(const char* ip, uint16_t port, ::engine::net::UdpAddr* out); // false = bad IP
 
 }

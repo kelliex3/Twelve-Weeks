@@ -68,9 +68,9 @@ namespace net::match::flashlight {
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -380,7 +380,7 @@ namespace net::match::flashlight {
             return;
         float dir[3] = {};
         const bool haveDir = core::Direction(w, dir);
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool was = g_rem[senderSlot].on;
         core::Note(g_rem[senderSlot], now, w.on, haveDir ? dir : nullptr);
         if (was != w.on && LogCap()) {
@@ -390,7 +390,7 @@ namespace net::match::flashlight {
 
     void Tick()
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!net::player_status::MatchLive()) {
             if (g.wasIn)
                 ClearRuntime();

@@ -65,7 +65,7 @@ namespace gameplay::melee_duel_tl {
         bool PsyncBusySlot(uint32_t s) { return net::anim::psync::BusySlot(static_cast<int>(s)); }
         bool PeerDowned(uint32_t s) { return NetPlayers::BySlot(static_cast<int>(s)).dead; }
         bool PuppetDeadHere(uint32_t s) { return NetPlayers::BySlot(static_cast<int>(s)).dead; }
-        double PsyncMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? m : 0.0; }
+        double PsyncMs() { const double m = engine::frame::Ms(); return m > 0.0 ? m : 0.0; }
         float PsyncOneway(int slot) { const int ping = NetPlayers::BySlot(slot).PingMs(); return ping > 0 ? static_cast<float>(ping) * 0.5f : 0.0f; }
         uint32_t PsyncSelf() { return static_cast<uint32_t>(std::max(0, net::session::MySlot())); }
         int PsyncRole() { return net::anim::paired::Get().role; }
@@ -224,13 +224,13 @@ namespace gameplay::melee_duel_tl {
             (void)slot;
         }
 
-        uint64_t NowMs() { return engine::frame::Ms(); }
+        uint64_t Ms() { return engine::frame::Ms(); }
         uint64_t Frame() { return engine::frame::Count(); }
 
         bool On0()
         {
             if (!MduOn()) { g.on = false; g.camOn = false; return false; }
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (!g.cfgAt || now - g.cfgAt >= 2000) {
                 g.cfgAt = now ? now : 1;
                 g.on = !engine::flag::Present("t2r-duel-no-timeline.txt");
@@ -288,7 +288,7 @@ namespace gameplay::melee_duel_tl {
             for (int i = 0; i < 8; ++i)
                 if (!g.rr[i].at || (g.rr[i].ent == ent && g.rr[i].sid == sid)) {
                     g.rr[i].ent = ent; g.rr[i].sid = sid; g.rr[i].base = base;
-                    g.rr[i].at = NowMs() + static_cast<uint64_t>(T);
+                    g.rr[i].at = Ms() + static_cast<uint64_t>(T);
                     break;
                 }
             ++g.catchups;
@@ -318,7 +318,7 @@ namespace gameplay::melee_duel_tl {
                    MduOn() && MduSlot() == static_cast<int>(slot) &&
                    PsyncRole() == 1 && PsyncUid() == melee_duel::State().psUid &&
                    PsyncVic() == static_cast<int>(slot) && PsyncAcked() &&
-                   melee_duel::State().swT0 && NowMs() >= melee_duel::State().swT0;
+                   melee_duel::State().swT0 && Ms() >= melee_duel::State().swT0;
         }
 
         int RunningPrio(uint32_t slot, uint64_t now)
@@ -334,7 +334,7 @@ namespace gameplay::melee_duel_tl {
 
         void DownCut0(uint32_t slot)
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (engine::flag::Present("t2r-down-cut-dodge-old") || !On0() || !g.run.src ||
                 g.run.slot != slot || now >= g.run.end || !g.run.ent || !g.run.sid)
                 return;
@@ -346,7 +346,7 @@ namespace gameplay::melee_duel_tl {
 
         void DodgeCut0(uint32_t slot)
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (!On0() || g.run.src != kDodge || g.run.slot != slot || now >= g.run.end ||
                 !g.run.ent || !g.run.sid) return;
             if (engine::flag::Present("t2r-dodge-late-cut-old")) return;
@@ -361,7 +361,7 @@ namespace gameplay::melee_duel_tl {
         void ReactOver0(uint32_t slot, uint64_t sid)
         {
             if (g.run.src == kReact && g.run.slot == slot && g.run.sid == sid) {
-                g.run.end = NowMs(); g.run.cancelAt = g.run.end;
+                g.run.end = Ms(); g.run.cancelAt = g.run.end;
             }
         }
 
@@ -394,7 +394,7 @@ namespace gameplay::melee_duel_tl {
     }
 
     int  PupRoute(uint32_t slot, int src, uint64_t sid, uint32_t cut, float age) { return PupRoute0(slot, src, sid, cut, age); }
-    void QueueTick() { QueueTick0(NowMs()); }
+    void QueueTick() { QueueTick0(Ms()); }
     void PredSwing(uint32_t slot, int row, int tce, float ow) { PredSwing0(slot, row, tce, ow); }
     void PredFin(uint32_t slot, int row, int fin, int tce, float ow) { PredFin0(slot, row, fin, tce, ow); }
     void NotePair(uint32_t slot) { NotePair0(slot); }

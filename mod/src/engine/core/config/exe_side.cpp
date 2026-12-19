@@ -98,6 +98,23 @@ namespace engine::exe_side {
         return true;
     }
 
+    bool TempPath(const char* name, char* out, int cap)
+    {
+        if (!name || !out || cap <= 0)
+            return false;
+        out[0] = 0;
+        char tmp[MAX_PATH];
+        const DWORD n = ::GetTempPathA(MAX_PATH, tmp);
+        if (!n || n >= MAX_PATH)
+            return false;
+        std::string full = tmp;
+        full += name;
+        if (static_cast<int>(full.size()) >= cap)
+            return false;
+        std::memcpy(out, full.c_str(), full.size() + 1);
+        return true;
+    }
+
     bool Exists(const char* name)
     {
         if (!name || !*name)

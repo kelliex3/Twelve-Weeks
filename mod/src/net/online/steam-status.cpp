@@ -1,3 +1,5 @@
+#include "engine/core/time/frame.hpp"
+#include "engine/core/config/exe_side.hpp"
 #include "steam-status.hpp"
 
 #include <windows.h>
@@ -11,19 +13,10 @@ namespace net::steam {
 
     namespace {
 
+        // The exe-side path through the engine seam (no GetModuleFileNameA here).
         bool ExeSideFile(const char* name, char* out, size_t cap)
         {
-            char path[MAX_PATH];
-            const DWORD n = GetModuleFileNameA(nullptr, path, MAX_PATH);
-            if (!n || n >= MAX_PATH)
-                return false;
-            char* sl = std::strrchr(path, '\\');
-            if (!sl) sl = std::strrchr(path, '/');
-            if (!sl || static_cast<size_t>(sl - path) + 1 + std::strlen(name) + 1 > cap)
-                return false;
-            std::memcpy(out, path, static_cast<size_t>(sl - path) + 1);
-            std::strcat(out, name);
-            return true;
+            return engine::exe_side::FullPath(name, out, static_cast<int>(cap));
         }
 
         bool FlagFile(const char* name)
@@ -52,16 +45,14 @@ namespace net::steam {
     {
         static uint64_t at = 0;
         static bool up = false;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (at && now - at < 1000)
             return up;
         at = now;
         up = false;
         char path[MAX_PATH];
-        const DWORD n = GetTempPathA(MAX_PATH, path);
-        if (!n || n > MAX_PATH - 32)
+        if (!engine::exe_side::TempPath("t2r-steam-status.txt", path, MAX_PATH))
             return false;
-        std::strcat(path, "t2r-steam-status.txt");
         FILE* f = std::fopen(path, "r");
         if (!f)
             return false;

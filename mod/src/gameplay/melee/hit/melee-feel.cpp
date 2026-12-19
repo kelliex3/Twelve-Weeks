@@ -64,7 +64,7 @@ namespace gameplay::melee_feel {
 
     float MfkScale()
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!g_mfk_scale_at || now - g_mfk_scale_at >= 2000) {
             g_mfk_scale_at = now ? now : 1;
             FILE* f = fopen("t2r-melee-shake-scale.txt", "r");
@@ -79,7 +79,7 @@ namespace gameplay::melee_feel {
     int MfkFlag(int which)
     {
         static int v[2] = { -1, -1 }; static uint64_t at = 0;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (v[0] < 0 || now - at >= 2000) {
             at = now ? now : 1;
             const char* fn[2] = { "t2r-no-melee-shake.txt", "t2r-melee-rumble-probe.txt" };
@@ -107,7 +107,7 @@ namespace gameplay::melee_feel {
     {
         static int on = -1, nl = 0; static uint64_t at = 0;
         (void)nl;   // logged only
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (on < 0 || now - at >= 2000) { at = now; int o = ShakeNative() ? 1 : 0;
             if (o != on) TO1_LOG("meleefeel: ps32 native shake probe %s", o ? "ON (t2r-ps32-cam-shake-native.txt): camera-animation-enable(melee-camera-shake, camera-shake-melee-hit-b, 0, scale, 0.1, 1, 1.0)" : "off (the measured curve is replayed)");
             on = o; }
@@ -140,7 +140,7 @@ namespace gameplay::melee_feel {
         if (ShakeNative() && Mfk32Native(amp)) return;   // ps32 opt-in probe: the engine's own shake clip played this blow
         int i = g_mfk_next++ & (4 - 1);
         g_mfk_on[i] = false;
-        g_mfk_t0[i] = NowMs();
+        g_mfk_t0[i] = Ms();
         g_mfk_amp[i] = amp; g_mfk_roll[i] = roll; g_mfk_pitch[i] = pitch; g_mfk_yaw[i] = yaw * sc;
         g_mfk_on[i] = true;
     }
@@ -182,7 +182,7 @@ namespace gameplay::melee_feel {
     void MfkRumble(const char* settings)
     {
         static int off = -1; static uint64_t at = 0;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (off < 0 || now - at > 3000) { at = now; off = engine::flag::Present("t2r-no-rumble.txt"); }
         if (off) return;
         uint64_t a[2] = { SID(settings), 0 };
@@ -217,9 +217,9 @@ namespace gameplay::melee_feel {
     }
 
     // ---- public API -------------------------------------------------------------
-    uint64_t NowMs()
+    uint64_t Ms()
     {
-        const double m = engine::frame::NowMs();
+        const double m = engine::frame::Ms();
         return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
     }
 
@@ -241,7 +241,7 @@ namespace gameplay::melee_feel {
         const bool swinging = gameplay::melee_duel::State().swOn ||
             MELEE::IN_ATTACK(SID("player")) != 0;
         if (!swinging) return;
-        uint64_t now = NowMs();
+        uint64_t now = Ms();
         if (now - last < 140) return;
         if (MfkBusy()) { if (LOGCAP(nl, 20)) TO1_LOG("meleefeel: attacker blow on slot %u - no kick: busy", slot); return; }
         if (slot < kMaxPeers && NetPlayers::SlotIsFriendly(slot)) return;
@@ -277,7 +277,7 @@ namespace gameplay::melee_feel {
         if (!net::match::liveness::Live() || !(dmg > 0.0f) || dmg >= 150.0f || slot >= kMaxPeers || !MhsIsBlow(weapon)) return;
         if (!(hpAfter > 0.0f) || hpBefore - hpAfter < 0.5f || !On() || NetPlayers::SlotIsFriendly(slot)) return;
         if (MfkBusy()) return;   // the same camera gates as the attacker kick
-        uint64_t now = NowMs();
+        uint64_t now = Ms();
         if (now - last < 140) return;
         last = now;
         int wpn = MeleeClassOf(weapon, nullptr) >= 0;
@@ -326,7 +326,7 @@ namespace gameplay::melee_feel {
         (void)dt;
         // evaluate the live MFK32 kicks and hand the summed rotation to the camera
         float rot[3] = { 0.0f, 0.0f, 0.0f };
-        if (!MfkRotLive(NowMs(), rot)) return;
+        if (!MfkRotLive(Ms(), rot)) return;
         AddCameraOffset(rot[0], rot[1], rot[2]);
     }
 

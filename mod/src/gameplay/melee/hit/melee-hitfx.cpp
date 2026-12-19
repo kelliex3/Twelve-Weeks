@@ -46,7 +46,7 @@ namespace gameplay::melee_hitfx {
         int16_t gHiR[kHiN] = {};
         bool gHiBuilt = false;
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         bool Off() { return engine::flag::Present("t2r-no-melee-hitfx.txt"); }
         bool HiOff() { return engine::flag::Present("t2r-no-melee-hiring.txt"); }
 
@@ -114,7 +114,7 @@ namespace gameplay::melee_hitfx {
         int two = 0; const char* nm = nullptr;
         const int cls = ClassOf(w, &two, &nm);
         if (cls == kNone || Off()) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (g.dc_until && now < g.dc_until) return;   // counter's own heavy concussion runs
         const bool fist = nm && std::strcmp(nm, "abby-unarmed") == 0;
         if (fist && engine::flag::Present("t2r-no-fist-hitfx.txt")) return;
@@ -145,7 +145,7 @@ namespace gameplay::melee_hitfx {
     void Counter(uint32_t slot, uint64_t w)
     {
         if (Off()) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         // Always the heaviest concussion, whatever the weapon (sledge preset + high whine + tinnitus + duck + sway).
         // Plays on through the counter pair and into the down it causes; only death clears early.
         g.dur = 3.0f; g.k = 1.0f; g.two = 1; g.light = 0; g.t0 = now; g.until = now + 3000;
@@ -159,14 +159,14 @@ namespace gameplay::melee_hitfx {
     float PainLevel()
     {
         if (!g.blade_t0) return 0.0f;
-        const float u = static_cast<float>(NowMs() - g.blade_t0) / 500.0f;
+        const float u = static_cast<float>(Ms() - g.blade_t0) / 500.0f;
         if (u >= 1.0f || u < 0.0f) { g.blade_t0 = 0; return 0.0f; }
         return 0.9f * (1.0f - u) * (1.0f - u);   // quadratic fade over 0.5s
     }
 
     void Tick(bool live, bool stunned)
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool off = Off();
         if (!live || off) {   // down / death / stun / execution / match end / opt-out: a hard clear
             g.pending = 0; g.until = 0; g.blade_t0 = 0;

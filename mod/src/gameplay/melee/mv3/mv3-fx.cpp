@@ -95,15 +95,15 @@ namespace gameplay::mv3_fx {
 
         // One clock for every cue time: the GetTickCount64 epoch Tick's nowMs
         // comes from (engine::frame::Ms), truncated to 32 bits for the records.
-        // Mixing it with the QPC NowMs() would compare two different epochs.
-        uint32_t NowMs()
+        // Mixing it with the QPC Ms() would compare two different epochs.
+        uint32_t Ms()
         {
             return static_cast<uint32_t>(engine::frame::Ms());
         }
 
         bool Off()
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (!g.offAt || now - g.offAt >= 120) {
                 g.offAt = now ? now : 1;
                 g.off = engine::flag::Present("t2r-no-mv3-fx.txt") ? 1 : 0;
@@ -113,7 +113,7 @@ namespace gameplay::mv3_fx {
 
         void Cfg()
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (g.cfgAt && now - g.cfgAt < 2000) return;
             g.cfgAt = now ? now : 1;
             int gr = kGrace;
@@ -233,7 +233,7 @@ namespace gameplay::mv3_fx {
             case kEffort:
             case kCtrVox: {
                 static uint64_t lastVox = 0;
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 ok = ea != 0 && !(lastVox && now - lastVox < kVoxGapMs);
                 what = (c->kind == kCtrVox || ws == MV3_WS_FIST) ? "vox-eff-gen-fight-give-med" : "vox-eff-gen-fight-give-wpn-med";
                 on = "attacker";
@@ -250,7 +250,7 @@ namespace gameplay::mv3_fx {
             }
             case kPain: {
                 static uint64_t lastPain = 0;
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 ok = eb != 0 && !(lastPain && now - lastPain < kPainGapMs)
                     && !engine::flag::Present("t2r-no-melee-pain-vox.txt");
                 // SP traces: a blade cut -> -take-shrp; fists / blunt -> -take-face, the
@@ -273,7 +273,7 @@ namespace gameplay::mv3_fx {
             case kKickAtk: {
                 static uint64_t last = 0;
                 static int flip = 0, nk = 0;
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 ok = r->a == static_cast<uint8_t>(li) && !(last && now - last < kKickGapMs);
                 if (ok) {
                     last = now;
@@ -300,7 +300,7 @@ namespace gameplay::mv3_fx {
             }
             case kWhiff: {
                 const int att = r->type == MV3_E_DODGED ? r->b : r->a;
-                const uint32_t t = NowMs();
+                const uint32_t t = Ms();
                 ok = att == li && att < MV3_MAX_F && t - g.whiffMs[att] > kWhiffGapMs;
                 if (ok) { g.whiffMs[att] = t; WhiffFollow(); }
                 what = "whiff follow-through"; on = "our camera";
@@ -308,7 +308,7 @@ namespace gameplay::mv3_fx {
             }
             case kDodgeVox: {
                 static uint64_t last = 0;
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 ok = ea != 0 && !(last && now - last < kDodgeGapMs)
                     && !engine::flag::Present("t2r-no-dodge-vox.txt");
                 what = "dodge grunt"; on = "dodger";
@@ -329,7 +329,7 @@ namespace gameplay::mv3_fx {
                 TO1_LOG("mv3fx: f%u %s a%d b%d move %d: %s %s on %s, %+d ms from its moment%s",
                     r->frame, kEvName[r->type], r->a, r->b, r->move,
                     what[0] ? what : kCueName[c->kind], ok ? "played" : "skipped (body busy / gone / gated)",
-                    on, static_cast<int>(NowMs() - c->at), pred ? " (still predicted)" : "");
+                    on, static_cast<int>(Ms() - c->at), pred ? " (still predicted)" : "");
         }
 
         void Cancel(Rec* r)
@@ -357,7 +357,7 @@ namespace gameplay::mv3_fx {
         if (!ev || ev->n <= 0) return;
         if (Off()) return;
         Cfg();
-        const uint32_t now = NowMs();
+        const uint32_t now = Ms();
         for (int i = 0; i < ev->n && i < MV3_EV_MAX; ++i) {
             const Mv3Ev& e = ev->e[i];
             if (e.type > MV3_E_DOWN) continue;
@@ -481,7 +481,7 @@ namespace gameplay::mv3_fx {
 
     bool HitRecent(uint32_t who, uint32_t ms) noexcept
     {
-        const uint32_t now = NowMs();
+        const uint32_t now = Ms();
         for (int i = 0; i < kRec; ++i) {
             const Rec* r = &g.r[i];
             if (!r->used || r->dead || r->type != MV3_E_HIT || now - r->evMs > ms) continue;

@@ -63,7 +63,7 @@ namespace net::match::stockpickup {
             if (!h || h == ~0ULL) return;
             for (QueueEntry& x : g.q) if (x.h == h) return;
             for (QueueEntry& x : g.q)
-                if (!x.h) { x.h = h; x.due = ::engine::frame::NowMs() + core::kCheckMs; x.via = via; return; }
+                if (!x.h) { x.h = h; x.due = ::engine::frame::Ms() + core::kCheckMs; x.via = via; return; }
         }
 
         template <int I>

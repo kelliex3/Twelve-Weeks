@@ -12,7 +12,7 @@ namespace net::match::melee_pullout_bridge {
 
         uint64_t ClockMs()
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 

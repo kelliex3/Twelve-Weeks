@@ -10,6 +10,18 @@
 // glass joiner message (2 + 12 * 20 = 242 bytes); internal buffer only, no wire change.
 constexpr size_t kMaxEventPayload = 255;
 
+// The event frame header on the wire: [u32 id][u8 type][u8 sender][u8 target][u8 size].
+#pragma pack(push, 1)
+struct EventHeader {
+    uint32_t id;
+    uint8_t  type;
+    uint8_t  senderSlot;
+    uint8_t  targetSlot;
+    uint8_t  size;
+};
+#pragma pack(pop)
+static_assert(sizeof(EventHeader) == 8);
+
 struct NetPendingEvent {
     uint32_t id;
     uint8_t  type;
@@ -75,14 +87,11 @@ public:
 
         for (auto& e : m_pending) {
             if (e.lastSend > 0 && now - e.lastSend < kEventResendSeconds) continue;
-            size_t needed = 4 + 1 + 1 + 1 + 1 + e.size;
+            size_t needed = sizeof(EventHeader) + e.size;
             if (w + needed > bufSize || count >= 255) break;
 
-            memcpy(buf + w, &e.id, 4); w += 4;
-            buf[w++] = e.type;
-            buf[w++] = e.senderSlot;
-            buf[w++] = e.targetSlot;
-            buf[w++] = e.size;
+            const EventHeader h{ e.id, e.type, e.senderSlot, e.targetSlot, e.size };
+            memcpy(buf + w, &h, sizeof h); w += sizeof h;
             memcpy(buf + w, e.data, e.size); w += e.size;
 
             e.lastSend = now;
@@ -115,21 +124,17 @@ public:
         uint8_t count = buf[o++];
 
         for (uint8_t i = 0; i < count; i++) {
-            if (o + 8 > size) return;
-            uint32_t id;
-            memcpy(&id, buf + o, 4); o += 4;
-            uint8_t type   = buf[o++];
-            uint8_t sender = buf[o++];
-            uint8_t target = buf[o++];
-            uint8_t sz     = buf[o++];
-            if (o + sz > size) return;
+            if (o + sizeof(EventHeader) > size) return;
+            EventHeader h;
+            memcpy(&h, buf + o, sizeof h); o += sizeof h;
+            if (o + h.size > size) return;
 
-            m_acks.push_back(id);
+            m_acks.push_back(h.id);
 
-            if (!Seen(id))
-                sink(type, sender, target, buf + o, sz);
+            if (!Seen(h.id))
+                sink(h.type, h.senderSlot, h.targetSlot, buf + o, h.size);
 
-            o += sz;
+            o += h.size;
         }
     }
 

@@ -113,7 +113,7 @@ namespace gameplay::fallprobe::detail {
         {
             static double at = 0.0;
             static int v = 0;
-            const double now = engine::frame::NowMs();
+            const double now = engine::frame::Ms();
             if (at == 0.0 || now - at > kFlagCacheMs) {
                 at = now;
                 v = engine::flag::Present("t2r-fallprobe.txt") ? 1 : 0;
@@ -212,7 +212,7 @@ namespace gameplay::fallprobe::detail {
             HpHookInstall(self ? engine::ptr::Load<void*>(&self->player) : nullptr);
             static double last = 0.0;
             static int lines = 0;
-            const double now = engine::frame::NowMs();
+            const double now = engine::frame::Ms();
             if (now < last + kDieProbeMinMs && lines >= kDieProbeMaxLines)
                 return;
             last = now;
@@ -236,7 +236,7 @@ namespace gameplay::fallprobe::detail {
             if (!c || !engine::ptr::Readable(reinterpret_cast<std::uintptr_t>(c), kFallControllerBytes))
                 return;
             static double last = 0.0;
-            const double now = engine::frame::NowMs();
+            const double now = engine::frame::Ms();
             if (now < last + kCtlMinMs)
                 return;
             last = now;
@@ -280,7 +280,7 @@ namespace gameplay::fallprobe::detail {
             if (!o || !engine::ptr::Readable(reinterpret_cast<std::uintptr_t>(o), kControlUpdateBytes))
                 return;
             static double last = 0.0;
-            const double now = engine::frame::NowMs();
+            const double now = engine::frame::Ms();
             if (now < last + kCtlTimerMinMs)
                 return;
             last = now;

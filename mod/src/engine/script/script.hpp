@@ -631,6 +631,8 @@ namespace LEVEL
 {
 	// is-level-loaded? - the level's streamed package is loaded.
 	uint64_t IS_LOADED(StringId64 level);
+	// task-want-load-levels-fully-spawned? - the load task wants every level spawned.
+	uint64_t WANT_FULLY_SPAWNED();
 }
 
 namespace NPC

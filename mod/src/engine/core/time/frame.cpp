@@ -42,16 +42,6 @@ namespace engine::frame {
     float    DeltaMs() { return g_deltaMs; }
     uint64_t Ms()      { return GetTickCount64(); }
 
-    double NowMs()
-    {
-        if (!g_qpf.QuadPart)
-            QueryPerformanceFrequency(&g_qpf);
-        LARGE_INTEGER c;
-        QueryPerformanceCounter(&c);
-        return static_cast<double>(c.QuadPart) * 1000.0 /
-               static_cast<double>(g_qpf.QuadPart);
-    }
-
     void Reset()
     {
         g_count = 0;

@@ -66,7 +66,7 @@ namespace net::match::downed {
   // bridge supplies a sink; the pure core never calls the engine itself.
   struct Sink {
     virtual ~Sink() = default;
-    virtual uint64_t NowMs() = 0;          // ext GetTickCount64
+    virtual uint64_t Ms() = 0;          // ext GetTickCount64
     virtual uint64_t Frame() = 0;          // ext g_frame (60 Hz counter)
     virtual uint8_t LocalSlot() = 0;        // ext kMySlot
     virtual bool   InMatch() = 0;         // ext MatchSubstate() == 6

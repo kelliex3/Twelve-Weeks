@@ -53,7 +53,7 @@ namespace gameplay::melee_camcont {
     inline std::atomic<uint32_t> gTpN{0};
     inline bool gTpOff = false;
 
-    inline double NowS() { const double m = engine::frame::NowMs(); return m > 0.0 ? m / 1000.0 : 0.0; }
+    inline double NowS() { const double m = engine::frame::Ms(); return m > 0.0 ? m / 1000.0 : 0.0; }
 
     // the lens guard (melee-camcont-clg.cpp)
     inline constexpr float kClgR = 0.20f, kClgStart = 0.30f, kClgMin = 0.35f;

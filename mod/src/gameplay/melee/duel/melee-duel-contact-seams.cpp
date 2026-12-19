@@ -38,8 +38,8 @@
 
 namespace gameplay::melee_duel_contact {
 
-    uint64_t NowMs() {
-        const double m = engine::frame::NowMs();
+    uint64_t Ms() {
+        const double m = engine::frame::Ms();
         return m > 0.0 ? (uint64_t) m : 0ull;
     }
     
@@ -127,7 +127,7 @@ namespace gameplay::melee_duel_contact {
         return nullptr;
     }
     uint64_t PsyncMs() {
-    return NowMs();
+    return Ms();
     } // psync_ms
     uint64_t PsyncDur(uint64_t ent, uint64_t clipSid) {
     if (!ent || !clipSid) return 0;
@@ -406,7 +406,7 @@ namespace gameplay::melee_duel_contact {
         g.on = false;
             return false;
         }
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!g.cfgAt || now - g.cfgAt >= 2000) {
         g.cfgAt = now ? now : 1;
             g.on = !engine::flag::Present("t2r-duel-no-contact.txt");

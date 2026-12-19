@@ -75,9 +75,9 @@ namespace net::match::death_react {
         uint8_t g_epoch = 0;
         bool g_installed = false;
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 1ull;
         }
 
@@ -265,8 +265,8 @@ namespace net::match::death_react {
             s.start = t;
             s.end = t + core::ToT60(core::ReleaseSeconds(dur));
             s.preFrame = engine::frame::Count() ? engine::frame::Count() : 1;
-            if (pre) s.seen.ms = NowMs();
-            if (announce) core::NoteAccepted(s.seen, *announce, NowMs());
+            if (pre) s.seen.ms = Ms();
+            if (announce) core::NoteAccepted(s.seen, *announce, Ms());
             TO1_LOG("[death-react] slot %u %s - %s / %s, class %s: %s clip %s "
                     "-> %llx (%.2f s, %s)", slot, pre ? "PRE-START" : "puppet",
                     core::KindName(kind), core::DirName(dir),
@@ -343,8 +343,8 @@ namespace net::match::death_react {
             if (!g_own.released) {
                 const double el = static_cast<double>(t - g_own.start) / 60.0;
                 if (core::ReapplyDue(ph, el, g_own.dur, g_own.reapplies,
-                                     NowMs(), g_own.lastReapply)) {
-                    g_own.lastReapply = NowMs();
+                                     Ms(), g_own.lastReapply)) {
+                    g_own.lastReapply = Ms();
                     ++g_own.reapplies;
                     engine::anim::AnimateFrom(SID("player"), g_own.clip,
                         core::kReapplyBlend,
@@ -381,8 +381,8 @@ namespace net::match::death_react {
                 else if (!s.deadLatch) {
                     s.deadLatch = true;
                     const core::Received& seen = s.seen;
-                    const bool fresh = seen.ms && NowMs() >= seen.ms
-                        && NowMs() - seen.ms < core::kDedupeMs
+                    const bool fresh = seen.ms && Ms() >= seen.ms
+                        && Ms() - seen.ms < core::kDedupeMs
                         && seen.msg.kind >= core::DR_DOWNED
                         && seen.msg.kind <= core::DR_FLAME;
                     if (!fresh) TryOwnShot(slot, p);
@@ -404,8 +404,8 @@ namespace net::match::death_react {
                 if (!s.released && t < s.end) {
                     const double el = static_cast<double>(t - s.start) / 60.0;
                     if (core::ReapplyDue(Phase(s.handle, s.clipSid), el, s.dur,
-                                         s.reapplies, NowMs(), s.lastReapply)) {
-                        s.lastReapply = NowMs();
+                                         s.reapplies, Ms(), s.lastReapply)) {
+                        s.lastReapply = Ms();
                         ++s.reapplies;
                         engine::anim::AnimateFrom(s.handle, s.clip,
                             core::kReapplyBlend,
@@ -514,7 +514,7 @@ namespace net::match::death_react {
     void Handle(uint8_t sender, const uint8_t* data, uint8_t len)
     {
         if (sender >= kMaxNetPlayers) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         core::Received& seen = g_peers[sender].seen;
         if (!core::ShouldAcceptWire(seen, data, len, now)) return;
         core::Announcement in{};

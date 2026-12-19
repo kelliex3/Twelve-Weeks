@@ -451,7 +451,7 @@ namespace net::match::weather {
                         if (g_fades[i].aux)
                             continue;
                         g_fades[i].aux = aux;
-                        g_fades[i].t0 = ::engine::frame::NowMs();
+                        g_fades[i].t0 = ::engine::frame::Ms();
                         g_fades[i].tries = 0;
                         g_fades[i].fade = fade;
                         break;
@@ -486,7 +486,7 @@ namespace net::match::weather {
                             const float fade = core::FadeSeconds(cls, g.env);
                             VoiceCmd(voice, 6, fade);             // fade-out-and-stop
                             reinterpret_cast<engine::types::VoiceProcess*>(pr)->flags.bits.inUse = 1;
-                            const uint64_t now = ::engine::frame::NowMs();
+                            const uint64_t now = ::engine::frame::Ms();
                             g_kills[i].aux = aux;
                             g_kills[i].a2 = a2;
                             g_kills[i].killAt = core::KillAtMs(now, fade);
@@ -587,7 +587,7 @@ namespace net::match::weather {
         float v = 0.0f;
         if (!core::Decode(data, size, v))
             return;                       // short pod / unknown version: ignore
-        const uint64_t now = ::engine::frame::NowMs();
+        const uint64_t now = ::engine::frame::Ms();
         const bool wasOn = g.hostTgt > 0.0f;
         core::Receive(g, now, v);
         if (wasOn != (v > 0.0f) && LogCap())

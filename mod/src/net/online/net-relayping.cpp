@@ -1,3 +1,5 @@
+#include "engine/core/net/socket.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net-relayping.hpp"
 #include "net-config.hpp"
 #include "net-transport.hpp"
@@ -71,7 +73,7 @@ namespace net::relayping {
             t.ip   = ri.ip ? ri.ip : "";
             t.port = ri.port;
             t.addr.sin_family = AF_INET;
-            t.addr.sin_port   = htons(ri.port);
+            t.addr.sin_port   = ::engine::net::ToNetwork16(ri.port);
             t.addr.sin_addr.s_addr = inet_addr(t.ip.c_str());
             t.validAddr = (t.addr.sin_addr.s_addr != INADDR_NONE) && !t.ip.empty();
             for (int k = 0; k < kSamples; ++k) t.ring[k] = MM_PING_UNREACHABLE;
@@ -84,11 +86,9 @@ namespace net::relayping {
     {
         if (g_sock != INVALID_SOCKET) return true;
         if (net::EnsureWinsock() != 0) return false;
-        g_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenUdp());
         if (g_sock == INVALID_SOCKET) return false;
-        u_long nb = 1;
-        ioctlsocket(g_sock, FIONBIO, &nb);
-        return true;
+        return ::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
     }
 
     static void recordSample(Target& t, uint16_t rttMs)
@@ -107,22 +107,22 @@ namespace net::relayping {
         t.nonce    = p.nonce;
         t.sentMs   = now;
         t.awaiting = true;
-        sendto(g_sock, reinterpret_cast<const char*>(&p), sizeof(p), 0,
-            reinterpret_cast<const sockaddr*>(&t.addr), sizeof(t.addr));
+        ::engine::net::UdpAddr to{};
+        to.ip = static_cast<uint32_t>(t.addr.sin_addr.s_addr);
+        to.port = ::engine::net::FromNetwork16(t.addr.sin_port);
+        (void)::engine::net::SendTo(static_cast<::engine::net::Socket>(g_sock), to, &p, sizeof(p));
     }
     static void drainReplies(uint64_t now)
     {
         for (;;) {
-            sockaddr_in from{};
-            int         fromLen = sizeof(from);
+            ::engine::net::UdpAddr from{};
             uint8_t     buf[64];
-            int n = recvfrom(g_sock, reinterpret_cast<char*>(buf), sizeof(buf), 0,
-                reinterpret_cast<sockaddr*>(&from), &fromLen);
+            int n = ::engine::net::RecvFrom(static_cast<::engine::net::Socket>(g_sock), from, buf, sizeof(buf));
             if (n == SOCKET_ERROR) break;
             if (n < static_cast<int>(sizeof(RelayPing))) continue;
-            if (buf[0] != RELAY_PONG) continue;
 
             RelayPing p; memcpy(&p, buf, sizeof(p));
+            if (p.type != RELAY_PONG) continue;
             for (auto& t : g_targets) {
                 if (t.awaiting && t.nonce == p.nonce) {
                     uint64_t rtt = (now >= t.sentMs) ? now - t.sentMs : 0;
@@ -140,7 +140,7 @@ namespace net::relayping {
         if (g_targets.empty()) return;         // nothing to ping (no relays known yet)
         if (!ensureSocket())   return;
 
-        uint64_t now = GetTickCount64();
+        uint64_t now = engine::frame::Ms();
         drainReplies(now);                     // credit replies before timing out probes
 
         for (auto& t : g_targets) {

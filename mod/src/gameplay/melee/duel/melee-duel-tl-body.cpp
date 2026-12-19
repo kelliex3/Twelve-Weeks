@@ -110,7 +110,7 @@ namespace gameplay::melee_duel_tl {
     bool HbTake0(int s, uint64_t h, const char* why)
     {
         if (s < 0 || s >= kMaxPeers || !h || !BodyOn0() || PeerDowned(static_cast<uint32_t>(s)) || PsyncDead(h)) return false;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (MduSlot() != s && now >= g.lf[s].tailUntil) return false;
         g.lf[s].ok = 0; g.lf[s].hb = 1;
         if (now + static_cast<uint64_t>(kTailMs) > g.lf[s].tailUntil) g.lf[s].tailUntil = now + kTailMs;
@@ -167,11 +167,11 @@ namespace gameplay::melee_duel_tl {
     bool Locator0(uint64_t h, void* loc)
     {
         if (!h || !g.on) return false;
-        if (MduSlot() < 0 && NowMs() >= g.tailAny) return false;
+        if (MduSlot() < 0 && Ms() >= g.tailAny) return false;
         int s = -1;
         for (int i = 0; i < kMaxPeers; ++i) if (PuppetHandle(static_cast<uint32_t>(i)) == h) { s = i; break; }
         if (s < 0) return false;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool duel = MduSlot() == s;
         const bool body = BodyOn0();
         if (duel) {
@@ -384,12 +384,12 @@ namespace gameplay::melee_duel_tl {
     void DeadCut440(uint32_t slot, uint64_t h)
     {
         const bool old = engine::flag::Present("t2r-dead-replica-cut-old.txt");
-        const bool had = g.run.src && g.run.slot == slot && g.run.ent == h && g.run.sid && NowMs() - g.run.t0 < 2000;
+        const bool had = g.run.src && g.run.slot == slot && g.run.ent == h && g.run.sid && Ms() - g.run.t0 < 2000;
         TO1_LOG("fling: slot %u died here - duel replica on its puppet: %s clip %llx - %s (ps44 T5)", slot,
                 had ? SrcName(g.run.src) : "none", static_cast<unsigned long long>(had ? g.run.sid : 0ULL),
                 old ? "old: left to its blend-out" : had ? "stopped at once (no clip align on the corpse)" : "nothing to stop");
         if (old) return;
-        if (had) { gameplay::melee_hit_react::MhrStop(h, g.run.sid, 0.0f); g.run.end = NowMs(); g.run.cancelAt = g.run.end; }
+        if (had) { gameplay::melee_hit_react::MhrStop(h, g.run.sid, 0.0f); g.run.end = Ms(); g.run.cancelAt = g.run.end; }
     }
 
  // namespace
@@ -397,7 +397,7 @@ namespace gameplay::melee_duel_tl {
 void Tick()
 {
     if (!On0()) return;
-    const uint64_t now = NowMs();
+    const uint64_t now = Ms();
     if (!g.sumAt) g.sumAt = now;
     if (MduSlot() >= 0) g.hadDuel = 1;
     RetargetTick(now);

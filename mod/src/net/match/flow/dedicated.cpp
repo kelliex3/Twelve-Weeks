@@ -529,7 +529,7 @@ namespace {
         }
         if (g_ded_hold_off || !g_ded || net::session::Role() != NetRole::Client ||
             !net::match::liveness::Live()) { on = 0; return; }
-        const float now = static_cast<float>(engine::frame::NowMs() / 1000.0);
+        const float now = static_cast<float>(engine::frame::Ms() / 1000.0);
         float sil = 1e9f;
         for (int s = 0; s < kMaxNetPlayers; ++s) {
             const NetPlayer& p = NetPlayers::BySlot(s);

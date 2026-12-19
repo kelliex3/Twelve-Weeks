@@ -41,7 +41,7 @@ namespace net::match::downed_bridge {
 
         uint64_t ClockMs()
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -89,7 +89,7 @@ namespace net::match::downed_bridge {
         // NativeOwner(), so a loaded ext keeps sole ownership of the same wire bytes.
         class DownedSink final : public downed::Sink {
         public:
-            uint64_t NowMs() override { return ClockMs(); }
+            uint64_t Ms() override { return ClockMs(); }
             uint64_t Frame() override { return engine::frame::Count(); }
             uint8_t LocalSlot() override
             {

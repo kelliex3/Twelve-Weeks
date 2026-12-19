@@ -136,7 +136,7 @@ namespace net::replication::events {
                 net::session::SendEvent(NEVT_PING, evt, c.senderSlot);
                 return;
             }
-            const int32_t rttMs = static_cast<int32_t>(net::replication::NowMs() - evt.sendMs);
+            const int32_t rttMs = static_cast<int32_t>(net::replication::Ms() - evt.sendMs);
             if (rttMs < 0) return;
             c.sender->RecordPing(static_cast<uint32_t>(rttMs));
         }

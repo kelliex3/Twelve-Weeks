@@ -29,13 +29,8 @@ namespace engine::frame {
     // The wall-clock millisecond counter (GetTickCount64), the clock the ext's
     // features read directly and the one T60() is derived from. Engine code
     // calls this instead of GetTickCount64 so every module shares one epoch;
-    // NowMs() is QPC and must not be mixed into deadlines kept on this clock.
     uint64_t Ms();
 
-    // A monotonic millisecond clock (QueryPerformanceCounter), the ext's BpMs(). T60() is
-    // 16.7 ms-quantised; features that carry sub-frame phase timings on the wire (the TAB
-    // backpack's intro / loop / leave deadlines) need this one. Cheap; call freely.
-    double   NowMs();
 
     // Test / level-reload helper.
     void     Reset();

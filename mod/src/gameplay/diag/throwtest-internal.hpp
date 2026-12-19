@@ -24,7 +24,7 @@ namespace gameplay::throwtest {
         inline State g;
 
         // GetTickCount64 as ms.
-        uint64_t NowMs();
+        uint64_t Ms();
 
         // The target side (throwtest-target.cpp): the 2 s side-file poll, the
         // heal / spot handling and the verdict line state.

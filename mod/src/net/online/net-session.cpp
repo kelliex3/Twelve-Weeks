@@ -1,94 +1,9 @@
-#include <winsock2.h>
-#include <chrono>
-#include <atomic>
-#include <intrin.h>
-
-#include "net-session.hpp"
-#include "engine/core/time/perf.hpp"
-#include "anim.hpp"
-#include "net-transport.hpp"
-#include "net-events.hpp"
-#include "net/match/player/net-player.hpp"
-#include "net/match/flow/match.hpp"
-#include "net-replication.hpp"
-#include "net-direct.hpp"
-#include "net-matchmaking.hpp"
-#include "net-account.hpp"
-#include "net-debug.hpp"
-#include "net/game/net-smooth-bridge.hpp"
-#include "net/match/flow/dedicated.hpp"
-#include "net/match/items/medkits.hpp"
+#include "net-session-internal.hpp"
 
 namespace net::session {
 
-    struct NetPeer {
-        bool            active = false;
-        uint8_t         slot = kInvalidSlot;
-        sockaddr_in     addr{};
-        float           lastRecv = 0.0f;
-        float           lastSend = 0.0f;
-        NetEventChannel chan;
-    };
+    namespace detail {
 
-    static NetRole     g_role = NetRole::None;
-    static int         g_mySlot = kInvalidSlot;
-    static bool        g_welcomed = false;
-    static sockaddr_in g_hostAddr{};
-    static float       g_joinStartTime = 0.0f;
-    static float       g_lastHelloTime = 0.0f;
-    static uint32_t    g_myStateSeq = 0;
-
-    static char g_localLook[kNetLookLen] = "";
-    static bool g_localLookAuto = false;
-
-    static NetPeer g_peers[kMaxNetPlayers];
-
-    static uint64_t g_pktIn = 0, g_pktOut = 0;
-
-    static constexpr size_t kMaxPayloadBytes =
-        (sizeof(PlayerNetState) > sizeof(AnimCmdPayload)) ? sizeof(PlayerNetState)
-                                                          : sizeof(AnimCmdPayload);
-    static uint8_t g_sendBuf[sizeof(NetPacketHeader) + kMaxPayloadBytes + 64];
-    static uint8_t g_recvBuf[sizeof(NetPacketHeader) + kMaxPayloadBytes + 64];
-    static_assert(sizeof(NetPacketHeader) + sizeof(AnimCmdPayload) <= 4096,
-                  "AnimCmd packet must fit the relay's RELAY_MAX_PAYLOAD (4096)");
-
-    float Now()
-    {
-        using namespace std::chrono;
-        return duration<float>(steady_clock::now().time_since_epoch()).count();
-    }
-
-    // ---------------------------------------------------------------------------
-    // datagram size tracking + over-MTU warning
-    //
-    // The warning is ADVISORY ONLY -- the packet is still sent. Crossing kPathMtuPayload
-    // is not an error, it just means IP will fragment the datagram, which for per-frame
-    // state costs extra effective packet loss rather than raising any visible failure.
-    // sendto() cannot report it, so without this it degrades completely silently.
-    //
-    // The PEAK is tracked on every send, not only on oversized ones, because otherwise a
-    // session that tops out one byte under the limit is indistinguishable from one that
-    // never got close. Nothing else in the codebase keeps a high-water mark, so this is
-    // the only place the real maximum is observable.
-    //
-    // Breach warnings are throttled per packet type: an oversized packet is usually
-    // oversized every frame and would otherwise flood the log at the send rate. The first
-    // breach prints immediately, then at most one line per kMtuWarnSeconds, each carrying
-    // the peak and the suppressed count so the throttle loses nothing.
-    // ---------------------------------------------------------------------------
-    static constexpr float kMtuWarnSeconds = 5.0f;
-
-    struct MtuWarnState {
-        size_t   peak = 0;        // largest datagram of this type seen this session
-        uint32_t over = 0;        // breaches since the last line was printed
-        uint32_t overTotal = 0;   // breaches this session
-        float    lastLog = -1.0f; // -1 = never logged, so the first breach prints at once
-    };
-
-    static MtuWarnState g_mtuWarn[16];
-
-    // Only ever used to label diagnostics
     [[maybe_unused]] static const char* PacketTypeName(NetPacketType t)
     {
         switch (t) {
@@ -103,9 +18,7 @@ namespace net::session {
         }
     }
 
-    // Called for EVERY outgoing datagram with its true on-wire size. Records the peak
-    // always; warns (throttled) only on a breach.
-    static void NoteDatagram(NetPacketType type, size_t datagram, size_t payloadLen)
+    void NoteDatagram(NetPacketType type, size_t datagram, size_t payloadLen)
     {
         const size_t idx = static_cast<size_t>(type);
         if (idx >= (sizeof(g_mtuWarn) / sizeof(g_mtuWarn[0]))) return;
@@ -132,12 +45,7 @@ namespace net::session {
         w.over = 0;   // peak/overTotal deliberately NOT reset: both are session-wide
     }
 
-    // Session-close summary: one line per packet type that was actually sent, giving its
-    // high-water mark and the headroom left. This prints even when nothing breached --
-    // knowing the peak came within a few bytes of the limit is the useful early warning,
-    // and it is the only record of the maximum, since the per-breach lines above are
-    // throttled and never fire at all on a clean session.
-    static void ReportMtuWarnings()
+    void ReportMtuWarnings()
     {
         for (size_t i = 0; i < (sizeof(g_mtuWarn) / sizeof(g_mtuWarn[0])); i++) {
             const MtuWarnState& w = g_mtuWarn[i];
@@ -158,14 +66,12 @@ namespace net::session {
         }
     }
 
-    // Cleared on leave so a new session starts with a clean high-water mark and the
-    // next occurrence warns immediately rather than being eaten by a stale timestamp.
-    static void ResetMtuWarnings()
+    void ResetMtuWarnings()
     {
         for (MtuWarnState& w : g_mtuWarn) w = MtuWarnState{};
     }
 
-    static void SendRaw(NetPeer& peer, NetPacketType type, uint8_t senderSlot, uint32_t sequence,
+    void SendRaw(NetPeer& peer, NetPacketType type, uint8_t senderSlot, uint32_t sequence,
         const void* payload, size_t payloadLen)
     {
         NetPacketHeader hdr{};
@@ -195,7 +101,7 @@ namespace net::session {
         }
     }
 
-    static void BuildRoster(RosterPayload& out, uint8_t forSlot)
+    void BuildRoster(RosterPayload& out, uint8_t forSlot)
     {
         out = {};
         out.yourSlot = forSlot;
@@ -212,7 +118,7 @@ namespace net::session {
         }
     }
 
-    static void BroadcastRoster()
+    void BroadcastRoster()
     {
         if (g_role != NetRole::Host) return;
         for (int s = 1; s < kMaxNetPlayers; s++) {
@@ -223,7 +129,7 @@ namespace net::session {
         }
     }
 
-    static NetPeer* PeerForAddr(const sockaddr_in& addr)
+    NetPeer* PeerForAddr(const ::engine::net::UdpAddr& addr)
     {
         for (int s = 0; s < kMaxNetPlayers; s++)
             if (g_peers[s].active && transport::SameAddr(g_peers[s].addr, addr))
@@ -231,8 +137,7 @@ namespace net::session {
         return nullptr;
     }
 
-    static void ResetPerSessionStatics();
-
+    void ResetPerSessionStatics();
     void LeaveInternal(bool sendGoodbye)
     {
         if (g_role == NetRole::None) return;
@@ -267,7 +172,7 @@ namespace net::session {
         TO1_LOG("[NET] session closed\n");
     }
 
-    static void DropPeer(int slot, const char* reason)
+    void DropPeer(int slot, const char* reason)
     {
         if (slot <= 0 || slot >= kMaxNetPlayers || !g_peers[slot].active) return;
         TO1_LOG("[NET] dropping peer slot %d (%s)\n", slot, reason);
@@ -276,6 +181,16 @@ namespace net::session {
         NetAnimClearSlot(slot);
         NetPlayers::OnPeerDropped(slot);
         BroadcastRoster();
+    }
+
+    } // namespace detail
+
+    using namespace detail;
+
+    float Now()
+    {
+        using namespace std::chrono;
+        return duration<float>(steady_clock::now().time_since_epoch()).count();
     }
 
     bool PeerActive(int slot)
@@ -298,455 +213,11 @@ namespace net::session {
         DropPeer(slot, reason ? reason : "ghost roster");
     }
 
-    // ---------------------------------------------------------------------------
-    // packet handlers
-    // ---------------------------------------------------------------------------
-    static void HandleHello(const NetPacketHeader& hdr, const uint8_t* body, size_t len,
-        const sockaddr_in& from)
-    {
-        if (g_role != NetRole::Host) return;
-        float now = Now();
-
-        if (NetPeer* peer = PeerForAddr(from)) {
-            peer->lastRecv = now;
-            NetAnimTxReset();
-            NetPlayers::BySlot(peer->slot).hasSequence = false;
-            RosterPayload r;
-            BuildRoster(r, peer->slot);
-            SendRaw(*peer, NetPacketType::Welcome, static_cast<uint8_t>(g_mySlot), 0, &r, sizeof(r));
-            return;
-        }
-
-        if (hdr.version != kProtocolVersion) {
-            NetPeer tmp{}; tmp.addr = from;
-            RejectPayload rj{ static_cast<uint8_t>(NetRejectReason::VersionMismatch), kProtocolVersion };
-            SendRaw(tmp, NetPacketType::Reject, static_cast<uint8_t>(g_mySlot), 0, &rj, sizeof(rj));
-            TO1_LOG("[NET] rejected join: version %u != %u\n", hdr.version, kProtocolVersion);
-            return;
-        }
-
-        int slot = -1;
-        if (net::transport::IsRelay()) {
-            uint8_t rslot = 0;
-            if (net::transport::RelaySlotForAddr(from, &rslot) &&
-                rslot >= 1 && rslot < kMaxNetPlayers && !g_peers[rslot].active)
-                slot = static_cast<int>(rslot);
-        } else {
-            for (int s = 1; s < kMaxNetPlayers; s++)
-                if (!g_peers[s].active) { slot = s; break; }
-        }
-
-        if (slot < 0) {
-            NetPeer tmp{}; tmp.addr = from;
-            RejectPayload rj{ static_cast<uint8_t>(NetRejectReason::ServerFull), kProtocolVersion };
-            SendRaw(tmp, NetPacketType::Reject, static_cast<uint8_t>(g_mySlot), 0, &rj, sizeof(rj));
-            TO1_LOG("[NET] rejected join: session full\n");
-            return;
-        }
-
-        HelloPayload hello{};
-        if (len >= sizeof(HelloPayload)) memcpy(&hello, body, sizeof(HelloPayload));
-        hello.name[kNetNameLen - 1] = 0;
-        hello.look[kNetLookLen - 1] = 0;
-        if (!hello.name[0]) sprintf_s(hello.name, "Player %d", slot + 1);
-        if (!hello.look[0]) strncpy_s(hello.look, NetPlayers::DefaultLook(slot), _TRUNCATE);
-
-        NetPeer& peer = g_peers[slot];
-        peer = NetPeer{};
-        peer.active = true;
-        peer.slot = static_cast<uint8_t>(slot);
-        peer.addr = from;
-        peer.lastRecv = now;
-        peer.chan.Reset();
-
-        NetPlayer& p = NetPlayers::BySlot(slot);
-        p.active = true;
-        p.isLocal = false;
-        strncpy_s(p.name, hello.name, _TRUNCATE);
-        strncpy_s(p.look, hello.look, _TRUNCATE);
-        p.team = net::matchmaking::SlotTeam(slot);
-        p.ResetRuntime();
-
-        TO1_LOG("[NET] \"%s\" joined as slot %d\n", p.name, slot);
-        HUD::SHOW_NOTIFICATION((std::string(p.name) + " connected!").c_str(), 5.0f);
-
-        RosterPayload r;
-        BuildRoster(r, static_cast<uint8_t>(slot));
-        SendRaw(peer, NetPacketType::Welcome, static_cast<uint8_t>(g_mySlot), 0, &r, sizeof(r));
-        BroadcastRoster();
-        NetAnimTxReset();
-        net::match::medkits::ResyncTo(slot);   // the newcomer gets the host's kit cycles
-    }
-
-    static void HandleWelcome(const uint8_t* body, size_t len)
-    {
-        if (g_role != NetRole::Client || len < sizeof(RosterPayload)) return;
-        RosterPayload r;
-        memcpy(&r, body, sizeof(r));
-
-        bool firstWelcome = !g_welcomed;
-        g_mySlot = r.yourSlot;
-        g_welcomed = true;
-        g_peers[0].lastRecv = Now();
-        NetPlayers::ApplyRoster(r, g_mySlot);
-
-        if (firstWelcome) {
-            TO1_LOG("[NET] connected, assigned slot %d\n", g_mySlot);
-            char msg[64];
-            sprintf_s(msg, "Connected! You are player %d", g_mySlot + 1);
-            HUD::SHOW_NOTIFICATION(msg, 5.0f);
-        }
-    }
-
-    static int s_rosterActive = 0;
-
-    static void HandleRoster(const uint8_t* body, size_t len)
-    {
-        if (g_role != NetRole::Client || len < sizeof(RosterPayload)) return;
-        RosterPayload r;
-        memcpy(&r, body, sizeof(r));
-        NetPlayers::ApplyRoster(r, g_mySlot);
-        const int nowActive = NetPlayers::ActiveCount();
-        if (nowActive > s_rosterActive) NetAnimTxReset();
-        s_rosterActive = nowActive;
-    }
-
-    static void HandleReject(const uint8_t* body, size_t len)
-    {
-        if (g_role != NetRole::Client) return;
-        NetRejectReason reason = NetRejectReason::ServerFull;
-        if (len >= 1) reason = static_cast<NetRejectReason>(body[0]);
-
-        const char* msg = (reason == NetRejectReason::VersionMismatch)
-            ? "Join rejected: version mismatch (update both sides)"
-            : "Join rejected: session is full";
-        TO1_LOG("[NET] %s\n", msg);
-        HUD::SHOW_NOTIFICATION(msg, 6.0f);
-        net::match::Get().Reset(net::match::ResetReason::SessionLost);
-    }
-
-    static void HandleGoodbye(const sockaddr_in& from)
-    {
-        if (g_role == NetRole::Host) {
-            if (NetPeer* peer = PeerForAddr(from))
-                DropPeer(peer->slot, "goodbye");
-        }
-        else if (g_role == NetRole::Client) {
-            if (transport::SameAddr(from, g_hostAddr)) {
-                HUD::SHOW_NOTIFICATION("Host ended the session", 5.0f);
-                net::match::Get().Reset(net::match::ResetReason::SessionLost);
-            }
-        }
-    }
-
-    static void HandleState(const NetPacketHeader& hdr, const uint8_t* body, size_t bodyLen,
-        const sockaddr_in& from)
-    {
-        constexpr size_t kFixedPart = offsetof(PlayerNetState, eventBuf);
-        if (bodyLen < kFixedPart) return;
-
-        float now = Now();
-        NetEventChannel* linkChan = nullptr;
-        NetPeer* originPeer = nullptr;
-
-        if (g_role == NetRole::Host) {
-            originPeer = PeerForAddr(from);
-            if (!originPeer) return;
-            if (hdr.senderSlot != originPeer->slot) return;
-            originPeer->lastRecv = now;
-            linkChan = &originPeer->chan;
-        }
-        else {
-            if (!transport::SameAddr(from, g_hostAddr)) return;
-            if (!g_welcomed) return;
-            if (hdr.senderSlot >= kMaxNetPlayers || hdr.senderSlot == g_mySlot) return;
-            g_peers[0].lastRecv = now;
-            linkChan = &g_peers[0].chan;
-        }
-
-        static PlayerNetState st;
-        memset(&st, 0, kFixedPart);
-        size_t copyLen = (std::min)(bodyLen, sizeof(PlayerNetState));
-        memcpy(&st, body, copyLen);
-
-        if (kFixedPart + st.eventBytes != bodyLen)
-            st.eventBytes = 0;
-
-        NetPlayer& p = NetPlayers::BySlot(hdr.senderSlot);
-
-        // dedicated match: matchd's carrier State (marker body or a repeated sequence) is
-        // not a real player pose. Drop the body before the puppet/row/team path (and do not
-        // mark a free slot active), but keep reading its event block below (that is how a
-        // lone player receives server events).
-        const bool carrierSkip = net::match::dedicated::CarrierSkip(hdr.senderSlot, st.posX, st.posY, st.posZ, hdr.sequence);
-        if (!carrierSkip && !p.active && !p.isLocal)
-            p.active = true;
-
-        if (!carrierSkip) {
-            p.PushState(st, hdr.sequence, now);
-            net::match::dedicated::NoteAccepted(hdr.senderSlot, hdr.sequence);
-
-            // netsmooth: stamp this state on the sender's timeline. The AnimCmd (msg 7) packet
-            // carries the matching sender clock; either packet may arrive first and the core
-            // pairs them by sequence.
-            net::netsmooth::bridge::OnState(hdr.senderSlot, hdr.sequence, &st.posX, &st.rotX);
-        }
-
-        if (st.eventBytes > 0 && linkChan) {
-            linkChan->ReadBlock(st.eventBuf, st.eventBytes,
-                [&](uint8_t type, uint8_t sender, uint8_t target, const uint8_t* data, uint8_t sz)
-                {
-                    bool forMe = (target == kBroadcastSlot) ||
-                        (target == static_cast<uint8_t>(g_mySlot));
-                    // netdirect: drop the relayed copy when the direct one already delivered
-                    // it here. Host forwarding below still happens: other peers may not have
-                    // a direct path and still need the relay copy.
-                    if (forMe && !net::direct::RelayIn(sender, type, data, sz))
-                        replication::HandleNetEvent(sender, type, data, sz);
-
-                    if (g_role == NetRole::Host) {
-                        for (int s = 1; s < kMaxNetPlayers; s++) {
-                            NetPeer& pr = g_peers[s];
-                            if (!pr.active) continue;
-                            if (originPeer && pr.slot == originPeer->slot) continue;
-                            if (target != kBroadcastSlot && target != pr.slot) continue;
-                            pr.chan.Queue(type, sender, target, data, sz, now);
-                        }
-                    }
-                });
-        }
-    }
-
-    // ---- AnimCmd: the sender's captured AnimCmdList for its NPC puppet ----------
-    // Its own packet because the list is large and variable (up to ~1000 dwords);
-    // inline in PlayerNetState it would force a worst-case fixed array into every
-    // state packet. Pure pose data -- unreliable and unordered on the wire, but
-    // sequence-GATED on receive so a reorder cannot apply an older pose over a newer
-    // one and a duplicate cannot be republished twice.
-    static void HandleAnimCmd(const NetPacketHeader& hdr, const uint8_t* body, size_t bodyLen,
-        const sockaddr_in& from)
-    {
-        if (bodyLen < offsetof(AnimCmdPayload, data)) return;
-
-        // same origin checks the State path uses
-        if (g_role == NetRole::Host) {
-            NetPeer* originPeer = PeerForAddr(from);
-            if (!originPeer) return;
-            if (hdr.senderSlot != originPeer->slot) return;
-        }
-        else {
-            if (!transport::SameAddr(from, g_hostAddr)) return;
-            if (!g_welcomed) return;
-            if (hdr.senderSlot >= kMaxNetPlayers || hdr.senderSlot == g_mySlot) return;
-        }
-
-        if (!NetAnimRxIngest(hdr.senderSlot, hdr.sequence)) return;
-
-        uint16_t bits;  uint32_t skelId;  uint8_t epoch;
-        memcpy(&bits,   body + offsetof(AnimCmdPayload, bits),      sizeof(bits));
-        memcpy(&skelId, body + offsetof(AnimCmdPayload, skelId),    sizeof(skelId));
-        memcpy(&epoch,  body + offsetof(AnimCmdPayload, dictEpoch), sizeof(epoch));
-        uint32_t sendMs = 0;
-        memcpy(&sendMs, body + offsetof(AnimCmdPayload, sendMs),    sizeof(sendMs));
-        if (bits == 0 || bits > (uint32_t)kMaxAnimCmdBytes * 8u) return;
-        if (NetAnimCmdWireSize(bits) != bodyLen) return;        // truncated / malformed
-
-        // netsmooth: sendMs is the sender's GetTickCount64() & 0xffffffff. Rebase +
-        // 15.625 ms dequantisation happen in the core (ext PaRecvHook -> NsRebase/NsDequant).
-        net::netsmooth::bridge::OnAnim(hdr.senderSlot, hdr.sequence, sendMs);
-
-        NetSetRemoteAnimCmds(hdr.senderSlot, body + offsetof(AnimCmdPayload, data), bits, skelId, epoch, sendMs);
-
-        if (g_role == NetRole::Host) {
-            for (int s = 1; s < kMaxNetPlayers; ++s) {
-                if (s == hdr.senderSlot) continue;
-                if (!g_peers[s].active) continue;
-                SendRaw(g_peers[s], NetPacketType::AnimCmd, hdr.senderSlot, hdr.sequence, body, bodyLen);
-            }
-        }
-    }
-
-    static void HandlePacket(const uint8_t* buf, int len, const sockaddr_in& from)
-    {
-        if (len < static_cast<int>(sizeof(NetPacketHeader))) return;
-        NetPacketHeader hdr;
-        memcpy(&hdr, buf, sizeof(hdr));
-        if (hdr.magic != kNetMagic) return;
-        g_pktIn++;
-
-        const uint8_t* body = buf + sizeof(hdr);
-        size_t bodyLen = static_cast<size_t>(len) - sizeof(hdr);
-
-        switch (static_cast<NetPacketType>(hdr.type)) {
-        case NetPacketType::Hello:   HandleHello(hdr, body, bodyLen, from); break;
-        case NetPacketType::Welcome: HandleWelcome(body, bodyLen); break;
-        case NetPacketType::Roster:  HandleRoster(body, bodyLen); break;
-        case NetPacketType::Reject:  HandleReject(body, bodyLen); break;
-        case NetPacketType::State:   HandleState(hdr, body, bodyLen, from); break;
-        case NetPacketType::AnimCmd: HandleAnimCmd(hdr, body, bodyLen, from); break;
-        case NetPacketType::Goodbye: HandleGoodbye(from); break;
-        default: break;
-        }
-    }
-
-
-    static constexpr uint32_t kEvtRingCap   = 256; // power of two, far past worst case
-    static constexpr uint32_t kEvtRingSlack = 8;   // >= max simultaneous producers
-
-    struct RingEvent {
-        std::atomic<uint32_t> ready{ 0 };  // 0 = free / being written, 1 = ready to drain
-        uint32_t gen = 0;                  // session generation at enqueue (stale = discarded)
-        float    now = 0.0f;               // Now() at enqueue -- channel pacing timestamp
-        uint8_t  type = 0;
-        uint8_t  sender = 0;               // g_mySlot at enqueue (call-time capture)
-        uint8_t  target = 0;
-        uint8_t  size = 0;
-        uint8_t  data[kMaxEventPayload];
-    };
-    static RingEvent             g_evtRing[kEvtRingCap];
-    static std::atomic<uint64_t> g_evtHead{ 0 };     // producers reserve via fetch_add
-    static std::atomic<uint64_t> g_evtTail{ 0 };     // consumer-owned; atomic for the capacity check
-    static std::atomic<uint32_t> g_evtGen{ 0 };      // bumped by LeaveInternal
-    static std::atomic<long>     g_evtOverflow{ 0 }; // release-mode overflow counter (never reset)
-
-    static void NoteEventRingOverflow()
-    {
-        const long n = g_evtOverflow.fetch_add(1, std::memory_order_relaxed) + 1;
-#ifdef TO1_DEBUG
-        if (IsDebuggerPresent()) __debugbreak();   // sizing bug -- the ring must never fill
-#endif
-        if (n == 1 || (n % 64) == 0)               // count-throttled: hook paths must not log-spam
-            TO1_LOG("[NET][BUG] event ring OVERFLOW (%ld total) — an event was lost. "
-                    "This is a sizing bug (kEvtRingCap), not load.\n", n);
-    }
-
-    // Routing, run at the drain point on the game thread.
-    static void RouteRingEvent(const RingEvent& e)
-    {
-        if (g_role == NetRole::Client) {
-            // The host routes; we just hand it to our one link.
-            if (g_peers[0].active)
-                g_peers[0].chan.Queue(e.type, e.sender, e.target, e.data, e.size, e.now);
-            return;
-        }
-
-        for (int s = 1; s < kMaxNetPlayers; s++) {
-            NetPeer& peer = g_peers[s];
-            if (!peer.active) continue;
-            if (e.target != kBroadcastSlot && e.target != peer.slot) continue;
-            peer.chan.Queue(e.type, e.sender, e.target, e.data, e.size, e.now);
-        }
-    }
-
-    // Game thread only (from Update). Strict FIFO: stops at the first entry a
-    // producer is still writing; whatever remains is picked up next drain.
-    static void DrainEventRing()
-    {
-        const uint32_t gen  = g_evtGen.load(std::memory_order_relaxed);
-        uint64_t       tail = g_evtTail.load(std::memory_order_relaxed);
-        const uint64_t head = g_evtHead.load(std::memory_order_acquire);
-        while (tail != head) {
-            RingEvent& e = g_evtRing[tail % kEvtRingCap];
-            if (!e.ready.load(std::memory_order_acquire))
-                break;                                 // mid-write producer: preserve FIFO, stop
-            if (e.gen == gen && g_role != NetRole::None)
-                RouteRingEvent(e);                     // dead-generation entries are discarded
-            e.ready.store(0, std::memory_order_relaxed);
-            ++tail;
-            g_evtTail.store(tail, std::memory_order_release);
-        }
-    }
-
-    static void SendHello()
-    {
-        HelloPayload hello{};
-        strncpy_s(hello.name, LocalName(), _TRUNCATE);
-        strncpy_s(hello.look, g_localLook, _TRUNCATE);
-        SendRaw(g_peers[0], NetPacketType::Hello, kInvalidSlot, 0, &hello, sizeof(hello));
-        g_lastHelloTime = Now();
-    }
-    static PlayerNetState s_lastGood;
-    static bool           s_haveLastGood = false;
-
-    static void SendPhase()
-    {
-        float now = Now();
-
-        static PlayerNetState myState;
-        const bool captured = replication::CaptureLocalState(myState);
-
-        if (captured) { s_lastGood = myState; s_haveLastGood = true; }
-        else if (s_haveLastGood) myState = s_lastGood;
-
-        bool canSend = IsConnected() && (captured || s_haveLastGood);
-        // Shared msg-5 + msg-7 send gate (netsmooth, commit 5c1f540): one decision per frame;
-        // 0 skips the State + AnimCmd pair. Default is every frame; t2r-net-sendcap.txt opts in.
-        const bool sendState = canSend && net::netsmooth::NsSendGate() != 0;
-        if (sendState)
-            g_myStateSeq++;
-
-        static AnimCmdPayload s_anim;
-        if (canSend && captured) {
-            s_anim.bits = NetGetLocalAnimCmds(s_anim.data, static_cast<uint16_t>(kMaxAnimCmdBytes), &s_anim.skelId, &s_anim.dictEpoch);
-            s_anim.sendMs = static_cast<uint32_t>(GetTickCount64() & 0xFFFFFFFFull);
-        }
-        else
-            s_anim.bits = 0;
-
-        for (int s = 0; s < kMaxNetPlayers; s++) {
-            NetPeer& peer = g_peers[s];
-            if (!peer.active) continue;
-
-            if (canSend) {
-                if (sendState) {
-                    myState.eventBytes = static_cast<uint16_t>(
-                        peer.chan.WriteBlock(myState.eventBuf, sizeof(myState.eventBuf), now));
-                    SendRaw(peer, NetPacketType::State, static_cast<uint8_t>(g_mySlot), g_myStateSeq,
-                        &myState, NetStateWireSize(myState.eventBytes));
-
-                    if (s_anim.bits)
-                        SendRaw(peer, NetPacketType::AnimCmd, static_cast<uint8_t>(g_mySlot),
-                            g_myStateSeq, &s_anim, NetAnimCmdWireSize(s_anim.bits));
-                }
-            }
-            else if (now - peer.lastSend > 1.0f) {
-                if (g_role == NetRole::Client) {
-                    SendHello();
-                }
-                else {
-                    RosterPayload r;
-                    BuildRoster(r, peer.slot);
-                    SendRaw(peer, NetPacketType::Roster, static_cast<uint8_t>(g_mySlot), 0, &r, sizeof(r));
-                }
-            }
-
-            if (g_role == NetRole::Host) {
-                for (int r = 0; r < kMaxNetPlayers; r++) {
-                    if (r == g_mySlot || r == peer.slot) continue;
-                    NetPlayer& rp = NetPlayers::BySlot(r);
-                    if (!rp.active || !rp.hasState) continue;
-                    rp.stateNew.eventBytes = 0;
-                    SendRaw(peer, NetPacketType::State, static_cast<uint8_t>(r), rp.lastSequence,
-                        &rp.stateNew, NetStateWireSize(0));
-                }
-            }
-        }
-    }
-
-
-    static void ResetPerSessionStatics()
-    {
-        s_rosterActive = 0;
-        s_lastGood     = PlayerNetState{};
-        s_haveLastGood = false;
-        g_pktIn  = 0;
-        g_pktOut = 0;
-        g_evtGen.fetch_add(1, std::memory_order_relaxed);
-    }
+    using namespace detail;
 
     void HostGame()
     {
-        LeaveInternal(true);
+        net::session::LeaveInternal(true);
 
         if (!transport::Open(kNetDefaultPort)) {
             int err = transport::LastError();
@@ -779,13 +250,13 @@ namespace net::session {
 
     void JoinGame(const char* hostIP)
     {
-        LeaveInternal(true);
+        net::session::LeaveInternal(true);
 
         if (!hostIP || !hostIP[0]) {
             HUD::SHOW_NOTIFICATION("No IP address provided!", 5.0f);
             return;
         }
-        sockaddr_in addr;
+        ::engine::net::UdpAddr addr;
         if (!transport::MakeAddr(hostIP, kNetDefaultPort, &addr)) {
             TO1_LOG("[NET] invalid IP address: %s\n", hostIP);
             HUD::SHOW_NOTIFICATION("Invalid IP address!", 5.0f);
@@ -823,7 +294,7 @@ namespace net::session {
 
     void HostGameRelay(const char* relayIp, uint16_t relayPort, uint32_t sessionId)
     {
-        LeaveInternal(true);
+        net::session::LeaveInternal(true);
 
         if (!transport::OpenRelay(relayIp, relayPort, sessionId, /*mySlot=*/0)) {
             HUD::SHOW_NOTIFICATION("Failed to reach relay!", 5.0f);
@@ -844,14 +315,14 @@ namespace net::session {
 
     void JoinGameRelay(const char* relayIp, uint16_t relayPort, uint32_t sessionId, uint8_t mySlot)
     {
-        LeaveInternal(true);
+        net::session::LeaveInternal(true);
 
         if (!transport::OpenRelay(relayIp, relayPort, sessionId, mySlot)) {
             HUD::SHOW_NOTIFICATION("Failed to reach relay!", 5.0f);
             return;
         }
 
-        sockaddr_in hostAddr = transport::RelayVirtualAddr(0);
+        ::engine::net::UdpAddr hostAddr = transport::RelayVirtualAddr(0);
 
         g_role = NetRole::Client;
         g_mySlot = kInvalidSlot;
@@ -886,7 +357,7 @@ namespace net::session {
         float now = Now();
 
         for (int i = 0; i < 1000; i++) {
-            sockaddr_in from{};
+            ::engine::net::UdpAddr from{};
             int bytes = transport::Recv(g_recvBuf, sizeof(g_recvBuf), &from);
             if (bytes <= 0) break;
             HandlePacket(g_recvBuf, bytes, from);

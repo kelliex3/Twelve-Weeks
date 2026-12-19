@@ -33,9 +33,9 @@ namespace gameplay::meleefov {
 
     namespace {
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
@@ -60,7 +60,7 @@ namespace gameplay::meleefov {
         bool Off()
         {
             static int v = -1; static uint64_t at = 0;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (v < 0 || now - at >= 2000) {
                 at = now ? now : 1;
                 v = engine::flag::Present("t2r-no-melee-fov.txt") ? 1 : 0;
@@ -97,7 +97,7 @@ namespace gameplay::meleefov {
 
         void Step(bool meleeActive, bool cinematic, float dt)
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (!Live()) {
                 g_hold = false;
                 g_logged = g_winLogged = g_relLog = g_scaleLogged = 0;

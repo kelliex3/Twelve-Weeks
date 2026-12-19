@@ -70,9 +70,9 @@ namespace net::match::dragon2013 {
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 1ull;
         }
 
@@ -88,7 +88,7 @@ namespace net::match::dragon2013 {
             static uint64_t last = 0;
             static bool have = false;
             static core::Config cached;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (have && now - last < 2000) {
                 g_cfg = cached;
                 return;
@@ -171,12 +171,12 @@ namespace net::match::dragon2013 {
             }
             const uint64_t old = vis.h;
             const bool same = vis.until_ms && old == handle;
-            core::Show(vis, NowMs(), handle, secs);
+            core::Show(vis, Ms(), handle, secs);
             if (same)
                 return;   // same body: the engine keeps its fire, only the deadline moves
 
             PutOut(idx, vis);
-            core::Show(vis, NowMs(), handle, secs);
+            core::Show(vis, Ms(), handle, secs);
 
             bool lit = false;
             if (idx != kSelfVis && handle) {
@@ -248,7 +248,7 @@ namespace net::match::dragon2013 {
             || NetPlayers::SlotIsFriendly(static_cast<int>(victim)))
             return;
 
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool fresh = core::Ignite(g_burn[victim], now, handle, g_cfg);
         if (LogCap()) {
             TO1_LOG("[DRAGON2013] shell hit %.1f on slot %u - %s, burn %.0f every %.2f s for %.1f s\n",
@@ -292,7 +292,7 @@ namespace net::match::dragon2013 {
     void Tick()
     {
         RefreshConfig();
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool inMatch = net::player_status::MatchLive();
         const bool enabled = !Off();
 

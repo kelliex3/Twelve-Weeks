@@ -102,7 +102,7 @@ namespace engine::backpack_prop {
                 if (!g_leavePend) {
                     g_leaveArg = a;
                     g_leaveGen = g_spawnedFrame;
-                    g_leaveDue = engine::frame::NowMs() + hold;
+                    g_leaveDue = engine::frame::Ms() + hold;
                     g_leavePend = 1;
                     TO1_LOG("bp: own leave event held %d ms (prop bag finishes its outro, weapons ride it)\n", hold);
                 }
@@ -258,7 +258,7 @@ namespace engine::backpack_prop {
                 !g_inMatch ? "level gone" : !c ? "no own backpack controller" : "new life");
             return;
         }
-        if (!menu && engine::frame::NowMs() < g_leaveDue)
+        if (!menu && engine::frame::Ms() < g_leaveDue)
             return;
         g_leavePend = 0;
         const int was = BagOff(c) ? 1 : 0;

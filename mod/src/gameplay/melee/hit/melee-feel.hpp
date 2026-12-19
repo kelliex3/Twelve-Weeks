@@ -23,7 +23,7 @@ namespace gameplay::melee_feel {
     // per-frame render-camera consumer: adds live kick rotation to rot; returns 1 = any live
     int MfkRotLive(uint64_t now, float* rot);
     // the monotonic millisecond clock the kick curve is sampled on.
-    uint64_t NowMs();
+    uint64_t Ms();
 
     void Tick(float dt);
     void Reset();

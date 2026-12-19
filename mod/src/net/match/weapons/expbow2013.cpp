@@ -80,9 +80,9 @@ namespace net::match::expbow2013 {
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = ::engine::frame::NowMs();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 1ull;
         }
 
@@ -202,7 +202,7 @@ namespace net::match::expbow2013 {
                 if (!g_judges[i].ms) { k = i; break; }
                 if (g_judges[i].ms < oldest) { oldest = g_judges[i].ms; k = i; }
             }
-            g_judges[k].ms = NowMs();
+            g_judges[k].ms = Ms();
             g_judges[k].thrower = thrower;
             std::memcpy(g_judges[k].pos, pos, sizeof g_judges[k].pos);
         }
@@ -214,7 +214,7 @@ namespace net::match::expbow2013 {
             static uint64_t last = 0;
             static bool have = false;
             static bool ready = false;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (have && now - last < 2000)
                 return ready;
             last = now;
@@ -425,7 +425,7 @@ namespace net::match::expbow2013 {
 
         core::Burst burst;
         if (!core::DecodeBurst(data, size, burst)) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const core::BurstVerdict verdict = core::Judge(
             static_cast<const core::BurstFilter&>(g_filter[senderSlot]),
             now, burst.pos);
@@ -456,7 +456,7 @@ namespace net::match::expbow2013 {
     {
         EnsureHook();
         const uint64_t frame = NowFrame();
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
 
         if (!net::player_status::MatchLive()) {
             g_heldUntilFrame = 0;

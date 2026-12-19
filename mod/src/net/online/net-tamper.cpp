@@ -1,3 +1,5 @@
+#include "engine/core/math.hpp"
+#include "engine/core/time/frame.hpp"
 #include "net-tamper.hpp"
 #include "net-common.hpp"
 #include "log.hpp"
@@ -45,14 +47,10 @@ namespace net::tamper {
     static uint64_t nextRandom()
     {
         if (g_rng == 0) {
-            LARGE_INTEGER pc; QueryPerformanceCounter(&pc);
-            g_rng = static_cast<uint64_t>(pc.QuadPart) ^ 0x9E3779B97F4A7C15ull;
+            g_rng = engine::frame::Ms() ^ 0x9E3779B97F4A7C15ull;
             if (g_rng == 0) g_rng = 1;
         }
-        g_rng ^= g_rng << 13;
-        g_rng ^= g_rng >> 7;
-        g_rng ^= g_rng << 17;
-        return g_rng;
+        return ::engine::math::XorShift64(g_rng);
     }
 
     static uint64_t jittered(uint64_t base, uint64_t jitter)
@@ -191,7 +189,7 @@ namespace net::tamper {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (g_startMs == 0) {
             g_startMs = now;
             g_nextDebugMs = now + kFirstCheckDelayMs;

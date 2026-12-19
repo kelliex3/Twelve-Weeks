@@ -55,7 +55,7 @@ namespace net::match::melee_bridge {
     void OnLocalHit(uint8_t victimSlot,
                     const uint8_t damage[0x16]); // hitrel send (reliable or plain fallback)
 
-    // Called once per frame from boot::FrameTick (after engine::frame::Tick, so NowMs is valid).
+    // Called once per frame from boot::FrameTick (after engine::frame::Tick, so Ms is valid).
     // Also feeds the local dodge press edge (0x99) from the raw dodge pad bit.
     void Tick();
 

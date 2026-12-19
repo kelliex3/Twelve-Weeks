@@ -1,3 +1,5 @@
+#include "engine/core/time/frame.hpp"
+#include "engine/core/net/socket.hpp"
 #include "net-transport.hpp"
 #include "net-debug.hpp"
 #include "relay-protocol.h"
@@ -25,6 +27,24 @@ namespace net {
 
 namespace net::transport {
 
+    // The engine address of a winsock endpoint.
+    static ::engine::net::UdpAddr ToUdp(const sockaddr_in& a)
+    {
+        ::engine::net::UdpAddr u{};
+        u.ip = ::engine::net::FromNetwork32(a.sin_addr.s_addr);
+        u.port = ::engine::net::FromNetwork16(a.sin_port);
+        return u;
+    }
+
+    static sockaddr_in ToSock(const ::engine::net::UdpAddr& u)
+    {
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = ::engine::net::ToNetwork16(u.port);
+        a.sin_addr.s_addr = ::engine::net::ToNetwork32(u.ip);
+        return a;
+    }
+
     static SOCKET g_sock = INVALID_SOCKET;
     static int    g_lastError = 0;
 
@@ -43,14 +63,14 @@ namespace net::transport {
     {
         sockaddr_in a{};
         a.sin_family = AF_INET;
-        a.sin_addr.s_addr = htonl(kVirtBase | slot);
-        a.sin_port = htons(kVirtPort);
+        a.sin_addr.s_addr = ::engine::net::ToNetwork32(kVirtBase | slot);
+        a.sin_port = ::engine::net::ToNetwork16(kVirtPort);
         return a;
     }
 
     static bool SlotForVirtualAddr(const sockaddr_in& a, uint8_t* slot)
     {
-        uint32_t h = ntohl(a.sin_addr.s_addr);
+        uint32_t h = ::engine::net::FromNetwork32(a.sin_addr.s_addr);
         if ((h & 0xFFFFFF00u) != kVirtBase) return false;
         if (slot) *slot = static_cast<uint8_t>(h & 0xFF);
         return true;
@@ -62,13 +82,15 @@ namespace net::transport {
         reg.type = RELAY_REGISTER;
         reg.sessionId = g_relaySession;
         reg.slot = g_relaySlot;
-        sendto(g_sock, reinterpret_cast<const char*>(&reg), sizeof(reg), 0,
-            reinterpret_cast<const sockaddr*>(&g_relayAddr), sizeof(g_relayAddr));
+        ::engine::net::UdpAddr to{};
+        to.ip = ::engine::net::FromNetwork32(g_relayAddr.sin_addr.s_addr);
+        to.port = ::engine::net::FromNetwork16(g_relayAddr.sin_port);
+        (void)::engine::net::SendTo(static_cast<::engine::net::Socket>(g_sock), to, &reg, sizeof(reg));
     }
 
     static void RelayMaintain()
     {
-        uint64_t now = GetTickCount64();
+        uint64_t now = engine::frame::Ms();
         uint64_t interval = g_relayRegistered ? 10000ull : 250ull;
         if (now - g_relayLastReg >= interval) {
             SendRegister();
@@ -83,26 +105,21 @@ namespace net::transport {
 
         if (int r = net::EnsureWinsock(); r != 0) { g_lastError = r; return false; }
 
-        g_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenUdp());
         if (g_sock == INVALID_SOCKET) {
-            g_lastError = WSAGetLastError();
+            g_lastError = static_cast<int>(::engine::net::LastError());
             TO1_LOG("[NET] socket() error: %d\n", g_lastError);
             return false;
         }
 
-        u_long nonBlocking = 1;
-        ioctlsocket(g_sock, FIONBIO, &nonBlocking);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
         if (bindPort != 0) {
-            sockaddr_in localAddr{};
-            localAddr.sin_family = AF_INET;
-            localAddr.sin_port = htons(bindPort);
-            localAddr.sin_addr.s_addr = INADDR_ANY;
-
-            if (::bind(g_sock, reinterpret_cast<sockaddr*>(&localAddr), sizeof(localAddr)) == SOCKET_ERROR) {
-                g_lastError = WSAGetLastError();
+            if (!::engine::net::Bind(static_cast<::engine::net::Socket>(g_sock),
+                    ::engine::net::UdpAddr{ 0, bindPort })) {
+                g_lastError = static_cast<int>(::engine::net::LastError());
                 TO1_LOG("[NET] bind(%u) error: %d\n", bindPort, g_lastError);
-                closesocket(g_sock);
+                ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock));
                 g_sock = INVALID_SOCKET;
                 return false;
             }
@@ -119,22 +136,23 @@ namespace net::transport {
 
         if (int r = net::EnsureWinsock(); r != 0) { g_lastError = r; return false; }
 
-        g_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenUdp());
         if (g_sock == INVALID_SOCKET) {
-            g_lastError = WSAGetLastError();
+            g_lastError = static_cast<int>(::engine::net::LastError());
             TO1_LOG("[NET] socket() error: %d\n", g_lastError);
             return false;
         }
 
-        u_long nonBlocking = 1;
-        ioctlsocket(g_sock, FIONBIO, &nonBlocking);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
-        if (!MakeAddr(relayIp, relayPort, &g_relayAddr)) {
+        ::engine::net::UdpAddr relayA{};
+        if (!MakeAddr(relayIp, relayPort, &relayA)) {
             TO1_LOG("[NET] relay: bad address %s\n", relayIp ? relayIp : "(null)");
-            closesocket(g_sock);
+            ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock));
             g_sock = INVALID_SOCKET;
             return false;
         }
+        g_relayAddr = ToSock(relayA);
 
         g_relayMode = true;
         g_relaySession = sessionId;
@@ -149,20 +167,24 @@ namespace net::transport {
         return true;
     }
 
-    bool RelayEndpoint(sockaddr_in* out)
+    bool RelayEndpoint(::engine::net::UdpAddr* out_)
     {
+        sockaddr_in out_s{};
+        sockaddr_in* out = out_ ? &out_s : nullptr;
         if (!out || !g_relayMode)
             return false;
-        if (ntohl(g_relayAddr.sin_addr.s_addr) != static_cast<uint32_t>(INADDR_LOOPBACK))
+        if (::engine::net::FromNetwork32(g_relayAddr.sin_addr.s_addr) != static_cast<uint32_t>(INADDR_LOOPBACK))
             return false;
         *out = g_relayAddr;
         return true;
-    }
+    
+        if (out_) *out_ = ToUdp(out_s);
+}
 
     void Close()
     {
         if (g_sock != INVALID_SOCKET) {
-            closesocket(g_sock);
+            ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock));
             g_sock = INVALID_SOCKET;
         }
         g_relayMode = false;
@@ -178,12 +200,14 @@ namespace net::transport {
         return g_relayMode ? static_cast<int>(sizeof(RelayDataHeader)) : 0;
     }
 
-    sockaddr_in RelayVirtualAddr(uint8_t slot) { return VirtualAddrForSlot(slot); }
+    ::engine::net::UdpAddr RelayVirtualAddr(uint8_t slot) { return ToUdp(VirtualAddrForSlot(slot)); }
 
-    bool RelaySlotForAddr(const sockaddr_in& a, uint8_t* slot) { return SlotForVirtualAddr(a, slot); }
+    bool RelaySlotForAddr(const ::engine::net::UdpAddr& a_, uint8_t* slot) {
+        const sockaddr_in a = ToSock(a_); return SlotForVirtualAddr(a, slot); }
 
-    int Send(const sockaddr_in& to, const void* data, int len)
+    int Send(const ::engine::net::UdpAddr& to_, const void* data, int len)
     {
+        const sockaddr_in to = ToSock(to_);
         if (g_sock == INVALID_SOCKET) return -1;
 
         if (g_relayMode) {
@@ -200,24 +224,27 @@ namespace net::transport {
             memcpy(pkt, &hdr, sizeof(hdr));
             if (len) memcpy(pkt + sizeof(hdr), data, static_cast<size_t>(len));
 
-            int sent = sendto(g_sock, reinterpret_cast<const char*>(pkt),
-                static_cast<int>(sizeof(hdr) + len), 0,
-                reinterpret_cast<const sockaddr*>(&g_relayAddr), sizeof(g_relayAddr));
-            if (sent == SOCKET_ERROR) { g_lastError = WSAGetLastError(); return -1; }
+            ::engine::net::UdpAddr relayTo{};
+            relayTo.ip = ::engine::net::FromNetwork32(g_relayAddr.sin_addr.s_addr);
+            relayTo.port = ::engine::net::FromNetwork16(g_relayAddr.sin_port);
+            int sent = ::engine::net::SendTo(static_cast<::engine::net::Socket>(g_sock),
+                relayTo, pkt, static_cast<int>(sizeof(hdr) + len));
+            if (sent == SOCKET_ERROR) { g_lastError = static_cast<int>(::engine::net::LastError()); return -1; }
             return len;
         }
 
-        int sent = sendto(g_sock, static_cast<const char*>(data), len, 0,
-            reinterpret_cast<const sockaddr*>(&to), sizeof(to));
+        int sent = ::engine::net::SendTo(static_cast<::engine::net::Socket>(g_sock), ToUdp(to), static_cast<const char*>(data), len);
         if (sent == SOCKET_ERROR) {
-            g_lastError = WSAGetLastError();
+            g_lastError = static_cast<int>(::engine::net::LastError());
             return -1;
         }
         return sent;
     }
 
-    int Recv(void* buf, int cap, sockaddr_in* from)
+    int Recv(void* buf, int cap, ::engine::net::UdpAddr* from_)
     {
+        sockaddr_in from_s{};
+        sockaddr_in* from = from_ ? &from_s : nullptr;
         if (g_sock == INVALID_SOCKET) return -1;
 
         if (g_relayMode) {
@@ -227,10 +254,14 @@ namespace net::transport {
                 sockaddr_in src{};
                 int srcLen = sizeof(src);
                 uint8_t pkt[sizeof(RelayDataHeader) + kRelayMaxPayload];
-                int n = recvfrom(g_sock, reinterpret_cast<char*>(pkt), sizeof(pkt), 0,
-                    reinterpret_cast<sockaddr*>(&src), &srcLen);
+                ::engine::net::UdpAddr srcA{};
+                int n = ::engine::net::RecvFrom(static_cast<::engine::net::Socket>(g_sock),
+                    srcA, pkt, sizeof(pkt));
+                src.sin_family = AF_INET;
+                src.sin_addr.s_addr = ::engine::net::ToNetwork32(srcA.ip);
+                src.sin_port = ::engine::net::ToNetwork16(srcA.port);
                 if (n == SOCKET_ERROR) {
-                    int err = WSAGetLastError();
+                    int err = ::engine::net::LastError();
                     if (err != WSAEWOULDBLOCK) g_lastError = err;
                     return -1;
                 }
@@ -257,33 +288,40 @@ namespace net::transport {
         int bytes = recvfrom(g_sock, static_cast<char*>(buf), cap, 0,
             reinterpret_cast<sockaddr*>(&src), &srcLen);
         if (bytes == SOCKET_ERROR) {
-            int err = WSAGetLastError();
+            int err = ::engine::net::LastError();
             if (err != WSAEWOULDBLOCK)
                 g_lastError = err;
             return -1;
         }
         if (from) *from = src;
         return bytes;
-    }
+    
+        if (from_) *from_ = ToUdp(from_s);
+}
 
     int LastError() { return g_lastError; }
 
-    bool SameAddr(const sockaddr_in& a, const sockaddr_in& b)
+    bool SameAddr(const ::engine::net::UdpAddr& a_, const ::engine::net::UdpAddr& b_)
     {
+        const sockaddr_in a = ToSock(a_), b = ToSock(b_);
         return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
     }
 
-    bool MakeAddr(const char* ip, uint16_t port, sockaddr_in* out)
+    bool MakeAddr(const char* ip, uint16_t port, ::engine::net::UdpAddr* out_)
     {
+        sockaddr_in out_s{};
+        sockaddr_in* out = out_ ? &out_s : nullptr;
         if (!ip || !out) return false;
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
-        addr.sin_port = htons(port);
+        addr.sin_port = ::engine::net::ToNetwork16(port);
         addr.sin_addr.s_addr = inet_addr(ip);
         if (addr.sin_addr.s_addr == INADDR_NONE)
             return false;
         *out = addr;
         return true;
-    }
+    
+        if (out_) *out_ = ToUdp(out_s);
+}
 
 }

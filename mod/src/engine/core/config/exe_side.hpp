@@ -19,6 +19,9 @@ namespace engine::exe_side {
     // `name` resolved inside the exe folder. false (and out[0] = 0) when it would not fit.
     bool FullPath(const char* name, char* out, int cap);
 
+    // `name` resolved inside the system temp folder (GetTempPathA stays here).
+    bool TempPath(const char* name, char* out, int cap);
+
     // Read-only cached existence check (no fopen).
     bool Exists(const char* name);
 

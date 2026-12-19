@@ -68,7 +68,7 @@ namespace gameplay::levelcull {
             }
         }
         if (gMap < 0) return;
-        const uint64_t now = engine::frame::NowMs();
+        const uint64_t now = engine::frame::Ms();
         if (now - last >= 2000) { last = now; Apply(gMap, false); }
     }
 

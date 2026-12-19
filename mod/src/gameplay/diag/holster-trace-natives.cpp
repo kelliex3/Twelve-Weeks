@@ -68,7 +68,7 @@ namespace gameplay::holster_trace {
         {
             DcValue ret = g_nativeOriginal[I](argc, argv, sec);
             static std::uint64_t lastMs[kNativeCount] = {};
-            const std::uint64_t now = detail::NowMs();
+            const std::uint64_t now = detail::Ms();
             // the unholster disables are re-asserted every frame: keep one
             if (I >= kPlayerDisableUnholstering && I <= kPlayerDisableAutoUnholster
                 && now - lastMs[I] < kReassertMinMs)

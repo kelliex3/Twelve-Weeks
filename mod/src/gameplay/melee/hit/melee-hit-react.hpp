@@ -117,7 +117,7 @@ namespace gameplay::melee_hit_react {
     // real port installs them, PickClip returns sid 0 (no reaction) and the rest are no-ops.
     struct Sink {
         virtual ~Sink() = default;
-        virtual uint64_t NowMs() = 0;
+        virtual uint64_t Ms() = 0;
 
         // Pick the victim's reaction clip for this blow (the ext's MhrPick / MhrSpPick over
         // MHR_POOL). `avoidSid` is the last clip played (the "no two in a row" rule). Return

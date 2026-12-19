@@ -64,9 +64,9 @@ namespace gameplay::holster_trace::detail {
     };
 
     // Monotonic milliseconds on the paired-move clock, 0 when unavailable.
-    inline std::uint64_t NowMs() noexcept
+    inline std::uint64_t Ms() noexcept
     {
-        const double ms = engine::frame::NowMs();
+        const double ms = engine::frame::Ms();
         return ms > 0.0 ? static_cast<std::uint64_t>(ms) : 0;
     }
 

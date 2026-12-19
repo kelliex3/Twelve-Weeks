@@ -151,7 +151,7 @@ namespace gameplay::mv3_glue {
         // the one bridge is GtcOfFrame() below.
         uint64_t NowUs()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m * 1000.0) : 0ull;
         }
         // GetTickCount64 ms * 1000 - QPC us. GetTickCount lags up to 15.6 ms, so

@@ -1,5 +1,6 @@
 // ported from tools/ext/requeue.c (RqOff / RqpWorker / RqpAsk / RqpParse / RequeueTick)
 
+#include "engine/core/time/frame.hpp"
 #include "requeue.hpp"
 #include "requeue-core.hpp"
 
@@ -28,6 +29,16 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+
+// The daemon frame: [u16 total][u8 op][body].
+#pragma pack(push, 1)
+struct FrameHeader {
+    uint16_t total;
+    uint8_t  op;
+};
+#pragma pack(pop)
+static_assert(sizeof(FrameHeader) == 3);
+
 
 namespace net::requeue {
 
@@ -78,7 +89,7 @@ namespace net::requeue {
 
         bool Off()
         {
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             if (g_rq.off < 0 || now - g_rq.chk > kFlagMs) {
                 g_rq.chk = now;
                 const int o = engine::flag::Present("t2r-no-requeue.txt",
@@ -105,7 +116,7 @@ namespace net::requeue {
                 return true;
             if (net::match::Get().GetPhase() == net::match::Phase::FrontEndLoading)
                 return true;
-            const uint64_t ready = DC::Call<"task-want-load-levels-fully-spawned?">();
+            const uint64_t ready = LEVEL::WANT_FULLY_SPAWNED();
             if (ready != ~uint64_t{ 0 } && ready == 0)
                 return true;
             return HUD::GET_BLACK_FADE() > 0.02f;
@@ -121,12 +132,12 @@ namespace net::requeue {
             int res = kAskNoDaemon;
             sockaddr_in a{};
             if (net::daemon::Addr(&a)) {
-                uint8_t frame[3 + kReqLen];
+                uint8_t frame[sizeof(FrameHeader) + kReqLen];
                 const int n = static_cast<int>(kReqLen) + 1;
-                frame[0] = static_cast<uint8_t>(n);
-                frame[1] = 0;
-                frame[2] = kOpPoll;
-                memcpy(frame + 3, req, kReqLen);
+                auto* fh = reinterpret_cast<FrameHeader*>(frame);
+                fh->total = static_cast<uint16_t>(n);
+                fh->op = kOpPoll;
+                memcpy(frame + sizeof(FrameHeader), req, kReqLen);
 
                 char rep[kRepCap + 4];
                 int sent = 0;
@@ -135,11 +146,11 @@ namespace net::requeue {
                 if (sent)
                     res = kAskNoReply;
 
-                const int ln = got >= 3
-                    ? (rep[0] & 0xff) + ((rep[1] & 0xff) << 8) : 0;
-                if (ln >= 1 && got >= ln + 2 && static_cast<uint8_t>(rep[2]) == kOpReply
+                const auto* rh = reinterpret_cast<const FrameHeader*>(rep);
+                const int ln = got >= 3 ? static_cast<int>(rh->total) : 0;
+                if (ln >= 1 && got >= ln + 2 && rh->op == kOpReply
                     && static_cast<size_t>(ln - 1) < kRepCap) {
-                    memcpy(g_rep, rep + 3, static_cast<size_t>(ln - 1));
+                    memcpy(g_rep, rep + sizeof(FrameHeader), static_cast<size_t>(ln - 1));
                     g_rep[ln - 1] = 0;
                     res = kAskOk;
                     net::daemon::MarkAlive();
@@ -278,13 +289,13 @@ namespace net::requeue {
             int ok = 0;
             sockaddr_in a{};
             if (net::daemon::Addr(&a)) {
-                uint8_t frame[3 + kReqLen];
-                frame[0] = static_cast<uint8_t>(kReqLen + 1); // daemon counts the op byte
-                frame[1] = 0;
-                frame[2] = kOpPoll;
-                memcpy(frame + 3, g_cwTok, kTokenLen);
-                frame[3 + kTokenLen] = kSubClose;
-                frame[3 + kTokenLen + 1] = 0;
+                uint8_t frame[sizeof(FrameHeader) + kReqLen];
+                auto* fh2 = reinterpret_cast<FrameHeader*>(frame);
+                fh2->total = static_cast<uint16_t>(kReqLen + 1); // daemon counts the op byte
+                fh2->op = kOpPoll;
+                memcpy(frame + sizeof(FrameHeader), g_cwTok, kTokenLen);
+                frame[sizeof(FrameHeader) + kTokenLen] = kSubClose;
+                frame[sizeof(FrameHeader) + kTokenLen + 1] = 0;
 
                 char rep[512];
                 int sent = 0;
@@ -331,7 +342,7 @@ namespace net::requeue {
         {
             if (g_cwHook || g_cwTried > 5)
                 return;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = engine::frame::Ms();
             if (now < g_cwNext)
                 return;
             g_cwNext = now + 2000;
@@ -373,11 +384,10 @@ namespace net::requeue {
             pFm = engine::widget::PageId("find-match-menu");
         }
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         CloseWatchTick();                        // one thread-local close hook, once at boot
         const bool off = Off();
         const bool matchEndHold = net::match::liveness::MatchEndHold();  // shared ext `sub == 6` read
-        const uint8_t sub = engine::lobby::Substate();  // ext's raw MatchSubstate()
 
         // 1. arm when the match ended while we were in it
         if (!off && matchEndHold) {

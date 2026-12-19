@@ -103,7 +103,7 @@ namespace gameplay::melee_hit_react {
         {
             if (!g_sink || !g_predict || slot < 0 || slot >= kMaxPeers)
                 return;
-            if (g_pred[slot].last && g_sink->NowMs() - g_pred[slot].last < kGrazeMs)
+            if (g_pred[slot].last && g_sink->Ms() - g_pred[slot].last < kGrazeMs)
                 return;                 // the victim's grazing window: no speculative clip
             uint64_t sid = 0;
             uint16_t cut = kCutMs[std::clamp(str, 0, 2)];
@@ -117,7 +117,7 @@ namespace gameplay::melee_hit_react {
             p.str = std::clamp(used, 0, 2);
             p.sharp = blow.sharp;
             p.played = 0;
-            p.due = g_sink->NowMs() + kPredictGrace;
+            p.due = g_sink->Ms() + kPredictGrace;
         }
 
     } // namespace
@@ -242,7 +242,7 @@ namespace gameplay::melee_hit_react {
         (void)slot;   // logged only
         if (!g_sink)
             return false;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         bool two = false;
         const int raw = static_cast<int>(DeriveStrength(blow.cls, blow.damage, &two));
 
@@ -316,7 +316,7 @@ namespace gameplay::melee_hit_react {
     {
         if (!g_v.active || !g_sink)
             return;
-        if (g_sink->NowMs() >= g_v.startMs + g_v.cutMs) {
+        if (g_sink->Ms() >= g_v.startMs + g_v.cutMs) {
             // The clip's impact part is over: control returns. The authored clip may keep
             // playing to its exit on the other screens (that timing is gated in ExitMsOf).
             g_v.active = false;
@@ -338,7 +338,7 @@ namespace gameplay::melee_hit_react {
         // ext MhrAtkHit: hold our next swing until the impact part of the victim's reaction
         // is over. The victim's message corrects (or releases) this provisional time.
         g_atk.slot = static_cast<uint8_t>(slot);
-        g_atk.ms = g_sink->NowMs();
+        g_atk.ms = g_sink->Ms();
         g_atk.str = str;
         const uint16_t cut = kCutMs[str] < kAtkMaxMs ? kCutMs[str] : kAtkMaxMs;
         g_lockUntil = g_atk.ms + cut;
@@ -349,7 +349,7 @@ namespace gameplay::melee_hit_react {
 
     uint64_t SwingLockUntil() noexcept
     {
-        if (g_lockUntil && g_sink && g_sink->NowMs() >= g_lockUntil)
+        if (g_lockUntil && g_sink && g_sink->Ms() >= g_lockUntil)
             return 0;                   // expired locks read as "free"
         return g_lockUntil;
     }
@@ -358,7 +358,7 @@ namespace gameplay::melee_hit_react {
     {
         if (!g_sink)
             return;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         for (int s = 0; s < kMaxPeers; ++s) {
             Pred& p = g_pred[s];
             if (!p.due || now < p.due)
@@ -384,7 +384,7 @@ namespace gameplay::melee_hit_react {
         const FlagBits flags{ .raw = w.flags };
         const uint64_t sid = w.clip;
         const uint16_t cut = w.cutMs;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         const bool react = flags.reaction && sid != 0;
 
         // ext MhrRecv: bit7 with no reaction = the victim left its reaction early.
@@ -458,7 +458,7 @@ namespace gameplay::melee_hit_react {
         PredTick();
         if (!g_sink)
             return;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         for (int s = 0; s < kMaxPeers; ++s) {
             if (g_puppet[s].end && now >= g_puppet[s].end)
                 StopPuppet(static_cast<uint8_t>(s));

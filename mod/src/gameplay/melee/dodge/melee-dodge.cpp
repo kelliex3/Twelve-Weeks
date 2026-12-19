@@ -384,7 +384,7 @@ namespace gameplay::melee_dodge {
         {
             static int v = -1;
             static uint64_t at = 0;
-            const uint64_t now = (uint64_t)engine::frame::NowMs();
+            const uint64_t now = (uint64_t)engine::frame::Ms();
             if (v < 0 || now - at > 2000) { at = now ? now : 1; v = engine::flag::Present("t2r-dc-dodgeable.txt") ? 1 : 0; }
             return v != 0;
         }
@@ -739,7 +739,7 @@ void MdgWhiffWhoosh(uint64_t ent, uint64_t weapon, int slot)
 {
     if (!ent || ent == ~0ULL || engine::flag::Present("t2r-no-whiff-whoosh.txt")) return;
     const int k = slot >= 0 && slot < 8 ? slot : 8;
-    const double now = engine::frame::NowMs();
+    const double now = engine::frame::Ms();
     if (now - (double)g_whiffLast[k] < 400.0) return;   // 400ms limiter
     g_whiffLast[k] = (uint64_t)now;
     // The swung weapon's own SP whoosh, by melee class (ext SP_MELEE_BANKS / WH table).

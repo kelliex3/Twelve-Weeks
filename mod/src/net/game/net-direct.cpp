@@ -213,7 +213,7 @@ namespace net::direct {
         {
             if (slot < 0 || slot >= kMaxNetPlayers)
                 return false;
-            const uint64_t now = ::engine::frame::NowMs();
+            const uint64_t now = ::engine::frame::Ms();
             const uint32_t h = Hash(type, buf, len);
             for (int k = 0; k < kRing; k++) {
                 int i = (g_nd.ri - 1 - k + kRing * 2) % kRing;
@@ -356,7 +356,7 @@ namespace net::direct {
             if (h.kind == kKindPong && plen >= static_cast<int>(sizeof(PingTime))) {
                 PingTime pt{};
                 memcpy(&pt, pay, sizeof pt);
-                const double rtt = engine::frame::NowMs() - pt.t;
+                const double rtt = engine::frame::Ms() - pt.t;
                 if (rtt > 0.0 && rtt < 3000.0) {
                     g_nd.rtt[src] = g_nd.rtt[src] > 0.0f
                         ? g_nd.rtt[src] * 0.75f + static_cast<float>(rtt) * 0.25f
@@ -430,7 +430,7 @@ namespace net::direct {
         }
         if (g_nd.up && now >= g_nd.nextPing) {
             g_nd.nextPing = now + kPingMs;
-            const PingTime t{ engine::frame::NowMs() };
+            const PingTime t{ engine::frame::Ms() };
             const int me = net::session::MySlot();
             for (int s = g_nd.voiceOnly ? 0 : 1; s < kMaxNetPlayers; s++)   // slot 0 is a player in a dedicated match
                 if (s != me)

@@ -46,7 +46,7 @@ namespace gameplay::melee_beat {
 
     namespace detail {
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         uint64_t Frame() { return engine::frame::Count(); }
 
         int ClampI(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -103,7 +103,7 @@ namespace gameplay::melee_beat {
 
         bool Ready0()
         {
-            return g.valid && g.active && !Fb(NowMs()) && MduOn() &&
+            return g.valid && g.active && !Fb(Ms()) && MduOn() &&
                    MduSlot() == g.partner && !Off();
         }
 
@@ -128,7 +128,7 @@ namespace gameplay::melee_beat {
             if (!g.valid) return;
             TO1_LOG("beat: duel ended (%s) with slot %d, owner %s, record age %llu s",
                 why, g.partner, g.ownerSelf ? "us" : "them",
-                static_cast<unsigned long long>((NowMs() - g.born) / 1000));
+                static_cast<unsigned long long>((Ms() - g.born) / 1000));
             if (g.wuOn) { melee_dodge::MstagSpeed(g.wuClip, 1.0f); g.wuOn = 0; }
             const int nl = g.nlog;
             g = Record{};
@@ -205,7 +205,7 @@ namespace gameplay::melee_beat {
 
         bool WasConsumed(int slot, int kind, int32_t stamp)
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             for (int i = 0; i < kCN; ++i)
                 if (g.cons[i].at && g.cons[i].slot == slot && g.cons[i].kind == kind &&
                     g.cons[i].stamp == stamp && now - g.cons[i].at < 8000)
@@ -217,7 +217,7 @@ namespace gameplay::melee_beat {
         {
             Consent& c = g.cons[g.ci % kCN];
             c.slot = static_cast<int8_t>(slot); c.kind = static_cast<int8_t>(kind);
-            c.stamp = stamp; c.at = NowMs();
+            c.stamp = stamp; c.at = Ms();
             ++g.ci;
         }
 
@@ -568,7 +568,7 @@ namespace gameplay::melee_beat {
             g.swPending = 0; g.cr = kNoneR; g.rs[0].used = 0; g.vfSlot = -1;
             if (cr != kHitR) { g.shiftUntil = 0; g.shiftSlot = -1; g.nfSlot = -1; }
             if (cr == kHitR) {
-                g.shiftUntil = NowMs() + 600;
+                g.shiftUntil = Ms() + 600;
                 TO1_LOG("beat: play HIT now (PLAY_AT): the -hit pair starts with the shared clock, damage by the normal hit path");
             } else if (cr == kDodgedR) TO1_LOG("beat: play DODGED now (PLAY_AT): our swing is a miss");
             else if (cr == kBeatenR) TO1_LOG("beat: our swing is consumed (parry / clash / lost trade): no blow");
@@ -578,21 +578,21 @@ namespace gameplay::melee_beat {
         int ShiftNow0(int vicSlot)
         {
             if (!g.valid || !g.shiftUntil) return 0;
-            if (NowMs() > g.shiftUntil) { g.shiftUntil = 0; g.shiftSlot = -1; return 0; }
+            if (Ms() > g.shiftUntil) { g.shiftUntil = 0; g.shiftSlot = -1; return 0; }
             if (vicSlot != g.shiftSlot) return 0;
             g.shiftUntil = 0; g.shiftSlot = -1;
             return 1;
         }
 
-        bool HitForced0(uint32_t slot) { return g.valid && g.vfSlot == static_cast<int>(slot) && NowMs() < g.vfUntil; }
-        bool NotImmune0(uint32_t slot) { return g.valid && g.nfSlot == static_cast<int>(slot) && NowMs() < g.nfUntil; }
+        bool HitForced0(uint32_t slot) { return g.valid && g.vfSlot == static_cast<int>(slot) && Ms() < g.vfUntil; }
+        bool NotImmune0(uint32_t slot) { return g.valid && g.nfSlot == static_cast<int>(slot) && Ms() < g.nfUntil; }
 
         // ---- MSG_MEX receive --------------------------------------------------------
         void Recv0(uint32_t slot, const uint8_t* buf, uint64_t len)
         {
             if (slot >= kMaxPeers || !buf || len < 4 || Off()) return;
             const int op = buf[1];
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (op == kBqoResult && len >= offsetof(ResultWire, nowDt)) {
                 // the fixed prefix, then the optional clock / align tail
                 ResultWire r{};
@@ -721,7 +721,7 @@ namespace gameplay::melee_beat {
         namespace bb = net::match::bloodbuild::core;
         return w && w != ~0ULL && (bb::MeleeClassOf(w) != bb::kNotMelee || bb::MeleeClassOf(bb::BaseWeapon(w)) != bb::kNotMelee);
     }
-    void DcArm(uint32_t slot) noexcept { dcounter::Arm(static_cast<int>(slot), NowMs()); }
+    void DcArm(uint32_t slot) noexcept { dcounter::Arm(static_cast<int>(slot), Ms()); }
     bool SkCounterLate() noexcept { return gameplay::perks::skill_sync::LocalEffectiveLevel(gameplay::perks::skill_sync::core::kRiposte) >= 2; }
     bool LocXz(int slot, float* x, float* z) noexcept { return LocXz0(slot, x, z); }
     bool AlignPick(int a, int o, float* x, float* z, float* yaw) noexcept { return AlignPick0(a, o, x, z, yaw); }

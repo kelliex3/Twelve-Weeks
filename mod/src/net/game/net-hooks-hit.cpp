@@ -93,7 +93,7 @@ namespace net::hooks {
             // ---- local producers for the duel / melee features on a landed blow ----
             {
                 const uint32_t vicSlot = static_cast<uint32_t>(puppet.netSlot);
-                const uint64_t now = static_cast<uint64_t>(::engine::frame::NowMs());
+                const uint64_t now = static_cast<uint64_t>(::engine::frame::Ms());
                 // DUEL SP TIMELINE: impact cue on the visible impact.
                 gameplay::melee_duel_sptl::NoteImpact(vicSlot, now);
                 // DUEL PIN: a QTE press on the defender side.

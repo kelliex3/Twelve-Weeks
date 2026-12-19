@@ -110,7 +110,7 @@ namespace gameplay::melee_beat::detail {
     inline Record g;
 
     // ---- clock / small helpers (melee-beat.cpp) ----
-    uint64_t NowMs();
+    uint64_t Ms();
     uint64_t Frame();
     int      ClampI(int v, int lo, int hi);
     int      OnewayMs(int slot);

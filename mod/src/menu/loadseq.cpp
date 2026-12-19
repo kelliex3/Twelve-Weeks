@@ -165,7 +165,7 @@ namespace menu::loadseq {
 
         bool WorldReady()
         {
-            const uint64_t r = DC::Call<"task-want-load-levels-fully-spawned?">();
+            const uint64_t r = LEVEL::WANT_FULLY_SPAWNED();
             return r != ~uint64_t{0} && r != 0;
         }
 

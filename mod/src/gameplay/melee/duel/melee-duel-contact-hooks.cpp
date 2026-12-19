@@ -23,7 +23,7 @@ namespace gameplay::melee_duel_contact {
         melee_duel_sptl::NotePairStart();
         Warp & w = g.w;
         if (!g.on || PsyncRole() != 2 || !DuelPair()) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!(w.on && w.slot == slot && w.state == 1)) return;
         float mb[16], ab[16];
         const bool meOk = PlayerLocator(mb);

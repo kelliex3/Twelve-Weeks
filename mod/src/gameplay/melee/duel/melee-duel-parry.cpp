@@ -283,13 +283,13 @@ namespace gameplay::melee_duel_parry {
     {
         if (!g.fuSw) return;
         Log("DUEL: PARRY follow-up (ps28): DODGED by slot %d %d ms after our swing's start (%s) - the back-and-forth goes on",
-            g.fuSlot, static_cast<int>(NowMs() - g.fuSw), why ? why : "?");
+            g.fuSlot, static_cast<int>(Ms() - g.fuSw), why ? why : "?");
         g.fuSw = 0;
     }
 
     int PartnerRowNow(uint32_t slot)
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         return g.pSlot == static_cast<int>(slot) && g.pRow >= 0 && g.pT0 && now - g.pT0 < 1500 ? g.pRow : -1;
     }
 

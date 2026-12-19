@@ -19,7 +19,7 @@ namespace net::ui::prompt_producer::core {
 
     // Elapsed share of a window of `winMs` that ends at `end`. 0 at first sight,
     // kWaitCap as the deadline arrives. Independent of clock epoch: now/end are
-    // both in the melee core's engine::frame::NowMs() domain.
+    // both in the melee core's engine::frame::Ms() domain.
     inline float WaitFill(uint64_t now, uint64_t end, uint16_t winMs) noexcept
     {
         if (!end || !winMs) return 0.0f;

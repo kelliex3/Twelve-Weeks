@@ -41,9 +41,9 @@ namespace gameplay::melee_seq {
 
         inline bool OffFlag() { return engine::flag::Present("t2r-no-melee-seq.txt"); }
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
@@ -172,7 +172,7 @@ namespace gameplay::melee_seq {
 
     } // namespace
 
-    bool On() { Cfg(NowMs()); return !g.off; }
+    bool On() { Cfg(Ms()); return !g.off; }
 
     bool MoveIsSeq(uint64_t move) noexcept
     {
@@ -214,7 +214,7 @@ namespace gameplay::melee_seq {
 
     bool CanSwing(uint32_t slot) noexcept
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (slot >= kMaxPeers) return false;
         if (OffFlag()) return false;
         if (!net::match::liveness::Live()) return false;
@@ -438,7 +438,7 @@ namespace gameplay::melee_seq {
         g.req = false;
         g.bufAt = 0;
         if (!g.on) return;
-        const int left = LeftMs(NowMs());
+        const int left = LeftMs(Ms());
         if (normalEnd && left < 400) {
             TO1_LOG("mseq: u%04x exchange ended (%s) with %d ms of the pair left - it plays out",
                 static_cast<unsigned>(g.usedUid), why ? why : "?", left);
@@ -447,10 +447,10 @@ namespace gameplay::melee_seq {
         const bool mine = net::anim::psync::Active() && net::anim::psync::Uid() == g.uid;
         TO1_LOG("mseq: u%04x BROKEN (%s) at %llu ms into the pair - both halves blend out now%s",
             static_cast<unsigned>(g.usedUid), why ? why : "?",
-            static_cast<unsigned long long>(NowMs() - g.t0Ms), mine ? "" : " (psync was already gone)");
+            static_cast<unsigned long long>(Ms() - g.t0Ms), mine ? "" : " (psync was already gone)");
         g.nBroken++;
         if (mine) net::anim::psync::Abort("melee sequence broken", true, net::anim::psync::kAbThirdParty);
-        Finish("broken", NowMs());
+        Finish("broken", Ms());
     }
 
     void Ended(uint32_t slot, uint16_t uid, uint64_t nowMs)
@@ -545,7 +545,7 @@ namespace gameplay::melee_seq {
             net::anim::psync::AbortName(reason));
         // refused: no sequence happened, the normal 1.2 s cooldown applies (not the anti-chain)
         if (role == Role::kAttacker && refused) g.usedUid = 0;
-        Finish("aborted", NowMs());
+        Finish("aborted", Ms());
         return true;
     }
 

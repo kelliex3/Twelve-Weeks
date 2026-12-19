@@ -32,7 +32,7 @@ namespace gameplay::melee_stagger {
             bool react = false;
         } g;
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         bool Off() { return engine::flag::Present("t2r-no-melee-hitstun.txt"); }
 
         // `dc_call(joypad-disable-all-commands-except, ...)`.
@@ -85,7 +85,7 @@ namespace gameplay::melee_stagger {
         }
         if (Off()) return;
 
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const char* skip = nullptr;
         if (Teammate(slot)) skip = "teammate";
         else if (HrxBusyOwn() || net::anim::paired::Active() || net::anim::psync::Active() ||
@@ -174,7 +174,7 @@ namespace gameplay::melee_stagger {
               bool finisherGuard)
     {
         if (!g.on) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const char* end = nullptr;
         if (!inMatch) end = "left the match state";
         else if (downed || dying || localHp <= 0.0f) end = "downed / dying";
@@ -212,7 +212,7 @@ namespace gameplay::melee_stagger {
     void Stagger(uint32_t slot, uint64_t ms)
     {
         // ext dc_finish: the counter's victim gets the command lock after the hand-off.
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         g.on = true;
         g.react = false;
         g.start = now;

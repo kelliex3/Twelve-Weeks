@@ -95,7 +95,7 @@ namespace gameplay::melee_duel_tl {
 
     using melee_hit_react::MhrExitMsOf;
 
-    uint64_t NowMs();
+    uint64_t Ms();
 
     bool Partner0(uint32_t slot);
 

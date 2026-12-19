@@ -137,7 +137,7 @@ namespace engine::backpack_prop {
         g_hidGen = LifeId();
         g_hid = 1;
         g_wornHidden = 1;
-        g_tEnter = engine::frame::NowMs();
+        g_tEnter = engine::frame::Ms();
         g_srcEnter = src;
         g_nEnter = g_nEnter + 1;
     }
@@ -184,7 +184,7 @@ namespace engine::backpack_prop {
             // (no snapshot and no rig: what was on is unknown for the engine's own sid -- its
             // leave already showed it, left as is)
         }
-        g_tLeave = engine::frame::NowMs();
+        g_tLeave = engine::frame::Ms();
         g_srcLeave = src;
         g_nLeave = g_nLeave + 1;
     }

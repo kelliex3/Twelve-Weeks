@@ -16,7 +16,7 @@ namespace gameplay::melee_pace {
     namespace {
         State g;
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
 
         // replay state (native pad-inject; replaces raw joypad-command-active? wrapping)
         uint64_t gMaskT = 0, gFireT = 0;
@@ -44,7 +44,7 @@ namespace gameplay::melee_pace {
 
     void Cfg()
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (g.cfg_at && now - g.cfg_at < 2000) return;
         g.cfg_at = now ? now : 1;
         g.off = engine::flag::Present("t2r-no-melee-pace.txt");
@@ -82,7 +82,7 @@ namespace gameplay::melee_pace {
     void NoteDodged()
     {
         if (g.off || !g.on) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const uint64_t u = now + kAtkRecoverMs + static_cast<uint64_t>(g.cfg[3]);
         if (u > g.until) g.until = u;
     }
@@ -91,7 +91,7 @@ namespace gameplay::melee_pace {
 
     bool Locked() noexcept
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const uint64_t hold = g.until > g.vlock_until ? g.until : g.vlock_until;
         return (g.on && now < hold + 300) || g.buf || g.fire_at || (g.vlock_until && now < g.vlock_until);
     }

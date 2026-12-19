@@ -1,3 +1,5 @@
+#include "engine/core/net/socket.hpp"
+#include "engine/core/time/frame.hpp"
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -39,27 +41,27 @@ namespace net::connect {
 
     static void probeClose()
     {
-        if (g_sock != INVALID_SOCKET) { closesocket(g_sock); g_sock = INVALID_SOCKET; }
+        if (g_sock != INVALID_SOCKET) { ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock)); g_sock = INVALID_SOCKET; }
     }
 
     static bool probeBegin(const char* ip, uint16_t port)
     {
-        g_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenTcp());
         if (g_sock == INVALID_SOCKET) return false;
 
         u_long nb = 1;
-        ioctlsocket(g_sock, FIONBIO, &nb);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
         sockaddr_in a{};
         a.sin_family = AF_INET;
-        a.sin_port = htons(port);
+        a.sin_port = ::engine::net::ToNetwork16(port);
         a.sin_addr.s_addr = inet_addr(ip);
         if (a.sin_addr.s_addr == INADDR_NONE) { probeClose(); return false; }
 
-        g_probeMs = GetTickCount64();
+        g_probeMs = engine::frame::Ms();
         int r = ::connect(g_sock, reinterpret_cast<sockaddr*>(&a), sizeof(a));
         if (r == 0) return true;
-        if (WSAGetLastError() == WSAEWOULDBLOCK) return true;
+        if (::engine::net::WouldBlock(::engine::net::LastError())) return true;
         probeClose();
         return false;
     }
@@ -69,21 +71,12 @@ namespace net::connect {
     {
         if (g_sock == INVALID_SOCKET) return Poll::Fail;
 
-        fd_set wr, ex; FD_ZERO(&wr); FD_ZERO(&ex);
-        FD_SET(g_sock, &wr); FD_SET(g_sock, &ex);
-        timeval tv{};
-        int r = select(0, nullptr, &wr, &ex, &tv);
-
-        if (r > 0) {
-            if (FD_ISSET(g_sock, &ex)) { probeClose(); return Poll::Fail; }
-            if (FD_ISSET(g_sock, &wr)) {
-                int err = 0, len = sizeof(err);
-                getsockopt(g_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-                probeClose();
-                return err == 0 ? Poll::Ok : Poll::Fail;
-            }
+        // the engine's connect poll (the seam owns select / SO_ERROR)
+        if (::engine::net::WaitConnect(static_cast<::engine::net::Socket>(g_sock), 0)) {
+            probeClose();
+            return Poll::Ok;
         }
-        if (GetTickCount64() - g_probeMs > kProbeTimeoutMs) { probeClose(); return Poll::Fail; }
+        if (engine::frame::Ms() - g_probeMs > kProbeTimeoutMs) { probeClose(); return Poll::Fail; }
         return Poll::Pending;
     }
 
@@ -92,7 +85,7 @@ namespace net::connect {
         probeClose();
         g_pass = pass;
         g_status = status;
-        g_resolveMs = GetTickCount64();
+        g_resolveMs = engine::frame::Ms();
         g_sub = Sub::Dwell;
     }
 
@@ -126,14 +119,14 @@ namespace net::connect {
 
         const int count = net::config::RelayCount();
         bool sentAny = false;
-        g_relaySentMs = GetTickCount64();
+        g_relaySentMs = engine::frame::Ms();
         for (int i = 0; i < count; ++i) {
             net::config::RelayInfo r = net::config::Relay(i);
             if (!r.ip || !r.ip[0] || r.port == 0) continue;
 
             sockaddr_in a{};
             a.sin_family = AF_INET;
-            a.sin_port = htons(r.port);
+            a.sin_port = ::engine::net::ToNetwork16(r.port);
             a.sin_addr.s_addr = inet_addr(r.ip);
             if (a.sin_addr.s_addr == INADDR_NONE) continue;
 
@@ -146,13 +139,13 @@ namespace net::connect {
 
     static bool relayBegin()
     {
-        g_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenUdp());
         if (g_sock == INVALID_SOCKET) return false;
         u_long nb = 1;
-        ioctlsocket(g_sock, FIONBIO, &nb);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
         if (++g_relayNonce == 0) g_relayNonce = 1;
-        g_probeMs = GetTickCount64();
+        g_probeMs = engine::frame::Ms();
         if (!relaySendPing()) { probeClose(); return false; }
         return true;
     }
@@ -162,18 +155,17 @@ namespace net::connect {
         if (g_sock == INVALID_SOCKET) return Poll::Fail;
 
         for (;;) {
-            sockaddr_in from{}; int fromLen = sizeof(from);
+            ::engine::net::UdpAddr from{};
             uint8_t buf[64];
-            int n = recvfrom(g_sock, reinterpret_cast<char*>(buf), sizeof(buf), 0,
-                reinterpret_cast<sockaddr*>(&from), &fromLen);
+            int n = ::engine::net::RecvFrom(static_cast<::engine::net::Socket>(g_sock), from, buf, sizeof(buf));
             if (n == SOCKET_ERROR) break;
             if (n < static_cast<int>(sizeof(RelayPing))) continue;
-            if (buf[0] != RELAY_PONG) continue;
             RelayPing p; memcpy(&p, buf, sizeof(p));
+            if (p.type != RELAY_PONG) continue;
             if (p.nonce == g_relayNonce) { probeClose(); return Poll::Ok; }
         }
 
-        uint64_t now = GetTickCount64();
+        uint64_t now = engine::frame::Ms();
         if (now - g_probeMs > kProbeTimeoutMs) { probeClose(); return Poll::Fail; }
         if (now - g_relaySentMs > kRelayResendMs) relaySendPing();
         return Poll::Pending;
@@ -197,7 +189,7 @@ namespace net::connect {
         if (g_phase != Phase::Running) return;
 
         if (g_sub == Sub::Dwell) {
-            if (GetTickCount64() - g_resolveMs < kStepDwellMs) return;
+            if (engine::frame::Ms() - g_resolveMs < kStepDwellMs) return;
             if (g_pass) nextCheck();
             else        { g_phase = Phase::Failed; netdiag::Report(false); }
             return;

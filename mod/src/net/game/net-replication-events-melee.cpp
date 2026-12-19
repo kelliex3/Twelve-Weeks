@@ -125,7 +125,7 @@ namespace net::replication::events {
             // The swing also opens our dodge window (ext MdgRecvSwing). Use the same frame
             // clock the bridge uses for its core ticks so the two timestamps compare.
             if (net::match::melee_bridge::Installed()) {
-                const double ms = ::engine::frame::NowMs();
+                const double ms = ::engine::frame::Ms();
                 gameplay::melee_dodge::NoteSwing(static_cast<int>(c.senderSlot),
                                                  ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull, 0);
             }

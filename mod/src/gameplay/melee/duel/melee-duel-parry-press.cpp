@@ -42,7 +42,7 @@ namespace gameplay::melee_duel_parry {
     void LoserCut44(uint32_t slot, bool weLost, int theirTcLeft)
     {
         if (Flag("t2r-duel-loser-cut-old.txt")) { Log("DUEL: first-wins loser cut OFF (t2r-duel-loser-cut-old.txt) - the losing wind-up plays to its contact (ps44 T4)"); return; }
-        const uint64_t n = NowMs();
+        const uint64_t n = Ms();
         if (weLost) {
             if (!MduOn() || !MduSwOn() || MduSwDone() || MduSlot() != static_cast<int>(slot)) return;
             const bool fin = gMdfwuOn || MduSwLethal();
@@ -318,7 +318,7 @@ namespace gameplay::melee_duel_parry {
     bool TlVeto(uint64_t aname)
     {
         const int r = MduRowOf(aname);
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (r < 0 || gP31rOn || PulAttActive() || gMdfwuOn || MpnHoldAtt() || DcArmedAt(now) || MdgAtkLockUntil() > now)
             return false;
         if (now - gNextMs < 300 || now - gP31DirectMs < 300 || (gWinEnd > now && gNextMove)) return false;
@@ -338,7 +338,7 @@ namespace gameplay::melee_duel_parry {
     {
         if (op != kMdpoClaim || len < 9 || slot >= kMaxPeers || !MduOn()) return 0;
         if (BqReady()) return 1;   // melee_beat: claims are not used in beat mode
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const int kind = buf[4], bset = buf[5];
         const int rel = static_cast<int16_t>(buf[6] | (buf[7] << 8));
         int sw = -1;

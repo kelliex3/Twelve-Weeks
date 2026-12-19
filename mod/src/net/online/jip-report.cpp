@@ -1,6 +1,8 @@
 // ported from tools/ext/t2r-ext.c (FeatureJoinInProgress, JipAsk, JipWorker; the
 // g_srvTestFlags read in the 0xE5 reply section). Wire / clock / server settings only.
 
+#include "engine/core/time/frame.hpp"
+#include "engine/core/exec/thread.hpp"
 #include "jip-report.hpp"
 #include "net/online/net-session.hpp"
 #include "net/match/flow/match.hpp"
@@ -36,6 +38,30 @@ namespace net::jip {
         constexpr uint8_t  kOpClock = static_cast<uint8_t>(NetDaemonOp::kJipClockReport);
         constexpr uint8_t  kOpReply = static_cast<uint8_t>(NetDaemonOp::kJipClockReply);
         constexpr size_t   kReqCap  = 80;                            // token 64 + header 9 + afk 4
+
+        // The daemon frame: [u16 len][u8 op][body].
+#pragma pack(push, 1)
+        struct JipFrameHeader {
+            uint16_t len;
+            uint8_t  op;
+        };
+        // The clock-report request body.
+        struct JipRequest {
+            char    token[64];       // +0x00
+            uint8_t flags;           // +0x40
+            float   remaining;       // +0x41
+            float   duration;        // +0x45
+            uint8_t myTeam;          // +0x49
+            uint8_t ally;            // +0x4a
+            uint8_t enemy;           // +0x4b
+            uint8_t tail[4];         // +0x4c  net::afk::ReqTail
+        };
+#pragma pack(pop)
+        static_assert(sizeof(JipFrameHeader) == 3);
+        static_assert(offsetof(JipRequest, flags) == 64);
+        static_assert(offsetof(JipRequest, remaining) == 65);
+        static_assert(offsetof(JipRequest, duration) == 69);
+        static_assert(offsetof(JipRequest, myTeam) == 73);
         constexpr size_t   kRepPayload = 2 + 8 * 0x32 + 1 + 2 + 8 * 2; // roster + wave + swap block
         constexpr size_t   kRepCap  = 3 + kRepPayload;                // [u16 len][op][payload]
 
@@ -93,9 +119,23 @@ namespace net::jip {
         // Native roster shadow. The ext merges 0xE5 straight into LobbyObj(); we seed a
         // local copy from the read-only engine view each reply and merge there, so no
         // engine state is touched until kWriteLobby is flipped.
+        // One roster entry as the lobby table holds it: [slot][name 0x30][team].
+#pragma pack(push, 1)
+        struct RosterRow {
+            uint8_t slot;          // +0x00
+            char    name[0x30];    // +0x01
+            uint8_t team;          // +0x31
+        };
+#pragma pack(pop)
+        static_assert(sizeof(RosterRow) == 0x32);
+
         struct RosterShadow {
             int     count = 0;
             uint8_t entry[kMaxNetPlayers][kEntryBytes]{};
+
+            // The typed view of one row.
+            RosterRow& Row(int i) { return *reinterpret_cast<RosterRow*>(entry[i]); }
+            const RosterRow& Row(int i) const { return *reinterpret_cast<const RosterRow*>(entry[i]); }
         } g_shadow;
         uint8_t  g_own[kEntryBytes]{}; // our saved roster entry
         bool     g_ownHave = false;
@@ -121,12 +161,12 @@ namespace net::jip {
             int res = 3;                         // no daemon connection
             sockaddr_in a{};
             if (net::daemon::Addr(&a)) {
-                uint8_t frame[3 + kReqCap];
+                uint8_t frame[sizeof(JipFrameHeader) + kReqCap];
                 const int n = static_cast<int>(kReqCap) + 1;
-                frame[0] = static_cast<uint8_t>(n);
-                frame[1] = 0;
-                frame[2] = kOpClock;
-                memcpy(frame + 3, req, kReqCap);
+                auto* fh = reinterpret_cast<JipFrameHeader*>(frame);
+                fh->len = static_cast<uint16_t>(n);
+                fh->op = kOpClock;
+                memcpy(frame + sizeof(JipFrameHeader), req, kReqCap);
 
                 char rep[kRepCap];
                 int sent = 0;
@@ -135,11 +175,11 @@ namespace net::jip {
                 if (sent)
                     res = 2;                     // reachable, but no usable answer yet
 
-                const int want = got >= 3
-                    ? 2 + (rep[0] & 0xff) + ((rep[1] & 0xff) << 8) : 0;
-                if (got >= 5 && got >= want && static_cast<uint8_t>(rep[2]) == kOpReply
+                const auto* rh = reinterpret_cast<const JipFrameHeader*>(rep);
+                const int want = got >= 3 ? 2 + static_cast<int>(rh->len) : 0;
+                if (got >= 5 && got >= want && rh->op == kOpReply
                     && want >= 5 && want <= static_cast<int>(sizeof rep)) {
-                    memcpy(g_rep, rep + 3, static_cast<size_t>(want - 3));
+                    memcpy(g_rep, rep + sizeof(JipFrameHeader), static_cast<size_t>(want - 3));
                     g_repN = want - 3;
                     res = 1;
                     net::daemon::MarkAlive();
@@ -147,7 +187,7 @@ namespace net::jip {
                     // ext JipWorker's flag-0x04 branch: bit 1 of the trailing wave byte
                     // answers "joined a running match", bit 2 "back into the match we
                     // left" (kit carry). Older servers send no wave byte -> late = 1.
-                    if (req[64] & kLateQuery) {
+                    if (reinterpret_cast<const JipRequest*>(req)->flags & kLateQuery) {
                         const int rn = g_rep[1] > 8 ? 8 : static_cast<int>(g_rep[1]);
                         const int at = 2 + rn * 0x32;
                         const uint8_t wave = g_repN > at ? g_rep[at] : 0;
@@ -162,7 +202,7 @@ namespace net::jip {
             // match's answer when the tick consumes g_have. A query's reply is NOT a
             // roster poll's reply, so it is never published to g_have.
             g_repGen.store(gen);
-            g_have.store((req[64] & kLateQuery) ? 0 : res);
+            g_have.store((reinterpret_cast<const JipRequest*>(req)->flags & kLateQuery) ? 0 : res);
             g_busy.store(0);
             return 0;
         }
@@ -178,14 +218,15 @@ namespace net::jip {
                 g_tok[64] = 0;
             }
 
-            memcpy(g_req, g_tok, 64);
-            g_req[64] = flags;
-            memcpy(g_req + 65, &rem, 4);
-            memcpy(g_req + 69, &dur, 4);
-            g_req[73] = myTeam >= 0 && myTeam < 250 ? static_cast<uint8_t>(myTeam) : 0xFF;
-            g_req[74] = ally   >= 0 && ally   < 250 ? static_cast<uint8_t>(ally)   : 0xFF;
-            g_req[75] = enemy  >= 0 && enemy  < 250 ? static_cast<uint8_t>(enemy)  : 0xFF;
-            net::afk::ReqTail(g_req + 76);       // [0xAF][u16 idle s][flags]
+            auto* jr = reinterpret_cast<JipRequest*>(g_req);
+            memcpy(jr->token, g_tok, 64);
+            jr->flags = flags;
+            jr->remaining = rem;
+            jr->duration = dur;
+            jr->myTeam = myTeam >= 0 && myTeam < 250 ? static_cast<uint8_t>(myTeam) : 0xFF;
+            jr->ally   = ally   >= 0 && ally   < 250 ? static_cast<uint8_t>(ally)   : 0xFF;
+            jr->enemy  = enemy  >= 0 && enemy  < 250 ? static_cast<uint8_t>(enemy)  : 0xFF;
+            net::afk::ReqTail(jr->tail);         // [0xAF][u16 idle s][flags]
 
             if (cadence) {
                 // The periodic clock report owns the poll cadence; the flag-0x04 late
@@ -196,13 +237,13 @@ namespace net::jip {
             }
 
             g_busy.store(1);
-            HANDLE h = CreateThread(nullptr, 0, Worker,
-                reinterpret_cast<LPVOID>(static_cast<uintptr_t>(g_gen)), 0, nullptr);
+            ::engine::thread::Handle h = ::engine::thread::Start(Worker,
+                reinterpret_cast<void*>(static_cast<uintptr_t>(g_gen)));
             if (!h) {
                 g_busy.store(0);
                 return;
             }
-            CloseHandle(h);
+            ::engine::thread::Close(h);
         }
 
         // ---- late-join query (ext JipLateQuery, flags 0x04) -------------------------
@@ -246,6 +287,11 @@ namespace net::jip {
         // ---- 0xE5 roster shadow (ext merge / TeamSwapSeen / TeamSwapApply) -----------
         constexpr size_t kEntry = kEntryBytes; // 0x32
 
+
+
+
+
+
         void SeedShadow()
         {
             // The lobby is read-only here: this is the ext's current table, copied into
@@ -256,17 +302,17 @@ namespace net::jip {
             for (int s = 0; s < kMaxNetPlayers && g_shadow.count < kMaxNetPlayers; ++s) {
                 const auto& p = mt.players[s];
                 if (!p.active) continue;
-                uint8_t* e = g_shadow.entry[g_shadow.count++];
-                e[0] = static_cast<uint8_t>(s);
-                std::snprintf(reinterpret_cast<char*>(e) + 1, kEntry - 1, "%s", p.name);
-                e[0x31] = static_cast<uint8_t>(p.team & 1);
+                RosterRow& e = g_shadow.Row(g_shadow.count++);
+                e.slot = static_cast<uint8_t>(s);
+                std::snprintf(e.name, sizeof e.name, "%s", p.name);
+                e.team = static_cast<uint8_t>(p.team & 1);
             }
         }
 
         int FindSlot(int slot)
         {
             for (int i = 0; i < g_shadow.count; ++i)
-                if (g_shadow.entry[i][0] == static_cast<uint8_t>(slot))
+                if (g_shadow.Row(i).slot == static_cast<uint8_t>(slot))
                     return i;
             return -1;
         }
@@ -276,17 +322,19 @@ namespace net::jip {
             if (slot == net::session::MySlot() && g_swapOwnTeam >= 0)
                 return g_swapOwnTeam;
             const int at = FindSlot(slot);
-            return at >= 0 ? (g_shadow.entry[at][0x31] & 1) : -1;
+            return at >= 0 ? (g_shadow.Row(at).team & 1) : -1;
         }
 
         // A roster entry for the same name whose team changed: the banner the ext raises
         // from the merge, before the entry is overwritten.
         void TeamSwapSeen(const uint8_t* cur, const uint8_t* e, int me)
         {
-            const int nowTeam = e[0x31] & 1;
-            if (e[0] == static_cast<uint8_t>(me)
-                || (cur[0x31] & 1) == nowTeam
-                || std::memcmp(cur + 1, e + 1, 0x30) || !e[1])
+            const auto& curE = *reinterpret_cast<const RosterRow*>(cur);
+            const auto& ee = *reinterpret_cast<const RosterRow*>(e);
+            const int nowTeam = ee.team & 1;
+            if (ee.slot == static_cast<uint8_t>(me)
+                || (curE.team & 1) == nowTeam
+                || std::memcmp(curE.name, ee.name, sizeof ee.name) || !ee.name[0])
                 return;
             const int mine = TeamOfSlotLocal(me);
             char text[96];
@@ -321,11 +369,11 @@ namespace net::jip {
                     mask |= 1u << sl;
             }
             g_listedMask = n > 0 ? mask : 0;
-            g_listedAt = n > 0 ? GetTickCount64() : 0;
+            g_listedAt = n > 0 ? engine::frame::Ms() : 0;
 
             if (me >= 0 && me < static_cast<int>(kMaxNetPlayers)) {
                 for (int k = 0; k < g_shadow.count; ++k) {
-                    if (g_shadow.entry[k][0] == static_cast<uint8_t>(me)) {
+                    if (g_shadow.Row(k).slot == static_cast<uint8_t>(me)) {
                         std::memcpy(g_own, g_shadow.entry[k], kEntry);
                         g_ownHave = true;
                         break;
@@ -384,8 +432,10 @@ namespace net::jip {
                         continue;
                     }
                     TeamSwapSeen(cur, e, me);
-                    TO1_LOG("jip: roster slot %u '%.24s' team %u updated\n", e[0],
-                        reinterpret_cast<const char*>(e + 1), e[0x31]);
+                    TO1_LOG("jip: roster slot %u '%.24s' team %u updated\n",
+                        reinterpret_cast<const RosterRow*>(e)->slot,
+                        reinterpret_cast<const RosterRow*>(e)->name,
+                        reinterpret_cast<const RosterRow*>(e)->team);
                 } else {
                     continue;
                 }
@@ -562,7 +612,7 @@ namespace net::jip {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         // ext calls JipLateQuery() independently of the report sidecar (only its own
         // g_noJipSafe gate disables it). Outside states 4..6 it clears a stale "yes" so
         // the next, normal match does not inherit a JIP answer.
@@ -664,7 +714,7 @@ namespace net::jip {
         return g_shadow.count;
     }
 
-    const uint8_t* RosterEntry(int index)
+    const uint8_t* RosterRow(int index)
     {
         return index >= 0 && index < g_shadow.count
             ? g_shadow.entry[index] : nullptr;

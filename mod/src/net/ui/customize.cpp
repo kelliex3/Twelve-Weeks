@@ -189,7 +189,7 @@ namespace net::ui::customize {
       if (net::match::Get().lobbyPhase == 2) return false;
       if (menu::loadseq::HoldActive()) return false;
       if (net::match::Get().GetPhase() == net::match::Phase::FrontEndLoading) return false;
-      const uint64_t ready = DC::Call<"task-want-load-levels-fully-spawned?">();
+      const uint64_t ready = LEVEL::WANT_FULLY_SPAWNED();
       if (ready != ~uint64_t{ 0 } && ready == 0) return false;
       if (HUD::GET_BLACK_FADE() > 0.02f) return false;
       (void)now;

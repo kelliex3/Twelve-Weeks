@@ -23,7 +23,7 @@ namespace gameplay::melee_qte {
 
         uint64_t ClockMs()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 

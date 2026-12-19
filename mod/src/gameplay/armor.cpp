@@ -49,9 +49,9 @@ namespace gameplay::armor {
             uint64_t hitMs = 0;                     // ext g_armor_hit_ms
         } g;
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
@@ -186,7 +186,7 @@ namespace gameplay::armor {
     {
         // the armorHit icon shows for ARMOR_HIT_MS after a hit
         static int vis = -1;
-        const bool want = g.hitMs && NowMs() - g.hitMs < static_cast<uint64_t>(kArmorHitMs);
+        const bool want = g.hitMs && Ms() - g.hitMs < static_cast<uint64_t>(kArmorHitMs);
         if (vis >= 0 && want == (vis == 1)) return;
         uint64_t row = engine::widget::Page("armorHit.armorHitRow");
         if (!row) row = engine::widget::Hud("hudMenuStack.to1/currency-hud.armorHit.armorHitRow");
@@ -198,7 +198,7 @@ namespace gameplay::armor {
     // ---- native seams ----------------------------------------------------------------
     void HudHit(int piece) noexcept
     {
-        g.hitMs = NowMs();
+        g.hitMs = Ms();
         TO1_LOG("armour: hud hit %s", piece ? "vest" : "helmet");
     }
     void FxOn(int slot, int piece, bool broke) noexcept

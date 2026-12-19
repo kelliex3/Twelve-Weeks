@@ -14,7 +14,7 @@
 // This is the PURE CORE: the sample ring, msg-5/msg-7 pairing, jitter/loss/delay estimation,
 // playout clock, interpolation / extrapolation / correction, stutter metrics and statistics.
 // It is engine-free and single-threaded (all feeds run on the game thread), using a double
-// millisecond timeline supplied by the caller (native bridge: engine::frame::NowMs()).
+// millisecond timeline supplied by the caller (native bridge: engine::frame::Ms()).
 //
 // The pure core itself stays engine-free. On top of it, Twelve-Weeks-Main commit 5c1f540
 // (tools/ext/netsmooth.c) is ported NATIVELY in the second half of this header: the shared

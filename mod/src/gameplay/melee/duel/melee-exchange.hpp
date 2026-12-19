@@ -58,7 +58,7 @@ namespace gameplay::melee_exchange {
     // the dodge / counter / seq / qte modules, the camera and the send trampoline.
     struct Sink {
         virtual ~Sink() = default;
-        virtual uint64_t NowMs() = 0;
+        virtual uint64_t Ms() = 0;
         virtual uint8_t  LocalSlot() = 0;
         virtual float    OnewayMs(uint8_t slot) = 0;  // ext PsyncOneway
         virtual uint16_t TellTc(int wcls, uint16_t authored) = 0; // ext MtellTc

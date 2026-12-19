@@ -448,7 +448,7 @@ namespace net::match::feel {
         void TickMove() noexcept
         {
             float loc[8];
-            const double now = engine::frame::NowMs();
+            const double now = engine::frame::Ms();
             if (!engine::object::LocalPlayerWorld(loc)) {
                 g_move.ok = false;
                 return;
@@ -559,7 +559,7 @@ namespace net::match::feel {
         // no inline hook is needed for either the hold or the toggle mode.
         g_holdWatch = engine::pad::Watch("partial-move-hold");
         g_toggleWatch = engine::pad::Watch("partial-move-toggle");
-        g_roll = static_cast<uint32_t>(engine::frame::NowMs()) | 1u;
+        g_roll = static_cast<uint32_t>(engine::frame::Ms()) | 1u;
         g_installed = true;
         TO1_LOG("[feel] installed (blood, wounded gait / overlay, walk key, "
                 "hit reactions; opcode 0x73 pinned locally)");

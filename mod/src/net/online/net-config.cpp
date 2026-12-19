@@ -1,3 +1,5 @@
+#include "engine/core/net/socket.hpp"
+#include "engine/core/time/frame.hpp"
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -10,6 +12,21 @@
 #include <cstring>
 #include <string>
 #include <vector>
+
+    // A matchmaker frame: [u16 total][u8 type][body].
+#pragma pack(push, 1)
+    struct FrameHeader {
+        uint16_t total;   // bytes after the length field
+        uint8_t  type;
+    };
+    // The MM_REJECT body: [u8 reason][u8 serverVersion].
+    struct RejectBody {
+        uint8_t reason;
+        uint8_t serverVersion;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(FrameHeader) == 3);
+    static_assert(sizeof(RejectBody) == 2);
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -35,7 +52,7 @@ namespace net::config {
 
     static void closeSock()
     {
-        if (g_sock != INVALID_SOCKET) { closesocket(g_sock); g_sock = INVALID_SOCKET; }
+        if (g_sock != INVALID_SOCKET) { ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock)); g_sock = INVALID_SOCKET; }
     }
 
     static void fail(const char* why)
@@ -93,14 +110,17 @@ namespace net::config {
     {
         std::vector<uint8_t> buf;
 
+
+
         MMAuth a{};
         a.version = MM_PROTOCOL_VERSION;
         const char* tok = net::account::Token();
         for (size_t n = 0; n < static_cast<size_t>(MM_TOKEN_LEN) && tok && tok[n]; ++n) a.token[n] = tok[n];
         uint16_t at = static_cast<uint16_t>(1 + sizeof(MMAuth));
         buf.resize(2 + at);
-        memcpy(buf.data(), &at, 2);
-        buf[2] = MM_AUTH;
+        auto* fh = reinterpret_cast<FrameHeader*>(buf.data());
+        fh->total = at;
+        fh->type = MM_AUTH;
         memcpy(buf.data() + 3, &a, sizeof(a));
 
         size_t base = buf.size();
@@ -108,8 +128,10 @@ namespace net::config {
         buf.resize(base + 2 + ct);
         memcpy(buf.data() + base, &ct, 2);
         buf[base + 2] = MM_GET_CONFIG;
-        send(g_sock, reinterpret_cast<const char*>(buf.data()), static_cast<int>(buf.size()), 0);
+        ::engine::net::SendTcp(static_cast<::engine::net::Socket>(g_sock), buf.data(), static_cast<int>(buf.size()));
     }
+
+
 
     void Begin()
     {
@@ -120,18 +142,18 @@ namespace net::config {
 
         if (net::EnsureWinsock() != 0) { fail("WSAStartup"); return; }
 
-        g_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenTcp());
         if (g_sock == INVALID_SOCKET) { fail("socket"); return; }
 
         u_long nb = 1;
-        ioctlsocket(g_sock, FIONBIO, &nb);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
         sockaddr_in a{};
         a.sin_family = AF_INET;
-        a.sin_port = htons(net::matchmaking::ServerPort());
+        a.sin_port = ::engine::net::ToNetwork16(net::matchmaking::ServerPort());
         a.sin_addr.s_addr = net::matchmaking::ServerAddr();
 
-        g_startMs = GetTickCount64();
+        g_startMs = engine::frame::Ms();
         g_phase = Phase::Connecting;
         g_state = State::Fetching;
 
@@ -150,24 +172,14 @@ namespace net::config {
     {
         if (g_state != State::Fetching) return;
 
-        if (GetTickCount64() - g_startMs > kFetchTimeoutMs) { fail("timeout"); return; }
+        if (engine::frame::Ms() - g_startMs > kFetchTimeoutMs) { fail("timeout"); return; }
 
         // --- still connecting: poll for the handshake to complete, then request. ---
         if (g_phase == Phase::Connecting) {
-            fd_set wr, ex; FD_ZERO(&wr); FD_ZERO(&ex);
-            FD_SET(g_sock, &wr); FD_SET(g_sock, &ex);
-            timeval tv{};
-            int r = select(0, nullptr, &wr, &ex, &tv);
-            if (r == SOCKET_ERROR) { fail("select"); return; }
-            if (r > 0) {
-                if (FD_ISSET(g_sock, &ex)) { fail("connect refused"); return; }
-                if (FD_ISSET(g_sock, &wr)) {
-                    int err = 0, len = sizeof(err);
-                    getsockopt(g_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-                    if (err != 0) { WSASetLastError(err); fail("connect error"); return; }
-                    sendAuthAndGetConfig();
-                    g_phase = Phase::Receiving;
-                }
+            // the engine's connect-completion poll (the seam owns select / SO_ERROR)
+            if (::engine::net::WaitConnect(static_cast<::engine::net::Socket>(g_sock), 0)) {
+                sendAuthAndGetConfig();
+                g_phase = Phase::Receiving;
             }
             return;
         }
@@ -175,7 +187,7 @@ namespace net::config {
         // --- receiving: drain bytes, then parse the first full frame (MM_CONFIG). ---
         uint8_t tmp[2048];
         for (;;) {
-            int n = recv(g_sock, reinterpret_cast<char*>(tmp), sizeof(tmp), 0);
+            int n = ::engine::net::RecvTcp(static_cast<::engine::net::Socket>(g_sock), tmp, sizeof(tmp));
             if (n > 0) {
                 g_rx.insert(g_rx.end(), tmp, tmp + n);
                 if (g_rx.size() > 65536) { fail("rx overflow"); return; }
@@ -188,14 +200,14 @@ namespace net::config {
         }
 
         while (g_rx.size() >= 2) {
-            uint16_t total;
-            memcpy(&total, g_rx.data(), 2);
+            const auto* fh = reinterpret_cast<const FrameHeader*>(g_rx.data());
+            const uint16_t total = fh->total;
             if (total == 0) { fail("bad frame"); return; }
             if (g_rx.size() < static_cast<size_t>(2 + total)) return;
 
-            uint8_t        type = g_rx[2];
-            const uint8_t* body = g_rx.data() + 3;
-            uint16_t       blen = static_cast<uint16_t>(total - 1);
+            const uint8_t        type = fh->type;
+            const uint8_t* const body = g_rx.data() + sizeof(FrameHeader);
+            const uint16_t       blen = static_cast<uint16_t>(total - 1);
 
             if (type == MM_CONFIG) {
                 if (parseConfig(body, blen)) {
@@ -210,8 +222,9 @@ namespace net::config {
             }
 
             if (type == MM_REJECT) {
-                int reason = (blen >= 1) ? body[0] : 0;       // [0]=reason, [1]=serverVersion
-                if (blen >= 2) g_serverVersion = body[1];
+                const auto* rj = reinterpret_cast<const RejectBody*>(body);
+                const int reason = (blen >= 1) ? rj->reason : 0;
+                if (blen >= 2) g_serverVersion = rj->serverVersion;
                 if (reason == MM_REJECT_INVALID_TOKEN) { g_tokenRejected = true; fail("token rejected"); }
                 else                                   { g_versionRejected = true; fail("version rejected"); }
                 return;

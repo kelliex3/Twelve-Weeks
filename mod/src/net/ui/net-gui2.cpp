@@ -1823,7 +1823,7 @@ namespace net::gui2 {
         {
             lockToMenu();
 
-            if (DC::Call<"task-want-load-levels-fully-spawned?">() &&
+            if (LEVEL::WANT_FULLY_SPAWNED() &&
                 ENTITY::DOES_EXIST(SID("player")) &&
                 DC::Call<"get-black-fade">() == 0)   // 0 = screen no longer black
             {
@@ -1846,7 +1846,7 @@ namespace net::gui2 {
             if (net::matchmaking::Aborted()) { abortToMenu(); return; }
             if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { abortToMenu(); return; }
 
-            if (DC::Call<"task-want-load-levels-fully-spawned?">() &&
+            if (LEVEL::WANT_FULLY_SPAWNED() &&
                 ENTITY::DOES_EXIST(SID("player")) &&
                 DC::Call<"get-black-fade">() == 0)   // 0 = screen no longer black
             {
@@ -1873,7 +1873,7 @@ namespace net::gui2 {
             if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { abortToMenu(); return; }
 
             if (GetTickCount64() - g_assetWaitMs >= kAssetSettleMs &&
-                DC::Call<"task-want-load-levels-fully-spawned?">())
+                LEVEL::WANT_FULLY_SPAWNED())
             {
                 net::matchmaking::SendReady();
                 SetPhase(Phase::LoadingWaitStart);

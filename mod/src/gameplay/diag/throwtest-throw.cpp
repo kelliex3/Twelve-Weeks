@@ -42,7 +42,7 @@ namespace gameplay::throwtest {
             idx + 1, static_cast<double>(j.dist), j.mode == 1 ? "behind-cover" : j.mode == 2 ? "any" : "open",
             static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]), ang,
             static_cast<unsigned long long>(carried), ok ? "placed" : "REFUSED",
-            static_cast<unsigned long long>(detail::NowMs()));
+            static_cast<unsigned long long>(detail::Ms()));
         return ok;
     }
 
@@ -71,7 +71,7 @@ namespace gameplay::throwtest {
             j.mode == 1 ? "behind-cover" : j.mode == 2 ? "any" : "open",
             static_cast<double>(T[0]), static_cast<double>(T[1]), static_cast<double>(T[2]), ang,
             static_cast<double>(j.from), h.object, h.projectile ? "" : " SPAWN FAILED",
-            static_cast<unsigned long long>(detail::NowMs()));
+            static_cast<unsigned long long>(detail::Ms()));
         return h.object != nullptr;
     }
 

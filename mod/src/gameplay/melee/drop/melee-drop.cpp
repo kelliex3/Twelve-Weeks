@@ -41,7 +41,7 @@ namespace gameplay::melee_drop {
         struct { uint64_t base = 0; int dur = 0; } gLast{};
         int gPeerMelee[kMaxPeers];   // g_peer_melee (pool style)
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         uint64_t T60() { return engine::frame::Count(); }
 
         bool FileOn(const char* f) { return engine::flag::Present(f); }
@@ -197,7 +197,7 @@ namespace gameplay::melee_drop {
     uint64_t Peer(int s)
     {
         if (s < 0 || s >= kMaxPeers || !gMown[s].sid || !gMown[s].rx_ms ||
-            NowMs() - gMown[s].rx_ms > kMownFreshMs)
+            Ms() - gMown[s].rx_ms > kMownFreshMs)
             return 0;
         return gMown[s].sid;
     }
@@ -209,7 +209,7 @@ namespace gameplay::melee_drop {
         const uint64_t b = w ? BaseWeapon(w) : 0;
         gMown[s].sid = gMown[s].a_sid = 0;
         gMown[s].forget_sid = b ? b : w;
-        gMown[s].forget_ms = NowMs();
+        gMown[s].forget_ms = Ms();
         if (gMown[s].pend == 1) gMown[s].pend = 0;
     }
 
@@ -226,14 +226,14 @@ namespace gameplay::melee_drop {
     void PdurWant(uint64_t w, int dur, const char*)
     {
         if (!w || w == ~0ULL || dur <= 0) return;
-        gWant.base = BaseWeapon(w) ? BaseWeapon(w) : w; gWant.dur = dur; gWant.until_ms = NowMs() + 4000;
+        gWant.base = BaseWeapon(w) ? BaseWeapon(w) : w; gWant.dur = dur; gWant.until_ms = Ms() + 4000;
     }
 
     int PdurPick(uint64_t w, char* why, size_t wl)
     {
         if (FileOn("t2r-no-pickup-dur.txt") || !w || w == ~0ULL) return 0;
         const uint64_t b = BaseWeapon(w) ? BaseWeapon(w) : w;
-        if (gWant.base == b && NowMs() < gWant.until_ms) {
+        if (gWant.base == b && Ms() < gWant.until_ms) {
             int d = gWant.dur; gWant.base = 0;
             std::snprintf(why, wl, "the disarm hand-off"); return d;
         }
@@ -251,7 +251,7 @@ namespace gameplay::melee_drop {
     {
         static uint64_t lastSid = 0, lastMs = 0, lastChk = 0;
         static int16_t lastDur = -2; static uint8_t seq = 0;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (now - lastChk < 250) return;
         lastChk = now;
         // dead / respawning: receivers keep what we carried alive
@@ -272,8 +272,8 @@ namespace gameplay::melee_drop {
         uint64_t w; int16_t d;
         std::memcpy(&w, b + 1, 8); std::memcpy(&d, b + 9, 2);
         if (w && !Droppable(w, nullptr)) w = 0;
-        if (w && gMown[slot].forget_sid == w && NowMs() - gMown[slot].forget_ms < 5000) return;
-        gMown[slot].sid = w; gMown[slot].dur = d; gMown[slot].rx_ms = NowMs();
+        if (w && gMown[slot].forget_sid == w && Ms() - gMown[slot].forget_ms < 5000) return;
+        gMown[slot].sid = w; gMown[slot].dur = d; gMown[slot].rx_ms = Ms();
     }
 
     void Tick()
@@ -283,7 +283,7 @@ namespace gameplay::melee_drop {
         inMatch = true;
         SendTick();
         const uint32_t me = static_cast<uint32_t>(net::session::MySlot());
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool sweepOff = FileOn("t2r-mown-no-sweep-wait.txt");
         for (uint32_t s = 0; s < kMaxPeers; ++s) {
             if (s == me) continue;

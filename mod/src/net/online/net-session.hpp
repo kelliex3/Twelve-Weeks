@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/net/socket.hpp"
 #include "net-common.hpp"
 #include "net-protocol.hpp"
 

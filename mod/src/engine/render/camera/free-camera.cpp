@@ -32,7 +32,7 @@ namespace engine::free_camera {
         {
             static int v = -1;
             static uint64_t at = 0;
-            const uint64_t now = static_cast<uint64_t>(frame::NowMs());
+            const uint64_t now = static_cast<uint64_t>(frame::Ms());
             if (v < 0 || now - at >= 2000) {
                 at = now ? now : 1;
                 const int o = flag::Present("t2r-freecam.txt") ? 1 : 0;

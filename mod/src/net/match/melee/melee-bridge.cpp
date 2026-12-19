@@ -63,7 +63,7 @@ namespace net::match::melee_bridge {
 
         uint64_t ClockMs()
         {
-            const double ms = ::engine::frame::NowMs();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -133,7 +133,7 @@ namespace net::match::melee_bridge {
         // Armour / molotov payload decoders are still gated (no native producer for either).
         class HitRelBridge final : public net::match::hitrel::Sink {
         public:
-            uint64_t NowMs() override { return ClockMs(); }
+            uint64_t Ms() override { return ClockMs(); }
             bool InMatch() override { return net::match::liveness::Live(); }
             bool PeerActive(uint8_t slot) override
             {
@@ -222,7 +222,7 @@ namespace net::match::melee_bridge {
 
         class HitReactBridge final : public gameplay::melee_hit_react::Sink {
         public:
-            uint64_t NowMs() override { return ClockMs(); }
+            uint64_t Ms() override { return ClockMs(); }
             // The SP clip table (melee_hitreact_rm.h) is private / unported, so we cannot pick a
             // reaction of our own. A peer's 0x9A still carries a real clip sid, which the receive
             // path below animates on its puppet.
@@ -349,7 +349,7 @@ namespace net::match::melee_bridge {
         // ---- exchange ----------------------------------------------------------------------
         class ExchangeBridge final : public gameplay::melee_exchange::Sink {
         public:
-            uint64_t NowMs() override { return ClockMs(); }
+            uint64_t Ms() override { return ClockMs(); }
             uint8_t LocalSlot() override { return LocalSlot8(); }
             float OnewayMs(uint8_t slot) override
             {

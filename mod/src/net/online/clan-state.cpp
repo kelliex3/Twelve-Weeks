@@ -92,17 +92,33 @@ namespace net::clan {
             sockaddr_in a{};
             if (!net::daemon::Addr(&a) || !net::account::HaveToken())
                 return false;
+            // The clan RPC frame: [u16 len][u8 op][token][payload].
+#pragma pack(push, 1)
+            struct FrameHeader {
+                uint16_t len;
+                uint8_t  op;
+                char     token[kTokenLen];
+            };
+            // The reply: [u16 len][u8 op][text].
+            struct ReplyHeader {
+                uint16_t len;
+                uint8_t  op;
+            };
+#pragma pack(pop)
+            static_assert(sizeof(FrameHeader) == 2 + 1 + kTokenLen);
+            static_assert(sizeof(ReplyHeader) == 3);
+
             uint8_t frame[128];
             const size_t tok = std::strlen(net::account::Token());
             if (tok != kTokenLen || plen < 0 || 1 + plen > static_cast<int>(sizeof frame) - 2)
                 return false;
             const int n = 1 + plen;
-            frame[0] = static_cast<uint8_t>(n);
-            frame[1] = static_cast<uint8_t>(n >> 8);
-            frame[2] = op;
-            std::memcpy(frame + 3, net::account::Token(), kTokenLen);
+            auto* fh = reinterpret_cast<FrameHeader*>(frame);
+            fh->len = static_cast<uint16_t>(n);
+            fh->op = op;
+            std::memcpy(fh->token, net::account::Token(), kTokenLen);
             if (plen > 0)
-                std::memcpy(frame + 3 + kTokenLen, pl, static_cast<size_t>(plen));
+                std::memcpy(frame + sizeof(FrameHeader), pl, static_cast<size_t>(plen));
 
             char buf[kCap];
             int sent = 0;
@@ -110,15 +126,16 @@ namespace net::clan {
                                              kConnMs, kIoMs, kReplyMs, &sent);
             if (got < 3)
                 return false;
-            const int ln = static_cast<uint8_t>(buf[0]) + (static_cast<uint8_t>(buf[1]) << 8);
+            const auto* rh = reinterpret_cast<const ReplyHeader*>(buf);
+            const int ln = static_cast<int>(rh->len);
             if (ln < 1 || ln + 2 > got)
                 return false;
-            if (static_cast<uint8_t>(buf[2]) != want)
+            if (rh->op != want)
                 return false;
             const int ntext = ln - 1;
             if (ntext < 0 || ntext >= cap)
                 return false;
-            std::memcpy(reply, buf + 3, static_cast<size_t>(ntext));
+            std::memcpy(reply, buf + sizeof(ReplyHeader), static_cast<size_t>(ntext));
             reply[ntext] = 0;
             return true;
         }

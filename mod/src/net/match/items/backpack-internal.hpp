@@ -50,7 +50,7 @@
 namespace net::match::backpack::bpdetail {
 
 
-        using ::engine::frame::NowMs;    // ext BpMs() -- QPC ms (T60 is 16.7 ms-quantised)
+        using ::engine::frame::Ms;    // ext BpMs() -- QPC ms (T60 is 16.7 ms-quantised)
 
         // ext g_bp_inmatch = MatchSubstate() >= 3 && <= 6: the level is far enough along that
         // our own PlayerBackpackAnimCtrl can exist. The own-side hooks / poll gate on this; the
@@ -216,11 +216,11 @@ namespace net::match::backpack::bpdetail {
         struct PupState {
             int      phase = kPhaseIdle;
             uint8_t  seq = 0;
-            double   rxMs = 0;          // last message (NowMs)
+            double   rxMs = 0;          // last message (Ms)
             double   ctRx = 0;          // the owner's clip time (ms in phase) at rx, latency-corrected
             int      clip = kClipNone;
             double   t0 = 0;
-            float    dur = 0;           // playing clip, its time 0 (NowMs), length (s)
+            float    dur = 0;           // playing clip, its time 0 (Ms), length (s)
             int      stance = core::kStand;   // the owner's last stance (BPS_*)
             int      cst = core::kStand;      // the stance whose clips actually play (fallback = stand)
             uint64_t stH = 0;               // body the stOk probe belongs to

@@ -31,7 +31,7 @@ namespace net::match::backpack::bpdetail {
                         ::engine::object::ShowMesh(dc, ::engine::backpack_prop::PartSid(i));
             PupPropKill(s, live);
             if (g_bpp[s].off)
-                TO1_LOG("bp: slot %d puppet bag back on (%s) at t %.0f ms\n", s, why, NowMs());
+                TO1_LOG("bp: slot %d puppet bag back on (%s) at t %.0f ms\n", s, why, Ms());
             g_bpp[s].off = 0;
             ::engine::armor_rig::SetPupBagOff(s, false);   // the armour rig re-asserts its copy / original pair from here
         }
@@ -414,7 +414,7 @@ namespace net::match::backpack::bpdetail {
             (void)blend;
             if (g_bpp[s].clip)
                 TO1_LOG("bp: slot %d puppet %s stopped (%s) at t %.0f ms\n",
-                    s, kClipName[g_bpp[s].clip & 3], why, NowMs());
+                    s, kClipName[g_bpp[s].clip & 3], why, Ms());
             g_bpp[s].clip = kClipNone;
             g_bpp[s].name = nullptr;
         }

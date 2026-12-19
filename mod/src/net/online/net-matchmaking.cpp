@@ -1,3 +1,5 @@
+#include "engine/core/net/socket.hpp"
+#include "engine/core/time/frame.hpp"
 #include <winsock2.h>
 #include <windows.h>
 
@@ -12,6 +14,16 @@
 #include <cstring>
 #include <vector>
 #include <string>
+
+// A matchmaker frame: [u16 total][u8 type][body].
+#pragma pack(push, 1)
+struct FrameHeader {
+    uint16_t total;   // bytes after the length field
+    uint8_t  type;
+};
+#pragma pack(pop)
+static_assert(sizeof(FrameHeader) == 3);
+
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -98,7 +110,7 @@ namespace net::matchmaking {
             LARGE_INTEGER pc; QueryPerformanceCounter(&pc);
             id = static_cast<uint64_t>(pc.QuadPart)
                 ^ (static_cast<uint64_t>(GetCurrentProcessId()) << 32)
-                ^ GetTickCount64();
+                ^ engine::frame::Ms();
             if (id == 0) id = 1;
         }
         return id;
@@ -106,7 +118,7 @@ namespace net::matchmaking {
 
     static void reset()
     {
-        if (g_sock != INVALID_SOCKET) { closesocket(g_sock); g_sock = INVALID_SOCKET; }
+        if (g_sock != INVALID_SOCKET) { ::engine::net::Close(static_cast<::engine::net::Socket>(g_sock)); g_sock = INVALID_SOCKET; }
         g_tx.clear();
         g_rx.clear();
         TheMatch().ClearMatchmade();
@@ -132,8 +144,9 @@ namespace net::matchmaking {
         uint16_t total = static_cast<uint16_t>(1 + bodyLen);
         size_t   at = g_tx.size();
         g_tx.resize(at + 2 + total);
-        memcpy(&g_tx[at], &total, 2);
-        g_tx[at + 2] = type;
+        auto* fh = reinterpret_cast<FrameHeader*>(&g_tx[at]);
+        fh->total = total;
+        fh->type = type;
         if (bodyLen) memcpy(&g_tx[at + 3], body, bodyLen);
     }
 
@@ -154,8 +167,8 @@ namespace net::matchmaking {
     static void pumpSend()
     {
         while (!g_tx.empty()) {
-            int n = send(g_sock, reinterpret_cast<const char*>(g_tx.data()),
-                static_cast<int>(g_tx.size()), 0);
+            int n = ::engine::net::SendTcp(static_cast<::engine::net::Socket>(g_sock), g_tx.data(),
+                static_cast<int>(g_tx.size()));
             if (n == SOCKET_ERROR) {
                 if (WSAGetLastError() == WSAEWOULDBLOCK) return;
                 fail("send failed");
@@ -255,14 +268,14 @@ namespace net::matchmaking {
     static void parseRx()
     {
         while (g_rx.size() >= 2) {
-            uint16_t total;
-            memcpy(&total, g_rx.data(), 2);
+            const auto* fh = reinterpret_cast<const FrameHeader*>(g_rx.data());
+            const uint16_t total = fh->total;
             if (total == 0) { fail("bad frame"); return; }
             if (g_rx.size() < static_cast<size_t>(2 + total)) break;
 
-            uint8_t        type = g_rx[2];
-            const uint8_t* body = g_rx.data() + 3;
-            uint16_t       blen = static_cast<uint16_t>(total - 1);
+            const uint8_t        type = fh->type;
+            const uint8_t* const body = g_rx.data() + sizeof(FrameHeader);
+            const uint16_t       blen = static_cast<uint16_t>(total - 1);
 
             if (type == MM_MATCH_FOUND) onMatchFound(body, blen);
             else if (type == MM_QUEUED)      onRequeued();   // (re)entered the pool: searching
@@ -315,7 +328,7 @@ namespace net::matchmaking {
     {
         uint8_t tmp[1024];
         for (;;) {
-            int n = recv(g_sock, reinterpret_cast<char*>(tmp), sizeof(tmp), 0);
+            int n = ::engine::net::RecvTcp(static_cast<::engine::net::Socket>(g_sock), tmp, sizeof(tmp));
             if (n > 0) {
                 g_rx.insert(g_rx.end(), tmp, tmp + n);
                 if (g_rx.size() > 8192) { fail("rx overflow"); return; }
@@ -335,27 +348,17 @@ namespace net::matchmaking {
         FD_ZERO(&wr); FD_ZERO(&ex);
         FD_SET(g_sock, &wr);
         FD_SET(g_sock, &ex);
-        timeval tv{};
-        int r = select(0, nullptr, &wr, &ex, &tv);
-
-        if (r == SOCKET_ERROR) { fail("select failed"); return; }
-
-        if (r > 0) {
-            if (FD_ISSET(g_sock, &ex)) { fail("connect refused"); return; }
-            if (FD_ISSET(g_sock, &wr)) {
-                int err = 0, len = sizeof(err);
-                getsockopt(g_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-                if (err != 0) { WSASetLastError(err); fail("connect error"); return; }
+        // the engine's connect poll (the seam owns select / SO_ERROR)
+        if (::engine::net::WaitConnect(static_cast<::engine::net::Socket>(g_sock), 0)) {
                 g_state = g_onConnect;                  // connected! (Connected or Searching)
-                g_lastPingMs = GetTickCount64();        // first heartbeat ~3s from now
+                g_lastPingMs = engine::frame::Ms();        // first heartbeat ~3s from now
                 pumpSend();                             // flush the queued HELLO / QUEUE
                 TO1_LOG("[MM] connected (%s)\n",
                     g_onConnect == State::Searching ? "searching" : "at menu");
                 return;
-            }
         }
 
-        if (GetTickCount64() - g_connectStartMs > kConnectTimeoutMs)
+        if (engine::frame::Ms() - g_connectStartMs > kConnectTimeoutMs)
             fail("connect timeout");
     }
 
@@ -363,27 +366,27 @@ namespace net::matchmaking {
     {
         if (net::EnsureWinsock() != 0) { fail("WSAStartup"); return; }
 
-        g_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        g_sock = static_cast<SOCKET>(::engine::net::OpenTcp());
         if (g_sock == INVALID_SOCKET) { fail("socket"); return; }
 
         u_long nb = 1;
-        ioctlsocket(g_sock, FIONBIO, &nb);
+        (void)::engine::net::NonBlocking(static_cast<::engine::net::Socket>(g_sock));
 
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
-        addr.sin_port = htons(kMatchmakerPort);
+        addr.sin_port = ::engine::net::ToNetwork16(kMatchmakerPort);
         addr.sin_addr.s_addr = ServerAddr();
 
         g_onConnect = onConnect;
         int r = connect(g_sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
         if (r == 0) {
             g_state = onConnect;
-            g_lastPingMs = GetTickCount64();
+            g_lastPingMs = engine::frame::Ms();
             pumpSend();
         }
         else if (WSAGetLastError() == WSAEWOULDBLOCK) {
             g_state = State::Connecting;
-            g_connectStartMs = GetTickCount64();
+            g_connectStartMs = engine::frame::Ms();
         }
         else {
             fail("connect");
@@ -396,7 +399,7 @@ namespace net::matchmaking {
             g_state == State::Searching  || g_state == State::Matched)
             return;
 
-        uint64_t now = GetTickCount64();
+        uint64_t now = engine::frame::Ms();
         if (g_state == State::Failed && now - g_lastConnectMs < kReconnectCooldownMs) return;
         g_lastConnectMs = now;
 
@@ -489,7 +492,7 @@ namespace net::matchmaking {
         case State::Connected:
         case State::Searching:
         case State::Matched: {
-            uint64_t now = GetTickCount64();
+            uint64_t now = engine::frame::Ms();
             if (now - g_lastPingMs >= kPingIntervalMs) {
                 enqueue(MM_PING, nullptr, 0);
                 g_lastPingMs = now;
@@ -593,7 +596,7 @@ namespace net::matchmaking {
         if (g_state != State::Connected && g_state != State::Searching &&
             g_state != State::Matched)
             return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (now - g_lastOnlineReqMs < 3000) return;
         g_lastOnlineReqMs = now;
         enqueue(MM_ONLINE_REQ, nullptr, 0);

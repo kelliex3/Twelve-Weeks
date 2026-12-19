@@ -122,7 +122,7 @@ namespace gameplay::melee_beat {
     bool AlignFit(int vicSlot, const float* vl, const float* me, float* vlOut, float* meOut)
     {
         if (!g.valid || !g.al.valid || !vl || !me) return false;
-        if (NowMs() > g.al.until) { g.al.valid = 0; return false; }
+        if (Ms() > g.al.until) { g.al.valid = 0; return false; }
         if (g.al.att != net::session::MySlot() || g.al.vic != vicSlot ||
             engine::flag::Present("t2r-smooth-align-off.txt")) return false;
         const float dx = me[0] - vl[0], dz = me[2] - vl[2];
@@ -148,7 +148,7 @@ namespace gameplay::melee_beat {
     bool AlignVic(int attSlot)
     {
         if (!g.valid || !g.al.valid || engine::flag::Present("t2r-smooth-align-off.txt")) return false;
-        if (NowMs() > g.al.until) { g.al.valid = 0; return false; }
+        if (Ms() > g.al.until) { g.al.valid = 0; return false; }
         if (g.al.vic != net::session::MySlot() || g.al.att != attSlot) return false;
         g.al.valid = 0;
         TO1_LOG("smooth: align - the pair on us keeps the agreed ap (no refit on our own view of the two bodies)");

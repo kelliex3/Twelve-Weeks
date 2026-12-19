@@ -46,9 +46,9 @@ namespace net::ui::prompt_producer {
         namespace lc = prompt_label::core;
         namespace gc = net::gift::core;
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double v = engine::frame::NowMs();
+            const double v = engine::frame::Ms();
             return v > 0.0 ? static_cast<uint64_t>(v) : 0ull;
         }
 
@@ -137,7 +137,7 @@ namespace net::ui::prompt_producer {
         void FeedDodgeWindow()
         {
             if (!net::match::melee_bridge::Installed()) return;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             uint16_t winMs = 0;
             // the anti-mash lock ignores presses: no prompt for a dodge that cannot happen
             if (gameplay::melee_dodge::MashLocked(now)
@@ -175,7 +175,7 @@ namespace net::ui::prompt_producer {
                 gPin.open = gPinQte.open;
                 gPin.end = gPinQte.end;
                 gPin.ring = lc::RingAt(gPin.open, gPin.end, lc::kPinRingMs, lc::kPinGraceMs);
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 const lc::Label l = lc::Counter(now, gPinQte.on, gPin.open, gPin.end,
                                                 gPinQte.burnAt, gPinQte.pressEdge,
                                                 oldTexts, gPinQte.lenient, lc::Style::Pin,
@@ -200,7 +200,7 @@ namespace net::ui::prompt_producer {
                 if (!gPin.end) return;
                 gPin.peer = -1;   // keep the late linger, drop the anchor
             } else {
-                const uint64_t now = NowMs();
+                const uint64_t now = Ms();
                 uint16_t winMs = 0;
                 const int peer = gameplay::melee_dodge::Window(now, &winMs);
                 const uint64_t end = gameplay::melee_dodge::WindowEnd();
@@ -221,7 +221,7 @@ namespace net::ui::prompt_producer {
                 // A closed window still has to arm / show its 150 ms linger.
             }
 
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             const lc::Label l = lc::Counter(now, true, gPin.open, gPin.end,
                                             gPin.ring, prompt_anim::PressEdge(),
                                             oldTexts, false, lc::Style::Pin,
@@ -252,7 +252,7 @@ namespace net::ui::prompt_producer {
         void FeedPullout(bool oldTexts)
         {
             if (!gPull.end) return;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             const uint64_t open = gPull.open ? gPull.open
                 : (gPull.end > lc::kPulloutLeadMs ? gPull.end - lc::kPulloutLeadMs : 1ull);
             const lc::Label l = lc::Counter(now, gPull.on, open, gPull.end,
@@ -408,7 +408,7 @@ namespace net::ui::prompt_producer {
     {
         if (peer < 0 || peer >= kMaxNetPlayers) return;
         gGiftRoom[peer] = known ? roomMask : 0;
-        gGiftRoomAt[peer] = known ? NowMs() : 0;
+        gGiftRoomAt[peer] = known ? Ms() : 0;
     }
 
     void Tick(uint64_t hudNow)

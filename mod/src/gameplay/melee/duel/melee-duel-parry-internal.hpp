@@ -94,7 +94,7 @@ namespace gameplay::melee_duel_parry {
     inline int      gMduKind = 0;
     inline uint64_t gMduKillS = 0;
 
-    inline uint64_t NowMs() { return engine::frame::Ms(); }
+    inline uint64_t Ms() { return engine::frame::Ms(); }
     inline uint64_t Frame() { return engine::frame::Count(); }
 
     inline float LocalHp() { return engine::local_player::Health(); }

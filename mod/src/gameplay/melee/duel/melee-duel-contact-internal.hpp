@@ -82,7 +82,7 @@ namespace gameplay::melee_duel_contact {
     int MduSlot();
     bool MduSwingOn();
     uint64_t MduVicMelee(int slot);
-    uint64_t NowMs();
+    uint64_t Ms();
     bool PlayerLocator(float * buf);
     bool PsLocOk(const float * l8);
     uint64_t PsyncAttSid();

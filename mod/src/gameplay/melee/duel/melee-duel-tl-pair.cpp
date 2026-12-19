@@ -41,7 +41,7 @@ namespace gameplay::melee_duel_tl {
     int Play0(uint32_t slot, int src, uint64_t sid, uint32_t cut, float age, bool early)
     {
         const uint64_t ent = PuppetHandle(slot);
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (!ent) return 0;
         const float dur = MdgClipLen(sid);
         if (!(dur > 0.2f)) {
@@ -107,7 +107,7 @@ namespace gameplay::melee_duel_tl {
     int PupRoute0(uint32_t slot, int src, uint64_t sid, uint32_t cut, float age)
     {
         if (!Partner0(slot) || !sid) return 0;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (src == kDodge && PsyncRole() == 2 && PsyncAtt() == static_cast<int>(slot) &&
             PsyncEntAtt() == PuppetHandle(slot) && PsyncPupOn(slot) &&
             PsyncKind() == net::anim::psync::kCtxdown && melee_duel::IsMduMove(PsyncMove()) &&
@@ -194,7 +194,7 @@ namespace gameplay::melee_duel_tl {
         if (!Partner0(slot) || row < 0) return;
         const uint64_t sid = melee_duel::RowSwingSid(row);
         if (!sid) return;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const float tc = static_cast<float>(melee_duel::RowTcMs(row));
         float late = ow - (static_cast<float>(tce) - tc);
         if (late < 0.0f) late = 0.0f;
@@ -214,7 +214,7 @@ namespace gameplay::melee_duel_tl {
         if (fin < 0 || fin >= ctxdown::Count() || !ctxdown::At(fin).nseg) return;
         const char* ic = ctxdown::At(fin).seg[0].att;
         const uint64_t sid = SID(ic);
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const uint64_t ph = PuppetHandle(slot);
         const float im = ctxdown::SegLen(fin, 0) * 1000.0f;
         if (!(im > 50.0f) || !ph || tce <= 0) return;
@@ -253,7 +253,7 @@ namespace gameplay::melee_duel_tl {
         if (g.pr.on && g.pr.slot == slot) {
             ++g.confSame; g.pr.on = 0;
             DtLog("dtl: predicted swing on slot %u CONFIRMED by its pair (%lld ms vs the predicted contact) - crossfade into the pair",
-                  slot, static_cast<long long>(NowMs() - g.pr.contact));
+                  slot, static_cast<long long>(Ms() - g.pr.contact));
         }
         for (int i = 0; i < 6; ++i)
             if (g.q[i].used && g.q[i].slot == slot && g.q[i].src < kDodge) { g.q[i].used = 0; ++g.dropped; }

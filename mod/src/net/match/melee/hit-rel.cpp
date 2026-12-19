@@ -166,7 +166,7 @@ namespace net::match::hitrel {
     {
         if (!g_sink || slot >= kMaxNetPlayers || !g_capMs[slot])
             return false;
-        return g_sink->NowMs() - g_capMs[slot] < kCapMs;
+        return g_sink->Ms() - g_capMs[slot] < kCapMs;
     }
 
     uint64_t SendHit(uint8_t* buf, uint64_t len, uint64_t slot)
@@ -192,7 +192,7 @@ namespace net::match::hitrel {
             return 0;
         }
         ++g_sent[dest];
-        Wire(1, hit, sizeof hit, dest, dest, g_sink->NowMs());
+        Wire(1, hit, sizeof hit, dest, dest, g_sink->Ms());
         return 0;
     }
 
@@ -206,7 +206,7 @@ namespace net::match::hitrel {
             if (!g_sink->PeerActive(s))
                 continue;
             if (IsCapable(s))
-                Wire(2, armor, sizeof armor, kInvalidSlot, s, g_sink->NowMs());
+                Wire(2, armor, sizeof armor, kInvalidSlot, s, g_sink->Ms());
             else
                 g_sink->SendPlainArmor(s, armor);
         }
@@ -220,7 +220,7 @@ namespace net::match::hitrel {
             if (!g_sink->PeerActive(s))
                 continue;
             if (IsCapable(s))
-                Wire(3, buf, len, kInvalidSlot, s, g_sink->NowMs());
+                Wire(3, buf, len, kInvalidSlot, s, g_sink->Ms());
             else
                 g_sink->SendPlainBurst(s, buf, len);
         }
@@ -239,7 +239,7 @@ namespace net::match::hitrel {
         const auto* hdr = reinterpret_cast<const MsgHeader*>(buf);
         const uint8_t op = hdr->op;
         const uint16_t seq = hdr->seq;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
 
         if (op == kOpHello) {
             if (!g_capMs[from])
@@ -309,7 +309,7 @@ namespace net::match::hitrel {
     {
         if (!g_sink)
             return;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         const bool live = g_sink->InMatch();
         if (!live) {
             for (QueueEntry& q : g_queue)

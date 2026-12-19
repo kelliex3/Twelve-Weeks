@@ -42,7 +42,7 @@ namespace gameplay::melee_aimkeep {
         inline constexpr float    kTolDeg  = 2.0f;  // AIMK_TOL_DEG
         inline constexpr float    kStepDeg = 18.0f; // AIMK_STEP_DEG
 
-        uint64_t NowMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t Ms() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
         float Wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
 
         bool Old()    { return engine::flag::Present("t2r-aimkeep-old.txt"); }
@@ -107,12 +107,12 @@ namespace gameplay::melee_aimkeep {
             const bool ok = Dir(&y, &p);
             Cancel();
             TO1_LOG("aimkeep: %s - restore %s after %d frames / %llu ms: live camera now yaw %.0f pitch %.0f, %.1f deg from the aim before (was %.0f deg off at the hand-back) [%u restored, %u measured only, %u moves]",
-                g.what, why, g.frames, static_cast<unsigned long long>(NowMs() - g.rt0),
+                g.what, why, g.frames, static_cast<unsigned long long>(Ms() - g.rt0),
                 ok ? static_cast<double>(y) : 0.0, ok ? static_cast<double>(p) : 0.0,
                 ok ? static_cast<double>(std::fabs(Wrap(y - g.y0))) : -1.0, static_cast<double>(g.e0),
                 g.nfix, g.nold, g.n);
             g.run = 0;
-            g.postAt = NowMs() + 250;
+            g.postAt = Ms() + 250;
             g.postE0 = g.e0;
         }
 
@@ -122,7 +122,7 @@ namespace gameplay::melee_aimkeep {
 
     void Tick()
     {
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         const bool dead = !net::match::liveness::Live() || net::match::downed::IsDown() ||
                           engine::local_player::Health() <= 0.0f;
         const bool cam = false;   // no cinematic camera source state natively (documented)

@@ -90,7 +90,7 @@ namespace gameplay::melee_exchange {
         {
             if (!g_sink)
                 return;
-            const uint64_t now = g_sink->NowMs();
+            const uint64_t now = g_sink->Ms();
             uint16_t in = g.t0 > now ? static_cast<uint16_t>(g.t0 - now) : 0;
             if (in > 600)
                 in = 600;
@@ -124,7 +124,7 @@ namespace gameplay::melee_exchange {
         {
             if (!g_sink)
                 return;
-            const uint64_t now = g_sink->NowMs();
+            const uint64_t now = g_sink->Ms();
             uint16_t in = (g.verdict == kHit && g.rdue > now)
                 ? static_cast<uint16_t>(g.rdue - now) : 0;
             if (in > 1500)
@@ -312,7 +312,7 @@ namespace gameplay::melee_exchange {
         if (g.role != kDefender || slot != g.slot)
             return 0;
         if (g.beat == kAttack && g.verdict == kNoneVerdict && !g.burnt
-            && g_sink && g_sink->NowMs() <= g.winHi) {
+            && g_sink && g_sink->Ms() <= g.winHi) {
             if (end)
                 *end = g.winHi;
             return 1;
@@ -327,7 +327,7 @@ namespace gameplay::melee_exchange {
         if (!g_sink || from >= kMaxPeers || from == g_sink->LocalSlot()
             || !buf || len < 4)
             return false;
-        const uint64_t now = g_sink->NowMs();
+        const uint64_t now = g_sink->Ms();
         const uint8_t op = buf[0];
         const uint16_t uid = UidBits{ .raw = static_cast<uint16_t>(buf[1] | (buf[2] << 8)) }.raw;
 
@@ -524,7 +524,7 @@ namespace gameplay::melee_exchange {
             g_sink->Send(slot, reinterpret_cast<const uint8_t*>(&b), sizeof b);
         }
         if (cool && slot < kMaxPeers && g_sink)
-            g.pairCool[slot] = g_sink->NowMs() + kCoolMs;
+            g.pairCool[slot] = g_sink->Ms() + kCoolMs;
     }
 
     void OnLeftMatch() { Reset("mex: left the match", false, false); }

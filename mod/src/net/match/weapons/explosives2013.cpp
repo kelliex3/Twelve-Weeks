@@ -69,9 +69,9 @@ namespace net::match::explosives2013 {
 
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = ::engine::frame::NowMs();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -425,7 +425,7 @@ namespace net::match::explosives2013 {
         void ProcessQueues() noexcept
         {
             if (Off() || OldMolotov()) return;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             PruneBursts(now);
 
             for (int i = 0; i < kMaxBursts; ++i) {
@@ -455,7 +455,7 @@ namespace net::match::explosives2013 {
         {
             if (Off() || OldMolotov() || No2013Fire()) return;
             if (!net::player_status::MatchLive()) return;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             PruneFires(now);
 
             if (g_ttFireTicks && now - g_ttFireLast > 1500) FireSessionEnd();
@@ -533,7 +533,7 @@ namespace net::match::explosives2013 {
         if (!ValidPos(pos)) return;
         LauncherBurst b;
         b.thrower = thrower;
-        b.ms = NowMs();
+        b.ms = Ms();
         std::memcpy(b.pos, pos, sizeof b.pos);
         PushLauncher(b);
     }
@@ -542,8 +542,8 @@ namespace net::match::explosives2013 {
     {
         if (!net::player_status::MatchLive()) {
             // keep queues bounded but do not process damage outside live match
-            PruneBursts(NowMs());
-            PruneFires(NowMs());
+            PruneBursts(Ms());
+            PruneFires(Ms());
             g_lastLocalHp = -1.0f;
             FireSessionEnd();
             return;

@@ -132,7 +132,7 @@ namespace gameplay::holster_trace {
         Rec& e = g_ring[static_cast<uint32_t>(ticket) % kRing];
         e.seq.store(0, std::memory_order_relaxed);
         e.frame = engine::frame::Count();
-        e.ms = detail::NowMs();
+        e.ms = detail::Ms();
         e.kind = kind >= 0 && kind < detail::kKindCount ? static_cast<Kind>(kind) : Kind::kUnknown;
         e.body = static_cast<int8_t>(body);
         e.fl = detail::kFlagNone;
@@ -147,7 +147,7 @@ namespace gameplay::holster_trace {
     void Tick(uint64_t nowMs)
     {
         if (!On()) return;
-        const uint64_t now = nowMs ? nowMs : detail::NowMs();
+        const uint64_t now = nowMs ? nowMs : detail::Ms();
         InstallSites();
         WrapNatives();
 

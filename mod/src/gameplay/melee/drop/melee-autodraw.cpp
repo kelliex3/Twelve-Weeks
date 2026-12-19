@@ -68,7 +68,7 @@ namespace gameplay::melee_autodraw {
         State g{};                                    // g_mad
 
         uint64_t G_t60() { return engine::frame::Count(); }
-        uint64_t ClockMs() { const double m = engine::frame::NowMs(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
+        uint64_t ClockMs() { const double m = engine::frame::Ms(); return m > 0.0 ? static_cast<uint64_t>(m) : 0ull; }
 
         bool Off() { return engine::flag::Present(kNoAutodraw); }
         bool Live() { return net::match::liveness::Live(); }

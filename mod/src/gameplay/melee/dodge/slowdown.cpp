@@ -23,7 +23,7 @@ namespace gameplay::slowdown {
 
         void Poll() noexcept
         {
-            const uint64_t now = engine::frame::NowMs();
+            const uint64_t now = engine::frame::Ms();
             if (!core::CacheDue(now, g_at))
                 return;
             g_at = now ? now : 1;

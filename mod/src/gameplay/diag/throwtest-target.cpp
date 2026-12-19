@@ -129,7 +129,7 @@ namespace gameplay::throwtest {
                       float dist, float reach, float scale) noexcept
     {
         if (!ThrowTarget() || !pos || !feet) return;
-        g_vresTms = detail::NowMs();
+        g_vresTms = detail::Ms();
         TO1_LOG("throwtest: burst kind=%s slot=%d at=%.3f,%.3f,%.3f feet=%.3f,%.3f,%.3f dist=%.2f reach=%.2f scale=%.2f downed=%d tms=%llu",
             KindName(kind), slot,
             static_cast<double>(pos[0]), static_cast<double>(pos[1]), static_cast<double>(pos[2]),
@@ -141,7 +141,7 @@ namespace gameplay::throwtest {
     void VerdictFriendly(int kind, int slot) noexcept
     {
         if (!ThrowTarget()) return;
-        g_vresTms = detail::NowMs();
+        g_vresTms = detail::Ms();
         TO1_LOG("throwtest: friendly kind=%s slot=%d tms=%llu", KindName(kind), slot,
             static_cast<unsigned long long>(g_vresTms));
     }
@@ -157,7 +157,7 @@ namespace gameplay::throwtest {
                        float hpBefore, float hpAfter, float vestBefore, float vestAfter) noexcept
     {
         if (!ThrowTarget() || !pos || !feet) return;
-        g_vresTms = detail::NowMs();
+        g_vresTms = detail::Ms();
         const float body[3] = { feet[0], feet[1] + 0.9f, feet[2] };
         TO1_LOG("throwtest: result kind=%s slot=%d dist=%.2f probes=%d/6 best=%d ratio=%.2f dmg_calc=%.0f hp_before=%.1f hp_after=%.1f vest_before=%.0f vest_after=%.0f downed=%d killed=%d tms=%llu",
             KindName(kind), slot, static_cast<double>(::engine::math::Distance(pos, body)),
@@ -182,7 +182,7 @@ namespace gameplay::throwtest {
     void VerdictFire(int ticks, float total, float secs) noexcept
     {
         if (!ThrowTarget()) return;
-        g_vresTms = detail::NowMs();
+        g_vresTms = detail::Ms();
         TO1_LOG("throwtest: fire ticks=%d dmg=%.1f secs=%.2f hp=%.1f tms=%llu", ticks,
             static_cast<double>(total), static_cast<double>(secs),
             static_cast<double>(engine::local_player::Health()),

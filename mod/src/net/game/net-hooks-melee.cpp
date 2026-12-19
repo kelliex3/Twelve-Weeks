@@ -86,7 +86,7 @@ namespace net::hooks {
                     // ---- local producers for the duel features ----
                     {
                         const uint32_t mySlot = static_cast<uint32_t>(net::session::MySlot());
-                        const uint64_t now = static_cast<uint64_t>(::engine::frame::NowMs());
+                        const uint64_t now = static_cast<uint64_t>(::engine::frame::Ms());
                         const int row = gameplay::melee_duel::RowOf(action);
                         // DUEL: our swing engages the nearest enemy and announces ENGAGE + SWING.
                         if (row >= 0)

@@ -66,9 +66,9 @@ namespace net::match::flame2013 {
         bool LogCap() noexcept { return g_logN < kLogCap ? (++g_logN, true) : false; }
         bool NpcFireLogCap() noexcept { return g_npcFireLogN < kNpcFireLogCap ? (++g_npcFireLogN, true) : false; }
 
-        uint64_t NowMs() noexcept
+        uint64_t Ms() noexcept
         {
-            const double ms = ::engine::frame::NowMs();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -91,7 +91,7 @@ namespace net::match::flame2013 {
             static uint64_t s_lastCheck = 0;
             static bool s_have = false;
             static core::Config s_cached;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (s_have && now - s_lastCheck < 2000) {
                 g_cfg = s_cached;
                 return;
@@ -199,7 +199,7 @@ namespace net::match::flame2013 {
 
         void DoConeDamage(const float origin[3], const float dir[3]) noexcept
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             const int me = net::session::MySlot();
             for (int sl = 0; sl < kMaxNetPlayers; ++sl) {
                 if (sl == me) continue;
@@ -406,7 +406,7 @@ namespace net::match::flame2013 {
     {
         if (g_npcFireHooked || g_installTried) return;
 
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (g_lookupTried && now - g_lastLookupMs < kLookupRetryMs) return;
         g_lookupTried = true;
         g_lastLookupMs = now;

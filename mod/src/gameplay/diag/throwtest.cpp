@@ -63,7 +63,7 @@ namespace gameplay::throwtest {
 
     namespace detail {
 
-        uint64_t NowMs() { return engine::frame::Ms(); }
+        uint64_t Ms() { return engine::frame::Ms(); }
 
     } // namespace detail
 
@@ -122,7 +122,7 @@ namespace gameplay::throwtest {
 
     void Tick(uint64_t nowMs)
     {
-        const uint64_t now = nowMs ? nowMs : detail::NowMs();
+        const uint64_t now = nowMs ? nowMs : detail::Ms();
         detail::TargetTick(now);
 
         if (!g.n) {

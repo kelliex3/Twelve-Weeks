@@ -32,7 +32,7 @@ namespace net::anim::psync {
 
         uint32_t ClockMs()
         {
-            const double ms = engine::frame::NowMs();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint32_t>(ms) : 0u;
         }
 
@@ -332,7 +332,7 @@ namespace net::anim::psync {
             net::anim::pairshift::ReadTrailer(w.uid, buf + sizeof(Wire), len - sizeof(Wire));
         if (w.ver != kVer) return 0;
         // peertrust wire: slots and kind/range on the common header.
-        const uint64_t ptNow = ::engine::frame::NowMs();
+        const uint64_t ptNow = ::engine::frame::Ms();
         const bool slotsOk = w.att < net::peertrust::core::kSlots && w.vic < net::peertrust::core::kSlots;
         if (!slotsOk) { net::peertrust::Deny(net::peertrust::core::kWire, from, ptNow); return 1; }
         if (w.kind == 0 || w.kind > 20) { // sanity: known kinds are small

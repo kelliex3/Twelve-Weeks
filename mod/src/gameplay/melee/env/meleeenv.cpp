@@ -28,9 +28,9 @@ namespace gameplay::meleeenv {
 
     namespace {
 
-        uint64_t NowMs()
+        uint64_t Ms()
         {
-            const double m = engine::frame::NowMs();
+            const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m) : 0ull;
         }
 
@@ -45,7 +45,7 @@ namespace gameplay::meleeenv {
         struct Cached { int v = -1; uint64_t at = 0; };
         bool FlagCached(Cached& c, const char* name)
         {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (c.v < 0 || now - c.at >= 2000) {
                 c.at = now ? now : 1;
                 c.v = engine::flag::Present(name) ? 1 : 0;
@@ -169,7 +169,7 @@ namespace gameplay::meleeenv {
         // the duel / ctxdown disarm rows own disarms.
         if (DisarmMove(moveName) && !DisarmOk()) {
             static uint64_t last = 0, lastSid = 0;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (moveName != lastSid || now - last > 500)
                 TO1_LOG("melee: engine disarm candidate %016llx refused%s - the duel / ctxdown disarm row owns disarms (t2r-engine-disarm-ok.txt = stock)",
                     static_cast<unsigned long long>(moveName), g_inFind ? " in the move search" : " (auto transition / prompt check)");
@@ -180,7 +180,7 @@ namespace gameplay::meleeenv {
         // ps32: no engine-side stun -hit move (state, "Grab / Strike" prompt) on a player
         if (EngineStunHit(moveName)) {
             static uint64_t last = 0;
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (now - last > 500)
                 TO1_LOG("melee: engine -hit candidate %016llx of a fist stun-combo strike refused%s - the duel's synced pair plays both halves (ps32)",
                     static_cast<unsigned long long>(moveName), g_inFind ? " in the move search" : " (auto transition)");
@@ -201,7 +201,7 @@ namespace gameplay::meleeenv {
 
         // ps31 SP OPENER RULE: only when the engine itself passed the candidate.
         if (g_inFind && OpenerCand(moveName) && OpenerVeto(moveName)) {
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (now - g_lastOpenLog > 250) {
                 g_lastOpenLog = now;
                 TO1_LOG("melee: opener candidate %016llx passed the engine's own check and is refused in the move search - SP's opener rule wants another row (ps31; t2r-duel-opener-ps30.txt = off)",
@@ -214,7 +214,7 @@ namespace gameplay::meleeenv {
         if (g_inFind && !GlassOk() && GlassMove(moveName)) {
             float d = 0.0f;
             const int s = EnemyAhead(&d);
-            const uint64_t now = NowMs();
+            const uint64_t now = Ms();
             if (s < 0) {
                 if (now - g_lastGlassLog > 500) {
                     g_lastGlassLog = now;
@@ -241,7 +241,7 @@ namespace gameplay::meleeenv {
         // mdu_p31_tick: the opener-rule decision inputs of this frame (the move
         // search runs later in the frame and reads only these).
         const auto& st = gameplay::melee_duel::State();
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         if (st.on && st.slot >= 0) {
             g_p31Slot = st.slot;
             g_p31Frame = engine::frame::Count();
@@ -349,7 +349,7 @@ namespace gameplay::meleeenv {
         if (oi < 0 || !gameplay::melee_duel::State().on || OpenerOk()) return false;
         const auto& st = gameplay::melee_duel::State();
         if (st.slot < 0) return false;
-        const uint64_t now = NowMs();
+        const uint64_t now = Ms();
         // the decision inputs are from this frame (ext: g_frame - dec_frame > 2 = stale)
         if (g_p31Slot < 0 || engine::frame::Count() - g_p31Frame > 2) return false;
         // a combo step / a start of our own (ext g_mdu_next_ms / g_p31.direct_ms)
