@@ -9,7 +9,7 @@
 #include "net/match/items/backpack.hpp"
 #include "engine/core/exec/exe.hpp"
 
-#include "net/protocol/backpack-core.hpp"
+#include "net/protocol/features/backpack-core.hpp"
 #include "engine/core/math.hpp"
 #include "engine/types/process.hpp"
 #include "net/match/items/backpack-track-data.hpp"
@@ -33,7 +33,7 @@
 #include "net-gui2.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "player-status.hpp"
 #include "gameplay/melee/melee.hpp"
 

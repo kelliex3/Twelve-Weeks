@@ -18,7 +18,7 @@
 #include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "gameplay/perks/skill-sync.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/notify.hpp"
 #include "net/ui/net-gui2.hpp"

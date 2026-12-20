@@ -8,15 +8,15 @@
 // matchflow_widgets.py / nr_style.py (engine::widget::Page returns 0).
 
 #include "mfnr.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 #include "mfnr-core.hpp"
 #include "nrui.hpp"
 
 #include "net-protocol.hpp"
-#include "daemon-rpc.hpp"   // winsock2 before engine/script.hpp's windows.h
+#include "net/online/daemon/daemon-rpc.hpp"   // winsock2 before engine/script.hpp's windows.h
 #include "net-account.hpp"
-#include "clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 #include "net/social/mission.hpp"
 #include "rank-badge.hpp"
 

@@ -1,6 +1,6 @@
 #include "net/match/weapons/dragon2013.hpp"
 
-#include "net/protocol/dragon2013-core.hpp"
+#include "net/protocol/features/dragon2013-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp"             // TO1_LOG before engine/script.hpp
@@ -12,9 +12,9 @@
 #include "engine/script/script.hpp"
 #include "engine/render/vfx.hpp"
 #include "net/game/player-status.hpp"
-#include "net/protocol/hit-rel.hpp"
+#include "net/protocol/features/hit-rel.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net-protocol.hpp"
 
 #include <algorithm>

@@ -7,9 +7,9 @@
 #include "net-replication-events.hpp"
 
 #include "net/match/flow/match.hpp"
-#include "net/protocol/melee-bridge.hpp"
+#include "net/protocol/features/melee-bridge.hpp"
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/game/peertrust.hpp"
 
 #include "engine/core/time/frame.hpp"

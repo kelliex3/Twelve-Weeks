@@ -3,7 +3,7 @@
 // notice 0xBB producer; this module owns the MP-menu page that must be closed.
 
 #include "kick-note.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "kick-note-core.hpp"
 
 #include "boot.hpp"

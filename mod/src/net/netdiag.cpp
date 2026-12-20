@@ -13,7 +13,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/core/time/perf.hpp"
 #include "net/base/net-account.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "log.hpp"
 

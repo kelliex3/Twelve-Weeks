@@ -19,7 +19,7 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/core/config/flag.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include <cstring>
 #include <windows.h>
 

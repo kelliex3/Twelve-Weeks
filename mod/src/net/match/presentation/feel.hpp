@@ -16,7 +16,7 @@
 // broadcasts the 2-byte clip id / flags packet on kBroadcastSlot (0xFF).
 
 #include "net/protocol/net-protocol.hpp"
-#include "net/protocol/feel-core.hpp"
+#include "net/protocol/features/feel-core.hpp"
 
 #include <cstdint>
 

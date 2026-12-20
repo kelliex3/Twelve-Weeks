@@ -2,10 +2,10 @@
 // g_ev.pending producers (tools/ext/t2r-ext.c). Same wire, same byte order, same
 // decision table; the widget page lifecycle is in net/ui/postmatch-screens.*.
 
-#include "clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 
 #include "net-protocol.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "net/social/clan-page-core.hpp"
 #include "net/social/mission.hpp"

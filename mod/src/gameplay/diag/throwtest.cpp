@@ -23,7 +23,7 @@
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>

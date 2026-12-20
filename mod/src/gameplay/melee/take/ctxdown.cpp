@@ -7,10 +7,10 @@
 #include "engine/core/config/flag.hpp"
 #include "sid/sid.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/pairshift.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/pairshift.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include <cstring>
 

@@ -9,7 +9,7 @@
 #include "engine/core/time/frame.hpp"
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <winsock2.h>

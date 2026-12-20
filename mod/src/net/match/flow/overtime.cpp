@@ -9,7 +9,7 @@
 #include "net/match/modes/interrogation/interrogation.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/ui/notify.hpp"
 
 #include <windows.h>

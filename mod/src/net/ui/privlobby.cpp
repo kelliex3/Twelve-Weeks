@@ -6,7 +6,7 @@
 #include "engine/script/script.hpp"        // MENU2
 #include "net/base/net-account.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <winsock2.h>

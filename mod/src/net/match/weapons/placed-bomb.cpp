@@ -5,7 +5,7 @@
 
 #include "engine/core/config/flag.hpp"
 #include "net/game/peertrust.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

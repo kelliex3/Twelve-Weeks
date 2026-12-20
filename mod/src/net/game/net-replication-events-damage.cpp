@@ -7,7 +7,7 @@
 #include "net-engine.hpp"
 #include "net-replication.hpp"
 #include "player-status.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/audio/hud/alertsting.hpp"
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "net/audio/music/music-tier.hpp"
@@ -19,13 +19,13 @@
 #include "net/match/downed/downed-bridge.hpp"
 #include "net/match/presentation/feel.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/protocol/melee-bridge.hpp"
+#include "net/protocol/features/melee-bridge.hpp"
 
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
 
 #include "gameplay/melee/hit/melee-feel.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/perks/bodyshield.hpp"
 

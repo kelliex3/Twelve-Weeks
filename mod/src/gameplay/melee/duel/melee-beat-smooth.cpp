@@ -13,7 +13,7 @@
 #include "engine/script/entity/object.hpp"
 #include "log.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

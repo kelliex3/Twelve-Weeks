@@ -22,7 +22,7 @@
 #include "fac13-core.hpp"
 #include "net/audio/world/pmsfx.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/online/clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 #include "net/social/clan-page-data.hpp"
 #include "net/social/rank-badge.hpp"
 #include "net/ui/nrui.hpp"

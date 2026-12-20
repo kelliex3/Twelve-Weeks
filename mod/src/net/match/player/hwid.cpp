@@ -4,7 +4,7 @@
 
 #include "log.hpp"
 #include "net/base/net-account.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <winsock2.h>

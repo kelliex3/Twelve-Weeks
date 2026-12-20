@@ -5,7 +5,7 @@
 
 #include "net-matchmaking.hpp"
 #include "net-relayping.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net-account.hpp"
 #include "net-debug.hpp"
 #include "loader/hwid.hpp"

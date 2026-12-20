@@ -5,7 +5,7 @@
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net-timer.hpp"
 #include "net/game/peertrust.hpp"
 #include "net/match/flow/match.hpp"

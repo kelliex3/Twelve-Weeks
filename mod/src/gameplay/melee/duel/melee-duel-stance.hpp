@@ -1,6 +1,6 @@
 #pragma once
 
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 
 #include <cstdint>
 

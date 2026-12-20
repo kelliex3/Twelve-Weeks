@@ -5,7 +5,7 @@
 #include "engine/types/process.hpp"
 #include "engine/core/math.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net-hooks.hpp"
 #include "net-engine.hpp"
 #include "anim.hpp"

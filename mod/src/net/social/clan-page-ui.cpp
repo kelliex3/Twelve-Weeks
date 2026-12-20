@@ -17,7 +17,7 @@
 #include "engine/script/script.hpp"    // MENU2 / DC / MenuStack / AUDIO
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
-#include "net/online/clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 #include "net/ui/denynote.hpp"
 #include "net/ui/nrui.hpp"
 #include "net/ui/mfnr-core.hpp" // pure mission meta/table helpers (reuse)

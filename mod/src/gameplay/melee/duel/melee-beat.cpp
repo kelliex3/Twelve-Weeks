@@ -15,11 +15,11 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "gameplay/perks/skill-sync.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

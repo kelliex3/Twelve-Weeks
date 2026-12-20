@@ -8,8 +8,8 @@
 #include "net/game/net-replication.hpp"
 #include "net/match/modes/interrogation/interrogation.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/ui/notify.hpp"
 
 #include <windows.h>

@@ -3,7 +3,7 @@
 // write count as the boot-cover readiness signal. Pure pose / sway / boot /
 // layer parsing rules live in titlebg-core.hpp.
 #include "titlebg.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "titlebg-core.hpp"
 
 #include "boot.hpp"

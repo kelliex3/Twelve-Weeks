@@ -13,7 +13,7 @@
 #include "engine/core/config/locale.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "net/online/requeue.hpp"
+#include "net/online/daemon/requeue.hpp"
 
 #include <safetyhook.hpp>
 

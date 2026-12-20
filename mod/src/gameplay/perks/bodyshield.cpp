@@ -3,7 +3,7 @@
 
 #include "gameplay/perks/bodyshield.hpp"
 
-#include "net/protocol/bodyshield-core.hpp"
+#include "net/protocol/features/bodyshield-core.hpp"
 
 #include "boot.hpp"
 #include "engine/script/anim/anim-prims.hpp"
@@ -16,7 +16,7 @@
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-hooks.hpp"
 #include "net/match/downed/downed-state.hpp"
@@ -24,7 +24,7 @@
 #include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "gameplay/perks/skill-sync.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/prompt-anim.hpp"
 #include "sid/sid.hpp"

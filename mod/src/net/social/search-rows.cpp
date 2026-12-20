@@ -4,7 +4,7 @@
 // SEARCHING-row writes instead of only the mod's.
 
 #include "search-rows.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/base/net-common.hpp"
 #include "search-rows-core.hpp"

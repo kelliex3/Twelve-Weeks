@@ -2,7 +2,7 @@
 #include "loadout.hpp"
 
 #include "net-common.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net-debug.hpp"
 #include "net/match/flow/match.hpp"
 

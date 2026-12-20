@@ -7,10 +7,10 @@
 #include <atomic>
 #include <intrin.h>
 
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "engine/core/time/perf.hpp"
 #include "anim.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net/protocol/net-events.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/match/flow/match.hpp"

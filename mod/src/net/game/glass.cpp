@@ -20,7 +20,7 @@
 #include "net-gui2.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include <cstdint>
 #include <cstring>

@@ -1,7 +1,7 @@
 #include "net/match/items/containers.hpp"
 #include "net/game/peertrust.hpp"
 
-#include "net/protocol/containers-core.hpp"
+#include "net/protocol/features/containers-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics
@@ -13,7 +13,7 @@
 #include "engine/script/script.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <windows.h>

@@ -7,7 +7,7 @@
 #include "net-engine.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"
@@ -22,11 +22,11 @@
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/env/melee-npcwind.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
-#include "net/protocol/wpnbreak.hpp"
-#include "net/protocol/melee-bridge.hpp"
+#include "net/protocol/features/wpnbreak.hpp"
+#include "net/protocol/features/melee-bridge.hpp"
 
 #include <bit>
 #include <cmath>

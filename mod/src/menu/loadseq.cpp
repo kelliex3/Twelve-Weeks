@@ -3,7 +3,7 @@
 // stinger goes through the data-guarded sink in loadseq-sting.hpp.
 
 #include "loadseq.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "loadseq-core.hpp"
 #include "loadseq-sting.hpp"
 

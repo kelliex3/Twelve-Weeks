@@ -6,7 +6,7 @@
 
 #include "net-engine.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"

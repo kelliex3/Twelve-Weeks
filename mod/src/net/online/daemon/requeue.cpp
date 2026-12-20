@@ -1,8 +1,8 @@
 // ported from tools/ext/requeue.c (RqOff / RqpWorker / RqpAsk / RqpParse / RequeueTick)
 
 #include "engine/core/time/frame.hpp"
-#include "requeue.hpp"
-#include "requeue-core.hpp"
+#include "net/online/daemon/requeue.hpp"
+#include "net/online/daemon/requeue-core.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -13,7 +13,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "menu/loadseq.hpp"
 #include "net-account.hpp"
 #include "net-gui2.hpp"
@@ -23,7 +23,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/social/friends13.hpp"
 #include "net/ui/postmatch-screens.hpp"
-#include "net/online/steam-status.hpp"
+#include "net/online/daemon/steam-status.hpp"
 
 #include <atomic>
 #include <cstdint>

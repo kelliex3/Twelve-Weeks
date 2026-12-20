@@ -6,7 +6,7 @@
 
 #include "net/chat/chat-internal.hpp"
 
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-protocol.hpp"
 
 #include <winsock2.h>

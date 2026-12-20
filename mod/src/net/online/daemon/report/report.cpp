@@ -1,14 +1,18 @@
 // Native owner of tools/ext/report.c. See report.hpp for seams + inert gaps.
 
-#include "report.hpp"
-#include "report-core.hpp"
+#include "engine/input/pad/pad.hpp"
+#include "engine/core/config/window.hpp"
+#include "net/match/player/net-player.hpp"
+#include "engine/core/time/frame.hpp"
+#include "net/online/daemon/report/report.hpp"
+#include "net/online/daemon/report/report-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "net/base/net-account.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/notify.hpp"
 
@@ -19,6 +23,25 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+
+#pragma pack(push, 1)
+// The daemon frame: [u16 len][u8 op].
+struct FrameHeader {
+    uint16_t len;
+    uint8_t  op;
+};
+// The 0xD4 report request body (after the header): the token, the menu bytes,
+// the match id, then the u16 text length and the text.
+struct ReportReq {
+    char     token[64];              // kTokenLen
+    uint8_t  one;                   // = 1
+    uint8_t  bits;                  // the reason bits
+    uint8_t  slot;                  // the reported slot
+    uint8_t  mid[16];                // core::kMidLen
+};
+#pragma pack(pop)
+static_assert(sizeof(FrameHeader) == 3, "report frame");
+
 
 namespace net::report {
 
@@ -79,16 +102,17 @@ namespace net::report {
                 // 1. who was in our matches; find the named player
                 {
                     uint8_t fr[3 + kTokenLen];
-                    fr[0] = kTokenLen + 1; fr[1] = 0;
-                    fr[2] = static_cast<uint8_t>(NetDaemonOp::kReportListReq); // 0xD6
-                    std::memcpy(fr + 3, tok, kTokenLen);
+                    auto* fh = reinterpret_cast<FrameHeader*>(fr);
+                    fh->len = static_cast<uint16_t>(kTokenLen + 1);
+                    fh->op = static_cast<uint8_t>(NetDaemonOp::kReportListReq); // 0xD6
+                    std::memcpy(fr + sizeof(FrameHeader), tok, kTokenLen);
                     char rep[65536];
                     int got = net::daemon::Rpc(a, fr, 3 + kTokenLen, rep,
                         static_cast<int>(sizeof rep) - 1, 2500, 2500, 4000, nullptr);
-                    int ln = got >= 3 ? (static_cast<uint8_t>(rep[0])
-                        | (static_cast<uint8_t>(rep[1]) << 8)) : 0;
+                    const auto* rh = reinterpret_cast<const FrameHeader*>(rep);
+                    int ln = got >= 3 ? static_cast<int>(rh->len) : 0;
                     if (ln >= 1 && got >= ln + 2
-                        && static_cast<uint8_t>(rep[2])
+                        && rh->op
                             == static_cast<uint8_t>(NetDaemonOp::kReportListRep)
                         && ln + 2 < static_cast<int>(sizeof rep)) {
                         rep[ln + 2] = 0;
@@ -106,28 +130,30 @@ namespace net::report {
                     const int pay = core::PayloadLen(tl);
                     uint8_t fr[3 + kMaxPayload];
                     int n = pay + 1;
-                    fr[0] = static_cast<uint8_t>(n & 0xff); fr[1] = static_cast<uint8_t>((n >> 8) & 0xff);
-                    fr[2] = static_cast<uint8_t>(NetDaemonOp::kReportReq); // 0xD4
-                    std::memcpy(fr + 3, tok, kTokenLen);
-                    fr[3 + kTokenLen] = 1; fr[4 + kTokenLen] = g_wbits;
-                    fr[5 + kTokenLen] = static_cast<uint8_t>(slot);
-                    std::memcpy(fr + 6 + kTokenLen, mid, core::kMidLen);
-                    fr[6 + kTokenLen + core::kMidLen] = static_cast<uint8_t>(tl & 0xff);
-                    fr[7 + kTokenLen + core::kMidLen] = static_cast<uint8_t>((tl >> 8) & 0xff);
-                    std::memcpy(fr + 8 + kTokenLen + core::kMidLen, g_wtext, (size_t)tl);
+                    auto* fh2 = reinterpret_cast<FrameHeader*>(fr);
+                    fh2->len = static_cast<uint16_t>(n);
+                    fh2->op = static_cast<uint8_t>(NetDaemonOp::kReportReq); // 0xD4
+                    auto* rq = reinterpret_cast<ReportReq*>(fr + sizeof(FrameHeader));
+                    std::memcpy(rq->token, tok, kTokenLen);
+                    rq->one = 1; rq->bits = g_wbits;
+                    rq->slot = static_cast<uint8_t>(slot);
+                    std::memcpy(rq->mid, mid, core::kMidLen);
+                    auto* tlw = reinterpret_cast<uint16_t*>(rq->mid + core::kMidLen);
+                    *tlw = static_cast<uint16_t>(tl);
+                    std::memcpy(reinterpret_cast<uint8_t*>(tlw) + 2, g_wtext, (size_t)tl);
                     char rep[512];
                     int got = net::daemon::Rpc(a, fr, 3 + pay, rep, sizeof rep - 1, 2500, 2500, 4000, nullptr);
-                    int ln = got >= 3 ? (static_cast<uint8_t>(rep[0])
-                        | (static_cast<uint8_t>(rep[1]) << 8)) : 0;
+                    const auto* rh = reinterpret_cast<const FrameHeader*>(rep);
+                    int ln = got >= 3 ? static_cast<int>(rh->len) : 0;
                     if (ln >= 1 && got >= ln + 2
-                        && static_cast<uint8_t>(rep[2])
+                        && rh->op
                             == static_cast<uint8_t>(NetDaemonOp::kReportRep)
                         && ln < 500) {
                         rep[ln + 2] = 0; net::daemon::MarkAlive();
                         int okf = 0; char codeOrErr[96];
                         core::ParseReportReply(rep + 3, okf, codeOrErr, sizeof codeOrErr);
                         if (okf) { ok = true; std::snprintf(why, sizeof why, "%s", codeOrErr); }
-                        else std::snprintf(why, sizeof why, "%s", codeOrErr[0] ? codeOrErr : rep + 3);
+                        else std::snprintf(why, sizeof why, "%s", codeOrErr[0] ? codeOrErr : rep + sizeof(FrameHeader));
                     }
                 }
             }
@@ -151,14 +177,17 @@ namespace net::report {
         // g_rp.cand sourcing (sbteam/rankbadge g_rkb_sbn/g_rkb_sbw + mfnr_is_me)
         // has no native accessor here; seed with the requested name when given.
         g.ncand = 0;
-        if (name && name[0] && core::RowOk(name, false)) {
+        // mfnr_is_me: never offer ourselves (the local player's name)
+        const NetPlayer* me = NetPlayers::Local();
+        const bool isMe = name && me && me->name[0] && std::strcmp(name, me->name) == 0;
+        if (name && name[0] && !isMe && core::RowOk(name, false)) {
             std::snprintf(g.cand[0], 48, "%s", name); g.ncand = 1;
         }
         if (!g.ncand) return;   // nothing to pick -> don't open (ext)
         g.open = true; g.shown = false; g.phase = kForm;
         g.focus = core::kReasons; g.reason = -1; g.ci = 0;
         g.field[0] = 0; g.fieldLen = 0; g.err[0] = g.msg[0] = 0;
-        g.t0 = ::GetTickCount64(); g.blockUntil = 0;
+        g.t0 = ::engine::frame::Ms(); g.blockUntil = 0;
         // engine::text_input::Owner::Report has no member; typing gate scaffolded.
         // g_kt_on raw key-catcher install (gearup13 kt_raw_install): no native seam here.
     }
@@ -167,7 +196,7 @@ namespace net::report {
     {
         if (!g.open) return;
         g.open = false; g.shown = false;
-        g.blockUntil = ::GetTickCount64() + 400;
+        g.blockUntil = ::engine::frame::Ms() + 400;
         Vis(Find("anim-group.rpBox"), false);
         TO1_LOG("report: box closed (%s)\n", why ? why : "");
     }
@@ -209,6 +238,34 @@ namespace net::report {
             std::snprintf(g.msg, sizeof g.msg, "%s", r == 1 ? (g_wmsg[0] ? g_wmsg : "REPORT SENT.") : line);
             net::notify::Push(r == 1 ? net::notify::NTF_INFO : net::notify::NTF_WARN,
                 g.msg, 4.0f);
+        }
+
+        // input through the engine seams (the ext's raw key-catcher)
+        static bool pUp, pDown, pLeft, pRight, pOk, pBack;
+        const bool up    = ::engine::window::KeyDown(VK_UP);
+        const bool down  = ::engine::window::KeyDown(VK_DOWN);
+        const bool left  = ::engine::window::KeyDown(VK_LEFT);
+        const bool right = ::engine::window::KeyDown(VK_RIGHT);
+        const bool ok    = ::engine::window::KeyDown(VK_RETURN) || ::engine::pad::Held("interact");
+        const bool back  = ::engine::window::KeyDown(VK_ESCAPE);
+        const bool eUp = up && !pUp, eDown = down && !pDown, eLeft = left && !pLeft,
+                   eRight = right && !pRight, eOk = ok && !pOk, eBack = back && !pBack;
+        pUp = up; pDown = down; pLeft = left; pRight = right; pOk = ok; pBack = back;
+
+        if (eBack) { Close("esc"); return; }
+        if (eUp || eDown)
+            g.focus = g.focus == core::kReasons ? 0 : core::kReasons;   // 0 = the text field
+        if (g.focus == core::kReasons) {
+            int max = 0;
+            while (max < 32 && core::ValidReason(max + 1)) ++max;
+            if (max > 0) {
+                if (eLeft)  g.reason = g.reason <= 0 ? max - 1 : g.reason - 1;
+                if (eRight) g.reason = (g.reason + 1) % max;
+            }
+        }
+        if (eOk && g.focus == core::kReasons) {
+            if (g.reason < 0) g.reason = 1;
+            else { Send(); return; }
         }
 
         // guarded widget scaffolding (inert without generated pak)

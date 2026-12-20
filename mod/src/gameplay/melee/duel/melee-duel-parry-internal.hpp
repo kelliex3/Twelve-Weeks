@@ -11,7 +11,7 @@
 #include "net/game/net-engine.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"

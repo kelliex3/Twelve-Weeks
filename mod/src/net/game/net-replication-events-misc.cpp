@@ -9,7 +9,7 @@
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/game/peertrust.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/match/presentation/weather.hpp"

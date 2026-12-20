@@ -1,4 +1,4 @@
-#include "net-session-internal.hpp"
+#include "net/online/session/net-session-internal.hpp"
 
 namespace net::session {
 

@@ -14,14 +14,14 @@
 
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
 #include "gameplay/perks/perk-registry.hpp"
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/vox/downed-vox.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
-#include "net/protocol/melee-bridge.hpp"
+#include "net/protocol/features/melee-bridge.hpp"
 
 namespace net::hooks {
 

@@ -9,7 +9,7 @@
 // OPT-IN (t2r-hr-weapon-hold.txt): the ext marks the direct fade write on a
 // simple layer as NOT proven in game, so it never runs by default.
 
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 
 #include "engine/core/config/flag.hpp"
 #include "engine/script/anim/anim-prims.hpp"

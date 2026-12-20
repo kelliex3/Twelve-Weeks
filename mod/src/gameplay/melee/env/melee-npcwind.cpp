@@ -15,7 +15,7 @@
 #include "log.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

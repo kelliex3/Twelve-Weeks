@@ -1,6 +1,6 @@
 // ported integration seams for the pure melee cores (see melee-bridge.hpp)
 
-#include "net/protocol/melee-bridge.hpp"
+#include "net/protocol/features/melee-bridge.hpp"
 
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/flag.hpp"
@@ -9,9 +9,9 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "log.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/anim/paired.hpp"
 #include "gameplay/melee/camera/melee-camcont.hpp"
 #include "gameplay/melee/drop/melee-drop.hpp"
@@ -25,7 +25,7 @@
 #include "gameplay/melee/env/melee-stagger.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-replication.hpp"
-#include "net/protocol/hit-rel.hpp"
+#include "net/protocol/features/hit-rel.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
@@ -44,12 +44,12 @@
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "gameplay/melee/duel/melee-duel-stance.hpp"
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/dodge/melee-qte.hpp"
 #include "gameplay/melee/duel/melee-exchange.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "gameplay/melee/env/melee-tell.hpp"
-#include "net/protocol/wpnbreak.hpp"
+#include "net/protocol/features/wpnbreak.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>

@@ -15,7 +15,7 @@
 #include "engine/input/text-input.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
-#include "net/report/report.hpp"
+#include "net/online/daemon/report/report.hpp"
 #include "net/social/friends13.hpp"
 
 #include <algorithm>

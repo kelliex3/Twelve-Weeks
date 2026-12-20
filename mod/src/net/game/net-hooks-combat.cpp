@@ -11,7 +11,7 @@
 #include "net-protocol.hpp"
 #include "net-replication.hpp"
 #include "net-matchmaking.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"

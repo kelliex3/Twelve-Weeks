@@ -33,7 +33,7 @@
 // removes the player at T2R_AFK_KICK_S (default 90 s). Off: t2r-no-afk.txt next to the
 // exe (idle reported as 0xFFFF = unknown: the daemon never kicks).
 //
-// The JIP 0xE3 clock report (`net/online/jip-report.cpp`) now calls ReqTail, so the
+// The JIP 0xE3 clock report (`net/online/daemon/jip-report.cpp`) now calls ReqTail, so the
 // idle count reaches the daemon and the test-server no-AFK flag (g_srvTestFlags &
 // 0x40) reaches this watchdog through net::daemon::TestFlags(). The virtual pad's
 // injection counters (engine::pad::Applied / StickApplied) now count a playing bot as
@@ -51,7 +51,7 @@ namespace net::afk {
 
     // The 0xE3 clock-report trailer. `p` must have room for 4 bytes. Writes
     // [0xAF][u16 idle seconds, 0xFFFF = unknown / off][flags]. Called by the JIP
-    // clock report (net/online/jip-report.cpp).
+    // clock report (net/online/daemon/jip-report.cpp).
     void ReqTail(uint8_t* p);
 
     // Clear the idle / warning state. Called from the session reset; the sidecar cache

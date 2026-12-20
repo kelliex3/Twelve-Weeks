@@ -2,7 +2,7 @@
 // replay, engine-process checks and the diagnostic ring.
 
 #include "clipfx-sidearm.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include "clipfx.hpp"
 #include "clipfx-core.hpp"

@@ -21,7 +21,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"

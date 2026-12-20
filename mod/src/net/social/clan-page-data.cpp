@@ -2,11 +2,11 @@
 
 #include "mission.hpp"
 #include "net-protocol.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "log.hpp"
 #include "engine/core/config/exe_side.hpp"
-#include "net/online/clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 
 #include <windows.h>
 

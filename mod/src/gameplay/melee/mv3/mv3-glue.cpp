@@ -32,7 +32,7 @@
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/env/melee-stagger.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/game/net-replication.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/downed/downed-state.hpp"
@@ -40,7 +40,7 @@
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

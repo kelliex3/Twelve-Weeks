@@ -24,7 +24,7 @@
 #include "net/match/downed/downed-bridge.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "sid/sid.hpp"
 
 #include <safetyhook.hpp>

@@ -1,7 +1,7 @@
 #include "collector.hpp"
 
 #include "net-debug.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include <match.hpp>
 

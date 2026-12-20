@@ -1,6 +1,6 @@
 #include "net/match/presentation/flashlight.hpp"
 
-#include "net/protocol/flashlight-core.hpp"
+#include "net/protocol/features/flashlight-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics
@@ -13,7 +13,7 @@
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/game/player-status.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <windows.h>

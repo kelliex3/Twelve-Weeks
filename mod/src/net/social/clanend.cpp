@@ -24,7 +24,7 @@
 #include "engine/input/menu-input.hpp"
 #include "engine/script/script.hpp" // MENU2 / MenuStack
 #include "engine/script/ui/widget.hpp"
-#include "net/online/clan-state.hpp"
+#include "net/online/daemon/clan-state.hpp"
 #include "net/social/clan-page-core.hpp"  // T_JR
 #include "net/social/clan-page-data.hpp"
 #include "net/ui/choose.hpp"

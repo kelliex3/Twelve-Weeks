@@ -26,8 +26,8 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/ui/net-gui2.hpp"
 #include "net/ui/notify.hpp"
 

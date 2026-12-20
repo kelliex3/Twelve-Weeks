@@ -2,7 +2,7 @@
 #include "engine/core/time/frame.hpp"
 #include "net-relayping.hpp"
 #include "net-config.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "relay-protocol.h"
 #include "net-debug.hpp"
 

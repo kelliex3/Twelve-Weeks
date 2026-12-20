@@ -13,7 +13,7 @@
 // Consumers:
 //   - net/ui/notice.cpp: a kick line seen within 120 s of the stamp is the
 //     duplicate of the one already shown, and is dropped;
-//   - net/online/requeue.cpp: a kick stamped after the match ended disarms the
+//   - net/online/daemon/requeue.cpp: a kick stamped after the match ended disarms the
 //     auto-search (the daemon has dropped our ticket too).
 //
 // An admin team move ("TEAMS: ..." / "DRUŻYNY: ...") carries the same text shape

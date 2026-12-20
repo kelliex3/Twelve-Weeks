@@ -9,7 +9,7 @@
 #include "engine/script/script.hpp"
 #include "net/base/net-account.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/denynote.hpp"
 #include "net/ui/gearup13.hpp"

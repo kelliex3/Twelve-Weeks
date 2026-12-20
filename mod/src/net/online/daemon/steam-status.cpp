@@ -1,6 +1,6 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/exe_side.hpp"
-#include "steam-status.hpp"
+#include "net/online/daemon/steam-status.hpp"
 
 #include <windows.h>
 

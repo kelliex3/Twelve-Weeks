@@ -1,10 +1,10 @@
 #include "engine/core/net/socket.hpp"
 #include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 
 #include "net-matchmaking.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 
 #include <windows.h>
 

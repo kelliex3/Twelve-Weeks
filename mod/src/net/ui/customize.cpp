@@ -19,7 +19,7 @@
 #include "engine/core/config/window.hpp"
 #include "menu/loadseq.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

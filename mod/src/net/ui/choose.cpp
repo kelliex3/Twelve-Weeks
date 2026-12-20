@@ -23,8 +23,8 @@
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/base/net-account.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/daemon-rpc.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/social/clanend.hpp"
 #include "net/protocol/net-protocol.hpp"
 

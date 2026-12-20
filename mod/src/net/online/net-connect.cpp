@@ -6,7 +6,7 @@
 #include "net-connect.hpp"
 #include "net-matchmaking.hpp"
 #include "net-config.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "relay-protocol.h"
 #include "net/netdiag.hpp"
 #include "engine/core/config/flag.hpp"

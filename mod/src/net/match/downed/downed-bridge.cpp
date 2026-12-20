@@ -18,7 +18,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/social/clanperk.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/death-ui.hpp"
 #include "net/ui/kill-feed-icons.hpp"

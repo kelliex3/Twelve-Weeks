@@ -10,13 +10,13 @@
 // draw-control visibility byte, and the gesture player are all real engine
 // seams; nothing is a void stub here.
 
-#include "net/protocol/wpnbreak.hpp"
+#include "net/protocol/features/wpnbreak.hpp"
 
 #include "gameplay/melee/drop/melee-drop.hpp"
 #include "gameplay/melee/env/melee-stagger.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/duel/melee-duel-parry.hpp"
 
 #include "engine/script/anim/anim-prims.hpp"
@@ -33,13 +33,13 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/protocol/psync.hpp"
+#include "net/protocol/features/psync.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 

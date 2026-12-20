@@ -3,7 +3,7 @@
 
 #include "friends13.hpp"
 #include "sid/sid.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/base/net-common.hpp"
 #include "net/match/flow/match.hpp"
 
@@ -21,7 +21,7 @@
 #include "engine/input/text-input.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "net-gui2.hpp"
 #include "net-matchmaking.hpp"
@@ -29,8 +29,8 @@
 #include "net/chat/chat.hpp"
 #include "loader/boot.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/requeue.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/daemon/requeue.hpp"
 #include "net/ui/settext-core.hpp"
 #include "net/ui/settext-hook.hpp"
 #include "net/ui/postmatch-screens.hpp"

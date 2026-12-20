@@ -18,9 +18,9 @@
 #include "gameplay/perks/skill-sync.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "engine/script/script.hpp"
-#include "net/online/daemon-rpc.hpp"
-#include "net/online/net-session.hpp"
-#include "net/online/net-transport.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
+#include "net/online/session/net-session.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <atomic>

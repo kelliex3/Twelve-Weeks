@@ -1,5 +1,5 @@
 #include "rpcstate.hpp"
-#include "net/online/requeue.hpp"
+#include "net/online/daemon/requeue.hpp"
 
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/config/flag.hpp"
@@ -8,8 +8,8 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/ui/modepick.hpp"
 
 #include <windows.h>

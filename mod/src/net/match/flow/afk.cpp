@@ -13,7 +13,7 @@
 #include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-gui2.hpp"
 #include "player-status.hpp"
 

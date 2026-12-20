@@ -16,7 +16,7 @@
 #include "net/match/player/net-player.hpp"
 #include "net/ui/death-ui.hpp"
 #include "net/ui/net-gui2.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 #include "log.hpp"

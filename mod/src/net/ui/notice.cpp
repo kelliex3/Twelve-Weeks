@@ -17,7 +17,7 @@
 #include "net-matchmaking.hpp"
 #include "net-gui2.hpp"
 #include "notify.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net/match/flow/kick-state.hpp"
 
 #include <atomic>

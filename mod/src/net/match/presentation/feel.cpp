@@ -39,9 +39,9 @@
 #include "gameplay/melee/dodge/dcounter.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
 #include "gameplay/melee/env/melee-stagger.hpp"
-#include "net/protocol/wpnbreak.hpp"
+#include "net/protocol/features/wpnbreak.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>

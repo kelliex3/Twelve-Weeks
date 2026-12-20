@@ -12,7 +12,7 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "gameplay/melee/ctxdown-rows/mduel_moves.h"
 

@@ -1,6 +1,6 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/core/net/socket.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net-debug.hpp"
 #include "relay-protocol.h"
 #include <windows.h>

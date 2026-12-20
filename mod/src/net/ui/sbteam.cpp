@@ -13,8 +13,8 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/locale.hpp"
-#include "net/online/clan-state.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 #include "log.hpp"
 

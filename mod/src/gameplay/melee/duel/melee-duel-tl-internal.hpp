@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
-#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/features/melee-hit-react.hpp"
 
 #include <cstdint>
 

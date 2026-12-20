@@ -19,7 +19,7 @@
 #include "engine/render/camera/render-camera.hpp"
 #include "engine/script/script.hpp"
 #include "net/online/net-config.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <windows.h>

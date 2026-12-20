@@ -9,7 +9,7 @@
 #include "gameplay/perks/perk-registry.hpp"
 #include <gameplay/loadout/purchase.hpp>
 #include "net/match/player/net-player.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 
 namespace net::menu {

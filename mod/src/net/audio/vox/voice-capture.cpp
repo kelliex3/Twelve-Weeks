@@ -13,7 +13,7 @@
 #include <iterator>
 #include <winsock2.h>
 #include <windows.h>
-#include "net/protocol/voice-core.hpp"
+#include "net/protocol/features/voice-core.hpp"
 #include "loader/boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/entity/object.hpp"
@@ -26,8 +26,8 @@
 #include "net/match/flow/dedicated.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
-#include "net/online/net-transport.hpp"
+#include "net/online/session/net-session.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/net-gui2.hpp"
 #include <algorithm>

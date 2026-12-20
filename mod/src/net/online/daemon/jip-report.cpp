@@ -3,8 +3,8 @@
 
 #include "engine/core/time/frame.hpp"
 #include "engine/core/exec/thread.hpp"
-#include "jip-report.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/daemon/jip-report.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 
 #include <winsock2.h>
@@ -15,10 +15,10 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/anim.hpp"
-#include "daemon-rpc.hpp"
+#include "net/online/daemon/daemon-rpc.hpp"
 #include "net-account.hpp"
 #include "net-gui2.hpp"
-#include "net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net-timer.hpp"
 #include "net/match/flow/afk.hpp"
 #include "net/match/flow/match.hpp"

@@ -5,7 +5,7 @@
 #include <windows.h>
 #include "net-config.hpp"
 #include "net-matchmaking.hpp"
-#include "net-transport.hpp"
+#include "net/online/session/net-transport.hpp"
 #include "net-account.hpp"
 #include "net-debug.hpp"
 #include <cstdio>

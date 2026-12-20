@@ -15,7 +15,7 @@
 #include "engine/character/armor-rig.hpp"
 #include "net/social/clanperk.hpp"
 #include "net/ui/customize-compose.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include <algorithm>
 #include <chrono>

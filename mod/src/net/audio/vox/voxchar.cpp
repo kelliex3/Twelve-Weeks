@@ -28,7 +28,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "net/audio/vox/vox-effort-core.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/jip-report.hpp"
+#include "net/online/daemon/jip-report.hpp"
 #include "net/ui/customize.hpp"
 
 #include <safetyhook.hpp>

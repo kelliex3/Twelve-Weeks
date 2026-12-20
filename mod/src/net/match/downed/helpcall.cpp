@@ -20,7 +20,7 @@
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/presentation/nametag.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/ui/notify.hpp"
 

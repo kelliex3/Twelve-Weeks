@@ -1,6 +1,6 @@
 #include "net/match/weapons/flame2013.hpp"
 
-#include "net/protocol/flame2013-core.hpp"
+#include "net/protocol/features/flame2013-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics
@@ -12,9 +12,9 @@
 #include "engine/script/script.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/player-status.hpp"
-#include "net/protocol/hit-rel.hpp"
+#include "net/protocol/features/hit-rel.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/online/net-session.hpp"
+#include "net/online/session/net-session.hpp"
 
 #include <safetyhook.hpp>
 
