@@ -1,6 +1,7 @@
 // Native port of tools/ext/rankbadge.c (the async 0xBF poll + rkb_draw / RankUi).
 // The pure table helpers live in net/social/friends-state.*; see rank-badge.hpp.
 
+#include "engine/core/time/frame.hpp"
 #include "rank-badge.hpp"
 
 #include "friends-state.hpp"
@@ -17,6 +18,16 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+
+#pragma pack(push, 1)
+// The daemon frame: [u16 len][u8 op].
+struct FrameHeader {
+    uint16_t len;
+    uint8_t  op;
+};
+#pragma pack(pop)
+static_assert(sizeof(FrameHeader) == 3, "rank-badge frame");
+
 
 namespace net::rank_badge {
 
@@ -60,12 +71,12 @@ namespace net::rank_badge {
             if (net::daemon::Addr(&a)) {
                 // Frame: [u16 len][u8 0xBF][64B account token], no extra payload
                 // (ext ClanSend(0xBF, NULL, 0); len counts the op byte + token).
-                uint8_t frame[3 + kTokenLen];
+                uint8_t frame[sizeof(FrameHeader) + kTokenLen];
                 const int n = static_cast<int>(kTokenLen) + 1;
-                frame[0] = static_cast<uint8_t>(n);
-                frame[1] = static_cast<uint8_t>(n >> 8);
-                frame[2] = kOpReq;
-                std::memcpy(frame + 3, req, kTokenLen);
+                auto* fh = reinterpret_cast<FrameHeader*>(frame);
+                fh->len = static_cast<uint16_t>(n);
+                fh->op = kOpReq;
+                std::memcpy(frame + sizeof(FrameHeader), req, kTokenLen);
 
                 char rep[kRepCap + 4];
                 int sent = 0;
@@ -74,12 +85,12 @@ namespace net::rank_badge {
                 if (sent)
                     res = kAskNoReply;
 
-                const int ln = got >= 3
-                    ? (rep[0] & 0xff) + ((rep[1] & 0xff) << 8) : 0;
+                const auto* rh = reinterpret_cast<const FrameHeader*>(rep);
+                const int ln = got >= 3 ? static_cast<int>(rh->len) : 0;
                 if (ln >= 1 && got >= ln + 2
-                    && static_cast<uint8_t>(rep[2]) == kOpRep
+                    && rh->op == kOpRep
                     && static_cast<size_t>(ln - 1) < kRepCap) {
-                    std::memcpy(g_rep, rep + 3, static_cast<size_t>(ln - 1));
+                    std::memcpy(g_rep, rep + sizeof(FrameHeader), static_cast<size_t>(ln - 1));
                     g_rep[ln - 1] = 0;
                     g_repLen.store(ln - 1);
                     res = kAskOk;
@@ -198,7 +209,7 @@ namespace net::rank_badge {
 
     int RoleOf(const char* name)
     {
-        g_wantAt = ::GetTickCount64();
+        g_wantAt = ::engine::frame::Ms();
         int rk = 0, wk = 0, ro = 0;
         if (!social::RankLookupRole(&g_table, name, &rk, &wk, &ro)) {
             g_miss = true;
@@ -213,7 +224,7 @@ namespace net::rank_badge {
         int rk = -1, wk = 0;
         bool has = false;
         if (name && name[0] && !social::RankPlaceholder(name)) {
-            g_wantAt = ::GetTickCount64();
+            g_wantAt = ::engine::frame::Ms();
             int foundRk = 0, foundWk = 0, foundRo = 0;
             if (social::RankLookupRole(&g_table, name, &foundRk, &foundWk, &foundRo)) {
                 rk = foundRk;
@@ -244,7 +255,7 @@ namespace net::rank_badge {
     bool DrawMe(const char* iconPath, const char* numPath, int rk, int wk, int ownRole)
     {
         // ext rkb_draw_me: no name needed; no clan state yet = the lowest rank.
-        g_wantAt = ::GetTickCount64();
+        g_wantAt = ::engine::frame::Ms();
         return RankUiRole(iconPath, numPath, rk < 0 ? 0 : rk, wk, ownRole);
     }
 

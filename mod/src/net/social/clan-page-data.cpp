@@ -13,6 +13,26 @@
 #include <cstdio>
 #include <cstring>
 
+#pragma pack(push, 1)
+// The daemon frame: [u16 len][u8 op].
+struct FrameHeader {
+    uint16_t len;
+    uint8_t  op;
+};
+// The 0xB6 request body: the account token, then the page query.
+struct ClanReq {
+    char     token[64];
+    uint8_t  lang;
+    uint8_t  section;
+    uint32_t seenJid;     // LE
+    uint16_t day;         // LE
+    uint8_t  replyCap;     // 1 = 64 KB replies
+};
+#pragma pack(pop)
+static_assert(sizeof(FrameHeader) == 3, "clan frame");
+static_assert(sizeof(ClanReq) == 64 + 9, "clan request");
+
+
 namespace net::clan::page {
 
     namespace {
@@ -79,22 +99,19 @@ namespace net::clan::page {
             const int day = section == 5 ? (g.statsDay < 0 ? 0 : g.statsDay)
                           : section == 6 ? g.week : g.seenDay;
             uint8_t ex[9];
-            ex[0] = g.lang;
-            ex[1] = static_cast<uint8_t>(section);
-            ex[2] = static_cast<uint8_t>(g.seenJid);
-            ex[3] = static_cast<uint8_t>(g.seenJid >> 8);
-            ex[4] = static_cast<uint8_t>(g.seenJid >> 16);
-            ex[5] = static_cast<uint8_t>(g.seenJid >> 24);
-            ex[6] = static_cast<uint8_t>(day);
-            ex[7] = static_cast<uint8_t>(day >> 8);
-            ex[8] = 1;                       // 64 KB reply capability
+
             uint8_t frame[128];
-            const int len = 1 + 64 + static_cast<int>(sizeof ex);
-            frame[0] = static_cast<uint8_t>(len);
-            frame[1] = static_cast<uint8_t>(len >> 8);
-            frame[2] = kOpReq;
-            std::memcpy(frame + 3, tok, 64);
-            std::memcpy(frame + 3 + 64, ex, sizeof ex);
+            const int len = 1 + static_cast<int>(sizeof(ClanReq));
+            auto* fh = reinterpret_cast<FrameHeader*>(frame);
+            fh->len = static_cast<uint16_t>(len);
+            fh->op = kOpReq;
+            auto* rq = reinterpret_cast<ClanReq*>(frame + sizeof(FrameHeader));
+            std::memcpy(rq->token, tok, 64);
+            rq->lang = g.lang;
+            rq->section = static_cast<uint8_t>(section);
+            rq->seenJid = g.seenJid;
+            rq->day = static_cast<uint16_t>(day);
+            rq->replyCap = 1;              // 64 KB reply capability
 
             static char buf[kCap];
             int sent = 0;
@@ -102,8 +119,9 @@ namespace net::clan::page {
                                              kConnMs, kIoMs, kReplyMs, &sent);
             if (got < 3)
                 return false;
-            const int fl = static_cast<uint8_t>(buf[0]) + (static_cast<uint8_t>(buf[1]) << 8);
-            if (fl < 1 || fl + 2 > got || static_cast<uint8_t>(buf[2]) != kOpRep)
+            const auto* rh = reinterpret_cast<const FrameHeader*>(buf);
+            const int fl = static_cast<int>(rh->len);
+            if (fl < 1 || fl + 2 > got || rh->op != kOpRep)
                 return false;
             const int ntext = fl - 1;
             if (ntext < 0 || ntext >= cap)

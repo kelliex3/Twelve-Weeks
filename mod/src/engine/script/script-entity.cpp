@@ -399,6 +399,11 @@ namespace PLAYER
         return DC::Call<"player-is-sprinting?">(1ull);
     }
 
+    uint64_t SET_SPRINT_TYPE(StringId64 type)
+    {
+        return DC::Call<"set-sprint-type">(type);
+    }
+
     uint64_t IS_FIRING()
     {
         return DC::Call<"player-is-firing?">();

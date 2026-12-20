@@ -7,6 +7,7 @@
 // Adding a feature: include its header and add one Register() line (or an
 // Install() line for a one-time hook). No boot.cpp edit is needed.
 
+#include "net/match/presentation/sprint-meter.hpp"
 #include "engine/core/feature_registry.hpp"
 
 #include "engine/engine.hpp"
@@ -331,6 +332,7 @@ namespace boot::feature_reg {
         Add(Phase::kSession, net::match::itemspots::Tick, "itemspots");
         Add(Phase::kSession, net::match::lms::Tick, "lms");
         Add(Phase::kSession, net::match::medkits::Tick, "medkits");
+        Add(Phase::kSession, net::match::sprint_meter::Tick, "sprint_meter");
         Add(Phase::kSession, net::match::nrbox::Tick, "nrbox");
         Add(Phase::kSession, net::match::placed_bomb::Tick, "placed_bomb");
         Add(Phase::kSession, net::match::revive2013::Tick, "revive2013");

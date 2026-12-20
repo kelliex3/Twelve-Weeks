@@ -547,6 +547,8 @@ namespace PLAYER
 	uint64_t IS_PRONE(uint64_t arg = 0);   // player-is-prone?
 	uint64_t GET_WEAPON_ID();              // get-player-weapon-id: the held item
 	uint64_t IS_SPRINTING();              // player-is-sprinting?
+	// set-sprint-type: "sprint" / "run" (the sprint meter's exhausted switch).
+	uint64_t SET_SPRINT_TYPE(StringId64 type);
 	uint64_t IS_FIRING();                 // player-is-firing?
 	uint64_t DRAW_WEAPON_BY_NAME(StringId64 weapon, float blend); // player-draw-weapon-by-name
 

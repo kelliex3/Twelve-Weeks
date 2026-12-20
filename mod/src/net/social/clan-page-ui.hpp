@@ -46,3 +46,7 @@ namespace net::clan::pageui {
     void DenyClose();               // pick-locked: refocus T_MS + deny
 
 } // namespace net::clan::pageui
+
+// This page has no wire of its own: it reads the snapshot clan-page-data parses
+// (page::Data / the section structs) and draws it. The only byte copies here are
+// the state backup / restore of its own view fields.

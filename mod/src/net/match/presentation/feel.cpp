@@ -250,7 +250,7 @@ namespace net::match::feel {
             DC::Call<"set-run-type">(g_wgRun);
             // The ext's skill-sync exhausted sprint override (g_sk_exhausted)
             // has no native producer yet: the configured sprint type is used.
-            DC::Call<"set-sprint-type">(g_wgSprint);
+            PLAYER::SET_SPRINT_TYPE(g_wgSprint);
         }
 
         void LoadWoundedConfig() noexcept

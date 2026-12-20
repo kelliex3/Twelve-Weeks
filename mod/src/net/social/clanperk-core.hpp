@@ -141,6 +141,21 @@ namespace net::clan::perk::core {
         return x > 0 ? x : 0;
     }
 
+    // The 0xE2 report payload: a 10-byte header, then up to 12 {label, u16 count}
+    // entries (the report buffer is 48 bytes; 10 + 12 * 3 = 46 are modelled).
+#pragma pack(push, 1)
+    struct UseEntry {
+        uint8_t  label;
+        uint16_t count;
+    };
+    struct UsesReport {
+        uint8_t  head[10];
+        UseEntry entry[12];
+    };
+#pragma pack(pop)
+    static_assert(sizeof(UseEntry) == 3, "use entry");
+    static_assert(sizeof(UsesReport) == 46, "uses report");
+
     // 0xE2 report labels 31 / 32: med | ammo << 4 | mat << 8, food | water << 4.
     inline void PackUses(const int used[kN], int& l31, int& l32)
     {
@@ -159,12 +174,12 @@ namespace net::clan::perk::core {
         int l31 = 0, l32 = 0;
         PackUses(used, l31, l32);
         const int lab[2] = { l31, l32 };
+        auto* rep = reinterpret_cast<UsesReport*>(pl);
         for (int k = 0; k < 2; ++k) {
             if (lab[k] <= 0 || nl >= 12)
                 continue;
-            pl[10 + 3 * nl] = static_cast<uint8_t>(31 + k);
-            const uint16_t count = static_cast<uint16_t>(lab[k]);
-            std::memcpy(pl + 11 + 3 * nl, &count, 2);
+            rep->entry[nl].label = static_cast<uint8_t>(31 + k);
+            rep->entry[nl].count = static_cast<uint16_t>(lab[k]);
             ++nl;
         }
         return nl;

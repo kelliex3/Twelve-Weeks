@@ -41,3 +41,8 @@ namespace net::clan::perk {
     void Reset();
 
 } // namespace net::clan::perk
+
+namespace net::clan::perk {
+    // The stamina perk is equipped (ext CpStaminaOn's category check).
+    bool StaminaActive();
+} // namespace net::clan::perk
