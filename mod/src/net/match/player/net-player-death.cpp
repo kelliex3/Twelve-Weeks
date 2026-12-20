@@ -16,7 +16,7 @@
 #include "engine/types/process.hpp"
 #include "engine/core/exec/addresses.hpp"
 #include "engine/character/armor-rig.hpp"
-#include "net/social/clanperk.hpp"
+#include "net/social/clan/clanperk.hpp"
 #include "net/ui/customize-compose.hpp"
 #include "net/online/session/net-session.hpp"
 

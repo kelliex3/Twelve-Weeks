@@ -15,7 +15,7 @@
 // net::clan::NotePostResult() (BeginMatchOver); this module only latches the
 // asked day and owns the section-5 settle used by the scoreboard page.
 
-#include "clan-page-core.hpp"
+#include "net/social/clan/clan-page-core.hpp"
 
 #include <cstdint>
 

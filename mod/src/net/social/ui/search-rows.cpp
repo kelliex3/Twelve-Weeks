@@ -3,11 +3,11 @@
 // SetText fallback when that hook cannot be installed), so it sees winmm's
 // SEARCHING-row writes instead of only the mod's.
 
-#include "search-rows.hpp"
+#include "net/social/ui/search-rows.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/base/net-common.hpp"
-#include "search-rows-core.hpp"
+#include "net/social/ui/search-rows-core.hpp"
 
 #include "engine/core/time/frame.hpp"
 #include "engine/script/ui/widget.hpp"

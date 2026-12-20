@@ -1,4 +1,4 @@
-#include "net/social/friends13-internal.hpp"
+#include "net/social/friends/friends13-internal.hpp"
 
 namespace net::friends13::detail {
 

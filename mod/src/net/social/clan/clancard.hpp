@@ -1,6 +1,6 @@
 #pragma once
 
-#include "clancard-core.hpp"
+#include "net/social/clan/clancard-core.hpp"
 
 #include <cstdint>
 

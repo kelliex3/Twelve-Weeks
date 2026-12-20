@@ -1,6 +1,6 @@
 #pragma once
 
-#include "clanperk-core.hpp"
+#include "net/social/clan/clanperk-core.hpp"
 
 #include <cstdint>
 

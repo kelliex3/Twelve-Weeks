@@ -18,7 +18,7 @@
 #include "net-account.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/social/mission.hpp"
-#include "rank-badge.hpp"
+#include "net/social/ui/rank-badge.hpp"
 
 #include "boot.hpp"
 #include "engine/core/config/flag.hpp"

@@ -2,9 +2,9 @@
 // The pure table helpers live in net/social/friends-state.*; see rank-badge.hpp.
 
 #include "engine/core/time/frame.hpp"
-#include "rank-badge.hpp"
+#include "net/social/ui/rank-badge.hpp"
 
-#include "friends-state.hpp"
+#include "net/social/friends/friends-state.hpp"
 
 #include <winsock2.h>
 #include <windows.h>

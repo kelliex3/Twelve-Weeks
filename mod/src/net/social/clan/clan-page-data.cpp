@@ -1,4 +1,4 @@
-#include "clan-page-data.hpp"
+#include "net/social/clan/clan-page-data.hpp"
 
 #include "mission.hpp"
 #include "net-protocol.hpp"

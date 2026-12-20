@@ -21,7 +21,7 @@
 #include "net/match/flow/kick-state.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/social/friends13.hpp"
+#include "net/social/friends/friends13.hpp"
 #include "net/ui/postmatch-screens.hpp"
 #include "net/online/daemon/steam-status.hpp"
 

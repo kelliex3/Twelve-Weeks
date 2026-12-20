@@ -4,9 +4,9 @@
 // mirror. The ext's 128-entry ring of unknown-handle engine text writes is
 // deliberately NOT ported: see name-rim.hpp for why.
 
-#include "name-rim.hpp"
+#include "net/social/ui/name-rim.hpp"
 #include "net/match/flow/match.hpp"
-#include "name-rim-core.hpp"
+#include "net/social/ui/name-rim-core.hpp"
 
 #include <windows.h>
 
@@ -18,9 +18,9 @@
 #include "net/online/daemon/clan-state.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/ui/net-gui2.hpp"
-#include "rank-badge.hpp"
-#include "search-rows.hpp"
-#include "friends-state.hpp"
+#include "net/social/ui/rank-badge.hpp"
+#include "net/social/ui/search-rows.hpp"
+#include "net/social/friends/friends-state.hpp"
 
 #include <cstdio>
 #include <cstring>

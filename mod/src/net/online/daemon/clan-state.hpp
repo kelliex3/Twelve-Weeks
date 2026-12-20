@@ -16,8 +16,8 @@
 // included by basename so the standalone harness needs only -I net/online and
 // -I net/social.
 
-#include "clanperk-core.hpp"
-#include "clancard-core.hpp"
+#include "net/social/clan/clanperk-core.hpp"
+#include "net/social/clan/clancard-core.hpp"
 
 #include <cstdint>
 #include <cstdio>

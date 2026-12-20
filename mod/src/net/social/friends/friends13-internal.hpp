@@ -5,7 +5,7 @@
 // Native port of tools/ext/friends13.c -> the in-game FRIENDS / PARTY panel.
 // The ext module is the behavioural reference; this is native C++ in the mod's idiom.
 
-#include "friends13.hpp"
+#include "net/social/friends/friends13.hpp"
 #include "sid/sid.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/base/net-common.hpp"
@@ -40,11 +40,11 @@
 #include "net/ui/postmatch-screens.hpp"
 #include "notify.hpp"
 #include "notice.hpp"
-#include "friends-state.hpp"
-#include "lobby-rows-core.hpp"
-#include "rank-badge.hpp"
-#include "search-rows.hpp"
-#include "search-rows-core.hpp"
+#include "net/social/friends/friends-state.hpp"
+#include "net/social/clan/lobby-rows-core.hpp"
+#include "net/social/ui/rank-badge.hpp"
+#include "net/social/ui/search-rows.hpp"
+#include "net/social/ui/search-rows-core.hpp"
 
 #include <atomic>
 #include <cmath>

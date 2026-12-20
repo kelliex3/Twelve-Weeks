@@ -6,7 +6,7 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/anim/paired.hpp"
-#include "net/social/clanperk.hpp"
+#include "net/social/clan/clanperk.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 

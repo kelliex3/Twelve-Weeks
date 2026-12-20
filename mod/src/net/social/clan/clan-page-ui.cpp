@@ -3,10 +3,10 @@
 // Pure rules: clan-page-core.hpp (tabs / grids / clipping), mission-core.hpp
 // (pick-due / pick-locked / mission rows / goals / event payouts).
 
-#include "clan-page-ui.hpp"
+#include "net/social/clan/clan-page-ui.hpp"
 
-#include "clan-page-core.hpp"
-#include "clan-page-data.hpp"
+#include "net/social/clan/clan-page-core.hpp"
+#include "net/social/clan/clan-page-data.hpp"
 #include "mission.hpp"
 #include "mission-core.hpp"
 

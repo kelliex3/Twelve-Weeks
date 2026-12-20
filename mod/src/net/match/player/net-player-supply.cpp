@@ -15,7 +15,7 @@
 #include "net-common.hpp"
 #include "engine/character/backpack-prop.hpp"
 #include "engine/character/armor-rig.hpp"
-#include "net/social/clanperk.hpp"
+#include "net/social/clan/clanperk.hpp"
 #include "net/ui/customize-compose.hpp"
 #include "net/online/session/net-session.hpp"
 

@@ -4,7 +4,7 @@
 // tab switch, the ask order / section schedule and the stats reply settle.
 // Included by clan-page-core.hpp after the data model.
 
-#include "clan-page-core.hpp"
+#include "net/social/clan/clan-page-core.hpp"
 
 namespace net::clan::page {
 

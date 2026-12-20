@@ -3,8 +3,8 @@
 // private GUI pak is absent, which is the ext's "no widgets -> toast" signal);
 // no detours, no raw text hooks and no duplicate chat-pause ownership.
 
-#include "clancard.hpp"
-#include "clanperk.hpp"
+#include "net/social/clan/clancard.hpp"
+#include "net/social/clan/clanperk.hpp"
 
 #include "log.hpp"          // TO1_LOG / SID / AUDIO must precede engine/script.hpp
 #include "boot.hpp"

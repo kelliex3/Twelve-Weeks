@@ -7,7 +7,7 @@
 #include "net-protocol.hpp"
 #include "net/online/daemon/daemon-rpc.hpp"
 #include "net-account.hpp"
-#include "net/social/clan-page-core.hpp"
+#include "net/social/clan/clan-page-core.hpp"
 #include "net/social/mission.hpp"
 #include "log.hpp"
 

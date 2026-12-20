@@ -47,9 +47,9 @@
 #include "net/ui/net-gui2.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/audio/vox/voice.hpp"
-#include "net/social/friends-state.hpp"
-#include "net/social/friends13.hpp"
-#include "net/social/rank-badge.hpp"
+#include "net/social/friends/friends-state.hpp"
+#include "net/social/friends/friends13.hpp"
+#include "net/social/ui/rank-badge.hpp"
 
 #include <windows.h>
 

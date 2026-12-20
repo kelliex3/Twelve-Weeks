@@ -11,9 +11,9 @@
 // group makes Available() false, so choose keeps the old end card and this
 // owner never writes a widget.
 
-#include "clanend.hpp"
+#include "net/social/clan/clanend.hpp"
 
-#include "clanend-core.hpp"
+#include "net/social/clan/clanend-core.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (MENU2 uses it)
 #include "boot.hpp"
@@ -25,8 +25,8 @@
 #include "engine/script/script.hpp" // MENU2 / MenuStack
 #include "engine/script/ui/widget.hpp"
 #include "net/online/daemon/clan-state.hpp"
-#include "net/social/clan-page-core.hpp"  // T_JR
-#include "net/social/clan-page-data.hpp"
+#include "net/social/clan/clan-page-core.hpp"  // T_JR
+#include "net/social/clan/clan-page-data.hpp"
 #include "net/ui/choose.hpp"
 
 #include <windows.h>

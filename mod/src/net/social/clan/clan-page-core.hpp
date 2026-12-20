@@ -8,7 +8,7 @@
 // standalone. The runtime asker lives in clan-page-data.*; every NR widget
 // write in clan13.c stays ext-owned (the mod has no to1/clan13 page).
 
-#include "clanend-core.hpp"
+#include "net/social/clan/clanend-core.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -428,4 +428,4 @@ namespace net::clan::page {
 } // namespace net::clan::page
 
 // the rules (split out of this header)
-#include "clan-page-rules.hpp"
+#include "net/social/clan/clan-page-rules.hpp"

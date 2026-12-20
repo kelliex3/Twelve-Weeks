@@ -21,7 +21,7 @@
 #include "engine/script/script.hpp"
 #include "engine/input/text-input.hpp"
 #include "net/match/flow/match-liveness.hpp"
-#include "net/social/clanperk.hpp"
+#include "net/social/clan/clanperk.hpp"
 #include "net/match/weapons/gunlimit.hpp"
 #include "net/match/weapons/gunlimit-core.hpp"
 #include "net/ui/denynote.hpp"

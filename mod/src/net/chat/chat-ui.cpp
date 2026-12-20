@@ -16,7 +16,7 @@
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/online/daemon/report/report.hpp"
-#include "net/social/friends13.hpp"
+#include "net/social/friends/friends13.hpp"
 
 #include <algorithm>
 #include <cstdio>

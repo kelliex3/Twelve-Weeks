@@ -9,8 +9,8 @@
 //     skipped, exactly as ext cp_voice_tick skips an unreadable wave;
 //   - the gear-up lsPerk row: GearUpLine() returns the text for a future owner.
 
-#include "clanperk.hpp"
-#include "clancard.hpp"
+#include "net/social/clan/clanperk.hpp"
+#include "net/social/clan/clancard.hpp"
 
 #include "log.hpp"          // TO1_LOG / SID / AUDIO must precede engine/script.hpp
 #include "boot.hpp"
