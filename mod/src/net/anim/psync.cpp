@@ -3,8 +3,8 @@
 #include "net/anim/anim.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "sid/sid-name.hpp"
-#include "net/anim/pairshift.hpp"
-#include "psync.hpp"
+#include "net/protocol/pairshift.hpp"
+#include "net/protocol/psync.hpp"
 
 #include "boot.hpp"
 #include "engine/core/time/frame.hpp"

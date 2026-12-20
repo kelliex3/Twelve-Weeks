@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include "engine/core/math.hpp"
 
 #include <cstddef>
@@ -20,7 +21,7 @@ namespace net::match::itemspots::core {
     inline constexpr int kIspSatPct = 12;
     inline constexpr int kIspSatParts = 100;
     inline constexpr int kIspSatMax = 6;
-    inline constexpr int kMsgIspot = 0x68;
+    inline constexpr int kMsgIspot = NEVT_ISPOT;
     inline constexpr int kIspTabChunk = 56;
     inline constexpr float kIspPickupUp = 0.06f;
 

@@ -77,6 +77,12 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kPairedSetHp  = 0x1fecf70;  // set hp (PairedHooks_SetHp)
     inline constexpr std::uintptr_t kPairedDead   = 0x500b0;    // peer dead (PairedHooks_PeerDead)
 
+    // ---- boot level / package lifecycle (loader/boot.cpp) -----------------------------
+    inline constexpr std::uintptr_t kBootLevelReset        = 0x1B98130;  // level reset
+    inline constexpr std::uintptr_t kInteractiveLogoutLevel = 0x13D75B0; // (level)
+    inline constexpr std::uintptr_t kFreeBackground        = 0x1E99EA0;  // (levelMgr, background)
+    inline constexpr std::uintptr_t kPreparePackageLogout  = 0x1A50620;  // (packageMgr, package)
+
     // ---- pull-out supine hooks (net/match/melee/melee-pullout-supine.cpp) --------------
     inline constexpr std::uintptr_t kSetSupine = 0xa68270;  // CharacterProne::SetSupine(cp, u8 on)
     inline constexpr std::uintptr_t kGoProne   = 0xcdcf90;  // GoProne(ctrl, int mode, u8, u8, float, u8)

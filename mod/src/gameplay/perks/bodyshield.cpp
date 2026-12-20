@@ -3,7 +3,7 @@
 
 #include "gameplay/perks/bodyshield.hpp"
 
-#include "gameplay/perks/bodyshield-core.hpp"
+#include "net/protocol/bodyshield-core.hpp"
 
 #include "boot.hpp"
 #include "engine/script/anim/anim-prims.hpp"
@@ -16,7 +16,7 @@
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-hooks.hpp"
 #include "net/match/downed/downed-state.hpp"

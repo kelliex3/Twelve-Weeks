@@ -8,7 +8,7 @@
 
 #include "gameplay/melee/duel/melee-duel-parry-internal.hpp"
 #include "engine/core/time/perf.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -20,14 +20,14 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "engine/script/entity/local-player.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/player/net-player.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "net/online/net-session.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "engine/input/pad/padinject.hpp"
-#include "net/anim/pairshift.hpp"
+#include "net/protocol/pairshift.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee/dodge/melee-dodge.hpp"

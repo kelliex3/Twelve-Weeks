@@ -571,7 +571,7 @@ namespace gameplay::melee {
                 s_execution.syncSent = true;
                 ExecutionEvent evt{};
                 evt.victimSlot = static_cast<uint8_t>(s_execution.slot);
-                evt.moveSID = sync;
+                evt.moveSid = sync;
 
                 net::session::SendEvent(NEVT_PLAYER_EXECUTION, evt,
                     static_cast<uint8_t>(s_execution.slot));

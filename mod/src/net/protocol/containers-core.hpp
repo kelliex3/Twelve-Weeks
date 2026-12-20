@@ -8,6 +8,7 @@
 // client agrees without per-roll traffic. The seed is host-authoritative; only "taken"
 // is replicated. The owner handles time, trust, spawning and entity lifetime.
 
+#include "net/protocol/net-protocol.hpp"
 #include "engine/core/math.hpp"
 
 #include <cmath>
@@ -17,7 +18,7 @@
 
 namespace net::match::containers::core {
 
-    inline constexpr uint8_t kMsgCLOOT = 0x66;
+    inline constexpr uint8_t kMsgCLOOT = NEVT_CLOOT;
     inline constexpr int kCL_MAX = 16;                 // containers per map (13 is the most: Downtown)
     inline constexpr int kCL_START_MS = 8000;          // after the match goes live
     inline constexpr int kCL_MIN_S = 120;              // re-roll delay, 120..150 s

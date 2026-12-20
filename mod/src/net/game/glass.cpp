@@ -3,7 +3,7 @@
 #include <winsock2.h>
 #include <windows.h>
 
-#include "glass.hpp"
+#include "net/protocol/glass.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
 #include "engine/core/config/flag.hpp"
@@ -266,7 +266,7 @@ namespace net::glass {
 
             alignas(32) uint8_t out[0x100] = {};
             alignas(16) uint8_t snd[16] = {};
-            EventTarget tgt{ slot, obj->id, 0 };
+            EventTarget tgt{ {}, slot, obj->id, 0 };   // {} = the EngineObject base
             EventArg al[4] = {};
 
             for (int i = 0; i < nargs && i < 3; i++) {

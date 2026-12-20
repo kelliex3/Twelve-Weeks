@@ -3,9 +3,9 @@
 // public surface is melee-duel-parry.hpp.
 
 #include "gameplay/melee/duel/melee-duel-parry-internal.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "net/audio/vox/vox-effort.hpp"
-#include "net/anim/pairshift.hpp"
+#include "net/protocol/pairshift.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "gameplay/perks/skill-sync-core.hpp"
 #include "gameplay/perks/skill-sync.hpp"
@@ -16,7 +16,7 @@
 #include "engine/script/anim/anim-prims.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"

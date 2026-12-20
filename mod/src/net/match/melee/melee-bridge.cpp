@@ -1,6 +1,6 @@
 // ported integration seams for the pure melee cores (see melee-bridge.hpp)
 
-#include "net/match/melee/melee-bridge.hpp"
+#include "net/protocol/melee-bridge.hpp"
 
 #include "engine/core/time/frame.hpp"
 #include "engine/core/config/flag.hpp"
@@ -11,7 +11,7 @@
 #include "log.hpp"
 #include "net/online/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/anim/paired.hpp"
 #include "gameplay/melee/camera/melee-camcont.hpp"
 #include "gameplay/melee/drop/melee-drop.hpp"
@@ -25,7 +25,7 @@
 #include "gameplay/melee/env/melee-stagger.hpp"
 #include "net/game/net-engine.hpp"
 #include "net/game/net-replication.hpp"
-#include "net/match/melee/hit-rel.hpp"
+#include "net/protocol/hit-rel.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
@@ -44,12 +44,12 @@
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
 #include "gameplay/melee/duel/melee-duel-stance.hpp"
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "gameplay/melee/dodge/melee-qte.hpp"
 #include "gameplay/melee/duel/melee-exchange.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "gameplay/melee/env/melee-tell.hpp"
-#include "gameplay/melee/take/wpnbreak.hpp"
+#include "net/protocol/wpnbreak.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
@@ -660,6 +660,13 @@ namespace net::match::melee_bridge {
         }
 
         void OnArmorHit(const EventArgs& a) { gameplay::armor::HitRecv(a.sender, a.data, a.size); }
+        // ext FinisherEndRecv: abort the attacker's melee on its puppet.
+        void OnFinisherEnd(const EventArgs& a)
+        {
+            const uint64_t puppet = NetPlayers::BySlot(a.sender).npcSid;
+            if (puppet)
+                (void)MELEE::ABORT_ACTION(puppet);
+        }
         void OnArmor(const EventArgs& a)    { gameplay::armor::ArmorRecv(a.sender, a.data, a.size); }
         void OnPairTest(const EventArgs& a) { gameplay::pairtest::Recv(a.sender, a.data, a.size); }
         void OnMv3(const EventArgs& a)      { gameplay::mv3_glue::Recv(a.sender, a.data, a.size); }
@@ -675,6 +682,7 @@ namespace net::match::melee_bridge {
             { NEVT_HITREACT2,    &OnHitReact },
             { NEVT_MEX,          &OnMex },
             { NEVT_ARMOR_HIT,    &OnArmorHit },
+            { NEVT_FINISHER_END, &OnFinisherEnd },
             { NEVT_ARMOR,        &OnArmor },
             { NEVT_PAIRTEST,     &OnPairTest },
             { NEVT_MV3,          &OnMv3 },

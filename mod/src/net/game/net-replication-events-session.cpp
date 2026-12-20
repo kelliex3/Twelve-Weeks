@@ -35,7 +35,7 @@ namespace net::replication::events {
         {
             VoxLineEvent evt;
             if (!ReadPod(c.data, c.size, evt)) return;
-            net::vox::HandleLine(evt.speakerSlot, evt.lineSID);
+            net::vox::HandleLine(evt.speakerSlot, evt.lineSid);
         }
 
         void EvtMarkPlayer(Ctx& c)
@@ -110,7 +110,7 @@ namespace net::replication::events {
 
             const int killerSlot = (evt.killerSlot == kInvalidSlot) ? -1 : static_cast<int>(evt.killerSlot);
             net::replication::ApplyConfirmedDeath(static_cast<int>(evt.victimSlot), killerSlot,
-                                                  evt.weaponSID, evt.headshotKill != 0);
+                                                  evt.weaponSid, evt.headshotKill != 0);
         }
 
         void EvtMatchTimerSync(Ctx& c)
@@ -143,8 +143,22 @@ namespace net::replication::events {
 
     } // namespace
 
+        // ext MSG_INTRO_GUARD 0x6F: the sender's intro runs (re-sent every 0.5 s)
+        // or is over - kept per slot so the intro consumers can hold.
+        uint8_t g_introRunning[kMaxNetPlayers] = {};
+
+        void EvtIntroGuard(Ctx& c)
+        {
+            if (c.size < sizeof(IntroGuardMsg)) return;
+            if (c.senderSlot < 0 || c.senderSlot >= kMaxNetPlayers) return;
+            IntroGuardMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            g_introRunning[c.senderSlot] = m.running ? 1 : 0;
+        }
+
     void RegisterSessionEvents()
     {
+        Register(static_cast<uint8_t>(NEVT_INTRO_GUARD), EvtIntroGuard, "intro_guard");
         Register(static_cast<uint8_t>(NEVT_MATCH_OVER),        EvtMatchOver,         "match_over");
         Register(static_cast<uint8_t>(NEVT_VOX_LINE),          EvtVoxLine,           "vox_line");
         Register(static_cast<uint8_t>(NEVT_MARK_PLAYER),       EvtMarkPlayer,        "mark_player");

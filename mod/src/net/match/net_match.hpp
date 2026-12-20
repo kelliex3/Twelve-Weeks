@@ -21,7 +21,7 @@
 #include "net/match/flow/kick-state.hpp"
 #include "net/match/flow/lms.hpp"
 #include "net/match/items/medkits.hpp"
-#include "net/match/melee/melee-bridge.hpp"
+#include "net/protocol/melee-bridge.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "net/match/presentation/mp-snow.hpp"
 #include "net/match/presentation/nametag.hpp"

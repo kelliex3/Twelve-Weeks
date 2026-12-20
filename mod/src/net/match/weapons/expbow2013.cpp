@@ -3,7 +3,7 @@
 #include "net/match/weapons/expbow2013.hpp"
 
 #include "net/match/weapons/expbow2013-core.hpp"
-#include "net/match/weapons/explosives2013-core.hpp"
+#include "net/protocol/explosives2013-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp"             // TO1_LOG before engine/script.hpp

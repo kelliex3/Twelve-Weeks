@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 
 // pairtest.c: automated paired-move test harness (dev only). A (attacker) reads
@@ -11,7 +12,7 @@
 // engine (job parsing, placement, the per-move state machine) is a later pass.
 namespace gameplay::pairtest {
 
-    inline constexpr uint8_t kMsgPairtest = 0x92;
+    inline constexpr uint8_t kMsgPairtest = NEVT_PAIRTEST;
     inline constexpr int kMaxJob = 64;
 
     enum JobKind : int { kExec = 1, kShiv, kTakedown, kRevive, kDodge };

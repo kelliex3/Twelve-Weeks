@@ -22,11 +22,11 @@
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/env/melee-npcwind.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
-#include "gameplay/melee/take/wpnbreak.hpp"
-#include "net/match/melee/melee-bridge.hpp"
+#include "net/protocol/wpnbreak.hpp"
+#include "net/protocol/melee-bridge.hpp"
 
 #include <bit>
 #include <cmath>

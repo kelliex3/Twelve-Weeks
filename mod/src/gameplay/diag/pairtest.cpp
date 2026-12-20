@@ -565,7 +565,7 @@ namespace gameplay::pairtest {
                 } else {
                     // the type-3 hit payload (we are winmm now): the protocol's own struct
                     PlayerDamageEvent hit{};
-                    hit.weaponSID = SID("abby-unarmed");
+                    hit.weaponSid = SID("abby-unarmed");
                     hit.damage = 150.0f;
                     net::session::SendEventRaw(static_cast<uint8_t>(NEVT_TAKE_DAMAGE),
                         reinterpret_cast<const uint8_t*>(&hit), sizeof hit,

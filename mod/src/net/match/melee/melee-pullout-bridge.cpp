@@ -61,8 +61,8 @@ namespace net::match::melee_pullout_bridge {
             if (!NativeOwner() || slot >= kMaxNetPlayers)
                 return;
             PlayerDamageEvent evt{};
-            evt.weaponSID = SID("abby-unarmed");
-            evt.weaponAmmoSID = 0;
+            evt.weaponSid = SID("abby-unarmed");
+            evt.weaponAmmoSid = 0;
             evt.damage = damage;
             evt.lethalClaim = lethal ? 1 : 0;
             evt.headshot = 0;

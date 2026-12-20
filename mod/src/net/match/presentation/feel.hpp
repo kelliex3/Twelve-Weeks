@@ -15,14 +15,15 @@
 // All nine sidecars are read-only. The victim decides its own reaction and
 // broadcasts the 2-byte clip id / flags packet on kBroadcastSlot (0xFF).
 
-#include "net/match/presentation/feel-core.hpp"
+#include "net/protocol/net-protocol.hpp"
+#include "net/protocol/feel-core.hpp"
 
 #include <cstdint>
 
 namespace net::match::feel {
 
     // ext MSG_HITREACT: [u8 clip id 0..18][u8 flags, bit0 = heavy].
-    inline constexpr uint8_t kMsgHitReact = 0x73;
+    inline constexpr uint8_t kMsgHitReact = NEVT_HITREACT;
     inline constexpr uint8_t kBroadcastSlot = 0xFF;
 
     void Install();

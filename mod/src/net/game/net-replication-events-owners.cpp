@@ -1,9 +1,10 @@
 // net-replication-events-owners.cpp - the receive events that only forward to
 // their native owner (a first domain of the net-replication registry split).
 
+#include "engine/core/time/frame.hpp"
 #include "net-replication-events.hpp"
 
-#include "glass.hpp"
+#include "net/protocol/glass.hpp"
 #include "kill-feed.hpp"
 #include "net/ui/kill-feed-icons.hpp"
 #include "net-protocol.hpp"
@@ -108,8 +109,51 @@ namespace net::replication::events {
 
     } // namespace
 
+        // ext MSG_PSTOW 0x6A: the sender's loadout guns (kept per slot, latest sequence).
+        PstowMsg g_pstow[kMaxNetPlayers] = {};
+        uint8_t  g_pstowSeq[kMaxNetPlayers] = {};
+
+        void EvtPstow(Ctx& c)
+        {
+            if (c.size < sizeof(PstowMsg)) return;
+            if (c.senderSlot < 0 || c.senderSlot >= kMaxNetPlayers) return;
+            PstowMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            if (g_pstowSeq[c.senderSlot] && static_cast<int8_t>(m.seq - g_pstowSeq[c.senderSlot]) <= 0)
+                return;                     // an older copy
+            g_pstowSeq[c.senderSlot] = m.seq;
+            g_pstow[c.senderSlot] = m;
+        }
+
+        // ext MSG_UPGSYNC 0x96: the sender's weapon upgrades (on change, every
+        // 3 s and on a resync), kept per slot.
+        inline constexpr int kUpgMax = 8;
+        struct UpgSlot { uint8_t n = 0; UpgRow row[kUpgMax] = {}; uint64_t ms = 0; };
+        UpgSlot g_upg[kMaxNetPlayers] = {};
+
+        void EvtUpgSync(Ctx& c)
+        {
+            if (c.size < sizeof(UpgSyncHeader)) return;
+            if (c.senderSlot < 0 || c.senderSlot >= kMaxNetPlayers) return;
+            UpgSyncHeader h{};
+            std::memcpy(&h, c.data, sizeof h);
+            if (h.ver != 1) return;
+            const int avail = (static_cast<int>(c.size) - 2) / static_cast<int>(sizeof(UpgRow));
+            int n = h.n < avail ? h.n : avail;
+            if (n > kUpgMax) n = kUpgMax;
+            UpgSlot& s = g_upg[c.senderSlot];
+            s.n = static_cast<uint8_t>(n);
+            for (int i = 0; i < n; ++i) {
+                std::memcpy(&s.row[i], c.data + 2 + i * sizeof(UpgRow), sizeof(UpgRow));
+                if (s.row[i].level < 1 || s.row[i].level > 2) s.row[i].level = 1;
+            }
+            s.ms = ::engine::frame::Ms();
+        }
+
     void RegisterOwnerEvents()
     {
+        Register(static_cast<uint8_t>(NEVT_UPGSYNC), EvtUpgSync, "upg_sync");
+        Register(static_cast<uint8_t>(NEVT_PSTOW), EvtPstow, "pstow");
         Register(static_cast<uint8_t>(NEVT_VOICE),        EvtVoice,       "voice");
         Register(static_cast<uint8_t>(NEVT_SCOPE_GLINT),  EvtScopeGlint,  "scopeglint");
         Register(static_cast<uint8_t>(NEVT_GLASS),        EvtGlass,       "glass");

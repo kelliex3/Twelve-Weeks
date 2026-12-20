@@ -208,6 +208,10 @@ namespace {
             return false;
         }
         const uint64_t now = Now();
+        // ext: a standing finisher on us is protected past the down - no
+        // supine get-up half while the guard runs ("after a finisher there is no fall").
+        if (FinisherGuardActive(now))
+            supine = false;
         g_down = true;
         g_state = kStateDown;
         g_localDying = false;             // a fresh down is "crawling", never "dying"
@@ -651,6 +655,24 @@ namespace {
         std::fill_n(g_holds[slot], kMaxPeers, Hold{});
         if (g_localReviver == slot)
             ClearLocalReviverHold();
+    }
+
+} // namespace net::match::downed
+
+namespace net::match::downed {
+
+    namespace {
+        uint64_t g_finGuardUntilMs = 0;
+    }
+
+    void NoteFinisherGuard(uint64_t untilMs)
+    {
+        g_finGuardUntilMs = untilMs;
+    }
+
+    bool FinisherGuardActive(uint64_t nowMs) noexcept
+    {
+        return g_finGuardUntilMs && nowMs < g_finGuardUntilMs;
     }
 
 } // namespace net::match::downed

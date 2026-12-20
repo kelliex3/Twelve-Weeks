@@ -4,7 +4,7 @@
 // and durations via engine::anim::Duration (ext psync_dur); plain-gate fallback
 // when no profile is verified. `t2r-no-pair-shift.txt` restores old behaviour.
 
-#include "pairshift.hpp"
+#include "net/protocol/pairshift.hpp"
 #include "pairshift-core.hpp"
 #include "boot.hpp"
 #include "engine/script/anim/anim-prims.hpp"

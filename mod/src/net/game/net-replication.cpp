@@ -23,7 +23,7 @@
 #include "net-gui2.hpp"
 #include "scopeglint.hpp"
 #include "notify.hpp"
-#include "glass.hpp"
+#include "net/protocol/glass.hpp"
 #include "net/game/peertrust.hpp"
 #include "engine/core/weapon-def.hpp"
 #include "net/match/weapons/gunlimit.hpp"
@@ -40,13 +40,13 @@
 #include "net/match/flow/dedicated.hpp"
 #include "net/audio/vox/voice.hpp"
 #include "net/audio/world/voipspike.hpp"
-#include "net/match/melee/melee-bridge.hpp"
+#include "net/protocol/melee-bridge.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "net/match/items/gift.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/input/text-input.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/perks/bodyshield.hpp"
 #include "gameplay/melee/dodge/dcounter.hpp"
@@ -81,11 +81,11 @@
 #include "gameplay/diag/holster-trace.hpp"
 #include "gameplay/diag/fallprobe.hpp"
 #include "gameplay/dev/bot.hpp"
-#include "gameplay/melee/take/wpnbreak.hpp"
+#include "net/protocol/wpnbreak.hpp"
 #include "gameplay/armor.hpp"
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
-#include "net/anim/pairshift.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/pairshift.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/downed/downed-bridge.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
@@ -337,10 +337,10 @@ namespace net::replication {
     // No new event and no protocol change: inMelee and meleeAction are already in every state
     // packet, and inMelee is the same `character-in-melee-attack?` the victim's own half uses
     // to decide the move is over. It therefore goes false on exactly the right frame.
-    static bool DeathIsAnimated(const NetPlayer& p, uint64_t weaponSID)
+    static bool DeathIsAnimated(const NetPlayer& p, uint64_t weaponSid)
     {
         return p.hasState && p.State().inMelee != 0 &&
-            weaponSID != 0 && p.State().meleeAction == weaponSID;
+            weaponSid != 0 && p.State().meleeAction == weaponSid;
     }
 
     static void NoteRespawn(int netSlot)
@@ -1196,7 +1196,7 @@ namespace net::replication {
         s_wasPressingListen = holdingListen;
     }
 
-    void ApplyConfirmedDeath(int victimSlot, int killerSlot, uint64_t weaponSID, bool headshot)
+    void ApplyConfirmedDeath(int victimSlot, int killerSlot, uint64_t weaponSid, bool headshot)
     {
         if (victimSlot < 0 || victimSlot >= kMaxNetPlayers) return;
         const int mySlot = net::session::MySlot();
@@ -1210,7 +1210,7 @@ namespace net::replication {
             : (killerSlot == mySlot ? net::session::LocalName()
                 : NetPlayers::BySlot(killerSlot).name);
 
-        const char* weaponName = NdGameSdk::Sidbase::StringIdToStringInternal(weaponSID);
+        const char* weaponName = NdGameSdk::Sidbase::StringIdToStringInternal(weaponSid);
 
         // Ext death-vocal arm sites: a headshot death is a forced, immediate gargle
         // on our own body (the paired Death-enter / execution-beg path) and a short
@@ -1229,7 +1229,7 @@ namespace net::replication {
 
         //SPAWN AMMO ON KILL - only for the clien who just killed an enemy, and if it wasn't a suicide
         if (haveKiller && killerSlot == mySlot && victimSlot != mySlot) {
-            SpawnItemFromKill(killerSlot, victimSlot, weaponSID);
+            SpawnItemFromKill(killerSlot, victimSlot, weaponSid);
         }
 
         if (haveKiller && killerSlot == mySlot && victimSlot != mySlot && !NetPlayers::SlotIsFriendly(victimSlot))
@@ -1241,7 +1241,7 @@ namespace net::replication {
         const bool iconFeed = net::ui::killfeed::Active();
         net::ui::killfeed::OnKill(
             static_cast<uint8_t>(victimSlot), static_cast<uint8_t>(killerSlot),
-            haveKiller, weaponSID, victimName, killerName,
+            haveKiller, weaponSid, victimName, killerName,
             (victimSlot == mySlot) || NetPlayers::SlotIsFriendly(victimSlot),
             (killerSlot == mySlot) || NetPlayers::SlotIsFriendly(killerSlot));
         if (!iconFeed) {
@@ -1265,7 +1265,7 @@ namespace net::replication {
             // which a THIRD party has no other way to know. Without it a bystander sees the
             // victim ragdoll a fraction of a second into a two-second animation, because the
             // kill confirms long before the move ends and a dead puppet gets no anim replay.
-            const bool animated = DeathIsAnimated(victim, weaponSID);
+            const bool animated = DeathIsAnimated(victim, weaponSid);
             if (gameplay::melee::PuppetFrozenForExecution(victimSlot) || animated) {
                 s_deathPending[victimSlot] = true;
                 s_deathAnimated[victimSlot] = animated;
@@ -1286,7 +1286,7 @@ namespace net::replication {
             // Native death card credit: the same confirmed kill the mod already uses
             // for the kill feed / banner. Ext's live lobby-credit fallback stays in
             // ext while it is the bridge; no extra wire event is sent.
-            net::ui::death_ui::NoteDeath(killerSlot, weaponSID, killerName);
+            net::ui::death_ui::NoteDeath(killerSlot, weaponSid, killerName);
             // Native du_edge_note: the confirmed lethal kill is the earliest reliable
             // signal (the engine's Death state can lead an execution's kill frame).
             {
@@ -1298,7 +1298,7 @@ namespace net::replication {
                     exec ? net::ui::death_ui::core::EdgeKind::Execution
                          : fire ? net::ui::death_ui::core::EdgeKind::MolotovBurn
                                 : net::ui::death_ui::core::EdgeKind::DownedLethal,
-                    ::GetTickCount64(), killerSlot, weaponSID);
+                    ::GetTickCount64(), killerSlot, weaponSid);
             }
             if (haveKiller && killerSlot != mySlot) {
                 LocalState().killerSlot = killerSlot;
@@ -1475,7 +1475,7 @@ namespace net::replication {
         }
     }
 
-    void SpawnItemFromKill(int killerSlot, int victimSlot, StringId64 weaponSID)
+    void SpawnItemFromKill(int killerSlot, int victimSlot, StringId64 weaponSid)
     {
         StringId64 victimEntiySID = NetPlayers::BySlot(victimSlot).npcSid;
 
@@ -1493,11 +1493,11 @@ namespace net::replication {
 
         //get ammo type from weapon used to execute the kill. to be replaced with a needs system
 
-        StringId64 ammoType = WEAPON::DEFAULT_AMMO_ID(weaponSID);
+        StringId64 ammoType = WEAPON::DEFAULT_AMMO_ID(weaponSid);
 
         const char* ammoTypeName = NdGameSdk::Sidbase::StringIdToStringInternal(ammoType);
 
-        TO1_LOG("[NetPlayer] Ammo type for %s is %s\n", NdGameSdk::Sidbase::StringIdToStringInternal(weaponSID), ammoTypeName);
+        TO1_LOG("[NetPlayer] Ammo type for %s is %s\n", NdGameSdk::Sidbase::StringIdToStringInternal(weaponSid), ammoTypeName);
 
         if (!ammoType)
         {
@@ -1505,7 +1505,7 @@ namespace net::replication {
             return;
         }
 
-        int weaponTotalAmmo = WEAPON::GET_TOTAL_AMMO(weaponSID);
+        int weaponTotalAmmo = WEAPON::GET_TOTAL_AMMO(weaponSid);
 
         MatchState rubberbandingState = CalculateRubberbandingTeamState(killerSlot, victimSlot);
 
@@ -1548,34 +1548,34 @@ namespace net::replication {
         //   covers deaths nobody claimed (bleed-out, a fall right after a fight).
         // 3. Otherwise nobody: an environmental death, which still shows in the feed.
         int   killerSlot = -1;
-        uint64_t weaponSID = 0;
+        uint64_t weaponSid = 0;
         bool   headshot = false;
 
         auto& L = LocalState();
         if (L.firstLethalSlot >= 0) {
             killerSlot = L.firstLethalSlot;
-            weaponSID = L.firstLethalWeapon;
+            weaponSid = L.firstLethalWeapon;
             headshot = L.firstLethalHead;
         }
         else if (L.lastDamagerSlot >= 0 &&
             (NowSec() - L.lastDamageAt) <= kDamageCreditWindowSec) {
             killerSlot = L.lastDamagerSlot;
-            weaponSID = L.lastDamageWeapon;
+            weaponSid = L.lastDamageWeapon;
             headshot = L.lastDamageHead;
         }
 
         PlayerDeathEvent death{};
-        death.weaponSID = weaponSID;
+        death.weaponSid = weaponSid;
         death.headshotKill = headshot ? 1 : 0;  // the SHOOTER saw the hit zone and sent it to us
         death.victimSlot = static_cast<uint8_t>(mySlot);
         death.killerSlot = (killerSlot >= 0) ? static_cast<uint8_t>(killerSlot) : kInvalidSlot;
         net::session::SendEvent(NEVT_PLAYER_DEATH, death);
 
-        ApplyConfirmedDeath(mySlot, killerSlot, weaponSID, headshot);
+        ApplyConfirmedDeath(mySlot, killerSlot, weaponSid, headshot);
 
         gameplay::DeathContext dctx;
         dctx.killerSlot = killerSlot;
-        dctx.weaponSid = weaponSID;
+        dctx.weaponSid = weaponSid;
         dctx.headshot = headshot;
         gameplay::perks::NotifyDeath(dctx);
         gameplay::purchase::OnDeath();

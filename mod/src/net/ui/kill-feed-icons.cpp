@@ -572,10 +572,10 @@ namespace net::ui::killfeed {
     }
 
     void OnKill(uint8_t victimSlot, uint8_t killerSlot, bool haveKiller,
-                uint64_t weaponSID, const char*, const char*,
+                uint64_t weaponSid, const char*, const char*,
                 bool, bool)
     {
-        NoteKillAt(victimSlot, killerSlot, haveKiller, weaponSID, GetTickCount64());
+        NoteKillAt(victimSlot, killerSlot, haveKiller, weaponSid, GetTickCount64());
     }
 
     void NoteDownBegin(uint8_t victim, uint8_t downer)

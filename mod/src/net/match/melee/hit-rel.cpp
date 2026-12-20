@@ -1,6 +1,6 @@
 // ported from tools/ext/t2r-ext.c (reliable one-shot messages / the hitrel section)
 
-#include "net/match/melee/hit-rel.hpp"
+#include "net/protocol/hit-rel.hpp"
 
 #include "net/match/weapons/dragon2013.hpp"
 #include "net/protocol/net-protocol.hpp"

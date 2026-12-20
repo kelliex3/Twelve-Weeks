@@ -4,8 +4,8 @@
 
 #include "gameplay/melee/env/melee-tell.hpp"
 #include "gameplay/melee/dodge/dcounter.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/melee-hit-react.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/anim/paired.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/player/net-player.hpp"

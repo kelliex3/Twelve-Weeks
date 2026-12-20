@@ -62,7 +62,7 @@ namespace net::replication {
 
     void HostGrantRespawn(int slot);
     void ApplyRespawnGrant(int slot, uint64_t spawnerSid, int absTeam);
-    void ApplyConfirmedDeath(int victimSlot, int killerSlot, uint64_t weaponSID, bool headshot);
+    void ApplyConfirmedDeath(int victimSlot, int killerSlot, uint64_t weaponSid, bool headshot);
     uint32_t Ms();
     // ext xb_send (MSG_XBOLT): [state][shoulder][shooter][pull]. Defined in net-replication.cpp.
     void SendCrossbowBolt(uint8_t state, int shooter, bool pulledOut);

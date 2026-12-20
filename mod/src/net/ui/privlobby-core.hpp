@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-daemon-protocol.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -10,7 +11,7 @@
 namespace net::ui::privlobby::core {
 
     // daemon op 0xF8 / 0xF9, version 1.
-    inline constexpr int kOp = 0xF8;
+    inline constexpr int kOp = static_cast<int>(NetDaemonOp::kPrivLobby);
     inline constexpr int kRep = 0xF9;
     inline constexpr int kVer = 1;
 

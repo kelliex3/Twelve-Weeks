@@ -10,7 +10,7 @@
 #include "engine/script/anim/anim-prims.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"

@@ -20,7 +20,7 @@ namespace net::ui::killfeed {
     // OnDownBegin producer is shadow-mode (downed_bridge::kEnabled == false),
     // so no native caller exists yet and the kill answer is the only one sent.
     void OnKill(uint8_t victimSlot, uint8_t killerSlot, bool haveKiller,
-                uint64_t weaponSID, const char* victimName, const char* killerName,
+                uint64_t weaponSid, const char* victimName, const char* killerName,
                 bool victimFriendly, bool killerFriendly);
     void NoteDownBegin(uint8_t victim, uint8_t downer);
     void NoteDownEnd(uint8_t victim);

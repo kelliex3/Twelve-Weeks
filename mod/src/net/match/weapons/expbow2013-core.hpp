@@ -8,6 +8,7 @@
 // only decides what goes on the wire, whether a burst is fresh, and when an
 // unwound arrow has landed.
 
+#include "net/protocol/net-protocol.hpp"
 #include <cmath>
 #include "engine/core/math.hpp"
 #include <cstddef>
@@ -16,7 +17,7 @@
 
 namespace net::match::expbow2013::core {
 
-    inline constexpr uint8_t kMsgBurst = 0x7B;
+    inline constexpr uint8_t kMsgBurst = NEVT_EXPBOW_BURST;
     inline constexpr const char* kCarrier = "pipe-bomb-manny";
     inline constexpr float kBaseHp = 100.0f;
     inline constexpr float kLauncherR1 = 3.25f;

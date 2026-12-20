@@ -1,6 +1,6 @@
 #include "net/match/presentation/flashlight.hpp"
 
-#include "net/match/presentation/flashlight-core.hpp"
+#include "net/protocol/flashlight-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics

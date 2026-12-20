@@ -591,6 +591,11 @@ namespace NPC
 
 namespace MELEE
 {
+    uint64_t ABORT_ACTION(StringId64 entity)
+    {
+        return DC::Call<"abort-melee-action">(entity);
+    }
+
     uint64_t IN_ATTACK(StringId64 entity)
     {
         return DC::Call<"character-in-melee-attack?">(entity);

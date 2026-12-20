@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 
 // Pure core of tools/ext/placedbomb2013.c.
@@ -12,7 +13,7 @@ namespace net::match::placed_bomb::core {
     // capacity / arming / blast
     inline constexpr int kMax = 12;                  // PB_MAX
     inline constexpr int kCapOwner = 3;              // PB_CAP_OWNER
-    inline constexpr int kMsgMine = 0x62;            // MSG_MINE
+    inline constexpr int kMsgMine = NEVT_MINE;            // MSG_MINE
     inline constexpr float kArmS = 1.0f;             // PB_ARM_S
     inline constexpr float kRadius = 3.0f;           // PB_RADIUS
     inline constexpr float kFuseS = 1.25f;           // PB_FUSE_S

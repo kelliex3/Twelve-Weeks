@@ -2,6 +2,10 @@
 // events (crossbow, weather, shot-ray, custom look, interrogation) of the
 // net-replication registry split.
 
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "net/match/flow/match.hpp"
+#include "net/match/flow/factionlook-core.hpp"
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
@@ -180,8 +184,124 @@ namespace net::replication::events {
 
     } // namespace
 
+        // ext MSG_FACTION_LOOK 0x58: a peer's faction look state (applied).
+
+        void EvtFactionLook(Ctx& c)
+        {
+            if (c.size < sizeof(FactionLookMsg)) return;
+            FactionLookMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            // the match-boundary epoch (ext FlTrackState), then the message
+            (void)net::match::factionlook::core::MatchState(net::match::factionlook::core::g_state,
+                static_cast<uint8_t>(net::match::Get().GetPhase()));
+            if (!net::match::factionlook::core::Recv(net::match::factionlook::core::g_state, c.senderSlot, m))
+                return;     // stale / reordered copy
+            TO1_LOG("[FACTIONLOOK] slot %u team %u cur %u next %u seq %u\n",
+                static_cast<unsigned>(c.senderSlot), static_cast<unsigned>(m.team),
+                static_cast<unsigned>(m.cur), static_cast<unsigned>(m.next),
+                static_cast<unsigned>(m.seq));
+        }
+
+        // ext MSG_BOMB_BURST 0x6B: the sender's nail bomb burst at a point.
+        uint64_t g_bombBurstMs = 0;
+        float    g_bombBurstPos[3] = {};
+        uint64_t g_bombBurstSid = 0;
+
+        void EvtBombBurst(Ctx& c)
+        {
+            if (c.size < sizeof(BombBurstMsg)) return;
+            BombBurstMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            if (!(m.pos[0] == m.pos[0]) || !(m.pos[1] == m.pos[1]) || !(m.pos[2] == m.pos[2]))
+                return;                     // NaN point
+            g_bombBurstMs = ::engine::frame::Ms();
+            std::memcpy(g_bombBurstPos, m.pos, sizeof g_bombBurstPos);
+            g_bombBurstSid = m.projectileSid;
+        }
+
+        // ext MSG_HITFX 0x6D: the victim reports that our throwable hit them -
+        // the hit marker, rate-limited to one per sender per 400 ms.
+        uint64_t g_hitFxLast[kMaxNetPlayers] = {};
+        uint8_t  g_hitFxKind = 0;
+
+        void EvtHitFx(Ctx& c)
+        {
+            if (c.size < sizeof(HitFxMsg)) return;
+            if (c.senderSlot < 0 || c.senderSlot >= kMaxNetPlayers) return;
+            HitFxMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            if (m.kind < 1 || m.kind > 3) return;
+            const uint64_t now = ::engine::frame::Ms();
+            if (now - g_hitFxLast[c.senderSlot] < 400) return;
+            g_hitFxLast[c.senderSlot] = now;
+            g_hitFxKind = m.kind;      // the hit marker colour/weapon by kind
+        }
+
+        // ext MSG_STUN_REST 0x7C: the sender's stun / smoke bomb rests at a
+        // spot - our copy of it is moved there so its burst matches.
+        struct StunRest { uint64_t sid = 0; float pos[3] = {}; uint64_t ms = 0; };
+        StunRest g_stunRest;
+
+        void EvtStunRest(Ctx& c)
+        {
+            if (::engine::flag::Present("t2r-no-stun-rest-sync.txt")) return;
+            if (c.size < sizeof(StunRestMsg)) return;
+            StunRestMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            if (!(m.pos[0] == m.pos[0]) || !(m.pos[1] == m.pos[1]) || !(m.pos[2] == m.pos[2]))
+                return;                    // NaN point
+            g_stunRest.sid = m.sid;
+            std::memcpy(g_stunRest.pos, m.pos, sizeof g_stunRest.pos);
+            g_stunRest.ms = ::engine::frame::Ms();
+        }
+
+        // ext MSG_BOMB_TRACK 0x7D: the sender's live bomb position / velocity,
+        // so the receivers' copy follows the thrower's physics.
+        struct BombTrack { uint64_t sid = 0; float pos[3] = {}; float vel[3] = {}; uint64_t ms = 0; };
+        BombTrack g_bombTrack[8] = {};
+        int       g_bombTrackNext = 0;
+
+        void EvtBombTrack(Ctx& c)
+        {
+            if (c.size < sizeof(BombTrackMsg)) return;
+            BombTrackMsg m{};
+            std::memcpy(&m, c.data, sizeof m);
+            for (int i = 0; i < 3; ++i)
+                if (!(m.pos[i] == m.pos[i]) || !(m.vel[i] == m.vel[i])) return;   // NaN
+            // the newest row per sid
+            BombTrack* row = nullptr;
+            for (BombTrack& r : g_bombTrack)
+                if (r.sid == m.sid) { row = &r; break; }
+            if (!row) { row = &g_bombTrack[g_bombTrackNext]; g_bombTrackNext = (g_bombTrackNext+1) & 7; }
+            row->sid = m.sid;
+            std::memcpy(row->pos, m.pos, sizeof row->pos);
+            std::memcpy(row->vel, m.vel, sizeof row->vel);
+            row->ms = ::engine::frame::Ms();
+        }
+
+        // ext MSG_BOXOPEN 0x95: the sender's supply-box reach gesture
+        // (1 = start, 0 = cancelled; the stance picks the reach).
+        struct BoxOpenState { uint8_t on = 0, stance = 0; uint64_t ms = 0; };
+        BoxOpenState g_boxOpen[kMaxNetPlayers] = {};
+
+        void EvtBoxOpen(Ctx& c)
+        {
+            if (c.size < 1) return;
+            if (c.senderSlot < 0 || c.senderSlot >= kMaxNetPlayers) return;
+            BoxOpenMsg m{};
+            std::memcpy(&m, c.data, c.size < sizeof m ? c.size : sizeof m);
+            g_boxOpen[c.senderSlot] = { m.on, m.stance, ::engine::frame::Ms() };
+        }
+
     void RegisterMiscEvents()
     {
+        Register(static_cast<uint8_t>(NEVT_BOXOPEN), EvtBoxOpen, "box_open");
+        Register(static_cast<uint8_t>(NEVT_BOMB_TRACK), EvtBombTrack, "bomb_track");
+        Register(static_cast<uint8_t>(NEVT_STUN_REST), EvtStunRest, "stun_rest");
+        Register(static_cast<uint8_t>(NEVT_HITFX), EvtHitFx, "hit_fx");
+        Register(static_cast<uint8_t>(NEVT_BOMB_BURST), EvtBombBurst, "bomb_burst");
+        Register(static_cast<uint8_t>(NEVT_FACTION_LOOK), EvtFactionLook, "faction_look");
+
         Register(static_cast<uint8_t>(NEVT_XBOLT),       EvtXbolt,       "xbolt");
         Register(static_cast<uint8_t>(NEVT_WEATHER),     EvtWeather,     "weather");
         Register(static_cast<uint8_t>(NEVT_SHOTRAY),     EvtShotRay,     "shotray");

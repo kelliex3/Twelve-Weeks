@@ -50,9 +50,9 @@ namespace net::replication::events {
             // The bomb-roll owner hooks this DC function itself, but a peer's
             // slot is only known here: publish it for the hook, and register the
             // returned handle as a fallback when that hook could not be installed.
-            const int bombKind = net::audio::bomb_roll::KindFromSid(evt.throwableSID);
+            const int bombKind = net::audio::bomb_roll::KindFromSid(evt.throwableSid);
             net::audio::bomb_roll::SetNextFeedSlot(static_cast<int>(c.senderSlot));
-            uint64_t projectileSID = DC::Call<"throw-projectile">(fromVec, toVec, evt.throwableSID, -1.0f);
+            uint64_t projectileSID = DC::Call<"throw-projectile">(fromVec, toVec, evt.throwableSid, -1.0f);
             net::audio::bomb_roll::SetNextFeedSlot(-1);
             if (bombKind && projectileSID)
                 net::audio::bomb_roll::Watch(projectileSID, bombKind, static_cast<int>(c.senderSlot));

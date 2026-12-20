@@ -9,6 +9,7 @@
 // applies to a burst: ring table, probe / origin geometry, lag rewind, band,
 // ratio, damage, piece absorption, fire windows and the result wire bytes.
 
+#include "net/protocol/net-protocol.hpp"
 #include "engine/core/math.hpp"
 
 #include <cmath>
@@ -17,7 +18,7 @@
 
 namespace net::match::explosives2013::core {
 
-    inline constexpr uint8_t kMsgBlastRes = 0x93;
+    inline constexpr uint8_t kMsgBlastRes = NEVT_BLASTRES;
 
     enum Kind : uint8_t {
         kNone = 0,

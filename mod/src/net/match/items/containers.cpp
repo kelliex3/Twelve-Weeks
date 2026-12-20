@@ -1,7 +1,7 @@
 #include "net/match/items/containers.hpp"
 #include "net/game/peertrust.hpp"
 
-#include "net/match/items/containers-core.hpp"
+#include "net/protocol/containers-core.hpp"
 
 #include "loader/boot.hpp"
 #include "log.hpp" // script.hpp template diagnostics

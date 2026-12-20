@@ -8,6 +8,7 @@
 // damage delivery. This header holds only the config bounds, cone geometry,
 // peer timing, the two wire packets and the npc-fire guard.
 
+#include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"
 #include "engine/core/math.hpp"
 #include <cmath>
@@ -18,7 +19,7 @@
 
 namespace net::match::flame2013::core {
 
-    inline constexpr uint8_t kMsgFlame = 0x90;
+    inline constexpr uint8_t kMsgFlame = NEVT_FLAME;
     inline constexpr int kStartClip = 30;
 
     // g_fl_* in the ext; 75 / 0.1 s killed far too fast, so the live defaults

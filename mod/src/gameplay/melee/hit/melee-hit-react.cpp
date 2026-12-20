@@ -1,6 +1,6 @@
 // ported from tools/ext/melee_hitreact.c (the timing / state core)
 
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 
 #include "engine/script/script.hpp"
 

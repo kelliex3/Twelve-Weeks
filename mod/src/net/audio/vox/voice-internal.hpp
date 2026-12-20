@@ -3,7 +3,7 @@
 // Shared between the voice TUs. The public surface is voice.hpp.
 
 #include "net/audio/vox/voice.hpp"
-#include "net/audio/vox/voice-core.hpp"
+#include "net/protocol/voice-core.hpp"
 #include "engine/core/net/socket.hpp"
 #include "engine/audio/capture.hpp"
 #include "engine/core/exec/thread.hpp"

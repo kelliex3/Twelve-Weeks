@@ -1,10 +1,11 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 
 namespace net::match::flame2013 {
 
-    inline constexpr uint8_t kMsgFlame = 0x90; // 1 byte
+    inline constexpr uint8_t kMsgFlame = NEVT_FLAME; // 1 byte
 
     void Install();
     void Tick();

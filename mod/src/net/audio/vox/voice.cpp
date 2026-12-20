@@ -9,7 +9,7 @@
 #include <winsock2.h>
 #include <windows.h>
 
-#include "net/audio/vox/voice-core.hpp"
+#include "net/protocol/voice-core.hpp"
 #include "loader/boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/entity/object.hpp"

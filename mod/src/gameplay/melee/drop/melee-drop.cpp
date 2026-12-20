@@ -8,7 +8,7 @@
 #include "engine/script/script.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/net-session.hpp"

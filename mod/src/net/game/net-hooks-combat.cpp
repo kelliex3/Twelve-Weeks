@@ -128,10 +128,10 @@ namespace net::hooks {
                 if (f) { evt.fromPos[0] = f[0]; evt.fromPos[1] = f[1]; evt.fromPos[2] = f[2]; }
                 if (t) { evt.toPos[0] = t[0]; evt.toPos[1] = t[1]; evt.toPos[2] = t[2]; }
                 if (v) { evt.vel[0] = v[0]; evt.vel[1] = v[1]; evt.vel[2] = v[2]; }
-                evt.throwableSID = net::engine::GetPlayerWeaponId(local);
+                evt.throwableSid = net::engine::GetPlayerWeaponId(local);
                 net::session::SendEvent(NEVT_THROWPROJECTILE, evt);
                 TO1_LOG("[NET] threw projectile %llx\n",
-                    static_cast<unsigned long long>(evt.throwableSID));
+                    static_cast<unsigned long long>(evt.throwableSid));
             }
             return g_hkProjectileThrow.call<bool>(player, weapon, fromPos, toPos, velocity);
         }

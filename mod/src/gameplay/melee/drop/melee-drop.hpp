@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 
 // melee_drop.c (v5-dis4): every death of a melee carrier drops ITS weapon with
@@ -17,7 +18,7 @@
 // Native `DC::Call<"spawn-item-pickup">` etc. Transcribed; not runtime-verified.
 namespace gameplay::melee_drop {
 
-    inline constexpr uint8_t  kMsgMown = 0xA6;
+    inline constexpr uint8_t  kMsgMown = NEVT_MOWN;
     inline constexpr uint64_t kMownFreshMs = 6000; // MOWN_FRESH_MS
     inline constexpr int      kMownDropDelay = 20; // MOWN_DROP_DELAY (frames)
     inline constexpr int      kMownDropMax = 200;  // MOWN_DROP_MAX (frames)

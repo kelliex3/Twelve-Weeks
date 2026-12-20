@@ -1,3 +1,4 @@
+#include "net/match/flow/factionlook-core.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/match/player/net-player-internal.hpp"
 #include "net/match/flow/match.hpp"
@@ -166,6 +167,16 @@ void NetPlayer::Spawn(Vector3 position, Quaternion rotation)
     char composed[0x28];
     if (net::ui::customize::compose::SpawnLook(netSlot, look, composed))
         look = composed;
+
+    // The faction look from its owner's sync (the ext FlCoreShown rule): the
+    // index resolves through the one constant table; unknown keeps the roster look.
+    {
+        int team = -1;
+        const int idx = net::match::factionlook::core::ShownOf(
+            net::match::factionlook::core::g_state, netSlot, &team);
+        const char* fl = net::match::factionlook::core::LookName(team, idx);
+        if (fl) look = fl;
+    }
     StringId64 npc = ENTITY::SPAWN_ENTITY(SID("starlight-mp-client-1"), // spawner with multispawn
         position, rotation, SID(look));
     if (!npc) {

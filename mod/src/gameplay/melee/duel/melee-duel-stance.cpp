@@ -25,7 +25,7 @@
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
@@ -34,7 +34,7 @@
 
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 
 #include <cmath>
 #include <cstring>

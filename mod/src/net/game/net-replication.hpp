@@ -33,7 +33,7 @@ namespace net::replication {
     AmmoDropProfile GetAmmoProfileFromAmmoSID(StringId64 ammoSID);
     int CalculateAmmoDrop(int currentAmmo, AmmoDropProfile ammoDropProfile, MatchState state);
     MatchState CalculateRubberbandingTeamState(int localSlot, int enemySlot);
-    void SpawnItemFromKill(int killerSlot, int victimSlot, StringId64 weaponSID);
+    void SpawnItemFromKill(int killerSlot, int victimSlot, StringId64 weaponSid);
     void AwardParts(int partsAmount, int slot, std::string reason);
 
     void ResetRuntime();

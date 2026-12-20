@@ -63,7 +63,7 @@ namespace gameplay::throwtest {
             std::memcpy(evt.fromPos, start4, sizeof evt.fromPos);
             std::memcpy(evt.toPos, target4, sizeof evt.toPos);
             std::memcpy(evt.vel, vel4, sizeof evt.vel);
-            evt.throwableSID = sid;
+            evt.throwableSid = sid;
             net::session::SendEvent(NEVT_THROWPROJECTILE, evt);
         }
         TO1_LOG("throwtest: #%d %s dist %.2f %s sent: landing %.2f %.2f %.2f (dir %d deg, thrown from %.1f m behind it) proj %p%s tms %llu",

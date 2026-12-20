@@ -1,3 +1,5 @@
+#include "engine/core/time/frame.hpp"
+#include "net/match/flow/factionlook-core.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/match/player/net-player-internal.hpp"
 #include "net/match/flow/match.hpp"
@@ -233,6 +235,17 @@ void net::player::Tick(float dt)
 void net::player::OnMatchLive()
 {
     NetPlayers::InitializeSupplyBoxes();
+
+    // The faction look: an own spawn announces this life (ext FlCoreOwnSpawn
+    // -> FlCoreMsg -> MSG_FACTION_LOOK broadcast).
+    namespace fl = net::match::factionlook::core;
+    if (fl::OwnSpawn(fl::g_state, net::session::MySlot(), 0, ::engine::frame::Ms()) == 1) {
+        FactionLookMsg msg{};
+        if (fl::Msg(fl::g_state, msg))
+            net::session::SendEventRaw(static_cast<uint8_t>(NEVT_FACTION_LOOK),
+                reinterpret_cast<const uint8_t*>(&msg),
+                static_cast<uint8_t>(sizeof msg), kBroadcastSlot);
+    }
 }
 
 static constexpr float SUPPLY_BOX_REFILL_DELAY = 120.0f; //In seconds. 2 minutes like OG Factions

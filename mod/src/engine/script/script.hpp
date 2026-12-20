@@ -660,6 +660,8 @@ namespace MELEE
 {
 	// character-in-melee-attack? - the body is in a melee attack
 	uint64_t IN_ATTACK(StringId64 entity);
+	// abort-melee-action: end the body's running melee action.
+	uint64_t ABORT_ACTION(StringId64 entity);
 	const char* GET_CURRENT_MELEE_ACTION_NAME(StringId64 entity);
 	StringId64 GET_CURRENT_MELEE_ACTION(StringId64 entity);
 	// start-melee-action(entity, target, move, ...) - the engine's own melee start.

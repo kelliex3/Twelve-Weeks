@@ -14,6 +14,7 @@
 // absent in this tree: the native owner plays the burn DEATH CLIP but spawns no
 // fire groups and requests no voice. No missing header is ever included.
 
+#include "net/protocol/net-protocol.hpp"
 #include "net/match/presentation/death-react-core.hpp"
 
 #include <cstdint>
@@ -22,7 +23,7 @@ namespace net::match::death_react {
 
     // ext MSG_DEATHREACT. The byte is owned here; the shared protocol registry only
     // mirrors it for dispatch (wired by the caller).
-    inline constexpr uint8_t kMsgDeathReact = 0x72;
+    inline constexpr uint8_t kMsgDeathReact = NEVT_DEATHREACT;
     inline constexpr uint8_t kAnnounceSends = 3;    // ext sends the 5 bytes 3x
     inline constexpr uint8_t kBroadcast = 0xFF;     // kBroadcastSlot
 

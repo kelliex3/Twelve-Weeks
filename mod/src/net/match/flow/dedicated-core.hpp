@@ -6,6 +6,7 @@
 // sidecar of its own; the owner in dedicated.cpp supplies those.
 // Tests: mod/tests/dedicated_core_test.cpp.
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -13,7 +14,7 @@
 namespace net::match::dedicated::core {
 
     // Pinned to the ext's exact wire bytes (dedicated.c / protocol.h).
-    constexpr uint8_t kMsgSrvspn      = 0xA1;   // client -> matchd spawn report
+    constexpr uint8_t kMsgSrvspn      = NEVT_SRVSPN;   // client -> matchd spawn report
     constexpr uint8_t kDedOpCaps      = 0xC4;   // client -> daemon capability + region report
     constexpr uint8_t kDedOpCapsReply = 0xC5;   // daemon -> client region list
     constexpr int     kMaxRegions     = 8;      // DED_MAX_REGIONS

@@ -4,7 +4,7 @@
 
 // Native owner of tools/ext/voice.c: in-game voice chat. Capture is the default Windows
 // recording device (waveIn, 16 kHz mono, 20 ms frames); push to talk or open mic. Codec is
-// IMA ADPCM (net/audio/vox/voice-core.hpp). Transport is netdirect kind 4 on the Steam helper
+// IMA ADPCM (net/protocol/voice-core.hpp). Transport is netdirect kind 4 on the Steam helper
 // (unreliable), a dedicated match's matchd voice socket ([05][sid][src][dst][pkt] / [06]
 // bind/ack, kind 4 semantics), with reliable MSG_VOICE 0xD0 as the local fallback. Playback
 // goes to engine::pcm. Mute list t2r-voice-mute.txt; voice bans from the server's S_MUTE

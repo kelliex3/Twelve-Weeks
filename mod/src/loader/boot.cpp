@@ -1,3 +1,5 @@
+#include "engine/types/level-def.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "boot.hpp"
 
 // -----------------------------------------------------------------------------
@@ -14,8 +16,8 @@
 #include "menu/sendoff.hpp"
 #include "menu/titlebg.hpp"
 #include "net/net.hpp"
-#include "net/anim/pairshift.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/pairshift.hpp"
+#include "net/protocol/psync.hpp"
 #include "sid/sid.hpp"
 #include "sid/sidbase.hpp"
 #include "loader/config.hpp"
@@ -65,22 +67,19 @@ namespace boot {
 	static void (__fastcall* gInteractiveLogoutLevel)(uintptr_t level) = nullptr;
 
 	static __int64 __fastcall hk_LevelReset(uintptr_t level) {
-		if (level && gInteractiveLogoutLevel && *reinterpret_cast<const uintptr_t*>(level + 0x130) != 0)
+		if (level && gInteractiveLogoutLevel && reinterpret_cast<const engine::types::LevelProcess*>(level)->Background() != 0)
 			gInteractiveLogoutLevel(level);
 		return gLevelResetHook.fastcall<__int64>(level);
 	}
 
 	static SafetyHookInline gFreeBackgroundHook;
 
-	struct LevelBackgroundView {
-		uint8_t pad[0x130];
-		uintptr_t pBackground;
-	};
+	using LevelBackgroundView = engine::types::LevelProcess;
 
 	static __int64 __fastcall hk_FreeBackground(uintptr_t levelMgr, uintptr_t background) {
 		if (background && gInteractiveLogoutLevel) {
 			LevelBackgroundView view{};
-			view.pBackground = background;
+			view.SetBackground(background);
 			gInteractiveLogoutLevel(reinterpret_cast<uintptr_t>(&view));
 		}
 		return gFreeBackgroundHook.fastcall<__int64>(levelMgr, background);
@@ -90,9 +89,9 @@ namespace boot {
 
 	static char __fastcall hk_PreparePackageForLogout(uintptr_t packageMgr, uintptr_t package) {
 		if (package) {
-			const uintptr_t level = *reinterpret_cast<const uintptr_t*>(package + 0x9B0);
-			if (level && *reinterpret_cast<const uintptr_t*>(level + 0x130) != 0)
-				*reinterpret_cast<uint8_t*>(level + 0x275) = 1;
+			const uintptr_t level = reinterpret_cast<const engine::types::PackageProcess*>(package)->level;
+			if (level && reinterpret_cast<const engine::types::LevelProcess*>(level)->Background() != 0)
+				reinterpret_cast<engine::types::LevelProcess*>(level)->flag275 = 1;
 		}
 		return gPrepareLogoutHook.fastcall<char>(packageMgr, package);
 	}
@@ -331,20 +330,20 @@ namespace boot {
 		static void LevelCleanupHooks(HMODULE gameModule)
 		{
 			gPrepareLogoutHook = safetyhook::create_inline(
-				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + 0x1B98130),
+				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + engine::addresses::kBootLevelReset),
 				reinterpret_cast<void*>(hk_PreparePackageForLogout));
 			if (!gPrepareLogoutHook)
 				TO1_LOG("[boot] WARNING: PreparePackageForLogout hook failed; vegetation slot leak fix inactive.\n");
 
 			gInteractiveLogoutLevel = reinterpret_cast<void(__fastcall*)(uintptr_t)>(
-				reinterpret_cast<uintptr_t>(gameModule) + 0x13D75B0);
+				reinterpret_cast<uintptr_t>(gameModule) + engine::addresses::kInteractiveLogoutLevel);
 			gLevelResetHook = safetyhook::create_inline(
-				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + 0x1E99EA0),
+				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + engine::addresses::kFreeBackground),
 				reinterpret_cast<void*>(hk_LevelReset));
 			if (!gLevelResetHook)
 				TO1_LOG("[boot] WARNING: Level reset hook failed; vegetation slot release on level free inactive.\n");
 			gFreeBackgroundHook = safetyhook::create_inline(
-				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + 0x1A50620),
+				reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(gameModule) + engine::addresses::kPreparePackageLogout),
 				reinterpret_cast<void*>(hk_FreeBackground));
 			if (!gFreeBackgroundHook)
 				TO1_LOG("[boot] WARNING: Background release hook failed; vegetation slot release on content-layer drop inactive.\n");

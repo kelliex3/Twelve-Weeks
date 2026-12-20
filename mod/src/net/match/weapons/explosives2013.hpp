@@ -1,10 +1,11 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include <cstdint>
 
 namespace net::match::explosives2013 {
 
-    inline constexpr uint8_t kMsgBlastRes = 0x93; // victim -> thrower, 5 bytes
+    inline constexpr uint8_t kMsgBlastRes = NEVT_BLASTRES; // victim -> thrower, 5 bytes
 
     void QueueLauncher(const float pos[3], uint8_t thrower);
     void Tick();

@@ -3,6 +3,7 @@
 // Pure core of the flashlight toggle / aim-sync / puppet-light port (tools/ext/flashlight.c).
 // No engine / Windows headers: standalone C++17 testable from mod/tests/flashlight_core_test.cpp.
 
+#include "net/protocol/net-protocol.hpp"
 #include <cmath>
 #include "engine/core/math.hpp"
 #include <cstddef>
@@ -14,7 +15,7 @@
 
 namespace net::match::flashlight::core {
 
-    inline constexpr uint8_t kMsgFlash = 0xAB;
+    inline constexpr uint8_t kMsgFlash = NEVT_FLASH;
     inline constexpr uint64_t kAimMs = 80;
     inline constexpr uint64_t kAimStaleMs = 1000;
     inline constexpr uint64_t kVerdictMs = 300;

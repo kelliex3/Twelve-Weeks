@@ -9,7 +9,7 @@
 #include "net/match/items/backpack.hpp"
 #include "engine/core/exec/exe.hpp"
 
-#include "net/match/items/backpack-core.hpp"
+#include "net/protocol/backpack-core.hpp"
 #include "engine/core/math.hpp"
 #include "engine/types/process.hpp"
 #include "net/match/items/backpack-track-data.hpp"

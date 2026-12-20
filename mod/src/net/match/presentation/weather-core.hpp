@@ -14,6 +14,7 @@
 // bed lifecycle rules are pure here; the owner installs the pinned-RVA
 // safetyhook inline hooks that consume them.
 
+#include "net/protocol/net-protocol.hpp"
 #include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
@@ -23,7 +24,7 @@
 namespace net::match::weather::core {
 
     // ext MSG_WEATHER, pinned to the exact byte for cutover interop.
-    inline constexpr uint8_t  kMsg       = 0xAC;
+    inline constexpr uint8_t  kMsg       = NEVT_WEATHER;
     inline constexpr uint8_t  kVersion   = 1;
     inline constexpr uint8_t  kBroadcast = 0xff;
     inline constexpr uint8_t  kPodBytes  = 4;      // [u8 ver][u8 on][u16 strength*10000]

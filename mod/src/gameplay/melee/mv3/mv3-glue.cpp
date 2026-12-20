@@ -32,7 +32,7 @@
 #include "gameplay/melee/dodge/melee-dodge.hpp"
 #include "gameplay/melee/env/melee-stagger.hpp"
 #include "net/anim/paired.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/game/net-replication.hpp"
 #include "net/game/player-status.hpp"
 #include "net/match/downed/downed-state.hpp"

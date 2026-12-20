@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-daemon-protocol.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -13,7 +14,7 @@ namespace net::ui::modepick::core {
     inline constexpr int kMkN = kModeN + 2;      // + QUICK MATCH, PRIVATE MATCH
     inline constexpr int kMkPriv = kModeN + 1;
     inline constexpr int kMkAny = 255;           // QUICK MATCH daemon mode
-    inline constexpr int kMkOp = 0xBC;
+    inline constexpr int kMkOp = static_cast<int>(NetDaemonOp::kRequeuePoll);
     inline constexpr int kMkRep = 0xBD;
     inline constexpr uint64_t kMkFadeMs = 90;
     inline constexpr uint64_t kPollMs = 1500;

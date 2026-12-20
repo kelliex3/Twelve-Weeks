@@ -7,7 +7,7 @@
 #include "net-engine.hpp"
 #include "net-replication.hpp"
 #include "player-status.hpp"
-#include "net/anim/psync.hpp"
+#include "net/protocol/psync.hpp"
 #include "net/audio/hud/alertsting.hpp"
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "net/audio/music/music-tier.hpp"
@@ -19,13 +19,13 @@
 #include "net/match/downed/downed-bridge.hpp"
 #include "net/match/presentation/feel.hpp"
 #include "net/match/flow/match.hpp"
-#include "net/match/melee/melee-bridge.hpp"
+#include "net/protocol/melee-bridge.hpp"
 
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
 
 #include "gameplay/melee/hit/melee-feel.hpp"
-#include "gameplay/melee/hit/melee-hit-react.hpp"
+#include "net/protocol/melee-hit-react.hpp"
 #include "gameplay/melee/melee.hpp"
 #include "gameplay/perks/bodyshield.hpp"
 
@@ -94,7 +94,7 @@ namespace net::replication::events {
                 // ext xb_hit (recv_hit_hook): a crossbow bolt that leaves us alive starts
                 // the HUD impact / pulse loop and is broadcast as MSG_XBOLT. The HUD owner
                 // is the sole owner here; the ext's bolt bleed gameplay stays absent.
-                if (evt.weaponSID == SID("crossbow") && !evt.lethalClaim &&
+                if (evt.weaponSid == SID("crossbow") && !evt.lethalClaim &&
                     net::player_status::LocalAlive() &&
                     !net::player_status::LocalDowned()) {
                     net::audio::crossbow_hud::NoteBolt(static_cast<int>(c.senderSlot), hitAt);
@@ -104,7 +104,7 @@ namespace net::replication::events {
 
             auto& L = net::match::Get().local;
             L.lastDamagerSlot = static_cast<int>(c.senderSlot);
-            L.lastDamageWeapon = evt.weaponSID;
+            L.lastDamageWeapon = evt.weaponSid;
             L.lastDamageHead = evt.headshot != 0;
             L.lastDamageAt = NowSec();
 
@@ -121,7 +121,7 @@ namespace net::replication::events {
 
             if (evt.lethalClaim && L.firstLethalSlot < 0) {
                 L.firstLethalSlot = static_cast<int>(c.senderSlot);
-                L.firstLethalWeapon = evt.weaponSID;
+                L.firstLethalWeapon = evt.weaponSid;
                 L.firstLethalHead = evt.headshot != 0;
                 TO1_LOG("[NET] lethal claim from %s (slot%u) — they get the kill\n",
                     c.sender->name, c.senderSlot);
@@ -133,7 +133,7 @@ namespace net::replication::events {
             // accepted hit path; the same timestamp twice in one frame is idempotent.
             {
                 const int kind = net::match::bloodbuild::core::MeleeKind(
-                    evt.weaponSID, evt.damage);
+                    evt.weaponSid, evt.damage);
                 if (kind >= 0)
                     net::match::bloodbuild::NoteMeleeBlow(
                         static_cast<int>(kMaxNetPlayers), kind != 0);
@@ -143,15 +143,15 @@ namespace net::replication::events {
             // while down only feeds the existing Death-edge path, and pool hits are
             // absorbed by the downed core. Everything else keeps the original hit path.
             const auto damageDecision = net::match::downed_bridge::NoteLocalDamage(
-                c.senderSlot, evt.weaponSID, evt.damage, evt.lethalClaim != 0);
+                c.senderSlot, evt.weaponSid, evt.damage, evt.lethalClaim != 0);
             float applyDamage = damageDecision.applyDamage;
             if (applyDamage <= 0.0f)
                 applyDamage = 0.0f;
 
             const float hpBefore = ::engine::local_player::Health();
             if (applyDamage > 0.0f)
-                net::engine::FireAttack(local, attacker, evt.weaponSID,
-                                        evt.weaponAmmoSID, applyDamage);
+                net::engine::FireAttack(local, attacker, evt.weaponSid,
+                                        evt.weaponAmmoSid, applyDamage);
             float hpAfter = ::engine::local_player::Health();
             // The engine normally answers synchronously; fall back to the predicted
             // post-hit value if this build's health read lags the damage call.
@@ -166,12 +166,12 @@ namespace net::replication::events {
             // notice rather than a clip reaction.
             {
                 gameplay::melee_hit_react::Blow blow;
-                blow.cls = evt.weaponSID ? gameplay::melee_hit_react::kOneHanded
+                blow.cls = evt.weaponSid ? gameplay::melee_hit_react::kOneHanded
                                          : gameplay::melee_hit_react::kFist;
                 blow.damage = evt.damage;
                 blow.sharp = false;  // blade rule (MhfxClass) is not ported
-                blow.fistSfx = !evt.weaponSID;
-                blow.weapon = evt.weaponSID;
+                blow.fistSfx = !evt.weaponSid;
+                blow.weapon = evt.weaponSid;
                 gameplay::melee_hit_react::OnBlowTaken(static_cast<int>(c.senderSlot), blow,
                                                         gameplay::melee_hit_react::VictimGates{});
             }
@@ -181,7 +181,7 @@ namespace net::replication::events {
             // A downing blow returns before that call in the ext, so do not feed one.
             if (damageDecision.outcome !=
                 net::match::downed_bridge::DamageOutcome::kDowned) {
-                net::match::feel::NoteVictimHit(c.senderSlot, evt.weaponSID, evt.damage,
+                net::match::feel::NoteVictimHit(c.senderSlot, evt.weaponSid, evt.damage,
                                                 hpBefore, hpAfter);
             }
             return;

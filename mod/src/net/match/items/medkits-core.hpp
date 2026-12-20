@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/protocol/net-protocol.hpp"
 #include "engine/core/math.hpp"
 
 #include <cstdint>
@@ -14,7 +15,7 @@ namespace net::match::medkits::core {
     inline constexpr int kMkSpanS = 61;
     inline constexpr float kMkUp = 0.005f;           // origin at bottom; +0.5 cm
     inline constexpr uint64_t kMkSeenMs = 12000;
-    inline constexpr int kMsgMedkit = 0x67;
+    inline constexpr int kMsgMedkit = NEVT_MEDKIT;
     inline constexpr uint64_t kHealthKitSid = 0xa4311670996f650aULL;
     inline constexpr float kPickupRange = 4.0f, kPickupY = 2.5f;
 

@@ -166,3 +166,11 @@ namespace net::match::downed {
   void   OnPeerLeft(uint8_t slot);
 
 } // namespace net::match::downed
+
+namespace net::match::downed {
+
+    // A standing finisher on us: protected past the down (the ext's g_finGuardUntil).
+    void NoteFinisherGuard(uint64_t untilMs);
+    bool FinisherGuardActive(uint64_t nowMs) noexcept;
+
+} // namespace net::match::downed
