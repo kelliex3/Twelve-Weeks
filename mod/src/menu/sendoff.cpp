@@ -1,12 +1,12 @@
 // Native owner of tools/ext/sendoff.c. The ext's TEST sidecar trigger is not
-// ported: the real funnel is mfnr's shared match-found horn latch, whose t=0 is
+// ported: the real funnel is match flow's shared match-found horn latch, whose t=0 is
 // the same clock the ext gave feature_match_horn. All engine effects live here;
 // the pure camera / flock / envelope rules are in sendoff-core.hpp.
 #include "sendoff.hpp"
 #include "sendoff-core.hpp"
 #include "sendoff-pcm.hpp"
 
-#include "mfnr.hpp"
+#include "match-flow.hpp"
 
 #include "boot.hpp"
 #include "engine/script/anim/anim-prims.hpp"
@@ -330,7 +330,7 @@ namespace menu::sendoff {
             return;
         }
 
-        const auto horn = net::ui::mfnr::Horn();
+        const auto horn = net::ui::match_flow::Horn();
         if (horn.active && horn.startedAt != g.lastHornAt) {
             if (horn.scene == core::kWlf || horn.scene == core::kSer)
                 Start(horn.scene, horn.startedAt);

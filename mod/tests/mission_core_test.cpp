@@ -9,7 +9,7 @@
 
 #include "net/social/mission-core.hpp"
 
-#include "net/ui/mfnr-core.hpp"
+#include "net/ui/match-flow-core.hpp"
 
 #include <cstdio>
 
@@ -45,7 +45,7 @@ namespace {
         Check(PickUnconfirmed(false, -1, 0, false, 0, kNow) == false,
               "no pick sent: nothing unconfirmed");
 
-        net::ui::mfnr::core::Meta m;
+        net::ui::match_flow::core::Meta m;
         m.ok = 1;
         Check(PickDue(true, 1, true, m, 5, false),
               "alive clan on an event day with no mission: pick due");
@@ -124,7 +124,7 @@ namespace {
 
     void MissionRowTests()
     {
-        net::ui::mfnr::core::Meta m;
+        net::ui::match_flow::core::Meta m;
         m.ok = 1;
         int rows[kMissionPickRows];
         int n = MissionRows(m, false, rows, kMissionPickRows);
@@ -150,7 +150,7 @@ namespace {
         Check(n == 6, "fallback lists all six when every daily is greyed out");
 
         // execution offers from p1..p3.
-        net::ui::mfnr::core::Meta e;
+        net::ui::match_flow::core::Meta e;
         e.ok = 1;
         e.p[0] = 7; e.p[1] = 48; e.p[2] = 3;   // exec, exec, not-exec
         n = MissionRows(e, true, rows, kMissionPickRows);

@@ -17,9 +17,14 @@ static std::vector<std::string> loadedActors;
 
 namespace AUDIO
 {
+    uint64_t TRY_PLAY_SOUND(StringId64 sfxName)
+    {
+        return DC::Call<"play-sound">(sfxName, 0);
+    }
+
     void PLAY_SOUND(StringId64 sfxName)
     {
-        DC::Call<"play-sound">(sfxName, 0);
+        (void)TRY_PLAY_SOUND(sfxName);
     }
 
     void PLAY_SOUND_AT_POSITION(StringId64 sfxName, uint64_t positionPtr)

@@ -13,6 +13,20 @@
 // the stage transitions, focus / hover decisions and the authored tweens.
 namespace net::ui::choose::core {
 
+    // The 0xE4 CHOOSE SIDE body: [64B token][u8 side+1][u8 caps]. The owner
+    // prefixes it with the daemon frame header (DaemonFrameHeader).
+    inline constexpr std::size_t kChooseTokenLen = 64;
+    inline constexpr uint8_t     kClanCapRechoose = 0x01;
+
+#pragma pack(push, 1)
+    struct ChooseSideBody {
+        char    token[kChooseTokenLen]{};
+        uint8_t side = 0;   // wire side + 1
+        uint8_t caps = 0;   // CLAN_CAP_RECHOOSE
+    };
+#pragma pack(pop)
+    static_assert(sizeof(ChooseSideBody) == kChooseTokenLen + 2, "0xE4 body");
+
     // stage values from side_tick (t2r-ext.c): 0 intro card, 1 faction pick,
     // 2 crossfade into the pick, 3 exit fade, 4 popped, 6 select payoff,
     // 10 the end-screen branch (owned by the postmatch module).

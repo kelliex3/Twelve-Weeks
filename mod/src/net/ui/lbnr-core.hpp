@@ -12,7 +12,7 @@
 namespace net::ui::lbnr::core {
 
     inline constexpr int   kRows = 10;
-    inline constexpr int   kNameCap = 16;       // ext mfnr's cached local name
+    inline constexpr int   kNameCap = 16;       // ext match flow's cached local name
     inline constexpr uint64_t kResolveMs = 3000;
     inline constexpr uint64_t kOwnMs = 250;
     inline constexpr float kChipX = 1700.0f;

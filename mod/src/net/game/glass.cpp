@@ -15,7 +15,7 @@
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"
 #include "engine/types/breakable.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net-common.hpp"
 #include "net-gui2.hpp"
 #include "net/match/player/net-player.hpp"

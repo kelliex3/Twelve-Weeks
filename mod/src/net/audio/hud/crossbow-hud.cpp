@@ -9,7 +9,7 @@
 #include "boot.hpp"
 #include "engine/audio/pcm.hpp"
 #include "log.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 
 #include <windows.h>
 

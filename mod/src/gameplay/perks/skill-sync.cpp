@@ -7,11 +7,11 @@
 #include "boot.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/script/entity/object.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/ui/gearup13.hpp"
 
 #include <windows.h>

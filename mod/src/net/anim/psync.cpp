@@ -14,7 +14,7 @@
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>

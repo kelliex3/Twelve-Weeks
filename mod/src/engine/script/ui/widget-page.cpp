@@ -37,8 +37,7 @@ namespace engine::widget {
                     return g_hudCache[i].w;
 
         // The handle is the hash of the full path, so a found one stays valid: cache it.
-        const uint64_t w = DC::Call<"gui2-build-widget-path">(
-            SID("canvas.hudRoot"), MEMORY::ALLOC_STRING(rel), 0, 0, 0, 0, 0, 0, 0);
+        const uint64_t w = GUI2::BUILD_WIDGET_PATH(SID("canvas.hudRoot"), rel);
         if (w == kInvalid)
             return 0;
         if (w && rl < sizeof g_hudCache[0].rel && g_hudCacheN < kHudCacheCap) {
@@ -85,14 +84,14 @@ namespace engine::widget {
             return;
         if (OnR3() && !Due(0, w, on ? 1u : 0u))
             return;
-        DC::Call<"gui2-set-widget-visible">(w, on);
+        GUI2::SET_WIDGET_VISIBLE(w, on);
     }
 
     void Alpha(uint64_t w, float a)
     {
         if (!w)
             return;
-        DC::Call<"gui2-set-widget-alpha">(w, a);
+        GUI2::SET_WIDGET_ALPHA(w, a);
     }
 
     void Reset()

@@ -30,7 +30,7 @@
 #include "net/match/player/net-player.hpp"
 #include "net/match/items/backpack.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
-#include "net/game/net-engine.hpp"
+#include "net/game/session/net-engine.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee/melee.hpp"

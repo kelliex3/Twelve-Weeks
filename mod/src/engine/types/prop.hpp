@@ -13,12 +13,16 @@ namespace engine::types {
 
     // The look2 record prefix the prop names live in.
     struct PropRecord : EngineObject {
-        std::uint8_t reserved00[0x20];
-        const char*  name;         // +0x20
+        StringId64   sid;          // +0x00  the record's own look SID (DC lookup key)
+        const char*  lookName;     // +0x08  the look name (ext DcLookExists checks it)
+        std::uint8_t reserved10[0x10];
+        const char*  name;         // +0x20  art-group / prop name
         std::uint8_t reserved28[8];
         const char*  skeleton;     // +0x30
     };
     static_assert(sizeof(PropRecord) == 0x38);
+    static_assert(offsetof(PropRecord, sid) == 0x00);
+    static_assert(offsetof(PropRecord, lookName) == 0x08);
     static_assert(offsetof(PropRecord, name) == 0x20);
     static_assert(offsetof(PropRecord, skeleton) == 0x30);
 
@@ -44,6 +48,56 @@ namespace engine::types {
     };
     static_assert(offsetof(PropSet, count) == 0xa0);
     static_assert(offsetof(PropSet, entries) == 0xa8);
+
+    // ---- the look2 record customize-compose edits ---------------------------
+    // Modelled prefix only: the fields the mod reads / writes are named at their
+    // engine offsets. +0xa0 / +0xb0 / +0xe0 are pointer arrays followed by their
+    // u32 counts, matching the ext's offsets exactly.
+    struct Look2Record : PropRecord {   // the same prefix PropRecord names: +0x20 / +0x30
+        std::uint8_t   reserved38[0xa0 - sizeof(PropRecord)];
+        std::uint64_t* items;         // +0xa0  part mesh handles
+        std::uint32_t  itemCount;     // +0xa8
+        std::uint32_t  reserved0AC;
+        std::uint64_t* props;         // +0xb0  prop mesh handles
+        std::uint32_t  propCount;     // +0xb8
+        std::uint32_t  reserved0BC;
+        std::uint8_t   reserved0C0[0xe0 - 0xc0];
+        std::uint64_t* palette;       // +0xe0  palette entry handles
+        std::uint32_t  paletteCount;  // +0xe8
+    };
+    static_assert(offsetof(Look2Record, items) == 0xa0);
+    static_assert(offsetof(Look2Record, itemCount) == 0xa8);
+    static_assert(offsetof(Look2Record, props) == 0xb0);
+    static_assert(offsetof(Look2Record, propCount) == 0xb8);
+    static_assert(offsetof(Look2Record, palette) == 0xe0);
+    static_assert(offsetof(Look2Record, paletteCount) == 0xe8);
+
+    // A look2 palette: entry handles followed by their count.
+    struct Look2Palette : EngineObject {
+        std::uint64_t* entries;      // +0x00
+        std::uint32_t  count;        // +0x08
+    };
+    static_assert(offsetof(Look2Palette, entries) == 0x00);
+    static_assert(offsetof(Look2Palette, count) == 0x08);
+
+    // One palette entry: its look SID and the tint bytes copied between entries.
+    struct Look2PaletteEntry : EngineObject {
+        StringId64    sid;           // +0x00
+        std::uint8_t  tint[0x10];     // +0x08
+        std::uint8_t  reserved18[8];
+    };
+    static_assert(offsetof(Look2PaletteEntry, sid) == 0x00);
+    static_assert(offsetof(Look2PaletteEntry, tint) == 0x08);
+
+    // A look2 mesh handle: its name string and the hidden byte.
+    struct Look2Mesh : EngineObject {
+        std::uint8_t reserved00[0x10];
+        const char*  name;           // +0x10
+        std::uint8_t reserved18[0x48 - 0x18];
+        std::uint8_t hidden;         // +0x48
+    };
+    static_assert(offsetof(Look2Mesh, name) == 0x10);
+    static_assert(offsetof(Look2Mesh, hidden) == 0x48);
 
     // A {table pointer, process id} reference; the process lives at table+8.
     struct ProcessRef : EngineObject {

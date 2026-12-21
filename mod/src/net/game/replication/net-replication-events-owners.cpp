@@ -8,7 +8,7 @@
 #include "kill-feed.hpp"
 #include "net/ui/kill-feed-icons.hpp"
 #include "net-protocol.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/items/backpack.hpp"
 #include "net/match/items/containers.hpp"
 #include "net/match/presentation/death-react.hpp"

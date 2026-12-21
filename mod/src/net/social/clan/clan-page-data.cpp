@@ -458,15 +458,15 @@ namespace net::clan::page {
         const uint8_t kOpMetaReply = static_cast<uint8_t>(NetDaemonOp::kMetaReply);
         if (!MissionRpc(kOpMetaRead, nullptr, 0, kOpMetaReply, text, sizeof text, &sent))
             return false;
-        net::ui::mfnr::core::Meta meta;
-        if (!net::ui::mfnr::core::ParseMeta(meta, text)) return false;
+        net::ui::match_flow::core::Meta meta;
+        if (!net::ui::match_flow::core::ParseMeta(meta, text)) return false;
         net::clan::mission::NoteMeta(meta);
         return true;
     }
 
     bool SendMissionPick(int id)
     {
-        if (id <= 0 || id >= net::ui::mfnr::core::kMisN) return false;
+        if (id <= 0 || id >= net::ui::match_flow::core::kMisN) return false;
         const uint8_t idByte = static_cast<uint8_t>(id);
         const uint8_t kOpPick    = static_cast<uint8_t>(NetDaemonOp::kMissionPick);
         const uint8_t kOpMetaRep = static_cast<uint8_t>(NetDaemonOp::kMetaReply);

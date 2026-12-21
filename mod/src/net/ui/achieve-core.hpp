@@ -22,6 +22,36 @@ namespace net::ui::achieve::core {
     constexpr int   kMaxReportRows = 81;   // 5 + n*3 <= 250
     constexpr int   kMaxLiveRows   = 83;   // 1 + n*3 <= 250
 
+    // The two daemon packets this core builds, byte for byte:
+    //   0xA9: [u32 seq][u8 n][n x (u8 label, u16 count LE)]
+    //   0xAB: [u8 n][n x (u8 label, u16 count LE)]
+    // The structs are packed so they are the payload themselves; Bytes() hands
+    // the exact buffer to the daemon RPC.
+#pragma pack(push, 1)
+    struct ReportRow {
+        uint8_t  label;
+        uint16_t count;
+    };
+    struct ReportPacket {
+        uint32_t  seq;
+        uint8_t   n;
+        ReportRow rows[kMaxReportRows];
+        int Length() const noexcept { return 5 + n * 3; }
+        const uint8_t* Bytes() const noexcept { return reinterpret_cast<const uint8_t*>(this); }
+    };
+    struct LivePacket {
+        uint8_t   n;
+        ReportRow rows[kMaxLiveRows];
+        int Length() const noexcept { return 1 + n * 3; }
+        const uint8_t* Bytes() const noexcept { return reinterpret_cast<const uint8_t*>(this); }
+    };
+#pragma pack(pop)
+    static_assert(sizeof(ReportRow) == 3, "0xA9 / 0xAB row is [u8 label][u16 LE count]");
+    static_assert(offsetof(ReportPacket, rows) == 5, "0xA9 starts with [u32 seq][u8 n]");
+    static_assert(offsetof(LivePacket, rows) == 1, "0xAB starts with [u8 n]");
+    static_assert(sizeof(ReportPacket) <= kPayloadCap, "0xA9 fits the 250-byte payload");
+    static_assert(sizeof(LivePacket) <= kPayloadCap, "0xAB fits the 250-byte payload");
+
     constexpr uint64_t kReportFirstMs   = 1500;
     constexpr uint64_t kReportRetryMs   = 8000;
     constexpr uint64_t kReportFailMs    = 500;
@@ -233,25 +263,21 @@ namespace net::ui::achieve::core {
         return std::min(65535, std::max(0, v));
     }
 
-    // 0xA9: [u32 seq][u8 n][n x (u8 label,u16 count LE)]. The sequence is owned
-    // by the caller so a retry resends the exact same payload.
+    // 0xA9. The sequence is owned by the caller so a retry resends the exact
+    // same payload (the same ReportPacket).
     inline int BuildReport(const int* ach, const uint16_t* mis, int misN,
-                           uint32_t seq, uint8_t* out, int cap)
+                           uint32_t seq, ReportPacket& out)
     {
-        if (!out || cap < 5) return 0;
-        std::memcpy(out, &seq, 4);
-        int n = 0, o = 5;
-        for (int id = 1; id < kLabN && o + 3 <= cap && n < kMaxReportRows; ++id) {
+        out = ReportPacket{};
+        out.seq = seq;
+        for (int id = 1; id < kLabN && out.n < kMaxReportRows; ++id) {
             const int v = CountNow(ach, mis, misN, id);
             if (v <= 0) continue;
-            const uint16_t c = static_cast<uint16_t>(v);
-            out[o++] = static_cast<uint8_t>(id);
-            std::memcpy(out + o, &c, 2);
-            o += 2;
-            ++n;
+            out.rows[out.n] = ReportRow{ static_cast<uint8_t>(id),
+                                         static_cast<uint16_t>(v) };
+            ++out.n;
         }
-        out[4] = static_cast<uint8_t>(n);
-        return o;
+        return out.Length();
     }
 
     // ach_live_skip(): ids 21..24 and 33 are match-report-only counters.
@@ -260,24 +286,20 @@ namespace net::ui::achieve::core {
         return id == 21 || id == 22 || id == 23 || id == 24 || id == 33;
     }
 
-    // 0xAB: [u8 n][n x (u8 label,u16 count LE)], no sequence.
+    // 0xAB, no sequence.
     inline int BuildLive(const int* ach, const uint16_t* mis, int misN,
-                         uint8_t* out, int cap)
+                         LivePacket& out)
     {
-        if (!out || cap < 1) return 0;
-        int n = 0, o = 1;
-        for (int id = 1; id < kLabN && o + 3 <= cap && n < kMaxLiveRows; ++id) {
+        out = LivePacket{};
+        for (int id = 1; id < kLabN && out.n < kMaxLiveRows; ++id) {
             if (LiveSkip(id)) continue;
             const int v = CountNow(ach, mis, misN, id);
             if (v <= 0) continue;
-            const uint16_t c = static_cast<uint16_t>(v);
-            out[o++] = static_cast<uint8_t>(id);
-            std::memcpy(out + o, &c, 2);
-            o += 2;
-            ++n;
+            out.rows[out.n] = ReportRow{ static_cast<uint8_t>(id),
+                                         static_cast<uint16_t>(v) };
+            ++out.n;
         }
-        out[0] = static_cast<uint8_t>(n);
-        return o;
+        return out.Length();
     }
 
     // tools/ext/ach_live.h: the 44 rules the daemon permits as live unlocks.

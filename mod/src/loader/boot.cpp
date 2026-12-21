@@ -313,7 +313,7 @@ namespace boot {
 
 			// The match-flow LOADING hook uses the same settled-tick install; the
 			// module is only stored here so it cannot detour an ext-loaded prologue.
-			net::ui::mfnr::Install(gameModule);
+			net::ui::match_flow::Install(gameModule);
 
 			if (!engine::InitDebugDraw(gameModule)) {
 				TO1_LOG("[boot] FATAL: debug draw init failed.\n");

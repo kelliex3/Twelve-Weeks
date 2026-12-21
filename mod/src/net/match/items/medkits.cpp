@@ -1,5 +1,5 @@
 #include "net/match/items/medkits.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/flow/match.hpp"
 
 #include "net/match/items/medkits-table.hpp"

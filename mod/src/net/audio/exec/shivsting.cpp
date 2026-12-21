@@ -12,7 +12,7 @@
 #include "engine/core/config/flag.hpp"
 #include "engine/audio/pcm.hpp"
 
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 
 #include "log.hpp"
 

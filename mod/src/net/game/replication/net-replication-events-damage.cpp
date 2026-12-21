@@ -13,7 +13,7 @@
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/vox/downed-vox.hpp"
 #include "net/audio/world/near-miss.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
 #include "net/match/downed/downed-bridge.hpp"

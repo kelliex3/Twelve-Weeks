@@ -187,6 +187,15 @@ namespace GUI2
         return DC::Call_V2<"gui2-spawn-widget">(canvas, MEMORY::ALLOC_STRING(widgetPath), 0, 1);
     }
 
+    StringId64 BUILD_WIDGET_PATH(StringId64 instance, const char* rel,
+                                 const char* child, const char* leaf)
+    {
+        return DC::Call<"gui2-build-widget-path">(instance,
+            MEMORY::ALLOC_STRING(rel),
+            child ? MEMORY::ALLOC_STRING(child) : 0,
+            leaf ? MEMORY::ALLOC_STRING(leaf) : 0, 0, 0, 0, 0);
+    }
+
     void SET_WIDGET_TEXT(StringId64 path, const char* text)
     {
         DC::Call<"gui2-set-widget-text-devonly">(path, MEMORY::ALLOC_STRING(text));
@@ -200,6 +209,11 @@ namespace GUI2
     void SET_WIDGET_VISIBLE(StringId64 wPath, bool visible)
     {
         DC::Call<"gui2-set-widget-visible">(wPath, visible);
+    }
+
+    void SET_WIDGET_ALPHA(StringId64 wPath, float alpha)
+    {
+        DC::Call<"gui2-set-widget-alpha">(wPath, alpha);
     }
 
     bool WIDGET_EXISTS(StringId64 widget)

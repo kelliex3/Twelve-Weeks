@@ -53,7 +53,7 @@ namespace net::ui::customize {
   bool IsKellie();
 
   bool TipUp();
-  void TipDone();           // latch CZF_CHTIP, save, hide the tip
+  void TipDone();           // latch kFlagChTip, save, hide the tip
   void ChallengesLeft();        // re-arm held keys after the pushed page closes
 
   namespace ui {

@@ -500,6 +500,8 @@ namespace AUDIO
 	// set-per-frame-mixer-override <...> (argc preserved)
 	template <typename... Args> uint64_t SET_PER_FRAME_MIXER_OVERRIDE(Args... a) { return DC::Call<"set-per-frame-mixer-override">(a...); }
 	void PLAY_SOUND(StringId64 sfxName);
+	// play-sound's raw answer: 0 / ~0 mean the event is not loaded.
+	uint64_t TRY_PLAY_SOUND(StringId64 sfxName);
 	void PLAY_SOUND_AT_POSITION(StringId64 sfxName, uint64_t positionPtr);
 	// play-sound-at-joint: named once, forwards the exact argument list (the
 	// native sees the argument count, so callers keep every argument).
@@ -695,9 +697,14 @@ namespace SL
 namespace GUI2
 {
 	StringId64 SPAWN_WIDGET(StringId64 canvas, const char* widgetPath);
+	// gui2-build-widget-path(instance, rel[, child[, leaf]]): the baked path
+	// handle under an instance. Unused components stay 0 like the raw native.
+	StringId64 BUILD_WIDGET_PATH(StringId64 instance, const char* rel,
+	                             const char* child = nullptr, const char* leaf = nullptr);
 	void SET_WIDGET_TEXT(StringId64 path, const char* text);
 	void SET_WIDGET_IMAGE(StringId64 wPath, const char* imagePath);
 	void SET_WIDGET_VISIBLE(StringId64 wPath, bool visible);
+	void SET_WIDGET_ALPHA(StringId64 wPath, float alpha);
 	bool WIDGET_EXISTS(StringId64 widget);
 	// gui2-set-progress-bar-percent(widget, percent, z, flags)
 	void SET_PROGRESS_BAR_PERCENT(StringId64 widget, float percent,

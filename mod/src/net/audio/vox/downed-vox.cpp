@@ -10,7 +10,7 @@
 #include "engine/core/config/flag.hpp"
 #include "log.hpp"
 #include "engine/script/script.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/protocol/net-protocol.hpp"

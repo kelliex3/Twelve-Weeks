@@ -16,7 +16,7 @@
 #include "gameplay/melee/take/melee2013.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/audio/vox/vox-effort.hpp"
 

@@ -15,7 +15,7 @@
 #include "net/ui/kick-note.hpp"
 #include "net/ui/kill-feed-icons.hpp"
 #include "net/ui/launch-notice.hpp"
-#include "net/ui/mfnr.hpp"
+#include "net/ui/match-flow.hpp"
 #include "net/ui/modepick.hpp"
 #include "net/ui/notice.hpp"
 #include "net/ui/notify.hpp"

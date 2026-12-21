@@ -6,7 +6,7 @@
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/player/net-player.hpp"
 
 #include "engine/core/weapon-def.hpp"

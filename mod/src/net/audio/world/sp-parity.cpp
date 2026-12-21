@@ -25,7 +25,7 @@
 #include "gameplay/melee/dodge/slowdown.hpp"
 #include "net/audio/world/footsteps.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 
 #include <windows.h>

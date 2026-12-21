@@ -93,3 +93,12 @@ enum class NetDaemonChatSub : uint8_t {
   kMute = 20, // CH_S_MUTE (Twelve-Weeks-Main 5c1f540 social.py S_MUTE): "am I muted"
   kACHAT = 22, // CH_S_ACHAT (5c1f540 social.py S_ACHAT): the admin lines of our match; arg = last id seen
 };
+
+// The daemon frame every RPC uses: [u16 len][u8 op][body].
+#pragma pack(push, 1)
+struct DaemonFrameHeader {
+    uint16_t len;
+    uint8_t  op;
+};
+#pragma pack(pop)
+static_assert(sizeof(DaemonFrameHeader) == 3, "daemon frame");

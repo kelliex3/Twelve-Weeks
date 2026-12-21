@@ -220,15 +220,18 @@ namespace net::ui::customize::stage::core {
     {
         if (!place || !apo || !out) return;
         const float y = yaw + poseYawRad;
-        const float c = std::cos(y), s = std::sin(y);
-        out[0] = place[0] + apo[0] * c + apo[2] * s;
+        float rot[2];
+        ::engine::math::RotateXZ(apo[0], apo[2], -y, rot);   // the ext's (x*c+z*s, -x*s+z*c)
+        out[0] = place[0] + rot[0];
         out[1] = place[1] + apo[1];
-        out[2] = place[2] - apo[0] * s + apo[2] * c;
+        out[2] = place[2] + rot[1];
         const float apYaw = y + apo[3];
+        float qy[4];
+        ::engine::math::QuatFromYaw(apYaw, qy);
         out[3] = 0.0f;
-        out[4] = std::sin(apYaw * 0.5f);
+        out[4] = qy[1];
         out[5] = 0.0f;
-        out[6] = std::cos(apYaw * 0.5f);
+        out[6] = qy[3];
     }
 
     // Camera quaternion: yaw(Y) * pitch(X). With +Z forward this produces the
@@ -236,12 +239,7 @@ namespace net::ui::customize::stage::core {
     inline void CameraQuat(float yawRad, float pitchRad, float out[4]) noexcept
     {
         if (!out) return;
-        const float cy = std::cos(yawRad * 0.5f), sy = std::sin(yawRad * 0.5f);
-        const float cp = std::cos(pitchRad * 0.5f), sp = std::sin(pitchRad * 0.5f);
-        out[0] = cy * sp;
-        out[1] = sy * cp;
-        out[2] = -sy * sp;
-        out[3] = cy * cp;
+        ::engine::math::QuatFromYawPitch(yawRad, pitchRad, out);
     }
 
     [[nodiscard]] inline float WrapDegrees(float a) noexcept
@@ -285,7 +283,9 @@ namespace net::ui::customize::stage::core {
         if (!pos) return;
         const float y = yawDeg * kRad, p = pitchDeg * kRad;
         const float cp = std::cos(p);
-        const float fx = std::sin(y) * cp, fz = std::cos(y) * cp;
+        float fwd[2];
+        ::engine::math::YawForwardXZ(y, fwd);
+        const float fx = fwd[0] * cp, fz = fwd[1] * cp;
         const float rx = -std::cos(y), rz = std::sin(y);
         pos[0] += (fx * forward + rx * right) * speed;
         pos[1] += (-std::sin(p) * forward + up) * speed;
@@ -298,7 +298,9 @@ namespace net::ui::customize::stage::core {
     {
         if (!cam || !spot) return;
         const float y = yawDeg * kRad;
-        const float fx = std::sin(y), fz = std::cos(y);
+        float fwd[2];
+        ::engine::math::YawForwardXZ(y, fwd);
+        const float fx = fwd[0], fz = fwd[1];
         const float rx = std::cos(y), rz = -std::sin(y);
         spot[0] = cam[0] + fx * kFrontD + rx * kFrontX;
         spot[1] = feetY;
@@ -346,11 +348,15 @@ namespace net::ui::customize::stage::core {
             q = LightSlot{};
             if (p.i <= 0.0f) continue;
             const float az = p.az * kRad, el = p.el * kRad;
-            const float dx = hx * std::cos(az) - hz * std::sin(az);
-            const float dz = hz * std::cos(az) + hx * std::sin(az);
-            q.pos[0] = chest[0] + p.d * std::cos(el) * dx;
-            q.pos[1] = chest[1] + p.d * std::sin(el);
-            q.pos[2] = chest[2] + p.d * std::cos(el) * dz;
+            float rot[2];
+            ::engine::math::RotateXZ(hx, hz, az, rot);
+            const float dx = rot[0];
+            const float dz = rot[1];
+            float dir3[3];
+            ::engine::math::ElevateXZ(dx, dz, el, dir3);
+            q.pos[0] = chest[0] + p.d * dir3[0];
+            q.pos[1] = chest[1] + p.d * dir3[1];
+            q.pos[2] = chest[2] + p.d * dir3[2];
             q.target[0] = chest[0];
             q.target[1] = chest[1] + (i == 1 ? 0.15f : 0.0f);
             q.target[2] = chest[2];
@@ -373,8 +379,10 @@ namespace net::ui::customize::stage::core {
         if (!cam || !front || !back || !relative || !out) return;
         const bool abs = layout.Complete(scene);
         const float yaw = abs ? layout.cv[3] * kRad : 0.0f;
-        const float fx = std::sin(yaw), fz = std::cos(yaw);
-        const float rx = std::cos(yaw), rz = -std::sin(yaw);
+        float fwd[2];
+        ::engine::math::YawForwardXZ(yaw, fwd);
+        const float fx = fwd[0], fz = fwd[1];
+        const float rx = fwd[1], rz = -fwd[0];
         const float chest[3] = {front[0], front[1] + 1.35f, front[2]};
         for (int i = 0; i < 3; ++i) {
             out[i] = LightSlot{};
@@ -485,7 +493,7 @@ namespace net::ui::customize::stage::core {
     [[nodiscard]] inline float FaceYaw(const float from[3], const float cam[3]) noexcept
     {
         if (!from || !cam) return 0.0f;
-        return std::atan2(cam[0] - from[0], cam[2] - from[2]);
+        return ::engine::math::YawXZ(cam[0] - from[0], cam[2] - from[2]);
     }
 
     // ext czs_layout(): camera behind / above the front feet, back model along
@@ -495,8 +503,10 @@ namespace net::ui::customize::stage::core {
     {
         if (!spot || !cam || !front || !back) return;
         const float yaw = spot[3] * kRad;
-        const float fx = std::sin(yaw), fz = std::cos(yaw);
-        const float rx = std::cos(yaw), rz = -std::sin(yaw);
+        float fwd[2];
+        ::engine::math::YawForwardXZ(yaw, fwd);
+        const float fx = fwd[0], fz = fwd[1];
+        const float rx = fwd[1], rz = -fwd[0];
         cam[0] = spot[0] - fx * kFrontD - rx * kFrontX;
         cam[1] = spot[1] + kFrontY;
         cam[2] = spot[2] - fz * kFrontD - rz * kFrontX;

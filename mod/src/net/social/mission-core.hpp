@@ -6,19 +6,19 @@
 // mod/tests/mission_core_test.cpp builds it standalone. The runtime owner is
 // mission.cpp (per-match counters, the 0xE9 meta snapshot and the pick timer).
 //
-// The mission table / event calendar are the existing pure mfnr core
-// (mfnr-core.hpp), not a second copy: this header only adds the build-202
+// The mission table / event calendar are the existing pure match flow core
+// (match-flow-core.hpp), not a second copy: this header only adds the build-202
 // gating the native CLAN page data producer needs.
 
-#include "../ui/mfnr-core.hpp"
+#include "../ui/match-flow-core.hpp"
 
 #include <cstdint>
 
 namespace net::clan::mission {
 
-    using Meta = net::ui::mfnr::core::Meta;
+    using Meta = net::ui::match_flow::core::Meta;
 
-    inline constexpr int kMisN = net::ui::mfnr::core::kMisN;
+    inline constexpr int kMisN = net::ui::match_flow::core::kMisN;
     // ms_pick_unconfirmed: a lost pick reply is given up after 5 min.
     inline constexpr std::uint64_t kPickWaitMs = 300000;
 
@@ -42,7 +42,7 @@ namespace net::clan::mission {
     // offers through meta p1..p3 in addition to the six daily missions.
     [[nodiscard]] inline bool MissionIsExec(int id) noexcept
     {
-        return id >= 7 && id < net::ui::mfnr::core::kMisN;
+        return id >= 7 && id < net::ui::match_flow::core::kMisN;
     }
 
     // mis_boost: one-use boosters of tier 0..2 after `rep` completions
@@ -79,18 +79,18 @@ namespace net::clan::mission {
         int n = 0;
         if (active) {
             for (int id = 1; id <= 6 && n < max; ++id) {
-                if (!net::ui::mfnr::core::MissionValid(id)) continue;
+                if (!net::ui::match_flow::core::MissionValid(id)) continue;
                 if (m.mr[id] < 5) out[n++] = id;
             }
             if (n == 0) {
                 for (int id = 1; id <= 6 && n < max; ++id) {
-                    if (net::ui::mfnr::core::MissionValid(id)) out[n++] = id;
+                    if (net::ui::match_flow::core::MissionValid(id)) out[n++] = id;
                 }
             }
             for (int k = 0; k < 3 && n < max; ++k) {
                 const int id = m.p[k];
                 if (id > 0 && MissionIsExec(id)
-                    && net::ui::mfnr::core::MissionValid(id) && m.mr[id] < 5)
+                    && net::ui::match_flow::core::MissionValid(id) && m.mr[id] < 5)
                     out[n++] = id;
             }
         }
@@ -156,7 +156,7 @@ namespace net::clan::mission {
                         int day, bool unconfirmed) noexcept
     {
         return clanOk && clanSt == 1 && faction && meta.ok && !meta.mi
-            && net::ui::mfnr::core::EventWinStart(day) >= 0 && !unconfirmed;
+            && net::ui::match_flow::core::EventWinStart(day) >= 0 && !unconfirmed;
     }
 
     // cl13_pick_locked: a due pick with rows and no choice in flight.

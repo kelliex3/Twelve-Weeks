@@ -372,22 +372,29 @@ namespace net::ui::customize::challenges {
             State& s = g.state;
             Profile& p = customize::GetProfile();
             const int fac = s.fac, sex = Sex(p, fac);
-            uint64_t key = static_cast<uint64_t>(fac)
-                | static_cast<uint64_t>(s.fr) << 2
-                | static_cast<uint64_t>(s.fc & 0xff) << 6
-                | static_cast<uint64_t>(s.row0) << 14
-                | static_cast<uint64_t>(s.hvTab + 1) << 18
-                | static_cast<uint64_t>((s.hvPb + 1) & 7) << 20
-                | static_cast<uint64_t>(engine::menu_input::PadMode()) << 23
-                | static_cast<uint64_t>(s.hvQ | (s.hvE << 1)) << 24
-                | static_cast<uint64_t>(customize::ProgressGeneration() & 0x7fu) << 56;
+            // The draw cache key is a typed bitfield set, not a hand-shifted
+            // integer. Offsets and the item table hash go through engine math.
+            FocusKey key{};
+            key.fac      = static_cast<uint64_t>(fac);
+            key.fr       = static_cast<uint64_t>(s.fr);
+            key.fc       = static_cast<uint64_t>(s.fc);
+            key.row0     = static_cast<uint64_t>(s.row0);
+            key.hvTab    = static_cast<uint64_t>(s.hvTab + 1);
+            key.hvPb     = static_cast<uint64_t>((s.hvPb + 1) & 7);
+            key.pad      = engine::menu_input::PadMode() ? 1 : 0;
+            key.hvQ      = s.hvQ ? 1 : 0;
+            key.hvE      = s.hvE ? 1 : 0;
+            key.progress = static_cast<uint64_t>(customize::ProgressGeneration() & 0x7f);
+            uint64_t offMix = 0;
             for (int r = 0; r < kWearCats; ++r)
-                key ^= static_cast<uint64_t>(s.off[r] & 0x3f) << (28 + 4 * r % 24);
+                offMix ^= static_cast<uint64_t>(s.off[r] & 0x3f) << (4 * r % 24);
+            key.off = offMix;
             for (int c = 0; c < kWearCats; ++c)
-                key ^= static_cast<uint64_t>(p.it[fac][sex][c]) * (0x9E3779B97F4A7C15ULL + c);
-            key |= uint64_t{ 1 } << 63;
-            if (key == g.key) return;
-            g.key = key;
+                key.itemMix ^= static_cast<uint64_t>(p.it[fac][sex][c])
+                    * (::engine::math::kGolden64 + static_cast<uint64_t>(c));
+            if (s.keyValid && key == s.key) return;
+            s.key = key;
+            s.keyValid = true;
 
             Header();
             Tabs(fac, s.hvTab);
@@ -421,11 +428,11 @@ namespace net::ui::customize::challenges {
                     }
                     continue;
                 }
-                const int cat = s.grid.rcat[ri], n = s.grid.rn[ri], off = s.off[ri];
+                const int cat = s.grid[ri].cat, n = s.grid[ri].n, off = s.off[ri];
                 char right[32];
                 int done = 0;
                 for (int i = 0; i < n; ++i)
-                    if (Unlocked(p, Item(fac, sex, cat, s.grid.rk[ri][i]))) ++done;
+                    if (Unlocked(p, Item(fac, sex, cat, s.grid[ri].items[i]))) ++done;
                 std::snprintf(right, sizeof right, "%d | %d", done, n);
                 std::snprintf(path, sizeof path, "anim-group.rows.rw%dTx", r);
                 ui::Text(path, CZ_CAT_LABEL[cat]);
@@ -448,7 +455,7 @@ namespace net::ui::customize::challenges {
                     std::snprintf(path, sizeof path, "%sBF", base);
                     ui::Vis(path, ton);
                     if (!ton) continue;
-                    const int ki = s.grid.rk[ri][k];
+                    const int ki = s.grid[ri].items[k];
                     const cz_item_t* it = Item(fac, sex, cat, ki);
                     if (!it) continue;
                     const bool lk = !Unlocked(p, it);
@@ -523,7 +530,7 @@ namespace net::ui::customize::challenges {
             bool eqOn = false;
             ui::Vis("anim-group.det", RowOk(s, s.fr));
             if (RowOk(s, s.fr)) {
-                const int cat = s.grid.rcat[s.fr], ki = s.grid.rk[s.fr][s.fc];
+                const int cat = s.grid[s.fr].cat, ki = s.grid[s.fr].items[s.fc];
                 const cz_item_t* it = Item(fac, sex, cat, ki);
                 if (!it) return;
                 const bool lk = !Unlocked(p, it);
@@ -617,7 +624,7 @@ namespace net::ui::customize::challenges {
             if (!RowOk(s, s.fr)) return;
             Profile& p = customize::GetProfile();
             const int fac = s.fac, sex = Sex(p, fac);
-            const int cat = s.grid.rcat[s.fr], k = s.grid.rk[s.fr][s.fc];
+            const int cat = s.grid[s.fr].cat, k = s.grid[s.fr].items[s.fc];
             const EquipResult r = CanEquip(s, p, fac, cat, k);
             if (r.denied) {
                 Deny(r, now);
@@ -636,7 +643,7 @@ namespace net::ui::customize::challenges {
             ui::Sfx("sfx-select");
             g.key = 0;
             TO1_LOG("customize: %s %s %s = %s (challenges page, %s)\n",
-                    kFactionName[fac], CZ_SEX_KEY[sex], CZ_CAT_LABEL[cat],
+                    kFactionName[fac], kSexKeys[sex], CZ_CAT_LABEL[cat],
                     Item(fac, sex, cat, k)->label, why);
             (void)now;
         }
@@ -646,7 +653,7 @@ namespace net::ui::customize::challenges {
             if (g.state.closing || g.state.quiet) return;
             ui::Alpha("anim-group", 1.0f);
             g.state.quiet = true;
-            g.state.key = 0;
+            g.state.keyValid = false;
             const uint64_t frame = engine::frame::Count();
             g.backFrame = frame ? frame : 1;
             if (std::strcmp(how, "menu-back") != 0 && top == Page()) {
@@ -742,7 +749,7 @@ namespace net::ui::customize::challenges {
             if (up) { MoveRow(s, -1); ui::Sfx("sfx-cycle"); }
             if (down) { MoveRow(s, 1); ui::Sfx("sfx-cycle"); }
             if (left && s.fc > 0) { --s.fc; ui::Sfx("sfx-cycle"); }
-            if (right && s.fc + 1 < s.grid.rn[s.fr]) { ++s.fc; ui::Sfx("sfx-cycle"); }
+            if (right && s.fc + 1 < s.grid[s.fr].n) { ++s.fc; ui::Sfx("sfx-cycle"); }
             if (left || right) {
                 KeepVisible(s);
                 s.want = s.fc - s.off[s.fr];
@@ -750,7 +757,7 @@ namespace net::ui::customize::challenges {
             if (wheel) {
                 if (s.grid.nrow > kScreenRows) {
                     ScrollRows(s, wheel);
-                } else if (s.hvR >= 0 && s.grid.rn[s.hvR] > kScreenCols) {
+                } else if (s.hvR >= 0 && s.grid[s.hvR].n > kScreenCols) {
                     ScrollCols(s, s.hvR, wheel);
                 }
             }
@@ -772,7 +779,7 @@ namespace net::ui::customize::challenges {
 
         Draw(now);
         const int q = FadeStep(s, now);
-        if (now - s.enterMs < 40) s.key = 0;
+        if (now - s.enterMs < 40) s.keyValid = false;
         ui::Alpha("anim-group", static_cast<float>(q) / 24.0f);
     }
 

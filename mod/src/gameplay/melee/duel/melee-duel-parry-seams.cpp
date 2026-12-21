@@ -20,7 +20,7 @@
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/game/net-engine.hpp"
+#include "net/game/session/net-engine.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "engine/input/pad/padinject.hpp"
 #include "sid/sid.hpp"

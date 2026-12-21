@@ -381,7 +381,7 @@ namespace net::notify {
         {
             static const char* const S[2] = { "sfx-tutorial-journal-entry-added", "sfx-cycle" };
             for (int i = 0; i < 2; i++) {
-                const uint64_t r = DC::Call<"play-sound">(SID(S[i]), 0);
+                const uint64_t r = AUDIO::TRY_PLAY_SOUND(SID(S[i]));
                 if (r != 0 && r != ~0ULL) {
                     TO1_LOG("[NOTIFY] sound %s -> %llx\n", S[i], static_cast<unsigned long long>(r));
                     return;

@@ -46,14 +46,14 @@ namespace engine::widget {
     uint64_t AttachChild(uint64_t instance, const char* rel)
     {
         if (!instance || !rel) return 0;
-        uint64_t out = DC::Call<"gui2-build-widget-path">(instance, MEMORY::ALLOC_STRING(rel), 0,0,0,0,0,0,0);
+        uint64_t out = GUI2::BUILD_WIDGET_PATH(instance, rel);
         return out == ~0ULL ? 0 : out;
     }
 
     void SetAttachDimmed(uint64_t instance, bool dimmed)
     {
         if (!instance) return;
-        DC::Call<"gui2-set-widget-alpha">(instance, dimmed ? 0.0f : 1.0f);   // death-ui fade seam
+        GUI2::SET_WIDGET_ALPHA(instance, dimmed ? 0.0f : 1.0f);   // death-ui fade seam
     }
 
 } // namespace engine::widget

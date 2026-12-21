@@ -12,7 +12,7 @@
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 

@@ -20,7 +20,7 @@
 #include "engine/audio/pcm.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/script/script.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/player/net-player.hpp"
 
 #include <windows.h>

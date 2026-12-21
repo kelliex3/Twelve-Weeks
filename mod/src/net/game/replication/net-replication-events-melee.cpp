@@ -10,7 +10,7 @@
 #include "net/protocol/features/melee-bridge.hpp"
 #include "net-protocol.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 
 #include "engine/core/time/frame.hpp"
 #include "engine/script/script.hpp"

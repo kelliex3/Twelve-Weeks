@@ -51,24 +51,26 @@ namespace {
         ach[76] = 70000;                 // clamps to u16 on the wire
         uint16_t mis[64]{};
         mis[7] = 3;
-        uint8_t buf[kPayloadCap];
-
-        const int n = BuildReport(ach, mis, 64, 0x1234, buf, sizeof buf);
-        Check(n == 5 + 3 * 3 && buf[4] == 3,
+        ReportPacket rp;
+        const int n = BuildReport(ach, mis, 64, 0x1234, rp);
+        Check(n == 5 + 3 * 3 && rp.n == 3,
               "0xA9 carries a u32 seq, a row count, and one row per non-zero label");
+        Check(rp.seq == 0x1234, "the report sequence is caller-owned so retries repeat it");
+        // The typed packet is the wire bytes: [u32 seq][u8 n][rows of u8 + u16 LE].
         uint32_t seq = 0;
-        std::memcpy(&seq, buf, 4);
-        Check(seq == 0x1234, "the report sequence is caller-owned so retries repeat it");
-        uint16_t c = 0;
-        // rows are [u8 label][u16 count]; label 64 is the third row here.
-        std::memcpy(&c, buf + 9, 2);
-        Check(c == 5, "an achievement-only label reads from the ach tally");
+        std::memcpy(&seq, rp.Bytes(), 4);
+        Check(seq == 0x1234 && rp.Bytes()[4] == rp.n,
+              "the packed report struct lays out exactly like the 0xA9 payload");
+        // rows are [u8 label][u16 count]; label 64 is the second row here.
+        Check(rp.rows[1].label == 64 && rp.rows[1].count == 5,
+              "an achievement-only label reads from the ach tally");
         Check(CountNow(ach, mis, 64, 7) == 3 && CountNow(ach, mis, 64, 64) == 5 &&
               CountNow(ach, mis, 64, 76) == 65535,
               "labels 1..63 read the mission tally, 64..127 the achievement tally, clamped");
 
-        const int ln = BuildLive(ach, mis, 64, buf, sizeof buf);
-        Check(buf[0] == 3 && ln == 1 + 3 * 3,
+        LivePacket lp;
+        const int ln = BuildLive(ach, mis, 64, lp);
+        Check(lp.n == 3 && ln == 1 + 3 * 3 && lp.Bytes()[0] == lp.n,
               "0xAB has no sequence and carries the same three non-zero labels");
         Check(LiveSkip(21) && LiveSkip(33) && !LiveSkip(64),
               "match-report-only labels are excluded from the live request");

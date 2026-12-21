@@ -1,5 +1,5 @@
 #include "net/match/items/itemspots.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/match/flow/match.hpp"
 

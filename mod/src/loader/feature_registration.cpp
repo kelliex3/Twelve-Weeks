@@ -302,7 +302,7 @@ namespace boot::feature_reg {
         Add(Phase::kSession, net::ui::customize::challenges::Tick, "customize_challenges");
         Add(Phase::kSession, net::ui::customize::compose::Tick, "customize_compose");
         Add(Phase::kSession, net::ui::gearup13::Tick, "gearup13");
-        Add(Phase::kSession, net::ui::mfnr::Tick, "mfnr");
+        Add(Phase::kSession, net::ui::match_flow::Tick, "match-flow");
         Add(Phase::kSession, menu::sendoff::Tick, "sendoff");
         Add(Phase::kSession, menu::titlebg::Tick, "titlebg");
         Add(Phase::kSession, net::ui::nrui::Tick, "nrui");

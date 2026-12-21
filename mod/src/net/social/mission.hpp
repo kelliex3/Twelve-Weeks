@@ -8,7 +8,7 @@
 //
 // Producers:
 //   net::clan::NoteAward()      -> NoteAward()       (the 0xE2 award path)
-//   net::ui::mfnr's 0xE9 reply  -> NoteMeta()
+//   net::ui::match_flow's 0xE9 reply  -> NoteMeta()
 //   a mission picker            -> NotePickSent()
 // Consumers:
 //   net::ui::achieve's 0xA9 mis[] -> MatchCount()

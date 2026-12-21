@@ -36,7 +36,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/anim/paired.hpp"
 #include "net/audio/exec/pullout-sting.hpp"
-#include "net/game/net-hooks.hpp"
+#include "net/game/hooks/net-hooks.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"

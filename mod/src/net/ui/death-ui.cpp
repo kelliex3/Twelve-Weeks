@@ -345,12 +345,12 @@ namespace net::ui::death_ui {
             const bool fg = engine::window::Focused();
 
             bool nx = false;
-            const uint64_t fire = DC::Call<"joypad-command-active?">(SID("fire-press"));
+            const uint64_t fire = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("fire-press"));
             if (fire != ~0ULL && (fire & 0xffULL)) nx = true;   // ext fire-press
 
             if (!nx && fg &&
                 !engine::flag::Present("t2r-du-switch-melee-old.txt")) {
-                const uint64_t m = DC::Call<"joypad-command-active?">(SID("melee-attack"));
+                const uint64_t m = PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("melee-attack"));
                 if (m != ~0ULL && (m & 0xffULL)) nx = true;     // ext R-U8CE melee
             }
 

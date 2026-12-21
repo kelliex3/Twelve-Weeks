@@ -4,7 +4,7 @@
 #include "net/match/flow/match.hpp"
 
 #include "engine/core/config/flag.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "sid/sid.hpp"

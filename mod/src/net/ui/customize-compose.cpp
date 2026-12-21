@@ -10,6 +10,8 @@
 #include "engine/character/backpack-prop.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/memory/patch.hpp"
+#include "engine/types/prop.hpp"
 #include "log.hpp"
 #include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
@@ -69,25 +71,20 @@ namespace net::ui::customize::compose {
 
         const char* MeshName(uint64_t m)
         {
-            if (!m || !engine::ptr::Readable(static_cast<uintptr_t>(m), 0x50)) return nullptr;
-            const char* s = *reinterpret_cast<const char* const*>(m + 0x10);
-            return s && engine::ptr::Readable(reinterpret_cast<uintptr_t>(s), 8) ? s : nullptr;
-        }
-
-        bool MakeWritable(void* p, size_t bytes)
-        {
-            if (!p) return false;
-            if (engine::ptr::Writable(reinterpret_cast<uintptr_t>(p), bytes)) return true;
-            DWORD old = 0;
-            return VirtualProtect(p, bytes, PAGE_READWRITE, &old) != 0;
+            const auto* mesh = reinterpret_cast<const engine::types::Look2Mesh*>(m);
+            if (!m || !engine::ptr::Readable(m, sizeof(engine::types::Look2Mesh)))
+                return nullptr;
+            const char* s = mesh->name;
+            return s && engine::ptr::Readable(reinterpret_cast<uintptr_t>(s), 1) ? s : nullptr;
         }
 
         bool RecNames(uint8_t* rec, const char** out, int cap)
         {
             if (!out || cap <= 0) return false;
             int k = 0;
-            uint64_t* arr = rec ? *reinterpret_cast<uint64_t**>(rec + 0xa0) : nullptr;
-            const uint32_t n = rec ? *reinterpret_cast<uint32_t*>(rec + 0xa8) : 0;
+            const auto* look = reinterpret_cast<const engine::types::Look2Record*>(rec);
+            uint64_t* arr = look ? look->items : nullptr;
+            const uint32_t n = look ? look->itemCount : 0;
             if (arr && n <= kSupMax
                 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(arr), n * sizeof(uint64_t))) {
                 for (uint32_t i = 0; i < n && k < cap - 1; ++i) {
@@ -102,8 +99,9 @@ namespace net::ui::customize::compose {
         bool RecHas(uint8_t* rec, const char* part)
         {
             if (!rec || !part) return false;
-            uint64_t* arr = *reinterpret_cast<uint64_t**>(rec + 0xa0);
-            const uint32_t n = *reinterpret_cast<uint32_t*>(rec + 0xa8);
+            const auto* look = reinterpret_cast<const engine::types::Look2Record*>(rec);
+            uint64_t* arr = look ? look->items : nullptr;
+            const uint32_t n = look ? look->itemCount : 0;
             if (!arr || n > kSupMax
                 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(arr), n * sizeof(uint64_t)))
                 return false;
@@ -143,9 +141,10 @@ namespace net::ui::customize::compose {
         {
             char fl[0x40];
             if (!head || !FaceLook(head, fl, sizeof fl)) return;
-            const uint32_t pc = *reinterpret_cast<uint32_t*>(rec + 0xe8);
+            const auto* look = reinterpret_cast<const engine::types::Look2Record*>(rec);
+            const uint32_t pc = look ? look->paletteCount : 0;
             if (pc < 1) return;
-            uint64_t* pa = *reinterpret_cast<uint64_t**>(rec + 0xe0);
+            uint64_t* pa = look ? look->palette : nullptr;
             if (!pa || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(pa), 8)
                 || !pa[0] || !engine::ptr::Readable(static_cast<uintptr_t>(pa[0]), 16))
                 return;
@@ -158,20 +157,24 @@ namespace net::ui::customize::compose {
                 bool ok = true;
                 for (int i = 1; i < nface + 2 && ok; ++i)
                     ok = pa[i] != 0
-                      && engine::ptr::Readable(static_cast<uintptr_t>(pa[i]) - 8, 0x18)
-                      && *reinterpret_cast<uint64_t*>(pa[i] - 8) == tag;
-                if (ok && MakeWritable(pa, sizeof(uint64_t))) {
-                    if (pa[0] != pa[slot])
+                      && engine::ptr::Readable(static_cast<uintptr_t>(pa[i]) - 8,
+                                               sizeof(engine::types::Look2PaletteEntry))
+                      && engine::ptr::Load<uint64_t>(
+                             reinterpret_cast<const void*>(pa[i] - 8)) == tag;
+                if (ok) {
+                    if (pa[0] != pa[slot]
+                        && engine::patch::WriteData(pa, &pa[slot], sizeof(uint64_t))) {
                         TO1_LOG("customize compose: skin tint palette of %s (face %d of %d)\n",
                                 fl, faceIdx, nface);
-                    pa[0] = pa[slot];
-                    return;
+                        return;
+                    }
+                    if (pa[0] == pa[slot]) return;
                 }
             }
 
-            uint8_t* pal = reinterpret_cast<uint8_t*>(pa[0]);
-            uint64_t* ents = *reinterpret_cast<uint64_t**>(pal);
-            const uint32_t n = *reinterpret_cast<uint32_t*>(pal + 8);
+            const auto* pal = reinterpret_cast<const engine::types::Look2Palette*>(pa[0]);
+            uint64_t* ents = pal ? pal->entries : nullptr;
+            const uint32_t n = pal ? pal->count : 0;
             if (!ents || n > 256
                 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(ents),
                                           n * sizeof(uint64_t)))
@@ -180,13 +183,17 @@ namespace net::ui::customize::compose {
             uint8_t* own = nullptr, *src = nullptr;
             for (uint32_t i = 0; i < n; ++i) {
                 uint8_t* e = reinterpret_cast<uint8_t*>(ents[i]);
-                if (!e || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(e), 0x18)) continue;
-                const uint64_t sid = *reinterpret_cast<uint64_t*>(e);
+                const auto* pe = reinterpret_cast<const engine::types::Look2PaletteEntry*>(e);
+                if (!e || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(e), sizeof *pe)) continue;
+                const uint64_t sid = pe->sid;
                 if (sid == ownSid) own = e;
                 if (sid == want) src = e;
             }
-            if (own && src && MakeWritable(own + 8, 0x10))
-                std::memcpy(own + 8, src + 8, 0x10);
+            if (own && src && engine::patch::WriteData(
+                    reinterpret_cast<engine::types::Look2PaletteEntry*>(own)->tint,
+                    reinterpret_cast<const engine::types::Look2PaletteEntry*>(src)->tint,
+                    sizeof(engine::types::Look2PaletteEntry::tint)))
+                ;
             else
                 TO1_LOG("customize compose: no skin tint for %s\n", head);
         }
@@ -300,8 +307,8 @@ namespace net::ui::customize::compose {
             const int faceRecord = FaceRecordIndex(fac, sex, it[CZ_FACE]);
             if (FaceRecordName(name, faceRecord, faceName, sizeof faceName)) {
                 uint8_t* vp = engine::armor_rig::LookRecord(faceName);
-                if (vp && *reinterpret_cast<uint64_t**>(vp + 0xa0)
-                       == *reinterpret_cast<uint64_t**>(rec + 0xa0)) {
+                if (vp && reinterpret_cast<engine::types::Look2Record*>(vp)->items
+                       == reinterpret_cast<engine::types::Look2Record*>(rec)->items) {
                     rec = vp;
                     std::memcpy(name, faceName, std::strlen(faceName) + 1);
                     skinRec = true;
@@ -309,10 +316,11 @@ namespace net::ui::customize::compose {
             }
 
             Snap& s = g_snap[fac][sex][body];
-            uint64_t* arr = *reinterpret_cast<uint64_t**>(rec + 0xa0);
-            uint64_t* parr = rec ? *reinterpret_cast<uint64_t**>(rec + 0xb0) : nullptr;
-            const uint32_t n = *reinterpret_cast<uint32_t*>(rec + 0xa8);
-            const uint32_t pn = parr ? *reinterpret_cast<uint32_t*>(rec + 0xb8) : 0;
+            auto* look = reinterpret_cast<engine::types::Look2Record*>(rec);
+            uint64_t* arr = look ? look->items : nullptr;
+            uint64_t* parr = look ? look->props : nullptr;
+            const uint32_t n = look ? look->itemCount : 0;
+            const uint32_t pn = look ? look->propCount : 0;
             if (!arr || n > kSupMax || pn > kPSupMax
                 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(arr),
                                           n * sizeof(uint64_t))
@@ -338,7 +346,7 @@ namespace net::ui::customize::compose {
                 const char* nm = MeshName(s.m[i]);
                 sup[i].name = nm ? nm : "";
                 sup[i].hidden = nm
-                    ? (*reinterpret_cast<const uint8_t*>(s.m[i] + 0x48) != 0) : 1;
+                    ? (reinterpret_cast<const engine::types::Look2Mesh*>(s.m[i])->hidden ? 1 : 0) : 1;
             }
             const int rt = MatchRow(fac, sex, CZ_TORSO, it[CZ_TORSO]);
             const int rl = MatchRow(fac, sex, CZ_LOWER, it[CZ_LOWER]);
@@ -357,23 +365,25 @@ namespace net::ui::customize::compose {
             const int keptProps = s.pn
                 ? SelectProps(fac, sex, it, pnm, static_cast<int>(s.pn), pkeep) : 0;
 
-            if (!MakeWritable(arr, s.n * sizeof(uint64_t))
-                || (s.pn && !MakeWritable(parr, s.pn * sizeof(uint64_t)))
-                || !MakeWritable(reinterpret_cast<uint8_t*>(rec) + 0xa8, 0x14)) {
+            uint64_t nextItems[kSupMax]{};
+            uint32_t j = 0;
+            for (uint32_t i = 0; i < s.n; ++i) if (keep[i]) nextItems[j++] = s.m[i];
+            for (uint32_t i = j; i < s.n; ++i) nextItems[i] = s.m[i];
+            uint64_t nextProps[kPSupMax]{};
+            uint32_t q = 0;
+            if (s.pn) {
+                for (uint32_t i = 0; i < s.pn; ++i) if (pkeep[i]) nextProps[q++] = s.p[i];
+                for (uint32_t i = 0; i < s.pn; ++i) if (!pkeep[i]) nextProps[q++] = s.p[i];
+            }
+            if (s.n == 0
+                || !engine::patch::WriteData(arr, nextItems, s.n * sizeof(uint64_t))
+                || (s.pn && !engine::patch::WriteData(parr, nextProps, s.pn * sizeof(uint64_t)))
+                || !engine::patch::WriteData(&look->itemCount, &j, sizeof j)
+                || (s.pn && !engine::patch::WriteData(&look->propCount, &keptProps,
+                                                     sizeof(uint32_t)))) {
                 TO1_LOG("customize compose: %s arrays not writable\n", name);
                 ClearBody(body);
                 return false;
-            }
-            uint32_t j = 0;
-            for (uint32_t i = 0; i < s.n; ++i) if (keep[i]) arr[j++] = s.m[i];
-            for (uint32_t i = j; i < s.n; ++i) arr[i] = s.m[i];
-            *reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(rec) + 0xa8) = j;
-            if (s.pn) {
-                uint32_t q = 0;
-                for (uint32_t i = 0; i < s.pn; ++i) if (pkeep[i]) parr[q++] = s.p[i];
-                for (uint32_t i = 0; i < s.pn; ++i) if (!pkeep[i]) parr[q++] = s.p[i];
-                *reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(rec) + 0xb8) =
-                    static_cast<uint32_t>(keptProps);
             }
 
             const cz_item_t* face = Item(fac, sex, CZ_FACE, it[CZ_FACE]);

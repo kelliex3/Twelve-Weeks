@@ -1,0 +1,1324 @@
+#include "net/ui/net-gui2-internal.hpp"
+
+using namespace net::gui2::detail;
+
+namespace net::gui2::detail {
+
+
+net::match::Match& TheMatch() { return net::match::Get(); }
+
+Phase CurPhase()        { return net::match::Get().GetPhase(); }
+
+void  SetPhase(Phase p) { net::match::Get().SetPhase(p); }
+
+
+StringId64 node(const char* rel) { return MENU2::GET_PATH_IN_CURRENT_PAGE(rel, MenuStack::hudMenuStack); }
+
+StringId64 cnode(const char* rel) { return MENU2::GET_PATH_IN_CURRENT_PAGE(rel, MenuStack::main); }
+
+StringId64 nodef(const char* fmt, int i) { char b[128]; sprintf_s(b, fmt, i); return node(b); }
+
+StringId64 focused() { return DC::Call<"menu2-get-focused-component">(); }
+
+
+bool mouseEdge()
+{
+    return DC::Call<"mouse-button-pressed?">(kMouseLeft) != 0;
+}
+
+
+bool hovered(StringId64 widgetPath)
+{
+    if (!widgetPath) return false;
+    auto isHovered = GameFn<char(__fastcall*)(StringId64)>(0x1E91510);
+    return isHovered(widgetPath) != 0;
+}
+
+
+bool pressed(StringId64 cmd)
+{
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(cmd)) return true;
+    return cmd == SID("menu-select") && mouseEdge();
+}
+
+
+bool selectTarget(StringId64 widgetPath)
+{
+    if (mouseEdge()) return hovered(widgetPath);
+    return focused() == widgetPath;
+}
+
+void       sound(StringId64 sfx) { AUDIO::PLAY_SOUND(sfx); }
+
+void       setVis(StringId64 w, bool on) { GUI2::SET_WIDGET_VISIBLE(w, on); }
+
+void       setTxt(StringId64 w, const char* t) { GUI2::SET_WIDGET_TEXT(w, t); }
+
+void       setImg(StringId64 w, const char* p) { GUI2::SET_WIDGET_IMAGE(w, p); }
+
+void       setPct(StringId64 w, float pct) { GUI2::SET_PROGRESS_BAR_PERCENT(w, pct); }
+
+
+StringId64 skillSlotNode(int i, const char* leaf )
+{
+    char b[160];
+    if (leaf) sprintf_s(b, "anim-group.slotList.%s.%s", kSkillSlots[i], leaf);
+    else      sprintf_s(b, "anim-group.slotList.%s", kSkillSlots[i]);
+    return node(b);
+}
+
+
+void setLpTotal()
+{
+    char b[32];
+    sprintf_s(b, "%d/%d LP", gameplay::loadout::PointsSpent(), gameplay::kMaxLoadoutPoints);
+    setTxt(node("anim-group.lpTotal"), b);
+}
+
+
+void fillSkillDetail(const gameplay::Perk* p)
+{
+    if (!p) {
+        setImg(node("anim-group.detailPanel.perkIcon"), "hud/weapon-cross/empty-slot.svg");
+        setTxt(node("anim-group.detailPanel.perkName"), "");
+        setTxt(node("anim-group.detailPanel.perkCost"), "");
+        setTxt(node("anim-group.detailPanel.perkDesc"), "");
+        return;
+    }
+    char cost[32]; sprintf_s(cost, "%u LP", p->lpCost);
+    setImg(node("anim-group.detailPanel.perkIcon"), p->icon);
+    setTxt(node("anim-group.detailPanel.perkName"), p->name);
+    setTxt(node("anim-group.detailPanel.perkCost"), cost);
+    setTxt(node("anim-group.detailPanel.perkDesc"), p->description);
+}
+
+
+void refreshSkillRows()
+{
+    using namespace gameplay;
+    const int n = perks::Count();
+
+    for (int i = 0; i < kSkillRows; ++i)
+    {
+        const Perk* p = (i < n) ? perks::At(i) : nullptr;
+        setVis(nodef("anim-group.list.contents.Skill%d", i), p != nullptr);
+        if (!p) {
+            setImg(nodef("anim-group.list.contents.Skill%d.skillIcon", i), "hud/weapon-cross/empty-slot.svg");
+            setTxt(nodef("anim-group.list.contents.Skill%d.label0", i), "");
+            setTxt(nodef("anim-group.list.contents.Skill%d.costText", i), "");
+            continue;
+        }
+
+        setImg(nodef("anim-group.list.contents.Skill%d.skillIcon", i), p->icon);
+        setTxt(nodef("anim-group.list.contents.Skill%d.label0", i), p->name);
+
+        // costText doubles as the state readout: the skill rows have no
+        // selected-mark node of their own.
+        const int held = perks::SlotOf(p->id);
+        char cost[48];
+        if (held == g_editSkillSlot && held >= 0)             sprintf_s(cost, "EQUIPPED");
+        else if (held >= 0)                                   sprintf_s(cost, "IN SKILL %d", held + 1);
+        else if (!perks::CanEquipInSlot(g_editSkillSlot, p->id)) sprintf_s(cost, "%u LP |lock|", p->lpCost);
+        else                                                  sprintf_s(cost, "%u LP", p->lpCost);
+        setTxt(nodef("anim-group.list.contents.Skill%d.costText", i), cost);
+    }
+
+    setLpTotal();
+}
+
+
+void skillPicker(bool entered)
+{
+    using namespace gameplay;
+
+    StringId64 s_lastFocus = StringId64(0);
+    bool       s_prevSelect = false;
+
+    if (entered) {
+        // Fallback if focus tracking on the loadout page missed: first empty slot.
+        if (g_editSkillSlot < 0 || g_editSkillSlot >= kMaxEquippedPerks) {
+            g_editSkillSlot = 0;
+            for (int i = 0; i < kMaxEquippedPerks; ++i)
+                if (perks::EquippedAt(i) == PerkId::NONE) { g_editSkillSlot = i; break; }
+            TO1_LOG("[perk] skill picker opened with no slot focused - editing slot%d\n", g_editSkillSlot);
+        }
+
+        char title[32]; sprintf_s(title, "SKILL %d", g_editSkillSlot + 1);
+        setTxt(node("anim-group.chrome.menuTitle"), title);
+        refreshSkillRows();
+        s_lastFocus = StringId64(0);
+        s_prevSelect = true;   // the press that opened this page is still held
+    }
+
+    // Detail panel follows focus. Only rewritten when focus actually moves.
+    const StringId64 f = focused();
+    if (f != s_lastFocus) {
+        s_lastFocus = f;
+        const Perk* shown = nullptr;
+        for (int i = 0, n = perks::Count(); i < n; ++i)
+            if (f == nodef("anim-group.list.contents.Skill%d", i)) { shown = perks::At(i); break; }
+        fillSkillDetail(shown);
+    }
+
+    // menu-select is level-triggered: without an edge a held button would
+    // equip and clear the slot on alternating frames.
+    const bool sel = pressed(SID("menu-select"));
+    const bool justPressed = sel && !s_prevSelect;
+    s_prevSelect = sel;
+    if (!justPressed) return;
+
+    for (int i = 0, n = perks::Count(); i < n; ++i)
+    {
+        if (!selectTarget(nodef("anim-group.list.contents.Skill%d", i))) continue;
+        const Perk* p = perks::At(i);
+        if (!p) return;
+
+        const int held = perks::SlotOf(p->id);
+        if (held == g_editSkillSlot) {
+            perks::ClearSlot(g_editSkillSlot);                  // pick it again to empty the slot
+            sound(SID("sfx-rl-hub-interact-vendor-purchase-complete"));
+        }
+        else if (perks::EquipInSlot(g_editSkillSlot, p->id)) { // replaces whatever was here
+            sound(SID("sfx-rl-hub-interact-vendor-purchase-complete"));
+        }
+        else {
+            sound(SID("sfx-rl-round-timer-tick"));   // already in another slot, or not enough LP
+        }
+
+        refreshSkillRows();
+        fillSkillDetail(p);
+        return;
+    }
+}
+
+
+uint64_t DsSid(void* ds) { return *reinterpret_cast<const uint64_t*>(static_cast<const char*>(ds) + 8); }
+
+
+const StringId64* DsOptions(void* ds, int& countOut)
+{
+    const uint64_t sid = DsSid(ds);
+    if (sid == kDsReticleMode) { countOut = kReticleModeCount;            return kReticleOptionCiphers; }
+    if (sid == kDsMenuFpsCap)  { countOut = kOnOffCount;                  return kOnOffCiphers; }
+    if (sid == kDsRadarMode)   { countOut = kRadarModeCount;              return kRadarModeCiphers; }
+    countOut = 0;
+    return nullptr;
+}
+
+
+void* __fastcall hk_DsGetItemData(void* ds, int index, void* widget)
+{
+    int count = 0;
+    const StringId64* options = DsOptions(ds, count);
+    if (!options)
+        return g_hkDsGetItemData.fastcall<void*>(ds, index, widget);
+    auto alloc    = GameFn<void* (__fastcall*)(int)>(0x122DB10);
+    auto wrapList = GameFn<void* (__fastcall*)(void*, int)>(0x14CF860);
+    if (index < 0 || index >= count) index = 0;
+    void** arr = static_cast<void**>(alloc(8));
+    char*  box = static_cast<char*>(alloc(16));
+    if (!arr || !box) return nullptr;
+    *reinterpret_cast<uint64_t*>(box)      = options[index];
+    *reinterpret_cast<uint32_t*>(box + 8)  = 0;
+    *reinterpret_cast<uint32_t*>(box + 12) = 7;
+    *arr = box;
+    return wrapList(arr, 1);
+}
+
+
+void __fastcall hk_DsGetRange(void* ds, int* minOut, int* maxOut, int* defOut)
+{
+    int count = 0;
+    if (DsOptions(ds, count))
+    {
+        *minOut = 0;
+        *maxOut = count - 1;
+        *defOut = 0;
+        return;
+    }
+    g_hkDsGetRange.fastcall<void>(ds, minOut, maxOut, defOut);
+}
+
+
+int* __fastcall hk_DsGetValuePtr(void* ds)
+{
+    const uint64_t sid = DsSid(ds);
+    if (sid == kDsReticleMode) return &g_reticleValue;
+    if (sid == kDsMenuFpsCap)  return &g_menuFpsCapValue;
+    if (sid == kDsRadarMode)   return &g_radarValue;
+    return g_hkDsGetValuePtr.fastcall<int*>(ds);
+}
+
+
+void EnsureReticleDataSource()
+{
+    bool hooked = false;
+    if (!hooked)
+    {
+        hooked = true;
+        g_hkDsGetItemData = safetyhook::create_inline(reinterpret_cast<void*>(g_base + 0x1C7B8F0), reinterpret_cast<void*>(hk_DsGetItemData));
+        g_hkDsGetRange    = safetyhook::create_inline(reinterpret_cast<void*>(g_base + 0x1C7FF20), reinterpret_cast<void*>(hk_DsGetRange));
+        g_hkDsGetValuePtr = safetyhook::create_inline(reinterpret_cast<void*>(g_base + 0x1C82970), reinterpret_cast<void*>(hk_DsGetValuePtr));
+        TO1_LOG("[GUI2] data-source selector hooks: items=%d range=%d value=%d\n",
+            g_hkDsGetItemData ? 1 : 0, g_hkDsGetRange ? 1 : 0, g_hkDsGetValuePtr ? 1 : 0);
+    }
+    bool created = false;
+    if (!created)
+    {
+        auto createDs = GameFn<void* (__fastcall*)(void*, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t)>(0x1E47930);
+        void* ds = createDs(reinterpret_cast<void*>(g_base + 0x949F7A6),
+            SID("Menu2::DataSourceSelector"), kDsReticleMode, SID("TO1_RETICLE"), 0, 0);
+        void* fpsDs = createDs(reinterpret_cast<void*>(g_base + 0x949F7A6),
+            SID("Menu2::DataSourceSelector"), kDsMenuFpsCap, SID("TO1_MENU_FPS_CAP"), 0, 0);
+        void* radarDs = createDs(reinterpret_cast<void*>(g_base + 0x949F7A6),
+            SID("Menu2::DataSourceSelector"), kDsRadarMode, SID("TO1_MENU_RADAR"), 0, 0);
+        created = (ds != nullptr) && (fpsDs != nullptr) && (radarDs != nullptr);
+        TO1_LOG("[GUI2] to1-reticle-mode data source: %p, to1-menu-fps-cap: %p, to1-radar-mode: %p\n", ds, fpsDs, radarDs);
+    }
+}
+
+
+const char* Username() { return net::account::Name()[0] ? net::account::Name() : "Player"; }
+
+
+void LbnrTick(bool entered, uint64_t now)
+{
+    namespace lb = net::ui::lbnr::core;
+    namespace ui = net::ui::customize::ui;
+    if (entered) g_lb = LbUi{};
+    g_lb.resolveAt = now;   // native row text is rewritten every frame while the page is up
+
+    if (!g_lb.placed) {
+        g_lb.placed = true;
+        ui::RawText("anim-group.hdPar", "TWELVE WEEKS");
+        ui::RawText("anim-group.hdPage", "LEADERBOARDS");
+        for (int k = 0; k < 3; ++k) {
+            char p[80];
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d", k);
+            ui::Vis(p, k == 0);
+            if (k != 0) continue;
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg", k, k);
+            ui::Vis(p, true);
+            ui::Image(p, "menu:back");
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKg2", k, k);
+            ui::Vis(p, false);
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKb", k, k);
+            ui::Vis(p, false);
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dKt", k, k);
+            ui::Vis(p, false);
+            std::snprintf(p, sizeof p, "anim-group.pbar.pb%d.pb%dTx", k, k);
+            ui::RawText(p, "BACK");
+        }
+    }
+    if (mouseEdge() && hovered(node("anim-group.pbar.pb0.pb0Hit"))) {
+        sound(SID("sfx-menu-back"));
+        MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
+        return;
+    }
+    if (!lb::ShouldRefreshOwn(now, g_lb.ownAt)) return;
+    g_lb.ownAt = now;
+    const char* local = net::session::LocalName();
+    if (!local || !local[0]) local = Username();
+    for (int row = 0; row < lb::kRows; ++row) {
+        char name[MM_NAME_LEN + 1] = "";
+        if (const MMLeaderEntry* e = net::matchmaking::LeaderboardEntry(row)) {
+            std::memcpy(name, e->name, MM_NAME_LEN);
+            name[MM_NAME_LEN] = 0;
+        }
+        const bool me = lb::IsMe(name, local);
+        char p[96];
+        if (lb::HighlightPath(p, sizeof p, row)) ui::Vis(p, me);
+        if (!me || !lb::ChipPath(p, sizeof p, row)) continue;
+        ui::Text(p, "YOU");
+        char tx[112];
+        std::snprintf(tx, sizeof tx, "%sTx", p);
+        ui::Text(tx, "YOU");
+    }
+}
+
+
+void fillLobby(const char* fill, bool spin, const net::matchmaking::MatchInfo* m)
+{
+    setTxt(nodef("anim-group.lobbyPanel.lobbyList.Player%d.nameLabel", 0), Username());
+    setImg(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", 0), g_teamSymbol);
+    setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", 0), true);
+
+    int filled = 1; // slot 0 (you) always counts
+    if (m) {
+        for (int r = 0; r < m->playerCount && filled < kLobbySlots; ++r)
+        {
+            if (m->roster[r].slot == m->yourSlot) continue;
+            setTxt(nodef("anim-group.lobbyPanel.lobbyList.Player%d.nameLabel", filled), m->roster[r].name);
+            setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.spinner", filled), false);
+            setImg(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", filled), g_teamSymbol);
+            setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", filled), true);
+            ++filled;
+        }
+    }
+    else if (net::matchmaking::GetState() == net::matchmaking::State::Searching) {
+        bool skippedSelf = false;
+        for (int i = 0; i < net::matchmaking::LobbyNameCount() && filled < kLobbySlots; ++i)
+        {
+            const char* nm = net::matchmaking::LobbyName(i);
+            if (!nm || !nm[0]) continue;
+            if (!skippedSelf && strcmp(nm, Username()) == 0) { skippedSelf = true; continue; }
+            setTxt(nodef("anim-group.lobbyPanel.lobbyList.Player%d.nameLabel", filled), nm);
+            setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.spinner", filled), false);
+            setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", filled), false);
+            ++filled;
+        }
+    }
+
+    for (int i = filled; i < kLobbySlots; ++i)
+    {
+        setTxt(nodef("anim-group.lobbyPanel.lobbyList.Player%d.nameLabel", i), fill);
+        setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.spinner", i), spin);
+        setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", i), false);
+    }
+    for (int i = kLobbySlots; i < kLobbyRows; ++i)
+    {
+        setTxt(nodef("anim-group.lobbyPanel.lobbyList.Player%d.nameLabel", i), "");
+        setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.spinner", i), false);
+        setVis(nodef("anim-group.lobbyPanel.lobbyList.Player%d.teamSymbol", i), false);
+    }
+
+    char cnt[16]; sprintf_s(cnt, "%d / %d", filled, kLobbySlots);
+    setTxt(node("anim-group.lobbyPanel.lobbyCount"), cnt);
+}
+
+
+void resetLobbyHold()
+{
+    g_lobby = Lobby::Idle;
+}
+
+
+void showMatchMap()
+{
+    const int matchMap = TheMatch().MapIndex();
+    setImg(node("anim-group.mapGroup.mapImage"), net::config::Map(matchMap).preview);
+    setTxt(node("anim-group.mapGroup.mapName"), net::config::Map(matchMap).name);
+    setVis(node("anim-group.mapGroup"), true);
+}
+
+
+void abortToMenu()
+{
+    net::matchmaking::Cancel();
+    g_searching = false;
+    resetLobbyHold();
+    net::match::Get().Reset(net::match::ResetReason::AbortToMenu);
+}
+
+
+bool backpackRowBuysWeapon(gameplay::weapons::Slot s)
+{
+    return s == gameplay::weapons::Slot::Purchasable && !gameplay::purchase::PurchasableOwned();
+}
+
+
+int backpackRowSlots(gameplay::weapons::Slot* out)
+{
+    using namespace gameplay;
+    constexpr weapons::Slot kOrder[] = {
+        weapons::Slot::Primary,
+        weapons::Slot::Secondary,
+        weapons::Slot::Purchasable,
+    };
+    int n = 0;
+    for (weapons::Slot s : kOrder)
+        if (loadout::IsEquipped(s)) out[n++] = s;
+    return n;
+}
+
+
+void refreshBackpackRows()
+{
+    using namespace gameplay;
+
+    char b[128];
+    sprintf_s(b, "|coins_small| %d", purchase::PartsBalance());
+    setTxt(node("anim-group.partsCount"), b);
+
+    weapons::Slot rows[kBackpackRows];
+    const int n = backpackRowSlots(rows);
+
+    for (int i = 0; i < kBackpackRows; ++i)
+    {
+        const bool used = (i < n);
+        setVis(nodef("anim-group.bpList.Item%d", i), used);
+        setVis(nodef("anim-group.rowDeco.icon%d", i), used);
+        setVis(nodef("anim-group.rowDeco.cost%d", i), used);
+        if (!used) {
+            setVis(nodef("anim-group.rowDeco.ammoCount%d", i), false);
+            continue;
+        }
+
+        const weapons::Slot s = rows[i];
+        const weapons::View w = loadout::Selected(s);
+        const bool buyWeapon = backpackRowBuysWeapon(s);
+        const uint32_t cost = buyWeapon ? w.buyCost : w.ammoCost;
+        const bool full = !buyWeapon && purchase::AmmoFull(s);
+        const bool afford = purchase::CanAfford(static_cast<int>(cost));
+        const char* lock = (full || !afford) ? "|lock| " : "";
+
+        char label[160];
+        if (buyWeapon)  sprintf_s(label, "%s%s", lock, w.name);
+        else if (full)  sprintf_s(label, "%s%s AMMO (FULL)", lock, w.name);
+        else            sprintf_s(label, "%sx%u %s AMMO", lock, w.ammoAmount, w.name);
+
+        setImg(nodef("anim-group.rowDeco.icon%d", i), w.icon);
+        setTxt(nodef("anim-group.bpList.Item%d.label0", i), label);
+
+        sprintf_s(b, "|coins_small| %u", cost);
+        setTxt(nodef("anim-group.rowDeco.cost%d", i), b);
+
+        const int carried = buyWeapon ? -1 : purchase::CurrentAmmo(s);
+        setVis(nodef("anim-group.rowDeco.ammoCount%d", i), carried >= 0);
+        if (carried >= 0) {
+            sprintf_s(b, "%d", carried);
+            setTxt(nodef("anim-group.rowDeco.ammoCount%d", i), b);
+        }
+    }
+}
+
+void fillBackpackDesc(int row)
+{
+    using namespace gameplay;
+
+    weapons::Slot rows[kBackpackRows];
+    const int n = backpackRowSlots(rows);
+
+    if (row < 0 || row >= n) {
+        setTxt(node("anim-group.descName"), "");
+        setTxt(node("anim-group.descText"), "");
+        return;
+    }
+
+    const weapons::Slot s = rows[row];
+    const weapons::View w = loadout::Selected(s);
+    setTxt(node("anim-group.descName"), w.name);
+    setTxt(node("anim-group.descText"), backpackRowBuysWeapon(s) ? w.desc : w.ammoDesc);
+}
+
+
+void backpackMenu(bool entered)
+{
+    using namespace gameplay;
+
+    StringId64 s_lastFocus = 0;
+    bool s_prevSelect = false;
+    int s_lastBalance = -1;
+
+    if (entered) {
+        refreshBackpackRows();
+        s_lastFocus = 0;
+        s_prevSelect = true;
+        s_lastBalance = purchase::PartsBalance();
+    }
+
+    // A kill while the backpack is open changes what you can afford.
+    if (purchase::PartsBalance() != s_lastBalance) {
+        s_lastBalance = purchase::PartsBalance();
+        refreshBackpackRows();
+    }
+
+    const StringId64 f = focused();
+    if (f != s_lastFocus) {
+        s_lastFocus = f;
+        int row = -1;
+        for (int i = 0; i < kBackpackRows; ++i)
+            if (f == nodef("anim-group.bpList.Item%d", i)) { row = i; break; }
+        fillBackpackDesc(row);
+    }
+
+    const bool sel = pressed(SID("menu-select"));
+    const bool justPressed = sel && !s_prevSelect;
+    s_prevSelect = sel;
+    if (!justPressed) return;
+
+    weapons::Slot rows[kBackpackRows];
+    const int n = backpackRowSlots(rows);
+
+    for (int i = 0; i < n; ++i)
+    {
+        if (!selectTarget(nodef("anim-group.bpList.Item%d", i))) continue;
+
+        const weapons::Slot s = rows[i];
+        const bool ok = backpackRowBuysWeapon(s) ? purchase::BuyWeapon()
+            : purchase::BuyAmmo(s);
+        sound(ok ? SID("sfx-rl-hub-interact-vendor-purchase-complete")
+            : SID("sfx-rl-round-timer-tick"));
+
+        s_lastBalance = purchase::PartsBalance();
+        refreshBackpackRows();
+        fillBackpackDesc(i);
+        return;
+    }
+}
+
+
+void picker(gameplay::weapons::Slot slot, bool entered)
+{
+    using namespace gameplay;
+    const int count = weapons::Count(slot);
+
+    auto refreshRows = [&]() {
+        const int sel = loadout::SelectedIndex(slot);
+
+        for (int i = 0; i < kPickerRows; ++i)
+        {
+            const bool used = (i < count);
+            setVis(nodef("anim-group.pickerList.Item%d", i), used);
+            setVis(nodef("anim-group.rowDeco.cost%d", i), used);
+            setVis(nodef("anim-group.rowDeco.icon%d", i), used);
+            if (!used) continue;
+
+            const weapons::View w = weapons::Get(slot, i);
+            setImg(nodef("anim-group.rowDeco.icon%d", i), w.icon);
+            setTxt(nodef("anim-group.pickerList.Item%d.label0", i), w.name);
+
+            char cost[40];
+            if (i == sel)                                sprintf_s(cost, "EQUIPPED");
+            else if (!loadout::CanSelectWeapon(slot, i)) sprintf_s(cost, "%u LP |lock|", w.lpCost);
+            else                                         sprintf_s(cost, "%u LP", w.lpCost);
+            setTxt(nodef("anim-group.rowDeco.cost%d", i), cost);
+        }
+        setLpTotal();
+        };
+
+    if (entered)
+    {
+        setTxt(node("anim-group.chrome.menuTitle"), "GEAR UP");
+        const int sel = loadout::SelectedIndex(slot);
+        for (int i = 0; i < count; ++i)
+            setVis(nodef("anim-group.pickerList.Item%d.selectedMark", i), i == sel);
+        refreshRows();
+    }
+
+    if (!pressed(SID("menu-select"))) return;
+
+    for (int i = 0; i < count; ++i)
+    {
+        if (!selectTarget(nodef("anim-group.pickerList.Item%d", i))) continue;
+
+        const int prev = loadout::SelectedIndex(slot);
+
+        if (i == prev)
+        {
+            if (!loadout::SelectWeapon(slot, weapons::kEmpty)) {
+                sound(SID("sfx-rl-round-timer-tick"));
+                return;
+            }
+            sound(SID("sfx-rl-hub-interact-vendor-purchase-complete"));
+            setVis(nodef("anim-group.pickerList.Item%d.selectedMark", prev), false);
+            refreshRows();
+            return;
+        }
+
+        if (!loadout::SelectWeapon(slot, i)) {
+            sound(SID("sfx-rl-round-timer-tick")); // over budget
+            return;
+        }
+
+        // ext GuListSelect: a mid-match pick is applied at the next respawn and
+        // takes g_loState from LO_MATCH back to LO_NONE.
+        if (net::match::liveness::Live())
+            net::ui::postmatch::NoteLoadoutApplied();
+
+        sound(SID("sfx-rl-hub-interact-vendor-purchase-complete"));
+        if (prev >= 0) setVis(nodef("anim-group.pickerList.Item%d.selectedMark", prev), false);
+        setVis(nodef("anim-group.pickerList.Item%d.selectedMark", i), true);
+        refreshRows();
+        return;
+    }
+}
+
+
+void loadoutPage()
+{
+    setTxt(node("anim-group.chrome.menuTitle"), "GEAR UP");
+
+    const struct { gameplay::weapons::Slot slot; const char* node; } kWeaponSlots[] = {
+        { gameplay::weapons::Slot::Primary,     "PrimaryWeapon"   },
+        { gameplay::weapons::Slot::Secondary,   "SecondaryWeapon" },
+        { gameplay::weapons::Slot::Purchasable, "Purchasable1"    },
+    };
+
+    for (const auto& ws : kWeaponSlots)
+    {
+        char b[160], cost[32];
+
+        const bool slotUsed = gameplay::weapons::Count(ws.slot) > 0;
+        sprintf_s(b, "anim-group.slotList.%s", ws.node);
+        setVis(node(b), slotUsed);
+        if (!slotUsed) continue;
+
+        const bool has = gameplay::loadout::IsEquipped(ws.slot);
+        const gameplay::weapons::View w = gameplay::loadout::Selected(ws.slot);
+
+        sprintf_s(b, "anim-group.slotList.%s.weaponIcon", ws.node);
+        setImg(node(b), has ? w.icon : "hud/weapon-cross/empty-slot.svg");
+        sprintf_s(b, "anim-group.slotList.%s.weaponName", ws.node);
+        setTxt(node(b), has ? w.name : "NOTHING");
+        sprintf_s(cost, "%u LP", w.lpCost);
+        sprintf_s(b, "anim-group.slotList.%s.slotCost", ws.node);
+        setTxt(node(b), cost);
+    }
+
+    for (int i = 0; i < kSkillSlotCount; ++i)
+    {
+        const bool used = (i < gameplay::kMaxEquippedPerks);
+        setVis(skillSlotNode(i), used);
+        if (!used) continue;
+
+        const gameplay::Perk* p = gameplay::perks::Find(gameplay::perks::EquippedAt(i));
+
+        char cost[32];
+
+        setImg(skillSlotNode(i, "weaponIcon"), p ? p->icon : "hud/weapon-cross/empty-slot.svg");
+        setTxt(skillSlotNode(i, "weaponName"), p ? p->name : "NOTHING");
+        sprintf_s(cost, "%u LP", p ? p->lpCost : 0u);
+        setTxt(skillSlotNode(i, "slotCost"), cost);
+    }
+
+    setLpTotal();
+}
+
+
+void loadoutMenu(bool entered)
+{
+    if (entered) loadoutPage();
+
+    // The menu data pushes picker-skill on its own, so we never see that press.
+    // Track which skill slot holds focus instead -- whatever it is when the page
+    // changes is the slot the picker will edit.
+    const StringId64 f = focused();
+    for (int i = 0; i < kSkillSlotCount; ++i)
+        if (f == skillSlotNode(i)) { g_editSkillSlot = i; return; }
+}
+
+
+void creditsPage(bool entered)
+{
+    if (entered) setTxt(node("anim-group.chrome.menuTitle"), "CREDITS");
+}
+
+
+int openPatchnotesInBrowser()
+{
+    constexpr const char COMMAND[] = "start https://twelve-weeks.com";
+    return std::system(COMMAND);
+}
+
+
+void mainMenu(bool entered)
+{
+    if (entered)
+    {
+        setImg(node("anim-group.mapGroup.mapImage"), net::config::Map(g_map).preview);
+        setTxt(node("anim-group.mapGroup.mapName"), net::config::Map(g_map).name);
+        fillLobby("", false, nullptr);
+    }
+
+    if (pressed(SID("menu-select")) && selectTarget(node("anim-group.menuList.Quit")))
+    {
+        net::gui2::ResetMultiplayer();
+        DC::Call<"quit-to-main-menu">();
+    }
+
+    if (pressed(SID("menu-select")) && selectTarget(node("anim-group.menuList.Patchnotes")))
+    {
+        openPatchnotesInBrowser();
+    }
+}
+
+
+void mapSelect(bool entered)
+{
+    if (entered)
+    {
+        setTxt(node("anim-group.chrome.menuTitle"), "MAP SELECTION");
+        for (int i = 0; i < kMapRows; ++i)
+        {
+            const bool used = (i < net::config::MapCount());
+            setVis(nodef("anim-group.mapScroll.contents.Item%d", i), used);
+            if (!used) continue;
+
+            setImg(nodef("anim-group.mapScroll.contents.Item%d.mapPreview", i), net::config::Map(i).preview);
+            setTxt(nodef("anim-group.mapScroll.contents.Item%d.mapLabel", i), net::config::Map(i).name);
+            setVis(nodef("anim-group.mapScroll.contents.Item%d.selectedMark", i), i == g_map);
+        }
+    }
+    if (!pressed(SID("menu-select"))) return;
+    for (int i = 0; i < net::config::MapCount(); ++i)
+    {
+        if (!selectTarget(nodef("anim-group.mapScroll.contents.Item%d", i))) continue;
+        sound(SID("sfx-rl-hub-interact-vendor-purchase-complete"));
+        if (i != g_map)
+        {
+            setVis(nodef("anim-group.mapScroll.contents.Item%d.selectedMark", g_map), false);
+            setVis(nodef("anim-group.mapScroll.contents.Item%d.selectedMark", i), true);
+            g_map = i;
+        }
+        return;
+    }
+}
+
+
+void connectingPage(bool entered)
+{
+    if (entered || net::connect::GetPhase() == net::connect::Phase::Idle)
+    {
+        net::connect::Begin();
+        g_connectDone = false;
+    }
+
+    net::connect::Tick();
+
+    setPct(cnode("anim-group.progress"), net::connect::Progress());
+    GUI2::SET_WIDGET_TEXT(cnode("anim-group.statusText"), net::connect::StatusText());
+
+    if (!g_connectDone)
+    {
+        if (net::connect::GetPhase() == net::connect::Phase::Complete)
+        {
+            DEBUG::PLAY_TASK(SID("to1-levels"), SID("to1-main-menu"), 0);
+            SetPhase(Phase::FrontEndLoading);
+            g_connectDone = true;
+        }
+        else if (net::connect::GetPhase() == net::connect::Phase::Failed)
+        {
+            MENU2::POP_PAGE(SID("main"), SID("to1/connecting"));
+            g_connectDone = true;
+        }
+    }
+}
+
+
+void lockToMenu()
+{
+    if (!DEBUG::IS_TASK_ACTIVE(SID("to1-levels"), SID("to1-main-menu"))) return;
+
+    MENU2::DISABLE_PAUSE_MENU();
+    PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("menu-back"), SID("menu-select"), SID("menu-left"),
+        SID("menu-up"), SID("menu-right"), SID("menu-down"),
+        SID("debug-script-press-x"), SID("menu-select-vc"), 0, 0, 0);
+    // CAMERA::SET_CAMERA_POSITION({ -1.066, 1.174, -3.950 }, { -0.0044, 0.0689, -0.0003, -0.9976 });
+    //CAMERA::OVERRIDE_FOV(67);
+    CAMERA::SET_CAMERA_POSITION({ 165.728, 52.138, -65.630 }, { -0.0533, 0.8940, 0.1107, 0.4309 });
+    CAMERA::OVERRIDE_FOV(75);
+    RENDER::OVERRIDE_SETTINGS(SID("*med-rs-med-015-ascent-inside*"), 0, 0, 0, 1000, 0, 1, 0, 1.00f);
+}
+
+
+bool ScoreboardIsTop()
+{
+    return MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack)
+        == TO1_HUD("scoreboard");
+}
+
+
+void pauseItemsVisible(bool on)
+{
+    for (const char* rel : kPauseItems)
+        setVis(node(rel), on);
+    s_pauseItemsHidden = !on;
+}
+
+
+void updatePauseMenu()
+{
+    const bool pauseOpen = MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, SID("to1/pause-menu"));
+    const bool gearUp = net::ui::gearup13::Enabled() && net::match::liveness::Live();
+
+    if (gearUp && net::ui::gearup13::Active()) {
+        // The 2013 list owns input while it is up; do not let the joypad
+        // pause command toggle the menu behind it.
+        return;
+    }
+    if (s_pauseItemsHidden && (!gearUp || !pauseOpen)) {
+        // Paths resolve in the page on top; restore while the pause menu
+        // is top again (or once the match ends).
+        if (pauseOpen || !gearUp) pauseItemsVisible(true);
+    }
+
+    if (gearUp) {
+        const bool f1 = engine::window::KeyDown(engine::window::kF1);
+        static bool f1Held = false;
+        const bool changeClick = pauseOpen && pressed(SID("menu-select"))
+            && selectTarget(node("anim-group.menuList.changeLoadout"));
+        if ((f1 && !f1Held) || changeClick) {
+            f1Held = f1;
+            if (!pauseOpen)
+                MENU2::PUSH_PAGE(MenuStack::hudMenuStack, "to1/pause-menu");
+            // The button's English text is in the widget file, like the
+            // other pause buttons: re-assert it when a locale table is up.
+            setTxt(node("anim-group.menuList.changeLoadout.label0"), "CHANGE LOADOUT");
+            pauseItemsVisible(false);
+            net::ui::gearup13::OpenMatchChange();
+            return;
+        }
+        f1Held = f1;
+    }
+
+    if (pauseOpen && pressed(SID("menu-select")) &&
+        selectTarget(node("anim-group.menuList.leaveGame")))
+    {
+        net::gui2::LeaveMatch();
+        return;
+    }
+
+    if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID("pause")) == 0)
+        return;
+
+    if (pauseOpen)
+        MENU2::POP_PAGE(SID("hudMenuStack"), SID("to1/pause-menu"));
+    else if (!ScoreboardIsTop())
+    {
+        //MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);   // pop every page first
+        MENU2::PUSH_PAGE(MenuStack::hudMenuStack, "to1/pause-menu");
+    }
+}
+
+} // namespace net::gui2::detail
+
+namespace net::gui2 {
+
+
+    void UpdateMenuMusic(bool want)
+    {
+        if (want != g_menuMusicPlaying)
+        {
+            g_menuMusicPlaying = want;
+            if (want) {
+                TO1_LOG("[music] playing main menu music\n");
+                AUDIO::PLAY_MUSIC_PLAYLIST(kMenuMusicPlaylist);
+                g_menuMusicFiredMs = GetTickCount64();
+            }
+            else {
+                AUDIO::STOP_MUSIC_PLAYLIST();
+            }
+            return;
+        }
+        if (!want || GetTickCount64() - g_menuMusicFiredMs < kMenuMusicRefireGraceMs)
+            return;
+
+        uint64_t cur = AUDIO::CURRENT_MUSIC_PLAYLIST();
+        if (cur != kMenuMusicPlaylist)
+        {
+            TO1_LOG("[music] lobby playlist ended (cur=%016llX), re-firing\n", cur);
+            AUDIO::PLAY_MUSIC_PLAYLIST(kMenuMusicPlaylist);
+            g_menuMusicFiredMs = GetTickCount64();
+        }
+    }
+
+
+    void UpdateMenu()
+    {
+        UpdateMenuMusic(CurPhase() == Phase::FrontEnd);
+
+        {
+            const Phase phase = CurPhase();
+            const bool frontEnd = phase == Phase::FrontEndLoading || phase == Phase::FrontEnd;
+            engine::framecap::SetLimit(frontEnd && g_menuFpsCapValue ? kFrontEndFps : 0.0f);
+        }
+
+        {
+            constexpr StringId64 kVersionPages[] = {
+                TO1_HUD("main-menu"),
+                TO1_HUD("find-match-menu"),
+                TO1_HUD("pause-menu"),
+                TO1_HUD("options-menu-ingame"),
+                TO1_HUD("leaderboard"),
+            };
+            const StringId64 top = MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack);
+            for (StringId64 p : kVersionPages)
+                if (top == p) { setTxt(node("anim-group.versionText"), kModVersion); break; }
+        }
+
+        if (CurPhase() != Phase::Idle)
+            MENU2::DISABLE_PAUSE_MENU();
+
+            char bmsg[MM_BROADCAST_MAX + 1];
+            if (net::matchmaking::TakeBroadcast(bmsg, sizeof(bmsg)) && bmsg[0])
+                HUD::SHOW_NOTIFICATION(bmsg, 8.0f);
+
+        if (CurPhase() == Phase::FrontEndLoading)
+        {
+            lockToMenu();
+
+            if (LEVEL::WANT_FULLY_SPAWNED() &&
+                ENTITY::DOES_EXIST(SID("player")) &&
+                HUD::GET_BLACK_FADE() == 0)   // 0 = screen no longer black
+            {
+                if (MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, SID("to1/main-menu")))
+                {
+                    net::match::Get().FinishDeferredHookRemoval();
+                    SetPhase(Phase::FrontEnd);
+                }
+                else
+                    MENU2::PUSH_PAGE(MenuStack::hudMenuStack, "to1/main-menu");
+            }
+            return;
+        }
+
+        if (GUI2::WIDGET_EXISTS(w_waiting) && CurPhase() != Phase::Live)
+            PADINPUT::DISABLE_ALL_COMMANDS_EXCEPT(SID("debug-cheat"));
+
+        if (CurPhase() == Phase::LoadingPlaceSpawn)
+        {
+            if (net::matchmaking::Aborted()) { abortToMenu(); return; }
+            if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { abortToMenu(); return; }
+
+            if (LEVEL::WANT_FULLY_SPAWNED() &&
+                ENTITY::DOES_EXIST(SID("player")) &&
+                HUD::GET_BLACK_FADE() == 0)   // 0 = screen no longer black
+            {
+                if (const net::matchmaking::MatchInfo* m = net::matchmaking::GetMatch())
+                    net::replication::PlaceLocalAtSpawn(m->yourSpawn);
+
+                if (!GUI2::WIDGET_EXISTS(w_waiting)) {
+                    w_waiting = GUI2::SPAWN_WIDGET(SID("canvas.hudRoot"), "to1/waiting-for-players");
+                    TO1_LOG("[GUI2] waiting-for-players spawned: %llx\n",
+                        static_cast<unsigned long long>(w_waiting));
+                }
+
+                net::menu::LoadMpAssets();
+                net::hooks::InstallMultiplayerHooks();
+                g_assetWaitMs = GetTickCount64();
+                SetPhase(Phase::LoadingAssets);
+            }
+            return;
+        }
+
+        if (CurPhase() == Phase::LoadingAssets)
+        {
+            if (net::matchmaking::Aborted()) { abortToMenu(); return; }
+            if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { abortToMenu(); return; }
+
+            if (GetTickCount64() - g_assetWaitMs >= kAssetSettleMs &&
+                LEVEL::WANT_FULLY_SPAWNED())
+            {
+                net::matchmaking::SendReady();
+                SetPhase(Phase::LoadingWaitStart);
+            }
+            return;
+        }
+
+        if (CurPhase() == Phase::LoadingWaitStart)
+        {
+            if (net::matchmaking::Aborted()) { abortToMenu(); return; }
+            if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { abortToMenu(); return; }
+
+            if (net::matchmaking::StartReceived())
+            {
+                if (GUI2::WIDGET_EXISTS(w_waiting))
+                    GUI2::SET_WIDGET_VISIBLE(w_waiting, false);
+
+                Spawn();
+                StartMatch();
+                net::menu::ApplyLocalModel();
+                NetPlayers::GiveLocalLoadout();
+
+                net::vox::OnMatchLive();
+                net::player::OnMatchLive();
+
+                TheMatch().matchLiveMs = GetTickCount64();
+                SetPhase(Phase::Live);
+            }
+            return;
+        }
+
+        if (CurPhase() == Phase::Live)
+        {
+            UpdateNativeHudCover();
+
+            if (net::matchmaking::GetState() != net::matchmaking::State::Matched) { LeaveMatch(); return; }
+
+            if (net::matchmaking::GetMatch() && !net::session::IsConnected() &&
+                GetTickCount64() - TheMatch().matchLiveMs > kMatchConnectGraceMs)
+            {
+                TO1_LOG("[NET] no relay connection within %llums -> leaving to MP main menu\n",
+                    static_cast<unsigned long long>(kMatchConnectGraceMs));
+                HUD::SHOW_NOTIFICATION("Could not connect to the match - returning to menu", 6.0f);
+                LeaveMatch();
+                return;
+            }
+
+            if (UpdateMatchEnd())
+                return;
+
+            if (net::matchmaking::GetMatch())
+            {
+                int seraph = 0, wlf = 0;
+                NetPlayers::CountActivePerTeam(seraph, wlf);
+                if (!TheMatch().matchArmed)
+                {
+                    if (seraph > 0 && wlf > 0) TheMatch().matchArmed = true;
+                }
+                else if (seraph == 0 || wlf == 0)
+                {
+                    TO1_LOG("[NET] a team emptied (SERAPHITES=%d WLF=%d) -> leaving to MP main menu\n", seraph, wlf);
+                    LeaveMatch();
+                    return;
+                }
+            }
+
+            static StringId64 s_lastLiveTop = 0;
+            const StringId64 liveTop = MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack);
+            const bool liveEntered = (liveTop != s_lastLiveTop);
+            s_lastLiveTop = liveTop;
+            if (liveTop == TO1_HUD("backpack-menu"))
+                backpackMenu(liveEntered);
+
+            updatePauseMenu();
+            if (PauseMenuOpen()) {
+                EnsureReticleDataSource();
+                RefreshScoreboard();
+                RefreshEmbeddedScoreBanner();
+            }
+            UpdateHudPauseVisibility();
+            return;
+        }
+
+        if (CurPhase() == Phase::Idle)
+        {
+            StringId64 top = MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::main);
+            bool entered = (top != g_lastPage);
+            g_lastPage = top;
+
+            if (top == SID("canvas.menuRoot.main.to1/connecting"))
+            {
+                connectingPage(entered);
+                g_connecting = true;
+            }
+            else if (g_connecting)
+            {
+                net::connect::Reset();
+                g_connecting = false;
+            }
+            return;
+        }
+
+        if (net::matchmaking::GetState() == net::matchmaking::State::Failed && g_searching)
+        {
+            ResetMultiplayer();
+            DC::Call<"quit-to-main-menu">();
+            return;
+        }
+
+        if (net::matchmaking::TokenRejected())
+        {
+            ResetMultiplayer();
+            DC::Call<"quit-to-main-menu">();
+            return;
+        }
+
+        lockToMenu();
+        EnsureReticleDataSource();
+
+        net::matchmaking::Connect(Username());
+
+        StringId64 top = MENU2::GET_TOP_PAGE_IN_STACK(MenuStack::hudMenuStack);
+        bool entered = (top != g_lastPage);
+        g_lastPage = top;
+
+        if (top == TO1_HUD("main-menu") ||
+            top == TO1_HUD("find-match-menu")) {
+            net::matchmaking::RequestOnlineCount();
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%u", net::matchmaking::OnlineCount());
+            setTxt(node("anim-group.onlineGroup.onlineCount"), buf);
+        }
+
+        if (top == TO1_HUD("leaderboard")) {
+            if (entered) net::matchmaking::RequestLeaderboard();
+            for (int row = 0; row < MM_LEADERBOARD_MAX; ++row) {
+                char leaf[96], nameBuf[MM_NAME_LEN + 1] = "", winsBuf[16] = "", lossBuf[16] = "", ratioBuff[16] = "", eloBuff[16] = "";
+                if (const MMLeaderEntry* e = net::matchmaking::LeaderboardEntry(row)) {
+                    memcpy(nameBuf, e->name, MM_NAME_LEN); nameBuf[MM_NAME_LEN] = 0;
+                    snprintf(winsBuf, sizeof(winsBuf), "%u", e->wins);
+                    snprintf(lossBuf, sizeof(lossBuf), "%u", e->losses);
+                    snprintf(ratioBuff, sizeof(ratioBuff), "%.2f", e->winloss_ratio);
+                    snprintf(eloBuff, sizeof(eloBuff), "%u", e->elo);
+                    TO1_LOG("%u %u %.2f %u", e->wins, e->losses, e->winloss_ratio, e->elo);
+                }
+                snprintf(leaf, sizeof(leaf), "anim-group.table.row%d_onlineid", row); setTxt(node(leaf), nameBuf);
+                snprintf(leaf, sizeof(leaf), "anim-group.table.row%d_wins", row);     setTxt(node(leaf), winsBuf);
+                snprintf(leaf, sizeof(leaf), "anim-group.table.row%d_losses", row);   setTxt(node(leaf), lossBuf);
+                snprintf(leaf, sizeof(leaf), "anim-group.table.row%d_ratio", row);    setTxt(node(leaf), ratioBuff);
+                snprintf(leaf, sizeof(leaf), "anim-group.table.row%d_elo", row);      setTxt(node(leaf), eloBuff);
+            }
+            LbnrTick(entered, GetTickCount64());
+        }
+
+        if (MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, SID("to1/find-match-menu")))
+        {
+            if (!g_searching)
+            {
+                if (net::friends13::SearchGate())
+                {
+                    // A party member's FIND MATCH is a ready toggle, not a search (the
+                    // ext's fr_search_gate + modepick -> fr_member_ready_press): toggle
+                    // ready, pop the page and never send the search request.
+                    // ext MmreqHook also sets g_mmBack on this refusal so requeue's
+                    // settle holds for a few frames; the mod's own page pop below is
+                    // why the latch's pop seam stays gated.
+                    net::ui::postmatch::NoteMmRefused();
+                    net::friends13::MemberReadyPress();
+                    MENU2::POP_PAGE(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
+                }
+                else if (net::steam::RefuseFindMatch())
+                {
+                    // ext MmreqHook: `g_steamOnly && !SteamConnected()` -> g_mmBack = 1
+                    // and the refusal is logged; the request still goes out so the
+                    // daemon's native panel can show the reason and the page is popped
+                    // a few frames later by the g_mmBack handler. The mod has no such
+                    // daemon panel and the search page is ours, so show the same text as
+                    // a styled toast and pop the page here instead of queueing a player
+                    // the helper cannot host. The latch still holds requeue's settle.
+                    net::ui::postmatch::NoteSteamRefused();
+                    TO1_LOG("find match refused: Steam not connected\n");
+                    net::notify::Push(net::notify::NTF_WARN,
+                        "Steam is not connected: open Steam, then start the game with Play.bat", 4.0f);
+                    MENU2::POP_PAGE(MenuStack::hudMenuStack, SID("to1/find-match-menu"));
+                }
+                else
+                {
+                    net::session::SetLocalName(Username());
+                    net::matchmaking::FindMatch(Username(), 0, 0,
+                        PrimaryWeaponSid(), SecondaryWeaponSid());
+                    g_searching = true;
+                }
+            }
+
+            const bool visible = (top == TO1_HUD("find-match-menu"));
+
+            const net::matchmaking::MatchInfo* m =
+                (net::matchmaking::GetState() == net::matchmaking::State::Matched)
+                ? net::matchmaking::GetMatch() : nullptr;
+
+            const int phase = net::matchmaking::LobbyPhase();
+            const int cd = net::matchmaking::LobbyCountdown();
+            // ext loadout flow: phase 2 / secs 100..130 (the daemon's 100 + seconds
+            // left) is the CHOOSE LOADOUT stage; leaving it returns g_loState to
+            // LO_NONE. The mod's lobby countdown is that same encoded value.
+            net::ui::postmatch::NoteCountdownChoose(phase, cd);
+
+            if (!m && g_lobby != Lobby::Idle)
+            {
+                g_lobby = Lobby::Idle;
+            }
+
+            if (m && g_lobby == Lobby::Idle)
+            {
+                g_lobby = Lobby::Found;
+                if (visible) setVis(node("anim-group.mapGroup"), false);
+            }
+
+            switch (g_lobby)
+            {
+            case Lobby::Idle:
+                if (visible) {
+                    setVis(node("anim-group.mapGroup"), false);
+                    if (net::matchmaking::VersionRejected()) {
+                        setTxt(node("anim-group.statusLabel"), "NEW UPDATE AVAILABLE. DOWNLOAD THE LATEST UPDATE.");
+                        fillLobby("", false, m);
+                    }
+                    else {
+                        setTxt(node("anim-group.statusLabel"), "FINDING MATCH...");
+                        fillLobby("SEARCHING", true, m);
+                    }
+                }
+                break;
+
+            case Lobby::Found:
+                if (visible) {
+                    setTxt(node("anim-group.statusLabel"), "MATCH FOUND");
+                    fillLobby("", false, m);
+                }
+                if (phase >= 1)
+                {
+                    if (visible) showMatchMap();
+                    g_lobby = Lobby::MapShown;
+                }
+                break;
+
+            case Lobby::MapShown:
+                if (visible) {
+                    showMatchMap();
+                    setTxt(node("anim-group.statusLabel"), "MATCH FOUND");
+                    fillLobby("", false, m);
+                }
+                if (phase >= 2) {
+                    g_lastTickCd = 0;
+                    g_lobby = Lobby::Countdown;
+                }
+                break;
+
+            case Lobby::Countdown:
+                if (visible) {
+                    showMatchMap();
+                    fillLobby("", false, m);
+                }
+                if (cd > 0)
+                {
+                    if (cd != g_lastTickCd) {
+                        sound(SID("sfx-rl-round-timer-tick-small"));
+                        g_lastTickCd = cd;
+                    }
+                    if (visible) {
+                        char b[32]; sprintf_s(b, "STARTING MATCH IN %d...", cd);
+                        setTxt(node("anim-group.statusLabel"), b);
+                    }
+                }
+                else if (phase == 2)
+                {
+                    DEBUG::PLAY_TASK(SID("to1-levels"), SID(net::config::Map(TheMatch().MapIndex()).task), 0);
+                    SetPhase(Phase::LoadingPlaceSpawn);
+                    g_lobby = Lobby::Idle;
+                }
+                break;
+            }
+
+            if (visible && (g_lobby == Lobby::MapShown || g_lobby == Lobby::Countdown))
+                PADINPUT::DISABLE_COMMANDS(SID("menu-back"));
+        }
+        else if (g_searching)
+        {
+            net::matchmaking::Cancel();
+            g_searching = false;
+            resetLobbyHold();
+        }
+
+        // The 2013 owner replaces the whole loadout / picker flow when the ext is
+        // absent. It drives the same pages from tick::Session and owns the
+        // post-match LO_* edges, so the stock writers must stand down here.
+        if (!net::ui::gearup13::Enabled()) {
+            // ext gearup13.c g_loState edges: opening the GEAR UP list is LO_LIST (or
+            // LO_MATCH mid-match), a picker/editor is LO_EDIT, and leaving them is
+            // LO_NONE. postmatch::Tick samples the stack as a fallback; the explicit
+            // open / edit / applied edges cover what a page name alone cannot tell.
+            const bool gearPage = top == TO1_HUD("gearup13") || top == TO1_HUD("loadout-menu")
+                || top == TO1_HUD("picker-skill") || top == TO1_HUD("picker-primary")
+                || top == TO1_HUD("picker-secondary") || top == TO1_HUD("picker-purchase");
+            if (gearPage && !s_gearWasOpen)
+                net::ui::postmatch::NoteLoadoutOpen(net::match::liveness::Live());
+            else if (!gearPage && s_gearWasOpen)
+                net::ui::postmatch::NoteLoadoutClose();
+            s_gearWasOpen = gearPage;
+
+            if (top == TO1_HUD("picker-primary"))        { if (entered) net::ui::postmatch::NoteLoadoutEdit(); picker(gameplay::weapons::Slot::Primary, entered); }
+            else if (top == TO1_HUD("picker-secondary")) { if (entered) net::ui::postmatch::NoteLoadoutEdit(); picker(gameplay::weapons::Slot::Secondary, entered); }
+            else if (top == TO1_HUD("picker-purchase"))  { if (entered) net::ui::postmatch::NoteLoadoutEdit(); picker(gameplay::weapons::Slot::Purchasable, entered); }
+            else if (top == TO1_HUD("picker-skill"))     { if (entered) net::ui::postmatch::NoteLoadoutEdit(); skillPicker(entered); }
+            else if (top == TO1_HUD("loadout-menu"))     loadoutMenu(entered);
+        }
+        else if (top == TO1_HUD("map-select"))       mapSelect(entered);
+        else if (top == TO1_HUD("credits"))          creditsPage(entered);
+        else if (top == TO1_HUD("main-menu"))        mainMenu(entered);
+    }
+
+} // namespace net::gui2
+

@@ -25,7 +25,7 @@
 #include "log.hpp"
 
 #include "net/base/net-common.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"

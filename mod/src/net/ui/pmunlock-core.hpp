@@ -17,7 +17,7 @@ namespace net::ui::pmunlock::core {
     inline constexpr int kMaxA = 8;         // ext ACH_TOAST_Q
     inline constexpr int kFac = 2;          // CZ_NFAC
     inline constexpr int kSex = 2;          // CZ_NSEX
-    inline constexpr int kWear = 7;         // CZ_NWEAR
+    inline constexpr int kWear = 7;         // kWearCats
     inline constexpr int kMaxIt = 48;       // CZC_MAXIT
 
     inline constexpr float kY0 = 530.0f;

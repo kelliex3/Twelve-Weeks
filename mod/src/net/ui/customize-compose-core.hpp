@@ -25,7 +25,7 @@ namespace net::ui::customize::compose::core {
     inline constexpr int kHairMax     = 4;       // CZ_HAIR_CLASH_N
     inline constexpr int kPartNameLen = 0x30;
 
-    // ext cz_body_t / cz_wire_t state, kept as plain data so the owner can be
+    // ext cz_body_t / Wire state, kept as plain data so the owner can be
     // exercised with a fake look2 record in a standalone test.
     struct Body {
         bool     on = false;

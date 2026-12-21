@@ -4,7 +4,7 @@
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/audio/world/bomb-roll.hpp"
 #include "net-replication.hpp"

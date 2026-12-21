@@ -175,7 +175,7 @@ void DrawRadar()
     Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
 
     // Camera yaw so "up" on the radar is where you're looking.
-    uint64_t   camLoc = DC::Call<"camera-locator">(0);
+    uint64_t   camLoc = CAMERA::GET_CAMERA_LOCATOR();
     Quaternion camRot = LOCATOR::GET_LOCATOR_ROTATION(camLoc);
     Vector3    fwd = QuatGetForward(camRot);
     float yaw = atan2f(fwd.x, fwd.z);

@@ -21,7 +21,7 @@ namespace engine::armor_rig {
 
         // 1 = found (record in *out), 0 = the lookup answered nothing,
         // -1 = the resolver prologue moved (cannot tell).
-        int Look2Record(const char* name, uint8_t** out)
+        int ResolveLook2(const char* name, uint8_t** out)
         {
             if (out) *out = nullptr;
             if (!name || !name[0]) return 0;
@@ -50,14 +50,14 @@ namespace engine::armor_rig {
     uint8_t* LookRecord(const char* name)
     {
         uint8_t* rec = nullptr;
-        return Look2Record(name, &rec) == 1 ? rec : nullptr;
+        return ResolveLook2(name, &rec) == 1 ? rec : nullptr;
     }
 
     // 1 = a look2 record with that name is loaded, 0 = not, -1 = can't tell (lookup prologue moved).
     int LookExists(const char* name)
     {
         uint8_t* rec = nullptr;
-        const int k = Look2Record(name, &rec);
+        const int k = ResolveLook2(name, &rec);
         if (k <= 0) return k;
         const char* nm = reinterpret_cast<const char*>(reinterpret_cast<uint64_t*>(rec)[1]);
         return (nm && engine::ptr::Readable(reinterpret_cast<uintptr_t>(nm), 48)

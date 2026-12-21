@@ -7,7 +7,7 @@
 #include "net-protocol.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net-timer.hpp"
-#include "net/game/peertrust.hpp"
+#include "net/game/session/peertrust.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/audio/vox/net-vox.hpp"

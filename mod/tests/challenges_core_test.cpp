@@ -84,8 +84,8 @@ namespace {
         Check(s.hvR == 0 && s.hvC == 0 && ClickHit(s),
               "the tile geometry resolves a cursor to a grid cell");
 
-        if (s.grid.nrow > 0 && s.grid.rn[0] > 0) {
-            const int cat = s.grid.rcat[0], item = s.grid.rk[0][0];
+        if (s.grid.nrow > 0 && s.grid[0].n > 0) {
+            const int cat = s.grid[0].cat, item = s.grid[0].items[0];
             EquipResult r = CanEquip(s, p, s.fac, cat, item);
             Check(r.denied && !r.changed,
                   "an unmet challenge is refused without changing the profile");

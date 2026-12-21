@@ -14,7 +14,7 @@
 #include "engine/audio/pcm.hpp"
 
 #include "net/audio/music/music-tier.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 
 #include "log.hpp"
 

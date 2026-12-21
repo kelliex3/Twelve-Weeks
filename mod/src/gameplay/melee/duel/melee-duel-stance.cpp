@@ -20,7 +20,7 @@
 #include "engine/input/pad/padinject.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/script/script.hpp"
-#include "net/game/net-engine.hpp"
+#include "net/game/session/net-engine.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
 #include "log.hpp"

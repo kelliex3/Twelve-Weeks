@@ -20,7 +20,7 @@
 #include "net/online/daemon/clan-state.hpp"
 #include "net/ui/denynote.hpp"
 #include "net/ui/nrui.hpp"
-#include "net/ui/mfnr-core.hpp" // pure mission meta/table helpers (reuse)
+#include "net/ui/match-flow-core.hpp" // pure mission meta/table helpers (reuse)
 #include "sid/sid.hpp"
 
 #include <windows.h>
@@ -35,7 +35,7 @@ namespace net::clan::pageui {
 
         namespace cp = net::clan::page;
         namespace ms = net::clan::mission;
-        namespace mf = net::ui::mfnr::core;
+        namespace mf = net::ui::match_flow::core;
         namespace nrui = net::ui::nrui;
 
         constexpr int kNTab = cp::C13_NTAB;

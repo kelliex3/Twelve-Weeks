@@ -8,7 +8,7 @@
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
 #include "net/anim/paired.hpp"
-#include "net/game/net-engine.hpp"
+#include "net/game/session/net-engine.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"

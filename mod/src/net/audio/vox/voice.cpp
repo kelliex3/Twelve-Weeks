@@ -18,7 +18,7 @@
 #include "engine/input/text-input.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
-#include "net/game/net-direct.hpp"
+#include "net/game/session/net-direct.hpp"
 #include "net/match/flow/dedicated.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"

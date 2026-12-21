@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// Native owner of tools/ext/sendoff.c. The shared match-found horn (mfnr) is the
+// Native owner of tools/ext/sendoff.c. The shared match-found horn (match flow) is the
 // only trigger: its t=0 drives the birds, crows, faction clip, UI fade and black
 // fade. Pure timing / camera / flock rules live in sendoff-core.hpp; every DC
 // spawn, widget write and PCM voice stays here.
@@ -13,7 +13,7 @@
 
 namespace menu::sendoff {
 
-    // Called once per frame from boot::FrameTick, after mfnr::Tick has sampled
+    // Called once per frame from boot::FrameTick, after match_flow::Tick has sampled
     // the horn latch. Inert while the ext owns the feature or the opt-out file
     // is present.
     void Tick(uint64_t now);

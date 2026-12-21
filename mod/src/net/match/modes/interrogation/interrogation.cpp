@@ -27,7 +27,7 @@
 #include "net/online/daemon/daemon-rpc.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/game/net-replication.hpp"
+#include "net/game/replication/net-replication.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/ui/notify.hpp"
 #include "net/match/modes/interrogation/intwarp.hpp"

@@ -26,8 +26,8 @@
 #include "gameplay/melee/take/ctxdown.hpp"
 #include "gameplay/melee/env/motion.hpp"
 #include "gameplay/melee/duel/melee-duel-pin.hpp"
-#include "net/game/net-hooks.hpp"
-#include "net/game/net-engine.hpp"
+#include "net/game/hooks/net-hooks.hpp"
+#include "net/game/session/net-engine.hpp"
 #include "sid/sid.hpp"
 
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"

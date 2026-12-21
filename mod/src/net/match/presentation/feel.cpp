@@ -30,7 +30,7 @@
 #include "engine/render/vfx.hpp"
 
 #include "net/base/net-common.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
 #include "gameplay/melee/drop/melee-autodraw.hpp"
 #include "gameplay/melee/hit/melee-feel.hpp"

@@ -14,7 +14,7 @@
 #include "engine/core/exec/addresses.hpp"
 #include "engine/types/anim-runtime.hpp"
 #include "net-debug.hpp"
-#include "net/game/net-smooth.hpp"   // netsmooth anim-clock target (native seam)
+#include "net/game/smooth/net-smooth.hpp"   // netsmooth anim-clock target (native seam)
 #include <malloc.h>            // _aligned_malloc (pose-snapshot node buffers)
 
 // ===========================================================================

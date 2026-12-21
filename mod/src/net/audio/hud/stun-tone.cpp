@@ -12,7 +12,7 @@
 #include "engine/audio/pcm.hpp"
 #include "gameplay/melee/dodge/stun-lock.hpp"
 #include "log.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 
 #include <windows.h>
 

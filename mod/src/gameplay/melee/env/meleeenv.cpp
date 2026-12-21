@@ -17,7 +17,7 @@
 #include "gameplay/melee/duel/melee-duel-parry.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "gameplay/melee/take/ctxdown.hpp"
-#include "net/game/player-status.hpp"
+#include "net/game/session/player-status.hpp"
 #include "net/match/player/net-player.hpp"
 #include "sid/sid.hpp"
 

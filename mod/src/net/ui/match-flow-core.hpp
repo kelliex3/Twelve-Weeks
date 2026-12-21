@@ -9,11 +9,11 @@
 
 // Pure rules of tools/ext/mfnr.c and feature_matchflow (t2r-ext.c): the map
 // vote, the booster choice (stage 2) and the loading text (stage 3). The native
-// owner in mfnr.cpp owns the daemon RPC, the page stack, the widgets, the input
+// owner in match-flow.cpp owns the daemon RPC, the page stack, the widgets, the input
 // and the hook; nothing here touches any of them. Wire bytes are pinned in
 // net-protocol.hpp, never renumbered.
 
-namespace net::ui::mfnr::core {
+namespace net::ui::match_flow::core {
 
     inline constexpr int kVoteN      = 24;   // MF_VOTE_N
     inline constexpr int kGrid       = 20;   // MF_GRID
@@ -848,4 +848,4 @@ namespace net::ui::mfnr::core {
                           static_cast<float>(kFadeMs);
     }
 
-} // namespace net::ui::mfnr::core
+} // namespace net::ui::match_flow::core

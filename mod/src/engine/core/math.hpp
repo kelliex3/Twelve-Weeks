@@ -227,6 +227,35 @@ namespace engine::math {
              | ByteSwap32(static_cast<std::uint32_t>(v >> 32));
     }
 
+
+    // Heading of a horizontal delta (0 at +Z).
+    inline float YawXZ(float x, float z) noexcept { return std::atan2(x, z); }
+
+    // Horizontal forward of a yaw angle (radians), +Z at yaw 0.
+    inline void YawForwardXZ(float yaw, float o[2]) noexcept
+    {
+        o[0] = std::sin(yaw);
+        o[1] = std::cos(yaw);
+    }
+
+    // A direction from a horizontal unit vector and an elevation (radians):
+    // the horizontal part scaled by cos(el), the vertical by sin(el).
+    inline void ElevateXZ(float dx, float dz, float el, float o[3]) noexcept
+    {
+        const float c = std::cos(el);
+        o[0] = dx * c;
+        o[1] = std::sin(el);
+        o[2] = dz * c;
+    }
+
+    // Rotate a horizontal vector (x, z) by `ang` radians about +Y.
+    inline void RotateXZ(float x, float z, float ang, float o[2]) noexcept
+    {
+        const float c = std::cos(ang), s = std::sin(ang);
+        o[0] = x * c - z * s;
+        o[1] = z * c + x * s;
+    }
+
     // xorshift32 (13/17/5): the small generator several ext ports replay
     // deterministically.
     inline std::uint32_t XorShift32(std::uint32_t& s) noexcept
@@ -477,6 +506,23 @@ namespace engine::math {
         o[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
         o[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
         o[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+    }
+
+    // Yaw (about +Y) as an xyzw quaternion.
+    inline void QuatFromYaw(float yaw, float q[4]) noexcept
+    {
+        q[0] = 0.0f;
+        q[1] = std::sin(yaw * 0.5f);
+        q[2] = 0.0f;
+        q[3] = std::cos(yaw * 0.5f);
+    }
+
+    // Camera quaternion: yaw (about +Y) then pitch (about +X), xyzw.
+    inline void QuatFromYawPitch(float yaw, float pitch, float q[4]) noexcept
+    {
+        const float qy[4] = { 0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };
+        const float qp[4] = { std::sin(pitch * 0.5f), 0.0f, 0.0f, std::cos(pitch * 0.5f) };
+        QMul(qy, qp, q);
     }
 
     // Transform composition: o = a * b, each {position xyz + pad, quaternion xyzw}.

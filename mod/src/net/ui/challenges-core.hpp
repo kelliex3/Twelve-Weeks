@@ -14,6 +14,7 @@
 // shared build-191 item tables in customize-items.hpp / customize-core.hpp.
 
 #include "customize-core.hpp"
+#include "engine/core/math.hpp"
 
 namespace net::ui::customize::challenges::core {
 
@@ -92,12 +93,21 @@ namespace net::ui::customize::challenges::core {
     // returns the declaration index: SWITCH=0, EQUIP=1, BACK=2 (build 191).
     enum { kPromptSwitch = 0, kPromptEquip = 1, kPromptBack = 2 };
 
+    // One category row: its category, visible item count and the list indexes
+    // in draw order. Typed so the 2-D table cannot be indexed the wrong way.
+    struct GridRow {
+        int cat = -1;
+        int n = 0;
+        std::array<int, kMaxItems> items{};
+    };
+
     struct Grid {
-        int  fac = 0;
-        int  nrow = 0;
-        int  rcat[kWearCats]{};                 // category per row
-        int  rn[kWearCats]{};                   // item count per row
-        int  rk[kWearCats][kMaxItems]{};        // list indexes (row order)
+        int fac = 0;
+        int nrow = 0;
+        std::array<GridRow, kWearCats> rows{};
+
+        [[nodiscard]] GridRow& operator[](int r) noexcept { return rows[r]; }
+        [[nodiscard]] const GridRow& operator[](int r) const noexcept { return rows[r]; }
     };
 
     // Rows of a faction + sex: every category before SEX with at least one
@@ -114,11 +124,11 @@ namespace net::ui::customize::challenges::core {
                 if (it && it->uk && it->uk < CZ_NCHAL
                     && !PlainKind(CZ_CHAL[it->uk].kind)
                     && !StoryMaskOff(it, storyMasksShown))
-                    out.rk[out.nrow][n++] = k;
+                    out.rows[out.nrow].items[n++] = k;
             }
             if (n) {
-                out.rcat[out.nrow] = c;
-                out.rn[out.nrow] = n;
+                out.rows[out.nrow].cat = c;
+                out.rows[out.nrow].n = n;
                 ++out.nrow;
             }
         }
@@ -135,22 +145,43 @@ namespace net::ui::customize::challenges::core {
             Grid g;
             const int nr = RowsOf(fac, s, p, storyMasksShown, g);
             for (int r = 0; r < nr; ++r)
-                for (int i = 0; i < g.rn[r]; ++i) {
+                for (int i = 0; i < g[r].n; ++i) {
                     ++total;
-                    if (Unlocked(p, Item(fac, s, g.rcat[r], g.rk[r][i])))
+                    if (Unlocked(p, Item(fac, s, g[r].cat, g[r].items[i])))
                         ++done;
                 }
         }
     }
 
     // The page's focus / navigation state (CZC in customize_challenges.c).
+    // The page's draw cache key. Named bitfields replace the hand-shifted
+    // integer; itemMix carries the item-table hash that does not fit.
+    struct FocusKey {
+        uint64_t fac      : 2;
+        uint64_t fr       : 4;
+        uint64_t fc       : 8;
+        uint64_t row0     : 4;
+        uint64_t hvTab    : 2;
+        uint64_t hvPb     : 3;
+        uint64_t pad      : 1;
+        uint64_t hvQ      : 1;
+        uint64_t hvE      : 1;
+        uint64_t progress : 7;
+        uint64_t off      : 24;   // XOR of each row's visible offset
+        uint64_t reserved : 7;
+        uint64_t itemMix  = 0;
+        bool operator==(const FocusKey&) const = default;
+    };
+
     struct State {
         bool     up = false, quiet = false, closing = false;
-        uint64_t enterMs = 0, key = 0, backFrame = 0;
+        uint64_t enterMs = 0, backFrame = 0;
+        FocusKey key{};
+        bool     keyValid = false;
         int      fac = 0;
         Grid     grid;
         int      fr = 0, fc = 0, row0 = 0, want = 0;
-        int      off[kWearCats]{};
+        std::array<int, kWearCats> off{};
         int      hvR = -1, hvC = -1, hvTab = -1, hvQ = 0, hvE = 0, hvPb = -1;
     };
 
@@ -165,7 +196,7 @@ namespace net::ui::customize::challenges::core {
         s.fac = fac >= 0 && fac < CZ_NFAC ? fac : 0;
         RowsOf(s.fac, Sex(p, s.fac), p, storyMasksShown, s.grid);
         for (int r = 0; r < s.grid.nrow; ++r)
-            if (s.grid.rcat[r] == openCat) s.fr = r;
+            if (s.grid[r].cat == openCat) s.fr = r;
         KeepVisible(s);
     }
 
@@ -174,9 +205,9 @@ namespace net::ui::customize::challenges::core {
     inline void KeepVisible(State& s)
     {
         if (!s.grid.nrow) { s.fr = s.fc = s.row0 = 0; return; }
-        s.fr = std::max(0, std::min(s.grid.nrow - 1, s.fr));
-        s.fc = std::max(0, std::min(s.grid.rn[s.fr] - 1, s.fc));
-        s.row0 = std::max(0, std::min(s.grid.nrow - kScreenRows, std::min(s.fr, s.row0)));
+        s.fr = std::clamp(s.fr, 0, s.grid.nrow - 1);
+        s.fc = std::clamp(s.fc, 0, s.grid[s.fr].n - 1);
+        s.row0 = std::clamp(std::min(s.fr, s.row0), 0, s.grid.nrow - kScreenRows);
         if (s.fr < s.row0) s.row0 = s.fr;
         if (s.fr >= s.row0 + kScreenRows) s.row0 = s.fr - kScreenRows + 1;
         int& o = s.off[s.fr];
@@ -190,7 +221,7 @@ namespace net::ui::customize::challenges::core {
         const int r = s.fr + d;
         if (!RowOk(s, r)) return;
         s.fr = r;
-        s.fc = std::min(s.off[r] + s.want, s.grid.rn[r] - 1);
+        s.fc = std::min(s.off[r] + s.want, s.grid[r].n - 1);
     }
 
     // Q / E / bumpers: wrap around the two factions and rebuild the grid.
@@ -201,7 +232,7 @@ namespace net::ui::customize::challenges::core {
         s.fac = f;
         RowsOf(f, Sex(p, f), p, storyMasksShown, s.grid);
         s.fr = s.fc = s.row0 = s.want = 0;
-        std::fill(s.off, s.off + kWearCats, 0);
+        s.off.fill(0);
         KeepVisible(s);
         return true;
     }
@@ -247,7 +278,7 @@ namespace net::ui::customize::challenges::core {
                 float x, y;
                 TileXY(r, c, x, y);
                 if (cx >= x && cx < x + kTileW && cy >= y && cy < y + kTileH
-                    && s.off[ri] + c < s.grid.rn[ri]) {
+                    && s.off[ri] + c < s.grid[ri].n) {
                     s.hvR = ri;
                     s.hvC = s.off[ri] + c;
                 }
@@ -275,7 +306,7 @@ namespace net::ui::customize::challenges::core {
     {
         if (!notches || !RowOk(s, row)) return;
         int& o = s.off[row];
-        const int max = std::max(0, s.grid.rn[row] - kScreenCols);
+        const int max = std::max(0, s.grid[row].n - kScreenCols);
         o = std::max(0, std::min(max, o - notches));
     }
 
@@ -283,8 +314,9 @@ namespace net::ui::customize::challenges::core {
     inline int FadeStep(const State& s, uint64_t now)
     {
         if (now < s.enterMs) return 0;
-        const float f = std::min(1.0f, static_cast<float>(now - s.enterMs)
-                                       / static_cast<float>(kEnterFadeMs));
+        const float f = ::engine::math::Clamp(
+            static_cast<float>(now - s.enterMs) / static_cast<float>(kEnterFadeMs),
+            0.0f, 1.0f);
         return static_cast<int>(f * 24.0f + 0.5f);
     }
 

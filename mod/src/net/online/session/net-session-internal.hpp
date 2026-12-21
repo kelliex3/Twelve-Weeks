@@ -19,7 +19,7 @@
 #include "net-matchmaking.hpp"
 #include "net-account.hpp"
 #include "net-debug.hpp"
-#include "net/game/net-smooth-bridge.hpp"
+#include "net/game/smooth/net-smooth-bridge.hpp"
 #include "net/match/flow/dedicated.hpp"
 #include "net/match/items/medkits.hpp"
 

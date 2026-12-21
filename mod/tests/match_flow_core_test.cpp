@@ -1,10 +1,10 @@
-#include "mfnr-core.hpp"
+#include "match-flow-core.hpp"
 
 #include <cstring>
 #include <iostream>
 #include <string>
 
-using namespace net::ui::mfnr::core;
+using namespace net::ui::match_flow::core;
 
 namespace {
 
@@ -20,7 +20,7 @@ namespace {
 
 int main()
 {
-    std::cout << "mfnr core:\n";
+    std::cout << "match flow core:\n";
 
     {
         Vote m;
@@ -405,6 +405,6 @@ int main()
               "release holds black, then fades the group out");
     }
 
-    std::cout << "mfnr core: " << (failed ? "FAILED" : "all passed") << '\n';
+    std::cout << "match flow core: " << (failed ? "FAILED" : "all passed") << '\n';
     return failed ? 1 : 0;
 }
