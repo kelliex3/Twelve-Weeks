@@ -34,7 +34,15 @@ namespace net::ui::match_flow {
             TO1_LOG("mfnr: LoadingScreen::SetEnabled hook failed - native LOADING screen stays off\n");
             return;
         }
-        const uintptr_t call = ModuleBase() + ::engine::addresses::kLoadingScreenEnable + 0x4c;
+        // The wrapper's call instruction at +0x4c is the locked hook route.
+        struct LoadingScreenEnable {
+            uint8_t reserved00[0x4c];
+            struct { uint8_t op; int32_t rel32; } call;   // +0x4c
+        };
+        static_assert(offsetof(LoadingScreenEnable, call) == 0x4c);
+        const auto* enable = reinterpret_cast<const LoadingScreenEnable*>(
+            ModuleBase() + ::engine::addresses::kLoadingScreenEnable);
+        const uintptr_t call = reinterpret_cast<uintptr_t>(enable ? &enable->call : nullptr);
         if (!::engine::scan::Pinned(Patterns::LoadingScreen_EnableCall, call)) {
             // Without the locked wrapper we cannot safely take the screen.
             g.lsTrampOnly = true;

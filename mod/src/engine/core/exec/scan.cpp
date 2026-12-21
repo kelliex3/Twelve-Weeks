@@ -67,6 +67,16 @@ namespace engine::scan {
         return sites;
     }
 
+    std::uintptr_t Rel32Target(std::uintptr_t at, std::size_t rel32Offset) noexcept
+    {
+        if (!at) return 0;
+        std::int32_t rel = 0;
+        if (!engine::ptr::Readable(at + rel32Offset, sizeof rel)) return 0;
+        std::memcpy(&rel, reinterpret_cast<const void*>(at + rel32Offset), sizeof rel);
+        return at + rel32Offset + sizeof rel
+            + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel));
+    }
+
     bool Pinned(const Patterns::Pattern& pat, std::uintptr_t at)
     {
         Utility::memory::Pattern p(pat);

@@ -119,10 +119,9 @@ namespace net::match::backpack::bpdetail {
                         // stale-process guard would drop the ShowObject), so re-resolve the
                         // live process from the prop's handle first; ShowObject (what
                         // EnterBackpack sends) is what makes the spawned-hidden prop visible.
-                        uint8_t* pp = reinterpret_cast<uint8_t*>(DcManager::LookupObject(o));
-                        if (pp && ::engine::ptr::Readable(reinterpret_cast<uintptr_t>(pp), 0xd0)
-                            && *reinterpret_cast<uint64_t*>(pp + 0xc0) == o)
-                            g_bpp[s].proc = pp;
+                        auto* pp = reinterpret_cast<engine::types::Process*>(DcManager::LookupObject(o));
+                        if (pp && ::engine::ptr::Readable(pp, sizeof *pp) && pp->levelSid == o)
+                            g_bpp[s].proc = reinterpret_cast<uint8_t*>(pp);
                         SendMsg(g_bpp[s].proc, kMsgShowObject);
                         mode = 1;
                         g_bpp[s].prop = 0;

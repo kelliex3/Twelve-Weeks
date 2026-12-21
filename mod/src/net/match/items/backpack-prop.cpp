@@ -100,19 +100,27 @@ namespace net::match::backpack::bpdetail {
             return (o && o != ~0ULL) ? o : 0;
         }
 
+        // The hooked call's stack slot: the art id at +0x198.
+        struct PickStack {
+            uint8_t  reserved000[0x198];
+            uint64_t art;              // +0x198
+        };
+        static_assert(offsetof(PickStack, art) == 0x198);
+
         void PickHook(SafetyHookContext& ctx)
         {
             // ext BpPick(player, art, ctrl): rcx = [r14+0x118], rdx = [rsp+0x198], r8 = r14.
             if (!ctx.r14
                 || !::engine::ptr::Readable(
                     ctx.r14 + offsetof(engine::types::BackpackAnimCtrl, owner),
-                    sizeof(engine::types::BackpackAnimCtrl::owner))
-                || !::engine::ptr::Readable(ctx.rsp + 0x198, sizeof(uint64_t)))   // the art stack slot
+                    sizeof(engine::types::BackpackAnimCtrl::owner)))
+                return;
+            auto* stack = reinterpret_cast<PickStack*>(ctx.rsp);
+            if (!::engine::ptr::Readable(stack, sizeof *stack))
                 return;
             auto* ctrl = reinterpret_cast<engine::types::BackpackAnimCtrl*>(ctx.r14);
-            auto* art = reinterpret_cast<uint64_t*>(ctx.rsp + 0x198);
-            *art = BpPick(reinterpret_cast<uint8_t*>(ctrl->owner), *art,
-                          reinterpret_cast<uint8_t*>(ctx.r14));
+            stack->art = BpPick(reinterpret_cast<uint8_t*>(ctrl->owner), stack->art,
+                                reinterpret_cast<uint8_t*>(ctx.r14));
         }
 
         void InstallPickHook()

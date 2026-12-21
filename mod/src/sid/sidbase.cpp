@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "sid/sidbase.hpp"
 #include "log.hpp"
 
@@ -12,6 +13,11 @@ namespace NdGameSdk::Sidbase {
     {
         StringId64	m_id;
         size_t		m_offset;
+    };
+    // The file's header: a u64 entry count, then the entries.
+    struct SidbaseHeader
+    {
+        uint64_t m_numEntries;
     };
     struct Sidbase
     {
@@ -46,8 +52,10 @@ namespace NdGameSdk::Sidbase {
 
                 g_sidbase.m_pFile = pMem;
 
-                g_sidbase.m_pData = reinterpret_cast<SidbaseEntry*>(pMem + 0x8);
-                g_sidbase.m_numEntries = *reinterpret_cast<uint64_t*>(pMem);
+                const auto* hdr = reinterpret_cast<const SidbaseHeader*>(pMem);
+                g_sidbase.m_pData = reinterpret_cast<SidbaseEntry*>(
+                    pMem + sizeof(SidbaseHeader));
+                g_sidbase.m_numEntries = hdr->m_numEntries;
 
                 g_bSidbaseAvailable = true;
                 TO1_LOG("Sidbase successfully initialized!\n");

@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 
 namespace engine::pad {
@@ -31,6 +32,22 @@ namespace engine::pad {
             // The watch whose reader call is in flight on this thread, for the
             // return-value probe.
             thread_local CommandWatch* t_pendingReadWatch = nullptr;
+
+            // The command reader's stack arguments at the hook entry, by name
+            // instead of ctx.rsp + a raw offset. [rsp+0x20] is the entry array.
+            struct ReaderStack {
+                uint8_t        reserved00[0x20];
+                const uint8_t* entries;   // +0x20
+            };
+            static_assert(offsetof(ReaderStack, entries) == 0x20);
+
+            // One reader call: the register arguments and the stack array.
+            struct ReaderArgs {
+                void*          joypad = nullptr;    // rcx
+                uint64_t       sid = 0;             // r8
+                uint32_t       count = 0;           // r9
+                const uint8_t* entries = nullptr;   // [rsp+0x20]
+            };
 
         } // namespace
 
@@ -62,13 +79,15 @@ namespace engine::pad {
 
         void ReaderCall(SafetyHookContext& ctx)
         {
-            const uint64_t sid = static_cast<uint64_t>(ctx.r8);
-            const uint32_t count = static_cast<uint32_t>(ctx.r9);
-            void* jp = reinterpret_cast<void*>(ctx.rcx);
-            const uint8_t* entries =
-                reinterpret_cast<const uint8_t*>(*reinterpret_cast<uintptr_t*>(ctx.rsp + 0x20));
+            ReaderArgs call;
+            call.joypad = reinterpret_cast<void*>(ctx.rcx);
+            call.sid = static_cast<uint64_t>(ctx.r8);
+            call.count = static_cast<uint32_t>(ctx.r9);
+            if (const auto* stack = reinterpret_cast<const ReaderStack*>(ctx.rsp);
+                engine::ptr::Readable(stack, sizeof *stack))
+                call.entries = stack->entries;
 
-            CommandWatch* found = commands::Find(sid);
+            CommandWatch* found = commands::Find(call.sid);
             t_pendingReadWatch = found;
             if (!found)
                 return;
@@ -76,9 +95,9 @@ namespace engine::pad {
             found->readsAll.fetch_add(1, std::memory_order_relaxed);
             const uint64_t now = engine::frame::Ms();
             if (now - found->seenMs.load(std::memory_order_relaxed) > 1000 ||
-                jp != found->joypad.load(std::memory_order_relaxed)) {
+                call.joypad != found->joypad.load(std::memory_order_relaxed)) {
                 found->seenMs.store(now, std::memory_order_relaxed);
-                commands::Learn(found, jp, count, entries);
+                commands::Learn(found, call.joypad, call.count, call.entries);
             }
         }
 

@@ -92,6 +92,13 @@ namespace engine::types {
     static_assert(offsetof(PhotoLightSlot, shadows) == 0x54);
     static_assert(offsetof(PhotoLightSlot, bias) == 0x64);
 
+    // The photo-mode manager: the three stage light slots at +0xd40.
+    struct PhotoManager : EngineObject {
+        std::uint8_t   reserved000[0xd40];
+        PhotoLightSlot lights[3];   ///< <c>0xd40</c>
+    };
+    static_assert(offsetof(PhotoManager, lights) == 0xd40);
+
     // One runtime light table (a 0x68-byte copy made at login). The mod reads
     // version / counts / the point record array only.
     struct LightTable : EngineObject {

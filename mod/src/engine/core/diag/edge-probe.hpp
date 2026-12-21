@@ -16,11 +16,20 @@
 // Dev only: not installed in release builds; off unless the flag file exists.
 namespace engine::edge_probe {
 
+    // One GatherEdgesSphereUnsorted call, resolved from the hook context:
+    // the register arguments and the two stack arguments by name.
+    struct GatherCall {
+        const uint8_t* list = nullptr;    // rsi
+        const uint8_t* set = nullptr;     // [rsp+0x40]
+        const float*   sphere = nullptr;  // [rsp+0x30]
+        uint32_t       count = 0;         // r15
+        uint32_t       mask = 0;          // r13
+    };
+
     // Installs the hook (idempotent, dev builds only).
     void Install();
 
     // The hook body: one gather call's data. Public for a test / a manual probe.
-    void Gather(const uint8_t* list, const uint8_t* set, const float* sph,
-                uint32_t count, uint32_t mask);
+    void Gather(const GatherCall& call);
 
 } // namespace engine::edge_probe

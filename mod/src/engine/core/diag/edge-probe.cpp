@@ -159,6 +159,16 @@ namespace engine::edge_probe {
                 inset < 0 ? "" : inset ? " inset" : " NOT-in-set");
         }
 
+        // The stack part of the hooked call at its exit: the query sphere and
+        // the edge-set pointer, by name instead of ctx.rsp + raw offsets.
+        struct GatherStack {
+            uint8_t        reserved00[0x30];
+            float          sphere[4];   // +0x30
+            const uint8_t* set;         // +0x40
+        };
+        static_assert(offsetof(GatherStack, sphere) == 0x30);
+        static_assert(offsetof(GatherStack, set) == 0x40);
+
         volatile LONG g_busy = 0;
         uint64_t g_last = 0;
 
@@ -168,12 +178,16 @@ namespace engine::edge_probe {
             const uint64_t now = engine::frame::Ms();
             if (now < g_last + kReportMs || InterlockedCompareExchange(&g_busy, 1, 0) != 0) return;
 
-            const auto* list = reinterpret_cast<const uint8_t*>(ctx.rsi);
-            const auto* set = engine::ptr::Readable(reinterpret_cast<void*>(ctx.rsp + 0x40), 8)
-                ? *reinterpret_cast<const uint8_t* const*>(ctx.rsp + 0x40) : nullptr;
-            const auto* sph = engine::ptr::Readable(reinterpret_cast<void*>(ctx.rsp + 0x30), 16)
-                ? reinterpret_cast<const float*>(ctx.rsp + 0x30) : nullptr;
-            Gather(list, set, sph, static_cast<uint32_t>(ctx.r15), static_cast<uint32_t>(ctx.r13));
+            GatherCall call;
+            call.list = reinterpret_cast<const uint8_t*>(ctx.rsi);
+            call.count = static_cast<uint32_t>(ctx.r15);
+            call.mask = static_cast<uint32_t>(ctx.r13);
+            if (const auto* stack = reinterpret_cast<const GatherStack*>(ctx.rsp);
+                engine::ptr::Readable(stack, sizeof *stack)) {
+                call.sphere = stack->sphere;
+                call.set = stack->set;
+            }
+            Gather(call);
 
             g_last = engine::frame::Ms();
             if (g_last - now > 50) TO1_LOG("edgeprobe: report took %u ms", static_cast<unsigned>(g_last - now));
@@ -182,8 +196,12 @@ namespace engine::edge_probe {
 
     } // namespace
 
-    void Gather(const uint8_t* listRaw, const uint8_t* setRaw, const float* sph, uint32_t count, uint32_t mask)
+    void Gather(const GatherCall& call)
     {
+        const uint8_t* listRaw = call.list;
+        const uint8_t* setRaw = call.set;
+        const float* sph = call.sphere;
+        const uint32_t count = call.count, mask = call.mask;
         const auto* list = reinterpret_cast<const EdgeList*>(listRaw);
         const auto* set = reinterpret_cast<const EdgeSet*>(setRaw);
         if (!engine::ptr::Readable(set) || !engine::ptr::Readable(sph, 16)
@@ -276,7 +294,7 @@ namespace engine::edge_probe {
 
 namespace engine::edge_probe {
     void Install() {}
-    void Gather(const uint8_t*, const uint8_t*, const float*, uint32_t, uint32_t) {}
+    void Gather(const GatherCall&) {}
 }
 
 #endif

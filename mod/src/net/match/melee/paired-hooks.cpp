@@ -301,12 +301,11 @@ namespace net::anim::paired::hold {
             uint8_t* c = DeathComp(me);
             if (!c || DeathState(me) != kDeathState)
                 return;
-            const uintptr_t vptr = *reinterpret_cast<const uintptr_t*>(c);
-            if (!engine::ptr::Readable(vptr, 0x40))
-                return;
             using Ragdoll = void(__fastcall*)(uint8_t*, uint64_t, uint64_t);
-            const Ragdoll rag = reinterpret_cast<Ragdoll>(
-                *reinterpret_cast<const uintptr_t*>(vptr + 0x38));
+            const auto* comp = reinterpret_cast<const engine::types::DeathActionComp*>(c);
+            const Ragdoll rag = comp->vtable
+                && engine::ptr::Executable(reinterpret_cast<uintptr_t>(comp->vtable->ragdollStart))
+                ? reinterpret_cast<Ragdoll>(comp->vtable->ragdollStart) : nullptr;
             if (!rag)
                 return;
             g_limpDone.store(true, std::memory_order_release); // the ragdoll's own Start action must pass

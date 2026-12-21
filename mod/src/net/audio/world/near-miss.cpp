@@ -214,7 +214,12 @@ namespace net::audio::near_miss {
             // ext VMA(0x180050390)() is the local player object (g_base + 0x50390).
             uint8_t* me = engine::exe::Function<uint8_t* (*)()>(engine::addresses::kPlayerProcess)();
             int clip = -1, reserve = -1;
-            if (!me || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(me) + 0x2F60, 0x30))
+            if (!me || !engine::ptr::Readable(reinterpret_cast<const engine::types::Player*>(me),
+                    sizeof(engine::types::Player)))
+                return -1;
+            const auto* pl = reinterpret_cast<const engine::types::Player*>(me);
+            if (!pl->itemController
+                || !engine::ptr::Readable(pl->itemController, 0x30))
                 return -1;
             ReadClipRaw(me, clip, reserve);
             (void)reserve;

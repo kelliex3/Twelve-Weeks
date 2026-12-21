@@ -7,6 +7,7 @@
 #include "clipfx.hpp"
 #include "clipfx-core.hpp"
 
+#include "engine/core/data/utf16.hpp"
 #include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/ptr.hpp"
@@ -15,6 +16,7 @@
 #include "engine/script/entity/local-player.hpp"
 #include "engine/script/script.hpp"
 #include "engine/types/character.hpp"
+#include "engine/types/spawn-info.hpp"
 #include "engine/types/process.hpp"
 #include "log.hpp"
 
@@ -91,21 +93,35 @@ namespace {
             g_sidearmReady = true;
         }
 
-        const char* KnownSidearmName(const uint8_t* block, char* out,
+        const char* KnownSidearmName(const engine::types::SpawnInfo* block, char* out,
                                      std::size_t cap) noexcept
         {
             if (!out || !cap)
                 return nullptr;
             out[0] = 0;
-            if (!block || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(block), 0x88))
+            if (!block || !engine::ptr::Readable(block, sizeof *block))
                 return nullptr;
-            const uint64_t sid = *reinterpret_cast<const uint64_t*>(block + 0x80);
             for (int i = 0; i < static_cast<int>(core::kSuffixNames); ++i)
-                if (sid && sid == g_sidearmSid[i])
+                if (block->soundSid && block->soundSid == g_sidearmSid[i])
                     return g_sidearmNames[i];
-            std::size_t n = 0;
-            for (; n + 1 < cap && block[n] >= 0x20 && block[n] < 0x7f; ++n)
-                out[n] = static_cast<char>(block[n]);
+
+            // The block's name text is a bounded byte field: walk it as UTF-8
+            // code points through the shared engine::utf16 rules (multi-byte
+            // names survive, control bytes end it, malformed input stops it).
+            std::size_t n = 0, i = 0;
+            while (i < sizeof block->name) {
+                uint32_t cp = 0;
+                const std::size_t used =
+                    engine::utf16::Utf8Decode(block->name + i, sizeof block->name - i, cp);
+                if (used == 0 || used > sizeof block->name - i) break;
+                if (cp < 0x20 || cp == 0x7f || cp == engine::utf16::kReplacement) break;
+                char b[4];
+                const std::size_t l = engine::utf16::Utf8Encode(cp, b);
+                if (l == 0 || n + l + 1 > cap) break;
+                std::memcpy(out + n, b, l);
+                n += l;
+                i += used;
+            }
             out[n] = 0;
             for (int i = 0; i < static_cast<int>(core::kSuffixNames); ++i)
                 if (n >= 4 && !std::strcmp(out, g_sidearmNames[i]))
@@ -187,7 +203,7 @@ namespace {
             slot = -1;
             if (own)
                 return SID("player");
-            const uint8_t me = net::session::MySlot();
+            const uint8_t me = ::net::session::MySlot();
             for (int s = 0; s < kMaxNetPlayers; ++s) {
                 if (s == me)
                     continue;

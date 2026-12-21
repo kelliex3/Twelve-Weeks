@@ -20,8 +20,19 @@ namespace engine::types {
 
     // The death-action controller at Player +0x2fd0: its vtable must be the
     // paired comp vtable, and it back-references the player at +0x118.
+    // The death-action controller vtable slots the mod calls (Start at +0x28,
+    // the ragdoll Start action at +0x38).
+    struct DeathActionCompVTable : EngineObject {
+        std::uint8_t reserved000[::engine::vtable_slots::death_comp::kStart];
+        void*        start;                    // +0x28
+        std::uint8_t reserved30[0x38 - 0x30];
+        void*        ragdollStart;             // +0x38
+    };
+    static_assert(offsetof(DeathActionCompVTable, start) == ::engine::vtable_slots::death_comp::kStart);
+    static_assert(offsetof(DeathActionCompVTable, ragdollStart) == 0x38);
+
     struct DeathActionComp : EngineObject {
-        void* const*  vtable;                 // +0x00
+        DeathActionCompVTable* vtable;        // +0x00
         std::uint8_t  reserved008[0x40 - 0x08];
         std::int32_t  hp;                    // +0x40 the body's current health
         std::uint8_t  reserved044[0x118 - 0x44];

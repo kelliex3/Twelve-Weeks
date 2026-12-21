@@ -90,11 +90,10 @@ float HalfPhase(int half) noexcept
             int n = 0;
             if (L->type == 1) {
                 n = L->nSimple;
-                if (L->inst && engine::ptr::Readable(L->inst, 0x80)) {
-                    const uintptr_t ient = *reinterpret_cast<const uintptr_t*>(L->inst);
+                if (L->inst && engine::ptr::Readable(L->inst, sizeof *L->inst)) {
+                    const uintptr_t ient = reinterpret_cast<uintptr_t>(L->inst->object);
                     if (ient && engine::ptr::Readable(ient, 0x30)) {
-                        animSid = *reinterpret_cast<const uint64_t*>(
-                            reinterpret_cast<const uint8_t*>(L->inst) + 0x78);
+                        animSid = L->inst->animSid;
                         using PhaseFn = float(__fastcall*)(void*);
                         if (const auto phf = engine::vtable::Function<PhaseFn>(
                                 reinterpret_cast<const void*>(ient),

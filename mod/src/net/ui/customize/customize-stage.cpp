@@ -24,7 +24,9 @@ namespace net::ui::customize::stage {
 
         bool Alive(const Model& m)
         {
-            return m.proc != 0 && m.id != 0 && engine::ptr::Readable(m.proc + 0x94, 4);
+            const auto* p = reinterpret_cast<const engine::types::Process*>(m.proc);
+            return m.proc != 0 && m.id != 0 && p
+                && engine::ptr::Readable(&p->id, sizeof p->id);
         }
 
 

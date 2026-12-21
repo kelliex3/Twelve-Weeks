@@ -63,9 +63,10 @@ namespace net::ui::customize::stage {
     {
         const uintptr_t mgr = engine::ptr::Load<uintptr_t>(
             ::engine::exe::At(::engine::addresses::kPhotoLightManager));
-        if (!mgr || !engine::ptr::Writable(mgr + 0xd40, 3 * sizeof(engine::types::PhotoLightSlot)))
+        auto* pm = reinterpret_cast<engine::types::PhotoManager*>(mgr);
+        if (!pm || !engine::ptr::Writable(reinterpret_cast<uintptr_t>(pm->lights), sizeof pm->lights))
             return nullptr;
-        return reinterpret_cast<engine::types::PhotoLightSlot*>(mgr + 0xd40);
+        return pm->lights;
     }
 
 

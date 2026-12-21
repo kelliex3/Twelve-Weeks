@@ -244,7 +244,7 @@ namespace net::match::backpack::bpdetail {
         }
 
         // ---- own sampling (ext BptOwnSample / BptrOwnSample) ------------------------------
-        int BptrProcLoc(uint8_t* pr, float* l8)
+        int BptrProcLoc(const engine::types::Process* pr, float* l8)
         {
             if (!::engine::transform::ProcessWorld(reinterpret_cast<uintptr_t>(pr), l8))
                 return 0;
@@ -253,13 +253,13 @@ namespace net::match::backpack::bpdetail {
 
         // owner: the prop root relative to the body locator:
         //   p = conj(qb) (p_prop - p_body), q = conj(qb) q_prop
-        void BptrOwnSample(uint8_t* pr, const float* loc, int clip, int i)
+        void BptrOwnSample(const engine::types::Process* pr, const float* loc, int clip, int i)
         {
             float l8[8];
             if (!BptrProcLoc(pr, l8)) {
                 static int nb;
                 if (nb++ < 3)
-                    TO1_LOG("bptrack: own prop root locator unreadable (proc %p)\n", static_cast<void*>(pr));
+                    TO1_LOG("bptrack: own prop root locator unreadable (proc %p)\n", static_cast<const void*>(pr));
                 return;
             }
             const float cq[4] = { -loc[4], -loc[5], -loc[6], loc[7] };
@@ -452,14 +452,14 @@ namespace net::match::backpack::bpdetail {
                 || !::engine::backpack_prop::Hid() || BptOff() || g_bpo.recStop)
                 return;
             const ::engine::backpack_prop::State bs = ::engine::backpack_prop::Query();
-            if (!bs.ctrl || bs.vis != 1
-                || !::engine::ptr::Readable(reinterpret_cast<uintptr_t>(bs.ctrl) + 0x198, 8))
+            const auto* ctrl = reinterpret_cast<const engine::types::BackpackAnimCtrl*>(bs.ctrl);
+            if (!ctrl || bs.vis != 1 || !::engine::ptr::Readable(ctrl, sizeof *ctrl)
+                || !ctrl->handleSlot
+                || !::engine::ptr::Readable(ctrl->handleSlot, sizeof *ctrl->handleSlot))
                 return;
-            uint8_t* hh = *reinterpret_cast<uint8_t**>(bs.ctrl + 0x198);
-            uint8_t* pr = (hh && ::engine::ptr::Readable(reinterpret_cast<uintptr_t>(hh), 16))
-                ? *reinterpret_cast<uint8_t**>(hh + 8) : nullptr;
-            const uint64_t ph = (pr && ::engine::ptr::Readable(reinterpret_cast<uintptr_t>(pr), 0xd0))
-                ? *reinterpret_cast<uint64_t*>(pr + 0xc0) : 0;
+            const auto* pr = ctrl->handleSlot->process;
+            const uint64_t ph = (pr && ::engine::ptr::Readable(pr, sizeof *pr))
+                ? pr->levelSid : 0;
             if (!ph)
                 return;
             const double el = now - g_bpo.tPhase;

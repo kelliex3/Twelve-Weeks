@@ -18,7 +18,8 @@ namespace net::ui::customize::stage {
             ToStringId64(g.tuning.cls[fac]), ToStringId64(g.tuning.arch[fac]),
             0ULL, 0ULL, 0ULL);
         uint64_t id = 0;
-        if (Valid(proc) && engine::ptr::Readable(proc + 0x94, 4))
+        const auto* pp = reinterpret_cast<const engine::types::Process*>(proc);
+        if (Valid(proc) && pp && engine::ptr::Readable(&pp->id, sizeof pp->id))
             id = DC::Call<"get-process-user-id">(proc);
         std::snprintf(m.look, sizeof m.look, "%s", look);
         m.slot = slot;

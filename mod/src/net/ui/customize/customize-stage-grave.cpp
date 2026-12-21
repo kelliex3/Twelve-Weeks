@@ -6,23 +6,45 @@
 
 namespace net::ui::customize::stage {
 
+    namespace {
+        // The busy-byte test inside Process::CleanupDeadList:
+        // `44 38 3d disp32` (cmp byte ptr [rip+d], r15b).
+#pragma pack(push, 1)
+        struct CleanupDeadBusy {
+            uint8_t op[3];    // +0x00 44 38 3d
+            int32_t disp;     // +0x03
+        };
+#pragma pack(pop)
+        static_assert(offsetof(CleanupDeadBusy, disp) == 3);
+        // The modelled prefix of the function: the busy test at +0x2e.
+        struct CleanupDeadCode {
+            uint8_t         reserved00[0x2e];
+            CleanupDeadBusy busy;   // +0x2e
+        };
+        static_assert(offsetof(CleanupDeadCode, busy) == 0x2e);
+    }
 
     bool ReapDeadList()
     {
         if (Sidecar("t2r-no-cz-reap.txt", gWatchReap)) return false;
         const uintptr_t fn = ModuleBase() + ::engine::addresses::kProcessCleanupDead;
         static int ok = -1;
+        const auto* code = reinterpret_cast<const CleanupDeadCode*>(fn);
         if (ok < 0) {
             ok = ::engine::scan::Pinned(Patterns::CustomizeStage_CleanupDead, fn)
-                && ::engine::scan::Pinned(Patterns::CustomizeStage_CleanupBusy, fn + 0x2e)
+                && ::engine::scan::Pinned(Patterns::CustomizeStage_CleanupBusy,
+                                          reinterpret_cast<uintptr_t>(&code->busy))
                 ? 1 : 0;
             if (!ok)
                 TO1_LOG("[customize-stage] Process::CleanupDeadList not recognised - removals are not reaped at once\n");
         }
         if (!ok) return false;
-        const int32_t disp = ::engine::ptr::Load<int32_t>(reinterpret_cast<const void*>(fn + 0x31));
-        const uintptr_t busy = fn + 0x35 + static_cast<uintptr_t>(disp);
-        if (!engine::ptr::Readable(busy, 1) || *reinterpret_cast<const uint8_t*>(busy)) return false;
+        const uintptr_t busy = reinterpret_cast<uintptr_t>(&code->busy)
+            + sizeof code->busy
+            + static_cast<uintptr_t>(static_cast<std::intptr_t>(code->busy.disp));
+        if (!busy || !::engine::ptr::Readable(busy, 1)
+            || ::engine::ptr::Load<uint8_t>(reinterpret_cast<const void*>(busy)))
+            return false;
         reinterpret_cast<void (*)()>(fn)();
         return true;
     }
@@ -143,7 +165,8 @@ namespace net::ui::customize::stage {
             }
             if (g.grave[i].tSpawn < g.grave[k].tSpawn) k = i;
         }
-        if (g.grave[k].id && engine::ptr::Readable(g.grave[k].proc + 0x94, 4)) {
+        const auto* gp = reinterpret_cast<const engine::types::Process*>(g.grave[k].proc);
+        if (g.grave[k].id && gp && engine::ptr::Readable(&gp->id, sizeof gp->id)) {
             KillRequest(g.grave[k].id);
             g.killMs = now;
         }

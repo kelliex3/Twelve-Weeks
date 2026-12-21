@@ -7,6 +7,8 @@
 // kill plays the directional clip only; the engine's own fire groups / scream
 // are left to whatever the caller's burn feature supplies.
 
+#include "engine/core/memory/ptr.hpp"
+#include "engine/types/process.hpp"
 #include "engine/core/exec/addresses.hpp"
 #include "net/match/presentation/death-react.hpp"
 
@@ -433,7 +435,9 @@ namespace net::match::death_react {
             if (health && amount > 0.0f && amount < 100000.0f
                 && net::session::IsConnected()) {
                 const uintptr_t me = NetPlayers::LocalPtr();
-                if (me && health == *reinterpret_cast<uintptr_t*>(me + 0x610)) {
+                const auto* pl = reinterpret_cast<const engine::types::Player*>(me);
+                if (me && engine::ptr::Readable(pl, sizeof *pl) && pl->deathCompRef
+                    && health == reinterpret_cast<uintptr_t>(pl->deathCompRef)) {
                     const Match& m = net::match::Get();
                     const double now = m.NowSec();
                     const bool fresh = m.local.lastDamageAt > -1000.0

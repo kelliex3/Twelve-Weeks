@@ -21,6 +21,9 @@ namespace engine::scan {
     // The UNIQUE match of `pat` in the game image, or nullptr (none / not unique).
     std::uint8_t* Unique(const Patterns::Pattern& pat);
 
+    // The target of the rel32 operand at `at + rel32Offset` (0 when unreadable).
+    std::uintptr_t Rel32Target(std::uintptr_t at, std::size_t rel32Offset) noexcept;
+
     // Does the rel32 operand at `at + rel32Offset` resolve to `target`?
     // (The next instruction is at `at + rel32Offset + 4`.) One named home for
     // call-site displacement checks.

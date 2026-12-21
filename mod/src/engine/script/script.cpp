@@ -1,3 +1,4 @@
+#include "engine/types/spawn-info.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/exec/patterns.hpp"
 #include "loader/config.hpp"
@@ -196,8 +197,9 @@ namespace MEMORY
 
         std::memcpy(memoryAddress, bytes, sizeof(bytes));
 
-        *reinterpret_cast<uint64_t*>(memoryAddress + 0x8) = spawner; // player spawn point
-        *reinterpret_cast<uint64_t*>(memoryAddress + 0x40) = spawner; // camera spawn point
+        auto* params = reinterpret_cast<engine::types::SpawnPlayerParams*>(memoryAddress);
+        params->spawnPoint = spawner;   // player spawn point
+        params->cameraSpawn = spawner;  // camera spawn point
 
         return arrayPointer;
     }

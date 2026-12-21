@@ -84,6 +84,7 @@ namespace engine::vtable_slots {
     // The death-action controller vtable (Install checks its Start slot).
     namespace death_comp {
         inline constexpr std::size_t kStart = 0x28;
+        inline constexpr std::size_t kRagdollStart = 0x38;
     }
 
 } // namespace engine::vtable_slots

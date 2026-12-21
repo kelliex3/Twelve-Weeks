@@ -325,8 +325,8 @@ namespace net::match::backpack::bpdetail {
     int BptrValid(const float* v);
     // ---- quaternion helpers (ext Qrotv / BpQmul) ------------------------------------- void Qrotv(const float* q, const float* v, float* o);
     void BpQmul(const float* a, const float* b, float* o);
-    // ---- own sampling (ext BptOwnSample / BptrOwnSample) ------------------------------ int BptrProcLoc(uint8_t* pr, float* l8);
-    // owner: the prop root relative to the body locator: // p = conj(qb) (p_prop - p_body), q = conj(qb) q_prop void BptrOwnSample(uint8_t* pr, const float* loc, int clip, int i);
+    // ---- own sampling (ext BptOwnSample / BptrOwnSample) ------------------------------ int BptrProcLoc(const engine::types::Process* pr, float* l8);
+    // owner: the prop root relative to the body locator: // p = conj(qb) (p_prop - p_body), q = conj(qb) q_prop void BptrOwnSample(const engine::types::Process* pr, const float* loc, int clip, int i);
     void BptOpenDone();
     void BptrOpenDone();
     // own close: log what this open recorded, save it, resend the whole track void BptOpenDone();

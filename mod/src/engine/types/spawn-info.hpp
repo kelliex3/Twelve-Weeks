@@ -8,10 +8,26 @@
 namespace engine::types {
 
     struct SpawnInfo : EngineObject {
-        std::uint8_t  reserved000[0x80];
+        char          name[0x80]; // +0x00 the spawn / process name text
         std::uint64_t soundSid;   // +0x80 the sound id being spawned
     };
+    static_assert(offsetof(SpawnInfo, name) == 0x00);
     static_assert(offsetof(SpawnInfo, soundSid) == 0x80);
+    static_assert(sizeof(SpawnInfo) == 0x88);
+
+    // The spawn-player argument MEMORY::ALLOC_SPAWN_PLAYER builds: 0x1b8
+    // bytes of engine defaults with two spawn-point ids the caller fills in.
+    // Only those two fields are understood; the rest stays opaque defaults.
+    struct SpawnPlayerParams : EngineObject {
+        std::uint64_t reserved000;
+        StringId64    spawnPoint;   // +0x08 the player spawn point
+        std::uint8_t  reserved010[0x40 - 0x10];
+        StringId64    cameraSpawn;  // +0x40 the camera spawn point
+        std::uint8_t  reserved048[0x1b8 - 0x48];
+    };
+    static_assert(offsetof(SpawnPlayerParams, spawnPoint) == 0x08);
+    static_assert(offsetof(SpawnPlayerParams, cameraSpawn) == 0x40);
+    static_assert(sizeof(SpawnPlayerParams) == 0x1b8);
 
     // The VOIP spawn info block: the range / height fields it carries.
     struct VspInfo : EngineObject {
