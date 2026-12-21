@@ -3,7 +3,7 @@
 namespace net::friends13::detail {
 
         const char* Tr(const char* en, const char* pl) { return social::Tr(en, pl); }
-        uint64_t Now() { return GetTickCount64(); }
+        uint64_t Now() { return engine::frame::Ms(); }
         bool Pl() { return engine::locale::IsPolish(); }
         bool IsMessageLine(const char* t)
         {

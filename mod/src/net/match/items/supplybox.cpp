@@ -74,7 +74,7 @@ namespace net::match::supplybox {
     namespace {
 
         core::Rng g_rng;
-        uint32_t Rnd() { return g_rng.Next(::GetTickCount64()); }
+        uint32_t Rnd() { return g_rng.Next(::engine::frame::Ms()); }
 
         void Add(uint64_t item, uint32_t count, int kind)
         {

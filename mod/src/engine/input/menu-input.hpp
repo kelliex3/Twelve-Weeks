@@ -41,10 +41,31 @@ namespace engine::menu_input {
     // foreground game window), not the system-wide WH_MOUSE_LL hook.
     int WheelNotches();
 
-    // ext pad_state()'s raw XInput bits for the first connected pad, sampled once
-    // per BeginFrame. XINPUT_GAMEPAD_LEFT_THUMB is 0x0040, RIGHT_THUMB 0x0080;
+    // ext pad_state()'s XInput button bits for the first connected pad, sampled
+    // once per BeginFrame. Named fields replace the raw XINPUT_GAMEPAD_* masks;
     // L3 + R3 must keep meaning "freecam" to the features that read both.
-    uint16_t PadButtons();
+    union PadButtonBits {
+        uint16_t raw;
+        struct {
+            uint16_t up     : 1;   // 0x0001  XINPUT_GAMEPAD_DPAD_UP
+            uint16_t down   : 1;   // 0x0002
+            uint16_t left   : 1;   // 0x0004
+            uint16_t right  : 1;   // 0x0008
+            uint16_t start  : 1;   // 0x0010
+            uint16_t back   : 1;   // 0x0020
+            uint16_t l3     : 1;   // 0x0040  LEFT_THUMB
+            uint16_t r3     : 1;   // 0x0080  RIGHT_THUMB
+            uint16_t lb     : 1;   // 0x0100  LEFT_SHOULDER
+            uint16_t rb     : 1;   // 0x0200  RIGHT_SHOULDER
+            uint16_t a      : 1;   // 0x1000
+            uint16_t b      : 1;   // 0x2000
+            uint16_t x      : 1;   // 0x4000
+            uint16_t y      : 1;   // 0x8000
+            uint16_t unused : 2;
+        };
+    };
+    static_assert(sizeof(PadButtonBits) == sizeof(uint16_t));
+    PadButtonBits PadButtons();
     bool RightStick(float& x, float& y);   // -1..1, false when no pad / not focused
     bool LeftStick(float& x, float& y);    // -1..1, y > 0 = forward (freecam fly)
     bool Triggers(float& lt, float& rt);   // 0..1, false when no pad / not focused

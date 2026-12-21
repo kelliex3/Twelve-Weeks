@@ -26,7 +26,7 @@
 #include "gameplay/perks/skill-sync.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/prompt-anim.hpp"
+#include "net/ui/prompt/prompt-anim.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>

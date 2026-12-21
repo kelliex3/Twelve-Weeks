@@ -10,7 +10,7 @@
 // (match-flow-core.hpp), not a second copy: this header only adds the build-202
 // gating the native CLAN page data producer needs.
 
-#include "../ui/match-flow-core.hpp"
+#include "../ui/match-flow/match-flow-core.hpp"
 
 #include <cstdint>
 

@@ -49,7 +49,7 @@ namespace net::anim::paired {
                 }
             }
             s.playMs = s.t0Ms;
-            s.startFrame = engine::frame::Count();
+            s.startFrame = ::engine::frame::Count();
             s.shotI = 0;
             // the receiver starts advanced; the sender has no skip
             s.skipMs = static_cast<int>(net::anim::psync::SkipFrames()) * 1000 / 60;
@@ -105,7 +105,7 @@ namespace net::anim::paired {
 
     double Ms()
     {
-        return engine::frame::Ms();
+        return ::engine::frame::Ms();
     }
 
     bool Active()
@@ -625,7 +625,7 @@ namespace net::anim::paired {
     }
     void NotePupTake(int slot) {
         if (slot < 0 || slot >= kMaxNetPlayers) return;
-        g_pupTakeMs[slot] = engine::frame::Ms();
+        g_pupTakeMs[slot] = ::engine::frame::Ms();
     }
     uint64_t PupTakeMs(int slot) {
         return slot >= 0 && slot < kMaxNetPlayers ? g_pupTakeMs[slot] : 0;

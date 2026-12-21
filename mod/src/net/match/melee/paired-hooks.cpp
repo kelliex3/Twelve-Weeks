@@ -62,7 +62,7 @@ namespace net::anim::paired::hold {
             // the engine's own vtable accessor, like the other Process objects
             if (engine::vtable::Of(comp)
                     != reinterpret_cast<void* const*>(exe + engine::addresses::kPairedCompVt)
-                || comp->owner != reinterpret_cast<uintptr_t>(me))
+                || comp->owner != reinterpret_cast<engine::types::Player*>(me))
                 return nullptr;
             return reinterpret_cast<uint8_t*>(comp);
         }
@@ -83,13 +83,13 @@ namespace net::anim::paired::hold {
             if (!proc || !engine::ptr::Readable(
                     reinterpret_cast<uintptr_t>(proc) + offsetof(Process, deathState), 8))
                 return 0;
-            const auto* h = reinterpret_cast<const DeathStateHolder*>(proc->deathState);
+            const auto* h = proc->deathState;
             if (!h || !h->state || !engine::ptr::Readable(h->state, sizeof(DeathStateRef)))
                 return 0;
-            const auto* st = reinterpret_cast<const DeathStateRef*>(h->state);
+            const auto* st = h->state;
             if (!st->data || !engine::ptr::Readable(st->data, sizeof(DeathStateData)))
                 return 0;
-            return reinterpret_cast<const DeathStateData*>(st->data)->name;
+            return st->data->name;
         }
 
         int SlotOfEnginePtr(uintptr_t proc) noexcept

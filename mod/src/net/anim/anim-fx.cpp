@@ -253,7 +253,7 @@ void OpenPuppetGripGate(uintptr_t /*a2*/, int slot)
         const long nowMs = g_nowMs.load(std::memory_order_relaxed);
         if (nowMs - lastLog[slot] >= 1000) {
             lastLog[slot] = (uint32_t)nowMs;
-            const auto* blend = reinterpret_cast<const engine::types::BlendNode*>(cont->blend);
+            const auto* blend = cont->blend;
             const bool bOk = San(reinterpret_cast<uintptr_t>(blend));
             TO1_LOG("[gripDiag] slot%d seed=%.3f accum=%.3f w=%.3f | dist=%.4f engage=%.3f "
                 "ramp=%.3f | Bw=%.3f\n",

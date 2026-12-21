@@ -288,7 +288,7 @@ namespace net::anim::paired {
     // The current paired move (ext g_ps). role == 0 when none.
     const State& Get();
 
-    // ext PsyncMs: a monotonic QPC millisecond clock, the same one engine::frame::Ms returns.
+    // ext PsyncMs: a monotonic QPC millisecond clock, the same one ::engine::frame::Ms returns.
     double Ms();
 
     // A paired move is playing on us (either half).

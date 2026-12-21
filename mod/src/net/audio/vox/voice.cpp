@@ -25,7 +25,7 @@
 #include "net/online/session/net-session.hpp"
 #include "net/online/session/net-transport.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/net-gui2.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
 
 #include <algorithm>
 #include <atomic>

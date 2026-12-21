@@ -242,7 +242,7 @@ namespace engine::menu_input {
 
     int WheelNotches() { return g.wheel; }
 
-    uint16_t PadButtons() { return g.padOk ? g.pad.buttons : 0; }
+    PadButtonBits PadButtons() { return PadButtonBits{ g.padOk ? g.pad.buttons : uint16_t{0} }; }
 
     bool RightStick(float& x, float& y)
     {

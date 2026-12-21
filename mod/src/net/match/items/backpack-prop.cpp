@@ -194,7 +194,7 @@ namespace net::match::backpack::bpdetail {
         // The 16-byte event target the process event sender takes: the handle
         // slot + the process id.
         struct EventTarget {
-            uintptr_t handleSlot;
+            engine::types::HandleSlot* handleSlot;
             uint32_t  id;
             uint32_t  pad;
         };

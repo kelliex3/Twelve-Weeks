@@ -18,7 +18,7 @@
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon/clan-state.hpp"
-#include "net/ui/net-gui2.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
 
 #include <windows.h>
 
@@ -59,7 +59,7 @@ namespace net::clan::card {
         bool Resolve()
         {
             static uint64_t lastTry = 0;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = engine::frame::Ms();
             const uint64_t page = engine::widget::TopPage();
             if (!page)
                 return false;

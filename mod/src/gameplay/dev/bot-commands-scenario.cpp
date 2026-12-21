@@ -12,7 +12,7 @@
 #include "engine/input/pad/padinject.hpp"
 #include "engine/script/script.hpp"
 #include "engine/character/backpack-prop.hpp"
-#include "net/ui/net-gui2.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
 #include "net/anim/paired.hpp"
 #include "sid/sid.hpp"
 

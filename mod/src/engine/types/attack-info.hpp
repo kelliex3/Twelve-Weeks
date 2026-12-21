@@ -25,7 +25,7 @@ namespace engine::types {
 
     struct AttackInfo : EngineObject {
         std::uint8_t   reserved00[0x08];
-        std::uintptr_t attackerHandle;    // +0x08
+        HandleSlot*    attackerHandle;    // +0x08
         std::uint32_t  attackerInstance;  // +0x10
         std::uint8_t   reserved14[0x18 - 0x14];
         std::uint32_t  kind;              // +0x18

@@ -58,7 +58,7 @@ namespace net::match::itemspots {
         bool NoSdLongray() { return engine::flag::Present("t2r-no-sd-longray.txt"); }   // reserved
         bool IsHost() { return net::session::IsHost(); }
         int Me() { return net::session::MySlot(); }
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return ::engine::frame::Ms(); }
 
         bool HasSatSpots()
         {
@@ -239,7 +239,7 @@ namespace net::match::itemspots {
         const uint8_t op = data[0];
         const uint8_t* p = data + 1;
         const int plen = static_cast<int>(size) - 1;
-        const uint64_t ptNow = ::GetTickCount64();
+        const uint64_t ptNow = ::engine::frame::Ms();
         if (op == 0) { if (IsHost()) SendSeed(); return; }                                  // ask seed
         if (op == 1 && plen >= 4) {                                                         // seed
             if (IsHost()) return;

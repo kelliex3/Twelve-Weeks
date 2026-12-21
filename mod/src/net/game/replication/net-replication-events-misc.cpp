@@ -19,7 +19,7 @@
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/world/near-miss.hpp"
 #include "net/match/modes/interrogation/interrogation.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 
 #include "engine/script/script.hpp"
 
@@ -54,7 +54,7 @@ namespace net::replication::events {
             if (c.senderSlot != net::session::MySlot())
                 return;
             if (evt.state == 1)
-                net::audio::crossbow_hud::NoteBolt(static_cast<int>(c.senderSlot), ::GetTickCount64());
+                net::audio::crossbow_hud::NoteBolt(static_cast<int>(c.senderSlot), ::engine::frame::Ms());
             else if (evt.state == 0)
                 net::audio::crossbow_hud::NoteClear(evt.pull != 0);
         }
@@ -136,7 +136,7 @@ namespace net::replication::events {
             // Pass the puppet SID (ext pe+0x60) and no replicated root: the cough owner
             // resolves the live entity's world position, as ext's pcm_play_at did.
             net::audio::stun_cough::NotePeerStun(
-                slot, ::GetTickCount64(), look && std::strstr(look, "female") != nullptr,
+                slot, ::engine::frame::Ms(), look && std::strstr(look, "female") != nullptr,
                 static_cast<uint64_t>(c.sender->npcSid));
         }
 

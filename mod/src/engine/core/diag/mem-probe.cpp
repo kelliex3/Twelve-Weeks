@@ -10,6 +10,7 @@
 //
 // Log "mem:". Not runtime-verified.
 
+#include "engine/core/data/utf16.hpp"
 #include "engine/core/diag/mem-probe.hpp"
 
 #include "engine/core/time/frame.hpp"
@@ -97,8 +98,8 @@ namespace engine::mem_probe {
                     best->Release();
                 best = a3;
                 bestMem = desc.DedicatedVideoMemory;
-                WideCharToMultiByte(CP_ACP, 0, desc.Description, -1, bestName,
-                    sizeof bestName, nullptr, nullptr);
+                std::snprintf(bestName, sizeof bestName, "%s",
+                    engine::utf16::WideToAcp(desc.Description).c_str());
             }
             ad->Release();
         }
@@ -221,7 +222,7 @@ namespace engine::mem_probe {
         static std::uint64_t lastMs = 0, pfPrev = 0;
         static int wasIn = 0;
         const bool in = net::match::liveness::Live();
-        const std::uint64_t now = ::engine::frame::Ms();
+        const std::uint64_t now = engine::frame::Ms();
         const bool edge = in != (wasIn != 0);
         wasIn = in ? 1 : 0;
 

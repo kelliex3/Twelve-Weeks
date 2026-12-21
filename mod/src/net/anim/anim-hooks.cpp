@@ -85,13 +85,13 @@ static uintptr_t EmitBindPoseList(uintptr_t a3) {
     if (!San(buf)) return 0;
 
     uint32_t out[6] = {};
-    engine::types::AnimCmdWriter w{ {}, out, 0 };   // {} = the EngineObject base
-    w.Put(MakeCmd(OP_HEADER, 2)); w.Put(1);   // exactly one pose slot
-    w.Put(MakeCmd(OP_EMPTY,  2)); w.Put(0);   // real producer -> slot 0, always finite
-    w.Put(MakeCmd(OP_TERM,   2)); w.Put(0);   // terminator last; publishes slot 0
-    if (!SafeRW(buf + 4ull * cursorIn, out, w.n * 4, true)) return 0;
+    uint32_t n = 0;
+    engine::types::CmdPut(out, n++, MakeCmd(OP_HEADER, 2)); engine::types::CmdPut(out, n++, 1u);   // exactly one pose slot
+    engine::types::CmdPut(out, n++, MakeCmd(OP_EMPTY,  2)); engine::types::CmdPut(out, n++, 0u);   // real producer -> slot 0, always finite
+    engine::types::CmdPut(out, n++, MakeCmd(OP_TERM,   2)); engine::types::CmdPut(out, n++, 0u);   // terminator last; publishes slot 0
+    if (!SafeRW(buf + 4ull * cursorIn, out, n * 4, true)) return 0;
 
-    cld->cursor = cursorIn + w.n;
+    cld->cursor = cursorIn + n;
     cld->headerSlot = 0;
     cld->state = 0;
     return buf + 4ull * (cursorIn + 1);
@@ -261,7 +261,7 @@ void NetAnimTickEarly()
 {
     // Publish the frame clock the anim thread uses for its staleness ladder (see the
     // definition of g_nowMs above: the anim job must never make the syscall itself).
-    g_nowMs.store(static_cast<long>(engine::frame::Ms() & 0x7FFFFFFFull),
+    g_nowMs.store(static_cast<long>(::engine::frame::Ms() & 0x7FFFFFFFull),
         std::memory_order_relaxed);
     if (!g_gameThreadId) g_gameThreadId = engine::thread::CurrentId();   // Detach thread-assert baseline
 

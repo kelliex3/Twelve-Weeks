@@ -189,7 +189,7 @@ namespace net::match::bloodbuild {
     void NoteMeleeBlow(int who, bool blade)
     {
         if (who >= 0 && who <= kMaxNetPlayers) {
-            g_bbMeleeAt[who] = GetTickCount64();
+            g_bbMeleeAt[who] = engine::frame::Ms();
             g_bbMeleeBlade[who] = blade ? 1 : 0;
         }
     }

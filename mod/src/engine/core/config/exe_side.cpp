@@ -1,3 +1,4 @@
+#include "engine/core/data/utf16.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/time/frame.hpp"
 
@@ -51,14 +52,7 @@ namespace engine::exe_side {
             p.resize(slash + 1);
             g_dirW = p;
 
-            int need = WideCharToMultiByte(CP_ACP, 0, g_dirW.c_str(),
-                static_cast<int>(g_dirW.size()), nullptr, 0, nullptr, nullptr);
-            if (need > 0) {
-                g_dirA.resize(static_cast<size_t>(need));
-                WideCharToMultiByte(CP_ACP, 0, g_dirW.c_str(),
-                    static_cast<int>(g_dirW.size()), g_dirA.data(), need,
-                    nullptr, nullptr);
-            }
+            g_dirA = engine::utf16::WideToAcp(g_dirW);
         }
 
         const std::wstring& dirW()
@@ -120,7 +114,7 @@ namespace engine::exe_side {
         if (!name || !*name)
             return false;
 
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         {
             std::lock_guard<std::mutex> lock(cacheLock());
             auto it = cache().find(name);

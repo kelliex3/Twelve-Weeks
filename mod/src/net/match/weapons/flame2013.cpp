@@ -68,7 +68,7 @@ namespace net::match::flame2013 {
 
         uint64_t Ms() noexcept
         {
-            const double ms = ::engine::frame::Ms();
+            const double ms = engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 

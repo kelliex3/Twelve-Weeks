@@ -3,7 +3,7 @@
 #include "net/match/flow/kick-state.hpp"
 
 #include "log.hpp"             // TO1_LOG
-#include "net/ui/notice.hpp"
+#include "net/ui/notice/notice.hpp"
 
 #include <windows.h>
 
@@ -42,7 +42,7 @@ namespace net::match::kick {
     {
         if (!IsKick(t))
             return;
-        gKick.at = GetTickCount64();
+        gKick.at = engine::frame::Ms();
         TO1_LOG("kick: %s text \"%.120s\" (stamp %llu)\n",
             IsMove(t) ? "team move" : "kick", t ? t : "",
             static_cast<unsigned long long>(gKick.at));

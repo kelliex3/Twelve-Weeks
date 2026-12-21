@@ -10,12 +10,17 @@ namespace engine::types {
 
     struct MeleeEventData;   // defined below
 
+    struct MeleeController;
+
     // The melee controller vtable slots the mod calls through.
+    using MeleeStopActionFn   = void(__fastcall*)(MeleeController*, StringId64);
+    using MeleeStealthAvailFn = void*(__fastcall*)(void*);
+
     struct MeleeControlVTable : EngineObject {
         std::uint8_t   reserved000[0x128];
-        std::uintptr_t stopAction;          // +0x128
+        MeleeStopActionFn   stopAction;    // +0x128
         std::uint8_t   reserved130[0x200 - 0x130];
-        std::uintptr_t stealthAvail;        // +0x200
+        MeleeStealthAvailFn stealthAvail;  // +0x200
     };
     static_assert(offsetof(MeleeControlVTable, stopAction) == 0x128);
     static_assert(offsetof(MeleeControlVTable, stealthAvail) == 0x200);
@@ -55,7 +60,7 @@ namespace engine::types {
     // The melee move search object: the attacker set and its debug context.
     struct MeleeSearch : EngineObject {
         std::uint8_t   reserved00[0x40];
-        std::uintptr_t charSets;           // +0x40
+        void*          charSets;           // +0x40  opaque attacker set, passed whole to the engine
         std::uint8_t   reserved48[0x4A50 - 0x48];
         const char*    debugContext;       // +0x4A50
     };

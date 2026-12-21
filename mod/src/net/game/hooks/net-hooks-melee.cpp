@@ -224,7 +224,7 @@ namespace net::hooks {
                     ::engine::exe::Function<SetFn>(::engine::addresses::kMeleeSearchAttackerSet);
                 static const auto getProcess =
                     ::engine::exe::Function<SetFn>(::engine::addresses::kMeleeSearchProcess);
-                const uintptr_t attacker = getAttackerSet(search->charSets);
+                const uintptr_t attacker = getAttackerSet(reinterpret_cast<uintptr_t>(search->charSets));
                 if (attacker && !getProcess(attacker)) {
                     const char* context = search->debugContext;
                     TO1_LOG("[MELEE] FindMeleeMove denied: attacker set has no live process (%s)\n",

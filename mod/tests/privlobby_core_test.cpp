@@ -1,4 +1,4 @@
-#include "net/ui/privlobby-core.hpp"
+#include "net/ui/lobby/privlobby-core.hpp"
 #include <cstring>
 #include <cstdio>
 int main(){int f=0;auto C=[&](bool ok,const char*w){std::printf("%s %s\n",ok?"ok  ":"FAIL",w);if(!ok)++f;};namespace c=net::ui::privlobby::core;

@@ -97,7 +97,7 @@ namespace engine::rsdiag {
         static bool inside = false;
         static bool loggedGate = false;
         if (!net::match::liveness::Live() || Off()) return;
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (now - lastMs < kScanMs) return;
         lastMs = now;
         if (!TO1_RSDIAG_DATA) {

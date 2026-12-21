@@ -241,7 +241,7 @@ namespace gameplay::p1_fire_flicker {
             return;
         }
 
-        const double t = static_cast<double>(GetTickCount64()) / kMsPerSecond;
+        const double t = static_cast<double>(engine::frame::Ms()) / kMsPerSecond;
         for (int k = 0; k < kFireN; ++k)
             *reinterpret_cast<volatile float*>(&pts[k].intensity) = Flicker(t, k);
 

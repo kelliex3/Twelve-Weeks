@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/types/process.hpp"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -35,6 +37,17 @@ namespace engine::types {
     static_assert(offsetof(AnimControl, layerCount) == 0x20);
     static_assert(offsetof(AnimControl, layers) == 0x28);
 
+    struct AnimTable;   // opaque: handed whole to the engine's lookup
+
+    // A playing animation instance: the vtable-bearing object at +0 and the
+    // clip sid at +0x78 (paired-probe reads both).
+    struct AnimInstance : EngineObject {
+        void*         object;      // +0x00 the object whose vtable resolves the phase
+        std::uint8_t  reserved08[0x78 - 0x08];
+        std::uint64_t animSid;     // +0x78
+    };
+    static_assert(offsetof(AnimInstance, animSid) == 0x78);
+
     // A layer's base fields (mhr_wp_fade writes +0x2c/+0x30/+0x34/+0x48 and
     // reads +0x44). `type` 1 = simple, 2 = state.
     // 4-byte packed: the engine object is 0x4c bytes even though the table
@@ -44,7 +57,7 @@ namespace engine::types {
         std::uint8_t reserved00[0x08];
         std::int32_t type;          // +0x08
         std::uint8_t reserved0c[0x10 - 0x0c];
-        std::uintptr_t table;       // +0x10 the layer's AnimTable
+        AnimTable*     table;       // +0x10 the layer's AnimTable
         std::uint8_t reserved18[0x2c - 0x18];
         float        fadeInSec;     // +0x2c
         float        fadeOutSec;    // +0x30
@@ -57,7 +70,7 @@ namespace engine::types {
         float        weightCur;     // +0x44
         float        weightTarget;  // +0x48
         std::uint8_t reserved4c[0x58 - 0x4c];
-        std::uintptr_t inst;        // +0x58 the playing instance (type 1)
+        AnimInstance*  inst;        // +0x58 the playing instance (type 1)
         std::uint8_t reserved60[0x94 - 0x60];
         std::int32_t nSimple;       // +0x94 (type 1)
         std::uint8_t reserved98[0x640 - 0x98];
@@ -108,7 +121,7 @@ namespace engine::types {
         std::uint8_t   reserved00[0x10];
         std::uint64_t  paramHigh;     // +0x10
         std::uint8_t   reserved18[0xB8 - 0x18];
-        std::uintptr_t slotAlloc;     // +0xB8  slot allocator state
+        std::uintptr_t slotAlloc;     // +0xB8  opaque allocator word: only its address is passed
         std::uint8_t   reservedC0[0xF8 - 0xC0];
         std::uint64_t  paramHigh2;    // +0xF8
     };

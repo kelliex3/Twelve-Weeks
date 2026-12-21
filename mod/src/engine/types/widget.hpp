@@ -23,9 +23,12 @@ namespace engine::types {
 
     // The widget's base prefix: the vtable pointer every widget starts with.
     struct WidgetBase : EngineObject {
-        std::uintptr_t vtable;                          // +0x00
+        void* const* vtable;                            // +0x00
     };
     static_assert(sizeof(WidgetBase) == sizeof(std::uintptr_t));
+
+    // gui2 widget vtable byte offset of the set-visible entry (net-gui2-hud).
+    inline constexpr std::size_t kWidgetSetVisibleVtbl = 744;
 
     // +0x229 widget flags. Bit 4 is the only one the mod reads: the widget is
     // visible. The rest are engine-owned.
@@ -50,8 +53,12 @@ namespace engine::types {
     };
     static_assert(sizeof(WidgetCompositeBits) == 1);
 
-    struct WidgetView : EngineObject {
-        std::uint8_t  reserved000[0x229];
+    struct WidgetView : WidgetBase {   // the vtable at +0 is the widget's
+        std::uint8_t  reserved008[0x94 - sizeof(WidgetBase)];
+        std::int32_t  generation;                       // +0x94: owner generation tag
+        std::uint8_t  reserved098[0xc0 - 0x98];
+        std::uint64_t path;                             // +0xc0: the widget's path handle
+        std::uint8_t  reserved0C8[0x229 - 0xc8];
         WidgetFlagBits flags;                           // +0x229: bit 4 = visible
         std::uint8_t  reserved22a[0x22d - 0x22a];
         WidgetCompositeBits compositeFlags;             // +0x22d
@@ -68,6 +75,8 @@ namespace engine::types {
         // The widget takes part in the GUI2 composite grid.
         bool Composited() const noexcept { return compositeFlags.composited != 0; }
     };
+    static_assert(offsetof(WidgetView, generation) == 0x94);
+    static_assert(offsetof(WidgetView, path) == 0xc0);
     static_assert(offsetof(WidgetView, flags) == 0x229);
     static_assert(offsetof(WidgetView, compositeFlags) == 0x22d);
     static_assert(offsetof(WidgetView, compositeSlot) == 0x2c4);
@@ -76,6 +85,33 @@ namespace engine::types {
     static_assert(offsetof(WidgetView, ownAlpha) == 0x3bc);
     static_assert(offsetof(WidgetView, icons) == kWidgetIconFirst);
     static_assert(sizeof(WidgetView) == kWidgetIconLast);
+
+    // One Menu2 data-source selector item (net-gui2-menu's box): the option SID
+    // and the two tag words the selector reads back.
+    struct DsOptionBox : EngineObject {
+        StringId64 option;   // +0x00
+        std::uint32_t tag;   // +0x08
+        std::uint32_t kind;  // +0x0c
+    };
+    static_assert(sizeof(DsOptionBox) == 0x10);
+
+    // ---- the engine's loading screen (match-flow-loading.cpp) -------------------------
+    // The singleton holds one widget slot and a generation tag; the slot points
+    // at the widget, which carries the same generation and the root path the
+    // loading page's children hang under.
+    struct LoadingScreenSlot : EngineObject {
+        std::uint8_t reserved00[8];
+        WidgetView*  widget;          // +0x08
+    };
+    static_assert(offsetof(LoadingScreenSlot, widget) == 0x08);
+
+    struct LoadingScreen : EngineObject {
+        std::uint8_t        reserved00[0x28];
+        LoadingScreenSlot* slot;       // +0x28
+        std::int32_t        generation; // +0x30
+    };
+    static_assert(offsetof(LoadingScreen, slot) == 0x28);
+    static_assert(offsetof(LoadingScreen, generation) == 0x30);
 
     // The hover byte sits INSIDE the icon scan range, so it is an overlay view.
     struct WidgetHover : EngineObject {

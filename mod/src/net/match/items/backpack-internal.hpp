@@ -50,7 +50,7 @@
 namespace net::match::backpack::bpdetail {
 
 
-        using ::engine::frame::Ms;    // ext BpMs() -- QPC ms (T60 is 16.7 ms-quantised)
+        using engine::frame::Ms;    // ext BpMs() -- QPC ms (T60 is 16.7 ms-quantised)
 
         // ext g_bp_inmatch = MatchSubstate() >= 3 && <= 6: the level is far enough along that
         // our own PlayerBackpackAnimCtrl can exist. The own-side hooks / poll gate on this; the

@@ -75,7 +75,7 @@ namespace engine::types {
         std::uint8_t   reserved004[0x1d8 - 0x04];
         std::uint16_t  count;        // +0x1d8
         std::uint8_t   reserved1da[0x1e8 - 0x1da];
-        std::uintptr_t next;         // +0x1e8
+        SoundBank*     next;         // +0x1e8
     };
     static_assert(offsetof(SoundBank, count) == 0x1d8);
     static_assert(offsetof(SoundBank, next) == 0x1e8);

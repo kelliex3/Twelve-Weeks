@@ -11,9 +11,9 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/denynote.hpp"
-#include "net/ui/gearup13.hpp"
-#include "net/ui/postmatch-screens.hpp"
+#include "net/ui/hud/denynote.hpp"
+#include "net/ui/gearup13/gearup13.hpp"
+#include "net/ui/postmatch/postmatch-screens.hpp"
 #include "sid/sid.hpp"
 
 #include <winsock2.h>
@@ -37,8 +37,8 @@ namespace postmatch = net::ui::postmatch;
 struct Runtime {
     core::State limits;         // the last applied 0xDF reply (on / held / deny / full / pend)
     uint32_t    asked    = 0;   // the mask of the request in flight
-    uint64_t    at       = 0;   // GetTickCount64() of the last applied reply
-    uint64_t    sent     = 0;   // GetTickCount64() of the last request
+    uint64_t    at       = 0;   // engine::frame::Ms() of the last applied reply
+    uint64_t    sent     = 0;   // engine::frame::Ms() of the last request
     int         fails    = 0;   // failed requests in a row (reset by an answer)
 } g_gl;
 
@@ -192,7 +192,7 @@ void Say(uint32_t blocked, int to)
     // No notice panel anywhere right now: hold it for the loadout page (gl_say_held_tick).
     std::snprintf(g_held.text, sizeof g_held.text, "%s", msg);
     g_held.secs = secs;
-    g_held.until = ::engine::frame::Ms() + 20000;
+    g_held.until = engine::frame::Ms() + 20000;
     TO1_LOG("gunlimit: notice held for the loadout page (substate %d)\n",
         net::match::Get().InLiveMatch() ? 6 : 0);
 }
@@ -280,7 +280,7 @@ bool InMatchContext()
 
 bool Active()
 {
-    return ActiveAt(::engine::frame::Ms());
+    return ActiveAt(engine::frame::Ms());
 }
 
 bool RowBlocked(int idx)
@@ -292,7 +292,7 @@ bool PickRefused(int idx)
 {
     const uint32_t blocked = core::Blocked(gui::LoadoutLimitMask(idx), g_gl.limits.full);
     if (!Active() || blocked == 0) return false;
-    const uint64_t now = ::GetTickCount64();
+    const uint64_t now = ::engine::frame::Ms();
     Buzz(now);
     Say(blocked, -1);
     return true;
@@ -350,7 +350,7 @@ void SpawnFix()
     if (!inCtx) return;
     const uint32_t want = gui::IntendedLimitMask();
     if (!want) return;
-    const uint64_t now = ::engine::frame::Ms();
+    const uint64_t now = engine::frame::Ms();
     // no usable cached decision: don't risk a second limited gun
     if (!ActiveAt(now)) { Switch(want); return; }
     const uint32_t b = want & g_gl.limits.full & ~g_gl.limits.held;

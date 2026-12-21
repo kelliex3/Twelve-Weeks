@@ -168,7 +168,7 @@ namespace engine::rslog {
                 static_cast<std::uint64_t>(who) };
             const std::uint64_t key = engine::math::XxHash64(&keyIn, sizeof keyIn) | 1;
 
-            const std::uint64_t now = ::engine::frame::Ms();
+            const std::uint64_t now = engine::frame::Ms();
             bool fresh = false;
             Entry flushed;
             {
@@ -375,7 +375,7 @@ namespace engine::rslog {
         {
             if (g_visOff)
                 return;
-            const std::uint64_t now = ::engine::frame::Ms();
+            const std::uint64_t now = engine::frame::Ms();
             if (now - g_vis.at < 250)
                 return;
             g_vis.at = now;
@@ -438,7 +438,7 @@ namespace engine::rslog {
                 prev[0] = 1e9f;
                 return;
             }
-            const std::uint64_t now = ::engine::frame::Ms();
+            const std::uint64_t now = engine::frame::Ms();
             if (now - at < 100 || !engine::rsdiag::TrackingOn()
                 || engine::flag::Present("t2r-no-vistrace.txt"))
                 return;
@@ -464,7 +464,7 @@ namespace engine::rslog {
         out[0] = 0;
         if (g_rslOff != 0)
             return;
-        const std::uint64_t now = ::engine::frame::Ms();
+        const std::uint64_t now = engine::frame::Ms();
         std::size_t q = 0;
         std::lock_guard<std::mutex> lock(g_lock);
         for (int i = 0; i < kSlots && q + 160 < cap; ++i) {
@@ -508,7 +508,7 @@ namespace engine::rslog {
         VisTick();
         VisTrace(inMatch);
 
-        const std::uint64_t now = ::engine::frame::Ms();
+        const std::uint64_t now = engine::frame::Ms();
         if (now - lastSum < 1000)
             return;
         lastSum = now;

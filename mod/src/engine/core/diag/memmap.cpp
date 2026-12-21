@@ -119,7 +119,7 @@ namespace engine::memmap {
             uint64_t c[kClassCount] = {}, r[kClassCount] = {}, pcRw = 0, pcWc = 0, pcOth = 0;
             uint64_t res[kClassCount] = {}, smp[kClassCount] = {};
             int nb = 0;
-            const uint64_t t0 = ::engine::frame::Ms();
+            const uint64_t t0 = engine::frame::Ms();
             uint8_t* a = nullptr;
             std::memset(g_ab, 0, sizeof g_ab);
             // The one shared definition of "what is at this address" is
@@ -186,7 +186,7 @@ namespace engine::memmap {
                     c[i] / kMb, r[i] / kMb, smp[i] ? res[i] / kMb * (static_cast<double>(c[i]) / static_cast<double>(smp[i])) : 0.0);
             o += std::snprintf(line + o, sizeof line - static_cast<size_t>(o),
                 " private commit by protection: RW %.0f, RW|WRITECOMBINE %.0f, other %.0f | %d allocation bases, walk %llu ms",
-                pcRw / kMb, pcWc / kMb, pcOth / kMb, nb, static_cast<unsigned long long>(::engine::frame::Ms() - t0));
+                pcRw / kMb, pcWc / kMb, pcOth / kMb, nb, static_cast<unsigned long long>(engine::frame::Ms() - t0));
             TO1_LOG("%s", line);
             for (int i = 0; i < nb && i < kTop; ++i) {
                 const Ab* b = &g_ab[i];
@@ -227,7 +227,7 @@ namespace engine::memmap {
         }
         if (!on) return;
         const bool in = net::match::liveness::Live();
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (in && !wasIn) { inAt = now; plusDone = 0; }
         if (!in && wasIn) Launch(kMatchEnd);
         wasIn = in ? 1 : 0;

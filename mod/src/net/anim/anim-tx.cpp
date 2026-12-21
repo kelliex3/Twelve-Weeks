@@ -305,14 +305,15 @@ void NetCaptureLocalAnim(float* spine20)
     g_localAC = reinterpret_cast<uintptr_t>(reinterpret_cast<const engine::types::ProcessAnim*>(pl)->anim);
     uint64_t plBase = GetLayer(pl, SID_base);
     g_localAnimTable = San((uintptr_t)plBase)
-        ? reinterpret_cast<const engine::types::AnimLayerBase*>(plBase)->table : 0;
+        ? reinterpret_cast<uintptr_t>(
+              reinterpret_cast<const engine::types::AnimLayerBase*>(plBase)->table) : 0;
 
-    const uintptr_t ad = plv->fgAnimData;
+    const auto* ad = plv->fgAnimData;
     // LoginFeatherBlend resolves a feather SID against a rig via FgAnimData; the
     // receiver needs OUR player's (same rig as the sender's) to build local entries.
-    g_localFgAnimData = San(ad) ? ad : 0;
-    const engine::types::LocalPoseEntry* arr = San(ad)
-        ? reinterpret_cast<const engine::types::PoseSource*>(ad)->entries : nullptr;   // local-xform array
+    g_localFgAnimData = San(reinterpret_cast<uintptr_t>(ad)) ? reinterpret_cast<uintptr_t>(ad) : 0;
+    const engine::types::LocalPoseEntry* arr =
+        San(reinterpret_cast<uintptr_t>(ad)) ? ad->entries : nullptr;   // local-xform array
     if (San(reinterpret_cast<uintptr_t>(arr)))
         for (int idx = 1; idx <= 5; ++idx)                        // spinea..neck local quats
             for (int k = 0; k < 4; ++k)
@@ -334,7 +335,7 @@ namespace animcodec {
     static uint32_t g_txCount = 0;
     // Seeded per-process, NOT zero: two peers must not both start at epoch 0, or a
     // restarted sender's indices would be resolved against the receiver's stale table.
-    uint8_t  g_txEpoch = (uint8_t)(engine::frame::Ms() & 0xFF);
+    uint8_t  g_txEpoch = (uint8_t)(::engine::frame::Ms() & 0xFF);
 
     // Keys whose definition rides in the packet currently being built. The budget is
     // charged ONCE PER PACKET and only when that packet is actually transmitted:
@@ -435,7 +436,7 @@ uint16_t NetGetLocalAnimCmds(uint8_t* out, uint16_t maxBytes,
     if (outEpoch)  *outEpoch = 0;
     if (!g_animSyncEnabled) return 0;                    // kill switch: send no AnimCmd packet
 
-    const uint64_t nowMs = engine::frame::Ms();
+    const uint64_t nowMs = ::engine::frame::Ms();
 
     // Is this packet a keyframe? Decided BEFORE encoding because TxDictRef reads it.
     // If this frame then bails before the encode it stays armed, which is what we want --

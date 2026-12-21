@@ -158,7 +158,7 @@ namespace net::transport {
         g_relaySession = sessionId;
         g_relaySlot = mySlot;
         g_relayRegistered = false;
-        g_relayLastReg = GetTickCount64();
+        g_relayLastReg = engine::frame::Ms();
         SendRegister();
 
         g_lastError = 0;

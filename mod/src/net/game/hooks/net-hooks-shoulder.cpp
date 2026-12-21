@@ -101,11 +101,10 @@ namespace net::hooks {
             if (::engine::exe::Function<uint32_t(__fastcall*)(uintptr_t)>(
                     ::engine::addresses::kWeaponAnimType)(weapon) != 1) return; // pistols only
 
-            const uintptr_t hA = ic->handle;
+            const auto*     hA = ic->handle;
             const uint32_t  idA = ic->id;
             if (!hA || !idA || ic->valid < 0) return;
-            const uintptr_t procA = reinterpret_cast<uintptr_t>(
-                reinterpret_cast<HandleSlot*>(hA)->process);
+            const uintptr_t procA = reinterpret_cast<uintptr_t>(hA->process);
             if (!procA || reinterpret_cast<Process*>(procA)->id != idA) return;
 
             const uint64_t wsid = reinterpret_cast<WeaponView*>(weapon)->artDefSid;

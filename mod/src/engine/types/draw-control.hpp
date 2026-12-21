@@ -28,6 +28,8 @@ namespace engine::draw_control {
         explicit operator bool() const noexcept { return dc != nullptr; }
         MeshInstance* At(std::uint32_t i) const noexcept { return i < count ? instances + i : nullptr; }
     };
+    // Raw-address entry (validates the process prefix before casting); prefer
+    // the Process* overload when the caller already has the typed pointer.
     View Open(std::uintptr_t process) noexcept;
     View Open(const types::Process* process) noexcept;
     // A draw control in hand (already resolved by the engine).

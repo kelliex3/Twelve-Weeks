@@ -10,7 +10,7 @@
 #include "boot.hpp"
 #include "engine/character/armor-rig.hpp"
 #include "net/match/player/net-player.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 
 #include "engine/script/script.hpp"
 #include "sid/sid.hpp"

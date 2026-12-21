@@ -1,3 +1,4 @@
+#include "engine/core/data/utf16.hpp"
 #include "engine/core/data/archive.hpp"
 #include "engine/core/config/gameinfo.hpp"
 #include "engine/core/memory/memory.hpp"
@@ -273,10 +274,8 @@ namespace engine::archive {
 				TO1_LOG("[psarc] GetModuleFileNameW failed or path too long (%lu)\n", n);
 				return false;
 			}
-			const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n), nullptr, 0, nullptr, nullptr);
-			if (bytes <= 0) return false;
-			s_asiPath.assign(static_cast<size_t>(bytes), '\0');
-			if (WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n), s_asiPath.data(), bytes, nullptr, nullptr) != bytes) return false;
+			s_asiPath = engine::utf16::ToUtf8(std::wstring_view(wide, n));
+			if (s_asiPath.empty()) return false;
 			for (char& c : s_asiPath)
 				if (c == '\\') c = '/';
 			s_asiPathKey = NormalizeKey(s_asiPath.c_str());

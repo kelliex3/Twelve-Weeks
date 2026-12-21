@@ -14,7 +14,7 @@
 #include "net/base/net-account.hpp"
 #include "net/online/daemon/daemon-rpc.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 
 #include <winsock2.h>
 #include <windows.h>
@@ -187,7 +187,7 @@ namespace net::report {
         g.open = true; g.shown = false; g.phase = kForm;
         g.focus = core::kReasons; g.reason = -1; g.ci = 0;
         g.field[0] = 0; g.fieldLen = 0; g.err[0] = g.msg[0] = 0;
-        g.t0 = ::engine::frame::Ms(); g.blockUntil = 0;
+        g.t0 = engine::frame::Ms(); g.blockUntil = 0;
         // engine::text_input::Owner::Report has no member; typing gate scaffolded.
         // g_kt_on raw key-catcher install (gearup13 kt_raw_install): no native seam here.
     }
@@ -196,7 +196,7 @@ namespace net::report {
     {
         if (!g.open) return;
         g.open = false; g.shown = false;
-        g.blockUntil = ::engine::frame::Ms() + 400;
+        g.blockUntil = engine::frame::Ms() + 400;
         Vis(Find("anim-group.rpBox"), false);
         TO1_LOG("report: box closed (%s)\n", why ? why : "");
     }

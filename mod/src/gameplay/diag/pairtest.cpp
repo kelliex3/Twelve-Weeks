@@ -74,7 +74,7 @@ namespace gameplay::pairtest {
         uint64_t g_bpoll = 0;
         float g_maxhp = 0.0f;
 
-        uint64_t Ms() { return static_cast<uint64_t>(GetTickCount64()); }
+        uint64_t Ms() { return static_cast<uint64_t>(engine::frame::Ms()); }
         bool PuppetLoc(uint32_t slot, float out8[8]);   // defined with the attacker helpers
 
         // ---- the watch (ext W, shared by both instances) ----

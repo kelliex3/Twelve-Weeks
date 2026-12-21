@@ -29,7 +29,7 @@
 #include "net/protocol/net-protocol.hpp"
 #include "net/game/replication/net-replication.hpp"
 #include "net/online/daemon/clan-state.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 #include "net/match/modes/interrogation/intwarp.hpp"
 #include "gameplay/melee/take/melee2013.hpp"
 #include "gameplay/world-prompt.hpp"
@@ -395,7 +395,7 @@ namespace net::interrogation {
                 return;
             }
 
-            const uint64_t now = ::GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             char t[96];
 
             if (full[team] && !g_inn.full[team])
@@ -784,7 +784,7 @@ namespace net::interrogation {
         // Only one player may unlock a safe at a time: another player's dial
         // ticks in the last 900 ms = it is taken.
         const uint64_t me_s = static_cast<uint64_t>(MySlot());
-        const uint64_t nw = ::GetTickCount64();
+        const uint64_t nw = ::engine::frame::Ms();
         if (g_lb_other_ms[enemy] && nw - g_lb_other_ms[enemy] < kHoldRangeMs
             && (!g_lb_holding || g_lb_other_slot[enemy] < me_s)) {
             if (g_lb_holding) ReleaseHold();
@@ -874,7 +874,7 @@ namespace net::interrogation {
             if (wire.victim < 2 && Active() && senderSlot != static_cast<uint8_t>(me)) {
                 SafeEvt("sfx-gbl-safe-dial-rotate-tick-normal", wire.victim);   // lb_dial_sfx fallback LbSpinAt
                 // track one unlocker at a time for the "taken" rule.
-                g_lb_other_ms[wire.victim] = ::GetTickCount64();
+                g_lb_other_ms[wire.victim] = ::engine::frame::Ms();
                 g_lb_other_slot[wire.victim] = senderSlot;
             }
             return;

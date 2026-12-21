@@ -55,7 +55,7 @@ namespace net::match::nrbox {
 
         // match_substate >= 5 (boxes usable)
         bool InMatch5() { return net::match::Get().InLiveMatch(); }
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return ::engine::frame::Ms(); }
 
         void Animate(uint64_t obj, const char* clip)
         {

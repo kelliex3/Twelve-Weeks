@@ -8,7 +8,7 @@
 #include "engine/core/exec/exe.hpp"
 
 #include "engine/character/backpack-prop.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/object.hpp"

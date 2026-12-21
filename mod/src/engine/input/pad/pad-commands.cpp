@@ -147,7 +147,7 @@ namespace engine::pad {
             w->mask.store(best, std::memory_order_relaxed);
             w->kind = kind;
             w->joypad.store(jp, std::memory_order_relaxed);
-            w->learnedMs = ::engine::frame::Ms();
+            w->learnedMs = engine::frame::Ms();
             w->learnLog.store(1, std::memory_order_relaxed);
             if (best)
                 NotePrimaryJoypad(jp, w->learnedMs);

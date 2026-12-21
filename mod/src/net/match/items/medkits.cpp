@@ -62,7 +62,7 @@ namespace net::match::medkits {
         bool Off() { return engine::flag::Present("t2r-no-medkit-respawn.txt"); }
         bool InMatch() { return net::match::Get().InLiveMatch(); }
         int Me() { return net::session::MySlot(); }
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return ::engine::frame::Ms(); }
 
         // The engine entity of a handle is alive? (ext DropsAlive)
         bool DropsAlive(uint64_t h)
@@ -320,7 +320,7 @@ namespace net::match::medkits {
         // op 4: the host's cycle table (host only).
         if (data[0] == 4) {
             if (net::session::Role() != NetRole::Client) return;
-            if (net::peertrust::Deny(net::peertrust::core::kHostOnly, sender, ::GetTickCount64()))
+            if (net::peertrust::Deny(net::peertrust::core::kHostOnly, sender, ::engine::frame::Ms()))
                 return;
             ApplyResync(data, size);
             return;
@@ -329,7 +329,7 @@ namespace net::match::medkits {
         if (data[0] != 2) return;                               // MSG_MEDKIT op2 taken
         const int ki = data[1], n = static_cast<int>(static_cast<int8_t>(data[2]));
         if (ki < 0 || ki >= g.n) {
-            net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64());
+            net::peertrust::Deny(net::peertrust::core::kWire, sender, ::engine::frame::Ms());
             return;
         }
         Kit& c = g.k[ki];

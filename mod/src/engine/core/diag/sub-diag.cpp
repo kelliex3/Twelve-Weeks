@@ -180,7 +180,7 @@ namespace gameplay::sub_diag {
         }
         for (int i = 0; i < static_cast<int>(std::size(queue->slots)); ++i) {
             const engine::types::SubtitleSlot& slot = queue->slots[i];
-            const std::uint64_t id = slot.id, now = ::engine::frame::Ms();
+            const std::uint64_t id = slot.id, now = engine::frame::Ms();
             if (id != lastSlot[i]) {
                 TO1_LOG("sub diag: slot %d %s id %llx", i, id ? "SHOWN" : "GONE",
                     static_cast<unsigned long long>(id ? id : lastSlot[i]));

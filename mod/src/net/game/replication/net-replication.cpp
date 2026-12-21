@@ -250,7 +250,7 @@ namespace net::replication {
         ::engine::perf::CostScope cost(::engine::perf::kCostRecv);
         ::engine::perf::NoteRxPkt();  // the one-way detector's rx total
         // peertrust gate: slot / length / per-type rate (ext t2r-ext.c, receive path).
-        const uint64_t ptNow = ::GetTickCount64();
+        const uint64_t ptNow = ::engine::frame::Ms();
         if (senderSlot >= kMaxNetPlayers) {
             net::peertrust::Deny(net::peertrust::core::kGateSlot, senderSlot, ptNow);
             return;

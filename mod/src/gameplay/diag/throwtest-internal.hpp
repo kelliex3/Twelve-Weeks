@@ -23,7 +23,7 @@ namespace gameplay::throwtest {
         };
         inline State g;
 
-        // GetTickCount64 as ms.
+        // engine::frame::Ms as ms.
         uint64_t Ms();
 
         // The target side (throwtest-target.cpp): the 2 s side-file poll, the

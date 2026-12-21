@@ -63,7 +63,7 @@ namespace net::match::stockpickup {
             if (!h || h == ~0ULL) return;
             for (QueueEntry& x : g.q) if (x.h == h) return;
             for (QueueEntry& x : g.q)
-                if (!x.h) { x.h = h; x.due = ::engine::frame::Ms() + core::kCheckMs; x.via = via; return; }
+                if (!x.h) { x.h = h; x.due = engine::frame::Ms() + core::kCheckMs; x.via = via; return; }
         }
 
         template <int I>
@@ -229,9 +229,9 @@ namespace net::match::stockpickup {
         if (!InMatch()) { if (g.live) Reset(); return; }
         if (Off()) return;
         InstallSpawnHooks();
-        if (!g.live) g.live = ::GetTickCount64();
+        if (!g.live) g.live = ::engine::frame::Ms();
 
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         for (int i = 0; i < core::kSpxQ; ++i)
             if (g.q[i].h && now >= g.q[i].due)
                 Check(i);

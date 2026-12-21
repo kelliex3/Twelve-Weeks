@@ -10,7 +10,7 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 
 #include <windows.h>
 
@@ -47,7 +47,7 @@ namespace net::match::overtime {
         bool IntMode() { return net::interrogation::Active(); }   // no overtime in Interrogation
         bool InMatch() { return net::match::Get().InLiveMatch(); }
         bool IsHost() { return net::session::IsHost(); }          // overtime decision is host's
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return ::engine::frame::Ms(); }
 
         // DEV `t2r-dev-match-minutes.txt`: N -> match clock N minutes, once per match.
         int DevMinutes()

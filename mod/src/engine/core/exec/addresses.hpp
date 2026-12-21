@@ -129,6 +129,16 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kGui2Child = 0x1E8F5E0;   // (u64* out, path)
     inline constexpr std::uintptr_t kGui2Sibling = 0x1E8F700; // (u64* out, path)
     inline constexpr std::uintptr_t kGui2SetAlpha = 0x1E5B4D0; // (widget*, float)
+    inline constexpr std::uintptr_t kGui2IsHovered        = 0x1E91510;  // (widget path) -> hovered
+    inline constexpr std::uintptr_t kGui2Alloc            = 0x122DB10;  // (bytes) -> block
+    inline constexpr std::uintptr_t kGui2WrapList         = 0x14CF860;  // (array, count) -> list
+    inline constexpr std::uintptr_t kDsGetItemData        = 0x1C7B8F0;  // DataSourceSelector item
+    inline constexpr std::uintptr_t kDsGetRange           = 0x1C7FF20;
+    inline constexpr std::uintptr_t kDsGetValuePtr        = 0x1C82970;
+    inline constexpr std::uintptr_t kGui2CreateDataSource = 0x1E47930;
+    inline constexpr std::uintptr_t kReticleDataSource    = 0x949F7A6;  // Menu2::DataSourceSelector object
+    inline constexpr std::uintptr_t kHud2RootGet = 0x1F21500;            // hud2 root widget getter
+    inline constexpr std::uintptr_t kHud2RootGetHealthAndAmmo = 0xF79F90; // (root) -> health/ammo widget
 
     // ---- widget corner reader (engine/widget.cpp) -------------------------------------
     inline constexpr std::uintptr_t kWidgetCorners = 0x20029c0;  // 4-corner reader
@@ -448,6 +458,21 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kAnimParamAllocSlot      = 0x1257740;
     inline constexpr std::uintptr_t kAnimParamSet            = 0x202A910;
     inline constexpr std::uintptr_t kSwitchItemHand          = 0x0BDEB90;
+
+    // ---- customize stage (net/ui/customize-stage-*.cpp) --------------------------------
+    inline constexpr std::uintptr_t kPhotoLightManager  = 0x4250bc0;  // pointer global -> photo manager (+0xd40 light slots)
+    inline constexpr std::uintptr_t kPhotoLightGate     = 0x3ffc82;   // the conditional jump LightGate patches
+    inline constexpr std::uintptr_t kProcessCompaction  = 0x14476D0;  // Process::Compaction
+    inline constexpr std::uintptr_t kProcessCleanupDead = 0x133f260;  // Process::CleanupDeadList
+
+    // ---- match flow loading screen (net/ui/match-flow-loading.cpp) ---------------------
+    inline constexpr std::uintptr_t kLoadingScreenInstance   = 0x35524b0;  // the engine LoadingScreen object
+    inline constexpr std::uintptr_t kLoadingScreenEnable     = 0x3d1370;   // LoadingScreen::Enable wrapper
+    inline constexpr std::uintptr_t kLoadingScreenSetEnabled = 0x3d13e0;   // the hooked SetEnabled
+
+    // ---- settext hooks (net/ui/settext-hook.cpp) ----------------------------------------
+    inline constexpr std::uintptr_t kSetTextMenu = 0x64450;  // menu stack setter
+    inline constexpr std::uintptr_t kSetTextHud  = 0xDE90;   // hud-root setter
 
     // ---- the shipped exe identity (version guards for pinned data addresses) -----------
     inline constexpr std::uint32_t kExeTimestamp = 0x687DF976u;   // tlou-ii.exe 1.6.10721

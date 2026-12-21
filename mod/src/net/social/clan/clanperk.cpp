@@ -28,8 +28,8 @@
 #include "net/match/player/net-player.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/net-gui2.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
+#include "net/ui/notice/notify.hpp"
 
 #include <windows.h>
 
@@ -90,7 +90,7 @@ namespace net::clan::perk {
                 net::notify::NTF_HEAL, net::notify::NTF_CRAFT, net::notify::NTF_CRAFT,
                 net::notify::NTF_MOVE, net::notify::NTF_HEAL
             };
-            const uint64_t now = ::engine::frame::Ms();
+            const uint64_t now = engine::frame::Ms();
             char text[160];
             core::CardText(text, sizeof text, p.name, p.cat, p.female,
                            engine::locale::IsPolish());
@@ -171,12 +171,12 @@ namespace net::clan::perk {
 
     void Tick(uint64_t)
     {
-        if (g.voicePerk < 0 || !g.voiceAt || ::engine::frame::Ms() < g.voiceAt)
+        if (g.voicePerk < 0 || !g.voiceAt || engine::frame::Ms() < g.voiceAt)
             return;
         const int i = g.voicePerk;
         g.voicePerk = -1;
         g.voiceAt = 0;
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         // The private perkvoice.pcm waves are not in this tree. Keep the ext's
         // 20 s gate and its skip reasons, but emit no PCM when the wave is absent.
         if (!VoiceEnabled() || net::match::downed::IsDown()
@@ -197,7 +197,7 @@ namespace net::clan::perk {
 
     void OnSpawn()
     {
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (!net::match::liveness::Live())
             return;
         if (g.lastSpawnMs && now - g.lastSpawnMs < 3000) {
@@ -299,7 +299,7 @@ namespace net::clan::perk {
         AUDIO::PLAY_SOUND(SID("sfx-hud-rl-challenge-new-unlock"));
         g.voicePerk = perk;
         g.voiceFemale = female;
-        g.voiceAt = ::engine::frame::Ms() + 500;
+        g.voiceAt = engine::frame::Ms() + 500;
     }
 
     const char* GearUpLine()

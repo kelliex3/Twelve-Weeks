@@ -138,7 +138,7 @@ namespace engine::meshray {
         if (!caster)
             return false;
 
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (now - s_lastKickMs < kMinKickIntervalMs)
             return false;
         if (s_rayPending.load(std::memory_order_acquire) &&

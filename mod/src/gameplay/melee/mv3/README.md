@@ -23,7 +23,7 @@ glue that drives them. Ported from the ext's `mv3*.c` / `mv3*.h` amalgamation.
 - **Mod-owned files use the mod's C++ style.** `k`-prefixed constants, typed
   views (`engine/types/*.hpp`) instead of offsets, `engine::ptr` for pointer
   checks, `engine::frame::Ms()` for the wall clock.
-- **Two clocks, never mixed:** `engine::frame::Ms()` (GetTickCount64) for
+- **Two clocks, never mixed:** `engine::frame::Ms()` (engine::frame::Ms) for
   presentation / bubble decisions, QPC microseconds (`engine::frame::NowMs()`
   × 1000) for the netcode's frame / RTT clock. The reference splits them the
   same way (`mv3n_qpc_us`).

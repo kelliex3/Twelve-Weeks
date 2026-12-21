@@ -34,7 +34,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/customize-stage.hpp"
+#include "net/ui/customize/customize-stage.hpp"
 #include "sid/sid.hpp"
 
 #include <atomic>

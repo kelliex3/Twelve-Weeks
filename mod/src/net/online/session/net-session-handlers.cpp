@@ -238,7 +238,7 @@ namespace net::session::detail {
         if (bits == 0 || bits > (uint32_t)kMaxAnimCmdBytes * 8u) return;
         if (NetAnimCmdWireSize(bits) != bodyLen) return;        // truncated / malformed
 
-        // netsmooth: sendMs is the sender's GetTickCount64() & 0xffffffff. Rebase +
+        // netsmooth: sendMs is the sender's engine::frame::Ms() & 0xffffffff. Rebase +
         // 15.625 ms dequantisation happen in the core (ext PaRecvHook -> NsRebase/NsDequant).
         net::netsmooth::bridge::OnAnim(hdr.senderSlot, hdr.sequence, sendMs);
 

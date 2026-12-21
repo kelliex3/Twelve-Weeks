@@ -3,6 +3,7 @@
 #include "net-debug.hpp"
 #include "net-common.hpp" // TO1_LOCAL_MATCHMAKER
 
+#include "engine/core/data/json.hpp"
 #include "engine/core/data/psarc-cipher.hpp"
 #include "engine/core/data/psarc-verify.hpp"
 
@@ -50,16 +51,15 @@ namespace net::account {
         }
         fclose(f);
 
-        size_t k = data.find("\"token\"");
-        if (k == std::string::npos) { TO1_LOG("[ACCT] no \"token\" in %ls\n", kFile); return; }
-        size_t colon = data.find(':', k);
-        if (colon == std::string::npos) return;
-        size_t q1 = data.find('"', colon);
-        if (q1 == std::string::npos) return;
-        size_t q2 = data.find('"', q1 + 1);
-        if (q2 == std::string::npos) return;
+        data.push_back(0);
+        engine::json::Document<> doc;
+        if (!doc.Parse(data.data(), data.size() - 1)) {
+            TO1_LOG("[ACCT] %ls is not a JSON object\n", kFile);
+            return;
+        }
+        const std::string_view tok = doc.Text(doc.Get(doc.Root(), "token"));
+        if (tok.empty()) { TO1_LOG("[ACCT] no \"token\" in %ls\n", kFile); return; }
 
-        std::string tok = data.substr(q1 + 1, q2 - q1 - 1);
         for (char ch : tok) {
             bool hex = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
             if (!hex) break;

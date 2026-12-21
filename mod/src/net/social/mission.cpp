@@ -93,7 +93,7 @@ namespace net::clan::mission {
         if (!g.pickSent || g.pickDay != day)
             return false;
         const bool answered = g.metaRx != g.pickRx;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (answered || (now >= g.pickAt && now - g.pickAt > net::clan::mission::kPickWaitMs)) {
             TO1_LOG("missions: the pick of day %d is %s\n", day,
                     answered ? "answered" : "still unanswered after 5 min - the picker may come back");

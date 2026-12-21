@@ -111,7 +111,7 @@ namespace net::afk {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         uint64_t dt = g_afk.prev && now > g_afk.prev ? now - g_afk.prev : 0;
         g_afk.prev = now;
         if (dt > 1000)
@@ -222,7 +222,7 @@ namespace net::afk {
         if (left < 0)
             left = 0;
 
-        float a = static_cast<float>(GetTickCount64() - g_afk.warnAt) / 300.0f;
+        float a = static_cast<float>(engine::frame::Ms() - g_afk.warnAt) / 300.0f;
         if (a > 1.0f)
             a = 1.0f;               // 0.3 s fade in
         const uint32_t al = static_cast<uint32_t>(a * 255.0f + 0.5f) << 24;

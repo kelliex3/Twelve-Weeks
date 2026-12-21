@@ -10,7 +10,7 @@
 #include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 
 #include <windows.h>
 
@@ -92,7 +92,7 @@ namespace net::match::lms {
     void NoteParticipated() { g.tookPart = true; }
     bool TookPart() { return g.tookPart; }
 
-    float HlAlpha() { return core::HlAlpha(g.hlT0, ::GetTickCount64(), InMatch()); }
+    float HlAlpha() { return core::HlAlpha(g.hlT0, ::engine::frame::Ms(), InMatch()); }
     int State() { return g.st; }
     bool UberBox() { return g.uberBox; }
     bool TakeUberBox() { if (!g.uberBox) return false; g.uberBox = false; return true; }

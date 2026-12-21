@@ -47,8 +47,7 @@ namespace net::engine {
         auto* pl = reinterpret_cast<Player*>(player);
         const ::engine::types::MeleeController* ctrl = pl->meleeController;
         if (!ctrl || !ctrl->vtable || !ctrl->vtable->stopAction) return;
-        reinterpret_cast<void(__fastcall*)(uintptr_t, uint64_t)>(ctrl->vtable->stopAction)(
-            reinterpret_cast<uintptr_t>(ctrl), sid);
+        ctrl->vtable->stopAction(const_cast<::engine::types::MeleeController*>(ctrl), sid);
     }
 
     void StopMeleeAction(StringId64 entity)
@@ -70,12 +69,12 @@ namespace net::engine {
         if (playerPtr == 0) return 0;
 
         const auto* pl = reinterpret_cast<const Player*>(playerPtr);
-        const uintptr_t itemCtrl = pl->itemController;
-        if (itemCtrl == 0) return 0;
+        const auto* itemCtrl = pl->itemController;
+        if (!itemCtrl) return 0;
 
         static const auto getWeapon =
             ::engine::exe::Function<uintptr_t(__fastcall*)(uintptr_t)>(::engine::addresses::kItemCtrlHeldWeapon);
-        const uintptr_t weapon = getWeapon(itemCtrl);
+        const uintptr_t weapon = getWeapon(reinterpret_cast<uintptr_t>(itemCtrl));
         if (weapon == 0) return 0;
 
         char out[24];
@@ -228,7 +227,7 @@ namespace net::engine {
     }
 
     namespace {
-        struct ProcessRef { uintptr_t handle; uint32_t instanceId; uint32_t pad; };
+        struct ProcessRef { ::engine::types::HandleSlot* handle; uint32_t instanceId; uint32_t pad; };
 
         using AttachFn = char(__fastcall*)(uintptr_t obj, const char* file, int line,
             const char* func, const ProcessRef* parent,

@@ -35,8 +35,8 @@ namespace engine::types {
     // The player's item / weapon controller.
     struct ItemController : EngineObject {
         std::uint8_t   reserved00[0x68];
-        std::uintptr_t owner;             // +0x68
-        std::uintptr_t handle;            // +0x70  handle slot (slot+0x8 = process)
+        Process*       owner;             // +0x68
+        HandleSlot*    handle;            // +0x70  handle slot (slot+0x8 = process)
         std::uint32_t  id;                // +0x78
         std::uint8_t   reserved7C[0x80 - 0x7c];
         std::uint32_t  arm;               // +0x80

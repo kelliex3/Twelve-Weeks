@@ -246,7 +246,7 @@ namespace net::direct {
             // psync RTT table; the per-peer state-packet ping is the closest relay measurement.
             const int ping = NetPlayers::BySlot(slot).PingMs();
             const float rel = ping > 0 ? static_cast<float>(ping) : 0.0f;
-            const uint64_t now = GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             const bool ok = now - g_nd.pongMs[slot] < kPongFreshMs
                 && (rel <= 0.0f || g_nd.rtt[slot] < rel * 0.9f);
             if (ok != (g_nd.use[slot] != 0)
@@ -356,7 +356,7 @@ namespace net::direct {
             if (h.kind == kKindPong && plen >= static_cast<int>(sizeof(PingTime))) {
                 PingTime pt{};
                 memcpy(&pt, pay, sizeof pt);
-                const double rtt = engine::frame::Ms() - pt.t;
+                const double rtt = ::engine::frame::Ms() - pt.t;
                 if (rtt > 0.0 && rtt < 3000.0) {
                     g_nd.rtt[src] = g_nd.rtt[src] > 0.0f
                         ? g_nd.rtt[src] * 0.75f + static_cast<float>(rtt) * 0.25f
@@ -405,7 +405,7 @@ namespace net::direct {
         if (g_nd.off)
             return;
 
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         // voice-1124: substate==6 && role != 0 - the host too (voice packets go direct from every
         // player); nd_out (melee) stays client-only. (was role == Client)
         const bool inMatch = net::gui2::InMatch()
@@ -430,7 +430,7 @@ namespace net::direct {
         }
         if (g_nd.up && now >= g_nd.nextPing) {
             g_nd.nextPing = now + kPingMs;
-            const PingTime t{ engine::frame::Ms() };
+            const PingTime t{ ::engine::frame::Ms() };
             const int me = net::session::MySlot();
             for (int s = g_nd.voiceOnly ? 0 : 1; s < kMaxNetPlayers; s++)   // slot 0 is a player in a dedicated match
                 if (s != me)
@@ -510,7 +510,7 @@ namespace net::direct {
     bool VoiceDirectOk(uint8_t slot)
     {
         if (!g_nd.up || g_nd.s == engine::net::kInvalid || slot >= kMaxNetPlayers) return false;
-        return g_nd.pongMs[slot] != 0 && GetTickCount64() - g_nd.pongMs[slot] < kPongFreshMs;
+        return g_nd.pongMs[slot] != 0 && ::engine::frame::Ms() - g_nd.pongMs[slot] < kPongFreshMs;
     }
 
     void SetVoiceSink(VoiceSink sink) { g_voiceSink = sink; }

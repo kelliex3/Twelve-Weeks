@@ -6,7 +6,7 @@
 
 #include "net/protocol/glass.hpp"
 #include "kill-feed.hpp"
-#include "net/ui/kill-feed-icons.hpp"
+#include "net/ui/killfeed/kill-feed-icons.hpp"
 #include "net-protocol.hpp"
 #include "net/game/session/peertrust.hpp"
 #include "net/match/items/backpack.hpp"
@@ -21,7 +21,7 @@
 #include "gameplay/perks/skill-sync.hpp"
 #include "net/audio/vox/voice.hpp"
 #include "net/match/downed/helpcall.hpp"
-#include "net/ui/scopeglint.hpp"
+#include "net/ui/hud/scopeglint.hpp"
 #include "gameplay/perks/bodyshield.hpp"
 
 namespace net::replication::events {

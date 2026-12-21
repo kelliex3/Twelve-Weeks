@@ -240,7 +240,11 @@ target_include_directories(tlou-ii-mp PRIVATE
     src
     "${CMAKE_BINARY_DIR}/generated"
     src/net/base src/net/protocol src/net/online src/net/match src/net/anim src/net/game src/net/ui src/net/audio src/net/social
-    src/net/game/replication src/net/game/hooks src/net/game/smooth src/net/game/session src/net/game/patch)
+    src/net/game/replication src/net/game/hooks src/net/game/smooth src/net/game/session src/net/game/patch
+    src/net/ui/achieve src/net/ui/choose src/net/ui/customize src/net/ui/gearup13
+    src/net/ui/hud src/net/ui/kick src/net/ui/killfeed src/net/ui/launch src/net/ui/lobby
+    src/net/ui/match-flow src/net/ui/modepick src/net/ui/net-gui2 src/net/ui/notice
+    src/net/ui/nrui src/net/ui/postmatch src/net/ui/prompt src/net/ui/settext)
 
 target_compile_definitions(tlou-ii-mp PRIVATE
     _CRT_SECURE_NO_WARNINGS

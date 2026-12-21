@@ -49,7 +49,7 @@ namespace net::match::sprint_meter {
 
     void Tick()
     {
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         const float dt = g_tMs ? static_cast<float>(now - g_tMs) / 1000.0f : 0.0f;
         g_tMs = now;
         const float step = dt > 0.25f ? 0.25f : dt;

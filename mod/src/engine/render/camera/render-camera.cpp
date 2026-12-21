@@ -70,7 +70,7 @@ namespace engine::render_camera {
             std::atomic_thread_fence(std::memory_order_release);
             g_pos = Vector3{ r[0], r[1], r[2] };
             g_fwd = fwd;
-            g_stampMs = ::engine::frame::Ms();
+            g_stampMs = engine::frame::Ms();
             g_seq.store(s + 2, std::memory_order_release);
         }
 
@@ -135,7 +135,7 @@ namespace engine::render_camera {
     {
         if (!engine::flag::Absent("t2r-no-render-camera.txt"))
             return false;
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         for (int tries = 0; tries < kGetTries; ++tries) {
             const uint32_t s0 = g_seq.load(std::memory_order_acquire);
             if (s0 & 1)

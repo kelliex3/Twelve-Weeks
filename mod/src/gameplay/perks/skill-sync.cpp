@@ -12,7 +12,7 @@
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 #include "net/game/session/peertrust.hpp"
-#include "net/ui/gearup13.hpp"
+#include "net/ui/gearup13/gearup13.hpp"
 
 #include <windows.h>
 
@@ -32,7 +32,7 @@ namespace gameplay::perks::skill_sync {
         uint64_t   g_rowsAt = 0;
         uint64_t   g_sendAt = 0;
 
-        uint64_t Now() noexcept { return GetTickCount64(); }
+        uint64_t Now() noexcept { return engine::frame::Ms(); }
 
         // The launcher writes the ACTIVE custom loadout's four skill rows to
         // t2r-loadout-launcher.json; the game-owned t2r-loadout.json has the
@@ -120,7 +120,7 @@ namespace gameplay::perks::skill_sync {
         // peertrust sk_valid (LOG): validate shape before applying. core::Apply
         // bounds-checks content; we gate obvious wire malformation.
         if (size < core::kMsgLen) {
-            if (net::peertrust::Deny(net::peertrust::core::kSkValid, senderSlot, ::GetTickCount64())) return;
+            if (net::peertrust::Deny(net::peertrust::core::kSkValid, senderSlot, ::engine::frame::Ms())) return;
         }
         core::Apply(g_peers[senderSlot], data, size, Now());
     }

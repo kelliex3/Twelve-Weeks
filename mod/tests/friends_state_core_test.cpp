@@ -6,7 +6,7 @@
 // The only non-pure dependency of friends-state.cpp is engine::locale::Tr; it is
 // stubbed below. No game headers, no Windows, no test framework.
 
-#include "net/social/friends-state.cpp"
+#include "net/social/friends/friends-state.cpp"
 
 #include <cstdio>
 #include <cstring>

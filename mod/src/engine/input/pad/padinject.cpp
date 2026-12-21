@@ -45,7 +45,7 @@ namespace engine::padinject {
         if (!s)
             return false;
         s->on = true;
-        s->until = ::engine::frame::Ms() + ms;
+        s->until = engine::frame::Ms() + ms;
         std::snprintf(s->cmd, sizeof s->cmd, "%s", command);
         return true;
     }
@@ -56,7 +56,7 @@ namespace engine::padinject {
             return false;
         if (PADINPUT::JOYPAD_COMMAND_ACTIVE(SID(command)))
             return true;
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         for (Slot& s : g_slots)
             if (s.on && !std::strcmp(s.cmd, command))
                 return now < s.until;

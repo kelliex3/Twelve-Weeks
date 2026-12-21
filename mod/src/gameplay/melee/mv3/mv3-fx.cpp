@@ -93,7 +93,7 @@ namespace gameplay::mv3_fx {
             } s;
         } g;
 
-        // One clock for every cue time: the GetTickCount64 epoch Tick's nowMs
+        // One clock for every cue time: the engine::frame::Ms epoch Tick's nowMs
         // comes from (engine::frame::Ms), truncated to 32 bits for the records.
         // Mixing it with the QPC Ms() would compare two different epochs.
         uint32_t Ms()

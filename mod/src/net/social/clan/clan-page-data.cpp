@@ -258,7 +258,7 @@ namespace net::clan::page {
 
     void Tick()
     {
-        const std::uint64_t now = GetTickCount64();
+        const std::uint64_t now = engine::frame::Ms();
         RefreshSidecars(now);
         LoadSeen();
         if (g.flags.pageOff)
@@ -341,7 +341,7 @@ namespace net::clan::page {
     int  Version(int section) { return section >= 1 && section <= C13_NR ? g.ver[section] : 0; }
     bool Busy()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         return now < g.nextAsk || (g.statsWait && now < g.statsNext)
             || (g.rollOpen && now < g.rollNext);
     }
@@ -372,7 +372,7 @@ namespace net::clan::page {
         g.statsGot = !g.statsOpen;
         g.statsWait = false;
         g.statsTries = 0;
-        g.statsT0 = GetTickCount64();
+        g.statsT0 = engine::frame::Ms();
         g.statsNext = g.statsT0;
         if (day < 0) g.postLatched = false;
     }
@@ -381,7 +381,7 @@ namespace net::clan::page {
 
     void NoteRollCall(bool open)
     {
-        const std::uint64_t now = GetTickCount64();
+        const std::uint64_t now = engine::frame::Ms();
         if (!open) {
             g.rollOpen = false;
             return;

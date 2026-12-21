@@ -17,7 +17,7 @@
 
 namespace net::netsmooth::bridge {
 
-    // Clock source for all three: engine::frame::Ms(), the native QPC monotonic ms clock.
+    // Clock source for all three: ::engine::frame::Ms(), the native QPC monotonic ms clock.
     void OnState(uint8_t slot, uint32_t seq, const float pos[3], const float quat[4]);
     void OnAnim(uint8_t slot, uint32_t seq, uint32_t sendMs);
 

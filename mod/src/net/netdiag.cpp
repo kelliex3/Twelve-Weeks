@@ -93,7 +93,7 @@ namespace net::netdiag {
         int WINAPI RecvW(uintptr_t s, char* b, int n, int f)
         {
             const int r = g_recv(s, b, n, f);
-            if (r > 0) { InterlockedIncrement(&g_cnt.tcpRx); g_cnt.tcpRxMs = GetTickCount64(); }
+            if (r > 0) { InterlockedIncrement(&g_cnt.tcpRx); g_cnt.tcpRxMs = engine::frame::Ms(); }
             else {
                 const int e = r ? (g_wsaerr ? g_wsaerr() : -1) : 0;
                 if (e != 10035) InterlockedIncrement(&g_cnt.tcpRxErr);
@@ -108,7 +108,7 @@ namespace net::netdiag {
                 InterlockedIncrement(&g_cnt.udpTx);
                 if (n > 0 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(b), 1) && static_cast<uint8_t>(b[0]) == 0x03) {
                     InterlockedIncrement(&g_cnt.udpTx03);
-                    g_cnt.udpTx03Ms = GetTickCount64();
+                    g_cnt.udpTx03Ms = engine::frame::Ms();
                     Addr(to, tl, &g_udpIp, &g_udpPort);
                 }
             } else {
@@ -123,7 +123,7 @@ namespace net::netdiag {
                 InterlockedIncrement(&g_cnt.udpRx);
                 if (static_cast<uint8_t>(b[0]) == 0x04) {
                     InterlockedIncrement(&g_cnt.udpRx04);
-                    g_cnt.udpRx04Ms = GetTickCount64();
+                    g_cnt.udpRx04Ms = engine::frame::Ms();
                     if (fl && engine::ptr::Readable(reinterpret_cast<uintptr_t>(fl), 4)) Addr(from, *fl, &g_rxIp, &g_rxPort);
                 }
             }
@@ -231,13 +231,13 @@ namespace net::netdiag {
     {
         if (!g_on) return;
         g_mark = g_cnt;
-        g_markMs = GetTickCount64();
+        g_markMs = engine::frame::Ms();
     }
 
     void Report(bool ok)
     {
         if (!g_on || !g_markMs) return;
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         const Cnt c = g_cnt, m = g_mark;
         const long tx03 = c.udpTx03 - m.udpTx03, rx04 = c.udpRx04 - m.udpRx04, tcpTx = c.tcpTx - m.tcpTx, tcpRx = c.tcpRx - m.tcpRx;
         const long conn = c.connN - m.connN, connErr = c.connErr - m.connErr, rxErr = c.tcpRxErr - m.tcpRxErr;

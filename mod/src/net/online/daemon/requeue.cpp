@@ -22,7 +22,7 @@
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/social/friends/friends13.hpp"
-#include "net/ui/postmatch-screens.hpp"
+#include "net/ui/postmatch/postmatch-screens.hpp"
 #include "net/online/daemon/steam-status.hpp"
 
 #include <atomic>
@@ -89,7 +89,7 @@ namespace net::requeue {
 
         bool Off()
         {
-            const uint64_t now = ::engine::frame::Ms();
+            const uint64_t now = engine::frame::Ms();
             if (g_rq.off < 0 || now - g_rq.chk > kFlagMs) {
                 g_rq.chk = now;
                 const int o = engine::flag::Present("t2r-no-requeue.txt",

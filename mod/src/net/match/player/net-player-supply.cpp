@@ -16,7 +16,7 @@
 #include "engine/character/backpack-prop.hpp"
 #include "engine/character/armor-rig.hpp"
 #include "net/social/clan/clanperk.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 #include "net/online/session/net-session.hpp"
 
 #include <algorithm>
@@ -239,7 +239,7 @@ void net::player::OnMatchLive()
     // The faction look: an own spawn announces this life (ext FlCoreOwnSpawn
     // -> FlCoreMsg -> MSG_FACTION_LOOK broadcast).
     namespace fl = net::match::factionlook::core;
-    if (fl::OwnSpawn(fl::g_state, net::session::MySlot(), 0, ::engine::frame::Ms()) == 1) {
+    if (fl::OwnSpawn(fl::g_state, net::session::MySlot(), 0, engine::frame::Ms()) == 1) {
         FactionLookMsg msg{};
         if (fl::Msg(fl::g_state, msg))
             net::session::SendEventRaw(static_cast<uint8_t>(NEVT_FACTION_LOOK),

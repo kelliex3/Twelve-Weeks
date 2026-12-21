@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "sid/sid.hpp"
+
 // Typed views of the engine's runtime light tables, used by the Part I fire
 // flicker (gameplay/p1-fire-flicker.cpp).
 //
@@ -57,6 +59,38 @@ namespace engine::types {
     static_assert(offsetof(PointLight, radius) == 0x34);
     static_assert(offsetof(PointLight, intensity) == 0x44);
     static_assert(offsetof(PointLight, volumetricScale) == 0x4c);
+
+    // One photo-mode stage light slot (stride 0x70) in the photo manager's
+    // +0xd40 array. customize-stage fills it from the pure LightSlot rules.
+    struct PhotoLightSlot : EngineObject {
+        std::uint32_t enabled;             ///< <c>0x00</c>
+        std::uint8_t  reserved04[0x0c];
+        Vector3       position;            ///< <c>0x10</c>
+        float         positionW;           ///< <c>0x1c</c>
+        Vector3       target;              ///< <c>0x20</c>
+        float         targetW;             ///< <c>0x2c</c>
+        Vector3       color;               ///< <c>0x30</c>
+        std::uint8_t  reserved3C[4];
+        float         intensity;           ///< <c>0x40</c>
+        float         intensityScale;      ///< <c>0x44</c>
+        float         cone;                ///< <c>0x48</c>
+        float         coneInner;           ///< <c>0x4c</c>
+        float         soft;                ///< <c>0x50</c>
+        std::uint32_t shadows;             ///< <c>0x54</c>
+        std::uint8_t  reserved58[0x0c];
+        float         bias;                ///< <c>0x64</c>
+        std::uint8_t  reserved68[8];
+    };
+    static_assert(sizeof(PhotoLightSlot) == 0x70);
+    static_assert(offsetof(PhotoLightSlot, enabled) == 0x00);
+    static_assert(offsetof(PhotoLightSlot, position) == 0x10);
+    static_assert(offsetof(PhotoLightSlot, target) == 0x20);
+    static_assert(offsetof(PhotoLightSlot, color) == 0x30);
+    static_assert(offsetof(PhotoLightSlot, intensity) == 0x40);
+    static_assert(offsetof(PhotoLightSlot, cone) == 0x48);
+    static_assert(offsetof(PhotoLightSlot, soft) == 0x50);
+    static_assert(offsetof(PhotoLightSlot, shadows) == 0x54);
+    static_assert(offsetof(PhotoLightSlot, bias) == 0x64);
 
     // One runtime light table (a 0x68-byte copy made at login). The mod reads
     // version / counts / the point record array only.

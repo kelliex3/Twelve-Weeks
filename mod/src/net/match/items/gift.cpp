@@ -20,10 +20,10 @@
 #include "gameplay/perks/skill-sync.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/notify.hpp"
-#include "net/ui/net-gui2.hpp"
-#include "net/ui/prompt-anim.hpp"
-#include "net/ui/prompt-producer.hpp"
+#include "net/ui/notice/notify.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
+#include "net/ui/prompt/prompt-anim.hpp"
+#include "net/ui/prompt/prompt-producer.hpp"
 #include "sid/sid.hpp"
 
 #include <array>

@@ -209,7 +209,7 @@ namespace net::rank_badge {
 
     int RoleOf(const char* name)
     {
-        g_wantAt = ::engine::frame::Ms();
+        g_wantAt = engine::frame::Ms();
         int rk = 0, wk = 0, ro = 0;
         if (!social::RankLookupRole(&g_table, name, &rk, &wk, &ro)) {
             g_miss = true;
@@ -224,7 +224,7 @@ namespace net::rank_badge {
         int rk = -1, wk = 0;
         bool has = false;
         if (name && name[0] && !social::RankPlaceholder(name)) {
-            g_wantAt = ::engine::frame::Ms();
+            g_wantAt = engine::frame::Ms();
             int foundRk = 0, foundWk = 0, foundRo = 0;
             if (social::RankLookupRole(&g_table, name, &foundRk, &foundWk, &foundRo)) {
                 rk = foundRk;
@@ -255,7 +255,7 @@ namespace net::rank_badge {
     bool DrawMe(const char* iconPath, const char* numPath, int rk, int wk, int ownRole)
     {
         // ext rkb_draw_me: no name needed; no clan state yet = the lowest rank.
-        g_wantAt = ::engine::frame::Ms();
+        g_wantAt = engine::frame::Ms();
         return RankUiRole(iconPath, numPath, rk < 0 ? 0 : rk, wk, ownRole);
     }
 

@@ -487,7 +487,7 @@ namespace net::glass {
             if (!(h.piece < 4096u || h.piece == 0xffffffffu)) {
                 // peertrust glass_piece (LOG by default): log-only "would drop", accept;
                 // t2r-peertrust.txt "glass_piece=drop" enforces the drop. Matches ext.
-                const uint64_t ms = ::GetTickCount64();
+                const uint64_t ms = ::engine::frame::Ms();
                 if (net::peertrust::Deny(net::peertrust::core::kGlassPiece, senderSlot, ms)) {
                     TO1_LOG("glass: slot %u piece %u out of range - dropped (peertrust glass_piece)\n",
                         senderSlot, h.piece);
@@ -509,7 +509,7 @@ namespace net::glass {
                 MsgListEntry e{};
                 memcpy(&e, data + sizeof h + sizeof(MsgListEntry) * k, sizeof e);
                 if (!(e.piece < 4096u || e.piece == 0xffffffffu)) {
-                    const uint64_t ms = ::GetTickCount64();
+                    const uint64_t ms = ::engine::frame::Ms();
                     if (net::peertrust::Deny(net::peertrust::core::kGlassPiece, senderSlot, ms)) {
                         TO1_LOG("glass: slot %u piece %u out of range - dropped (peertrust glass_piece)\n",
                             senderSlot, e.piece);

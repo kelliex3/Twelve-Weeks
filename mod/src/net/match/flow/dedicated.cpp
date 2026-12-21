@@ -148,11 +148,11 @@ namespace {
                 a.sin_family = AF_INET;
                 a.sin_port = ::htons(regs[r].port);
                 a.sin_addr.s_addr = regs[r].ip;
-                const uint32_t nonce = static_cast<uint32_t>(::GetTickCount64())
+                const uint32_t nonce = static_cast<uint32_t>(::engine::frame::Ms())
                     ^ (static_cast<uint32_t>(r) << 24) ^ (static_cast<uint32_t>(i) << 16);
                 uint8_t out[5] = {3};
                 std::memcpy(out + 1, &nonce, 4);
-                const uint64_t t0 = ::GetTickCount64();
+                const uint64_t t0 = ::engine::frame::Ms();
                 if (::sendto(s, reinterpret_cast<const char*>(out), 5, 0,
                         reinterpret_cast<const sockaddr*>(&a), sizeof a) != 5)
                     continue;
@@ -164,10 +164,10 @@ namespace {
                         reinterpret_cast<sockaddr*>(&from), &fl);
                     if (got < 0) break;                    // timeout
                     if (got >= 5 && in[0] == 4 && !std::memcmp(in + 1, &nonce, 4)) {
-                        ms[k++] = static_cast<int>(::GetTickCount64() - t0);
+                        ms[k++] = static_cast<int>(::engine::frame::Ms() - t0);
                         break;
                     }
-                    if (::GetTickCount64() - t0 > kPingTimeoutMs) break;
+                    if (::engine::frame::Ms() - t0 > kPingTimeoutMs) break;
                 }
             }
             regs[r].ms = core::MedianMs(ms, k);
@@ -555,7 +555,7 @@ namespace {
     void Tick()
     {
            // the legacy ext owns the dedicated client
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         Latch();
         HostHold();
         SpawnTick(now);

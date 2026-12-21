@@ -428,4 +428,28 @@ namespace Patterns {
 	TO1_PATTERN(SubtitlesClearUniqueIdPrologue, L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
 	TO1_PATTERN(SubtitlesShowPrologue,          L"48 89 5c 24 18 55 56 57 41 54 41 55 41 56 41 57");
 
+	// settext hooks: the exact prologues of the menu / hud setters, pinned at
+	// addresses::kSetTextMenu / kSetTextHud.
+	TO1_PATTERN(SetText_Menu, L"56 57 48 81 ec 28 04 00 00 48 89 ce");
+	TO1_PATTERN(SetText_Hud,  L"56 57 53 48 81 ec 30 02 00 00 48 89 d7");
+
+	// net-gui2 HUD: the RootGame getter and the HealthAndAmmo widget getter,
+	// pinned at addresses::kHud2RootGet / kHud2RootGetHealthAndAmmo. The bytes
+	// are the ext's own signature checks (t2r-ext.c).
+	TO1_PATTERN(Hud2_RootGet,       L"48 8b 05 21 92 63 07 48");
+	TO1_PATTERN(Hud2_HealthAndAmmo, L"48 83 ec 28 48 8b 81 e0");
+
+	// match flow: the LoadingScreen setter prologue and the wrapper's call,
+	// pinned at addresses::kLoadingScreenSetEnabled / kLoadingScreenEnable+0x4c.
+	TO1_PATTERN(LoadingScreen_SetEnabled, L"48 89 74 24 20 57 48 83 ec 60 48 8b f9 0f b6 f2");
+	TO1_PATTERN(LoadingScreen_EnableCall,  L"e8 1f 00 00 00");
+
+	// customize stage: the byte site / prologues the stage owners pin at
+	// addresses::kPhotoLightGate / kProcessCompaction / kProcessCleanupDead.
+	TO1_PATTERN(CustomizeStage_LightGate,     L"84 c0 74 0e");
+	TO1_PATTERN(CustomizeStage_LightGateOpen, L"84 c0 90 90");
+	TO1_PATTERN(CustomizeStage_Compaction,    L"48 8b c4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20");
+	TO1_PATTERN(CustomizeStage_CleanupDead,   L"48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57");
+	TO1_PATTERN(CustomizeStage_CleanupBusy,   L"44 38 3d ?? ?? ?? ??");
+
 }

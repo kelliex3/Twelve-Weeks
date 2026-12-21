@@ -42,7 +42,7 @@ namespace engine::flag {
         if (everyFrames < 1)
             everyFrames = 1;
 
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         // The ext counted frames; the tick runs at ~60 fps, so convert.
         const uint64_t ttlMs = static_cast<uint64_t>(everyFrames) * 1000ull / 60ull;
 

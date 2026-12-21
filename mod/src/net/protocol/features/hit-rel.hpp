@@ -71,7 +71,7 @@ namespace net::match::hitrel {
     // engine directly.
     struct Sink {
         virtual ~Sink() = default;
-        virtual uint64_t Ms() = 0;                 // ext GetTickCount64
+        virtual uint64_t Ms() = 0;                 // ext engine::frame::Ms
         virtual bool     InMatch() = 0;               // ext MatchSubstate() == 6
         virtual bool     PeerActive(uint8_t slot) = 0;// ext T2rPeer(slot)[4] && handle
         virtual uint8_t  LocalSlot() = 0;             // ext kMySlot

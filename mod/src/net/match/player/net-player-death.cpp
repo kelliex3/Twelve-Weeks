@@ -17,7 +17,7 @@
 #include "engine/core/exec/addresses.hpp"
 #include "engine/character/armor-rig.hpp"
 #include "net/social/clan/clanperk.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 #include "net/online/session/net-session.hpp"
 
 #include <algorithm>
@@ -144,7 +144,8 @@ void NetPlayer::TickDeath()
             DC::Call<"npc-set-ragdoll-allowed">(npcSid, 1ull, 0ull);
             if (!dying && elapsed > kRagdollForceMs) {
                 if (ctrl && ctrl->flags.on)
-                    reinterpret_cast<RagdollSetOnFn>(g_base + engine::addresses::kRagdollSetOn)(comp->ctrl, 0);
+                    reinterpret_cast<RagdollSetOnFn>(g_base + engine::addresses::kRagdollSetOn)(
+                        reinterpret_cast<uintptr_t>(comp->ctrl), 0);
                 const char rc = reinterpret_cast<PhysicalizeRagdollFn>(
                     g_base + engine::addresses::kPhysicalizeRagdoll)(np, 1, 0, 0, 0);
                 TO1_LOG("[NetPlayer] slot %d (\"%s\") ragdoll did not take in %llums -- forced "

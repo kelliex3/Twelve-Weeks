@@ -111,7 +111,7 @@ namespace engine::highlight {
     {
         static float v = kLevTintDefault;
         static uint64_t at = 0;
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (at && now - at < 2000)
             return v;
         at = now;

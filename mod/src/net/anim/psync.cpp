@@ -32,7 +32,7 @@ namespace net::anim::psync {
 
         uint32_t ClockMs()
         {
-            const double ms = engine::frame::Ms();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint32_t>(ms) : 0u;
         }
 
@@ -213,7 +213,7 @@ namespace net::anim::psync {
         g.attClip = ClipSid(attClip); g.vicClip = ClipSid(vicClip);
         std::memcpy(g.ap, ap7, sizeof g.ap);
         g.killS = killS; g.weapon = weapon; g.move = move;
-        g.t0Ms = ClockMs(); g.startFrame = engine::frame::Count();
+        g.t0Ms = ClockMs(); g.startFrame = ::engine::frame::Count();
 
         // the attacker's hit-confirm wait: the victim's START arrives one-way late
         if (g_cb.hitstopArm) {
@@ -261,7 +261,7 @@ namespace net::anim::psync {
         g.attClip = ClipSid(attClip); g.vicClip = ClipSid(vicClip);
         std::memcpy(g.ap, ap7, sizeof g.ap);
         g.killS = killS; g.weapon = weapon; g.move = move;
-        g.t0Ms = ClockMs(); g.startFrame = engine::frame::Count();
+        g.t0Ms = ClockMs(); g.startFrame = ::engine::frame::Count();
         return true;
     }
 
@@ -369,7 +369,7 @@ namespace net::anim::psync {
                 const uint32_t delta = arrive >= sentMs ? arrive - sentMs : 0;
                 const uint32_t advance = delta + static_cast<uint32_t>(oneway);
                 g.t0Ms = arrive >= advance ? arrive - advance : 0;
-                g.startFrame = engine::frame::Count() >= advance / 17 ? engine::frame::Count() - advance / 17 : 0;
+                g.startFrame = ::engine::frame::Count() >= advance / 17 ? ::engine::frame::Count() - advance / 17 : 0;
                 int skip = std::min(kSkipFramesMax, static_cast<int>(advance * 60 / 1000));
                 // mct_pin_from0: a duel pin blow on us starts at frame 0 (its replica is at contact)
                 if (g_cb.pinFrom0 && g_cb.pinFrom0(g.move, static_cast<float>(advance)))

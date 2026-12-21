@@ -29,7 +29,7 @@
 #include "net/audio/vox/vox-effort-core.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/online/daemon/jip-report.hpp"
-#include "net/ui/customize.hpp"
+#include "net/ui/customize/customize.hpp"
 
 #include <safetyhook.hpp>
 #include <windows.h>
@@ -129,23 +129,21 @@ namespace net::audio::voxchar {
         {
             const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(ctl);
             if (!engine::ptr::Readable(cc, sizeof *cc)) return 0;
-            const uintptr_t slotPtr = cc->slot;
+            const auto* st = cc->slot;
             const uint32_t gen = cc->ownerId;
-            if (!slotPtr || !engine::ptr::Readable(slotPtr, 16)) return 0;
-            const auto* st = reinterpret_cast<const engine::types::SlotTable*>(slotPtr);
+            if (!st || !engine::ptr::Readable(st, sizeof *st)) return 0;
             if (!engine::ptr::Readable(&st->process, sizeof st->process)) return 0;
-            const uintptr_t proc = st->process;
-            const auto* pr = reinterpret_cast<const engine::types::Process*>(proc);
-            if (!proc || !engine::ptr::Readable(&pr->id, sizeof pr->id)) return 0;
+            const auto* pr = st->process;
+            if (!pr || !engine::ptr::Readable(&pr->id, sizeof pr->id)) return 0;
             if (pr->id != gen) return 0;
-            return proc;
+            return reinterpret_cast<uintptr_t>(pr);
         }
 
         uint64_t CtlCharacter(uintptr_t ctl) noexcept
         {
             const auto* cc = reinterpret_cast<const engine::types::CharacterController*>(ctl);
             if (!engine::ptr::Readable(&cc->character, sizeof cc->character)) return ~0ULL;
-            return cc->character;
+            return reinterpret_cast<uint64_t>(cc->character);
         }
 
         core::FemaleMode ReadFemaleModeFile() noexcept

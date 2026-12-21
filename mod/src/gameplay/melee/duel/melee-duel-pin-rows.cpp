@@ -27,7 +27,7 @@
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
 #include "gameplay/melee/duel/melee-duel-parry.hpp"
 #include "net/protocol/features/melee-hit-react.hpp"
-#include "net/ui/prompt-producer.hpp"
+#include "net/ui/prompt/prompt-producer.hpp"
 #include "gameplay/melee/env/motion.hpp"
 #include "sid/sid.hpp"
 

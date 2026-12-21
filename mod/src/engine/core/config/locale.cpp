@@ -468,7 +468,7 @@ namespace engine::locale {
 
     int CurrentIndex()
     {
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (now - g_at >= kRecheckMs) {
             g_at = now;
             const int want = Detect();

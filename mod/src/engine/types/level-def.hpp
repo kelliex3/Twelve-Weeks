@@ -55,20 +55,11 @@ namespace engine::types {
     static_assert(offsetof(LevelDefCollection, table) == kLevelDefTableOffset);
 
     // ---- the runtime Level / Package processes (loader/boot.cpp) -----------------------
-    // Both ARE Process objects (inherited at +0). The level's background pointer at
-    // +0x130 sits inside the Process prefix, so it is read / written through the
-    // accessor; the +0x275 flag and the package's +0x9B0 level are past the prefix.
+    // Both ARE Process objects (inherited at +0). The level's background pointer is
+    // Process::world's +0x30 field (Process +0x130), a real member; the +0x275 flag
+    // and the package's +0x9B0 level are past the prefix.
     struct LevelProcess : Process {
-        std::uintptr_t Background() const noexcept
-        {
-            return *reinterpret_cast<const std::uintptr_t*>(
-                reinterpret_cast<const std::uint8_t*>(this) + 0x130);
-        }
-        void SetBackground(std::uintptr_t bg) noexcept
-        {
-            *reinterpret_cast<std::uintptr_t*>(
-                reinterpret_cast<std::uint8_t*>(this) + 0x130) = bg;
-        }
+        static_assert(offsetof(Process, world) + offsetof(WorldTransform, background) == 0x130);
         std::uint8_t reserved1B8[0x275 - 0x1b8];
         std::uint8_t flag275;             // +0x275
     };
@@ -76,7 +67,7 @@ namespace engine::types {
 
     struct PackageProcess : Process {
         std::uint8_t  reserved1B8[0x9B0 - 0x1b8];
-        std::uintptr_t level;              // +0x9B0
+        LevelProcess*  level;              // +0x9B0
     };
     static_assert(offsetof(PackageProcess, level) == 0x9B0);
 

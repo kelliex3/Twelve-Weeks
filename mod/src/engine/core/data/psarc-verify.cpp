@@ -1,3 +1,4 @@
+#include "engine/core/data/utf16.hpp"
 #include "engine/core/data/psarc-verify.hpp"
 #include "engine/core/data/psarc-cipher.hpp"
 #include "log.hpp"
@@ -164,10 +165,9 @@ namespace engine::verify {
 		}
 
 		bool ToWide(const char* utf8, std::wstring& out) {
-			const int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
-			if (n <= 0) return false;
-			out.assign(static_cast<size_t>(n - 1), L'\0');
-			return MultiByteToWideChar(CP_UTF8, 0, utf8, -1, out.data(), n) == n;
+			if (!utf8) return false;
+			out = engine::utf16::ToWide(utf8);
+			return !out.empty() || *utf8 == 0;
 		}
 	}
 

@@ -12,7 +12,7 @@
 #include "engine/audio/pcm.hpp"
 #include "engine/script/script.hpp"
 #include "engine/script/ui/widget.hpp"
-#include "net/ui/launch-notice.hpp"
+#include "net/ui/launch/launch-notice.hpp"
 #include "log.hpp"
 
 #include <windows.h>
@@ -157,7 +157,7 @@ namespace menu::loadseq {
             (void)why;   // TO1_LOG compiles out in release
             if (g.mute) engine::pcm::SetSessionVolume(1.0f);
             TO1_LOG("load seq: %s (%.0f ms, %.0f%%)\n", why,
-                g.t0 ? static_cast<double>(GetTickCount64() - g.t0) : 0.0,
+                g.t0 ? static_cast<double>(engine::frame::Ms() - g.t0) : 0.0,
                 static_cast<double>(g.fill) * 100.0);
             g = State{};
             w = Widgets{};

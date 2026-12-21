@@ -72,7 +72,7 @@ namespace net::session::detail {
         static AnimCmdPayload s_anim;
         if (canSend && captured) {
             s_anim.bits = NetGetLocalAnimCmds(s_anim.data, static_cast<uint16_t>(kMaxAnimCmdBytes), &s_anim.skelId, &s_anim.dictEpoch);
-            s_anim.sendMs = static_cast<uint32_t>(GetTickCount64() & 0xFFFFFFFFull);
+            s_anim.sendMs = static_cast<uint32_t>(engine::frame::Ms() & 0xFFFFFFFFull);
         }
         else
             s_anim.bits = 0;

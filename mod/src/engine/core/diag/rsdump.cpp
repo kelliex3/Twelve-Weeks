@@ -68,7 +68,7 @@ namespace engine::rsdump {
             g_file = std::fopen(path, "ab");
             if (g_file)
                 std::fprintf(g_file, "# rsdump start (tick %llu)\r\n",
-                    static_cast<unsigned long long>(::engine::frame::Ms()));
+                    static_cast<unsigned long long>(engine::frame::Ms()));
             return g_file;
         }
 
@@ -99,7 +99,7 @@ namespace engine::rsdump {
                 std::fflush(g_file);
             return;
         }
-        const std::uint64_t now = ::engine::frame::Ms();
+        const std::uint64_t now = engine::frame::Ms();
         if (now - at < kSampleMs || Off())
             return;
         at = now;

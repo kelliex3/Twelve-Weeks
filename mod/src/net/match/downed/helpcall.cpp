@@ -22,7 +22,7 @@
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 
 #include <windows.h>
 
@@ -142,7 +142,7 @@ namespace net::helpcall {
         void MarkSet(int downed, int by, bool help)
         {
             if (downed < 0 || downed >= kMaxNetPlayers) return;
-            const uint64_t now = ::GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             g_mark[downed].start = now;
             g_mark[downed].until = now + core::kMarkMs;
             g_mark[downed].by = static_cast<uint8_t>(by);
@@ -280,7 +280,7 @@ namespace net::helpcall {
         help = false;
         if (slot >= kMaxNetPlayers) return false;
         const MarkState& m = g_mark[slot];
-        if (!m.until || ::GetTickCount64() >= m.until) return false;
+        if (!m.until || ::engine::frame::Ms() >= m.until) return false;
         help = m.help != 0;
         return true;
     }
@@ -296,7 +296,7 @@ namespace net::helpcall {
         if (slot >= kMaxNetPlayers) return false;
         const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch) return false;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         const MarkState& m = g_mark[slot];
         if (!m.until || now >= m.until || !DownedMate(slot)) return false;
         const float age = static_cast<float>(now - m.start) / 1000.0f;
@@ -314,7 +314,7 @@ namespace net::helpcall {
 
     void Tick()
     {
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
 
         // The jump / mark input bits are learned while the commands are enabled.
         if (!HelpOff() && !downed::IsDown() && now - g_lastProbe >= 2000) {
@@ -359,7 +359,7 @@ namespace net::helpcall {
 
         // The downed caller's prompt (ext world_prompt "Call for help").
         if (CanCall() && !HelpOff()) {
-            if (::GetTickCount64() >= g_helpReady)
+            if (::engine::frame::Ms() >= g_helpReady)
                 gameplay::world_prompt::Prompt(SID("player"), "Call for help", -1.0f);
         }
 
@@ -406,7 +406,7 @@ namespace net::helpcall {
         if (wire.kind == core::kHelp) tgt = senderSlot;   // a call is from the downed one itself
         if (tgt < 0 || tgt >= kMaxNetPlayers || tgt == me || !Teammate(tgt)) return;
 
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (now - g_lastRecv[tgt] < core::kSpamGateMs) return;   // spam / a repeat by two teammates
         if (!DownedMate(tgt)) {
             if (LogCap())
@@ -467,7 +467,7 @@ namespace net::helpcall {
         const bool inMatch = net::match::Get().InLiveMatch();
         if (!inMatch || PingOff() || downed::IsDown()) return false;
         if (!DownedMate(slot)) return false;
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = ::engine::frame::Ms();
         if (now < g_pingReady[slot]) return false;
         g_pingReady[slot] = now + core::kPingCdMs;
         // ext hc_send to every standing teammate + hc_mark_set + g_hc_rush

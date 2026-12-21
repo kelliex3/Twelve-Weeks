@@ -67,7 +67,8 @@ namespace boot {
 	static void (__fastcall* gInteractiveLogoutLevel)(uintptr_t level) = nullptr;
 
 	static __int64 __fastcall hk_LevelReset(uintptr_t level) {
-		if (level && gInteractiveLogoutLevel && reinterpret_cast<const engine::types::LevelProcess*>(level)->Background() != 0)
+		if (level && gInteractiveLogoutLevel
+			&& reinterpret_cast<const engine::types::LevelProcess*>(level)->world.background != nullptr)
 			gInteractiveLogoutLevel(level);
 		return gLevelResetHook.fastcall<__int64>(level);
 	}
@@ -79,7 +80,7 @@ namespace boot {
 	static __int64 __fastcall hk_FreeBackground(uintptr_t levelMgr, uintptr_t background) {
 		if (background && gInteractiveLogoutLevel) {
 			LevelBackgroundView view{};
-			view.SetBackground(background);
+			view.world.background = reinterpret_cast<void*>(background);
 			gInteractiveLogoutLevel(reinterpret_cast<uintptr_t>(&view));
 		}
 		return gFreeBackgroundHook.fastcall<__int64>(levelMgr, background);
@@ -89,9 +90,9 @@ namespace boot {
 
 	static char __fastcall hk_PreparePackageForLogout(uintptr_t packageMgr, uintptr_t package) {
 		if (package) {
-			const uintptr_t level = reinterpret_cast<const engine::types::PackageProcess*>(package)->level;
-			if (level && reinterpret_cast<const engine::types::LevelProcess*>(level)->Background() != 0)
-				reinterpret_cast<engine::types::LevelProcess*>(level)->flag275 = 1;
+			auto* level = reinterpret_cast<engine::types::PackageProcess*>(package)->level;
+			if (level && level->world.background != nullptr)
+				level->flag275 = 1;
 		}
 		return gPrepareLogoutHook.fastcall<char>(packageMgr, package);
 	}
@@ -154,7 +155,7 @@ namespace boot {
 		static uint64_t Begin()
 		{
 			engine::frame::Tick();    // g_frame / g_t60 clock (ported from tools/ext/t2r-ext.c)
-			const uint64_t now = ::GetTickCount64();
+			const uint64_t now = ::engine::frame::Ms();
 			engine::text_input::BeginFrame();  // one shared keyboard sampler for chat + friends
 			engine::menu_input::BeginFrame(now);  // one hook-free menu sampler (kick / launch notices)
 			return now;
@@ -171,7 +172,7 @@ namespace boot {
 			NetMenuTick();            // net debug menu (toggle/input/render)
 #endif
 			{ engine::perf::Scope sc(engine::perf::PfReg("net::NetTick")); NetTick(); }   // the entire MP driver
-			engine::feature::RunPhase(engine::feature::Phase::kNet, ::GetTickCount64());
+			engine::feature::RunPhase(engine::feature::Phase::kNet, ::engine::frame::Ms());
 			// melee camera continuity filter on the final render camera
 			{
 				float pos[3], fwd[3];

@@ -21,7 +21,7 @@
 namespace net::clan::pageui {
 
     // Once per frame (boot::Session, after net::clan::page::Tick). `now` is
-    // the GetTickCount64 clock.
+    // the engine::frame::Ms clock.
     void Tick(uint64_t now);
 
     // Session teardown.

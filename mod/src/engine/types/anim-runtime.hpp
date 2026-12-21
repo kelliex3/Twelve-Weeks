@@ -46,25 +46,6 @@ namespace engine::types {
     };
     static_assert(offsetof(EffectArray, count) == 0x10);
 
-    // A command buffer under construction: a dword cursor with typed puts.
-    struct AnimCmdWriter : EngineObject {
-        std::uint32_t* d = nullptr;
-        std::uint32_t  n = 0;
-
-        void Put(std::uint32_t v) noexcept { d[n++] = v; }
-        // a 64-bit value across two dwords
-        void Put64(std::uint64_t v) noexcept
-        {
-            std::memcpy(&d[n], &v, sizeof v);
-            n += 2;
-        }
-        void PutF32(float f) noexcept
-        {
-            std::memcpy(&d[n], &f, sizeof f);
-            ++n;
-        }
-    };
-
     // Read a typed value from a command buffer at a dword index.
     template <typename T>
     T CmdGet(const std::uint32_t* d, std::uint32_t at) noexcept
@@ -81,13 +62,24 @@ namespace engine::types {
         std::memcpy(&d[at], &v, sizeof v);
     }
 
+    // A command buffer under construction: a dword cursor over CmdPut.
+    struct AnimCmdWriter : EngineObject {
+        std::uint32_t* d = nullptr;
+        std::uint32_t  n = 0;
+
+        void Put(std::uint32_t v) noexcept { CmdPut(d, n, v); ++n; }
+        // a 64-bit value across two dwords
+        void Put64(std::uint64_t v) noexcept { CmdPut(d, n, v); n += 2; }
+        void PutF32(float f) noexcept { CmdPut(d, n, f); ++n; }
+    };
+
     // The command-list descriptor a replay reads and advances: the command
     // buffer, its read cursor and the two slots cleared after a commit.
     struct AnimCmdListDesc : EngineObject {
         AnimCmdSink* commands;    // +0x00
         std::uint32_t  reserved08;
         std::uint32_t  cursor;      // +0x0c
-        std::uintptr_t headerSlot;  // +0x10 (NOT a valid effect-list pointer)
+        void*          headerSlot;  // +0x10 opaque descriptor slot, NOT an effect-list pointer
         std::uint32_t  state;       // +0x18
         std::uint32_t  reserved1c;
     };
@@ -125,12 +117,14 @@ namespace engine::types {
     static_assert(offsetof(JointModifier, springK) == 0x40);
     static_assert(offsetof(JointModifier, springD) == 0x44);
 
+    struct BlendNode;
+
     // The modifier container: a pointer table, and one blend node after it.
     struct ModifierContainer : EngineObject {
         std::uint8_t    reserved00[0x10];
         JointModifier** entries;      // +0x10
         std::uint8_t    reserved18[0x50 - 0x18];
-        std::uintptr_t  blend;         // +0x50
+        BlendNode*      blend;         // +0x50
     };
     static_assert(offsetof(ModifierContainer, entries) == 0x10);
     static_assert(offsetof(ModifierContainer, blend) == 0x50);
@@ -155,13 +149,15 @@ namespace engine::types {
     static_assert(offsetof(LocalPoseEntry, quat) == 0x10);
     static_assert(sizeof(LocalPoseEntry) == 0x30);
 
+    struct AnimHierarchy;
+
     // The skeleton object prefix: its id and the hierarchy it walks.
     struct Skeleton : EngineObject {
         std::uint8_t   reserved00[0x34];
         std::uint32_t  id;          // +0x34 SkeletonId
         std::uint32_t  cachedHierId; // +0x38 the hierarchy id's cached copy (the interpreter re-reads it)
         std::uint8_t   reserved3c[0x50 - 0x3c];
-        std::uintptr_t hierarchy;  // +0x50
+        AnimHierarchy* hierarchy;  // +0x50
     };
     static_assert(offsetof(Skeleton, id) == 0x34);
     static_assert(offsetof(Skeleton, cachedHierId) == 0x38);
@@ -227,9 +223,11 @@ namespace engine::types {
 
     // The 32-byte result an anim-table lookup fills: the ArtItemAnim pointer
     // sits at +0x10 (the table writes its 24-byte result, the caller keeps 32).
+    struct ArtItemAnim;   // opaque lookup result
+
     struct AnimLookupBuffer : EngineObject {
         std::uint8_t   reserved00[0x10];
-        std::uintptr_t artItemAnim;   // +0x10
+        ArtItemAnim*   artItemAnim;   // +0x10
         std::uint8_t   reserved18[0x20 - 0x18];
     };
     static_assert(offsetof(AnimLookupBuffer, artItemAnim) == 0x10);

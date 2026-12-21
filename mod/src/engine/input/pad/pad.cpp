@@ -203,7 +203,7 @@ namespace engine::pad {
 
         track::LogOnce(g_primaryJoypad.load(std::memory_order_relaxed), addresses::kPadSteam);
 
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         if (apply::ActivityUntil() &&
             now - g_lastHeartbeatMs.load(std::memory_order_relaxed) >= 1500) {
             g_lastHeartbeatMs.store(now, std::memory_order_relaxed);
@@ -267,7 +267,7 @@ namespace engine::pad {
     bool BlockedRaw()
     {
         const uint64_t until = apply::BlockUntil();
-        if (!until || ::engine::frame::Ms() >= until)
+        if (!until || engine::frame::Ms() >= until)
             return false;
         if (CommandWatch* mw = commands::Melee(); mw && apply::BlockMask() ==
                             mw->mask.load(std::memory_order_relaxed))
@@ -311,7 +311,7 @@ namespace engine::pad {
 #else
         // ext t2r-bot-stick-read-off.txt = none; 2 s cached presence.
         static int offV = -1; static uint64_t offAt = 0;
-        const uint64_t n = ::engine::frame::Ms();
+        const uint64_t n = engine::frame::Ms();
         if (offV < 0 || n - offAt > 2000) {
             offAt = n; offV = engine::flag::Present("t2r-bot-stick-read-off.txt", 120) ? 1 : 0;
         }
@@ -326,7 +326,7 @@ namespace engine::pad {
 
     void FinDiag(int* blk, int* botMel)
     {
-        const uint64_t now = ::engine::frame::Ms();
+        const uint64_t now = engine::frame::Ms();
         CommandWatch* w = Watch("melee-attack");
         const uint64_t m = w ? w->mask.load(std::memory_order_relaxed) : 0;
         if (blk) *blk = apply::BlockArmed(now, m);

@@ -1,3 +1,4 @@
+#include "engine/core/data/json.hpp"
 #include "net/social/friends/friends-state.hpp"
 
 #include "engine/core/config/locale.hpp"
@@ -39,157 +40,11 @@ namespace net::social {
 
     namespace {
 
-        // A bounded JSON reader: the ext's FjT (tools/ext/friends13.h). Every string
-        // is cut at a character boundary, numbers are read only inside the reply, and
-        // unknown keys are skipped so a newer daemon cannot break an older client.
-        struct Json {
-            const char* p;
-            const char* e;
-            bool bad = false;
-
-            void Ws()
-            {
-                while (p < e && (*p == ' ' || *p == '\n' || *p == '\t' || *p == '\r'))
-                    ++p;
-            }
-            bool Eat(char c)
-            {
-                Ws();
-                if (p < e && *p == c) { ++p; return true; }
-                return false;
-            }
-            static void Put8(char* o, size_t n, size_t* k, unsigned cp)
-            {
-                char b[4];
-                int l;
-                if (cp < 0x80) { b[0] = static_cast<char>(cp); l = 1; }
-                else if (cp < 0x800) {
-                    b[0] = static_cast<char>(0xC0 | cp >> 6);
-                    b[1] = static_cast<char>(0x80 | (cp & 63));
-                    l = 2;
-                } else {
-                    b[0] = static_cast<char>(0xE0 | cp >> 12);
-                    b[1] = static_cast<char>(0x80 | (cp >> 6 & 63));
-                    b[2] = static_cast<char>(0x80 | (cp & 63));
-                    l = 3;
-                }
-                if (*k + static_cast<size_t>(l) < n) {
-                    std::memcpy(o + *k, b, static_cast<size_t>(l));
-                    *k += static_cast<size_t>(l);
-                }
-            }
-            bool Str(char* out, size_t n)
-            {
-                size_t k = 0;
-                if (out && n) out[0] = 0;
-                Ws();
-                if (p >= e || *p != '"') { bad = true; return false; }
-                ++p;
-                while (p < e && *p != '"') {
-                    unsigned cp = static_cast<unsigned char>(*p++);
-                    if (cp == '\\' && p < e) {
-                        char c = *p++;
-                        if (c == 'n') cp = '\n';
-                        else if (c == 't') cp = '\t';
-                        else if (c == 'u' && e - p >= 4) {
-                            char h[5] = { p[0], p[1], p[2], p[3], 0 };
-                            cp = static_cast<unsigned>(std::strtoul(h, nullptr, 16));
-                            p += 4;
-                            if (cp >= 0xD800 && cp < 0xE000) cp = '?';
-                        } else cp = static_cast<unsigned char>(c);
-                        if (out) Put8(out, n, &k, cp);
-                        continue;
-                    }
-                    if (out && k + 1 < n) out[k++] = static_cast<char>(cp);
-                }
-                if (p < e) ++p;
-                else bad = true;
-                if (out && n) {
-                    out[k] = 0;
-                    size_t q = k;                // never leave half a UTF-8 sequence
-                    while (q > 0 && (static_cast<unsigned char>(out[q - 1]) & 0xC0) == 0x80)
-                        --q;
-                    if (q > 0) {
-                        unsigned char lead = static_cast<unsigned char>(out[q - 1]);
-                        size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3
-                            : lead >= 0xC0 ? 2 : 1;
-                        if (k - (q - 1) < need) out[q - 1] = 0;
-                    }
-                }
-                return true;
-            }
-            int Int()
-            {
-                Ws();
-                if (p >= e) { bad = true; return 0; }
-                size_t rem = static_cast<size_t>(e - p);
-                if (rem >= 4 && std::strncmp(p, "true", 4) == 0)  { p += 4; return 1; }
-                if (rem >= 5 && std::strncmp(p, "false", 5) == 0) { p += 5; return 0; }
-                if (rem >= 4 && std::strncmp(p, "null", 4) == 0)  { p += 4; return 0; }
-                const char* q = p;
-                bool neg = false;
-                if (q < e && (*q == '-' || *q == '+')) { neg = *q == '-'; ++q; }
-                long v = 0;
-                bool digit = false;
-                while (q < e && *q >= '0' && *q <= '9') {
-                    v = v * 10 + (*q - '0');
-                    ++q;
-                    digit = true;
-                }
-                if (!digit) { bad = true; return 0; }
-                p = q;
-                if (p < e && (*p == '.' || *p == 'e' || *p == 'E'))
-                    while (p < e && std::strchr("0123456789.eE+-", *p)) ++p;
-                return static_cast<int>(neg ? -v : v);
-            }
-            void Skip(int depth = 0)
-            {
-                if (depth > 32) { bad = true; return; }   // bound a hostile reply
-                Ws();
-                if (p >= e) { bad = true; return; }
-                if (*p == '"') { Str(nullptr, 0); return; }
-                if (*p == '{' || *p == '[') {
-                    char open = *p, close = open == '{' ? '}' : ']';
-                    ++p;
-                    for (;;) {
-                        Ws();
-                        if (p >= e) { bad = true; return; }
-                        if (*p == close) { ++p; return; }
-                        if (*p == ',') { ++p; continue; }
-                        if (open == '{') {
-                            Str(nullptr, 0);
-                            if (!Eat(':')) { bad = true; return; }
-                        }
-                        Skip(depth + 1);
-                        if (bad) return;
-                    }
-                }
-                Int();
-            }
-            bool Key(char* key, size_t n)
-            {
-                Ws();
-                if (p < e && *p == ',') { ++p; Ws(); }
-                if (p >= e) { bad = true; return false; }
-                if (*p == '}') { ++p; return false; }
-                if (!Str(key, n) || !Eat(':')) { bad = true; return false; }
-                return true;
-            }
-            bool More()
-            {
-                Ws();
-                if (p < e && *p == ',') { ++p; Ws(); }
-                if (p >= e) { bad = true; return false; }
-                if (*p == ']') { ++p; return false; }
-                return true;
-            }
-        };
-
-        void ReadFriend(Json& j, Friend& f)
+        void ReadFriend(engine::json::Reader& j, Friend& f)
         {
             f = Friend{};
             char k[16];
-            if (!j.Eat('{')) { j.bad = true; return; }
+            if (!j.Eat('{')) { j.Fail(); return; }
             while (j.Key(k, sizeof k)) {
                 if (!std::strcmp(k, "id"))       j.Str(f.id, sizeof f.id);
                 else if (!std::strcmp(k, "name")) j.Str(f.name, sizeof f.name);
@@ -198,22 +53,22 @@ namespace net::social {
                 else j.Skip();
             }
         }
-        void ReadRequest(Json& j, Request& r)
+        void ReadRequest(engine::json::Reader& j, Request& r)
         {
             r = Request{};
             char k[16];
-            if (!j.Eat('{')) { j.bad = true; return; }
+            if (!j.Eat('{')) { j.Fail(); return; }
             while (j.Key(k, sizeof k)) {
                 if (!std::strcmp(k, "id"))       j.Str(r.id, sizeof r.id);
                 else if (!std::strcmp(k, "name")) j.Str(r.name, sizeof r.name);
                 else j.Skip();
             }
         }
-        void ReadMember(Json& j, Member& m)
+        void ReadMember(engine::json::Reader& j, Member& m)
         {
             m = Member{};
             char k[16];
-            if (!j.Eat('{')) { j.bad = true; return; }
+            if (!j.Eat('{')) { j.Fail(); return; }
             while (j.Key(k, sizeof k)) {
                 if (!std::strcmp(k, "id"))        j.Str(m.id, sizeof m.id);
                 else if (!std::strcmp(k, "name")) j.Str(m.name, sizeof m.name);
@@ -224,11 +79,11 @@ namespace net::social {
                 else j.Skip();
             }
         }
-        void ReadRecent(Json& j, Recent& r)
+        void ReadRecent(engine::json::Reader& j, Recent& r)
         {
             r = Recent{};
             char k[16];
-            if (!j.Eat('{')) { j.bad = true; return; }
+            if (!j.Eat('{')) { j.Fail(); return; }
             while (j.Key(k, sizeof k)) {
                 if (!std::strcmp(k, "id"))         j.Str(r.id, sizeof r.id);
                 else if (!std::strcmp(k, "name"))  j.Str(r.name, sizeof r.name);
@@ -237,28 +92,28 @@ namespace net::social {
                 else if (!std::strcmp(k, "age"))   r.age = j.Int();
                 else if (!std::strcmp(k, "unread")) r.unread = j.Int();
                 else j.Skip();
-                if (j.bad) return;
+                if (j.Bad()) return;
             }
         }
-        void ReadChat(Json& j, State& d)
+        void ReadChat(engine::json::Reader& j, State& d)
         {
             char k[16];
-            if (!j.Eat('{')) { j.bad = true; return; }
+            if (!j.Eat('{')) { j.Fail(); return; }
             d.hasChat = 1;                      // an empty chat object still opens the thread
             while (j.Key(k, sizeof k)) {
                 if (!std::strcmp(k, "with")) j.Str(d.chatWith, sizeof d.chatWith);
                 else if (!std::strcmp(k, "msgs")) {
-                    if (!j.Eat('[')) { j.bad = true; return; }
+                    if (!j.Eat('[')) { j.Fail(); return; }
                     while (j.More()) {
                         ThreadLine t{};
                         char k2[16];
-                        if (!j.Eat('{')) { j.bad = true; return; }
+                        if (!j.Eat('{')) { j.Fail(); return; }
                         while (j.Key(k2, sizeof k2)) {
                             if (!std::strcmp(k2, "t"))   j.Str(t.text, sizeof t.text);
                             else if (!std::strcmp(k2, "me"))  t.me = j.Int();
                             else if (!std::strcmp(k2, "age")) t.age = j.Int();
                             else j.Skip();
-                            if (j.bad) return;
+                            if (j.Bad()) return;
                         }
                         // oldest-first input: drop the oldest line when the ring is full
                         if (d.nth == kMaxThread) {
@@ -269,7 +124,7 @@ namespace net::social {
                         d.thread[d.nth++] = t;
                     }
                 } else j.Skip();
-                if (j.bad) return;
+                if (j.Bad()) return;
             }
         }
 
@@ -277,7 +132,7 @@ namespace net::social {
 
     bool Parse(State* d, const char* text, size_t len)
     {
-        Json j{ text, text + len, false };
+        engine::json::Reader j{ text, len };
         *d = State{};
         char k[16];
         if (!j.Eat('{')) return false;
@@ -287,7 +142,7 @@ namespace net::social {
             else if (!std::strcmp(k, "max")) d->pmax = j.Int();
             else if (!std::strcmp(k, "me")) {
                 char k2[16];
-                if (!j.Eat('{')) { j.bad = true; break; }
+                if (!j.Eat('{')) { j.Fail(); break; }
                 while (j.Key(k2, sizeof k2)) {
                     if (!std::strcmp(k2, "id"))     j.Str(d->meId, sizeof d->meId);
                     else if (!std::strcmp(k2, "name")) j.Str(d->meName, sizeof d->meName);
@@ -297,7 +152,7 @@ namespace net::social {
                        || !std::strcmp(k, "out") || !std::strcmp(k, "pinv")) {
                 int which = k[0] == 'f' ? 0 : k[0] == 'i' ? 1
                     : k[0] == 'o' ? 2 : 3;
-                if (!j.Eat('[')) { j.bad = true; break; }
+                if (!j.Eat('[')) { j.Fail(); break; }
                 while (j.More()) {
                     if (which == 0) {
                         Friend t;
@@ -310,13 +165,13 @@ namespace net::social {
                         else if (which == 2 && d->no < kMaxRequests) d->out[d->no++] = t;
                         else if (which == 3 && d->npi < kMaxInvites) d->pinv[d->npi++] = t;
                     }
-                    if (j.bad) break;
+                    if (j.Bad()) break;
                 }
             } else if (!std::strcmp(k, "party")) {
                 j.Ws();
-                if (j.p < j.e && *j.p == 'n') { j.Skip(); continue; }  // null
+                if (j.Peek('n')) { j.Skip(); continue; }  // null
                 char k2[16];
-                if (!j.Eat('{')) { j.bad = true; break; }
+                if (!j.Eat('{')) { j.Fail(); break; }
                 d->hasParty = 1;
                 while (j.Key(k2, sizeof k2)) {
                     if (!std::strcmp(k2, "meLeader"))  d->meLeader = j.Int();
@@ -324,39 +179,39 @@ namespace net::social {
                     else if (!std::strcmp(k2, "lsearch"))   d->lsearch = j.Int();
                     else if (!std::strcmp(k2, "max"))      d->pmax = j.Int();
                     else if (!std::strcmp(k2, "members")) {
-                        if (!j.Eat('[')) { j.bad = true; break; }
+                        if (!j.Eat('[')) { j.Fail(); break; }
                         while (j.More()) {
                             Member t;
                             ReadMember(j, t);
                             if (d->nm < kMaxMembers) d->m[d->nm++] = t;
-                            if (j.bad) break;
+                            if (j.Bad()) break;
                         }
                     } else j.Skip();
-                    if (j.bad) break;
+                    if (j.Bad()) break;
                 }
                 if (d->nm == 0) d->hasParty = 0;
             } else if (!std::strcmp(k, "recent")) {
-                if (!j.Eat('[')) { j.bad = true; break; }
+                if (!j.Eat('[')) { j.Fail(); break; }
                 while (j.More()) {
                     Recent t;
                     ReadRecent(j, t);
                     if (d->nrc < kMaxRecent && t.id[0]) d->recent[d->nrc++] = t;
-                    if (j.bad) break;
+                    if (j.Bad()) break;
                 }
             } else if (!std::strcmp(k, "unread")) {   // {"<account>": n, ...}
                 char k2[48];
-                if (!j.Eat('{')) { j.bad = true; break; }
+                if (!j.Eat('{')) { j.Fail(); break; }
                 while (j.Key(k2, sizeof k2)) {
                     int n = j.Int();
                     if (n > 0) d->unreadTotal += n;
-                    if (j.bad) break;
+                    if (j.Bad()) break;
                 }
             } else if (!std::strcmp(k, "chat")) {
                 ReadChat(j, *d);
             } else j.Skip();
-            if (j.bad) return false;
+            if (j.Bad()) return false;
         }
-        if (j.bad || d->meId[0] == 0) return false;
+        if (j.Bad() || d->meId[0] == 0) return false;
         // ext friends13.c: the slur filter applies to messages, not names or ids.
         for (int i = 0; i < d->nrc; i++) net::chat::core::Censor(d->recent[i].text);
         for (int i = 0; i < d->nth; i++) net::chat::core::Censor(d->thread[i].text);

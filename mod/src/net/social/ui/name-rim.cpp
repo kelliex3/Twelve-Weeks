@@ -17,7 +17,7 @@
 #include "engine/script/ui/widget.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/net-gui2.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
 #include "net/social/ui/rank-badge.hpp"
 #include "net/social/ui/search-rows.hpp"
 #include "net/social/friends/friends-state.hpp"
@@ -44,8 +44,8 @@ namespace net::name_rim {
         {
             static int off = -1;
             static uint64_t chk = 0;
-            if (off < 0 || ::GetTickCount64() - chk > 1000) {
-                chk = ::GetTickCount64();
+            if (off < 0 || ::engine::frame::Ms() - chk > 1000) {
+                chk = ::engine::frame::Ms();
                 off = engine::flag::Absent("t2r-no-namerim.txt") ? 0 : 1;
             }
             return off != 0;

@@ -10,7 +10,7 @@
 #include "net/match/player/net-player.hpp"
 #include "net/online/daemon/clan-state.hpp"
 #include "net/online/session/net-session.hpp"
-#include "net/ui/modepick.hpp"
+#include "net/ui/modepick/modepick.hpp"
 
 #include <windows.h>
 

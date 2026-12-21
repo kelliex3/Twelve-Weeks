@@ -146,7 +146,7 @@ namespace net::match::bloodbuild::detail {
         // t2r-blood-melee-cuts.txt = old.
         if (p->kind == kBkWound && p->who >= 0 && p->who < kBodies
             && g_bbMeleeAt[p->who]
-            && GetTickCount64() - g_bbMeleeAt[p->who] < 1200
+            && engine::frame::Ms() - g_bbMeleeAt[p->who] < 1200
             && !g_bbMeleeBlade[p->who]
             && !engine::exe_side::Exists("t2r-blood-melee-cuts.txt")) {
             const int v = p->zone % 3;

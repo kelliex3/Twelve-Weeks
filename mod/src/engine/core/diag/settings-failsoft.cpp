@@ -132,7 +132,7 @@ namespace gameplay::settings_probe::detail {
             static ULONGLONG last = 0;
             if (!g_cnt || *g_cnt == seen) return;
             const LONG n = *g_cnt;
-            const ULONGLONG t = ::engine::frame::Ms();
+            const ULONGLONG t = engine::frame::Ms();
             if (seen >= kReportBurst && t - last < kReportMs) return;
             last = t;
             const auto* ctl = engine::exe::At<engine::types::SettingsControl>(

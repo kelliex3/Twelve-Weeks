@@ -27,7 +27,7 @@
 #include "net/online/daemon/clan-state.hpp"
 #include "net/social/clan/clan-page-core.hpp"  // T_JR
 #include "net/social/clan/clan-page-data.hpp"
-#include "net/ui/choose.hpp"
+#include "net/ui/choose/choose.hpp"
 
 #include <windows.h>
 

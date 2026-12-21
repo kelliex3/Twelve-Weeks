@@ -40,8 +40,8 @@
 #include "net/match/player/net-player.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/prompt-anim.hpp"
-#include "net/ui/prompt-producer.hpp"
+#include "net/ui/prompt/prompt-anim.hpp"
+#include "net/ui/prompt/prompt-producer.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
@@ -185,7 +185,7 @@ namespace net::match::melee_pullout_bridge {
         inline bool          g_supHooksTried = false;
         inline std::atomic<uintptr_t> g_supCp{ 0 };    // our CharacterProne, refreshed every tick
         inline std::atomic<uintptr_t> g_supCtrl{ 0 };   // our controller, fixed at the hand-off
-        inline std::atomic<uint64_t> g_supWatch{ 0 };   // GetTickCount64 deadlines for the detours
+        inline std::atomic<uint64_t> g_supWatch{ 0 };   // engine::frame::Ms deadlines for the detours
         inline std::atomic<uint64_t> g_supHold{ 0 };
         inline float         g_supAim[4]{};   // force-camera-aim-point arg: xyz + valid
 

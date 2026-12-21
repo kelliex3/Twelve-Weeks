@@ -20,8 +20,8 @@
 #include "net/social/clan/clanperk.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/death-ui.hpp"
-#include "net/ui/kill-feed-icons.hpp"
+#include "net/ui/hud/death-ui.hpp"
+#include "net/ui/killfeed/kill-feed-icons.hpp"
 #include "sid/sid.hpp"
 
 #include <algorithm>
@@ -362,9 +362,9 @@ namespace net::match::downed_bridge {
             const bool slotOk = tgt < downed::kMaxPeers;
             const bool mates = slotOk && NetPlayers::SlotIsFriendly(sender) && NetPlayers::SlotIsFriendly(tgt);
             if (!slotOk) {
-                if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64())) return;
+                if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::engine::frame::Ms())) return;
             } else if (!mates) {
-                if (net::peertrust::Deny(net::peertrust::core::kRevive, sender, ::GetTickCount64())) return;
+                if (net::peertrust::Deny(net::peertrust::core::kRevive, sender, ::engine::frame::Ms())) return;
             }
             downed::ReceiveRevive(data[0], sender);
             return;
@@ -377,9 +377,9 @@ namespace net::match::downed_bridge {
         // peertrust wire/uc4_team: START must name a real teammate target (not sender);
         // a STOP may carry a stale target (ext allows it) so only START is enforced.
         if (net::peertrust::core::ReachWireBad(target, on ? 1u : 0u, sender)) {
-            if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::GetTickCount64())) return;
+            if (net::peertrust::Deny(net::peertrust::core::kWire, sender, ::engine::frame::Ms())) return;
         } else if (on && target < downed::kMaxPeers && !NetPlayers::SlotIsFriendly(target)) {
-            if (net::peertrust::Deny(net::peertrust::core::kUc4Team, sender, ::GetTickCount64())) return;
+            if (net::peertrust::Deny(net::peertrust::core::kUc4Team, sender, ::engine::frame::Ms())) return;
         }
         const float secs = size >= 3 && data[2] ? data[2] / 10.0f : kReviveSecs;
         downed::SetHold(target, sender, on, secs, ClockMs());

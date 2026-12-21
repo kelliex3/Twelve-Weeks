@@ -1,3 +1,4 @@
+#include "engine/core/data/utf16.hpp"
 #include "engine/input/text-input.hpp"
 #include "engine/core/exec/exe.hpp"
 
@@ -47,7 +48,7 @@ namespace engine::text_input {
 
         bool KtOld()
         {
-            const uint64_t n = ::engine::frame::Ms();
+            const uint64_t n = engine::frame::Ms();
             if (g_ktOld < 0 || n - g_ktOldAt > 2000) {
                 g_ktOldAt = n;
                 g_ktOld = engine::exe_side::Exists("t2r-kt-dedupe-old.txt") ? 1 : 0;
@@ -73,7 +74,7 @@ namespace engine::text_input {
             while (g_hookRingLock.test_and_set(std::memory_order_acquire))
                 ::YieldProcessor();
             // build-202 ktdedupe: drop a duplicate seen by the other producer.
-            if (!KtOld() && g_ktd.Drop(src, vk, ::engine::frame::Ms())) {
+            if (!KtOld() && g_ktd.Drop(src, vk, engine::frame::Ms())) {
                 g_hookRingLock.clear(std::memory_order_release);
                 return;
             }
@@ -121,7 +122,7 @@ namespace engine::text_input {
 
         bool Fresh()
         {
-            return ::engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) < kPollTimeoutMs;
+            return engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) < kPollTimeoutMs;
         }
 
         bool CaptureReady()
@@ -144,26 +145,18 @@ namespace engine::text_input {
             }
         }
 
-        // UTF-16 code-unit ranges.
-        constexpr uint32_t kHighSurrogateFirst = 0xD800, kHighSurrogateLast = 0xDBFF;
-        constexpr uint32_t kLowSurrogateFirst  = 0xDC00, kLowSurrogateLast  = 0xDFFF;
-        constexpr uint32_t kSupplementaryBase  = 0x10000;
-
         // Decode one UTF-16 unit at *i to a code point, combining a surrogate
-        // pair. *i is left on the last unit consumed (callers do ++i); an
-        // unpaired surrogate or NUL answers 0.
+        // pair through the shared engine::utf16 rules. *i is left on the last
+        // unit consumed (callers do ++i); an unpaired surrogate or NUL answers 0.
         uint32_t NextCodePoint(const WCHAR* w, int n, int* i)
         {
-            const uint32_t hi = static_cast<uint32_t>(w[*i]);
-            if (hi >= kHighSurrogateFirst && hi <= kHighSurrogateLast && *i + 1 < n) {
-                const uint32_t lo = static_cast<uint32_t>(w[*i + 1]);
-                if (lo >= kLowSurrogateFirst && lo <= kLowSurrogateLast) {
-                    ++*i;
-                    return kSupplementaryBase + ((hi - kHighSurrogateFirst) << 10)
-                        + (lo - kLowSurrogateFirst);
-                }
-            }
-            return (hi >= kHighSurrogateFirst && hi <= kLowSurrogateLast) ? 0u : hi;
+            uint32_t cp = 0;
+            const size_t used = engine::utf16::Decode(
+                reinterpret_cast<const uint16_t*>(w) + *i,
+                static_cast<size_t>(n - *i), cp);
+            if (used == 0) return 0;
+            *i += static_cast<int>(used) - 1;
+            return cp == engine::utf16::kReplacement ? 0u : cp;
         }
 
         // ToUnicodeEx with flags=4 does not change the keyboard state, so dead
@@ -258,7 +251,7 @@ namespace engine::text_input {
             MSG m;
             while (::GetMessageW(&m, nullptr, 0, 0) > 0) {
                 if (m.message == WM_TIMER
-                    && ::engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) > kThreadStopMs)
+                    && engine::frame::Ms() - g_seen.load(std::memory_order_relaxed) > kThreadStopMs)
                     break;
                 ::TranslateMessage(&m);
                 ::DispatchMessageW(&m);
@@ -272,7 +265,7 @@ namespace engine::text_input {
 
         void KeepAlive()
         {
-            g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
+            g_seen.store(engine::frame::Ms(), std::memory_order_relaxed);
             int expected = 0;
             if (!g_threadOn.compare_exchange_strong(expected, 1, std::memory_order_relaxed)) {
                 if (expected != 0)
@@ -423,7 +416,7 @@ namespace engine::text_input {
         const bool active = Capturing();
         const bool hooked = active && CaptureReady();
         if (active)
-            g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
+            g_seen.store(engine::frame::Ms(), std::memory_order_relaxed);
         if (hooked) {
             HookKey hk;
             while (TakeHook(hk))
@@ -501,7 +494,7 @@ namespace engine::text_input {
         if (!g_owner.compare_exchange_strong(expected, static_cast<int>(owner)))
             return false;
         ClearHooks();
-        g_seen.store(::engine::frame::Ms(), std::memory_order_relaxed);
+        g_seen.store(engine::frame::Ms(), std::memory_order_relaxed);
         KeepAlive();
         return true;
     }

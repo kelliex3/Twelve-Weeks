@@ -34,7 +34,8 @@ static uintptr_t LookupAnimPtr(uintptr_t table, uint64_t nameId) {
     engine::types::AnimLookupBuffer out{};
     __try { fn(table, &out, nameId); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
-    return San(out.artItemAnim) ? out.artItemAnim : 0;
+    return San(reinterpret_cast<uintptr_t>(out.artItemAnim))
+        ? reinterpret_cast<uintptr_t>(out.artItemAnim) : 0;
 }
 
 // RECEIVER: portable StringId64 -> LOCAL slot index, building the entry for our rig if
@@ -75,7 +76,8 @@ static uintptr_t LookupAnimExact(uint32_t skelId, uint64_t nameId) {
     engine::types::AnimLookupBuffer out{};
     __try { fn(&out, skelId, nameId); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
-    return San(out.artItemAnim) ? out.artItemAnim : 0;
+    return San(reinterpret_cast<uintptr_t>(out.artItemAnim))
+        ? reinterpret_cast<uintptr_t>(out.artItemAnim) : 0;
 }
 
 // Re-derive a feather/partial-blend layer's per-channel mask locally. The mask

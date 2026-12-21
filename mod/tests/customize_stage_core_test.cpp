@@ -26,9 +26,9 @@ namespace {
         return std::fabs(a - b) <= eps;
     }
 
-    bool Near3(const float a[3], float x, float y, float z, float eps = 0.001f)
+    bool Near3(const Vector3& v, float x, float y, float z, float eps = 0.001f)
     {
-        return Near(a[0], x, eps) && Near(a[1], y, eps) && Near(a[2], z, eps);
+        return Near(v.x, x, eps) && Near(v.y, y, eps) && Near(v.z, z, eps);
     }
 
 } // namespace
@@ -53,20 +53,20 @@ int main()
           "ease is clamped smoothstep");
 
     {
-        const float spot[4] = {0, 0, 0, 90};
-        float cam[3]{}, front[3]{}, back[3]{};
+        const Spot spot{Vector3{0, 0, 0}, 90};
+        Vector3 cam, front, back;
         LayoutFromSpot(spot, cam, front, back);
         Check(Near3(cam, -4.24f, 0.636f, 0.586f), "a 90 degree spot puts the camera behind and above");
         Check(Near3(front, 0, 0, 0), "the front model stands at the spot feet");
         Check(Near3(back, 1.70f, 0, -2.334f), "the back model is ahead and to the view's right");
-        Check(Near(FaceYaw(front, cam), std::atan2(-4.24f, 0.586f)),
+        Check(Near(FaceYaw(&front.x, &cam.x), std::atan2(-4.24f, 0.586f)),
               "models face the camera with atan2(camera - model)");
-        const float straight[3] = {0, 0, 4};
-        Check(Near(FaceYaw(front, straight), 0.0f), "a camera on +Z needs zero facing");
+        const Vector3 straight{0, 0, 4};
+        Check(Near(FaceYaw(&front.x, &straight.x), 0.0f), "a camera on +Z needs zero facing");
     }
 
     {
-        const float fp[3] = {0, 0, 0}, bp[3] = {2, 0, 0};
+        const Vector3 fp{0, 0, 0}, bp{2, 0, 0};
         const SwapFrame a = SwapPositions(fp, bp, 0, 800, 1, false);
         Check(!a.done && Near3(a.front, 0, 0, 0) && Near3(a.back, 2, 0, 0),
               "the exchange starts on the two stand places");
@@ -76,9 +76,9 @@ int main()
         const SwapFrame done = SwapPositions(fp, bp, 800, 800, 1, false);
         Check(done.done && Near3(done.front, 0, 0, 0) && Near3(done.back, 2, 0, 0),
               "completion snaps to the destination slots and flips the front faction");
-        const float highBack[3] = {2, 10, 0};
+        const Vector3 highBack{2, 10, 0};
         const SwapFrame y = SwapPositions(fp, highBack, 400, 800, 1, false);
-        Check(Near(y.front[1], 5.0f) && Near(y.back[1], 5.0f),
+        Check(Near(y.front.y, 5.0f) && Near(y.back.y, 5.0f),
               "front / back heights exchange with the same ease");
         const SwapFrame rise = SwapPositions(fp, bp, 200, 800, 1, true);
         Check(Near3(rise.back, 2, 0, 0) && !Near3(rise.front, 0, 0, 0),
@@ -91,15 +91,15 @@ int main()
         Tuning t{};
         Layout l{};
         Check(ParseLayoutLine("model 1 0 -36.219 -8.994 1042.823 -177.86", l)
-              && l.model[0] && Near(l.mv[0][0], -36.219f),
+              && l.model[0] && Near(l.mv[0].pos.x, -36.219f),
               "model lines fill the absolute front / back place");
         Check(ParseLayoutLine("camera 1 -35.613 -7.829 1036.500 -1.80 0.60 40.00", l)
-              && l.camera && Near(l.cv[5], 40.0f),
+              && l.camera && Near(l.cv.fov, 40.0f),
               "camera lines include yaw, pitch and fov");
         Check(ParseLayoutLine(
                   "wlight 1 0 -36.755 -7.348 1038.831 -36.043 -7.878 1042.823 "
                   "1.000 0.900 0.780 6.00 40.0 1", l)
-              && l.light[0] && Near(l.lv[0][11], 1.0f),
+              && l.light[0] && l.lv[0].shadows && Near(l.lv[0].intensity, 6.0f),
               "wlight lines keep position, target and colour / cone / shadow");
         Check(l.Complete(1) && !l.Complete(0) && !l.Complete(2),
               "a scene is usable only with front model + camera");
@@ -108,12 +108,12 @@ int main()
               "bad scene indexes and fovs are refused");
 
         const Derived d = MakeDerived(l, 1, t);
-        Check(d.valid && Near(d.front[0], -36.219f) && Near(d.cam[0], -35.613f)
+        Check(d.valid && Near(d.front.x, -36.219f) && Near(d.cam.x, -35.613f)
               && Near(d.pitch, 0.60f) && Near(d.fov, 40.0f),
               "the editor layout drives the derived stage camera");
         Check(!MakeDerived(l, 2, t).valid, "an unlaid-out scene has no fallback player locator");
 
-        t.spot[1][3] = 90.0f;
+        t.spot[1].yaw = 90.0f;
         const Derived derived = MakeDerived(Layout{}, 1, t);
         Check(derived.valid && Near3(derived.cam, -4.24f, 0.636f, 0.586f)
               && Near(derived.fov, 40.0f),
@@ -126,7 +126,7 @@ int main()
 
     {
         Tuning t{};
-        Check(ParseStageLine("spot 2 10 20 30 -45", t) && Near(t.spot[2][3], -45.0f),
+        Check(ParseStageLine("spot 2 10 20 30 -45", t) && Near(t.spot[2].yaw, -45.0f),
               "spot lines accept scene 0..2 and degree yaw");
         Check(ParseStageLine("cam 35 4", t) && Near(t.fov, 35.0f) && Near(t.pitch, 4.0f),
               "cam lines set fov / pitch");
@@ -146,10 +146,10 @@ int main()
               && std::strcmp(t.fpose[1][0], "rogue-mode-scar-archer") == 0,
               "fpose lines keep the Scene Editor pick");
         Check(ParseStageLine("spose 2 1 clip -1.2 -0.061 5.393 -147.06", t)
-              && Near(t.sapo[2][1][3], -147.06f * kRad),
+              && Near(t.sapo[2][1].yaw, -147.06f * kRad),
               "spose apReference yaw is converted from degrees");
         Check(ParseStageLine("light 1 1 2 3 4 5 6 7 8 9", t)
-              && Near(t.light[1][8], 9.0f),
+              && Near(t.light[1].cone, 8.0f) && t.light[1].shadows,
               "light lines keep the nine relative values");
         Check(!ParseStageLine("fpose 2 0 clip", t) && !ParseStageLine("npc 2 a b", t),
               "out-of-range faction / scene lines are refused");
@@ -189,7 +189,7 @@ int main()
               && NextPoseIndex(2, 0, 1) == -1,
               "the pose browser wraps over playable clips");
         char saved[192]{};
-        const float spot[4] = {1.23456f, -2.5f, 3.0f, 91.234f};
+        const Spot spot{Vector3{1.23456f, -2.5f, 3.0f}, 91.234f};
         FormatStageSpot(2, spot, 40.0f, 2.0f, saved, sizeof saved);
         Check(std::strcmp(saved, "spot 2 1.235 -2.500 3.000 91.23\ncam 40.0 2.0\n") == 0,
               "the freecam writes the same spot / cam lines the stage reader parses");
@@ -200,8 +200,8 @@ int main()
               && SceneFor(-1, -1) == 0 && SceneFor(9, 1) == 2,
               "the current faction picks the menu scene, editing faction is the fallback");
 
-        const float place[3] = {10, 2, -4};
-        const float apo[4] = {0.031f, 0.0f, -0.404f, 0.0f};
+        const Vector3 place{10, 2, -4};
+        const PoseOffset apo{Vector3{0.031f, 0.0f, -0.404f}, 0.0f};
         float ap[7]{};
         ApReference7(place, 0.0f, apo, 0.0f, ap);
         Check(Near(ap[0], 10.031f) && Near(ap[2], -4.404f)
@@ -238,20 +238,19 @@ int main()
               && FovZoom(200.0f, -1, 10.0f) == kFreecamFovMax,
               "fov zoom is exponential, frame-delta limited and clamped");
         {
-            float p[3] = {0, 0, 0};
+            Vector3 p;
             FreecamMove(p, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f);
             Check(Near3(p, 0, 0, 2), "freecam forward is world +Z at zero yaw");
             FreecamMove(p, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f);
             Check(Near3(p, -1, 0, 2), "freecam right is -X at zero yaw");
             FreecamMove(p, 0.0f, -90.0f, 1.0f, 0.0f, 0.0f, 1.0f);
-            Check(Near(p[1], 1.0f), "looking up makes forward climb");
+            Check(Near(p.y, 1.0f), "looking up makes forward climb");
         }
         {
-            const float testCam[3] = {0, 0, 0};
-            float spot[4]{};
-            SpotFromCamera(testCam, 90.0f, 0.0f, spot);
-            Check(Near(spot[0], 4.24f) && Near(spot[1], 0.0f)
-                  && Near(spot[2], -0.586f) && Near(spot[3], 90.0f),
+            const Vector3 testCam{0, 0, 0};
+            const Spot spot = SpotFromCamera(testCam, 90.0f, 0.0f);
+            Check(Near(spot.pos.x, 4.24f) && Near(spot.pos.y, 0.0f)
+                  && Near(spot.pos.z, -0.586f) && Near(spot.yaw, 90.0f),
                   "F10 inverts the derived camera layout back into a spot line");
         }
     }
@@ -265,8 +264,8 @@ int main()
                 : "camera 2 274.204 21.594 64.607 120.00 4.20 40.00";
             Check(ParseLayoutLine(line, l), "layout camera line parsed for scene");
         }
-        const float front[3] = {0, 0, 0}, back[3] = {2, 0, 0};
-        const float cam[3] = {0, 1, -4};
+        const Vector3 front{0, 0, 0}, back{2, 0, 0};
+        const Vector3 cam{0, 1, -4};
         LightSlot cine[3];
         CineSlots(3, front, cam, 0.25f, cine);
         Check(cine[0].enabled && cine[1].enabled && cine[2].enabled
@@ -280,7 +279,7 @@ int main()
         LayoutSlots(Layout{}, 1, cam, front, back, t.light, 0.13f, lay);
         Check(lay[0].enabled && !lay[2].enabled
               && Near(lay[0].intensity, 6.0f * 0.13f)
-              && Near(lay[0].target[1], 1.25f),
+              && Near(lay[0].target.y, 1.25f),
               "layout lights scale with the stage strength and leave slot 2 dark");
 
         Check(CanSpawn(1000, 499, false, 5) && !CanSpawn(1000, 501, false, 5)

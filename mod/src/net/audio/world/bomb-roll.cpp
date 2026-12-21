@@ -129,7 +129,7 @@ namespace net::audio::bomb_roll {
             g_configured = true;
         }
 
-        // The engine's millisecond clock (the ext's GetTickCount64 base).
+        // The engine's millisecond clock (the ext's engine::frame::Ms base).
         double QpcNow() noexcept
         {
             return static_cast<double>(engine::frame::Ms());

@@ -1,6 +1,7 @@
 // net-replication-events-damage.cpp - the armor-hit receive event (the damage
 // domain of the net-replication registry split).
 
+#include "engine/core/time/frame.hpp"
 #include "net-replication-events.hpp"
 
 #include "net-protocol.hpp"
@@ -85,7 +86,7 @@ namespace net::replication::events {
             // shot actually connected. The alert sting reads the calm clock BEFORE the music
             // heat input marks this frame hot (AlertstingCombat then MusicEvent("we took a hit")).
             if (evt.damage > 0.0f && evt.damage < 100000.0f) {
-                const uint64_t hitAt = ::GetTickCount64();
+                const uint64_t hitAt = ::engine::frame::Ms();
                 net::audio::near_miss::NoteHitFrom(
                     static_cast<int>(c.senderSlot), hitAt);
                 net::audio::alertsting::Combat("shot / hit out of the quiet");

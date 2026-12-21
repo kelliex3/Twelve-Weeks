@@ -18,9 +18,9 @@
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/config/window.hpp"
 #include "net/online/daemon/clan-state.hpp"
-#include "net/ui/denynote.hpp"
-#include "net/ui/nrui.hpp"
-#include "net/ui/match-flow-core.hpp" // pure mission meta/table helpers (reuse)
+#include "net/ui/hud/denynote.hpp"
+#include "net/ui/nrui/nrui.hpp"
+#include "net/ui/match-flow/match-flow-core.hpp" // pure mission meta/table helpers (reuse)
 #include "sid/sid.hpp"
 
 #include <windows.h>

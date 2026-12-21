@@ -146,7 +146,7 @@ namespace gameplay::mv3_glue {
         int      g_nmem = 0;
 
         // The netcore runs on QPC microseconds (the reference's mv3n_qpc_us):
-        // the GetTickCount64 ms the presentation uses is too coarse for the
+        // the engine::frame::Ms ms the presentation uses is too coarse for the
         // RTT / frame clock. Both clocks are only used in their own domain;
         // the one bridge is GtcOfFrame() below.
         uint64_t NowUs()
@@ -154,7 +154,7 @@ namespace gameplay::mv3_glue {
             const double m = engine::frame::Ms();
             return m > 0.0 ? static_cast<uint64_t>(m * 1000.0) : 0ull;
         }
-        // GetTickCount64 ms * 1000 - QPC us. GetTickCount lags up to 15.6 ms, so
+        // engine::frame::Ms ms * 1000 - QPC us. GetTickCount lags up to 15.6 ms, so
         // the largest offset seen is the best estimate (the reference's
         // g_mv3n_gtc_off); re-seeded after 10 s in case the clocks drift.
         int64_t  g_gtcOff = 0;
@@ -733,7 +733,7 @@ namespace gameplay::mv3_glue {
     uint8_t SlotOfIdx(int idx) noexcept { return g_init ? SlotOfIdx(g_net.w, static_cast<uint8_t>(idx < 0 ? 0 : idx)) : static_cast<uint8_t>(MV3_NO_SLOT); }
     uint32_t FrameMs(uint32_t frame) noexcept
     {
-        // The world frame on the GetTickCount64 clock the FX layer compares
+        // The world frame on the engine::frame::Ms clock the FX layer compares
         // against (the reference's mv3_net_frame_ms).
         if (!g_init || !Mv3nActive(&g_net) || !g_gtcAt)
             return static_cast<uint32_t>(engine::frame::Ms());

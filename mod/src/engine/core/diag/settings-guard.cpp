@@ -70,7 +70,7 @@ namespace gameplay::settings_probe::detail {
                     for (uint32_t i = 0; i < n; ++i)
                         if (pl[i] == adj) { found = true; break; }
                     if (!found) {
-                        const uint64_t now = ::engine::frame::Ms();
+                        const uint64_t now = engine::frame::Ms();
                         uint32_t best = adj;
                         bool redirect = false;
                         if (n >= engine::types::kSettingsBuckets) {   // full: the nearest existing priority this address can reach

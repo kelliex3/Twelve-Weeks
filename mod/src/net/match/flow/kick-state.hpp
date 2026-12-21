@@ -35,7 +35,7 @@ namespace net::match::kick {
     // Stamp now. Called by the notice kind-'p' producer; a non-kick text is ignored.
     void Note(const char* text);
 
-    uint64_t ShownAt();          // GetTickCount64 of the last kick text (0 = none)
+    uint64_t ShownAt();          // engine::frame::Ms of the last kick text (0 = none)
     bool Since(uint64_t when);   // stamped after `when` (requeue's g_kickMs > armed)
 
     // Install the notice hooks that read this state (isKick / kickShownAt).

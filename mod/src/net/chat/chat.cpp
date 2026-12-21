@@ -44,7 +44,7 @@
 #include "net/online/daemon/requeue.hpp"
 #include "net/online/daemon/report/report.hpp"
 #include "net/online/daemon/clan-state.hpp"
-#include "net/ui/net-gui2.hpp"
+#include "net/ui/net-gui2/net-gui2.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/audio/vox/voice.hpp"
 #include "net/social/friends/friends-state.hpp"
@@ -80,7 +80,7 @@ namespace net::chat {
         const char* const kAdminCol = "#B070E0";
 
 
-        uint64_t Now() { return ::GetTickCount64(); }
+        uint64_t Now() { return ::engine::frame::Ms(); }
         bool Pl() { return engine::locale::IsPolish(); }
         const char* Tr(const char* en, const char* pl) { return engine::locale::Tr(en, pl); }
         void Sfx(const char* name) { AUDIO::PLAY_SOUND(SID(name)); (void)name; }

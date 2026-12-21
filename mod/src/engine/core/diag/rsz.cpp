@@ -114,7 +114,7 @@ namespace engine::rsz {
             g.have = false;
             return;
         }
-        const std::uint64_t now = ::engine::frame::Ms();
+        const std::uint64_t now = engine::frame::Ms();
         if (now - at < kSampleMs || Off())
             return;
         at = now;

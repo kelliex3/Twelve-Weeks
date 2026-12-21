@@ -8,7 +8,7 @@ namespace net::match::melee_pullout_bridge::detail {
         void hk_SetSupine(uint8_t* cp, uint8_t on)
         {
             if (cp) {
-                const uint64_t now = ::GetTickCount64();
+                const uint64_t now = ::engine::frame::Ms();
                 const uint64_t until = g_supWatch.load(std::memory_order_relaxed);
                 const uintptr_t mine = g_supCp.load(std::memory_order_relaxed);
                 if (until && now < until && mine && (uintptr_t)cp == mine &&
@@ -23,7 +23,7 @@ namespace net::match::melee_pullout_bridge::detail {
         {
             if (ctrl &&
                 (uintptr_t)ctrl == g_supCtrl.load(std::memory_order_relaxed)) {
-                const uint64_t now = ::GetTickCount64();
+                const uint64_t now = ::engine::frame::Ms();
                 const uint64_t until = g_supWatch.load(std::memory_order_relaxed);
                 if (until && now < until && mode == 1 &&
                     now < g_supHold.load(std::memory_order_relaxed))
@@ -128,7 +128,7 @@ namespace net::match::melee_pullout_bridge::detail {
                 return;
             CancelSupine();
             InstallSupHooks();
-            const uint64_t now = ::GetTickCount64();
+            const uint64_t now = ::engine::frame::Ms();
             gSup.tries = 1;
             gSup.checkAt = now + kSupCheckMs;
             gSup.ovrUntil = now + kSupOvrMs;
@@ -159,7 +159,7 @@ namespace net::match::melee_pullout_bridge::detail {
         {
             if (!g_supWatch.load(std::memory_order_relaxed))
                 return;
-            const uint64_t wall = ::GetTickCount64();
+            const uint64_t wall = ::engine::frame::Ms();
             if (wall >= g_supWatch.load(std::memory_order_relaxed)) {
                 CancelSupine();
                 return;

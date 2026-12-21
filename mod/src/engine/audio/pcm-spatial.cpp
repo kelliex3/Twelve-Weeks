@@ -136,7 +136,7 @@ namespace engine::pcm {
                 }
             }
             g_lastSeen[i].ent = ent;
-            g_lastSeen[i].at = ::engine::frame::Ms();
+            g_lastSeen[i].at = engine::frame::Ms();
             g_lastSeen[i].pos = pos;
         }
 

@@ -41,7 +41,7 @@ namespace gameplay::settings_probe {
             static uint64_t at = 0;
             static uint16_t last[kPools] = {};
             static int have = 0;
-            const uint64_t now = ::engine::frame::Ms();
+            const uint64_t now = engine::frame::Ms();
             if (now - at < kProbeMs) return;
             at = now;
             if (!engine::flag::Present("t2r-settings-probe.txt")) return;

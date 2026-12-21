@@ -18,14 +18,14 @@
 // NOT skel+0x38 (ND's cached copy).
 static inline uint32_t SnapHierId(uintptr_t skel) {
     if (!San(skel)) return 0;
-    const uintptr_t hier = reinterpret_cast<const engine::types::Skeleton*>(skel)->hierarchy;
-    return San(hier) ? reinterpret_cast<const engine::types::AnimHierarchy*>(hier)->id : 0;
+    const auto* hier = reinterpret_cast<const engine::types::Skeleton*>(skel)->hierarchy;
+    return hier && San(reinterpret_cast<uintptr_t>(hier)) ? hier->id : 0;
 }
 
 // Returns the node to use for this skeleton, or null if we must not emit anything.
 // (snapNode is written by the game thread -- NetSnapNodeService does the allocation, the
 // anim job never allocates; snapWantSkel is the anim thread's allocation request.)
-static SnapNode* SnapNodeFor(int slot, uintptr_t skel) {
+SnapNode* SnapNodeFor(int slot, uintptr_t skel) {
     if (slot < 0 || slot >= kMaxNetPlayers) return nullptr;
     AnimReplay& r = s_replay[slot];
     SnapNode* n = static_cast<SnapNode*>(r.snapNode.load(std::memory_order_acquire));
@@ -51,9 +51,8 @@ void NetSnapNodeService() {
         const uintptr_t skel = rep.snapWantSkel;
         if (!San(skel)) continue;
 
-        const uintptr_t hier = reinterpret_cast<const engine::types::Skeleton*>(skel)->hierarchy;
-        if (!San(hier)) continue;
-        const auto* hrv = reinterpret_cast<const engine::types::AnimHierarchy*>(hier);
+        const auto* hrv = reinterpret_cast<const engine::types::Skeleton*>(skel)->hierarchy;
+        if (!hrv || !San(reinterpret_cast<uintptr_t>(hrv))) continue;
         const uint32_t id = hrv->id;
         const uint16_t nJ = hrv->jointCount;
         const uint16_t nF = hrv->floatCount;
@@ -90,11 +89,11 @@ void NetSnapNodeService() {
         const uint32_t bindOff = hrv->bindPoseOff;
         const uint32_t floatOff = hrv->floatOff;
         if (!bindOff) continue;                                     // no bind pose -> refuse
-        memcpy(pJ, (const void*)(hier + bindOff), sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
+        memcpy(pJ, reinterpret_cast<const uint8_t*>(hrv) + bindOff, sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
         memset((uint8_t*)pJ + sizeof(engine::types::LocalPoseEntry) * (size_t)nJ, 0,
             sizeof(engine::types::LocalPoseEntry));            // the slack
         if (cbF) {
-            if (floatOff) memcpy(pF, (const void*)(hier + floatOff), sizeof(float) * (size_t)nF);
+            if (floatOff) memcpy(pF, reinterpret_cast<const uint8_t*>(hrv) + floatOff, sizeof(float) * (size_t)nF);
             else          memset(pF, 0, sizeof(float) * (size_t)nF);
             memset((uint8_t*)pF + sizeof(float) * (size_t)nF, 0, sizeof(engine::types::PoseVecMask));
         }
@@ -117,11 +116,11 @@ void NetSnapNodeService() {
         void* pF2 = cbF ? _aligned_malloc(cbF, 16) : nullptr;
         void* pMc2 = _aligned_malloc(cbM, 16);
         if (!pJ2 || !pMc2 || (cbF && !pF2)) continue;   // leak, never publish
-        memcpy(pJ2, (const void*)(hier + bindOff), sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
+        memcpy(pJ2, reinterpret_cast<const uint8_t*>(hrv) + bindOff, sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
         memset((uint8_t*)pJ2 + sizeof(engine::types::LocalPoseEntry) * (size_t)nJ, 0,
             sizeof(engine::types::LocalPoseEntry));
         if (cbF) {
-            if (floatOff) memcpy(pF2, (const void*)(hier + floatOff), 4u * (size_t)nF);
+            if (floatOff) memcpy(pF2, reinterpret_cast<const uint8_t*>(hrv) + floatOff, 4u * (size_t)nF);
             else          memset(pF2, 0, 4u * (size_t)nF);
             memset((uint8_t*)pF2 + 4u * (size_t)nF, 0, 16u);
         }

@@ -25,7 +25,7 @@ namespace net::replication::tick {
         // watchdog feeds `dead` here. t2r-no-respawn-watch.txt = off;
         // t2r-test-no-death-edge.txt = winmm never sees our Death.
         const bool realDead = PLAYER::IS_IN_STATE(SID("Death"));
-        const bool dead = net::ui::death_ui::RespawnWatch(realDead, ::GetTickCount64());
+        const bool dead = net::ui::death_ui::RespawnWatch(realDead, ::engine::frame::Ms());
         const bool haveLives = TheMatch().BlueLives() > 0;
         const bool scoreboard = net::gui2::ScoreboardShowing();
         auto& L = LocalState();
@@ -101,7 +101,7 @@ namespace net::replication::tick {
                 !TheMatch().slotState[p.netSlot].dead &&
                 !gameplay::melee::PuppetFrozenForExecution(p.netSlot) &&
                 (NowSec() - p.lastPacketTime) < kAliveStaleSeconds &&
-                p.dyingSinceMs && (GetTickCount64() - p.dyingSinceMs) > kDesyncRecoverMs) {
+                p.dyingSinceMs && (::engine::frame::Ms() - p.dyingSinceMs) > kDesyncRecoverMs) {
                 const PlayerNetState& rs = p.State();
                 if (AllFinite(&rs.posX, 3) && IsUnitQuat(&rs.rotX)) {
                     TO1_LOG("[NET] slot%d desync: a corpse here, but they report %.0f hp -- resyncing\n",
@@ -134,7 +134,7 @@ namespace net::replication::tick {
         if (!s_debugMenuOpen && !TIME::IS_GAME_PAUSED() && !net::gui2::PauseMenuOpen() && !net::gui2::ScoreboardShowing()) {
             net::gui2::Spawn();
             net::gui2::RefreshWidgets();
-            const uint64_t hudNow = ::GetTickCount64();
+            const uint64_t hudNow = ::engine::frame::Ms();
             net::ui::radar_box::BeginFrame(hudNow); // resolve t2rRbx widgets, clear this frame's blips
             if (!net::ui::killfeed::Active()) DrawKillFeed();
             net::ui::killfeed::Draw(); // icon row names, drawn under the HUD widgets

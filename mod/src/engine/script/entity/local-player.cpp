@@ -56,7 +56,7 @@ namespace engine::local_player {
         const uintptr_t me = Ptr();
         if (!me || !engine::ptr::Readable(me, sizeof(types::Player)))
             return 0;
-        return reinterpret_cast<const types::Player*>(me)->itemController;
+        return reinterpret_cast<uintptr_t>(reinterpret_cast<const types::Player*>(me)->itemController);
     }
 
 }

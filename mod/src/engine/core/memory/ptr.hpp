@@ -59,7 +59,7 @@ namespace engine::ptr {
         {
             for (;;) {
                 Sleep(100);
-                const uint64_t now = ::engine::frame::Ms();
+                const uint64_t now = engine::frame::Ms();
                 const int n = g_n.load(std::memory_order_relaxed);
                 for (int i = 0; i < n; ++i) {
                     Entry& e = g_e[i];
@@ -96,7 +96,7 @@ namespace engine::ptr {
         inline Hit Serve(uintptr_t p, size_t n, bool* ok)
         {
             EnsureWorker();
-            const uint64_t now = ::engine::frame::Ms();
+            const uint64_t now = engine::frame::Ms();
             const int cnt = g_n.load(std::memory_order_relaxed);
             for (int i = 0; i < cnt; ++i) {
                 Entry& e = g_e[i];
@@ -115,7 +115,7 @@ namespace engine::ptr {
 
         inline void Store(uintptr_t p, size_t n, bool ok)
         {
-            const uint64_t now = ::engine::frame::Ms();
+            const uint64_t now = engine::frame::Ms();
             const int cnt = g_n.load(std::memory_order_relaxed);
             for (int i = 0; i < cnt; ++i) {
                 Entry& e = g_e[i];

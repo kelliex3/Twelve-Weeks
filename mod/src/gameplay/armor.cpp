@@ -12,7 +12,7 @@
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/notify.hpp"
+#include "net/ui/notice/notify.hpp"
 #include "sid/sid.hpp"
 
 #include <cstring>

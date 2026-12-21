@@ -252,7 +252,7 @@ namespace net::match::weather::core {
         return best < 1e8f ? ::engine::math::Length(bestV) : 0.0f;
     }
 
-    // ext wx_rand: xorshift32, seeded from GetTickCount64() on the first call.
+    // ext wx_rand: xorshift32, seeded from engine::frame::Ms() on the first call.
     // The seed is passed in so this stays pure / testable.
     inline uint32_t Next(uint32_t& rng, uint32_t seed) noexcept
     {

@@ -547,7 +547,7 @@ void Tick()
         return;
     }
 
-    const uint64_t now = ::engine::frame::Ms();
+    const uint64_t now = engine::frame::Ms();
     float loc[8];
     if (engine::object::LocalPlayerWorld(loc) && engine::math::Bounded3(loc))
         SampleSpeed(loc, now);

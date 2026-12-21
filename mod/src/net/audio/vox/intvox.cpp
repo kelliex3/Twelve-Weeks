@@ -21,7 +21,7 @@
 #include "net/match/presentation/bloodbuild.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/protocol/net-protocol.hpp"
-#include "net/ui/customize-compose.hpp"
+#include "net/ui/customize/customize-compose.hpp"
 #include "sid/sid.hpp"
 
 #include <windows.h>

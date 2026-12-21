@@ -217,7 +217,7 @@ namespace {
                 exe + engine::addresses::kVoipBanks[li]);
             for (int guard = 0; bank && guard < 2000; guard++, nb++) {
                 if (IsBadReadPtr(bank, 0x1f0)) break;
-                auto* next = reinterpret_cast<engine::types::SoundBank*>(bank->next);
+                auto* next = bank->next;
                 if (bank->magic == engine::types::kSoundBankMagic && bank->count) {
                     uint32_t i = engine::exe::Function<FnHash>(engine::addresses::kVoipBankLookup)
                         (reinterpret_cast<uint8_t*>(bank), name, hs);

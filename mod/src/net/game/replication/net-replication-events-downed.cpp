@@ -8,7 +8,7 @@
 #include "net/match/downed/downed-bridge.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net/social/clan/clanperk.hpp"
-#include "net/ui/kill-feed-icons.hpp"
+#include "net/ui/killfeed/kill-feed-icons.hpp"
 
 namespace net::replication::events {
 

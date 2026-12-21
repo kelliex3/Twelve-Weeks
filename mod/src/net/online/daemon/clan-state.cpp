@@ -183,7 +183,7 @@ namespace net::clan {
             g.post.day = g.state.day;
             g.post.lmh0 = g.state.lmh;
             g.post.parts = parts;
-            g.post.sentAt = GetTickCount64();
+            g.post.sentAt = engine::frame::Ms();
             g.post.pollAt = g.post.sentAt + kPollMs;
             // ext PmReport also resets the event result bookkeeping for this day.
             g.ev.outDay = g.state.day;
@@ -206,7 +206,7 @@ namespace net::clan {
 
     void Tick()
     {
-        const uint64_t now = GetTickCount64();
+        const uint64_t now = engine::frame::Ms();
         if (BusyHeld())
             return;
 
@@ -313,7 +313,7 @@ namespace net::clan {
             g.repWait = true;
             g.repAck0 = g.acks;
             g.repTries = 0;
-            g.repRetryAt = GetTickCount64() + 6000;
+            g.repRetryAt = engine::frame::Ms() + 6000;
             ArmReport();
         } else {
             g.repPend = true;                // busy / outage: keep the exact payload
@@ -410,7 +410,7 @@ namespace net::clan {
         g.post.shown = 0;
         if (!continued)
             g.ev.outDone = 1;                // never seen: no event result either
-        g.nextGet = GetTickCount64() + 200;  // the day has just landed: re-read soon
+        g.nextGet = engine::frame::Ms() + 200;  // the day has just landed: re-read soon
     }
     void NoteEventShown()
     {

@@ -307,7 +307,7 @@ namespace net::replication {
                     exec ? net::ui::death_ui::core::EdgeKind::Execution
                          : fire ? net::ui::death_ui::core::EdgeKind::MolotovBurn
                                 : net::ui::death_ui::core::EdgeKind::DownedLethal,
-                    ::GetTickCount64(), killerSlot, weaponSid);
+                    ::engine::frame::Ms(), killerSlot, weaponSid);
             }
             if (haveKiller && killerSlot != mySlot) {
                 LocalState().killerSlot = killerSlot;
