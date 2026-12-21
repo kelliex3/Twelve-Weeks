@@ -12,8 +12,6 @@
 #include "net/online/session/net-session.hpp"
 #include "net/ui/modepick/modepick.hpp"
 
-#include <windows.h>
-
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -182,9 +180,8 @@ namespace net::rpcstate {
             if (!g.buf[0]) return;
             if (!force && !g.dirty && !std::strcmp(g.buf, g.last) && now - g.wroteAt < kHeartbeatMs) return;
 
-            char tmp[260], path[260];
+            char tmp[64];
             std::snprintf(tmp, sizeof tmp, "%s.tmp", kFile);
-            std::snprintf(path, sizeof path, "%s", kFile);
 
             FILE* f = engine::exe_side::Open(tmp, "wb");   // exe-side file next to exe
             if (!f) return;
@@ -192,7 +189,7 @@ namespace net::rpcstate {
             bool ok = std::fwrite(g.buf, 1, n, f) == n;
             ok = !std::fclose(f) && ok;
             if (!ok) return;
-            if (!::MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) return;
+            if (!engine::exe_side::Replace(tmp, kFile)) return;
 
             std::snprintf(g.last, sizeof g.last, "%s", g.buf);
             g.wroteAt = now;
@@ -207,7 +204,7 @@ namespace net::rpcstate {
 
     void Tick(uint64_t now)
     {
-        if (Off()) { if (!g.off) { g.off = true; ::DeleteFileA(kFile); } return; }
+        if (Off()) { if (!g.off) { g.off = true; engine::exe_side::Remove(kFile); } return; }
         g.off = false;
         if (!g.init) { g.init = true; g.lastWin = -1; }
         if (now < g.next) return;

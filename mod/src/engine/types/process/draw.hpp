@@ -1,0 +1,151 @@
+#pragma once
+
+// Draw control / mesh instance / render mesh views.
+// Part of engine/types/process.hpp; include that umbrella header, not this file directly.
+
+#include "engine/types/process/common.hpp"
+
+namespace engine::types {
+
+    // ---- DrawEntry (stride 0x200): one draw of a render mesh -------------------------
+    struct DrawEntry : EngineObject {
+        std::uint8_t  reserved00[0x40];
+        Material*     material;                 // +0x40
+        std::uint8_t  reserved48[0xd8 - 0x48];
+        std::uint32_t indexCount;               // +0xd8  (0 = nothing drawn)
+        std::uint8_t  reservedDC[0x200 - 0xdc];
+
+        std::uint32_t IndexCount() const noexcept { return indexCount; }
+        void SetIndexCount(std::uint32_t n) noexcept { indexCount = n; }
+    };
+    static_assert(sizeof(DrawEntry) == 0x200);
+    static_assert(offsetof(DrawEntry, material) == 0x40);
+    static_assert(offsetof(DrawEntry, indexCount) == 0xd8);
+
+    // ---- RenderMesh: the per-LOD draw table -------------------------------------------
+    struct RenderMesh : EngineObject {
+        std::uint8_t reserved000[0x140];
+        DrawEntry*   entries;                   // +0x140
+        std::uint8_t reserved148[0x170 - 0x148];
+        std::uint32_t entryCountAndFlags;       // +0x170  (low 17 bits = count)
+
+        int EntryCount() const noexcept { return static_cast<int>(entryCountAndFlags & 0x1ffffu); }
+        DrawEntry* Entry(int i) const noexcept { return entries + i; }
+    };
+    static_assert(sizeof(RenderMesh) == 0x178);   // 0x174 modelled + ABI padding to 8
+    static_assert(offsetof(RenderMesh, entries) == 0x140);
+    static_assert(offsetof(RenderMesh, entryCountAndFlags) == 0x170);
+
+    // ---- SubMesh: one LOD object under a mesh instance --------------------------------
+    // +0x1b4 sub-mesh flags. Only the camera-hidden bit is named.
+    union SubMeshFlagBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t reserved0    : 4;
+            std::uint8_t cameraHidden : 1;   // bit 4 (0x10)
+            std::uint8_t reserved5    : 3;
+        };
+    };
+
+    struct SubMesh : EngineObject {
+        std::uint8_t reserved000[0x1b0];
+        std::uint8_t drawn;                     // +0x1b0  final draw byte
+        std::uint8_t reserved1B1[3];
+        SubMeshFlagBits flags;                  // +0x1b4
+        std::uint8_t reserved1B5[0x1e0 - 0x1b5];
+        RenderMesh*  renderMesh;                // +0x1e0
+
+        bool IsDrawn() const noexcept { return drawn != 0; }
+        void SetDrawn(bool on) noexcept { drawn = on ? 1 : 0; }
+        bool CameraHidden() const noexcept { return flags.cameraHidden != 0; }
+        void ClearCameraHidden() noexcept { flags.cameraHidden = 0; }
+    };
+    static_assert(sizeof(SubMesh) == 0x1e8);
+    static_assert(offsetof(SubMesh, drawn) == 0x1b0);
+    static_assert(offsetof(SubMesh, flags) == 0x1b4);
+    static_assert(offsetof(SubMesh, renderMesh) == 0x1e0);
+
+    // ---- MeshInstance (stride 0x390): one mesh of the draw control --------------------
+    // +0x38a mode-hide bits: bit 0 applies when DrawControl's mode selector
+    // (drawFlags bit 2) is set, bit 1 when it is clear.
+    union ModeHideBits {
+        std::uint8_t raw;
+        struct {
+            std::uint8_t hideInModeA : 1;   // selected when the mode selector is set
+            std::uint8_t hideInModeB : 1;   // selected when it is clear
+            std::uint8_t reserved    : 6;
+        };
+    };
+    static_assert(sizeof(ModeHideBits) == 1);
+
+    struct MeshInstance : EngineObject {
+        std::uint8_t reserved00[0x28];
+        StringId64   sid;                       // +0x28
+        SubMesh*     subMeshes[kMaxSubMeshes];  // +0x30, 8 bytes each
+        std::uint8_t reservedC8[0x383 - 0xc8];
+        std::uint8_t subMeshCount;              // +0x383
+        std::uint8_t scriptVisible0;            // +0x384
+        std::uint8_t scriptVisible1;            // +0x385
+        std::uint8_t scriptVisible2;            // +0x386
+        std::uint8_t scriptVisible3;            // +0x387
+        std::uint8_t reserved388[2];
+        ModeHideBits modeHideFlags;             // +0x38a
+        std::uint8_t reserved38B[5];
+
+        // The script mask pair the engine ANDs for the draw decision.
+        bool ScriptVisible() const noexcept { return (scriptVisible0 & scriptVisible2) != 0; }
+        // The per-piece "hide in this mode" bit, selected by the control's mode flag.
+        bool ModeHidden(bool modeFlagBit2) const noexcept
+        {
+            return modeFlagBit2 ? modeHideFlags.hideInModeA : modeHideFlags.hideInModeB;
+        }
+    };
+    static_assert(sizeof(MeshInstance) == 0x390);
+    static_assert(offsetof(MeshInstance, sid) == 0x28);
+    static_assert(offsetof(MeshInstance, subMeshCount) == 0x383);
+    static_assert(offsetof(MeshInstance, scriptVisible0) == 0x384);
+    static_assert(offsetof(MeshInstance, modeHideFlags) == 0x38a);
+
+    // ---- DrawControl: the per-process mesh visibility table ----------------------------
+    // +0x40 draw flags. Only bit 2 is understood: it selects which mode-hide bit
+    // of MeshInstance applies. The low two bits are folded into visdiag's own
+    // signature; the rest are engine-owned.
+    union DrawFlagBits {
+        std::uint32_t raw;
+        struct {
+            std::uint32_t low0       : 1;
+            std::uint32_t low1       : 1;
+            std::uint32_t modeSelect : 1;   // bit 2
+            std::uint32_t reserved   : 29;
+        };
+    };
+    static_assert(sizeof(DrawFlagBits) == 4);
+
+    struct DrawControl : EngineObject {
+        std::uint8_t  reserved00[8];
+        MeshInstance* instances;                // +0x08
+        std::uint8_t  reserved10[4];
+        std::uint32_t instanceCount;            // +0x14
+        std::uint8_t  reserved18[0x40 - 0x18];
+        DrawFlagBits  drawFlags;                // +0x40
+        std::uint8_t  reserved44[0x48 - 0x44];
+        std::uint8_t  visible0;                 // +0x48
+        std::uint8_t  visible1;                 // +0x49
+        std::uint8_t  visible2;                 // +0x4a
+        std::uint8_t  reserved4B[0x50 - 0x4b];
+        std::int64_t  hideUntil;                // +0x50  (-1 = no hide-object-for-one-frame pending)
+
+        bool Visible() const noexcept { return visible0 && visible1 && visible2; }
+        bool HidePending() const noexcept { return hideUntil != -1; }
+        // Nothing drawn yet: the item was never shown (ext pickstow's
+        // w+0x1b0 -> dc+0x48 == 0 && dc+0x49 / 0x4a == 0xff).
+        bool NeverDrawn() const noexcept { return visible0 == 0 && visible1 == 0xff && visible2 == 0xff; }
+        bool ModeFlagBit2() const noexcept { return drawFlags.modeSelect; }
+    };
+    static_assert(sizeof(DrawControl) == 0x58);
+    static_assert(offsetof(DrawControl, instances) == 0x08);
+    static_assert(offsetof(DrawControl, instanceCount) == 0x14);
+    static_assert(offsetof(DrawControl, drawFlags) == 0x40);
+    static_assert(offsetof(DrawControl, visible0) == 0x48);
+    static_assert(offsetof(DrawControl, hideUntil) == 0x50);
+} // namespace engine::types

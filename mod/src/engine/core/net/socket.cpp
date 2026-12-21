@@ -17,6 +17,18 @@ namespace engine::net {
         return static_cast<std::uint32_t>(::WSAGetLastError());
     }
 
+    void SetLastError(std::uint32_t e) noexcept
+    {
+        ::WSASetLastError(static_cast<int>(e));
+    }
+
+    void* Proc(const char* name) noexcept
+    {
+        if (!name) return nullptr;
+        HMODULE ws = ::GetModuleHandleA("ws2_32.dll");
+        return ws ? reinterpret_cast<void*>(::GetProcAddress(ws, name)) : nullptr;
+    }
+
     bool WouldBlock(std::uint32_t e) noexcept
     {
         return e == static_cast<std::uint32_t>(WSAEWOULDBLOCK);

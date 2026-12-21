@@ -14,11 +14,16 @@
 #include "engine/core/time/perf.hpp"
 #include "net/base/net-account.hpp"
 #include "net/online/daemon/daemon-rpc.hpp"
+#include "net/protocol/net-daemon-protocol.hpp"
 #include "engine/core/memory/ptr.hpp"
+#include "engine/core/memory/patch.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/core/net/socket.hpp"
 #include "log.hpp"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -31,38 +36,50 @@ namespace net::netdiag {
         using recv_t = int(WINAPI*)(uintptr_t, char*, int, int);
         using sendto_t = int(WINAPI*)(uintptr_t, const char*, int, int, const void*, int);
         using recvfrom_t = int(WINAPI*)(uintptr_t, char*, int, int, void*, int*);
-        using wsaerr_t = int(WINAPI*)(void);
-        using wsaset_t = void(WINAPI*)(int);
-
         connect_t  g_connect = nullptr;
         send_t     g_send = nullptr;
         recv_t     g_recv = nullptr;
         sendto_t   g_sendto = nullptr;
         recvfrom_t g_recvfrom = nullptr;
-        wsaerr_t   g_wsaerr = nullptr;
-        wsaset_t   g_wsaset = nullptr;
 
+        // The socket hooks run on the net threads while the report runs on
+        // the frame thread: std::atomic instead of the Win32 interlocked calls.
         struct Cnt {
-            volatile LONG connN = 0, connOk = 0, connErr = 0;
-            volatile LONG tcpTx = 0, tcpRx = 0, tcpRxErr = 0;
-            volatile LONG udpTx = 0, udpTx03 = 0, udpRx = 0, udpRx04 = 0, udpTxErr = 0;
-            volatile uint64_t tcpRxMs = 0, udpRx04Ms = 0, udpTx03Ms = 0;
+            std::atomic<long> connN{0}, connOk{0}, connErr{0};
+            std::atomic<long> tcpTx{0}, tcpRx{0}, tcpRxErr{0};
+            std::atomic<long> udpTx{0}, udpTx03{0}, udpRx{0}, udpRx04{0}, udpTxErr{0};
+            std::atomic<uint64_t> tcpRxMs{0}, udpRx04Ms{0}, udpTx03Ms{0};
         };
+        struct CntSnap {
+            long connN, connOk, connErr, tcpTx, tcpRx, tcpRxErr;
+            long udpTx, udpTx03, udpRx, udpRx04, udpTxErr;
+            uint64_t tcpRxMs, udpRx04Ms, udpTx03Ms;
+        };
+        CntSnap Snap(const Cnt& c)
+        {
+            return { c.connN.load(), c.connOk.load(), c.connErr.load(),
+                     c.tcpTx.load(), c.tcpRx.load(), c.tcpRxErr.load(),
+                     c.udpTx.load(), c.udpTx03.load(), c.udpRx.load(),
+                     c.udpRx04.load(), c.udpTxErr.load(),
+                     c.tcpRxMs.load(), c.udpRx04Ms.load(), c.udpTx03Ms.load() };
+        }
         Cnt g_cnt;
-        Cnt g_mark;
+        CntSnap g_mark{};
         uint64_t g_markMs = 0;
-        volatile uint32_t g_connIp = 0, g_udpIp = 0, g_rxIp = 0;
-        volatile uint16_t g_connPort = 0, g_udpPort = 0, g_rxPort = 0;
-        volatile LONG g_connLastErr = 0;
+        std::atomic<uint32_t> g_connIp{0}, g_udpIp{0}, g_rxIp{0};
+        std::atomic<uint16_t> g_connPort{0}, g_udpPort{0}, g_rxPort{0};
+        std::atomic<long> g_connLastErr{0};
         bool g_on = false;
 
-        void Addr(const void* sa, int len, volatile uint32_t* ip, volatile uint16_t* port)
+        void Addr(const void* sa, int len, std::atomic<uint32_t>& ip, std::atomic<uint16_t>& port)
         {
             const uint8_t* a = static_cast<const uint8_t*>(sa);
             if (!a || len < 8 || !engine::ptr::Readable(reinterpret_cast<uintptr_t>(a), 8)) return;
             if (*reinterpret_cast<const uint16_t*>(a) != 2) return;   // AF_INET only
-            *port = static_cast<uint16_t>(a[2] << 8 | a[3]);
-            std::memcpy(const_cast<uint32_t*>(ip), a + 4, 4);
+            port.store(static_cast<uint16_t>(a[2] << 8 | a[3]));
+            uint32_t v = 0;
+            std::memcpy(&v, a + 4, sizeof v);
+            ip.store(v);
         }
 
         const char* IpStr(uint32_t ip, uint16_t port, char* b, size_t n)
@@ -76,28 +93,28 @@ namespace net::netdiag {
         int WINAPI ConnectW(uintptr_t s, const void* sa, int len)
         {
             const int r = g_connect(s, sa, len);
-            const int e = r ? (g_wsaerr ? g_wsaerr() : -1) : 0;
-            Addr(sa, len, &g_connIp, &g_connPort);
-            InterlockedIncrement(&g_cnt.connN);
-            if (!r) InterlockedIncrement(&g_cnt.connOk);
-            else if (e != 10035) { InterlockedIncrement(&g_cnt.connErr); g_connLastErr = e; }   // WSAEWOULDBLOCK = in progress
-            if (r && g_wsaset) g_wsaset(e);   // the caller reads WSAGetLastError after us
+            const int e = r ? static_cast<int>(::engine::net::LastError()) : 0;
+            Addr(sa, len, g_connIp, g_connPort);
+            ++g_cnt.connN;
+            if (!r) ++g_cnt.connOk;
+            else if (e != 10035) { ++g_cnt.connErr; g_connLastErr.store(e); }   // WSAEWOULDBLOCK = in progress
+            if (r) ::engine::net::SetLastError(static_cast<uint32_t>(e));   // the caller reads the error after us
             return r;
         }
         int WINAPI SendW(uintptr_t s, const char* b, int n, int f)
         {
             const int r = g_send(s, b, n, f);
-            if (r > 0) InterlockedIncrement(&g_cnt.tcpTx);
+            if (r > 0) ++g_cnt.tcpTx;
             return r;
         }
         int WINAPI RecvW(uintptr_t s, char* b, int n, int f)
         {
             const int r = g_recv(s, b, n, f);
-            if (r > 0) { InterlockedIncrement(&g_cnt.tcpRx); g_cnt.tcpRxMs = engine::frame::Ms(); }
+            if (r > 0) { ++g_cnt.tcpRx; g_cnt.tcpRxMs.store(::engine::frame::Ms()); }
             else {
-                const int e = r ? (g_wsaerr ? g_wsaerr() : -1) : 0;
-                if (e != 10035) InterlockedIncrement(&g_cnt.tcpRxErr);
-                if (r && g_wsaset) g_wsaset(e);
+                const int e = r ? static_cast<int>(::engine::net::LastError()) : 0;
+                if (e != 10035) ++g_cnt.tcpRxErr;
+                if (r) ::engine::net::SetLastError(static_cast<uint32_t>(e));
             }
             return r;
         }
@@ -105,14 +122,14 @@ namespace net::netdiag {
         {
             const int r = g_sendto(s, b, n, f, to, tl);
             if (r > 0) {
-                InterlockedIncrement(&g_cnt.udpTx);
+                ++g_cnt.udpTx;
                 if (n > 0 && engine::ptr::Readable(reinterpret_cast<uintptr_t>(b), 1) && static_cast<uint8_t>(b[0]) == 0x03) {
-                    InterlockedIncrement(&g_cnt.udpTx03);
-                    g_cnt.udpTx03Ms = engine::frame::Ms();
-                    Addr(to, tl, &g_udpIp, &g_udpPort);
+                    ++g_cnt.udpTx03;
+                    g_cnt.udpTx03Ms.store(::engine::frame::Ms());
+                    Addr(to, tl, g_udpIp, g_udpPort);
                 }
             } else {
-                InterlockedIncrement(&g_cnt.udpTxErr);
+                ++g_cnt.udpTxErr;
             }
             return r;
         }
@@ -120,17 +137,29 @@ namespace net::netdiag {
         {
             const int r = g_recvfrom(s, b, n, f, from, fl);
             if (r > 0) {
-                InterlockedIncrement(&g_cnt.udpRx);
+                ++g_cnt.udpRx;
                 if (static_cast<uint8_t>(b[0]) == 0x04) {
-                    InterlockedIncrement(&g_cnt.udpRx04);
-                    g_cnt.udpRx04Ms = engine::frame::Ms();
-                    if (fl && engine::ptr::Readable(reinterpret_cast<uintptr_t>(fl), 4)) Addr(from, *fl, &g_rxIp, &g_rxPort);
+                    ++g_cnt.udpRx04;
+                    g_cnt.udpRx04Ms.store(::engine::frame::Ms());
+                    if (fl && engine::ptr::Readable(reinterpret_cast<uintptr_t>(fl), 4)) Addr(from, *fl, g_rxIp, g_rxPort);
                 }
             }
             return r;
         }
 
-        // The 0xCA perf report's daemon send (ext clan_send): [u16 len][0xCA][64B token][body].
+        // The 0xCA perf report frame: header + token + the perf body.
+        struct PerfReport {
+            DaemonFrameHeader hdr;
+            char              token[64];
+            uint8_t           body[128];
+
+            static constexpr int kBodyMax = 128;
+            [[nodiscard]] int WireLength() const noexcept
+            { return static_cast<int>(hdr.len) + 2; }
+        };
+        static_assert(offsetof(PerfReport, body) == sizeof(DaemonFrameHeader) + 64);
+
+        // The 0xCA perf report's daemon send (ext clan_send).
         bool SendPerf(const uint8_t* body, int len)
         {
             if (!body || len <= 0) return false;
@@ -138,40 +167,32 @@ namespace net::netdiag {
             if (!net::daemon::Addr(&a)) return false;
             const char* tok = net::account::Token();
             if (!tok) return false;
-            constexpr int kTok = 64;
-            uint8_t payload[kTok + 128];
-            if (len > static_cast<int>(sizeof payload) - kTok) len = static_cast<int>(sizeof payload) - kTok;
-            std::memcpy(payload, tok, kTok);
-            std::memcpy(payload + kTok, body, static_cast<size_t>(len));
-            const int plen = kTok + len;
-            uint8_t frame[2 + 1 + sizeof payload];
-            const int wire = 1 + plen;   // op + token + body
-            frame[0] = static_cast<uint8_t>(wire);
-            frame[1] = static_cast<uint8_t>(wire >> 8);
-            frame[2] = 0xCA;
-            std::memcpy(frame + 3, payload, static_cast<size_t>(plen));
+
+            PerfReport frame{};
+            if (len > PerfReport::kBodyMax) len = PerfReport::kBodyMax;
+            std::memcpy(frame.token, tok, sizeof frame.token);
+            std::memcpy(frame.body, body, static_cast<size_t>(len));
+            frame.hdr.len = static_cast<uint16_t>(sizeof frame.token + len + 1);   // op + token + body
+            frame.hdr.op = kOpPerfReport;
+
             char rep[512];
             int sent = 0;
-            net::daemon::Rpc(a, frame, wire + 2, rep, sizeof rep, 300, 300, 800, &sent);
+            net::daemon::Rpc(a, reinterpret_cast<const uint8_t*>(&frame), frame.WireLength(),
+                             rep, sizeof rep, 300, 300, 800, &sent);
             return sent != 0;
         }
 
         // One import: replace the IAT entry when it really is ws2_32's function.
         bool WrapEntry(void** p, const char* name, void* wrap, void** orig)
         {
-            HMODULE ws = GetModuleHandleA("ws2_32.dll");
-            void* real = ws ? reinterpret_cast<void*>(GetProcAddress(ws, name)) : nullptr;
+            void* real = ::engine::net::Proc(name);
             if (!p || !real || *p != real) {
                 TO1_LOG("netdiag: import %s at %p is not ws2_32's (%p vs %p) - not wrapped", name,
                     static_cast<void*>(p), p ? *p : nullptr, real);
                 return false;
             }
-            DWORD old = 0;
-            if (!VirtualProtect(p, 8, PAGE_READWRITE, &old)) return false;
             *orig = real;
-            InterlockedExchangePointer(reinterpret_cast<void* volatile*>(p), wrap);
-            VirtualProtect(p, 8, old, &old);
-            return true;
+            return engine::patch::WritePointer(p, wrap);
         }
 
     } // namespace
@@ -188,15 +209,9 @@ namespace net::netdiag {
             return;
         }
         engine::perf::SetReportSender(&SendPerf);   // the 0xCA perf report path
-        HMODULE ws = GetModuleHandleA("ws2_32.dll");
-        if (!ws) { TO1_LOG("netdiag: ws2_32 not loaded - not installed"); return; }
-        g_wsaerr = reinterpret_cast<wsaerr_t>(GetProcAddress(ws, "WSAGetLastError"));
-        g_wsaset = reinterpret_cast<wsaset_t>(GetProcAddress(ws, "WSASetLastError"));
 
         // our own module's import table (the unified ext + winmm)
-        HMODULE self = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(reinterpret_cast<uintptr_t>(&Install)), &self);
+        const uintptr_t self = engine::exe::OwnModule();
         if (!self) { TO1_LOG("netdiag: no own module"); return; }
         auto* base = reinterpret_cast<uint8_t*>(self);
         auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
@@ -230,7 +245,7 @@ namespace net::netdiag {
     void Mark()
     {
         if (!g_on) return;
-        g_mark = g_cnt;
+        g_mark = Snap(g_cnt);
         g_markMs = engine::frame::Ms();
     }
 
@@ -238,7 +253,7 @@ namespace net::netdiag {
     {
         if (!g_on || !g_markMs) return;
         const uint64_t now = engine::frame::Ms();
-        const Cnt c = g_cnt, m = g_mark;
+        const CntSnap c = Snap(g_cnt), m = g_mark;
         const long tx03 = c.udpTx03 - m.udpTx03, rx04 = c.udpRx04 - m.udpRx04, tcpTx = c.tcpTx - m.tcpTx, tcpRx = c.tcpRx - m.tcpRx;
         const long conn = c.connN - m.connN, connErr = c.connErr - m.connErr, rxErr = c.tcpRxErr - m.tcpRxErr;
         char a[32], u[32], r[32], l[32];
@@ -250,11 +265,11 @@ namespace net::netdiag {
             : "FAILED - server answered (cause not in the socket counts)";
         TO1_LOG("connect check: %s | %.1f s window | UDP 03 sent %ld (to %s, last %.1f s ago), 04 back %ld (from %s, last %s), other UDP in %ld, send errors %ld"
                 " | TCP connects %ld (errors %ld, last error %ld, to %s), sends %ld, receives %ld (last %.1f s ago), receive errors / closes %ld",
-            why, static_cast<double>(now - g_markMs) / 1000.0, tx03, IpStr(g_udpIp, g_udpPort, u, sizeof u),
-            c.udpTx03Ms ? static_cast<double>(now - c.udpTx03Ms) / 1000.0 : -1.0, rx04, IpStr(g_rxIp, g_rxPort, r, sizeof r),
+            why, static_cast<double>(now - g_markMs) / 1000.0, tx03, IpStr(g_udpIp.load(), g_udpPort.load(), u, sizeof u),
+            c.udpTx03Ms ? static_cast<double>(now - c.udpTx03Ms) / 1000.0 : -1.0, rx04, IpStr(g_rxIp.load(), g_rxPort.load(), r, sizeof r),
             c.udpRx04Ms ? (std::snprintf(l, sizeof l, "%.1f s ago", static_cast<double>(now - c.udpRx04Ms) / 1000.0), l) : "never",
             static_cast<long>(c.udpRx - m.udpRx) - rx04, static_cast<long>(c.udpTxErr - m.udpTxErr),
-            conn, connErr, static_cast<long>(g_connLastErr), IpStr(g_connIp, g_connPort, a, sizeof a), tcpTx, tcpRx,
+            conn, connErr, g_connLastErr.load(), IpStr(g_connIp.load(), g_connPort.load(), a, sizeof a), tcpTx, tcpRx,
             c.tcpRxMs ? static_cast<double>(now - c.tcpRxMs) / 1000.0 : -1.0, rxErr);
         g_markMs = 0;
     }

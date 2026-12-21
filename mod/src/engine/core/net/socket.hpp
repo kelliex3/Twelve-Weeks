@@ -42,6 +42,10 @@ namespace engine::net {
     // The last socket error, and the "would block" test (WSAGetLastError /
     // WSAEWOULDBLOCK stay inside the seam).
     std::uint32_t LastError() noexcept;
+    void          SetLastError(std::uint32_t e) noexcept;
     bool          WouldBlock(std::uint32_t e) noexcept;
+
+    // The ws2_32 export by name (diagnostics need the originals to wrap).
+    void* Proc(const char* name) noexcept;
 
 } // namespace engine::net

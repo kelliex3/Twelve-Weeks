@@ -33,6 +33,10 @@ namespace engine::exe_side {
     // fopen() of `name` next to the exe. Read opens consult the presence cache; write
     // opens invalidate it. nullptr on failure (missing file / unbuildable path).
     FILE* Open(const char* name, const char* mode);
+    // Remove a file next to the exe (false when it did not exist / failed).
+    bool Remove(const char* name);
+    // Move `from` over `to` atomically (the write-temp-then-replace idiom).
+    bool Replace(const char* from, const char* to);
 
     // Drop the cached presence of `name` (e.g. after writing it yourself).
     void Forget(const char* name);

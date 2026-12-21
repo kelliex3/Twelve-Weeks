@@ -164,7 +164,11 @@ namespace net::config {
                 if (FD_ISSET(g_sock, &wr)) {
                     int err = 0, len = sizeof(err);
                     getsockopt(g_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-                    if (err != 0) { WSASetLastError(err); fail("connect error"); return; }
+                    if (err != 0) {
+                        engine::net::SetLastError(err);
+                        fail("connect error");
+                        return;
+                    }
                     sendAuthAndGetConfig();
                     g_phase = Phase::Receiving;
                 }

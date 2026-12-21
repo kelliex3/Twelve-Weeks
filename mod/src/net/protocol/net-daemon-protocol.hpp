@@ -94,6 +94,10 @@ enum class NetDaemonChatSub : uint8_t {
   kACHAT = 22, // CH_S_ACHAT (5c1f540 social.py S_ACHAT): the admin lines of our match; arg = last id seen
 };
 
+// The netdiag performance report (ext clan_send): the 0xCA op carries
+// [64B token][perf body] after the frame header.
+inline constexpr uint8_t kOpPerfReport = 0xCA;
+
 // The daemon frame every RPC uses: [u16 len][u8 op][body].
 #pragma pack(push, 1)
 struct DaemonFrameHeader {

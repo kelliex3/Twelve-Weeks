@@ -164,6 +164,30 @@ namespace engine::exe_side {
         return f;
     }
 
+    bool Remove(const char* name)
+    {
+        if (!name || !*name)
+            return false;
+        const std::wstring w = fullPathW(name);
+        if (w.empty())
+            return false;
+        const bool ok = ::DeleteFileW(w.c_str()) != 0;
+        Forget(name);
+        return ok;
+    }
+
+    bool Replace(const char* from, const char* to)
+    {
+        if (!from || !*from || !to || !*to)
+            return false;
+        const std::wstring a = fullPathW(from), b = fullPathW(to);
+        if (a.empty() || b.empty())
+            return false;
+        const bool ok = ::MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        if (ok) { Forget(from); Forget(to); }
+        return ok;
+    }
+
     void Forget(const char* name)
     {
         if (!name || !*name)

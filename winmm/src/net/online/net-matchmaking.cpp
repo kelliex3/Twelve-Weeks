@@ -335,7 +335,11 @@ namespace net::matchmaking {
             if (FD_ISSET(g_sock, &wr)) {
                 int err = 0, len = sizeof(err);
                 getsockopt(g_sock, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
-                if (err != 0) { WSASetLastError(err); fail("connect error"); return; }
+                if (err != 0) {
+                    engine::net::SetLastError(err);
+                    fail("connect error");
+                    return;
+                }
                 g_state = g_onConnect;                  // connected! (Connected or Searching)
                 g_lastPingMs = GetTickCount64();        // first heartbeat ~3s from now
                 pumpSend();                             // flush the queued HELLO / QUEUE
