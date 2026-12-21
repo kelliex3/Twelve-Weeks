@@ -45,10 +45,25 @@ namespace net::jip {
             uint16_t len;
             uint8_t  op;
         };
+        // The clock-report request flags (one byte).
+        union JipFlags {
+            uint8_t raw;
+            struct Bits {
+                uint8_t clockValid : 1;   // 0x01 rem / dur fields are usable
+                uint8_t matchOver  : 1;   // 0x02 end banner / fade hold
+                uint8_t lateQuery  : 1;   // 0x04 "did we join a running match?"
+                uint8_t reserved3  : 1;
+                uint8_t teamSwap   : 1;   // 0x10 server sends the trailing [0xA7] block
+                uint8_t requeue    : 1;   // 0x20 keep our requeue ticket
+                uint8_t rest       : 2;
+            } bits;
+        };
+        static_assert(sizeof(JipFlags) == 1);
+
         // The clock-report request body.
         struct JipRequest {
             char    token[64];       // +0x00
-            uint8_t flags;           // +0x40
+            JipFlags flags;          // +0x40
             float   remaining;       // +0x41
             float   duration;        // +0x45
             uint8_t myTeam;          // +0x49
@@ -187,7 +202,7 @@ namespace net::jip {
                     // ext JipWorker's flag-0x04 branch: bit 1 of the trailing wave byte
                     // answers "joined a running match", bit 2 "back into the match we
                     // left" (kit carry). Older servers send no wave byte -> late = 1.
-                    if (reinterpret_cast<const JipRequest*>(req)->flags & kLateQuery) {
+                    if (reinterpret_cast<const JipRequest*>(req)->flags.bits.lateQuery) {
                         const int rn = g_rep[1] > 8 ? 8 : static_cast<int>(g_rep[1]);
                         const int at = 2 + rn * 0x32;
                         const uint8_t wave = g_repN > at ? g_rep[at] : 0;
@@ -202,7 +217,7 @@ namespace net::jip {
             // match's answer when the tick consumes g_have. A query's reply is NOT a
             // roster poll's reply, so it is never published to g_have.
             g_repGen.store(gen);
-            g_have.store((reinterpret_cast<const JipRequest*>(req)->flags & kLateQuery) ? 0 : res);
+            g_have.store(reinterpret_cast<const JipRequest*>(req)->flags.bits.lateQuery ? 0 : res);
             g_busy.store(0);
             return 0;
         }
@@ -220,7 +235,7 @@ namespace net::jip {
 
             auto* jr = reinterpret_cast<JipRequest*>(g_req);
             memcpy(jr->token, g_tok, 64);
-            jr->flags = flags;
+            jr->flags.raw = flags;
             jr->remaining = rem;
             jr->duration = dur;
             jr->myTeam = myTeam >= 0 && myTeam < 250 ? static_cast<uint8_t>(myTeam) : 0xFF;

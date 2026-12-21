@@ -202,13 +202,12 @@ namespace net::ui::customize {
         void SetUonly(bool on, const char* why)
         {
             if (!kUonlyEnabled) return;
-            const bool was = (g.p.flags & kFlagUonly) != 0;
+            const bool was = g.p.flags.bits.uonly != 0;
             if (on == was) return;
             const int fac = g.fac, sex = Sex(fac);
             int keys[CZ_NCAT];
             for (int c = 0; c < CZ_NCAT; ++c) keys[c] = RowKey(c);
-            if (on) g.p.flags |= kFlagUonly;
-            else g.p.flags &= ~kFlagUonly;
+            g.p.flags.bits.uonly = on ? 1 : 0;
             for (int c = 0; c < CZ_NCAT; ++c) {
                 g.foc[c] = keys[c] >= 0 && !RowFiltered(c, keys[c])
                          ? KeyRow(c, keys[c]) : EqRow(c);
@@ -393,7 +392,7 @@ namespace net::ui::customize {
             const int eq = Equipped(g.p, fac, sex, cat);
             const int cur = CurrentFaction();
             const bool msg = now < g.msgUntil;
-            const bool uo = (g.p.flags & kFlagUonly) != 0;
+            const bool uo = g.p.flags.bits.uonly != 0;
             const uint64_t key = static_cast<uint64_t>(fac)
                 | static_cast<uint64_t>(sex) << 2 | static_cast<uint64_t>(cat) << 4
                 | static_cast<uint64_t>(foc & 0xff) << 8
@@ -753,7 +752,7 @@ namespace net::ui::customize {
     {
         if (!g.bits.tipUp) return;
         g.bits.tipUp = false;
-        g.p.flags |= kFlagChTip;
+        g.p.flags.bits.chTip = 1;
         g.key = 0;
         FillTip(false);
         SaveImpl();
@@ -903,7 +902,7 @@ namespace net::ui::customize {
         // The filter runs before navigation: the keys below move the remapped
         // focus, and a click on the toggle is consumed here.
         if (uonly || (click && g.bits.hvUo)) {
-            SetUonly((g.p.flags & kFlagUonly) == 0,
+            SetUonly(!g.p.flags.bits.uonly,
                      uonly ? (l3 ? "pad L3" : "U") : "toggle clicked");
             click = false;
         }

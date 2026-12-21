@@ -80,11 +80,21 @@ struct Fstat {
 // existing p.it[f][s][c] indexing while carrying its dimensions in the type.
 using WornTable = std::array<std::array<std::array<uint8_t, CZ_NCAT>, CZ_NSEX>, CZ_NFAC>;
 
+union ProfileFlags {
+    uint32_t raw;
+    struct Bits {
+        uint32_t chTip : 1;   // kFlagChTip
+        uint32_t uonly : 1;   // kFlagUonly
+        uint32_t rest  : 30;
+    } bits;
+};
+static_assert(sizeof(ProfileFlags) == 4);
+
 struct Profile {
     std::array<uint8_t, CZ_NFAC> sex{};
     WornTable it{};                           // [..][CZ_SEX] unused (sex[] holds it)
     std::array<Fstat, CZ_NFAC> fs{};
-    uint32_t flags = 0;                          // CZF_* one-time UI state
+    ProfileFlags flags{};                        // one-time UI state
     std::array<const char*, kGrantMax> grant{};  // labels into item tables (or nullptr)
 };
 
@@ -265,7 +275,7 @@ inline constexpr const char* const kFacLogo[CZ_NFAC] = {
 {
     const cz_item_t* it = Item(fac, sex, cat, k);
     if (Unlisted(it, owner, storyMasks, CzTierHidden(it, showTier))) return true;
-    if (!kUonlyEnabled || (p.flags & kFlagUonly) == 0 || cat == CZ_SEX) return false;
+    if (!kUonlyEnabled || !p.flags.bits.uonly || cat == CZ_SEX) return false;
     const int worn = p.it[fac][sex < CZ_NSEX ? sex : 0][cat];
     if (k == worn) return false;
     return !Unlocked(p, it);

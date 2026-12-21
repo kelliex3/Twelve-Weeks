@@ -231,7 +231,7 @@ namespace {
             pi.gain = o->gain;
             pi.mode = o->mode;
             pi.voice = o->voice;
-            pi.started = (o->flags & 1) != 0;
+            pi.started = o->flags.bits.started != 0;
             std::memcpy(pi.pos, o->position, sizeof pi.pos);
             using GetMgr = void*(__fastcall*)(int, int);
             using IsPlaying = uint8_t(__fastcall*)(void*, uint32_t);

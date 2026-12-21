@@ -20,7 +20,16 @@ enum { MV3_WS_FIST, MV3_WS_1HBLUNT, MV3_WS_1HBLADE, MV3_WS_2H,
 
 // ---- input: one per fighter per frame, sent by its owner. The owner's own pose rides along (locomotion stays the engine's: the sim takes the owner's
 // position / yaw as truth while the fighter is in MV3_IDLE, and moves it by root motion itself in every other state)
-enum { MV3_IN_CAN_MELEE = 1, MV3_IN_SPRINT = 2 };   // Mv3In::flags
+// Mv3In::flags: the two engine facts the glue forwards.
+union Mv3InFlags {
+    uint16_t raw;
+    struct Bits {
+        uint16_t canMelee : 1;   // not downed / paired / reloading etc.
+        uint16_t sprint   : 1;
+        uint16_t rest     : 14;
+    } bits;
+};
+static_assert(sizeof(Mv3InFlags) == 2);
 enum { MV3_NO_SLOT = 0xff };                        // empty fighter / peer slot (and BodyOf's "none")
 enum { MV3_B_ATK = 1, MV3_B_DODGE = 2, MV3_B_HEAVY =
         4 /* reserved */ , MV3_B_BLOCK = 8 /* reserved: parry */  };
@@ -30,7 +39,7 @@ struct Mv3In {
     uint8_t wset;               // MV3_WS_* of the weapon in hand
     int32_t px, pz, py;         // owner position, millimetres
     int16_t yaw;                // owner facing, 1/100 degree (-18000..18000)
-    uint16_t flags;             // bit0 can-melee (not downed / not in a paired move / not reloading etc., from the engine), bit1 sprinting
+    Mv3InFlags flags;           // can-melee / sprinting
 };
 
 // ---- fighter + world (all plain data: memcpy = snapshot)

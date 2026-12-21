@@ -56,9 +56,9 @@ namespace net::replication::events {
             if (!net::session::IsHost()) return;
             DebuggingEvent evt;
             if (!ReadPod(c.data, c.size, evt)) return;
-            c.sender->tamperFlags |= evt.flags;
+            c.sender->tamperFlags |= evt.flags.raw;
             TO1_LOG("[NET] tamper slot%u \"%s\" debugger flags=0x%04x\n",
-                c.senderSlot, c.sender->name, evt.flags);
+                c.senderSlot, c.sender->name, evt.flags.raw);
         }
 
         void EvtSuspiciousProcess(Ctx& c)

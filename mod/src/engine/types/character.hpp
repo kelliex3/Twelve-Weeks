@@ -47,6 +47,15 @@ namespace engine::types {
     static_assert(offsetof(CharacterView, gear) == 0x1c8);
 
     // A live sound process (the fields the sidearm check reports).
+    union SfxParamFlags {
+        std::uint64_t raw;
+        struct Bits {
+            std::uint64_t started : 1;   // bit 0
+            std::uint64_t rest    : 63;
+        } bits;
+    };
+    static_assert(sizeof(SfxParamFlags) == 8);
+
     struct SfxParams : EngineObject {
         std::uint8_t  reserved000[0x94];
         std::uint32_t id;             // +0x094
@@ -55,7 +64,7 @@ namespace engine::types {
         std::uint8_t  reserved10C[0x170 - 0x10c];
         float         gain;           // +0x170
         std::uint8_t  reserved174[0x180 - 0x174];
-        std::uint64_t flags;          // +0x180  bit 0 = started
+        SfxParamFlags flags;          // +0x180  bit 0 = started
         std::uint8_t  reserved188[0x1c0 - 0x188];
         std::uint32_t mode;           // +0x1c0
         std::uint8_t  reserved1C4[0x1d0 - 0x1c4];

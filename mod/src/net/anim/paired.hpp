@@ -32,8 +32,19 @@ namespace net::anim::paired {
         kBodyShield = 7,   // ext PS_BODYSHIELD: a grabbed player held as a shield
     };
 
-    // ext PS_F_LETHAL: the victim's client kills the victim at killS (owner-authorised death).
-    inline constexpr uint32_t kFLethal = 0x01;
+    // ext PS_F_* bits carried by State::flags (and the psync wire's flags byte).
+    inline constexpr uint32_t kFLethal = 0x01;     // the victim's client kills at killS
+    inline constexpr uint32_t kFAnchorVic = 0x02;  // anchor the victim
+
+    union StateFlags {
+        uint32_t raw;
+        struct Bits {
+            uint32_t lethal    : 1;   // PS_F_LETHAL
+            uint32_t anchorVic : 1;   // PS_F_ANCHOR_VIC
+            uint32_t rest      : 30;
+        } bits;
+    };
+    static_assert(sizeof(StateFlags) == 4);
 
     // Uid seed for the native psync wire (ext g_psCounter shared).
     uint32_t NextUidSeed() noexcept;
@@ -103,7 +114,7 @@ namespace net::anim::paired {
         int      vic = -1;      // victim slot (-1 none)
         uint64_t entAtt = 0;    // SID("player") or a puppet handle playing the attacker half here
         uint64_t entVic = 0;    // SID("player") or a puppet handle playing the victim half here
-        uint32_t flags = 0;     // kF* bits
+        StateFlags flags{};     // PS_F_* bits
         uint64_t weapon = 0;    // the attacker's held weapon
         uint64_t move = 0;      // the melee move id (a t1mx-* 2013 id, or the mod's action sid)
         float    killS = 0.0f;  // move time of the kill / effect (s); <= 0 = none known here

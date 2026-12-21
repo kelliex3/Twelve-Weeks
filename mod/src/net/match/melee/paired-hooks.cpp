@@ -129,7 +129,7 @@ namespace net::anim::paired::hold {
             core::Gate g;
             g.role = ps.role;
             g.kind = ps.kind;
-            g.flags = ps.flags;
+            g.flags.raw = ps.flags.raw;
             g.ownVictimBody = ps.entVic == SID("player");
             g.vic = ps.vic;
             g.nowMs = net::anim::paired::Ms();

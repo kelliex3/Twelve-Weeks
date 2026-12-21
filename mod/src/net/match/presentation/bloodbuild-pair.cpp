@@ -73,7 +73,7 @@ namespace net::match::bloodbuild::detail {
             return;             // the halves are still being set up
         g_bbUidSeen = ps.uid;
         g_bbUidWait = 0;
-        int lethal = (ps.flags & ::net::anim::paired::kFLethal) != 0;
+        int lethal = ps.flags.bits.lethal ? 1 : 0;
         {
             // a blade finisher (ctxdown one-shot) kills its victim at the kill frame now:
             // lethal blood masks, as on the victim's screen. MeleeBladeKills is the exact

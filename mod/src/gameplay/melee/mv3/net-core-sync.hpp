@@ -69,7 +69,7 @@ static void Mv3nInPut(uint8_t *b, const Mv3In *in)
     Mv3nW32(b + InWire::kPz, static_cast<uint32_t>( in->pz));
     Mv3nW32(b + InWire::kPy, static_cast<uint32_t>( in->py));
     Mv3nW16(b + InWire::kYaw, static_cast<uint16_t>( in->yaw));
-    Mv3nW16(b + InWire::kFlags, in->flags);
+    Mv3nW16(b + InWire::kFlags, in->flags.raw);
 }
 
 static void Mv3nInGet(Mv3In *in, const uint8_t *b)
@@ -83,14 +83,14 @@ static void Mv3nInGet(Mv3In *in, const uint8_t *b)
     in->pz = static_cast<int32_t>( Mv3nR32(b + InWire::kPz));
     in->py = static_cast<int32_t>( Mv3nR32(b + InWire::kPy));
     in->yaw = static_cast<int16_t>( Mv3nR16(b + InWire::kYaw));
-    in->flags = Mv3nR16(b + InWire::kFlags);
+    in->flags.raw = Mv3nR16(b + InWire::kFlags);
 }
 
 static int Mv3nInEq(const Mv3In *a, const Mv3In *b)
 {
     return a->btn == b->btn && a->sx == b->sx && a->sy == b->sy
         && a->wset == b->wset && a->px == b->px && a->pz == b->pz
-        && a->py == b->py && a->yaw == b->yaw && a->flags == b->flags;
+        && a->py == b->py && a->yaw == b->yaw && a->flags.raw == b->flags.raw;
 }
 
 static int32_t Mv3nClamp16(int32_t d)
@@ -102,7 +102,7 @@ static int32_t Mv3nClamp16(int32_t d)
 static void Mv3nCanon(Mv3In *in, const Mv3In *prev)
 {
     in->wset &= 7;
-    in->flags &= 0xF;
+    in->flags.bits.rest &= 3;   // the wire carries only four flag bits
     if (in->sx == -128)
         in->sx = -127;
     if (in->sy == -128)
@@ -269,7 +269,8 @@ static void Mv3nBaseFromFighter(Mv3In *in, const Mv3Fighter *f)
     in->pz = f->pz;
     in->py = f->py;
     in->yaw = f->yaw;
-    in->flags = 1;
+    in->flags = Mv3InFlags{};
+    in->flags.bits.canMelee = 1;
 }
 
 // ---------------------------------------------------------------- the sim driver

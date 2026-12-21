@@ -2352,7 +2352,7 @@ static void Mv3bInput(Mv3World *w, const Mv3World *o, int i,
         f->buf = MV3B_BUF_CHAIN;
         f->buf_age = 0;
     }
-    if (!(in->flags & MV3_IN_CAN_MELEE))
+    if (!in->flags.bits.canMelee)
         return;                 // engine says no melee now (reload, paired move ...): presses stay buffered
     if (f->state == MV3_S_SWING && m && (f->buf & MV3B_BUF_CHAIN)) {
         int cs = m->chain0_f, hl = Mv3bHitLast(m) + 1;

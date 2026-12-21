@@ -134,7 +134,7 @@ namespace {
         TipShow(t, 1000);
         Check(t.up, "showing the tip latches it up");
         TipDone(t, p);
-        Check(!t.up && (p.flags & kFlagChTip) && !TipWanted(p),
+        Check(!t.up && p.flags.bits.chTip && !TipWanted(p),
               "dismissing the tip sets kFlagChTip so it never returns");
     }
 

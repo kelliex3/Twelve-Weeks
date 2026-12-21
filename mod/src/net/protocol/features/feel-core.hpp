@@ -310,7 +310,15 @@ namespace net::match::feel::core {
     inline constexpr int kHrxCrouch0 = 13;
     inline constexpr int kZoneN = 13;
     inline constexpr uint8_t kMsgLen = 2;              // [u8 clip][u8 flags]
-    inline constexpr uint8_t kFlagHeavy = 1;
+    // The wire flags byte: bit 0 = a heavy (execution) reaction.
+    union WireFlags {
+        uint8_t raw;
+        struct Bits {
+            uint8_t heavy : 1;
+            uint8_t rest  : 7;
+        } bits;
+    };
+    static_assert(sizeof(WireFlags) == 1);
 
     enum Zone : int {
         HZ_FL_SHLDR, HZ_FR_SHLDR, HZ_FL_HIP, HZ_FR_HIP, HZ_STOMACH,
@@ -549,8 +557,8 @@ namespace net::match::feel::core {
 #pragma pack(push, 1)
     // The wire packet: [u8 clip][u8 flags].
     struct WirePacket {
-        uint8_t clip;
-        uint8_t flags;
+        uint8_t   clip;
+        WireFlags flags;
     };
 #pragma pack(pop)
     static_assert(sizeof(WirePacket) == kMsgLen);
@@ -560,7 +568,7 @@ namespace net::match::feel::core {
         if (!out) return;
         WirePacket pk{};
         pk.clip = clip >= 0 && clip < kHrxN ? static_cast<uint8_t>(clip) : 0;
-        pk.flags = heavy ? kFlagHeavy : 0;
+        pk.flags.bits.heavy = heavy ? 1 : 0;
         std::memcpy(out, &pk, sizeof pk);
     }
 
@@ -570,7 +578,7 @@ namespace net::match::feel::core {
         const auto* pk = reinterpret_cast<const WirePacket*>(data);
         if (pk->clip >= kHrxN) return false;
         out.clip = pk->clip;
-        out.heavy = (pk->flags & kFlagHeavy) != 0;
+        out.heavy = pk->flags.bits.heavy != 0;
         return true;
     }
 

@@ -122,7 +122,8 @@ namespace net::tamper {
         snprintf(m.detail, sizeof(m.detail), "0x%04x", flags);
         sendToServer(m);
 
-        DebuggingEvent evt{ flags };
+        DebuggingEvent evt{};
+        evt.flags.raw = flags;
         if (sessionSendAllowed())
             net::session::SendEvent(NEVT_DEBUGGING, evt, 0);
         else if (net::session::IsHost())

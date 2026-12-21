@@ -6,6 +6,7 @@
 
 #include <cstdarg>
 #include <cstdint>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 
@@ -38,10 +39,6 @@ namespace melee::mv3 {
 static constexpr uint32_t kSeenRing      = 32;          // recent-input dedupe ring
 static constexpr uint32_t kPropCtrBits   = 12;          // propose id: [me][12-bit counter]
 static constexpr uint32_t kPropCtrMask   = (1u << kPropCtrBits) - 1;
-static constexpr uint32_t kInWsetMask    = 7;           // input byte 3: wset (3 bits)
-static constexpr uint32_t kInFlagsMask   = 0xF;         // ... flags (4 bits)
-static constexpr uint32_t kInFlagsShift  = 3;
-static constexpr uint32_t kInLeaveBit    = 0x80;        // ... leave
 static constexpr uint32_t kOfferJoinBit  = 1;           // PROPOSE flag: come join
 static constexpr uint32_t kSmpRing       = 16;          // RTT samples
 static constexpr uint32_t kHashRing      = 8;           // confirmed-hash ring
@@ -76,13 +73,65 @@ namespace InputWire {           // INPUT: one header, then kCount entries
     constexpr int kEntBtn    = 0;
     constexpr int kEntSx     = 1;
     constexpr int kEntSy     = 2;
-    constexpr int kEntBits   = 3;    // wset | flags << kInFlagsShift | leave << 7
+    constexpr int kEntBits   = 3;    // InputEntryBits: wset | flags | leave
     constexpr int kEntDpx    = 4;
     constexpr int kEntDpz    = 6;
     constexpr int kEntDpy    = 8;
     constexpr int kEntDyaw   = 10;
     constexpr int kEnt       = 12;
 }
+// Typed INPUT packet views (Mv3nSendInput / Mv3nRxInput). The bitfield is
+// the packed input byte: wset (3), the four wire flags, leave (1).
+union InputEntryBits {
+    uint8_t raw;
+    struct Bits {
+        uint8_t wset     : 3;
+        uint8_t canMelee : 1;
+        uint8_t sprint   : 1;
+        uint8_t rest     : 2;
+        uint8_t leave    : 1;
+    } bits;
+};
+static_assert(sizeof(InputEntryBits) == 1);
+#pragma pack(push, 1)
+struct InputEntryWire {
+    uint8_t        btn;      // +0
+    uint8_t        sx;       // +1
+    uint8_t        sy;       // +2
+    InputEntryBits bits;     // +3
+    uint16_t       dpx;      // +4
+    uint16_t       dpz;      // +6
+    uint16_t       dpy;      // +8
+    uint16_t       dyaw;     // +10
+};
+struct InputHeaderWire {
+    uint8_t  op;         // +0
+    uint16_t sess;       // +1
+    uint16_t f0;         // +3
+    uint8_t  count;      // +5
+    uint16_t ack;        // +6
+    uint16_t cur;        // +8
+    uint8_t  adv;        // +10
+    uint16_t hashFrame;  // +11
+    uint32_t hash;       // +13
+    uint32_t prevPx;     // +17
+    uint32_t prevPz;     // +21
+    uint32_t prevPy;     // +25
+    uint16_t prevYaw;    // +29
+    uint16_t hp;         // +31
+    uint8_t  hpIdx;      // +33
+};
+struct InputPacketWire {
+    InputHeaderWire hdr;
+    InputEntryWire  ent[MV3N_K];
+};
+#pragma pack(pop)
+static_assert(sizeof(InputEntryWire) == InputWire::kEnt);
+static_assert(sizeof(InputHeaderWire) == InputWire::kHdr);
+static_assert(offsetof(InputHeaderWire, count) == InputWire::kCount);
+static_assert(offsetof(InputHeaderWire, hpIdx) == InputWire::kHpIdx);
+static_assert(offsetof(InputPacketWire, ent) == InputWire::kHdr);
+
 namespace InitWire {            // one fighter's init: [u8 team][u16 hp][Mv3In]
     constexpr int kTeam = 0;
     constexpr int kHp   = 1;

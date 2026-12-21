@@ -265,8 +265,27 @@ struct PingEvent {
 };
 static_assert(sizeof(PingEvent) == 7, "PingEvent layout");
 
+// The anti-debug report bits (anti-debugging.hpp kDbg*).
+union DebuggingFlags {
+    uint16_t raw;
+    struct Bits {
+        uint16_t pebFlag         : 1;   // 0x0001
+        uint16_t port            : 1;   // 0x0002
+        uint16_t objectHandle    : 1;   // 0x0004
+        uint16_t flagsCleared    : 1;   // 0x0008
+        uint16_t globalFlag      : 1;   // 0x0010
+        uint16_t hardwareBreak   : 1;   // 0x0020
+        uint16_t kernel          : 1;   // 0x0040
+        uint16_t reserved7       : 1;
+        uint16_t int3Swallowed   : 1;   // 0x0100
+        uint16_t int2dSwallowed  : 1;   // 0x0200
+        uint16_t rest            : 6;
+    } bits;
+};
+static_assert(sizeof(DebuggingFlags) == 2);
+
 struct DebuggingEvent {
-    uint16_t flags;
+    DebuggingFlags flags;
 };
 static_assert(sizeof(DebuggingEvent) == 2, "DebuggingEvent layout");
 

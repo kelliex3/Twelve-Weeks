@@ -350,9 +350,10 @@ namespace gameplay::mv3_glue {
             const bool can = net::match::liveness::Live() && !net::match::downed::IsDown()
                 && !net::anim::paired::Active() && !net::anim::psync::Active()
                 && LocalHp() > 0.0f && !GunRaised();
-            uint16_t flags = static_cast<uint16_t>(can ? 1 : 0);
+            Mv3InFlags flags{};
+            flags.bits.canMelee = can ? 1 : 0;
             const NetPlayer* lp = NetPlayers::Local();
-            if (lp && lp->IsSprinting()) flags |= MV3_IN_SPRINT;
+            if (lp && lp->IsSprinting()) flags.bits.sprint = 1;
             in.flags = flags;
             g_in = in;
         }
@@ -420,7 +421,7 @@ namespace gameplay::mv3_glue {
                 g_farSince = 0;
             }
 
-            if (!(g_in.flags & MV3_IN_CAN_MELEE)) return;
+            if (!g_in.flags.bits.canMelee) return;
             const int edge = (g_in.btn & MV3_B_ATK) && !(g_prevBtn & MV3_B_ATK);
             for (uint32_t s = 0; s < kMaxPeers; ++s) {
                 if (s == self || !EnemyInRange(s, nullptr)) continue;

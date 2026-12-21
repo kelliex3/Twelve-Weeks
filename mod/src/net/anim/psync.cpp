@@ -47,7 +47,7 @@ namespace net::anim::psync {
             int       att = -1;
             int       vic = -1;
             uint8_t   pair = kPairNone;
-            uint32_t  flags = 0;
+            WireFlags flags{};
             uint64_t  attClip = 0, vicClip = 0;
             float     ap[7] = {};
             float     killS = 0.0f, durS = 0.0f;
@@ -80,7 +80,7 @@ namespace net::anim::psync {
                   uint64_t weapon, uint64_t move, uint8_t resend, uint8_t targetSlot)
         {
             Wire w{};
-            w.op = op; w.ver = kVer; w.kind = kind; w.flags = flags;
+            w.op = op; w.ver = kVer; w.kind = kind; w.flags.raw = flags;
             w.att = att; w.vic = vic; w.pair = pair; w.resend = resend;
             w.uid = uid; w.attClip = attClip; w.vicClip = vicClip;
             if (ap7) std::memcpy(w.ap, ap7, sizeof w.ap);
@@ -209,7 +209,7 @@ namespace net::anim::psync {
         g.att = static_cast<int>(LocalSlot());
         g.vic = static_cast<int>(vicSlot);
         g.pair = static_cast<uint8_t>(pair);
-        g.flags = static_cast<uint32_t>(flags);
+        g.flags.raw = static_cast<uint8_t>(flags);
         g.attClip = ClipSid(attClip); g.vicClip = ClipSid(vicClip);
         std::memcpy(g.ap, ap7, sizeof g.ap);
         g.killS = killS; g.weapon = weapon; g.move = move;
@@ -229,7 +229,7 @@ namespace net::anim::psync {
 
         Wire base{};
         base.op = kOpStart; base.ver = kVer; base.kind = static_cast<uint8_t>(kind);
-        base.flags = static_cast<uint8_t>(flags);
+        base.flags.raw = static_cast<uint8_t>(flags);
         base.att = static_cast<uint8_t>(LocalSlot());
         base.vic = static_cast<uint8_t>(vicSlot);
         base.pair = static_cast<uint8_t>(pair);
@@ -273,7 +273,7 @@ namespace net::anim::psync {
             Wire w{};
             w.op = kOpAbort; w.ver = kVer; w.kind = static_cast<uint8_t>(kind);
             w.att = static_cast<uint8_t>(std::max(0, att)); w.vic = static_cast<uint8_t>(std::max(0, vic));
-            w.pair = g.pair; w.uid = uid; w.flags = reason; // abort reason in flags
+            w.pair = g.pair; w.uid = uid; w.flags.raw = static_cast<uint8_t>(reason); // abort reason in flags
             const uint32_t sentMs = ClockMs();
             w.sentMs = sentMs;
             // broadcast
@@ -397,7 +397,7 @@ namespace net::anim::psync {
         case kOpEnd: {
                 if (w.uid != g.uid && g.uid) return 1;
                 // native END-att-out
-                if (w.flags == kPsEndAttOut || w.killS == static_cast<float>(kPsEndAttOut)) {
+                if (w.flags.raw == kPsEndAttOut || w.killS == static_cast<float>(kPsEndAttOut)) {
                     OnAttOut(w.uid, from);
                     return 1;
                 }
@@ -434,7 +434,7 @@ namespace net::anim::psync {
     bool VicKillPassed(int slot) noexcept
     {
         if (g.role == 0 || slot != g.vic) return false;
-        if (!(g.flags & kFLethal) || g.killS <= 0.0f) return false;
+        if (!g.flags.bits.lethal || g.killS <= 0.0f) return false;
         const uint32_t now = ClockMs();
         return now >= g.t0Ms + static_cast<uint32_t>(g.killS * 1000.0f);
     }

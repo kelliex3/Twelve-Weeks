@@ -329,14 +329,14 @@ namespace net::ui::customize::challenges::core {
 
     inline bool TipWanted(const Profile& p)
     {
-        return (p.flags & kFlagChTip) == 0;
+        return !p.flags.bits.chTip;
     }
 
     inline void TipShow(Tip& t, uint64_t now) { t.up = true; t.at = now; }
     inline void TipDone(Tip& t, Profile& p)
     {
         t.up = false;
-        p.flags |= kFlagChTip;
+        p.flags.bits.chTip = 1;
     }
 
 } // namespace net::ui::customize::challenges::core

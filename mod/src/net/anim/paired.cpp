@@ -176,7 +176,7 @@ namespace net::anim::paired {
         w.vic = static_cast<uint8_t>(std::max(0, g_ps.vic));
         w.pair = g_ps.pair;
         w.uid = g_ps.uid;
-        w.flags = kPsEndAttOut;
+        w.flags.raw = static_cast<uint8_t>(kPsEndAttOut);
         w.sentMs = static_cast<uint32_t>(Ms());
         net::anim::psync::SendEndCopies(w);
     }
@@ -344,7 +344,7 @@ namespace net::anim::paired {
             SetAp(ap7);
         // ext vic_own_lethal
         g_ps.vicOwnLethal = g_ps.entVic == SID("player")
-            && (g_ps.flags & kFLethal)
+            && g_ps.flags.bits.lethal
             && (g_ps.kind == kGunExec || g_ps.kind == kMeleeExec);
         g_ps.rootBucket = -1;
         if (!g_ps.role || !(g_ps.attDur > 0.0f) || !(g_ps.vicDur > 0.0f))
@@ -416,7 +416,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = SID("player");
         g_ps.entVic = vicSid;
-        g_ps.flags = kFLethal;          // the mod's execution kills the victim
+        g_ps.flags = StateFlags{}; g_ps.flags.bits.lethal = 1;   // the mod's execution kills the victim
         g_ps.weapon = weapon;
         g_ps.move = move;
         g_ps.killS = killS;
@@ -433,7 +433,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = SID("player");
         g_ps.entVic = vicSid;
-        g_ps.flags = 0;                 // revive is not lethal
+        g_ps.flags = StateFlags{};      // revive is not lethal
         g_ps.move = move;
         g_ps.killS = killS;
         StampStart(g_ps);
@@ -449,7 +449,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;             // our own slot (ext g_ps.vic)
         g_ps.entAtt = attSid;
         g_ps.entVic = SID("player");
-        g_ps.flags = kFLethal;          // we are being executed: the attacker's half kills us
+        g_ps.flags = StateFlags{}; g_ps.flags.bits.lethal = 1;   // we are being executed
         g_ps.weapon = 0;                // not carried on the sync event
         g_ps.move = move;
         g_ps.killS = killS;
@@ -467,7 +467,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = SID("player");
         g_ps.entVic = vicSid;
-        g_ps.flags = 0;                 // the counter, not a lethal execution
+        g_ps.flags = StateFlags{};      // the counter, not a lethal execution
         g_ps.move = move;
         StampStart(g_ps);
     }
@@ -483,7 +483,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = attSid;
         g_ps.entVic = SID("player");
-        g_ps.flags = 0;
+        g_ps.flags = StateFlags{};
         g_ps.move = move;
         StampStart(g_ps);
     }
@@ -505,7 +505,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = SID("player");
         g_ps.entVic = vicSid;
-        g_ps.flags = 0;
+        g_ps.flags = StateFlags{};
         g_ps.move = move;
         StampStart(g_ps);
     }
@@ -521,7 +521,7 @@ namespace net::anim::paired {
         g_ps.vic = vicSlot;
         g_ps.entAtt = attSid;
         g_ps.entVic = SID("player");
-        g_ps.flags = 0;
+        g_ps.flags = StateFlags{};
         g_ps.move = move;
         StampStart(g_ps);
     }
@@ -584,7 +584,7 @@ namespace net::anim::paired {
         g_ps.vic = -1;
         g_ps.entAtt = 0;
         g_ps.entVic = 0;
-        g_ps.flags = 0;
+        g_ps.flags = StateFlags{};
         g_ps.weapon = 0;
         g_ps.move = 0;
         g_ps.killS = 0.0f;

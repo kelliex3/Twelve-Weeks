@@ -410,14 +410,13 @@ static void Mv3nSendInput(Mv3nCtx *c, uint32_t s, uint64_t now)
             f0 = (p->alt++ & 1) ? a : newest - MV3N_K + 1;
         }                       // a hole older than K frames: every other packet repairs it from the oldest end
     }
-    uint8_t b[MV3N_PKT];
-    b[InputWire::kOp] = MV3N_OP_INPUT;
-    Mv3nW16(b + InputWire::kSess, c->sess);
-    Mv3nW16(b + InputWire::kF0, static_cast<uint16_t>( f0));
-    b[InputWire::kCount] = static_cast<uint8_t>( n);
-    Mv3nW16(b + InputWire::kAck, static_cast<uint16_t>( p->contig));
-    Mv3nW16(b + InputWire::kCur, static_cast<uint16_t>( c->cur));
-    b[InputWire::kAdv] = static_cast<uint8_t>( p->my_adv);
+    InputPacketWire pkt{};
+    pkt.hdr.op = MV3N_OP_INPUT;
+    pkt.hdr.sess = c->sess;
+    pkt.hdr.f0 = static_cast<uint16_t>( f0);
+    pkt.hdr.ack = static_cast<uint16_t>( p->contig);
+    pkt.hdr.cur = static_cast<uint16_t>( c->cur);
+    pkt.hdr.adv = static_cast<uint8_t>( p->my_adv);
     uint32_t hf = 0xffff, hh = 0;
     for (int i = 0; i < 8; i++)
         if (c->myh[i].f != 0xffffffffu
@@ -425,47 +424,48 @@ static void Mv3nSendInput(Mv3nCtx *c, uint32_t s, uint64_t now)
             hf = c->myh[i].f;
             hh = c->myh[i].h;
         }
-    Mv3nW16(b + InputWire::kHashFrame, static_cast<uint16_t>( (hf == 0xffff ? 0xffff : hf)));
-    Mv3nW32(b + InputWire::kHash, hh);
+    pkt.hdr.hashFrame = static_cast<uint16_t>( (hf == 0xffff ? 0xffff : hf));
+    pkt.hdr.hash = hh;
     Mv3In prev;
     memset(&prev, 0, sizeof prev);
     Mv3nIent *e0 = n ? Mv3nEnt(c, c->me, f0, 0) : NULL;
     if (e0 && e0->known)
         prev = e0->in;
-    Mv3nW32(b + InputWire::kPrevPx, static_cast<uint32_t>( prev.px));
-    Mv3nW32(b + InputWire::kPrevPz, static_cast<uint32_t>( prev.pz));
-    Mv3nW32(b + InputWire::kPrevPy, static_cast<uint32_t>( prev.py));
-    Mv3nW16(b + InputWire::kPrevYaw, static_cast<uint16_t>( prev.yaw));
-    Mv3nW16(b + InputWire::kHp, 0);
-    b[InputWire::kHpIdx] = 0xff;
-    int len = MV3N_HDR;
+    pkt.hdr.prevPx = static_cast<uint32_t>( prev.px);
+    pkt.hdr.prevPz = static_cast<uint32_t>( prev.pz);
+    pkt.hdr.prevPy = static_cast<uint32_t>( prev.py);
+    pkt.hdr.prevYaw = static_cast<uint16_t>( prev.yaw);
+    pkt.hdr.hp = 0;
+    pkt.hdr.hpIdx = 0xff;
+    int len = InputWire::kHdr;
     for (uint32_t i = 0; i < n; i++) {
         Mv3nIent *e = Mv3nEnt(c, c->me, f0 + i, 0);
         if (!e || !e->known) {
             n = i;
             break;
         }
-        uint8_t *q = b + len;
-        q[InputWire::kEntBtn] = e->in.btn;
-        q[InputWire::kEntSx] = static_cast<uint8_t>( e->in.sx);
-        q[InputWire::kEntSy] = static_cast<uint8_t>( e->in.sy);
-        q[InputWire::kEntBits] = static_cast<uint8_t>(
-            (e->in.wset & kInWsetMask)
-            | ((e->in.flags & kInFlagsMask) << kInFlagsShift)
-            | (e->leave ? kInLeaveBit : 0));
-        Mv3nW16(q + InputWire::kEntDpx, static_cast<uint16_t>( static_cast<int16_t>( (e->in.px - prev.px))));
-        Mv3nW16(q + InputWire::kEntDpz, static_cast<uint16_t>( static_cast<int16_t>( (e->in.pz - prev.pz))));
-        Mv3nW16(q + InputWire::kEntDpy, static_cast<uint16_t>( static_cast<int16_t>( (e->in.py - prev.py))));
-        Mv3nW16(q + InputWire::kEntDyaw, static_cast<uint16_t>( static_cast<int16_t>( (e->in.yaw - prev.yaw))));
-        if (e->hp_set && b[InputWire::kHpIdx] == 0xff) {
-            b[InputWire::kHpIdx] = static_cast<uint8_t>( i);
-            Mv3nW16(b + InputWire::kHp, static_cast<uint16_t>( e->hp));
+        InputEntryWire &q = pkt.ent[i];
+        q.btn = e->in.btn;
+        q.sx = static_cast<uint8_t>( e->in.sx);
+        q.sy = static_cast<uint8_t>( e->in.sy);
+        q.bits.bits.wset = e->in.wset & 7;
+        q.bits.bits.canMelee = e->in.flags.bits.canMelee;
+        q.bits.bits.sprint = e->in.flags.bits.sprint;
+        q.bits.bits.rest = e->in.flags.bits.rest & 3;
+        q.bits.bits.leave = e->leave ? 1 : 0;
+        q.dpx = static_cast<uint16_t>( static_cast<int16_t>( (e->in.px - prev.px)));
+        q.dpz = static_cast<uint16_t>( static_cast<int16_t>( (e->in.pz - prev.pz)));
+        q.dpy = static_cast<uint16_t>( static_cast<int16_t>( (e->in.py - prev.py)));
+        q.dyaw = static_cast<uint16_t>( static_cast<int16_t>( (e->in.yaw - prev.yaw)));
+        if (e->hp_set && pkt.hdr.hpIdx == 0xff) {
+            pkt.hdr.hpIdx = static_cast<uint8_t>( i);
+            pkt.hdr.hp = static_cast<uint16_t>( e->hp);
         }
         prev = e->in;
-        len += InputWire::kEnt;
+        len += sizeof q;
     }
-    b[InputWire::kCount] = static_cast<uint8_t>( n);
-    c->io.send(c->io.user, s, b, len);
+    pkt.hdr.count = static_cast<uint8_t>( n);
+    c->io.send(c->io.user, s, reinterpret_cast<const uint8_t*>(&pkt), len);
     p->last_tx_us = now;
     if (n && f0 + n - 1 > p->sent_hi)
         p->sent_hi = f0 + n - 1;
@@ -489,41 +489,45 @@ static void Mv3nRxInput(Mv3nCtx *c, uint32_t s, const uint8_t *b,
     if (len < MV3N_HDR)
         return;
     Mv3nPeer *p = &c->p[s];
-    uint32_t n = b[InputWire::kCount];
+    const auto *pkt = reinterpret_cast<const InputPacketWire *>(b);
+    uint32_t n = pkt->hdr.count;
     if (n > 16 || len < static_cast<uint64_t>(InputWire::kHdr) + static_cast<uint64_t>(InputWire::kEnt) * n)
         return;
-    int16_t hpv = static_cast<int16_t>( Mv3nR16(b + InputWire::kHp));
-    uint8_t hpi = b[InputWire::kHpIdx];
+    int16_t hpv = static_cast<int16_t>( pkt->hdr.hp);
+    uint8_t hpi = pkt->hdr.hpIdx;
     uint32_t ref =
         c->state == MV3N_ACTIVE ? c->cur : (p->contig >
                                             c->own_hi ? p->contig : c->
                                             own_hi);
-    uint32_t f0 = Mv3nRec16(Mv3nR16(b + InputWire::kF0), ref);
-    uint32_t ack = Mv3nRec16(Mv3nR16(b + InputWire::kAck), c->own_hi);
-    uint32_t their_cur = Mv3nRec16(Mv3nR16(b + InputWire::kCur), ref);
-    int8_t their_adv = static_cast<int8_t>( b[InputWire::kAdv]);
+    uint32_t f0 = Mv3nRec16(pkt->hdr.f0, ref);
+    uint32_t ack = Mv3nRec16(pkt->hdr.ack, c->own_hi);
+    uint32_t their_cur = Mv3nRec16(pkt->hdr.cur, ref);
+    int8_t their_adv = static_cast<int8_t>( pkt->hdr.adv);
     p->last_rx_us = now;
     if (ack > p->acked && ack <= c->own_hi)
         p->acked = ack;
     Mv3In in;
     memset(&in, 0, sizeof in);
-    in.px = static_cast<int32_t>( Mv3nR32(b + InputWire::kPrevPx));
-    in.pz = static_cast<int32_t>( Mv3nR32(b + InputWire::kPrevPz));
-    in.py = static_cast<int32_t>( Mv3nR32(b + InputWire::kPrevPy));
-    in.yaw = static_cast<int16_t>( Mv3nR16(b + InputWire::kPrevYaw));
+    in.px = static_cast<int32_t>( pkt->hdr.prevPx);
+    in.pz = static_cast<int32_t>( pkt->hdr.prevPz);
+    in.py = static_cast<int32_t>( pkt->hdr.prevPy);
+    in.yaw = static_cast<int16_t>( pkt->hdr.prevYaw);
     for (uint32_t i = 0; i < n; i++) {
-        const uint8_t *q = b + InputWire::kHdr + InputWire::kEnt * i;
-        in.btn = q[InputWire::kEntBtn];
-        in.sx = static_cast<int8_t>( q[InputWire::kEntSx]);
-        in.sy = static_cast<int8_t>( q[InputWire::kEntSy]);
-        in.wset = q[InputWire::kEntBits] & kInWsetMask;
-        in.flags = static_cast<uint16_t>( ((q[InputWire::kEntBits] >> kInFlagsShift) & kInFlagsMask));
-        in.px += static_cast<int16_t>( Mv3nR16(q + InputWire::kEntDpx));
-        in.pz += static_cast<int16_t>( Mv3nR16(q + InputWire::kEntDpz));
-        in.py += static_cast<int16_t>( Mv3nR16(q + InputWire::kEntDpy));
+        const InputEntryWire &q = pkt->ent[i];
+        in.btn = q.btn;
+        in.sx = static_cast<int8_t>( q.sx);
+        in.sy = static_cast<int8_t>( q.sy);
+        in.wset = q.bits.bits.wset;
+        in.flags = Mv3InFlags{};
+        in.flags.bits.canMelee = q.bits.bits.canMelee;
+        in.flags.bits.sprint = q.bits.bits.sprint;
+        in.flags.bits.rest = q.bits.bits.rest;
+        in.px += static_cast<int16_t>( q.dpx);
+        in.pz += static_cast<int16_t>( q.dpz);
+        in.py += static_cast<int16_t>( q.dpy);
         in.yaw =
-            static_cast<int16_t>( static_cast<uint16_t>( (static_cast<uint16_t>( in.yaw) + Mv3nR16(q + InputWire::kEntDyaw))));
-        Mv3nInpSet(c, s, f0 + i, &in, q[InputWire::kEntBits] & kInLeaveBit, hpi == i, hpv);
+            static_cast<int16_t>( static_cast<uint16_t>( (static_cast<uint16_t>( in.yaw) + q.dyaw)));
+        Mv3nInpSet(c, s, f0 + i, &in, q.bits.bits.leave, hpi == i, hpv);
     }
     if (c->state == MV3N_ACTIVE) {
         // GGPO frame advantage: where we are vs where they are now (their frame + the one-way); they report the same from their side

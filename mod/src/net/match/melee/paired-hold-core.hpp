@@ -18,8 +18,15 @@
 
 namespace net::anim::paired::hold::core {
 
-    // paired.hpp kFLethal, mirrored here so this header stays standalone.
-    inline constexpr uint32_t kLethalBit = 0x01;
+    // paired.hpp flags, mirrored here so this header stays standalone.
+    union GateFlags {
+        uint32_t raw;
+        struct Bits {
+            uint32_t lethal : 1;   // paired.hpp PS_F_LETHAL
+            uint32_t rest   : 31;
+        } bits;
+    };
+    static_assert(sizeof(GateFlags) == 4);
 
     inline constexpr double kMaxHoldMs = 4000.0;   // ext's longest kick-pair victim half + slack
     inline constexpr double kVicTailMs = 1300.0;  // ext: the victim half outruns ours by up to 1.3 s
@@ -27,7 +34,7 @@ namespace net::anim::paired::hold::core {
     struct Gate {
         int      role = 0;          // 1 attacker, 2 victim, 0 idle (paired.hpp)
         int      kind = 0;          // paired.hpp Kind
-        uint32_t flags = 0;
+        GateFlags flags{};
         bool     ownVictimBody = false;  // entVic == SID("player")
         int      vic = -1;          // the executed slot on this screen
         double   nowMs = 0.0;
@@ -59,14 +66,14 @@ namespace net::anim::paired::hold::core {
     // death controller's clear-all and the player's list clear-all (ext vdf_*).
     inline bool OwnDeathAnimHold(const Gate& g) noexcept
     {
-        return g.role == 2 && g.ownVictimBody && (g.flags & kLethalBit) != 0
+        return g.role == 2 && g.ownVictimBody && g.flags.bits.lethal != 0
             && InWindow(g);
     }
 
     // The attacker holds the executed puppet's lethal HP until BOTH halves end.
     inline bool PuppetLethalHold(const Gate& g, int slot) noexcept
     {
-        return g.role == 1 && (g.flags & kLethalBit) != 0
+        return g.role == 1 && g.flags.bits.lethal != 0
             && slot >= 0 && slot == g.vic && InWindow(g);
     }
 

@@ -633,7 +633,7 @@ namespace net::ui::death_ui {
         {
             const auto& ps = net::anim::paired::Get();
             if (ps.role == 2) {   // we are the paired-move victim
-                execution = (ps.flags & net::anim::paired::kFLethal) != 0;
+                execution = ps.flags.bits.lethal != 0;
                 shivVictim = gameplay::melee2013::IsShivMove(ps.move);
                 shivStingMs = net::audio::shivsting::RemainingMs();
                 if (ps.killS > 0.0f && g_edgeMs != 0) {

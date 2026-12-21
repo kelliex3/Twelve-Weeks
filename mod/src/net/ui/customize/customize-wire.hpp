@@ -117,7 +117,7 @@ inline int Parse(Profile& p, const char* txt) noexcept
             if (un > 1000000UL) un = 1000000UL;
             if (!std::strcmp(kw, "flag")) {
                 const int i = Key(fs, kFlagKeys);
-                if (i >= 0 && un) p.flags |= 1u << i;
+                if (i >= 0 && un) p.flags.raw |= 1u << i;
                 continue;
             }
             for (int f = f0; f <= f1; ++f) {
@@ -204,7 +204,7 @@ inline int Format(const Profile& p, char* out, int cap) noexcept
                                    fk, CZ_LBL_KEY[i], static_cast<unsigned>(q.best[i]));
     }
     for (int i = 0; i < kFlagCount && n < cap; ++i)
-        if (p.flags & (1u << i))
+        if (p.flags.raw & (1u << i))
             n += std::snprintf(out + n, static_cast<size_t>(cap - n), "flag %s 1\n", kFlagKeys[i]);
     for (int i = 0; i < kGrantMax && n < cap; ++i)
         if (p.grant[i])

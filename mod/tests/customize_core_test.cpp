@@ -40,12 +40,12 @@ namespace {
         Check(Parse(q, "no header") == 0, "a foreign file is rejected");
         Check(TableId() != 0, "the item-table id is stable for the daemon");
 
-        p.flags = kFlagUonly;
+        p.flags = ProfileFlags{}; p.flags.bits.uonly = 1;
         const int n2 = Format(p, buf, sizeof buf);
         Check(n2 > 6 && std::strstr(buf, "flag uonly 1\n") != nullptr,
               "the UNLOCKED ONLY flag round-trips without changing the format");
         Profile r;
-        Check(Parse(r, buf) == 1 && (r.flags & kFlagUonly) != 0,
+        Check(Parse(r, buf) == 1 && r.flags.bits.uonly != 0,
               "the UNLOCKED ONLY flag survives a parse");
         Check(kFlagCount == 2 && std::strcmp(kFlagKeys[1], "uonly") == 0,
               "the flag key table keeps its append-only slot");
@@ -84,13 +84,13 @@ namespace {
         const int all = Listed(p, fac, sex, cat, false, false);
         Check(all > 0 && all <= total, "the unfiltered list counts the offered rows");
         if (!kUonlyEnabled) {
-            p.flags = kFlagUonly;
+            p.flags = ProfileFlags{}; p.flags.bits.uonly = 1;
             Check(Listed(p, fac, sex, cat, false, false) == all,
                   "a build without the UNLOCKED ONLY gate lists every offered row");
             return;
         }
 
-        p.flags = kFlagUonly;
+        p.flags = ProfileFlags{}; p.flags.bits.uonly = 1;
         const int shown = Listed(p, fac, sex, cat, false, false);
         Check(shown > 0 && shown < all, "UNLOCKED ONLY hides locked rows");
         Check(RowOut(p, fac, sex, cat, locked, false, false),
@@ -114,7 +114,7 @@ namespace {
 
         Profile q;
         Defaults(q);
-        q.flags = kFlagUonly;
+        q.flags = ProfileFlags{}; q.flags.bits.uonly = 1;
         const cz_item_t* it = Item(fac, sex, cat, locked);
         Check(RowOut(q, fac, sex, cat, locked, false, false),
               "a fresh profile filters the locked row");
