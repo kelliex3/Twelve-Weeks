@@ -95,6 +95,7 @@ namespace net::session {
         if (transport::Send(peer.addr, g_sendBuf, static_cast<int>(total)) >= 0) {
             peer.lastSend = Now();
             g_pktOut++;
+            g_txBytes += total + static_cast<size_t>(transport::DatagramOverhead());
         }
         else {
             TO1_LOG("[NET] send error: %d\n", transport::LastError());

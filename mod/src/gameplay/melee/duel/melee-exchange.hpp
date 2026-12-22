@@ -74,8 +74,8 @@ namespace gameplay::melee_exchange {
         virtual void FireSwing() = 0;                 // the engine swing starts at T0
         virtual void ReplayHit(uint8_t blow) = 0;     // the held contact replays on HIT
         virtual void PlayMiss() = 0;                  // the defender dodged (mdg_attacker_missed)
-        virtual void BeginQte(uint8_t role) = 0;      // ext MqBegin
-        virtual void EndQte() = 0;                    // ext MqEnd / MqPairEnd
+        virtual void BeginQte(uint8_t role, uint8_t slot) = 0;   // ext MqBegin
+        virtual void EndQte(uint8_t slot) = 0;                    // ext MqEnd / MqPairEnd
     };
 
     void SetSink(Sink* sink);
@@ -121,5 +121,8 @@ namespace gameplay::melee_exchange {
     Role CurrentRole() noexcept;
     Beat CurrentBeat() noexcept;
     Verdict CurrentVerdict() noexcept;
+    // The running exchange's peer slot / blow (idle values when no exchange).
+    int  CurrentSlot() noexcept;
+    int  CurrentBlow() noexcept;
 
 } // namespace gameplay::melee_exchange

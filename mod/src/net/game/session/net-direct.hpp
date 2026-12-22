@@ -28,7 +28,9 @@
 // Honest gates: the melee bridge is live (net/match/melee-bridge.*, kEnabled = true) — its sinks
 // send these exact opcodes over SendEventRaw, apply reliable hits through the normal damage path,
 // and mirror local swings / dodge presses from the existing hooks. Still gated inside it: the
-// private hit-react clip table, QTE, the exchange contact replay, MV3 glue and PSYNC's wire core.
+// private hit-react clip table (PickClip needs the generated reactions). QTE
+// (melee-duel-pin), MV3 glue (gameplay/melee/mv3) and PSYNC's wire core
+// (net/protocol/features/psync.hpp) are ported and feed through.
 // The WIRE side is ported: net-protocol.hpp pins the ext's exact melee-critical opcodes
 // and Eligible() below mirrors the ext's NdTypeOk (0x6C hit-rel, 0x97..0x99 dodge, 0x9A hitreact2,
 // 0x9C MEX, 0x4B PSYNC and 0x9E MV3 minus their PING / PONG) plus the two mod-native melee

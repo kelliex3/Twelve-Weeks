@@ -170,7 +170,8 @@ namespace net::replication::events {
                 blow.cls = evt.weaponSid ? gameplay::melee_hit_react::kOneHanded
                                          : gameplay::melee_hit_react::kFist;
                 blow.damage = evt.damage;
-                blow.sharp = false;  // blade rule (MhfxClass) is not ported
+                blow.sharp = net::match::bloodbuild::MhfxClass(evt.weaponSid)
+                    == net::match::bloodbuild::kMhfxBlade;   // blade rule
                 blow.fistSfx = !evt.weaponSid;
                 blow.weapon = evt.weaponSid;
                 gameplay::melee_hit_react::OnBlowTaken(static_cast<int>(c.senderSlot), blow,

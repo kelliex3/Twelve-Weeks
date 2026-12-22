@@ -1,3 +1,4 @@
+#include "net/online/daemon/report/report.hpp"
 #include "net/ui/net-gui2/net-gui2-internal.hpp"
 
 #include "engine/core/exec/addresses.hpp"
@@ -829,6 +830,10 @@ namespace net::gui2::detail {
 
     void updatePauseMenu()
     {
+        // ext rp_gate: while the REPORT PLAYER box is shown it owns every click
+        // over the ESC page; the menu under it must not move or select.
+        if (net::report::Gate())
+            return;
         const bool pauseOpen = MENU2::IS_PAGE_ON_STACK(MenuStack::hudMenuStack, SID("to1/pause-menu"));
         const bool gearUp = net::ui::gearup13::Enabled() && net::match::liveness::Live();
 

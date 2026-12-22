@@ -37,7 +37,7 @@ namespace net::audio::intvox::core {
 
     // ---- intwarp.c (the fist interrogation's slowed hold) -------------------
     // A pure, host-independent integral of 1 / rate over the authored clip.
-    // The native tree does not slow the animation, so the owner leaves `warped`
+    // The interrogation owner reports the animation-slowed signal, so `warped`
     // false by default (the move clock is already real ms). A future native
     // intwarp producer can set it true and get the ext's 7.98 s kill moment.
     inline constexpr int kClipMs = 7000;     // ext IW_N

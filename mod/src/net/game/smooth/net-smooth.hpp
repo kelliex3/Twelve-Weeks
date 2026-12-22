@@ -21,8 +21,10 @@
 // msg-5/msg-7 send gate is applied directly in net-session's SendPhase(), and the anim-clock
 // target is read by anim-rx's UpdatePlayClock(). The reference's winmm apply/recv/SendRaw
 // hooks are unnecessary here because this tree owns the network stack and feeds the core
-// straight from net-session (OnState/OnAnim). Relay dedup, host-bw gating and root-vec4
-// interpolation are NOT ported.
+// straight from net-session (OnState/OnAnim). Relay dedup is in net-session's SendPhase
+// (and the host relay), host-bw gating in net/game/smooth/host-bw-core.hpp, and the
+// root-vec4 interpolation rule in this core (InterpRootVec4): the mod's wire carries no
+// root vec4 samples, so nothing feeds it yet.
 //
 // Wire format is unchanged: this reads the pos/quat already decoded from PlayerNetState and
 // the sendMs already decoded from AnimCmdPayload. No ext wire ID or packet layout is touched.

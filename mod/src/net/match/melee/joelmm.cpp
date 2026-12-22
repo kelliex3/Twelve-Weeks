@@ -13,6 +13,9 @@
 
 #include "log.hpp"
 #include "engine/core/config/flag.hpp"
+#include "engine/character/armor-rig.hpp"
+#include "net/audio/vox/vox-effort-core.hpp"
+#include "net/match/player/net-player.hpp"
 #include "engine/core/exec/thread.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/core/time/frame.hpp"
@@ -170,6 +173,16 @@ namespace net::match::joelmm {
         if (nowMs - g_offAt > 2000) {
             g_offAt = nowMs;
             g_off = engine::flag::Present("t2r-no-joel-mm.txt", 120);
+        }
+        // ext joelmm: male unless the life in progress (or the coming one) is a
+        // female faction look; faction looks off = winmm's looks = male.
+        if (engine::armor_rig::FactionLooksOn()) {
+            const NetPlayer* lp = NetPlayers::Local();
+            const int row = net::audio::effort::core::LookIndex(
+                lp ? lp->LookOrDefault() : nullptr);
+            g_female = row >= 6;   // the authored female rows
+        } else {
+            g_female = false;
         }
         if (!g_scanDone) {
             if (!g_scanning && g_tries < 4) {

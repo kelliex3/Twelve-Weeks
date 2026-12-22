@@ -1,6 +1,7 @@
 // ported from tools/ext/melee_exchange.c (the state machine / wire core)
 
 #include "gameplay/melee/duel/melee-exchange.hpp"
+#include "gameplay/melee/dodge/melee-qte.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -156,7 +157,7 @@ namespace gameplay::melee_exchange {
                 g.comboUntil = now + kComboMs;
             } else {
                 g_sink->Log("mex: exchange ended after the final blow");
-                g_sink->EndQte();
+                g_sink->EndQte(static_cast<uint8_t>(g.slot));
                 g.role = kIdle;
                 g.beat = kNone;
             }
@@ -246,7 +247,7 @@ namespace gameplay::melee_exchange {
         g.resPending = false;
         g.startPending = true;
         g.startAt = now + 70;
-        g_sink->BeginQte(kAttacker);
+        g_sink->BeginQte(kAttacker, static_cast<uint8_t>(g.slot));
         SendStart();
         return true;
     }
@@ -391,7 +392,7 @@ namespace gameplay::melee_exchange {
             g.fired = false;
             g.resPending = false;
             if (!cont)
-                g_sink->BeginQte(kDefender);
+                g_sink->BeginQte(kDefender, static_cast<uint8_t>(g.slot));
             SendAck(from, uid, true, 0);
             return true;
         }
@@ -481,6 +482,7 @@ namespace gameplay::melee_exchange {
                     + g.lat + g_sink->OnewayMs(slot) + 220);
             } else if (g.beat == kCombo && inputPressed) {
                 // The next punch of the combo (blow+1) becomes a new ENGAGE.
+                gameplay::melee_qte::Press(static_cast<uint32_t>(slot), now);
                 uint8_t next = g.blow + 1;
                 Engage(now, slot, g.wcls, g_sink->OnewayMs(slot));
                 if (g.role == kAttacker)
@@ -511,7 +513,7 @@ namespace gameplay::melee_exchange {
         uint64_t pairCool[kMaxPeers];
         std::memcpy(pairCool, g.pairCool, sizeof pairCool);
         if (g.role != kIdle && g_sink) {
-            g_sink->EndQte();
+            g_sink->EndQte(slot);
             if (why)
                 g_sink->Log(why);
         }
@@ -528,6 +530,9 @@ namespace gameplay::melee_exchange {
     }
 
     void OnLeftMatch() { Reset("mex: left the match", false, false); }
+
+    int CurrentSlot() noexcept { return g.slot; }
+    int CurrentBlow() noexcept { return g.blow; }
 
     Role CurrentRole() noexcept { return g.role; }
     Beat CurrentBeat() noexcept { return g.beat; }

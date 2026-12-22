@@ -553,6 +553,37 @@ namespace net::match::explosives2013 {
         TickFire();
     }
 
+    namespace {
+        uint8_t KindOfProjectile(uint64_t sid) noexcept
+        {
+            if (!sid) return core::kNone;
+            if (sid == SID("molotov")) return core::kMolo;
+            if (sid == SID("pipe-bomb") || sid == SID("pipe-bomb-explosion")) return core::kNail;
+            if (sid == SID("stun-bomb") || sid == SID("smoke-bomb")) return core::kStun;
+            return core::kNone;
+        }
+    }
+
+    void NoteRemoteBurst(uint8_t slot, const float pos[3], uint64_t projectileSid)
+    {
+        if (!pos || Off() || OldMolotov()) return;
+        const uint8_t kind = KindOfProjectile(projectileSid);
+        if (kind == core::kNone) {
+            TO1_LOG("[EXP2013] peer slot %u burst with unknown projectile %llx - ignored\n",
+                slot, static_cast<unsigned long long>(projectileSid));
+            return;
+        }
+        Burst b;
+        b.kind = kind;
+        b.thrower = slot;
+        b.ms = Ms();
+        std::memcpy(b.pos, pos, sizeof b.pos);
+        PushBurst(b);
+        TO1_LOG("[EXP2013] peer slot %u %s burst at %.1f %.1f %.1f queued\n",
+            slot, KindName(kind), static_cast<double>(pos[0]),
+            static_cast<double>(pos[1]), static_cast<double>(pos[2]));
+    }
+
     void OnEvent(uint8_t senderSlot, const uint8_t* data, uint8_t size)
     {
         if (!data) return;

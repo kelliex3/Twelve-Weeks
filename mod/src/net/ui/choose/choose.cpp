@@ -62,6 +62,7 @@ namespace net::ui::choose {
             MENU2::POP_PAGE(MenuStack::hudMenuStack, 0);
         TO1_LOG("choose: page closed (%s)\n", why);
         Reset();
+        g_closedAt = ::engine::frame::Ms();   // ext g_side_closed_at
     }
 
 
@@ -251,5 +252,7 @@ namespace net::ui::choose {
         net::clan::end::Reset();
         g = Runtime{};
     }
+
+    uint64_t ClosedAtMs() { return g_closedAt; }
 
 } // namespace net::ui::choose

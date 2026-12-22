@@ -1,5 +1,6 @@
 // ported integration seams for the pure melee cores (see melee-bridge.hpp)
 
+#include "net/match/weapons/explosives2013.hpp"
 #include "engine/core/math.hpp"
 #include "net/protocol/features/melee-bridge.hpp"
 
@@ -28,6 +29,8 @@
 #include "net/game/replication/net-replication.hpp"
 #include "net/protocol/features/hit-rel.hpp"
 #include "net/match/presentation/bloodbuild-core.hpp"
+#include "net/match/presentation/bloodbuild.hpp"
+#include "net/audio/bladesfx.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "net/match/player/net-player.hpp"
@@ -48,6 +51,7 @@
 #include "net/protocol/features/melee-hit-react.hpp"
 #include "gameplay/melee/dodge/melee-qte.hpp"
 #include "gameplay/melee/duel/melee-exchange.hpp"
+#include "gameplay/melee/env/melee-pace.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 #include "gameplay/melee/env/melee-tell.hpp"
 #include "net/protocol/features/wpnbreak.hpp"
@@ -64,7 +68,7 @@ namespace net::match::melee_bridge {
 
         uint64_t ClockMs()
         {
-            const double ms = engine::frame::Ms();
+            const double ms = ::engine::frame::Ms();
             return ms > 0.0 ? static_cast<uint64_t>(ms) : 0ull;
         }
 
@@ -154,7 +158,11 @@ namespace net::match::melee_bridge {
             {
                 Send(NEVT_ARMOR_HIT, armor, 11, dest);
             }
-            void SendPlainBurst(uint8_t, const uint8_t*, uint8_t) override {} // no molotov opcode
+            void SendPlainBurst(uint8_t dest, const uint8_t* buf, uint8_t len) override
+            {
+                if (!buf || len < sizeof(BombBurstMsg)) return;
+                Send(NEVT_BOMB_BURST, buf, len, dest);
+            }
             void ApplyHit(uint8_t from, const uint8_t hit[0x16]) override
             {
                 ApplyHitPayload(from, hit);
@@ -164,7 +172,13 @@ namespace net::match::melee_bridge {
                 // the ext armour owner: pools, HUD / FX, the broadcast
                 gameplay::armor::HitRecv(from, armor, 11);
             }
-            void ApplyBurst(uint8_t, const uint8_t*, uint8_t) override {} // ext burst decoder not ported
+            void ApplyBurst(uint8_t from, const uint8_t* buf, uint8_t len) override
+            {
+                if (!buf || len < sizeof(BombBurstMsg)) return;
+                BombBurstMsg m{};
+                std::memcpy(&m, buf, sizeof m);
+                net::match::explosives2013::NoteRemoteBurst(from, m.pos, m.projectileSid);
+            }
             void Log(const char* text) override { melee_bridge::Log(text); }
         };
 
@@ -224,9 +238,9 @@ namespace net::match::melee_bridge {
         class HitReactBridge final : public gameplay::melee_hit_react::Sink {
         public:
             uint64_t Ms() override { return ClockMs(); }
-            // The SP clip table (melee_hitreact_rm.h) is private / unported, so we cannot pick a
-            // reaction of our own. A peer's 0x9A still carries a real clip sid, which the receive
-            // path below animates on its puppet.
+            // The reaction pool is in gameplay/melee-hit-react.cpp (PickPoolClip); a peer's
+            // 0x9A still carries a real clip sid, which the receive path animates on its
+            // puppet.
             bool PickClip(const gameplay::melee_hit_react::Blow& blow, int strength,
                           bool twoHanded, uint64_t avoidSid, uint64_t* sidOut,
                           uint16_t* cutMsOut, int* strengthOut) override
@@ -286,6 +300,12 @@ namespace net::match::melee_bridge {
                 if (body)
                     StopSid(body, sid, blendSec);
             }
+            // The deferred blade / blunt cut: recorded when the reaction is predicted,
+            // played when the victim's HITREACT2 confirms the blow landed (ext bfx_defer /
+            // bfx_confirm).
+            struct BfxPend { uint8_t slot = 0xff; uint64_t ent = 0, ms = 0; bool sharp = false; };
+            BfxPend g_bfx;
+
             void PainSound(uint8_t slot, int strength, bool sharp) override
             {
                 static const char* const SH[3] = {
@@ -298,6 +318,8 @@ namespace net::match::melee_bridge {
                 static uint64_t last[kMaxNetPlayers] = {};
                 const int i = slot < kMaxNetPlayers ? slot : 0;
                 const uint64_t now = ClockMs();
+                if (slot < kMaxNetPlayers)
+                    g_bfx = BfxPend{ slot, body, now ? now : 1, sharp };
                 if (!body || ::engine::flag::Present("t2r-no-melee-pain-vox.txt")
                     || (last[i] && now - last[i] < 350))
                     return;
@@ -322,7 +344,23 @@ namespace net::match::melee_bridge {
                 lastEnt = body; lastMs = now;
                 AUDIO::PLAY_SOUND_AT_JOINT(SID(pn), body, SID("headb"), 0, 0);
             }
-            void HitFxConfirm(uint8_t) override {}  // blade / blunt FX confirm needs the contact FX
+            void HitFxConfirm(uint8_t slot) override
+            {
+                if (g_bfx.slot != slot || !g_bfx.ms) return;
+                const uint64_t now = ClockMs();
+                const uint64_t ent = BodyOf(slot);
+                if (now - g_bfx.ms >= 900 || ent != g_bfx.ent) { g_bfx = BfxPend{}; return; }
+                if (g_bfx.sharp)
+                    net::audio::bladesfx::CuePlay(BC_M_TORSO,
+                        net::audio::bladesfx::Master(), ent, nullptr,
+                        "blade fx confirmed");
+                net::match::bloodbuild::NoteMeleeBlow(static_cast<int>(slot),
+                    g_bfx.sharp);
+                TO1_LOG("[MELEE] hit fx confirmed on slot %u (%s) %llu ms after the contact\n",
+                    slot, g_bfx.sharp ? "blade" : "blunt",
+                    static_cast<unsigned long long>(now - g_bfx.ms));
+                g_bfx = BfxPend{};
+            }
             bool PredBlocked(uint8_t slot) override
             {
                 // the peer's down / paired-move state forbids a predicted reaction
@@ -389,10 +427,48 @@ namespace net::match::melee_bridge {
             void Log(const char* text) override { melee_bridge::Log(text); }
             void PlayFreeSwing() override { ::engine::pad::Press("melee-attack", 40); }
             void FireSwing() override { ::engine::pad::Press("melee-attack", 40); }
-            void ReplayHit(uint8_t) override {} // the engine-held contact replay needs the contact hook
-            void PlayMiss() override {}         // the attacker's stumble / momentum needs that hook too
-            void BeginQte(uint8_t) override {}  // QTE system not ported
-            void EndQte() override {}
+            void ReplayHit(uint8_t) override
+            {
+                if (m_heldSlot < 0) return;
+                const uint64_t now = ClockMs();
+                if (!m_heldAt || now - m_heldAt > 2000) { ClearHeld(); return; }
+                net::match::hitrel::SendHit(m_heldHit, sizeof m_heldHit,
+                    static_cast<uint8_t>(m_heldSlot));
+                TO1_LOG("[MELEE] held contact replayed on slot %d %llu ms after the contact\n",
+                    m_heldSlot, static_cast<unsigned long long>(now - m_heldAt));
+                ClearHeld();
+            }
+            void PlayMiss() override
+            {
+                // ext mdg_attacker_missed: the dodged blow costs the attacker
+                // its recovery window (the stumble / momentum rule).
+                gameplay::melee_pace::NoteDodged();
+            }
+            void BeginQte(uint8_t role, uint8_t slot) override
+            {
+                using namespace gameplay::melee_qte;
+                Begin(slot, role == gameplay::melee_exchange::kAttacker
+                    ? Kind::kCombo : Kind::kDodge);
+            }
+            int      m_heldSlot = -1;
+            uint64_t m_heldAt = 0;
+            uint8_t  m_heldHit[0x16]{};
+
+            void EndQte(uint8_t slot) override
+            {
+                gameplay::melee_qte::HidePrompt(slot);
+                ClearHeld();
+            }
+
+            // The engine-held contact: OnLocalHit hands it here and ReplayHit
+            // sends it once the victim's verdict says HIT (ext mex hold / release).
+            void NoteHeld(uint8_t slot, const uint8_t hit[0x16])
+            {
+                m_heldSlot = slot;
+                m_heldAt = ClockMs();
+                std::memcpy(m_heldHit, hit, sizeof m_heldHit);
+            }
+            void ClearHeld() { m_heldSlot = -1; m_heldAt = 0; }
         };
 
         // melee-dodge's window narrowing: the exchange / duel cores are pure and already feed
@@ -530,6 +606,14 @@ namespace net::match::melee_bridge {
             return;
         uint8_t hit[0x16];
         std::memcpy(hit, damage, sizeof hit);
+        // A running exchange as attacker holds our contact until the victim's
+        // verdict (HIT replays it through ReplayHit, DODGED plays the miss).
+        if (gameplay::melee_exchange::CurrentRole() == gameplay::melee_exchange::kAttacker
+            && gameplay::melee_exchange::Contact(ClockMs(), victimSlot,
+                   static_cast<uint8_t>(gameplay::melee_exchange::CurrentBlow()), false)) {
+            s_exchange.NoteHeld(victimSlot, hit);
+            return;
+        }
         net::match::hitrel::SendHit(hit, sizeof hit, victimSlot);
 
         // DUEL PIN: our duel blow landing on the partner may start a PIN when a wall is
@@ -704,6 +788,16 @@ namespace net::match::melee_bridge {
                 e.fn(a);
                 return;
             }
+        // Nothing in the table owns it: say so once per type (a newer peer's
+        // event should be visible, not silently dropped).
+        static int s_unknownN = 0;
+        static uint8_t s_unknown[64]{};
+        if (type < sizeof s_unknown && !s_unknown[type] && s_unknownN < 20) {
+            s_unknown[type] = 1;
+            ++s_unknownN;
+            TO1_LOG("[MELEE] unhandled event type 0x%02x from slot %u (%u bytes)\n",
+                type, sender, size);
+        }
     }
 
     void Reset()

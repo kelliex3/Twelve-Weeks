@@ -34,9 +34,11 @@
 // Ported too: the flag-0x04 late-join query (ext JipLateQuery / JipAsk(4, ...)): four
 // tries 1.5 s apart in substates 4 / 5 / 6, neutral clock / team fields, and the 0xE5
 // trailing wave byte's bit 1 (joined a running match) / bit 2 (back into the match we
-// left). A query's reply is not published as a roster poll. Honest gate: kit carry's
-// take / give half (upgrades, armour, purchasable, utilities, parts) is still ext-owned
-// because those state readers are not ported; only the read-only wire decision is here.
+// left). A query's reply is not published as a roster poll. Kit carry's take / give
+// halves are ported for the mod-owned state: armour (gameplay::armor), the parts
+// balance (gameplay::purchase) and the carried utilities (the native player
+// inventory). Upgrades / purchasable have no native state readers yet, so they
+// are not carried.
 
 namespace net::jip {
 

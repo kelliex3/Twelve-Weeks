@@ -4,6 +4,7 @@
 #include "engine/types/process.hpp"
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 // Typed views of the animation runtime objects anim-fx reads (tools/ext's
 // animation effect track and the joint-modifier grip gate). Only the fields the
@@ -176,7 +177,31 @@ namespace engine::types {
         std::uint8_t   reserved1a[0x20 - 0x1a];
         std::uint32_t  bindPoseOff;// +0x20
         std::uint32_t  floatOff;   // +0x24
+
     };
+
+    // The variable blocks the hierarchy offsets point at: plain fields, so a
+    // consumer reads bindPose / floats instead of adding raw offsets.
+    struct AnimHierarchyBlocks : EngineObject {
+        const LocalPoseEntry* bindPose = nullptr;   // null when the header has none
+        const float*          floats   = nullptr;   // null when the header has none
+        std::uint16_t         jointCount = 0;
+        std::uint16_t         floatCount = 0;
+    };
+
+    [[nodiscard]] inline AnimHierarchyBlocks BlocksOf(const AnimHierarchy& h) noexcept
+    {
+        AnimHierarchyBlocks b;
+        b.jointCount = h.jointCount;
+        b.floatCount = h.floatCount;
+        if (h.bindPoseOff)
+            b.bindPose = reinterpret_cast<const LocalPoseEntry*>(
+                reinterpret_cast<const std::uint8_t*>(&h) + h.bindPoseOff);
+        if (h.floatOff)
+            b.floats = reinterpret_cast<const float*>(
+                reinterpret_cast<const std::uint8_t*>(&h) + h.floatOff);
+        return b;
+    }
     static_assert(offsetof(AnimHierarchy, id) == 0x04);
     static_assert(offsetof(AnimHierarchy, jointCount) == 0x12);
     static_assert(offsetof(AnimHierarchy, floatCount) == 0x14);

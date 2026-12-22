@@ -13,8 +13,10 @@
 // particle / decal path stays with the engine. No network message: every screen
 // reads the same paired move and schedule.
 //
-// There is still no native gunexec_aim.h producer, so an exec is inert until a
-// producer stamps paired::BeginGunExec* / SetShotSchedule().
+// SCOPE-OUT (private data): there is still no native gunexec_aim.h producer and the
+// GUNEXEC pair / aim / shot-schedule data is private (tools/ext/GENERATED.md), so
+// an exec is inert until a producer stamps paired::BeginGunExec* /
+// SetShotSchedule().
 
 namespace net::match::exec_gore {
 

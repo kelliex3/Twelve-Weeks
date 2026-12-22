@@ -1,5 +1,9 @@
 #include "net/online/session/net-session-internal.hpp"
 
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "net/game/smooth/net-smooth-core.hpp"
+
 namespace net::session::detail {
 
     void NoteEventRingOverflow()
@@ -52,9 +56,17 @@ namespace net::session::detail {
         SendRaw(g_peers[0], NetPacketType::Hello, kInvalidSlot, 0, &hello, sizeof(hello));
         g_lastHelloTime = Now();
     }
+    // Host relay dedup (ext netsmooth.c ns_dd_t, core in net-smooth-core.hpp):
+    // winmm's SendPhase re-sends every other player's last state every frame; a
+    // repeated (peer, sender, seq) is dropped, one keepalive every 250 ms.
+    // t2r-no-relay-dedup.txt = off.
+    static ::net::netsmooth::core::RelayDedup s_relayDedup;
+
     void SendPhase()
     {
         float now = Now();
+        const bool dedupOff = engine::flag::Present("t2r-no-relay-dedup.txt", 120);
+        const uint64_t nowMs = static_cast<uint64_t>(now * 1000.0f);
 
         static PlayerNetState myState;
         const bool captured = replication::CaptureLocalState(myState);
@@ -110,6 +122,8 @@ namespace net::session::detail {
                     NetPlayer& rp = NetPlayers::BySlot(r);
                     if (!rp.active || !rp.hasState) continue;
                     rp.stateNew.eventBytes = 0;
+                    if (!s_relayDedup.Allow(peer.slot, r, rp.lastSequence, nowMs, dedupOff))
+                        continue;
                     SendRaw(peer, NetPacketType::State, static_cast<uint8_t>(r), rp.lastSequence,
                         &rp.stateNew, NetStateWireSize(0));
                 }

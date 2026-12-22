@@ -118,13 +118,7 @@ namespace net::ui::gearup13 {
     }
     void DenyNote(const char* msg)
     {
-        const uint64_t now = ::engine::frame::Ms();
-        if (now - g_lastDeny >= 300) {
-            g_lastDeny = now;
-            Sfx("sfx-menu-error");
-        }
-        if (!net::denynote::Show(msg, 3.0f))
-            net::notify::Push(net::notify::NTF_WARN, msg, 3.0f);
+        net::denynote::Deny(msg);
     }
     void DenyLp(const char* name, int cost, int left)
     {

@@ -38,7 +38,6 @@ namespace net::name_rim {
         RimState g_lobby[core::kRows];
         RimState g_score[core::kRows];
         uint64_t g_next = 0;
-        int      g_roleOverride = 0;    // test / producer seam; clan state wins at 0
 
         bool Off()
         {
@@ -125,11 +124,6 @@ namespace net::name_rim {
 
     } // namespace
 
-    void SetOwnRole(int role)
-    {
-        g_roleOverride = role >= 0 && role <= social::kRankMaxRole ? role : 0;
-    }
-
     void Tick(uint64_t now)
     {
         if (!core::ShouldTick(now, g_next)) return;
@@ -137,7 +131,7 @@ namespace net::name_rim {
 
         const bool off = Off();
         const uint64_t gen = engine::widget::TopPage();
-        const int ownRole = g_roleOverride ? g_roleOverride : ::net::clan::OwnRole();
+        const int ownRole = ::net::clan::OwnRole();
         const char* local = ::net::session::LocalName();
 
         // Lobby rows (MP menu / find match). In a match the page is gone; a new

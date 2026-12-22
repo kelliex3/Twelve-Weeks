@@ -39,9 +39,10 @@ namespace net::friends13::detail {
             // rRk/rRn leaves come from rank_badge_widgets.py; absent widgets are inert.
             RowPath(p, sizeof p, col, i, "Rk");
             RowPath(rp, sizeof rp, col, i, "Rn");
+            const auto& cl = ::net::clan::Get();
             const bool hasBadge = mine
-                ? ::net::rank_badge::DrawBadgeRole(p, rp, name, playerRow,
-                    ::net::clan::OwnRole())
+                ? ::net::rank_badge::DrawMe(p, rp, cl.ok ? cl.rk : 0,
+                    cl.ok ? cl.wk : 0, ::net::clan::OwnRole())
                 : ::net::rank_badge::DrawBadge(p, rp, name, playerRow);
             RowPath(p, sizeof p, col, i, "Nm");
             engine::widget::Pivot(engine::widget::Page(p),

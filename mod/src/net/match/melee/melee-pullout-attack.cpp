@@ -1,4 +1,6 @@
 #include "engine/core/math.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/script/world/raycast.hpp"
 #include "net/match/melee/melee-pullout-bridge-internal.hpp"
 
 namespace net::match::melee_pullout_bridge::detail {
@@ -45,9 +47,51 @@ namespace net::match::melee_pullout_bridge::detail {
                  ? static_cast<uint64_t>(p.npcSid) : 0;
         }
 
+        // COVER detour (ext pul_cover_tick): a prone victim under a vehicle /
+        // low roof is accepted from any bearing. One async upward ray per
+        // prone puppet near us, answered a frame later and kept 1.5 s.
+        struct CoverProbe {
+            uint64_t job = 0, kickMs = 0, tsMs = 0;
+            bool     covered = false, valid = false;
+        };
+        CoverProbe gCover[kMaxNetPlayers];
+
+        bool CoverOff()
+        {
+            return engine::flag::Present("t2r-pullout-cover-off.txt", 120);
+        }
+        bool Covered(int slot, uint64_t now)
+        {
+            if (slot < 0 || slot >= kMaxNetPlayers || CoverOff()) return false;
+            const CoverProbe& c = gCover[slot];
+            return c.valid && c.covered && now - c.tsMs < 1500;
+        }
+        void CoverTick(int slot, const NetPlayer& p, uint64_t now)
+        {
+            if (slot < 0 || slot >= kMaxNetPlayers || CoverOff()) return;
+            CoverProbe& c = gCover[slot];
+            if (c.job) {
+                const float t = engine::raycast::RayT(c.job);
+                c.job = 0;
+                if (t >= 0.0f) {
+                    c.covered = t < 1.0f;
+                    c.valid = true;
+                    c.tsMs = now;
+                }
+            }
+            if (!c.job && now - c.kickMs >= 170) {
+                c.kickMs = now;
+                const float from[3] = { p.stateNew.posX, p.stateNew.posY + 0.15f,
+                                       p.stateNew.posZ };
+                const float to[3] = { from[0], from[1] + 1.45f, from[2] };
+                c.job = engine::raycast::KickWorldRay(
+                    Vector3{from[0], from[1], from[2]},
+                    Vector3{to[0], to[1], to[2]},
+                    engine::raycast::kMaskStaticWorld, 0);
+            }
+        }
+
         // Nearest standing enemy inside the ext's 2.5 m / 55 deg behind cone.
-        // A cover/path detour is not ported; the static-world ray is the only
-        // conservative gate, and an unanswered ray stays optimistic.
         int FindTarget()
         {
             const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
@@ -59,16 +103,26 @@ namespace net::match::melee_pullout_bridge::detail {
                 if (!PeerValid(slot) || NetPlayers::SlotIsFriendly(slot) ||
                     !core::CooldownReady(now, gCool[slot]))
                     continue;
+                CoverTick(slot, p, now);
+                const bool cov = Covered(slot, now);
                 const float dx = p.stateNew.posX - me.Position.x;
                 const float dz = p.stateNew.posZ - me.Position.z;
                 const float dy = (p.stateNew.posY + core::kProneHead) -
                                  (me.Position.y + 1.0f);
-                const float d2 = dx * dx + dy * dy + dz * dz;
+                float d2 = dx * dx + dy * dy + dz * dz;
+                if (cov) {
+                    // the root sits deep under the vehicle: nearest of root / head
+                    const float hx = p.stateNew.posX - me.Position.x;
+                    const float hy = p.stateNew.posY - (me.Position.y + 1.0f);
+                    const float hz = p.stateNew.posZ - me.Position.z;
+                    const float dHead = hx * hx + hy * hy + hz * hz;
+                    if (dHead < d2) d2 = dHead;
+                }
                 if (!::engine::math::IsFinite(d2) || d2 >= bestDist)
                     continue;
                 const float yaw = YawFromState(p.stateNew);
                 const float backX = -std::sin(yaw), backZ = -std::cos(yaw);
-                if (!core::BehindCone(me.Position.x, me.Position.z,
+                if (!cov && !core::BehindCone(me.Position.x, me.Position.z,
                                      p.stateNew.posX, p.stateNew.posZ,
                                      backX, backZ, false))
                     continue;

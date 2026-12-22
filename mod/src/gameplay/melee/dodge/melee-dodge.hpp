@@ -247,6 +247,10 @@ namespace gameplay::melee_dodge {
     // ---- our own press (the defender's side) --------------------------------------------
     // ext MdgtPressNow / mdg_start: consumes a charge, starts the streak and the i-frames and
     // sends MSG_DODGE_PRESS. Returns false when no charge is left or a press is too recent.
+    // SCOPE-OUT (private table): `clipSid` is the contextual dodge clip from the
+    // generated melee_dodge_rm.h (tools/ext/GENERATED.md), which is not in this
+    // tree. Callers pass 0 and the engine's own dodge clip plays; with the header
+    // the chosen clip sid would ride the 0x99 press.
     bool Press(uint64_t nowMs, Direction dir, uint64_t clipSid);
     bool Iframes(uint64_t nowMs);           // ext MdgIframes
     int  Charges() noexcept;                // ext g_mdgCh

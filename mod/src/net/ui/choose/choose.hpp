@@ -17,6 +17,9 @@ namespace net::ui::choose {
   void Tick(uint64_t now);
   void Reset();
 
+  // When the side page last closed (0 = never): the clan-entry holds read it.
+  uint64_t ClosedAtMs();
+
   bool Active();
   int Stage();
   // side_tick's page-up test (the side page is the top of the HUD stack).

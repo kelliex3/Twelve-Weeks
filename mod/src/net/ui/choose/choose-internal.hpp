@@ -41,6 +41,9 @@
 
 namespace net::ui::choose {
 
+    // ext g_side_closed_at: when the side page last closed (the clan-entry holds).
+    inline uint64_t g_closedAt = 0;
+
 
     using namespace core;
 

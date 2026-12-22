@@ -86,16 +86,16 @@ void NetSnapNodeService() {
         // all-zero quaternions, which is non-finite once normalised - and this project already
         // has an IsFinite assert crash on record. Bind pose renders cleanly if a capture is ever
         // partial or missing.
-        const uint32_t bindOff = hrv->bindPoseOff;
-        const uint32_t floatOff = hrv->floatOff;
-        if (!bindOff) continue;                                     // no bind pose -> refuse
-        memcpy(pJ, reinterpret_cast<const uint8_t*>(hrv) + bindOff, sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
-        memset((uint8_t*)pJ + sizeof(engine::types::LocalPoseEntry) * (size_t)nJ, 0,
-            sizeof(engine::types::LocalPoseEntry));            // the slack
+        const engine::types::AnimHierarchyBlocks blocks = engine::types::BlocksOf(*hrv);
+        if (!blocks.bindPose) continue;                             // no bind pose -> refuse
+        std::memcpy(pJ, blocks.bindPose, sizeof(*blocks.bindPose) * blocks.jointCount);
+        std::memset(static_cast<uint8_t*>(pJ) + sizeof(*blocks.bindPose) * blocks.jointCount, 0,
+            sizeof(*blocks.bindPose));                          // the slack
         if (cbF) {
-            if (floatOff) memcpy(pF, reinterpret_cast<const uint8_t*>(hrv) + floatOff, sizeof(float) * (size_t)nF);
-            else          memset(pF, 0, sizeof(float) * (size_t)nF);
-            memset((uint8_t*)pF + sizeof(float) * (size_t)nF, 0, sizeof(engine::types::PoseVecMask));
+            if (blocks.floats) std::memcpy(pF, blocks.floats, sizeof(float) * blocks.floatCount);
+            else               std::memset(pF, 0, sizeof(float) * (size_t)nF);
+            std::memset(static_cast<uint8_t*>(pF) + sizeof(float) * (size_t)nF, 0,
+                sizeof(engine::types::PoseVecMask));
         }
         memset(pMc, 0x00, cbM);      // capture: 0x22 writes what it actually validated
 
@@ -116,13 +116,13 @@ void NetSnapNodeService() {
         void* pF2 = cbF ? _aligned_malloc(cbF, 16) : nullptr;
         void* pMc2 = _aligned_malloc(cbM, 16);
         if (!pJ2 || !pMc2 || (cbF && !pF2)) continue;   // leak, never publish
-        memcpy(pJ2, reinterpret_cast<const uint8_t*>(hrv) + bindOff, sizeof(engine::types::LocalPoseEntry) * (size_t)nJ);
-        memset((uint8_t*)pJ2 + sizeof(engine::types::LocalPoseEntry) * (size_t)nJ, 0,
-            sizeof(engine::types::LocalPoseEntry));
+        std::memcpy(pJ2, blocks.bindPose, sizeof(*blocks.bindPose) * blocks.jointCount);
+        std::memset(static_cast<uint8_t*>(pJ2) + sizeof(*blocks.bindPose) * blocks.jointCount, 0,
+            sizeof(*blocks.bindPose));
         if (cbF) {
-            if (floatOff) memcpy(pF2, reinterpret_cast<const uint8_t*>(hrv) + floatOff, 4u * (size_t)nF);
-            else          memset(pF2, 0, 4u * (size_t)nF);
-            memset((uint8_t*)pF2 + 4u * (size_t)nF, 0, 16u);
+            if (blocks.floats) std::memcpy(pF2, blocks.floats, sizeof(float) * blocks.floatCount);
+            else               std::memset(pF2, 0, sizeof(float) * (size_t)nF);
+            std::memset(static_cast<uint8_t*>(pF2) + sizeof(float) * (size_t)nF, 0, 16u);
         }
         memset(pMc2, 0x00, cbM);
         n->b.cap.pJoints = pJ2; n->b.cap.pFloats = pF2; n->b.cap.pMasks = pMc2; n->b.cap.id = id;

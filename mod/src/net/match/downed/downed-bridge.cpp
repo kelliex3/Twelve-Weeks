@@ -5,10 +5,12 @@
 #include "net/match/downed/downed-bridge.hpp"
 
 #include "boot.hpp"
+#include "engine/core/config/flag.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/local-player.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/script/world/raycast.hpp"
+#include "engine/script/anim/anim-prims.hpp"
 #include "engine/script/script.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
@@ -181,7 +183,24 @@ namespace net::match::downed_bridge {
                               "revived by slot%u - 40 hp", reviver);
                 Log(text);
             }
-            void OnPeerState(uint8_t, uint8_t, uint8_t) override {}
+            void OnPeerState(uint8_t slot, uint8_t state, uint8_t downer) override
+            {
+                TO1_LOG("[DOWNED] peer slot%u state %u (downer %u)\n",
+                    static_cast<unsigned>(slot), static_cast<unsigned>(state),
+                    static_cast<unsigned>(downer));
+                if (!NativeOwner() || slot >= kMaxNetPlayers)
+                    return;
+                // ext supine down blend: a peer that went down on its back plays
+                // the get-up half as its go-down when the clip is resident.
+                if (state == downed::kStateDown && downed::PeerSupine(slot)
+                    && !::engine::flag::Present("t2r-no-supine-down.txt", 120)) {
+                    const uint64_t h = NetPlayers::BySlot(slot).npcSid;
+                    constexpr const char* kClip = "supine-idle^crouch-idle";
+                    constexpr float       kCut  = 0.87f;
+                    if (h && ::engine::anim::Len(h, kClip) > kCut + 0.3f)
+                        ::engine::anim::AnimateFrom(h, kClip, 0.2f, 0.0f);
+                }
+            }
         };
 
         bool g_installed = false;

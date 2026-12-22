@@ -112,7 +112,8 @@ namespace net::hooks {
                 blow.cls = weapon ? gameplay::melee_hit_react::kOneHanded
                                   : gameplay::melee_hit_react::kFist;
                 blow.damage = damage;
-                blow.sharp = false;   // melee_hitfx's blade rule (MhfxClass) is not ported
+                blow.sharp = net::match::bloodbuild::MhfxClass(weapon)
+                    == net::match::bloodbuild::kMhfxBlade;   // melee_hitfx's blade rule
                 blow.fistSfx = !weapon;
                 blow.weapon = weapon;
                 gameplay::melee_hit_react::OnBlowDealt(puppet.netSlot, blow, false, false);

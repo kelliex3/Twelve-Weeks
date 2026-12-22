@@ -174,7 +174,7 @@ void NetPlayer::Spawn(Vector3 position, Quaternion rotation)
         int team = -1;
         const int idx = net::match::factionlook::core::ShownOf(
             net::match::factionlook::core::g_state, netSlot, &team);
-        const char* fl = net::match::factionlook::core::LookName(team, idx);
+        const char* fl = engine::armor_rig::FactionLook(team, idx);
         if (fl) look = fl;
     }
     StringId64 npc = ENTITY::SPAWN_ENTITY(SID("starlight-mp-client-1"), // spawner with multispawn

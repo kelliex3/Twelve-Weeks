@@ -30,12 +30,13 @@
 //   MmBackActive()    a FIND MATCH press was refused and the page is being popped
 //                     (ext g_mmBack: party gate + Steam-helper gate)
 //
-// Honest gates: to1/clan13 (the five tabs / PLAYER STATS list) stays ext-owned;
-// the mod only observes that page's stack edges. The 0xE2 wire report also stays
-// ext-owned while the ext is the bridge -- net::clan::ArmPost() latches the mod's
-// page locally at match end and NoteAward() feeds the tally, with no duplicate
-// 0xE2 send. The pre-main-menu EV gates and the mission-meta goal table remain
-// unported and are called out at their sites.
+// Native owners behind these gates: to1/clan13's five tabs and MATCH STATS list
+// are net/social/clan/clan-page-ui.* + clan-page-rules.* (T_OV..T_MS); the 0xE2
+// wire report is net::clan::Report() (retried), with ArmPost() as the local arm
+// while the ext also sends; the pre-main-menu EV gates are net::clan::Offer()
+// (event pending/shown, page up, gear nav, quiet screen, side-closed hold, RPC
+// slot, veil) called from Tick(); and the running mission's goal table is the
+// 0xE9 meta read by EvFill.
 
 namespace net::ui::postmatch {
 

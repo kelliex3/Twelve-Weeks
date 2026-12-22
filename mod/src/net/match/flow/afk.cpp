@@ -1,5 +1,6 @@
 // ported from tools/ext/afk.c
 
+#include "net/ui/gearup13/gearup13.hpp"
 #include "net/match/flow/afk.hpp"
 
 #include <winsock2.h>        // daemon-rpc.hpp uses sockaddr-in types
@@ -88,9 +89,10 @@ namespace net::afk {
             if (g_afk.deadC)
                 return 0;
             // ext: g_tabOpen || g_gu13Up || PlayerMenuActive() == 1 -- menus that are part
-            // of play. GearUpOpen() checks the page name only (the gearup13 feature is
-            // still unported), which is all the ext's g_gu13Up latch reads.
+            // of play. The native GEAR UP owner supplies g_gu13Up (plus the page-name
+            // check for a stock page).
             if (net::gui2::BackpackOpen() || net::gui2::GearUpOpen()
+                || net::ui::gearup13::Active()
                 || net::gui2::PlayerMenuActive() == 1)
                 return 0;
             return 1;

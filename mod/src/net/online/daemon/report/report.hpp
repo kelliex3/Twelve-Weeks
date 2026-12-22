@@ -14,13 +14,18 @@
 //  - `anim-group.rpBox` + `team<t>_row<r>_rpIcon/H` + `to1/pause-menu`
 //   generated widgets (report_widgets.py output) absent; guarded writes fail
 //   closed; `t2r/features/report_icon.py` art not resident;
-//  - `sbteam`/`rankbadge` row-name integration, `mfnr_is_me`, `g_kt_on`
-//   key-catcher, `g_rp_up` chat stand-down, `g_rp.cand` source
-//   `g_rkb_sbn/g_rkb_sbw`, mouse click gate `rp_gate`, pad raw reads, and
-//   `joypad-disable-commands` are partial;
-//  - `engine::text_input::Owner` has no `Report` member; typing is scaffolded;
-//  - `ui_sfx("sfx-select")`, pause page `ch_pause_page`, `hud_menu_up`,
-//   match-substate gate `rp_esc_page` read paths not fully verified;
+//  - (ported) `rp_gate` (the pause menu stands down while the box is shown) and
+//   the `rpIcon`/`rpIconH` scoreboard row integration; both are widget-gated and
+//   inert without the generated GUI pak;
+//  - (ported) `g_rp_up` chat stand-down is net::report::Active() in chat.cpp;
+//  - (ported) `g_rp.cand` sourcing from the scoreboard row names (`g_rkb_sbn`,
+//   gated by `g_rkb_sbw`) with `mfnr_is_me`;
+//  - (ported) `engine::text_input::Owner::Report` owns the typing gate,
+//   `g_kt_on`'s key-catcher, the typed pad reads and `joypad-disable-commands`;
+//  - (ported) `ui_sfx("sfx-select"/"sfx-cycle")`, the pause page `ch_pause_page`,
+//   `hud_menu_up` and the match-substate gate `rp_esc_page` are wired against
+//   their native owners (AUDIO, gui2::MenuUp, widget TopPage, liveness); the
+//   `rpIcon` row that opens the box still needs the generated GUI pak;
 //  - the `#ifdef TO1_REPORT_WIDGETS` generated-pak path is inert without a GUI
 //   pak; nothing fabricated.
 //

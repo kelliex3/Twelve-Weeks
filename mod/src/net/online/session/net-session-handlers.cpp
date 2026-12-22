@@ -1,5 +1,14 @@
 #include "net/online/session/net-session-internal.hpp"
 
+#include "engine/core/config/exe_side.hpp"
+#include "engine/core/config/flag.hpp"
+#include "engine/core/time/frame.hpp"
+#include "net/game/smooth/host-bw-core.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
 namespace net::session::detail {
 
     void HandleHello(const NetPacketHeader& hdr, const uint8_t* body, size_t len,
@@ -245,9 +254,49 @@ namespace net::session::detail {
         NetSetRemoteAnimCmds(hdr.senderSlot, body + offsetof(AnimCmdPayload, data), bits, skelId, epoch, sendMs);
 
         if (g_role == NetRole::Host) {
+            // Host upload budget (ext hostbw.h), default OFF.
+            static net::netsmooth::hostbw::State g_hbw;
+            static bool g_hbwInit = false;
+            if (!g_hbwInit) {
+                g_hbwInit = true;
+                bool on = false;
+                double kb = 600.0;
+                if (engine::flag::Present("t2r-host-bw.txt")) {
+                    on = true;
+                    if (FILE* f = engine::exe_side::Open("t2r-host-bw.txt", "r")) {
+                        char ln[64]{};
+                        if (std::fgets(ln, sizeof ln, f)) {
+                            const double v = std::atof(ln);
+                            if (v >= 1.0) kb = v;
+                        }
+                        std::fclose(f);
+                    }
+                } else if (const char* e = std::getenv("T2R_HOST_BW");
+                           e && *e && std::atof(e) >= 50.0) {
+                    on = true;
+                    kb = std::atof(e);
+                }
+                net::netsmooth::hostbw::Init(g_hbw, on, kb);
+                if (on) TO1_LOG("[NET] host upload budget on: %.0f KB/s\n", kb);
+            }
+            const uint64_t nowMs = engine::frame::Ms();
             for (int s = 1; s < kMaxNetPlayers; ++s) {
                 if (s == hdr.senderSlot) continue;
                 if (!g_peers[s].active) continue;
+                float dist = -1.0f;
+                const NetPlayer& rs = NetPlayers::BySlot(hdr.senderSlot);
+                const NetPlayer& rd = NetPlayers::BySlot(s);
+                if (rs.hasState && rd.hasState) {
+                    const float dx = rs.stateNew.posX - rd.stateNew.posX;
+                    const float dy = rs.stateNew.posY - rd.stateNew.posY;
+                    const float dz = rs.stateNew.posZ - rd.stateNew.posZ;
+                    dist = ::engine::math::Length3(dx, dy, dz);
+                }
+                if (!net::netsmooth::hostbw::Msg7(g_hbw, static_cast<double>(nowMs),
+                        hdr.senderSlot, s, dist,
+                        static_cast<uint32_t>(bodyLen + sizeof(NetPacketHeader)),
+                        g_txBytes))
+                    continue;
                 SendRaw(g_peers[s], NetPacketType::AnimCmd, hdr.senderSlot, hdr.sequence, body, bodyLen);
             }
         }

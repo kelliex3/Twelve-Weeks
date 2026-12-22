@@ -176,7 +176,8 @@ namespace net::ui::match_flow {
         std::snprintf(g.lsLastPic, sizeof g.lsLastPic, "%s", pic);
 
         LsTxt("t2r.loading.ldMap", core::MapName(map));
-        LsTxt("t2r.loading.ldMode", core::ModeLabel());
+        LsTxt("t2r.loading.ldMode",
+            core::ModeLabel(net::interrogation::Active() ? 1 : 0));
         char cat[64];
         core::TipCatText(cat, sizeof cat, tip);
         LsDbText(g.lsTipCatDb, "t2r.loading.ldTipCat", "t2r.loading.ldTipCatB",

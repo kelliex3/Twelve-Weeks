@@ -5,12 +5,10 @@
 // of the ext's clip<->real move-time mapping (`ExtraTotal = 1632.256809 ms`,
 // kill at clip 4600 -> real 7983.86 s-shifted). 
 //
-// Honest gap: there is NO native animation-speed signal (no `iw_tick` clock
-// pull, no `gx_melee_begin`/`ex_begin` exec-camera hook, no paired hook that
-// advances `g_iw.base`; the native paired move clock is already real ms). So
-// `Warped()` stays FALSE and the intwarp owner applies no slow-down: the pure
-// mapping is present for a future producer that can report an animation-slowed
-// signal. Wiring point: net::audio::intvox sets `BeginIn::warped`.
+// The native animation-speed signal is the interrogation owner's paired
+// segment speed (interrogation.cpp: NoteAnimSpeed(ps.speed) + AdvanceBase on the
+// paired clock, Begin at the hold start). `Warped()` is live once that speed is
+// not 1.0. net::audio::intvox reads it for `BeginIn::warped`.
 //
 // No engine, audio, network or clock of its own; every query forwards to core.
 

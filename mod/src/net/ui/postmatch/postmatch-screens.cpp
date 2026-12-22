@@ -23,6 +23,7 @@
 #include "net/audio/world/pmsfx.hpp"
 #include "net/match/flow/match-liveness.hpp"
 #include "net/online/daemon/clan-state.hpp"
+#include "net/social/mission.hpp"
 #include "net/social/clan/clan-page-data.hpp"
 #include "net/social/ui/rank-badge.hpp"
 #include "net/ui/nrui/nrui.hpp"
@@ -844,7 +845,12 @@ namespace net::ui::postmatch {
                 // the exact survivors each tier brings, the result the tier %.
                 const int csz = c.h + c.hu + c.s;
                 for (int k = 0; k < 3; ++k) {
-                    const int goal = 0;  // no mission-meta producer in mod/ yet
+                    // ext EvFill: the running mission's tier goal from the 0xE8/0xE9
+                    // meta, else 0 (the announcement shows the survivor growth).
+                    int goal = 0;
+                    if (const auto& meta = net::clan::mission::MetaState();
+                        meta.ok && meta.mi)
+                        goal = net::ui::match_flow::core::MissionGoalM(meta, meta.mi, k);
                     const int grow = mode == 1 && csz > 0 ? MisGrowth(csz, k) : 0;
                     std::snprintf(p, sizeof p, "anim-group.evChip%d.evChip%dBig", k, k);
                     if (goal) EvChipBig(b, sizeof b, k);

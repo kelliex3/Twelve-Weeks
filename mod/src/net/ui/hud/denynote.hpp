@@ -10,14 +10,18 @@
 //
 // Widgets: denynote_widgets.py. Tick() runs once per frame from boot::FrameTick.
 //
-// NOTE: the ext's callers (ui_deny, gunlimit.c gl_say) are not ported yet, so nothing in
-// the mod calls Show() at present -- the API is in place for when they land.
+// Deny() is the ext's shared ui_deny: the menu-error sound (one per 300 ms) plus
+// the notice. gunlimit.c's gl_say and gearup13 both feed it.
 
 namespace net::denynote {
 
     // Show a refusal notice. Returns true when it shows (the caller sends no plain line),
     // false when there are no widgets for it.
     bool Show(const char* msg, float secs);
+
+    // ext ui_deny: one denied sound per 300 ms plus the refusal notice (the
+    // panel, else the styled notification). A null / empty message only buzzes.
+    void Deny(const char* msg);
 
     void Tick();       // ext FeatureDenynote
 

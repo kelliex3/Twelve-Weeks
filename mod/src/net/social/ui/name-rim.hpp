@@ -17,8 +17,8 @@
 //     eight team%d_row%d_name texts it writes itself. No second settext hook is
 //     installed: engine::widget's single observer cannot see the DC-driven writes.
 //     A GUI pak without the generated nmRim clones makes every rim write inert.
-//   * Our own role comes from net::clan::OwnRole() (0xBF/0xE1 state); SetOwnRole
-//     is a producer / test override and stays inert at 0.
+//   * Our own role comes from net::clan::OwnRole() (0xBF/0xE1 state); there is no
+//     separate override to go stale.
 //   * The ext's 128-slot ring of engine writes to unknown row handles is not
 //     ported. It exists only because the ext sees winmm's single early row write
 //     through a global settext twin at exe+0x180064450 but resolves row handles
@@ -36,9 +36,6 @@ namespace net::name_rim {
     // Drive the rim poll. Call once per frame (boot FrameTick); it self-throttles
     // to every 150 ms like the ext.
     void Tick(uint64_t now);
-
-    // Set our own role (0 none .. 4 lead dev) when a clan-state reader is ported.
-    void SetOwnRole(int role);
 
     void Reset();
 

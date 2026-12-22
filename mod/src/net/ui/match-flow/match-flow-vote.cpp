@@ -313,7 +313,8 @@ namespace net::ui::match_flow {
         int week = 0, day = 0;
         core::WeekOf(d, week, day);
         nrui::Week(week, day, d);
-        Txt("anim-group.vote.voteSub", core::ModeLabel());
+        Txt("anim-group.vote.voteSub",
+            core::ModeLabel(net::interrogation::Active() ? 1 : 0));
 
         const int v3[3] = { c.h, c.hu, c.s };
         const int tot = core::SurvivorTotal(c.h, c.hu, c.s);

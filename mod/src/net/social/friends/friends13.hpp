@@ -32,8 +32,8 @@
 // and engine::text_input owns the one keyboard hook / raw-input gate. SEARCHING rows
 // are cut at hook time, MATCH FOUND names come from the read-only roster, and the
 // lobby object writes already owned by engine::lobby are left there. The scoreboard's
-// pink rim is owned by net/social/ui/name-rim.cpp and the own-badge clan 0xE1 role is
-// native here (DrawBadgeRole). MESSAGES visuals depend
+// pink rim is owned by net/social/ui/name-rim.cpp and the own-badge clan 0xE1 role and rank / weeks are
+// native here (rank_badge::DrawMe). MESSAGES visuals depend
 // on the anim-group.msg widget defs of friends13_widgets.py: absent in this pak, every
 // widget path resolves through engine::widget and stays inert. The party / search state
 // itself is fully native (parsed from the daemon) and drives requeue + the search gate.

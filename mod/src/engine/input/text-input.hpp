@@ -29,6 +29,7 @@ namespace engine::text_input {
         Chat    = 1,
         Friends = 2,
         GearUp  = 3,
+        Report  = 4,
     };
 
     struct Key {

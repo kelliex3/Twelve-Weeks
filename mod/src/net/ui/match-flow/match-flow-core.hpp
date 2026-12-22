@@ -1,5 +1,6 @@
 #pragma once
 
+#include "net/match/modes/interrogation/interrogation.hpp"
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -180,7 +181,12 @@ namespace net::ui::match_flow::core {
     }
 
     // modepick's label is unported; the ext default is the honest fallback.
-    [[nodiscard]] inline const char* ModeLabel() noexcept { return "SUPPLY RAID"; }
+    // modepick's two modes; the caller passes the live mode (0 supply raid,
+    // 1 interrogation) so this core stays engine-free.
+    [[nodiscard]] inline const char* ModeLabel(int mode = 0) noexcept
+    {
+        return mode == 1 ? "INTERROGATION" : "SUPPLY RAID";
+    }
 
     // feature_matchflow's countdown -> stage table. `code` is the lobby's
     // +0x1b8 int while phase == 2 (phase / substate gating lives in the owner).

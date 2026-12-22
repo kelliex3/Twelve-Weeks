@@ -22,6 +22,20 @@
 
 namespace net::denynote {
 
+    void Deny(const char* msg)
+    {
+        const uint64_t now = ::engine::frame::Ms();
+        static uint64_t last = 0;
+        if (now - last >= 300) {
+            last = now;
+            AUDIO::PLAY_SOUND(SID("sfx-menu-error"));
+        }
+        if (!msg || !msg[0])
+            return;
+        if (!Show(msg, 3.0f))
+            net::notify::Push(net::notify::NTF_WARN, msg, 3.0f);
+    }
+
     namespace {
 
         enum {

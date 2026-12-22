@@ -38,9 +38,8 @@ namespace net::rank_badge {
 
     // ext rank_ui_role / rkb_draw_me: the role-tinted badge. DrawBadgeRole is the
     // full rkb_draw with an explicit role override (ext takes it from the 0xBF row);
-    // DrawMe draws OUR badge from supplied rank / weeks / role. Honest gate: the mod
-    // has no clan 0xE1 reader and draws no own-row badge, so DrawMe is the gate for a
-    // future consumer -- today every caller uses DrawBadge and role comes from 0xBF.
+    // DrawMe draws OUR badge from the clan state's rank / weeks and the 0xE1 role;
+    // friends13's own row is its consumer.
     bool DrawBadgeRole(const char* iconPath, const char* numPath, const char* name,
         bool playerRow, int role);
     bool DrawMe(const char* iconPath, const char* numPath, int rk, int wk, int ownRole);

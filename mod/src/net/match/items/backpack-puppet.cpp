@@ -1,3 +1,4 @@
+#include "net/match/flow/factionlook-core.hpp"
 #include "engine/core/math.hpp"
 #include "net/match/items/backpack-internal.hpp"
 
@@ -46,8 +47,16 @@ namespace net::match::backpack::bpdetail {
         // actor (mode 3).
         int PupRow(int s, int* pool, int* idx)
         {
-            (void)s; (void)pool; (void)idx;
-            return 0;
+            if (s < 0 || s >= kMaxNetPlayers)
+                return 0;
+            int team = -1;
+            const int i = net::match::factionlook::core::ShownOf(
+                net::match::factionlook::core::g_state, s, &team);
+            if (i < 0 || team < 0)
+                return 0;
+            if (pool) *pool = team;
+            if (idx) *idx = i;
+            return 1;
         }
 
         const char* PropLookOf(int pool, int idx)

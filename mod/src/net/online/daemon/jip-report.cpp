@@ -21,6 +21,10 @@
 #include "net/online/session/net-session.hpp"
 #include "net-timer.hpp"
 #include "net/match/flow/afk.hpp"
+#include "net/match/flow/match-liveness.hpp"
+#include "gameplay/armor.hpp"
+#include "gameplay/loadout/purchase.hpp"
+#include "net/game/replication/net-replication.hpp"
 #include "net/match/flow/match.hpp"
 
 #include <atomic>
@@ -699,8 +703,81 @@ namespace net::jip {
             myTeam, net::gui2::GetBlueLives(), net::gui2::GetRedLives());
     }
 
+    namespace {
+
+        // The mod-owned subset of the ext's kit carry: armour and the parts balance.
+        // Upgrades / purchasable / utilities need native state readers this port
+        // does not have, so they are not carried (documented in jip-report.hpp).
+        // The carried utilities, ext KEEP_UTIL (read / given through the
+        // native player inventory).
+        inline constexpr const char* const kKitUtil[] = {
+            "health-kit", "molotov", "smoke-bomb", "pipe-bomb", "shiv" };
+        inline constexpr int kKitUtilN = static_cast<int>(sizeof kKitUtil / sizeof kKitUtil[0]);
+
+        struct Kit {
+            bool     valid = false, given = false;
+            uint64_t at = 0;
+            float    helm = 0.0f, vest = 0.0f;
+            int      parts = 0;
+            int      util[kKitUtilN]{};
+        };
+        Kit g_kit;
+
+        bool KitOff()
+        {
+            return engine::flag::Present("t2r-no-kit-carry.txt", 120);
+        }
+        void KitTake()
+        {
+            if (KitOff()) { g_kit = Kit{}; return; }
+            g_kit = Kit{};
+            g_kit.valid = true;
+            g_kit.at = engine::frame::Ms();
+            g_kit.helm = gameplay::armor::LocalHelm();
+            g_kit.vest = gameplay::armor::LocalVest();
+            g_kit.parts = gameplay::purchase::PartsBalance();
+            for (int i = 0; i < kKitUtilN; ++i)
+                g_kit.util[i] = static_cast<int>(PLAYER::ITEM_QTY(SID(kKitUtil[i])));
+            TO1_LOG("kit carry: left the match - kept armour %.0f/%.0f, %d parts, utilities (5 min)\n",
+                static_cast<double>(g_kit.helm), static_cast<double>(g_kit.vest),
+                g_kit.parts);
+        }
+        void KitDrop(const char* why)
+        {
+            if (g_kit.valid)
+                TO1_LOG("kit carry: dropped (%s)\n", why);
+            g_kit = Kit{};
+        }
+        void KitGive()
+        {
+            if (!g_kit.valid || g_kit.given) return;
+            if (engine::frame::Ms() - g_kit.at > 300000) { KitDrop("expired"); return; }
+            g_kit.given = true;
+            gameplay::armor::SetLocal(g_kit.helm, g_kit.vest);
+            gameplay::armor::Broadcast();
+            const int cur = gameplay::purchase::PartsBalance();
+            if (g_kit.parts > cur)
+                net::replication::AwardParts(g_kit.parts - cur, net::session::MySlot(),
+                    "Parts Kept");
+            for (int i = 0; i < kKitUtilN; ++i) {
+                const int have = static_cast<int>(PLAYER::ITEM_QTY(SID(kKitUtil[i])));
+                if (g_kit.util[i] > have)
+                    PLAYER::GIVE_ITEM(SID(kKitUtil[i]),
+                        static_cast<uint64_t>(g_kit.util[i] - have));
+            }
+            TO1_LOG("kit carry: back in the same match - armour %.0f/%.0f, parts %d -> %d\n",
+                static_cast<double>(g_kit.helm), static_cast<double>(g_kit.vest), cur,
+                g_kit.parts);
+        }
+
+    } // namespace
+
     void Reset()
     {
+        // The mod-owned kit carry snapshot: taken while the leaving match is
+        // still the live one (liveness resets later in ResetRuntime).
+        if (net::match::liveness::Live())
+            KitTake();
         ++g_gen;                                  // a reply from the old match is dropped
         g_inMatch = 0;
         g_off = 0;
@@ -775,7 +852,10 @@ namespace net::jip {
         const int late = g_lateAns.load();
         if (!late)
             return 0;
-        return (late == 2 && g_backAns.load()) ? 1 : 2;
+        const int decision = (late == 2 && g_backAns.load()) ? 1 : 2;
+        if (decision == 1) KitGive();
+        else               KitDrop("this is another match");
+        return decision;
     }
 
 }

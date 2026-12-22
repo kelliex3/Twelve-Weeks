@@ -51,6 +51,8 @@ namespace net::session {
     inline NetPeer g_peers[kMaxNetPlayers];
 
     inline uint64_t g_pktIn = 0, g_pktOut = 0;
+    // Cumulative wire bytes the host really sent (host-bw demand).
+    inline uint64_t g_txBytes = 0;
 
     inline constexpr size_t kMaxPayloadBytes =
         (sizeof(PlayerNetState) > sizeof(AnimCmdPayload)) ? sizeof(PlayerNetState)

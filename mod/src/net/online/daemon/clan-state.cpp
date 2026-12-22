@@ -2,6 +2,13 @@
 // g_ev.pending producers (tools/ext/t2r-ext.c). Same wire, same byte order, same
 // decision table; the widget page lifecycle is in net/ui/postmatch-screens.*.
 
+#include "engine/core/time/frame.hpp"
+#include "net/ui/choose/choose.hpp"
+#include "net/ui/match-flow/match-flow.hpp"
+#include "menu/loadseq.hpp"
+#include "net/ui/launch/launch-notice.hpp"
+#include "engine/script/script.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/online/daemon/clan-state.hpp"
 
 #include "net-protocol.hpp"
@@ -183,7 +190,7 @@ namespace net::clan {
             g.post.day = g.state.day;
             g.post.lmh0 = g.state.lmh;
             g.post.parts = parts;
-            g.post.sentAt = engine::frame::Ms();
+            g.post.sentAt = ::engine::frame::Ms();
             g.post.pollAt = g.post.sentAt + kPollMs;
             // ext PmReport also resets the event result bookkeeping for this day.
             g.ev.outDay = g.state.day;
@@ -206,7 +213,7 @@ namespace net::clan {
 
     void Tick()
     {
-        const uint64_t now = engine::frame::Ms();
+        const uint64_t now = ::engine::frame::Ms();
         if (BusyHeld())
             return;
 
@@ -313,7 +320,7 @@ namespace net::clan {
             g.repWait = true;
             g.repAck0 = g.acks;
             g.repTries = 0;
-            g.repRetryAt = engine::frame::Ms() + 6000;
+            g.repRetryAt = ::engine::frame::Ms() + 6000;
             ArmReport();
         } else {
             g.repPend = true;                // busy / outage: keep the exact payload
@@ -356,9 +363,42 @@ namespace net::clan {
     int  PostWon()    { return g.postWon; }
     const char* PostMap() { return g.postMap; }
 
+    // ext MsSwitching(): the menu scene is switching. The engine's menu-world
+    // substate stand-in (net-session: 1 = connecting / loading, 2 = in the
+    // menu) is the native signal loadseq / titlebg already use.
+    bool MsSwitching()
+    {
+        return ::net::session::MenuSubstate() == 1;
+    }
+
+    // ext QuietScreen(): black / fading screen, its 1.5 s tail, the match horn
+    // and our loading screen. The menu-scene fade is approximated by the
+    // engine's black fade; the loading hand-off exception is loadseq's hold.
+    bool QuietScreen()
+    {
+        static bool     wasFade = false;
+        static uint64_t fadeEnd = 0, at = 0;
+        const uint64_t now = ::engine::frame::Ms();
+        if (now - at >= 16) {
+            at = now;
+            const bool fading = HUD::GET_BLACK_FADE() > 0.01f;
+            if (fading) wasFade = true;
+            else if (wasFade) { wasFade = false; fadeEnd = now; }
+        }
+        if (MsSwitching() || wasFade || (fadeEnd && now - fadeEnd < 1500))
+            return true;
+        if (net::ui::launch_notice::Busy())     // ext ln_busy (launch note due / up)
+            return true;
+        return net::ui::match_flow::Horn().active;
+    }
+
     bool Offer(bool menuTop, bool navBusy, bool pageUp, uint64_t now)
     {
         if (!menuTop)
+            return false;
+        // ext g_veilOn: no clan side known yet - the event page waits behind the
+        // veiled MP menu (EventWanted would have nothing to show anyway).
+        if (!g.state.ok)
             return false;
         if (g.ev.outDay >= 0 && !g.ev.outDone && g.state.ok
             && g.state.lday == g.ev.outDay && !g.state.levk)
@@ -381,12 +421,21 @@ namespace net::clan {
                 return false;
         }
         // ext EvOffer's gate at :81127-81132. Ported here: g_loState (navBusy),
-        // g_pm.pending (g.post.pending) and the page-up / retry cadence above.
-        // Honest gates (producers not ported to mod/): g_veilOn's dead-clan hold,
-        // MsSwitching(), QuietScreen() (launch-note / first-entry black, with the
-        // g_ldsHold && g_entSt==1 exception), g_clan_busy (RPC slot), the 1.5 s
-        // g_sideClosedAt hold after CHOOSE YOUR SIDE, and g_mqN (mission queue).
-        // While the ext is the bridge its own EvOffer still applies them first.
+        // g_pm.pending (g.post.pending), the page-up / retry cadence above and the
+        // 1.5 s hold after CHOOSE YOUR SIDE closed (choose::ClosedAtMs).
+        // QuietScreen() is answered from the engine black fade + the match horn
+        // (the menu-scene fade itself has no owner); the TWELVE WEEKS hand-off
+        // hold is the g_ldsHold && g_entSt==1 exception.
+        if (QuietScreen() && !menu::loadseq::HoldActive())
+            return false;
+        // Honest gates (producers not ported to mod/): MsSwitching() (no
+        // menu-scene switch owner; requeue.cpp notes the same). g_mqN is the ext's menu page queue: the native stack pushes /
+        // pops through MENU2 directly, so there is no queue to read. While the
+        // ext is the bridge its own EvOffer still applies them first.
+        if (now - net::ui::choose::ClosedAtMs() < 1500)
+            return false;
+        if (BusyHeld())          // ext g_clan_busy: the clan RPC slot
+            return false;
         if (navBusy || g.post.pending)
             return false;
         if (!g.ev.pending) {
@@ -410,7 +459,7 @@ namespace net::clan {
         g.post.shown = 0;
         if (!continued)
             g.ev.outDone = 1;                // never seen: no event result either
-        g.nextGet = engine::frame::Ms() + 200;  // the day has just landed: re-read soon
+        g.nextGet = ::engine::frame::Ms() + 200;  // the day has just landed: re-read soon
     }
     void NoteEventShown()
     {

@@ -3,11 +3,12 @@
 // net::clan::State::perks; this owner supplies the engine seams (inventory,
 // ammo, widgets via clancard, stinger) and books each use on the report state.
 //
-// Not ported (no native producer / asset in this tree):
-//   - the sprint meter itself: NoteExhausted() is public for a future owner;
-//   - the private perkvoice.pcm / perkvoice.h, so the member voice line is
-//     skipped, exactly as ext cp_voice_tick skips an unreadable wave;
-//   - the gear-up lsPerk row: GearUpLine() returns the text for a future owner.
+// Wired elsewhere: the sprint meter is net/match/presentation/sprint-meter.*
+// (it reads the stamina perk's regen / delay multipliers and calls
+// NoteExhausted()), and the GEAR UP lsPerk row is gearup13-draw.cpp calling
+// GearUpLine(). Not ported (no asset in this tree): the private
+// perkvoice.pcm / perkvoice.h, so the member voice line is skipped exactly as
+// ext cp_voice_tick skips an unreadable wave.
 
 #include "net/social/clan/clanperk.hpp"
 #include "net/social/clan/clancard.hpp"

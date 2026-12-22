@@ -15,6 +15,8 @@
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 #include "net/match/player/net-player.hpp"
+#include "net/match/presentation/bloodbuild-core.hpp"
+#include "net/match/presentation/bloodbuild.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/game/session/net-engine.hpp"
 #include "net/game/hooks/net-hooks.hpp"
@@ -150,6 +152,13 @@ namespace gameplay::melee_duel_pin {
         const uintptr_t att = NetPlayers::LocalPtr();
         if (!vic) return;
         const float dmg = Dmg(k);
+        // ext bb_melee_note: the pin blow's wound class on the victim's screen.
+        {
+            namespace bb = net::match::bloodbuild::core;
+            const int mc = bb::MeleeClassOf(bb::BaseWeapon(Weapon()));
+            net::match::bloodbuild::NoteMeleeBlow(s,
+                mc == bb::k1HBlade || mc == bb::kMachete);
+        }
         net::hooks::PuppetTeleportScope allow;
         net::engine::FireAttack(vic, att, Weapon(), 0, dmg, false);
         TO1_LOG("mpn: blow %d dealt %.0f to slot %d (%s)", k + 1, static_cast<double>(dmg), s, why);

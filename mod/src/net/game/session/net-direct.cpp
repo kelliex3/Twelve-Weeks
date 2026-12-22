@@ -84,7 +84,7 @@ namespace net::direct {
         };
         static_assert(sizeof(DirectFrame<4>) == sizeof(DirectHead) + 4, "DirectFrame layout");
 
-        // ---- dedicated match (commit 5c1f540; tools/ext/dedicated.c rel202, NOT ported in this tree) ----
+        // ---- dedicated match (commit 5c1f540; tools/ext/dedicated.c rel202, ported as net/match/flow/dedicated.*) ----
         //
         // In a dedicated match the game's relay is the region's matchd, not the Steam helper. The daemon
         // still sends the helpers the slot table (0xF2), so the path opens to the helper's own port for
@@ -95,7 +95,7 @@ namespace net::direct {
             return net::match::dedicated::IsDedicated() ? 1 : 0;
         }
 
-        // ---- voice.c (NOT ported in this tree): minimal hooks, no voice fabrication ----
+        // ---- voice.c seam: the voice owner is net/audio/vox/voice.*, this is only its transport hook ----
         //
         // kind 4 = a voice packet (any role: the host opens the path too). Upstream voice.c consumes
         // it into per-talker jitter rings; we forward to the registered sink (net::voice::Receive).

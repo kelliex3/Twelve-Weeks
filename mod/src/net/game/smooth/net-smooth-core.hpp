@@ -658,4 +658,65 @@ inline bool SampleBody(uint8_t slot, double now, double oneway, Transform& out,
     return true;
 }
 
+    // Host relay dedup (ext ns_dd_t): a repeated (destination, source, seq)
+    // inside 250 ms is dropped; the keepalive goes out after the window.
+    struct RelayDedup {
+        struct Peer {
+            std::uint32_t seq[16]{};
+            std::uint64_t at[16]{};
+            bool          ok[16]{};
+        };
+        Peer          peer[16]{};
+        std::uint32_t drops = 0;
+
+        bool Allow(int dst, int src, std::uint32_t seq, std::uint64_t nowMs,
+                   bool off = false) noexcept
+        {
+            if (off || dst < 0 || dst >= 16 || src < 0 || src >= 16) return true;
+            Peer& d = peer[dst];
+            if (d.ok[src] && d.seq[src] == seq && nowMs >= d.at[src]
+                && nowMs - d.at[src] < 250) {
+                ++drops;
+                return false;
+            }
+            d.seq[src] = seq;
+            d.at[src] = nowMs;
+            d.ok[src] = true;
+            return true;
+        }
+        void Reset() noexcept { *this = RelayDedup{}; }
+    };
+
+    // One root vec4 (ext ns_vec_interp's per-vector rule): interpolate between
+    // the samples around the playout clock. Unit quaternions are renormalised,
+    // an opposite-hemisphere pair blends the short way and takes the nearer
+    // sample's sign, and a non-finite pair falls back to the nearer sample.
+    inline bool InterpRootVec4(const float a[4], const float b[4], float f,
+                               float out[4]) noexcept
+    {
+        if (!a || !b || !out) return false;
+        f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+        const float la = std::sqrt(::engine::math::Dot4(a, a));
+        const float lb = std::sqrt(::engine::math::Dot4(b, b));
+        const bool unit = la > 0.98f && la < 1.02f && lb > 0.98f && lb < 1.02f;
+        bool finite = true;
+        for (int i = 0; i < 4; ++i)
+            finite = finite && std::isfinite(a[i]) && std::isfinite(b[i]);
+        if (!finite) {                       // not blended: the nearer sample
+            const float* src = f < 0.5f ? a : b;
+            for (int i = 0; i < 4; ++i) out[i] = src[i];
+            return false;
+        }
+        if (::engine::math::Dot4(a, b) < 0.0f && unit) {   // q and -q are one rotation
+            for (int i = 0; i < 4; ++i) out[i] = a[i] + (-b[i] - a[i]) * f;
+            ::engine::math::QNormalize(out);
+            if (f >= 0.5f)
+                for (int i = 0; i < 4; ++i) out[i] = -out[i];
+            return true;
+        }
+        for (int i = 0; i < 4; ++i) out[i] = a[i] + (b[i] - a[i]) * f;
+        if (unit) ::engine::math::QNormalize(out);
+        return true;
+    }
+
 } // namespace net::netsmooth::core
