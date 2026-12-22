@@ -8,6 +8,7 @@
 // Install() line for a one-time hook). No boot.cpp edit is needed.
 
 #include "net/audio/world/p1-regions.hpp"
+#include "net/audio/world/xcam.hpp"
 #include "net/match/presentation/sprint-meter.hpp"
 #include "net/match/weapons/holster-fix.hpp"
 #include "net/match/weapons/sidearm-points.hpp"
@@ -38,6 +39,7 @@ namespace boot::feature_reg {
     void RegisterPreNet()
     {
         // ---- installs (idempotent owners, run where they always ran) ----
+        Add(Phase::kPreNet, net::audio::xcam::InstallCameraFilter, "xcam_camera_filter");
         Add(Phase::kPreNet, net::match::weapons::holster_fix::Install, "holster_fix_install");
         Add(Phase::kPreNet, net::match::weapons::sidearm_points::Install, "sidearm_points_install");
         Add(Phase::kHudAndStun, net::match::weapons::holster_fix::Tick, "holster_debt_redraw");
@@ -227,6 +229,7 @@ namespace boot::feature_reg {
     {
         // Native menu / HUD owners. Each yields while the legacy ext is loaded so
         // the ext cannot push the same page or sample the same click twice.
+        Add(Phase::kHudAndStun, net::audio::xcam::CameraTick, "xcam_camera_tick");
         Add(Phase::kHudAndStun, gameplay::armor::VisualTick, "armor_visual");
         Add(Phase::kHudAndStun, gameplay::armor::HoodTick, "armor_hood");
         Add(Phase::kHudAndStun, net::ui::launch_notice::Tick, "launch_notice");

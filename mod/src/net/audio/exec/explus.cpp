@@ -206,6 +206,36 @@ namespace net::audio::explus {
             Handle(out);
         }
 
+        // The ctxdown act list (ext cd_sfx_arm's CE_* events) tracked from the
+        // paired move's segment clock: grab on the start, a whoosh and a hit
+        // (heavy on the last segment) on every segment switch.
+        void CtxActTick() noexcept
+        {
+            const net::anim::paired::State& ps = net::anim::paired::Get();
+            static uint32_t s_uid = 0;
+            static int      s_seg = -1;
+            static bool     s_on = false;
+            const bool ctx = ps.role != 0 && ps.kind == net::anim::paired::kCtxdown;
+            if (!ctx) {
+                s_on = false;
+                s_uid = 0;
+                s_seg = -1;
+                return;
+            }
+            if (!s_on || ps.uid != s_uid) {
+                s_on = true;
+                s_uid = ps.uid;
+                s_seg = 0;
+                ContextAct(0, -1, ps.entAtt, ps.entVic);   // CE_GRAB
+                return;
+            }
+            if (ps.curSeg != s_seg) {
+                s_seg = ps.curSeg;
+                ContextAct(6, -1, ps.entAtt, ps.entVic);   // CE_WHOOSH
+                ContextAct(s_seg + 1 >= ps.nseg ? 3 : 2, -1, ps.entAtt, ps.entVic); // CE_HEAVY / CE_HIT
+            }
+        }
+
         bool Begin(const PairFeed& feed) noexcept
         {
             if (Off() || !feed.name || !feed.vicEnt
@@ -288,6 +318,7 @@ namespace net::audio::explus {
     {
         if (Off())
             return;
+        CtxActTick();
         core::Result out;
         if (g_state.on) {
             const net::anim::paired::State& ps = net::anim::paired::Get();

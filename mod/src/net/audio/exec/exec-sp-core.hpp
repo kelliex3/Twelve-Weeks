@@ -7,9 +7,10 @@
 // owner in exec-sp.cpp supplies the move clock, body handles, the DC replies and
 // the sidecar answers. Tests: mod/tests/exec_sp_core_test.cpp.
 //
-// Honest gaps: the gun-exec pairs and the EXS_* label producer do not exist
-// natively, so those entries are reachable only through BeginGun() /
-// ContactFor() feeds. The SP event names and joint names are engine SIDs; no
+// Honest gaps (private-table scope-out): the gun-exec pairs and the EXS_*
+// label vocabulary come from the ext's private generated headers (t2melee.h /
+// execsp.h, tools/ext/GENERATED.md), so those entries are reachable only
+// through BeginGun() / ContactFor() feeds. The SP event names and joint names are engine SIDs; no
 // private PCM or generated table is needed for this layer.
 
 #include <cstdint>

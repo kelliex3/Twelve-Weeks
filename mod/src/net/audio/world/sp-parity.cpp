@@ -62,8 +62,9 @@ namespace net::audio::sp_parity {
 
 
         // Set once the callbacks are registered on clipfx::Fire's native seam.
-        // That seam is what gates Agility's soft (event-drop) silence; the ext's
-        // engine-side vtable watcher is deliberately not ported.
+        // That seam is what gates Agility's soft (event-drop) silence; it
+        // replaces the ext's engine-side vtable watcher (the native hook is the
+        // stronger form, so the watcher is superseded rather than ported).
         std::atomic<int> g_clipSeam{ 0 };
 
 

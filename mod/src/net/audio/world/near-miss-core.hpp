@@ -379,12 +379,12 @@ namespace net::audio::near_miss::core {
     // +0.6/+1.3 m. A veto needs BOTH rays blocked before 0.85; clear flips at once,
     // blocked needs two agreeing samples; t < 0.02 on both says the cast started inside
     // geometry, which is not a wall. `kick` / `rayT` are supplied by the native owner.
-    // The ext's legacy t2r-los-inside-ps38.txt opt-out (which restores the wall veto in
-    // that case) is not ported: the corrected rule is always used, and the file stays read-only.
+    // `legacyInside` is the ext's t2r-los-inside-ps38.txt opt-out: it restores the
+    // wall veto when the cast started inside geometry.
     template<class Kick, class RayT>
     inline bool LosSample(LosEntry& e, uint64_t t60, uint64_t frame,
                           const float ourRoot[3], const float targetRoot[3],
-                          Kick&& kick, RayT&& rayT)
+                          Kick&& kick, RayT&& rayT, bool legacyInside = false)
     {
         const float dx = targetRoot[0] - ourRoot[0];
         const float dz = targetRoot[2] - ourRoot[2];
@@ -404,7 +404,7 @@ namespace net::audio::near_miss::core {
             const float t2 = rayT(e.j2);
             bool b1 = t1 >= 0.0f && t1 < kLosBlockedT;
             bool b2 = t2 >= 0.0f && t2 < kLosBlockedT;
-            if (b1 && b2 && t1 < kLosInsideT && t2 < kLosInsideT)
+            if (b1 && b2 && t1 < kLosInsideT && t2 < kLosInsideT && !legacyInside)
                 b1 = b2 = false;
             const bool clear = !(b1 && b2);
             e.j1 = e.j2 = 0;
@@ -437,10 +437,10 @@ namespace net::audio::near_miss::core {
     template<class Kick, class RayT>
     inline bool LosGate(LosEntry& e, uint64_t handle, uint64_t t60, uint64_t frame,
                         const float ourRoot[3], const float targetRoot[3],
-                        Kick&& kick, RayT&& rayT)
+                        Kick&& kick, RayT&& rayT, bool legacyInside = false)
     {
         e.handle = handle;
-        return LosSample(e, t60, frame, ourRoot, targetRoot, kick, rayT);
+        return LosSample(e, t60, frame, ourRoot, targetRoot, kick, rayT, legacyInside);
     }
 
     // Cache form used by the native owner: h == 0 is an unknown handle and is OPEN,
@@ -448,12 +448,12 @@ namespace net::audio::near_miss::core {
     template<class Kick, class RayT>
     inline bool LosGate(State& s, uint64_t handle, uint64_t t60, uint64_t frame,
                         const float ourRoot[3], const float targetRoot[3],
-                        Kick&& kick, RayT&& rayT)
+                        Kick&& kick, RayT&& rayT, bool legacyInside = false)
     {
         if (!handle)
             return true;
         return LosGate(LosFor(s, handle), handle, t60, frame,
-                       ourRoot, targetRoot, kick, rayT);
+                       ourRoot, targetRoot, kick, rayT, legacyInside);
     }
 
     // State holds atomics, so it cannot be assigned wholesale.

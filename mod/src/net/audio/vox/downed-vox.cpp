@@ -13,6 +13,9 @@
 #include "net/game/session/player-status.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/match/player/net-player.hpp"
+#include "net/audio/vox/vox-effort-core.hpp"
+#include "net/online/daemon/clan-state.hpp"
+#include "net/online/session/net-session.hpp"
 #include "net/protocol/net-protocol.hpp"
 
 #include <windows.h>
@@ -116,6 +119,31 @@ namespace net::audio::downed_vox {
             }
         }
 
+        // ext vx_own_fac: the faction our lines play in (0 Seraphite / 1 WLF),
+        // from the clan side. -1 unknown.
+        int OwnFaction()
+        {
+            const int side = net::clan::Get().fac;   // 1 WLF, 2 Seraphite
+            return side == 1 ? 1 : side == 2 ? 0 : -1;
+        }
+
+        // ext vx_fac_of_slot: a teammate speaks in OUR faction, an enemy in the other.
+        int FacOfSlot(int slot)
+        {
+            const int own = OwnFaction();
+            if (own < 0) return -1;
+            if (slot == net::session::MySlot() || NetPlayers::SlotIsFriendly(slot))
+                return own;
+            return own ? 0 : 1;
+        }
+
+        // ext vx_voice_of_body: the look row -> its voice letter.
+        int VoiceOfLook(int fac, const char* look)
+        {
+            const int row = net::audio::effort::core::LookIndex(look);
+            return row < 0 ? -1 : net::audio::effort::core::VoiceOfLook(fac, row);
+        }
+
         // The ext's dyOne source for one body. Puppet down state comes from the
         // mod's MSG_DOWNED core; the local body uses the same state accessor.
         core::BodyInput PeerBody(int slot)
@@ -129,13 +157,11 @@ namespace net::audio::downed_vox {
                            == net::match::downed::kStateDown;
             // ext read the peer's stance byte 0x86; the same bit is on our wire.
             b.crawl = p.State().isProne != 0;
-            // No faction / look -> voice mapping is ported (see downed-vox.hpp),
-            // so fac/voice stay unknown and no groan/breath take can be selected.
-            b.fac = -1;
-            b.voice = -1;
-            // LookOrDefault() is a log-only hint while the mapping is absent.
             const char* look = p.LookOrDefault();
-            b.female = look != nullptr && std::strstr(look, "ellie") != nullptr;
+            b.fac = FacOfSlot(slot);
+            b.voice = VoiceOfLook(b.fac, look);
+            const int row = net::audio::effort::core::LookIndex(look);
+            b.female = row >= 6;   // the authored female rows
             return b;
         }
 
@@ -186,17 +212,22 @@ namespace net::audio::downed_vox {
 
         // Own body. The ext used SID_PLAYER and g_downed / !dying / !psync;
         // LocalDownState() == down plus LocalInPairedMove() are the available
-        // equivalents. Our own stance is not carried in a local PlayerNetState,
-        // so crawl is false here (documented in downed-vox.hpp).
+        // equivalents. Crawling is the engine's own prone state, the local
+        // counterpart of the replicated isProne byte the peers carry.
         core::BodyInput& self = bodies[core::kLocalBody];
         self.ent = SID("player");
         self.active = net::player_status::LocalAlive()
                    && net::player_status::LocalDownState()
                           == net::match::downed::kStateDown
                    && !net::player_status::LocalInPairedMove();
-        self.crawl = false;
-        self.fac = -1;
-        self.voice = -1;
+        self.crawl = PLAYER::IS_PRONE() != 0;
+        {
+            const NetPlayer* lp = NetPlayers::Local();
+            const char* look = lp ? lp->LookOrDefault() : nullptr;
+            self.fac = FacOfSlot(net::session::MySlot());
+            self.voice = VoiceOfLook(self.fac, look);
+            self.female = net::audio::effort::core::LookIndex(look) >= 6;
+        }
         if constexpr (data::kHave) {
             if (polled && matchLive && !downedOff && self.active
                 && core::DueForSpeak(g_state, core::kLocalBody, now))

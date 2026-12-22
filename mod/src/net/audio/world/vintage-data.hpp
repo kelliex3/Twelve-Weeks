@@ -15,6 +15,10 @@
 // are thin wrappers over vintage-core.hpp's pure row/clip/cycle rules, used only in
 // this guarded path; without it they are inert stubs.
 //
+// SCOPE-OUT (blocked on private data and a missing owner): the bolt-carrier table
+// needs the private vintage_bolt_built.h, and the find-entry detour has no native
+// find-entry owner in this port.
+//
 // HONEST GAP: the ext also answers a raw overlay find-entry detour (vbl_answer) so the
 // re-timed clips are installed on our body. There is no native owner for find-entry in
 // this port, so that detour is deliberately NOT reproduced here. This wrapper exposes

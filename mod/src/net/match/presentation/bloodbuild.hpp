@@ -26,6 +26,12 @@
 
 namespace net::match::bloodbuild {
 
+    // The melee hitfx weapon class (ext mhfx_class): none = fists / unknown,
+    // blunt, blade.
+    enum MhfxKind : int { kMhfxNone = 0, kMhfxBlunt = 1, kMhfxBlade = 2 };
+    int MhfxClass(uint64_t weapon, int* twoHands = nullptr,
+                  const char** name = nullptr);
+
     // The per-frame driver (ext BloodbuildTick). Reads the local player and every spawned
     // puppet, escalates the levels and fires the due effects (at most 2 per frame).
     void Tick();

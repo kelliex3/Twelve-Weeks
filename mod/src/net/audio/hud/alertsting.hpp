@@ -9,8 +9,8 @@
 //       net::audio::shivsting::Start on top of the shock sting.
 //
 // The file's other three sub-features -- the stun tone, the crossbow HUD sounds and the stun
-// cough -- are separate features and are NOT ported here (each needs stun / downed / crossbow
-// state the mod does not have yet).
+// cough -- are separate features with their own native owners now (net/audio/hud/stun-tone.*,
+// crossbow-hud.* and stun-cough.*), wired to stun-lock, downed and crossbow state.
 //
 // Wired to the music tier state (net/audio/music-tier.*):
 //  - The calm clock (ext g_als_calm_ms) is refreshed by Tick() on every frame the combat
@@ -25,8 +25,8 @@
 //    calm clock correctly stops being fresh. Combat() has two producers now: the damage event
 //    (ext recv_hit_hook) at "shot / hit out of the quiet", and the immersion near-miss receiver
 //    (net/audio/near-miss.*) at "near miss out of the quiet" after its 120 ms hit check.
-//  - Dead / downed use music_tier::Dead() (ext g_msDead) and LocalDowned() (ext g_downed,
-//    itself an honest stub until the downed feature lands).
+//  - Dead / downed use music_tier::Dead() (ext g_msDead) and the native downed state
+//    (net/match/downed/*, ext g_downed).
 //  - Data: alert_sting.h / alert_sting.pcm are private generated data. The sink is guarded by
 //    TO1_ALERT_STING_PCM (alertsting-pcm.hpp); without a private data header Play() starts no
 //    voice and does not consume the 6 s gap clock. The state machine itself is always live.

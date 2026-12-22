@@ -15,6 +15,7 @@
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
 #include "net/match/player/net-player.hpp"
+#include "net/audio/exec/explus.hpp"
 #include "net/match/downed/downed-state.hpp"
 #include "net/game/session/net-engine.hpp"
 #include "net/game/hooks/net-hooks.hpp"
@@ -217,11 +218,27 @@ namespace gameplay::melee_duel_pin {
         std::memcpy(g_fin.ap, g.ap, sizeof g_fin.ap);
     }
 
+    // The ext maps EXS_* finisher labels to explus recipes. The EXS_* vocabulary
+    // is a private generated header, so the native site derives the recipe from
+    // the pin's weapon set instead.
+    int FinisherLabelForSet(int set) noexcept
+    {
+        switch (set) {
+        case core::kFist:   return 1;   // punch
+        case core::k1HBlunt: return 2;  // heavy
+        case core::k1HBlade: return 5;  // swing
+        case core::k2H:     return 2;   // heavy
+        case core::kKnife:  return 5;   // swing
+        default:            return 0;   // grab
+        }
+    }
+
     void FinisherHook(int slot, uint64_t vh, const char* why)
     {
         (void)why;   // logged only
         int ok = 0;
         if (g.active) {
+            net::audio::explus::FinisherLabel(FinisherLabelForSet(g.set), SID("player"));
             if (net::anim::psync::Active()) net::anim::psync::Abort("pin finisher", true, net::anim::psync::kAbNone);
             float ap[7];
             const int row = PickTakedown(slot, vh, 0, ap, g.surf);

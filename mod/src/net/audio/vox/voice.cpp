@@ -4,6 +4,7 @@
 #include "engine/audio/capture.hpp"
 #include "engine/core/exec/thread.hpp"
 #include "engine/core/time/frame.hpp"
+#include "engine/core/config/flag.hpp"
 
 #include <iterator>
 #include <winsock2.h>
@@ -15,6 +16,13 @@
 #include "engine/script/entity/object.hpp"
 #include "engine/input/pad/pad.hpp"
 #include "engine/audio/pcm.hpp"
+#include "engine/core/exec/addresses.hpp"
+#include "engine/core/exec/scan.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/core/exec/exe.hpp"
+#include "engine/script/script.hpp"
+#include "engine/types/spawn-info.hpp"
+#include "net/audio/world/voipspike.hpp"
 #include "engine/input/text-input.hpp"
 #include "engine/core/config/window.hpp"
 #include "log.hpp"
@@ -197,6 +205,167 @@ namespace {
             out[0] = l->stateNew.posX; out[1] = l->stateNew.posY; out[2] = l->stateNew.posZ; return true;
         }
         return false;
+    }
+
+    // Pan / distance debug tooling (ext's voice debug): one line per second
+    // per talking slot while t2r-voice-debug.txt exists.
+    void DebugSlot(int slot, float level)
+    {
+        if (!engine::flag::Present("t2r-voice-debug.txt", 2000)) return;
+        static uint64_t at[kMaxPeers]{};
+        const uint64_t now = engine::frame::Ms();
+        if (slot < 0 || slot >= kMaxPeers || now - at[slot] < 1000) return;
+        at[slot] = now;
+        float me[3], them[3];
+        if (!SelfPos(me) || !SlotPlayerPos(slot, them)) return;
+        const float dx = them[0] - me[0], dy = them[1] - me[1], dz = them[2] - me[2];
+        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        float pan = 0.0f;
+        float w[8];
+        if (engine::object::LocalPlayerWorld(w) && dist > 0.01f) {
+            float right[3];
+            const float X[3] = { 1, 0, 0 };
+            ::engine::math::QRotate(w + 4, X, right);
+            pan = (dx * right[0] + dz * right[2]) / dist;
+            pan = pan < -1.0f ? -1.0f : pan > 1.0f ? 1.0f : pan;
+        }
+        TO1_LOG("[VOICE] slot %d level %.2f dist %.1f m pan %+.2f\n",
+            slot, static_cast<double>(level),
+            static_cast<double>(dist), static_cast<double>(pan));
+    }
+
+    // ---------------------------------------------------------------- engine streaming
+    // The ext playback route: a patched external-tone grain asks this callback for
+    // 20 ms buffers, filled from the talker's 48 kHz ring. Opt-in (t2r-voice-engine.txt);
+    // the chunked PCM path stays the default.
+    struct VcDesc {
+        const int16_t* ptr;
+        uint32_t size, f0c, f10, f14;
+        uint64_t loop;
+        uint32_t last, fmt;
+        float    rate;
+        uint32_t f2c;
+        uint64_t f30;
+    };
+
+    struct EngSlot {
+        uint64_t handle = 0;
+        int16_t  out[3][core::kOutSamples]{};
+    };
+    EngSlot g_eng[kMaxPeers];
+    std::atomic<int> g_engPend{ -1 };
+    std::atomic<uint32_t> g_engUnder{ 0 };
+    SafetyHookInline g_voiceSpawn{};
+    constexpr const char* kEnginePool = "sfx-tutorial-new-recipe";
+
+    // The voice's sfx-info: a private copy of the pool sound's, with a vox-like
+    // range so it is audible across the map instead of its tutorial falloff.
+    char __fastcall VoiceSpawnok(uint8_t* si)
+    {
+        auto* arg = reinterpret_cast<engine::types::VspSpawnArg*>(si);
+        const uint64_t sid = arg && engine::ptr::Readable(&arg->sid, sizeof arg->sid)
+            ? arg->sid : 0;
+        if (arg && sid == SID(kEnginePool) && engine::ptr::Readable(&arg->info, sizeof arg->info)) {
+            auto* inf = arg->info;
+            if (inf && engine::ptr::Readable(inf, sizeof *inf)) {
+                static engine::types::VspInfo copy;
+                copy = *inf;
+                copy.r0 = 100.0f;   // heard to 100 m, like a vox line
+                copy.h0 = 100.0f;
+                arg->info = &copy;
+            }
+        }
+        return g_voiceSpawn.fastcall<char>(si);
+    }
+
+    bool EngineOn()
+    {
+        return engine::flag::Present("t2r-voice-engine.txt", 120);
+    }
+
+    int __fastcall VoiceEngineCb(uint64_t h, uint64_t user, VcDesc* d,
+                                uint32_t id0, uint32_t id1, uint8_t buf, int mode)
+    {
+        (void)user; (void)id0; (void)id1;
+        int r = 0;
+        std::lock_guard<std::mutex> lk(g.cs);
+        int slot = -1;
+        for (int s = 0; s < kMaxPeers; ++s)
+            if (g_eng[s].handle == h) { slot = s; break; }
+        if (slot < 0 && mode != 2 && mode != 3) {
+            const int p = g_engPend.load();
+            if (p >= 0 && p < kMaxPeers) { slot = p; g_eng[slot].handle = h; g_engPend.store(-1); }
+        }
+        if (slot < 0) return mode == 1 ? 2 : 0;
+        if (mode == 3) { g_eng[slot].handle = 0; return 0; }
+        if (mode != 1 || !d || buf > 2) return 0;
+
+        core::Talker& t = g.talkers[slot];
+        const uint32_t have = core::Buffered(t);
+        const bool live = g.lastRxMs[slot]
+            && engine::frame::Ms() - g.lastRxMs[slot] < 400;
+        uint32_t n = have < static_cast<uint32_t>(core::kOutSamples)
+            ? have : static_cast<uint32_t>(core::kOutSamples);
+        int16_t* o = g_eng[slot].out[buf];
+        for (uint32_t i = 0; i < n; ++i) o[i] = t.ring[(t.r + i) % core::kRing];
+        t.r += n;
+        if (n < static_cast<uint32_t>(core::kOutSamples)) {
+            const int16_t from = n ? o[n - 1] : t.lastOut;
+            for (uint32_t i = n; i < static_cast<uint32_t>(core::kOutSamples); ++i) {
+                const int k = static_cast<int>(i - n);
+                o[i] = k < 96 ? static_cast<int16_t>(from * (96 - k - 1) / 96) : 0;
+            }
+            if (live) g_engUnder.fetch_add(1, std::memory_order_relaxed);
+        }
+        t.lastOut = o[core::kOutSamples - 1];
+        if (!have && !live) {
+            r = 2;   // spurt over and played out: end the engine voice
+        } else {
+            std::memset(d, 0, sizeof *d);
+            d->ptr = o;
+            d->size = static_cast<uint32_t>(core::kOutSamples) * 2;
+            d->rate = 48000.0f;
+        }
+        return r;
+    }
+
+    void EngineInstall()
+    {
+        auto* slot = reinterpret_cast<void**>(engine::exe::At(engine::addresses::kVoipCbSlot));
+        if (!slot) return;
+        if (!*slot) {
+            *slot = reinterpret_cast<void*>(&VoiceEngineCb);
+            TO1_LOG("voice: external-tone callback installed\n");
+        } else if (*slot != reinterpret_cast<void*>(&VoiceEngineCb)) {
+            static int warned = 0;
+            if (!warned++) TO1_LOG("voice: callback slot already holds %p - engine route off\n", *slot);
+        }
+
+        // The spawn check that gives the voice its sfx-info range.
+        if (!g_voiceSpawn) {
+            const uintptr_t at = engine::exe::GameModule() + engine::addresses::kVoipSpawnCheck;
+            if (engine::scan::Pinned(Patterns::VoipSpawnCheck, at))
+                g_voiceSpawn = safetyhook::create_inline(reinterpret_cast<void*>(at),
+                    reinterpret_cast<void*>(&VoiceSpawnok));
+            if (!g_voiceSpawn)
+                TO1_LOG("voice: spawn check not hooked - the pool sound keeps its own range\n");
+        }
+    }
+
+    // Start one talker's engine voice on its head when enough is buffered.
+    void EngineStart(int slot)
+    {
+        static int patched = -1;
+        if (patched < 0)
+            patched = net::audio::voipspike::PatchGrainType(kEnginePool, 1) > 0 ? 1 : 0;
+        if (!patched || g_eng[slot].handle) return;
+        if (core::Buffered(g.talkers[slot]) < static_cast<uint32_t>(core::kOutSamples) * 4)
+            return;
+        auto& p = NetPlayers::BySlot(slot);
+        if (!p.spawned || !p.npcSid) return;
+        g_engPend.store(slot);
+        AUDIO::PLAY_SOUND_AT_JOINT(SID(kEnginePool),
+            static_cast<uint64_t>(p.npcSid), SID("headb"), 0, 0);
     }
 
     // ---------------------------------------------------------------- capture
@@ -427,6 +596,11 @@ namespace {
 
     void PlayChunks()
     {
+        if (EngineOn()) {
+            EngineInstall();
+            for (int s = 0; s < kMaxPeers; ++s) EngineStart(s);
+            return;
+        }
         // streaming callback has no native seam: drain complete 20 ms blocks as finite chunks.
         engine::pcm::Start();
         for (int s = 0; s < kMaxPeers; ++s) {
@@ -442,7 +616,8 @@ namespace {
                 core::Pop(t, chunk, core::kOutSamples);
                 gain = g.level[s];
             }
-            (void)buffered; (void)gain;
+            (void)buffered;
+            DebugSlot(s, gain);
             engine::pcm::PlayRaw(chunk, core::kOutSamples, 1.0f, 48000);
         }
         // the lobby room's talkers (out of a match)

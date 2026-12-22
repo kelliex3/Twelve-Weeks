@@ -149,6 +149,26 @@ namespace net::audio::intvox {
             return true;
         }
 
+        // ext xface_talk: while a body speaks its interrogation line the
+        // emotion pose is re-applied at a low weight (the speech owns the jaw).
+        void XfaceTalk(const core::Cue& cue, uint64_t ent)
+        {
+            if (!ent || ent == ~0ULL || !(cue.dur > 0.0))
+                return;
+            const char* emo = cue.who == 0
+                ? "melee-anger-2"
+                : cue.second ? "melee-extreme-pain" : "melee-fear";
+            const float secs = static_cast<float>(cue.dur / 1000.0 + 0.15);
+            constexpr float kFade = 0.1f, kTalkW = 0.3f;   // ext XF_TALK_W
+            if (ent == SID("player"))
+                DC::Call<"player-set-emotion">(SID(emo), secs, kFade, kTalkW);
+            else
+                NPC::SET_EMOTION(ent, SID(emo), secs, kFade, kTalkW);
+            TO1_LOG("[INTVOX] xface talk %s on %llx %.0f ms at %.2f weight\n", emo,
+                static_cast<unsigned long long>(ent), cue.dur,
+                static_cast<double>(kTalkW));
+        }
+
         uint64_t SayRecord(const core::Cue& cue)
         {
             const uint64_t ent = g_state.ent[cue.who];
@@ -164,6 +184,7 @@ namespace net::audio::intvox {
             if (!line)
                 return ~0ULL;
             const uint64_t r = AUDIO::PLAY_VOICE_LINE(ent, line, cue.priority);
+            XfaceTalk(cue, ent);
             TO1_LOG("[INTVOX] say %llx rec %llx prio %d -> %llx\n",
                     static_cast<unsigned long long>(ent),
                     static_cast<unsigned long long>(line), cue.priority,

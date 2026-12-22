@@ -10,13 +10,17 @@
 // goes to engine::pcm. Mute list t2r-voice-mute.txt; voice bans from the server's S_MUTE
 // reply; off via t2r-no-voice.txt or t2r-voice.txt `off` / `on=0`.
 //
-// Honest residuals (no native seam), documented in PHASE1.md:
-//  - seamless streaming playback (voice.c's external-tone grain 0x38 + patched sfx-info +
-//   spawn wrapper + callback) has no native callback; output is chunked through
-//   engine::pcm::PlayRaw/PlayAtRange. Pure streaming logic is tested in voice-core.hpp;
-//  - the matchd lobby helper voice (g_lob) is not ported;
-//  - push-to-talk pad, test source, pan/distance debug tooling are not ported;
-//  - death-cut uses native dead state, not the ext's phantom-corpse trade checks.
+// Honest residuals:
+//  - the engine streaming route (external-tone grain + waveform callback) is ported
+//   and opt-in via t2r-voice-engine.txt; it reuses the 48 kHz talker rings and
+//   rewrites the pool sound's sfx-info (100 m range / height) at the spawn
+//   check, but not the ext's full vox-template copy. The default output stays chunked
+//   through engine::pcm::PlayRaw/PlayAtRange. Pure streaming logic is tested in
+//   voice-core.hpp;
+// Ported: the lobby helper room (voice-lobby.cpp, ext g_lob), the pad push-to-talk
+// command (g.padCmd through engine::pad::Held), the test tone / test path source
+// (g.testTone / g.testPath). Death-cut uses the native dead state, not the ext's
+// phantom-corpse trade checks.
 
 namespace net::voice {
 

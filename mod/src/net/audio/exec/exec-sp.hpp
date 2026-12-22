@@ -13,12 +13,14 @@
 // ex_play_label producer, and BeginGun() is the feed for the absent gun-exec
 // pair / shot-schedule producer. No new wire message is added.
 //
-// Honest gaps: the native paired move currently publishes one action SID
-// ("fist-throat-punch-kill"), not a 2013 MELEE2013 name, so the live xcam edge
-// has no authored rows to arm. A future producer that supplies the 2013 name
-// reaches the full timeline through this API. Female speakers override the
-// generic say keys with net::audio::effort::EffortSid() (ES_VOX[].vxe); DC
-// acceptance is not proof the sound bank is loaded. The sidecars are read-only.
+// The xcam bridge now supplies the 2013 MELEE2013 name (melee2013::ByMove on
+// the paired move, "melee-finisher" when unknown) together with the pair index
+// and the coarse blunt class, so the authored rows are reachable. Honest gaps
+// that remain: the gun-exec pair / shot-schedule producer and the unarmed
+// contact-label producer do not exist natively (BeginGun() / Contact() have no
+// caller). Female speakers override the generic say keys with
+// net::audio::effort::EffortSid() (ES_VOX[].vxe); DC acceptance is not proof the
+// sound bank is loaded. The sidecars are read-only.
 //
 
 

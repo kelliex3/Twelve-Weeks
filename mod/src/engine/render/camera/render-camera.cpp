@@ -45,6 +45,8 @@ namespace engine::render_camera {
         uint64_t              g_stampMs = 0;
         safetyhook::MidHook   g_hook;
         bool                  g_installed = false;
+        std::atomic<CameraFilter> g_filter{ nullptr };
+        std::atomic<void*>    g_filterUser{ nullptr };
 
         // Render thread. Read-only: never modify dst or the camera block.
         void OnRenderCameraSet(SafetyHookContext& ctx)
@@ -63,6 +65,18 @@ namespace engine::render_camera {
             ForwardFromQuaternion(&q.x, &fwd.x);
             if (!engine::math::Finite3(&fwd.x))
                 return;
+
+            // The opt-in camera filter sees a copy and may write it back.
+            if (const CameraFilter fn = g_filter.load(std::memory_order_acquire);
+                fn && engine::flag::Absent("t2r-no-render-camera-filter.txt", 120)) {
+                float loc[8];
+                std::memcpy(loc, r, sizeof loc);
+                fn(loc, g_filterUser.load(std::memory_order_relaxed));
+                if (std::memcmp(loc, r, sizeof loc) != 0
+                    && QuaternionOk(loc + 4) && engine::math::Bounded3(loc)
+                    && engine::math::Finite3(loc + 4))
+                    std::memcpy(const_cast<float*>(r), loc, sizeof loc);
+            }
 
             // Seqlock publish.
             const uint32_t s = g_seq.load(std::memory_order_relaxed);
@@ -152,6 +166,12 @@ namespace engine::render_camera {
             return true;
         }
         return false;
+    }
+
+    void SetFilter(CameraFilter fn, void* user)
+    {
+        g_filterUser.store(user, std::memory_order_relaxed);
+        g_filter.store(fn, std::memory_order_release);
     }
 
     void Reset()

@@ -18,14 +18,12 @@
 // once per frame, Reset() on match / replication reset. Active() reports
 // whether any state is still live.
 //
-// Honest gaps: the ext's faction / look -> voice mapping (vx_own_fac,
-// vx_fac_of_slot, vx_voice_of_body) is NOT ported. The feed therefore passes
-// fac = -1 / voice = -1 for every body, so with private data built no groan or
-// breath take is selected yet: the 3000 ms no-line retry is taken instead.
-// LookOrDefault() is consulted only for a log-only female hint. Crawling is the
+// The ext's faction / look -> voice mapping (vx_own_fac, vx_fac_of_slot,
+// vx_voice_of_body) is ported through net/audio/vox/vox-effort-core.hpp (the
+// clan side picks our faction, a teammate speaks ours, an enemy the other, and
+// the look row picks the voice letter). Crawling is the
 // replicated PlayerNetState.isProne for peers (the ext read the peer's 0x86
-// stance byte); our own body has no stored local PlayerNetState, so its crawl
-// feed is false until a local stance producer exists. The dying, psync_busy and
+// stance byte) and PLAYER::IS_PRONE() for our own body. The dying, psync_busy and
 // gx_slot_running gates are approximated by LocalDownState() and
 // LocalInPairedMove(). All of these only affect which line is chosen, not the
 // headshot path.

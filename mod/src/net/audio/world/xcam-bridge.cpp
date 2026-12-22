@@ -12,6 +12,7 @@
 #include "net/audio/world/xcam.hpp"
 
 #include "gameplay/melee/take/melee2013.hpp"
+#include "net/match/presentation/bloodbuild.hpp"
 #include "log.hpp"
 #include "net/anim/paired.hpp"
 
@@ -75,10 +76,10 @@ namespace net::audio::xcam_bridge {
                     const gameplay::melee2013::Move& mv = gameplay::melee2013::At(mi);
                     name = mv.name;
                     pair = mi;
-                    // Coarse stand-in for ext mhfx_class(): the 2013 table's
-                    // pipe quadrant is the only blunt-class node this producer
-                    // carries. A future weapon-class producer can refine it.
-                    bluntOk = (mv.kind == gameplay::melee2013::kPipe);
+                    // ext mhfx_class(): the attacker's held weapon, not just
+                    // the 2013 row's quadrant.
+                    bluntOk = net::match::bloodbuild::MhfxClass(ps.weapon)
+                        == net::match::bloodbuild::kMhfxBlunt;
                     upgraded = (mv.kind == gameplay::melee2013::kPipeMod);
                     // The native victim bridge passes 0; the ext used the authored kill frame.
                     if (killS <= 0.0f)

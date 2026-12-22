@@ -3,6 +3,10 @@
 // owner / faction / look seams, the t2r-female.txt read-only cache, and the
 // repair call through the SafetyHook trampoline.
 //
+// SCOPE-OUT (blocked on private data and missing source): the head->group
+// mapping needs the private vox2.bin table, and tools/ext has no voxchar.c to
+// port it from, so it cannot be reconstructed from this tree.
+//
 // Honest gaps: no private vox2.bin head->group table, so this only repairs
 // controllers that the engine left without a character (group key 0 / +0x660 0);
 // female is a look-based approximation (FemaleLookIndex on NetPlayer look);

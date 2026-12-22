@@ -40,6 +40,11 @@ namespace net::audio::near_miss {
 
     namespace {
 
+        bool LegacyInside()
+        {
+            return engine::flag::Present("t2r-los-inside-ps38.txt", 120);
+        }
+
         namespace core = net::audio::near_miss::core;
         namespace sink = net::audio::near_miss::pcm;
 
@@ -353,9 +358,9 @@ namespace net::audio::near_miss {
                     continue;                   // ext skips a missing locator
                 const float target[3] = { tw[0], tw[1], tw[2] };
                 const float dx = target[0] - ourRoot[0], dz = target[2] - ourRoot[2];
-                if (dx * dx + dz * dz > core::kLosRange * core::kLosRange)
+                if (engine::math::Len2(dx, dz) > core::kLosRange * core::kLosRange)
                     continue;
-                core::LosGate(g, handle, t60, frame, ourRoot, target, KickRay, RayT);
+                core::LosGate(g, handle, t60, frame, ourRoot, target, KickRay, RayT, LegacyInside());
             }
         }
 
@@ -488,7 +493,7 @@ namespace net::audio::near_miss {
                 if (engine::object::EntityWorld(p.npcSid, tw)
                     && ::engine::math::IsFinite(tw[0] + tw[1] + tw[2])) {
                     const Vector3 target{ tw[0], tw[1], tw[2] };
-                    if (!core::LosGate(g, handle, t60, frame, &ourRoot.x, &target.x, KickRay, RayT))
+                    if (!core::LosGate(g, handle, t60, frame, &ourRoot.x, &target.x, KickRay, RayT, LegacyInside()))
                         continue;               // a wall between shooter and us
                 }
             }                   // ext skips the LOS veto when the shooter has no live locator

@@ -2,12 +2,16 @@
 
 #include "net/audio/world/xcam.hpp"
 
+
 #include <cstdio>
+#include <cstring>
 
 namespace net::audio::xcam {
 
     namespace {
         Sink* g_sink = nullptr;
+        const xcam_track::core::Track* g_tracks = nullptr;
+        int g_tracksN = 0;
 
         template<typename... A>
         void Log(const char* fmt, A... args)
@@ -74,6 +78,41 @@ namespace net::audio::xcam {
             g_sink->Upgraded(name);
     }
 
-    void Reset() { /* stateless core: no per-session state to clear */ }
+    void SetTracks(const xcam_track::core::Track* tracks, int n) noexcept
+    {
+        g_tracks = tracks;
+        g_tracksN = tracks && n > 0 ? n : 0;
+    }
+
+    int TrackCount() noexcept { return g_tracksN; }
+
+    bool CameraAt(const char* move, int role, int cam, float moveSec, float durSec,
+                  float outCam[3], float outLook[3], float& fov, float& roll,
+                  float& blend) noexcept
+    {
+        const int i = xcam_track::core::FindTrack(g_tracks, g_tracksN, move, role, cam);
+        if (i < 0) return false;
+        const xcam_track::core::Track& t = g_tracks[i];
+        if (!xcam_track::core::Sample(t, moveSec, outCam, outLook, fov, roll))
+            return false;
+        blend = xcam_track::core::BlendWeight(t, moveSec, durSec);
+        return true;
+    }
+
+    void ApplyCamera(CameraInput& io, CameraState& st) noexcept
+    {
+        // The ext order: the lens guard first, the head floor after it.
+        xcam_track::core::LensPull(io.loc, io.pivot, io.clearDist, io.fanValid,
+                                   io.dt, st.lens);
+        xcam_track::core::HeadFloor(io.loc, io.head, io.framingWeight, io.headFresh);
+    }
+
+    void Reset()
+    {
+        // The track registry is installed once; a match reset only drops the
+        // routing state.
+        g_tracks = nullptr;
+        g_tracksN = 0;
+    }
 
 } // namespace net::audio::xcam

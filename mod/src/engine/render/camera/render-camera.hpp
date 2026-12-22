@@ -83,4 +83,11 @@ namespace engine::render_camera {
   // Clear the snapshot (level reload / test helper).
   void Reset();
 
+  // Optional render-thread filter on the final camera locator (the extension
+  // point the xcam owner writes through). `fn` gets a writable copy of
+  // {pos3, quat4, ...}; anything it leaves non-finite or non-unit is discarded.
+  // Runs only while t2r-no-render-camera-filter.txt is absent.
+  using CameraFilter = void (*)(float loc[8], void* user);
+  void SetFilter(CameraFilter fn, void* user = nullptr);
+
 } // namespace engine::render_camera

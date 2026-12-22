@@ -22,6 +22,9 @@
 #include "net/match/presentation/bloodbuild-core.hpp"
 #include "net/match/presentation/bloodbuild.hpp"
 #include "net/protocol/features/melee-bridge.hpp"
+#include "net/audio/exec/exec-sp.hpp"
+#include "net/audio/exec/explus.hpp"
+#include "net/match/downed/downed-state.hpp"
 
 namespace net::hooks {
 
@@ -113,6 +116,24 @@ namespace net::hooks {
                 blow.fistSfx = !weapon;
                 blow.weapon = weapon;
                 gameplay::melee_hit_react::OnBlowDealt(puppet.netSlot, blow, false, false);
+            }
+
+            // ---- exec foley producers on the landed blow ----
+            if (damage > 0.0f && damage < 100000.0f) {
+                // EXEC-SP contact labels: the unarmed execution's blow. ContactFor
+                // filters by the active pair name, so a mismatched label is a no-op.
+                if (!weapon) {
+                    using L = net::audio::exec_sp::core::ContactLabel;
+                    net::audio::exec_sp::Contact(headshot
+                        ? (predictedLethal ? L::kHitFistFaceFinisher : L::kHitFistFace)
+                        : L::kGutKick);
+                }
+                // explus downed-melee contact: the victim is already down (ext dm_snd_tick
+                // kind 2 = contact, cls 0 kick / 1 weapon).
+                if (net::match::downed::PeerState(static_cast<uint8_t>(puppet.netSlot))
+                        != net::match::downed::kStateUp)
+                    net::audio::explus::DownedCue(2, weapon ? 1 : 0,
+                        SID("player"), static_cast<uint64_t>(puppet.npcSid));
             }
 
             // ext HitTickHook: a damaging hit we land is a music input ("we hit an enemy", 3.0).

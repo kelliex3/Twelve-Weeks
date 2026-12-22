@@ -13,7 +13,8 @@
 // producer hook is needed. Quiet() is the ext's g_int_quiet_until suppression
 // surface for our own team callouts (no native producer reads it yet).
 //
-// Honest gaps: there is no native xface_talk / slam-blood producer, and the
+// Honest gaps: the slam blood runs through bloodbuild::IgSlam; the ext's
+// head-slash blood and 2013 impact wave still need native producers. The
 // in-tree BEG_INT table stays behind TO1_INTVOX_DATA. Without a matching voice
 // / look mapping or with data off, the timeline still runs but every spoken
 // beat uses the engine's effort events. The native animation is not slowed, so

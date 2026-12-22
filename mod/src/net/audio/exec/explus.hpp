@@ -15,11 +15,18 @@
 //
 // Honest gaps: the generated tables and PCM blobs are absent unless the private
 // TO1_EXPLUS_DATA / TO1_FOOTSTEPS_DATA builds are supplied, so no layer plays in
-// this tree. The peer effective Agility / slowdown feeds now come from
+// this tree. FinisherLabel's recipe index is the ext's EpFinLabel mapping; the
+// EXS_* label vocabulary it maps from is a private generated header (t2melee.h /
+// execsp.h in tools/ext/GENERATED.md), so the native call site derives the index
+// from the pin's weapon set instead. The peer effective Agility / slowdown feeds now come from
 // gameplay::perks::skill_sync and gameplay::slowdown, ground / vertical speeds from
 // net::audio::footsteps, and female `say` takes from net::audio::effort; the
-// ctxdown / finisher / gun-exec record producers are still absent, as is a
-// direct engine voice-count API beyond read-only engine::pcm::ActiveVoices().
+// The finisher and downed-melee feeds now have native producers; the
+// ctxdown act list (EPC_* = ctxdown.c CE_*) is produced from the paired move's
+// segment clock (grab on start, whoosh + hit / heavy on each segment switch);
+// the authored per-act ms of the ext's cd_sfx_arm are not reproduced. The
+// gun-exec record producer is still absent. A direct engine
+// voice-count API beyond read-only engine::pcm::ActiveVoices() is still missing.
 
 #include "net/audio/exec/explus-core.hpp"
 

@@ -15,9 +15,12 @@
 // it has no caller. FinGasp() is the ps31 finisher feed, likewise waiting for
 // a producer and the voice mapping. No new wire message is added.
 //
-// Honest gaps: there is no native GUNEXEC_PAIRS / GUNEXEC_AIM / gx_shot_sched()
-// or third-party state, so the gun timeline is state-only until that producer
-// exists. There is no faction / look -> VXG voice mapping, so the private VXG
+// Honest gaps (private-table scope-out): GUNEXEC_PAIRS / GUNEXEC_AIM /
+// gx_shot_sched() and the third-party state come from the ext's private
+// generated execution data (tools/ext/GENERATED.md), which is not in this tree;
+// the gun timeline stays state-only until that producer exists. Likewise
+// vox_beg.h (the VXG take tables) is private, so no faction / look -> voice
+// mapping can select a record here. There is no faction / look -> VXG voice mapping, so the private VXG
 // take tables cannot select a record: the live paired-melee feed uses the
 // engine's named effort events (the ext's refusal fallback), with female
 // speakers overridden by net::audio::effort::EffortSid(); gun / finisher
