@@ -1,6 +1,9 @@
 // written by tools/winmm_abi/exe_l_rva.py from exe_l_rva.tsv: { tlou-ii.exe RVA, tlou-ii-l.exe RVA },
 // the rows winmm/src uses, sorted. Do not edit by hand.
 { 0x0001000, 0x0001000 },   // net/game/net-patches.cpp:200
+{ 0x02BAB24, 0x02BAA44 },   // loader/boot.cpp:132
+{ 0x02BAD09, 0x02BAC29 },   // loader/boot.cpp:132
+{ 0x02BBA00, 0x02BB920 },   // loader/boot.cpp:132
 { 0x0342130, 0x0342180 },   // net/game/net-patches.cpp:266
 { 0x0394C10, 0x0395440 },   // net/game/net-engine.cpp:155
 { 0x0395360, 0x0395B90 },   // net/game/net-engine.cpp:156
@@ -56,7 +59,7 @@
 { 0x0F75DBD, 0x0F83F2D },   // gameplay/barrel-check.cpp:87
 { 0x0F762C0, 0x0F84470 },   // gameplay/barrel-check.cpp:88
 { 0x0F76475, 0x0F84625 },   // gameplay/barrel-check.cpp:88
-{ 0x0F79F90, 0x0F88240 },   // net/ui/net-gui2.cpp:1267
+{ 0x0F79F90, 0x0F88240 },   // net/ui/net-gui2.cpp:1272
 { 0x0F7B310, 0x0F895C0 },   // gameplay/barrel-check.cpp:89
 { 0x0F7B39D, 0x0F8964D },   // gameplay/barrel-check.cpp:89
 { 0x0F7B740, 0x0F899F0 },   // net/game/net-hooks.cpp:1270
@@ -73,7 +76,8 @@
 { 0x11C7070, 0x11D8360 },   // net/game/net-replication.cpp:1649
 { 0x11C8B00, 0x11D9DF0 },   // net/game/net-replication.cpp:1650
 { 0x120E7E0, 0x1220030 },   // net/game/net-patches.cpp:273
-{ 0x122DB10, 0x123F3D0 },   // net/ui/net-gui2.cpp:277
+{ 0x122DB10, 0x123F3D0 },   // net/ui/net-gui2.cpp:279
+{ 0x1238C50, 0x124A750 },   // loader/boot.cpp:132
 { 0x1257740, 0x1269EF0 },   // net/game/net-hooks.cpp:1042
 { 0x1270A80, 0x12833C0 },   // gameplay/barrel-check.cpp:242
 { 0x129D890, 0x12B0780 },   // net/game/net-patches.cpp:270
@@ -88,12 +92,12 @@
 { 0x1394CA0, 0x13AAB60 },   // net/game/net-patches.cpp:152
 { 0x1395664, 0x13AB4F1 },   // net/game/net-patches.cpp:93
 { 0x13956C9, 0x13AB559 },   // net/game/net-patches.cpp:151
-{ 0x13D75B0, 0x13ED890 },   // loader/boot.cpp:207
+{ 0x13D75B0, 0x13ED890 },   // loader/boot.cpp:231
 { 0x14427A0, 0x1459070 },   // net/anim/anim-internal.hpp:40
 { 0x14440D0, 0x145A9A0 },   // gameplay/perks/definitions/agility.cpp:40
 { 0x1444A80, 0x145B350 },   // net/game/net-hooks.cpp:150
 { 0x1444D80, 0x145B650 },   // net/game/net-hooks.cpp:149
-{ 0x14CF860, 0x14E6690 },   // net/ui/net-gui2.cpp:278
+{ 0x14CF860, 0x14E6690 },   // net/ui/net-gui2.cpp:280
 { 0x14F1110, 0x1508590 },   // net/anim/anim-internal.hpp:42
 { 0x14F1AC0, 0x1508F40 },   // net/anim/anim-internal.hpp:51
 { 0x14F1B40, 0x1508FC0 },   // net/anim/anim-internal.hpp:49
@@ -109,13 +113,13 @@
 { 0x1601830, 0x161A090 },   // net/game/net-hooks.cpp:1227
 { 0x161C1E0, 0x1635210 },   // net/anim/anim-fx.cpp:89
 { 0x167E1F0, 0x1698180 },   // net/anim/anim-internal.hpp:41
-{ 0x1A50620, 0x1A70440 },   // loader/boot.cpp:214
+{ 0x1A50620, 0x1A70440 },   // loader/boot.cpp:238
 { 0x1A52C90, 0x1A72AE0 },   // net/game/net-patches.cpp:52
 { 0x1A53630, 0x1A73480 },   // net/game/net-patches.cpp:53
-{ 0x1B98130, 0x1BB9B60 },   // loader/boot.cpp:201
-{ 0x1C7B8F0, 0x1C9EC70 },   // net/ui/net-gui2.cpp:324
-{ 0x1C7FF20, 0x1CA32B0 },   // net/ui/net-gui2.cpp:325
-{ 0x1C82970, 0x1CA5D00 },   // net/ui/net-gui2.cpp:326
+{ 0x1B98130, 0x1BB9B60 },   // loader/boot.cpp:225
+{ 0x1C7B8F0, 0x1C9EC70 },   // net/ui/net-gui2.cpp:326
+{ 0x1C7FF20, 0x1CA32B0 },   // net/ui/net-gui2.cpp:327
+{ 0x1C82970, 0x1CA5D00 },   // net/ui/net-gui2.cpp:328
 { 0x1CD2140, 0x1CF62D0 },   // net/game/net-engine.cpp:257
 { 0x1CD4870, 0x1CF8A50 },   // net/game/net-engine.cpp:208
 { 0x1CDE8F0, 0x1D02B90 },   // net/game/net-hooks.cpp:1244
@@ -128,14 +132,14 @@
 { 0x1E0D600, 0x1E35BE0 },   // net/game/net-hooks.cpp:1226
 { 0x1E143C0, 0x1E3CC50 },   // net/match/net-player.cpp:616
 { 0x1E236A0, 0x1E4C0F0 },   // net/game/net-engine.cpp:70
-{ 0x1E47930, 0x1E706C0 },   // net/ui/net-gui2.cpp:333
+{ 0x1E47930, 0x1E706C0 },   // net/ui/net-gui2.cpp:335
 { 0x1E4EE00, 0x1E77C00 },   // gameplay/barrel-check.cpp:244
-{ 0x1E5B4D0, 0x1E841B0 },   // net/ui/net-gui2.cpp:1034
+{ 0x1E5B4D0, 0x1E841B0 },   // net/ui/net-gui2.cpp:1036
 { 0x1E5B7C0, 0x1E844A0 },   // gameplay/barrel-check.cpp:178
-{ 0x1E8F190, 0x1EB8620 },   // net/ui/net-gui2.cpp:1033
+{ 0x1E8F190, 0x1EB8620 },   // net/ui/net-gui2.cpp:1035
 { 0x1E91510, 0x1EBA9A0 },   // net/ui/net-gui2.cpp:71
-{ 0x1E99EA0, 0x1EC3450 },   // loader/boot.cpp:209
-{ 0x1F21500, 0x1F4BE70 },   // net/ui/net-gui2.cpp:1266
+{ 0x1E99EA0, 0x1EC3450 },   // loader/boot.cpp:233
+{ 0x1F21500, 0x1F4BE70 },   // net/ui/net-gui2.cpp:1271
 { 0x1F21570, 0x1F4BEE0 },   // net/game/net-hooks.cpp:1274
 { 0x1FEB9A0, 0x201AA30 },   // net/game/net-hooks.cpp:1249
 { 0x202A910, 0x205A4C0 },   // net/game/net-hooks.cpp:1043
@@ -155,4 +159,4 @@
 { 0x84F8520, 0x8530520 },   // net/anim/anim-internal.hpp:43
 { 0x8E04A10, 0x8E3CA10 },   // engine/meshray.cpp:20
 { 0x93BD110, 0x93F5110 },   // net/match/net-player.cpp:521
-{ 0x949F7A6, 0x94D77A6 },   // net/ui/net-gui2.cpp:334
+{ 0x949F7A6, 0x94D77A6 },   // net/ui/net-gui2.cpp:336

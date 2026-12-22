@@ -18,6 +18,7 @@
 
 #include <safetyhook.hpp>
 #include <cstdio>
+#include <cstring>
 #include <net-common.hpp>
 #include "loader/exe-build.hpp"
 
@@ -116,6 +117,29 @@ namespace boot {
 	}
 
 	static safetyhook::MidHook gFrameHook;
+
+	static safetyhook::MidHook gWidgetWaitHook;
+	static void(__fastcall* gWaitForCounter)(uint8_t**, uint64_t, uint32_t) = nullptr;
+
+	static void WaitForWidgets(SafetyHookContext& ctx) {
+		auto** counter = reinterpret_cast<uint8_t**>(ctx.rbp + 0x10);
+		if (*counter && *reinterpret_cast<const volatile int64_t*>(*counter + 0x30) > 0) gWaitForCounter(counter, 0, 0);
+	}
+
+	static bool HookWidgetWait(HMODULE game) {
+		static const uint8_t expect[] = { 0x48, 0x8B, 0x45, 0x50, 0x48, 0x89, 0x45, 0x00, 0x45, 0x33, 0xC0, 0x33, 0xD2, 0x48, 0x8D, 0x4D, 0x00, 0xE8 };
+		static const uint8_t start[] = { 0x48, 0x8D, 0x15 };
+		const uint32_t tick = T2R_RVA(0x2BAD09), queue = T2R_RVA(0x2BAB24), update = T2R_RVA(0x2BBA00), wait = T2R_RVA(0x1238C50);
+		if (!tick || !queue || !update || !wait) return false;
+		auto* base = reinterpret_cast<uint8_t*>(game);
+		int32_t to = 0;
+		std::memcpy(&to, base + queue + 3, sizeof to);
+		if (std::memcmp(base + tick, expect, sizeof expect) || std::memcmp(base + queue, start, sizeof start) || base + queue + 7 + to != base + update)
+			return false;
+		gWaitForCounter = reinterpret_cast<decltype(gWaitForCounter)>(base + wait);
+		gWidgetWaitHook = safetyhook::create_mid(base + tick + 0x16, WaitForWidgets);
+		return static_cast<bool>(gWidgetWaitHook);
+	}
 
 	static void FrameTick(SafetyHookContext&) {
 #ifdef TO1_DEBUG
@@ -230,6 +254,8 @@ namespace boot {
 			TO1_LOG("[boot] FATAL: GameDebugUpdate pattern not found.\n");
 			return false;
 		}
+		if (!HookWidgetWait(gameModule))
+			TO1_LOG("[boot] WARNING: the frame tick does not wait for the widget update.\n");
 		gFrameHook = Utility::MakeMidHook(tick, FrameTick,
 			Patterns::CommonGame_CommonGameLoop_GameDebugUpdate.name, TO1_NAME("FrameTick"));
 
