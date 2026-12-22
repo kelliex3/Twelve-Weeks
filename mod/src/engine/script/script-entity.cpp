@@ -312,6 +312,11 @@ namespace ENTITY
     {
         DC::Call<"attach">(childEntity, parentEntity, attachPoint, 0);
     }
+
+    void SET_INSTANCE_FLAG_HERO(StringId64 instance, uint64_t hero)
+    {
+        DC::Call<"set-instance-flag-hero">(instance, hero);
+    }
 }
 
 namespace ANIMATION

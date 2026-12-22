@@ -187,6 +187,28 @@ namespace engine::armor_rig {
         return engine::object::MeshTableState(const_cast<uint8_t*>(dc), sid, nvis);
     }
 
+    void CoatMeshSet(const CoatProp& p, bool visible)
+    {
+        if (!p.dc) return;
+        auto* dc = const_cast<uint8_t*>(p.dc);
+        int nv = 0;
+        if (CoatMeshState(p.dc, p.sid, &nv) > 0) {
+            if (visible) engine::object::ShowMesh(dc, p.sid);
+            else         engine::object::HideMesh(dc, p.sid);
+            return;
+        }
+        const auto* dv = reinterpret_cast<const engine::types::DrawControl*>(p.dc);
+        if (!dv || !dv->instances || !dv->instanceCount
+            || dv->instanceCount > engine::types::kMaxMeshInstances)
+            return;
+        for (std::uint32_t i = 0; i < dv->instanceCount; ++i) {
+            const StringId64 sid = dv->instances[i].sid;
+            if (!sid) continue;
+            if (visible) engine::object::ShowMesh(dc, sid);
+            else         engine::object::HideMesh(dc, sid);
+        }
+    }
+
     void CoatDiag(uint64_t handle, uintptr_t proc, const float body[3], int* vis, float* dist)
     {
         if (vis) *vis = -1;

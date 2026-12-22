@@ -36,6 +36,17 @@ namespace gameplay::armor {
     // per frame: the armorHit icon's 500 ms window
     void Tick();
 
+    // The skinned-armour pass (ext feature_armor_visual's rig part): every
+    // 10th frame, or at once when a helmet / vest mask changes, apply the
+    // armoured twin's parts to our body and each spawned puppet. The coat /
+    // pistol / rigid-attach halves of the ext driver are not ported yet.
+    void VisualTick();
+
+    // The winter Seraphite hood pass (ext mpsnow MpsnowHoodTick): show the
+    // hood-up part and hide hood-down on every scar- body, except the hood-up
+    // part while its helmet shows. Runs every 10th frame on the winter map.
+    void HoodTick();
+
     // The attacker side (ext armor_absorb_peer): the armour on `slot` soaks part of
     // `dmg`. Reports + sends the 11-byte MSG_ARMOR_HIT when a piece was hit. Returns
     // the damage left for the normal hit path.

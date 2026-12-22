@@ -428,6 +428,15 @@ namespace Patterns {
 	TO1_PATTERN(SubtitlesClearUniqueIdPrologue, L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
 	TO1_PATTERN(SubtitlesShowPrologue,          L"48 89 5c 24 18 55 56 57 41 54 41 55 41 56 41 57");
 
+	// holster fix: StateMachine::Request prologue (pinned at addresses::kItemStateRequest).
+	TO1_PATTERN(HolsterFix_ActionBegin, L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
+	TO1_PATTERN(HolsterFix_Phase1, L"48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20");
+	TO1_PATTERN(HolsterFix_StateRequest, L"48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 40");
+
+	// draw-control set-mesh-visible workers (ArmorCoatOn pins both).
+	TO1_PATTERN(DrawControlHideMesh, L"48 89 5c 24 10 48 89 6c 24 18 56 57 41 56 48 83");
+	TO1_PATTERN(DrawControlShowMesh, L"48 89 5c 24 10 48 89 6c 24 18 56 57 41 56 48 83");
+
 	// settext hooks: the exact prologues of the menu / hud setters, pinned at
 	// addresses::kSetTextMenu / kSetTextHud.
 	TO1_PATTERN(SetText_Menu, L"56 57 48 81 ec 28 04 00 00 48 89 ce");

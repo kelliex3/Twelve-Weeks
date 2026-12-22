@@ -470,6 +470,30 @@ namespace engine::addresses {
     inline constexpr std::uintptr_t kLoadingScreenEnable     = 0x3d1370;   // LoadingScreen::Enable wrapper
     inline constexpr std::uintptr_t kLoadingScreenSetEnabled = 0x3d13e0;   // the hooked SetEnabled
 
+    // ---- weapon def / inventory (engine/character/armor-rig.cpp) ------------------------
+    inline constexpr std::uintptr_t kWeaponIsWeapon  = 0x1160970;  // (weapon process) -> bool
+    inline constexpr std::uintptr_t kWeaponType      = 0x11641a0;  // (weapon process) -> type 1..5
+
+    // ---- DC symbol lookup (net/audio/world/p1-regions.cpp) ------------------------------
+    inline constexpr std::uintptr_t kDcSymbolLookup = 0x1356d60;  // (sid) -> the bound symbol slot
+
+    // ---- attach-point resolver swap (net/match/weapons/sidearm-points.cpp) -------------
+    inline constexpr std::uintptr_t kAttachPointResolve = 0x15f5200;  // (sys, out, sid) -> found
+    inline constexpr std::uintptr_t kAttachUpdaterLookupCall  = 0x1afa856;  // call the resolver
+    inline constexpr std::uintptr_t kAttachUpdaterLookupReturn = 0x1afa85b; // its return address
+    inline constexpr std::uintptr_t kAttachUpdaterWriterCall  = 0x1afa873;  // call the entry writer
+    inline constexpr std::uintptr_t kAttachEntryWriter       = 0x15f6770;
+
+    // ---- holster-fix state request (net/match/weapons/holster-fix.cpp) ------------------
+    inline constexpr std::uintptr_t kItemStateRequest = 0x1608B50;  // StateMachine::Request
+    inline constexpr std::uintptr_t kHolsterStateDesc = 0x35C0330;  // ItemController::Holster descriptor
+    inline constexpr std::uintptr_t kAutoHolsterFirst = 0xbe036c;   // PlayerItemController::Update auto-holster
+    inline constexpr std::uintptr_t kAutoHolsterLast  = 0xbe0698;
+    inline constexpr std::uintptr_t kHolsterPhase1    = 0xd7b220;   // HolsterItemFromAnimActionPhase1
+    inline constexpr std::uintptr_t kHolsterActionBegin = 0xd79960; // the holster action's Begin
+    inline constexpr std::uintptr_t kHolsterActionArm = 0xd7b3f0;   // the put-away arm-layer action
+    inline constexpr std::uintptr_t kActionOwner      = 0x1c18d20;  // (action) -> owning process
+
     // ---- settext hooks (net/ui/settext-hook.cpp) ----------------------------------------
     inline constexpr std::uintptr_t kSetTextMenu = 0x64450;  // menu stack setter
     inline constexpr std::uintptr_t kSetTextHud  = 0xDE90;   // hud-root setter

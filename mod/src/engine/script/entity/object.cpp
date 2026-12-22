@@ -143,6 +143,12 @@ namespace engine::object {
         reinterpret_cast<Fn>(engine::exe::GameModule() + addresses::kDrawControlHideMesh)(dc, sid, -1, 0);
     }
 
+    void SetMeshVisible(uint8_t* dc, StringId64 sid, bool visible)
+    {
+        if (visible) ShowMesh(dc, sid);
+        else         HideMesh(dc, sid);
+    }
+
     void ShowMesh(uint8_t* dc, StringId64 sid)
     {
         if (!dc || !sid)

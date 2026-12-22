@@ -51,6 +51,56 @@ namespace engine::types {
     static_assert(offsetof(ItemController, mirror) == 0x84);
     static_assert(offsetof(ItemController, valid) == 0x88);
 
+    // The local player's inventory (Player +0x2ec8): a vtable object whose
+    // +0x1d0 entry returns the entry list.
+    struct Inventory : EngineObject {
+        void* const* vtable;             // +0x00
+    };
+
+    // One inventory entry (stride 0x38): the process handle slot and its id.
+    struct InventoryEntry : EngineObject {
+        std::uint64_t item;              // +0x00  the inventory item id
+        std::uint8_t reserved08[0x28 - 0x08];
+        HandleSlot*  handle;             // +0x28
+        std::uint32_t id;                // +0x30
+        std::uint8_t reserved34[0x38 - 0x34];
+    };
+    static_assert(sizeof(InventoryEntry) == 0x38);
+    static_assert(offsetof(InventoryEntry, item) == 0x00);
+    static_assert(offsetof(InventoryEntry, handle) == 0x28);
+    static_assert(offsetof(InventoryEntry, id) == 0x30);
+
+    struct InventoryList : EngineObject {
+        std::uint32_t    count;          // +0x00
+        std::uint32_t    reserved04;
+        InventoryEntry*  entries;        // +0x08
+    };
+    static_assert(offsetof(InventoryList, entries) == 0x08);
+
+    // A weapon definition: the look set at +0x150.
+    struct WeaponSet : EngineObject {
+        std::uint8_t reserved00[0x40];
+        StringId64   pointName;          // +0x40
+        std::uint8_t reserved48[0x58 - 0x48];
+        void*        point;              // +0x58
+    };
+    static_assert(offsetof(WeaponSet, pointName) == 0x40);
+    static_assert(offsetof(WeaponSet, point) == 0x58);
+
+    struct WeaponDef : EngineObject {
+        std::uint8_t reserved000[0x150];
+        WeaponSet*   set;                // +0x150
+    };
+    static_assert(offsetof(WeaponDef, set) == 0x150);
+
+    // The item controller's state machine (starts at controller + 8): the
+    // pending state descriptor at +0x10, 0 for a machine's first request.
+    struct ItemStateMachine : EngineObject {
+        std::uint8_t  reserved00[0x10];
+        std::uint64_t state;              // +0x10
+    };
+    static_assert(offsetof(ItemStateMachine, state) == 0x10);
+
     // The weapon list hanging off the player: a count then the entries.
     struct WeaponList : EngineObject {
         std::uint8_t  reserved000[0xA0];

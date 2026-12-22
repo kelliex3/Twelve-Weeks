@@ -296,6 +296,8 @@ namespace net::match::backpack::bpdetail {
             g_lastCtrl = ctrl;
             g_lastPlayer = player;
             g_ctrlGen = g_ctrlGen + 1;
+            ::engine::backpack_prop::NoteCtrl(ctrl, player,
+                player ? ::engine::backpack_prop::PlayerLook(player) : 0);
             return art;   // (per-look gated: the engine's own art)
         }
 

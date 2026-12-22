@@ -63,8 +63,11 @@ namespace engine::types {
     struct HealthControlVTable;
 
     struct IkController : EngineObject {
-        IkControlVTable* vtable;            // +0x0
+        IkControlVTable* vtable;             // +0x0
+        std::uint8_t     reserved08[0x320 - 0x08];
+        std::uint64_t*   holsterHolder[2];    // +0x320 / +0x328 the holster overlay holders
     };
+    static_assert(offsetof(IkController, holsterHolder) == 0x320);
     struct HealthController : EngineObject {
         HealthControlVTable* vtable;        // +0x0
     };

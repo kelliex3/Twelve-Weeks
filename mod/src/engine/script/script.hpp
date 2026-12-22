@@ -624,6 +624,11 @@ namespace ENTITY
 	bool DOES_EXIST(StringId64 entity);
 	uint64_t IS_DEAD(StringId64 entity);   // character-is-dead?
 	void ATTACH(StringId64 childEntity, StringId64 parentEntity, StringId64 attachPoint);
+	// set-instance-flag-hero(instance, hero): the attached instance draws as the hero's.
+	void SET_INSTANCE_FLAG_HERO(StringId64 instance, uint64_t hero);
+	// apply-look-palette: argc preserved (the native sees the argument count).
+	template <typename... Args>
+	uint64_t APPLY_LOOK_PALETTE(Args... a) { return DC::Call<"apply-look-palette">(a...); }
 }
 
 namespace GAMEPLAY

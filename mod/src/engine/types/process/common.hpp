@@ -10,6 +10,8 @@ namespace engine::types {
 
     // Defined later in this header or in a sibling view header; referenced as
     // pointers by the early structs.
+    struct AttachSystem;
+    struct AttachTable;
     struct Process;
     struct AimController;
     struct BackpackAnimCtrl;

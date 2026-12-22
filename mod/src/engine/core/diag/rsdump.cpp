@@ -7,6 +7,7 @@
 // <old> -> <new>" and "F <key> <value> p1def <Part I default>". Opt-out
 // t2r-no-rsdump.txt.
 
+#include "net/audio/world/p1-regions.hpp"
 #include "engine/core/diag/rsdump.hpp"
 
 #include <cmath>
@@ -127,7 +128,7 @@ namespace engine::rsdump {
             static_cast<double>(cp[0]), static_cast<double>(cp[1]), static_cast<double>(cp[2]),
             vram.ok ? static_cast<unsigned long long>(vram.used / kBytesPerMb) : 0ull,
             vram.ok ? static_cast<unsigned long long>(vram.budget / kBytesPerMb) : 0ull,
-            -1);   // the Part I region replay (imm_p1_regions_tick) is not ported
+            net::audio::p1_regions::Level());   // 0 while the Part I Bookstore level is loaded
 
         const bool full = !g.have || now - g.fullAt >= kFullMs;
         bool headed = false;

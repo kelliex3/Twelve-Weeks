@@ -5,14 +5,23 @@
 
 #include "engine/character/armor-rig.hpp"
 #include "armor-gvis.hpp"
+#include "engine/core/exec/addresses.hpp"
 #include "engine/core/exec/exe.hpp"
+#include "engine/core/vtable.hpp"
 
 #include "engine/character/backpack-prop.hpp"
+#include "second-holster-data.hpp"
 #include "net/ui/customize/customize-compose.hpp"
 #include "engine/core/config/exe_side.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/script/entity/object.hpp"
+#include "engine/script/script.hpp"
+#include "engine/core/memory/ptr.hpp"
+#include "engine/script/entity/local-player.hpp"
+#include "net/match/player/net-player.hpp"
+#include "engine/types/anim-layer.hpp"
 #include "engine/types/draw-control.hpp"
+#include "engine/types/weapon.hpp"
 
 #include "log.hpp"
 
@@ -25,6 +34,8 @@
 #include <string_view>
 
 namespace engine::armor_rig {
+
+    int PistolHasSecond(int idx);   // defined below
 
     namespace {
 
@@ -356,6 +367,272 @@ namespace engine::armor_rig {
         r->refresh = engine::frame::Count() + 60;
     }
 
+    namespace {
+
+        // ext g_pist[]: per body, the attach table, look, kind and the two
+        // overlay words (the table patch / resolver half is not ported).
+        struct SidearmBody {
+            void*    attach = nullptr;
+            int      look = -1;
+            int      kind = 0;
+            bool     second = false;
+            uint64_t overlay = 0;
+            uint64_t holster[2]{};
+        };
+        SidearmBody g_sidearmBody[kBodies];
+
+        // The ext PistIsSidearm cache: 32 weapon sids.
+        struct SidearmCache { StringId64 sid; bool v; };
+        SidearmCache g_sidearm[32];
+        int          g_sidearmN = 0;
+
+        // The rigid fallback: two attached meshes, per body.
+        struct Rigid {
+            uint64_t obj[2]{};
+            int      had = 0;
+        };
+        Rigid g_rigid[kBodies];
+
+        const char* const kRigidArt[2] = {
+            "mp-t2r-helmet-grey-01", "mp-t2r-torso-armored-grey-01" };
+        const char* const kRigidAp[2] = { "targHeadB", "targChest" };
+
+        void ArmorTint(uint64_t obj, uint64_t chr, int variant, uint64_t pal)
+        {
+            if (variant <= 0 || !obj) return;
+            switch (variant) {
+            case 1: ENTITY::APPLY_LOOK_PALETTE(obj, pal); break;
+            case 2: ENTITY::APPLY_LOOK_PALETTE(obj, pal, 0); break;
+            case 3: ENTITY::APPLY_LOOK_PALETTE(chr, pal); break;
+            case 4: ENTITY::APPLY_LOOK_PALETTE(chr, pal, 0); break;
+            case 5: ENTITY::APPLY_LOOK_PALETTE(obj, pal, 1); break;
+            case 6: ENTITY::APPLY_LOOK_PALETTE(chr, pal, 1); break;
+            case 7: ENTITY::APPLY_LOOK_PALETTE(obj, pal, chr); break;
+            default: break;
+            }
+        }
+
+        void ArmorWear(StringId64 chr, bool hero, uint64_t obj[2])
+        {
+            static int variant = -1;
+            static char palname[64] = "mp-ellie-01-palette";
+            if (variant < 0) {
+                variant = 0;
+                if (FILE* tf = ::engine::exe_side::Open("t2r-armor-palette.txt", "r")) {
+                    int v = 0;
+                    char nm[64]{};
+                    const int n = std::fscanf(tf, "%d %63s", &v, nm);
+                    std::fclose(tf);
+                    if (n >= 1) variant = v;
+                    if (n >= 2) std::snprintf(palname, sizeof palname, "%s", nm);
+                }
+            }
+            for (int k = 0; k < 2; ++k) {
+                obj[k] = ENTITY::SPAWN_OBJECT(SID(kRigidArt[k]), SID("SimpleAttachable"));
+                if (!obj[k]) continue;
+                if (hero) ENTITY::SET_INSTANCE_FLAG_HERO(obj[k], 1);
+                ENTITY::ATTACH(obj[k], chr, SID(kRigidAp[k]));
+                ArmorTint(obj[k], chr, variant, SID(palname));
+            }
+        }
+
+        void ArmorStrip(uint64_t obj[2])
+        {
+            for (int k = 0; k < 2; ++k)
+                if (obj[k]) {
+                    ENTITY::KILL_ENTITY(obj[k]);
+                    obj[k] = 0;
+                }
+        }
+
+    } // namespace
+
+    void PistolNote(int idx, StringId64 who, int look)
+    {
+        if (idx < 0 || idx >= kBodies || look < 0 || look >= kRigN) return;
+        const uintptr_t proc = idx == kUs
+            ? engine::local_player::Ptr()
+            : engine::object::ProcessOf(who);
+        if (!proc || !engine::ptr::Readable(proc, sizeof(::engine::types::Player))) return;
+        const auto* pl = reinterpret_cast<const ::engine::types::Player*>(proc);
+        SidearmBody& b = g_sidearmBody[idx];
+        b.attach = pl->attachTable;
+        b.look = look;
+        b.kind = PistolRole(look) == 1 ? 1 : 2;   // WLF bodies too: their second sidearm draws from the back
+        b.second = PistolHasSecond(idx) != 0;     // cached per registration
+
+        // The overlay state the ext stores for its resolver diagnostics.
+        if (const auto* pa = reinterpret_cast<const ::engine::types::ProcessAnim*>(pl);
+            pa && engine::ptr::Readable(pa, sizeof *pa) && pa->anim
+            && engine::ptr::Readable(pa->anim, sizeof *pa->anim)
+            && pa->anim->holder && engine::ptr::Readable(pa->anim->holder, 8))
+            b.overlay = pa->anim->holder[0];
+        if (const auto* ik = reinterpret_cast<const ::engine::types::PlayerIkView*>(pl)->ikController;
+            ik && engine::ptr::Readable(ik, sizeof *ik))
+            for (int k = 0; k < 2; ++k)
+                b.holster[k] = ik->holsterHolder[k]
+                    && engine::ptr::Readable(ik->holsterHolder[k], 8)
+                    ? ik->holsterHolder[k][0] : 0;
+
+        // The newest owner of a table wins: an older slot's entry is a dead body's.
+        for (int i = 0; i < kBodies; ++i)
+            if (i != idx && g_sidearmBody[i].attach == b.attach)
+                g_sidearmBody[i].attach = nullptr;
+    }
+
+    int PistolLookOf(const void* attachTable)
+    {
+        if (!attachTable) return -1;
+        for (int i = 0; i < kBodies; ++i)
+            if (g_sidearmBody[i].attach == attachTable)
+                return g_sidearmBody[i].look;
+        return -1;
+    }
+
+    namespace {
+        // The generated second-holster tables, resolved once at first use.
+        struct SecondHolster {
+            uint64_t point[kRigN]{}, part[kRigN]{};
+        };
+        const SecondHolster& SecondTables()
+        {
+            static const SecondHolster t = [] {
+                SecondHolster o;
+                for (int i = 0; i < kRigN && i < T2R_SECOND_HOLSTER_N; ++i) {
+                    if (SECOND_HOLSTER_POINT[i][0]) o.point[i] = SID(SECOND_HOLSTER_POINT[i]);
+                    if (SECOND_HOLSTER_PART[i][0]) o.part[i]  = SID(SECOND_HOLSTER_PART[i]);
+                }
+                return o;
+            }();
+            return t;
+        }
+    }
+
+    uint64_t SecondHolsterPoint(int look)
+    {
+        return look >= 0 && look < kRigN ? SecondTables().point[look] : 0;
+    }
+
+    uint64_t SecondHolsterPart(int look)
+    {
+        return look >= 0 && look < kRigN ? SecondTables().part[look] : 0;
+    }
+
+    const char* SecondHolsterPointName(int look)
+    {
+        return look >= 0 && look < kRigN && look < T2R_SECOND_HOLSTER_N
+            && SECOND_HOLSTER_POINT[look][0] ? SECOND_HOLSTER_POINT[look] : nullptr;
+    }
+
+    const char* SecondHolsterPartName(int look)
+    {
+        return look >= 0 && look < kRigN && look < T2R_SECOND_HOLSTER_N
+            && SECOND_HOLSTER_PART[look][0] ? SECOND_HOLSTER_PART[look] : nullptr;
+    }
+
+    const void* PistolAttachOf(int idx)
+    {
+        return idx >= 0 && idx < kBodies ? g_sidearmBody[idx].attach : nullptr;
+    }
+
+    int PistolLookAt(int idx)
+    {
+        return idx >= 0 && idx < kBodies ? g_sidearmBody[idx].look : -1;
+    }
+
+    bool PistolSecond(int idx)
+    {
+        return idx >= 0 && idx < kBodies && g_sidearmBody[idx].second;
+    }
+
+    bool PistolIsSidearm(StringId64 sid)
+    {
+        for (int i = 0; i < g_sidearmN; ++i)
+            if (g_sidearm[i].sid == sid) return g_sidearm[i].v;
+        const auto lookup = ::engine::exe::Function<
+            ::engine::types::WeaponDef*(__fastcall*)(StringId64)>(
+                ::engine::addresses::kWeaponDefLookup);
+        const auto* def = lookup ? lookup(sid) : nullptr;
+        bool v = false;
+        if (def && ::engine::ptr::Readable(def, sizeof *def) && def->set
+            && ::engine::ptr::Readable(def->set, sizeof *def->set))
+            v = def->set->pointName == SID("s_pistol-holster") && def->set->point != nullptr;
+        if (g_sidearmN < 32) g_sidearm[g_sidearmN++] = { sid, v };
+        return v;
+    }
+
+    int PistolHasSecond(int idx)
+    {
+        if (idx < 0 || idx >= kBodies) return 0;
+        uint8_t* me = nullptr;
+        if (idx == kUs) {
+            me = ::engine::backpack_prop::Me();
+        } else {
+            const NetPlayer& p = NetPlayers::BySlot(idx);
+            if (p.spawned && p.npcSid)
+                me = reinterpret_cast<uint8_t*>(::engine::object::ProcessOf(p.npcSid));
+        }
+        if (!me) return 0;
+        const auto* pl = reinterpret_cast<const ::engine::types::Player*>(me);
+        const auto* inv = pl->inventory;
+        if (!inv || !::engine::ptr::Readable(inv, sizeof *inv) || !inv->vtable) return 0;
+        using ListFn = const ::engine::types::InventoryList*(__fastcall*)(void*);
+        const auto listFn = ::engine::vtable::FunctionOf<ListFn>(inv->vtable, 0x1d0);
+        if (!listFn) return 0;
+        const auto* list = listFn(const_cast<::engine::types::Inventory*>(inv));
+        if (!list || !::engine::ptr::Readable(list, sizeof *list) || list->count > 64
+            || (list->count && !::engine::ptr::ReadableArray(list->entries, list->count)))
+            return 0;
+        const auto isWeapon = ::engine::exe::Function<int(__fastcall*)(void*)>(
+            ::engine::addresses::kWeaponIsWeapon);
+        const auto wtype = ::engine::exe::Function<int(__fastcall*)(void*)>(
+            ::engine::addresses::kWeaponType);
+        if (!isWeapon || !wtype) return 0;
+        StringId64 seen[8]{};
+        int ns = 0;
+        for (uint32_t i = 0; i < list->count && ns < 8; ++i) {
+            const auto& e = list->entries[i];
+            const auto* hp = e.handle;
+            if (!hp || !e.id || !::engine::ptr::Readable(hp, sizeof *hp)) continue;
+            auto* w = hp->process;
+            if (!w || !::engine::ptr::Readable(&w->id, sizeof w->id) || w->id != e.id)
+                continue;
+            const auto* wv = reinterpret_cast<const ::engine::types::WeaponView*>(w);
+            if (!::engine::ptr::Readable(wv, sizeof *wv) || !isWeapon(w)) continue;
+            const int ty = wtype(w);
+            const StringId64 sid = wv->artDefSid;   // +0x840
+            if (ty < 1 || ty > 5 || !sid || !PistolIsSidearm(sid)) continue;
+            bool dup = false;
+            for (int k = 0; k < ns; ++k) if (seen[k] == sid) dup = true;
+            if (!dup) seen[ns++] = sid;
+        }
+        return ns >= 2 ? 1 : 0;
+    }
+
+    int RigidMask(int idx, StringId64 chr, bool hero, int mask)
+    {
+        if (idx < 0 || idx >= kBodies || !chr) return 0;
+        Rigid& s = g_rigid[idx];
+        int made = 0;
+        if (mask && ((!s.obj[0] && !s.obj[1]) || (mask & ~s.had))) {
+            ArmorStrip(s.obj);
+            ArmorWear(chr, hero, s.obj);
+            made = 1;
+        }
+        s.had = mask;
+        for (int k = 0; k < 2; ++k)
+            if (!((mask >> k) & 1) && s.obj[k]) {
+                ENTITY::KILL_ENTITY(s.obj[k]);
+                s.obj[k] = 0;
+            }
+        return made;
+    }
+
+    void RigidReset()
+    {
+        for (auto& r : g_rigid) r = Rigid{};
+    }
+
     int  OwnLook()        { return g_ownLook; }
     int  OwnWant()        { return g_ownWant; }
     bool OwnProbed()      { return g_rig[kUs].probed != 0; }
@@ -388,6 +665,7 @@ namespace engine::armor_rig {
     void Reset()
     {
         std::memset(g_rig, 0, sizeof g_rig);
+        RigidReset();
         for (int i = 0; i < kBodies; i++)
             g_rigWk[i] = -1;
         std::memset(g_pupOff, 0, sizeof g_pupOff);

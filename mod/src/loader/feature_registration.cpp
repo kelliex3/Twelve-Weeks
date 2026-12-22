@@ -7,7 +7,10 @@
 // Adding a feature: include its header and add one Register() line (or an
 // Install() line for a one-time hook). No boot.cpp edit is needed.
 
+#include "net/audio/world/p1-regions.hpp"
 #include "net/match/presentation/sprint-meter.hpp"
+#include "net/match/weapons/holster-fix.hpp"
+#include "net/match/weapons/sidearm-points.hpp"
 #include "engine/core/feature_registry.hpp"
 
 #include "engine/engine.hpp"
@@ -35,6 +38,9 @@ namespace boot::feature_reg {
     void RegisterPreNet()
     {
         // ---- installs (idempotent owners, run where they always ran) ----
+        Add(Phase::kPreNet, net::match::weapons::holster_fix::Install, "holster_fix_install");
+        Add(Phase::kPreNet, net::match::weapons::sidearm_points::Install, "sidearm_points_install");
+        Add(Phase::kHudAndStun, net::match::weapons::holster_fix::Tick, "holster_debt_redraw");
         Add(Phase::kPreNet, net::match::melee_bridge::Install, "melee_bridge_install");
         Add(Phase::kPreNet, engine::edge_probe::Install, "edge_probe");
         Add(Phase::kPreNet, gameplay::fallprobe::Install, "fallprobe");
@@ -221,6 +227,8 @@ namespace boot::feature_reg {
     {
         // Native menu / HUD owners. Each yields while the legacy ext is loaded so
         // the ext cannot push the same page or sample the same click twice.
+        Add(Phase::kHudAndStun, gameplay::armor::VisualTick, "armor_visual");
+        Add(Phase::kHudAndStun, gameplay::armor::HoodTick, "armor_hood");
         Add(Phase::kHudAndStun, net::ui::launch_notice::Tick, "launch_notice");
         Add(Phase::kHudAndStun, net::ui::kick_note::Tick, "kick_note");
         Add(Phase::kHudAndStun, menu::loadseq::Tick, "loadseq");
@@ -254,6 +262,7 @@ namespace boot::feature_reg {
         Add(Phase::kAudio, net::audio::shivsting::Tick, "shivsting");
         Add(Phase::kAudio, net::audio::near_miss::Tick, "near_miss");
         Add(Phase::kAudio, net::audio::immersion::Tick, "immersion");
+        Add(Phase::kAudio, net::audio::p1_regions::Tick, "p1_regions");
         Add(Phase::kAudio, net::audio::alertsting::Tick, "alertsting");
         Add(Phase::kAudio, net::audio::stun_tone::Tick, "stun_tone");
         Add(Phase::kAudio, net::audio::bomb_roll::Tick, "bomb_roll");

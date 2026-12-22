@@ -12,12 +12,18 @@ namespace engine::types {
     struct PlayerStealthController;
     struct MeleeController;
 
+    struct Inventory;   // engine/types/weapon.hpp
+
     struct Player : Process {                  // Process inherited at +0
         std::uint8_t  reserved1B8[0x1c0 - sizeof(Process)];
         PoseSource*    fgAnimData;              // +0x1c0 the animation data (feather SIDs resolve against it)
-        std::uint8_t  reserved1C8[0x610 - 0x1c8];
+        std::uint8_t  reserved1C8[0x1f0 - 0x1c8];
+        AttachTable*   attachTable;            // +0x1f0  the body's attach-point table
+        std::uint8_t  reserved1F8[0x610 - 0x1f8];
         DeathActionComp* deathCompRef;       // +0x610  the death-action controller ref
-        std::uint8_t  reserved618[0x2f58 - 0x618];
+        std::uint8_t  reserved618[0x2ec8 - 0x618];
+        Inventory*     inventory;             // +0x2ec8  the weapon inventory
+        std::uint8_t  reserved2ED0[0x2f58 - 0x2ed0];
         BackpackAnimCtrl* backpackAnimCtrl;   // +0x2f58  PlayerBackpackAnimCtrl
         ItemController*  itemController;      // +0x2f60  item / weapon controller
         AimController*   aimController;       // +0x2f68  PlayerAimController
@@ -33,7 +39,9 @@ namespace engine::types {
         AnimCommandList* animList;            // +0x50b8  the animation command list
     };
     static_assert(offsetof(Player, fgAnimData) == 0x1c0);
+    static_assert(offsetof(Player, attachTable) == 0x1f0);
     static_assert(offsetof(Player, deathCompRef) == 0x610);
+    static_assert(offsetof(Player, inventory) == 0x2ec8);
     static_assert(offsetof(Player, backpackAnimCtrl) == 0x2f58);
     static_assert(offsetof(Player, itemController) == 0x2f60);
     static_assert(offsetof(Player, aimController) == 0x2f68);

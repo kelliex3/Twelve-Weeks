@@ -33,9 +33,12 @@ namespace engine::types {
         std::uint32_t   layerCount;   // +0x20
         std::uint32_t   reserved24;
         AnimLayerEntry* layers;       // +0x28
+        std::uint8_t    reserved30[0x60 - 0x30];
+        std::uint64_t*  holder;       // +0x60 the current animation holder
     };
     static_assert(offsetof(AnimControl, layerCount) == 0x20);
     static_assert(offsetof(AnimControl, layers) == 0x28);
+    static_assert(offsetof(AnimControl, holder) == 0x60);
 
     struct AnimTable;   // opaque: handed whole to the engine's lookup
 

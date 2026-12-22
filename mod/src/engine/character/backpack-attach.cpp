@@ -21,6 +21,7 @@
 #include "engine/types/process.hpp"
 #include "engine/types/prop.hpp"
 #include "log.hpp"
+#include "net/match/weapons/sidearm-points.hpp"
 #include "sid/sid-name.hpp"
 #include "sid/sid.hpp"
 
@@ -73,7 +74,9 @@ namespace engine::backpack_prop::attach {
             for (unsigned i = 0; i < sizeof N / sizeof *N; i++)
                 if (SID(N[i]) == ap)
                     return N[i];
-            // (ext fell back to PistGunName / PistSecondNameX -- the unported sidearm feature)
+            // ext PistGunName / PistSecondNameX: the sidearm point tables.
+            if (const char* n = net::match::weapons::sidearm_points::PointName(ap))
+                return n;
             return "?";
         }
 

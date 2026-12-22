@@ -14,12 +14,11 @@
 // draw-control mesh calls as the armour comes and goes, and the parts the helmet clashes with
 // (Seraphite hood up, WLF hats) are hidden while it shows.
 //
-// This module is the tables + the engine access + the per-body apply. The per-frame DRIVER (ext
-// feature_armor_visual, which computes the helmet/vest mask from the armour points and the per-slot
-// armour message) is NOT ported: no armour feature exists in the mod yet, so Apply() is never called,
-// the own-side rig stays unprobed, and backpack-prop's WornOn / ReapplyRig branch stays inert until
-// the producer lands. The two other unported producers (ext g_bpPupOff from backpack.c, g_hoodUp from
-// mpsnow.c) have honest setters.
+// This module is the tables + the engine access + the per-body apply. The skinned-armour part of
+// the per-frame DRIVER (ext feature_armor_visual) is gameplay::armor::VisualTick, which feeds the
+// helmet/vest mask from the armour state; the ext driver's coat, pistol and rigid-attach halves are
+// still unported. g_bpPupOff has its producer in backpack-puppet.cpp and g_hoodUp (mpsnow.c) in
+// gameplay::armor::HoodTick.
 //
 // Bodies: 0..kSlots-1 puppet slots, kUs = us (ext T2R_US).
 
@@ -61,6 +60,34 @@ namespace engine::armor_rig {
     int  TwinIdx(uint64_t look);                         // ext ArmorRigTwinIdx (-1 none)
     int  TwinName(const char* look, char* out);          // ext ArmorRigTwinName (out cap 0x28)
     int  SwapField(char* fld, char saved[0x28], const char* who, uint32_t slot);  // ext ArmorRigSwapField
+    // ext PistRole: 0 own thigh holster, 1 coat / back holster, 2 added holster.
+    int  PistolRole(int look) noexcept;
+    // ext PistLookRow: the look's row - the armoured twin first, then the base
+    // look or a winter look's pool row. -1 unknown.
+    int  PistolRow(uint64_t look) noexcept;
+    // The second sidearm's holster attach point / look part for a row
+    // (second_holster.h; 0 = none).
+    uint64_t SecondHolsterPoint(int look);
+    uint64_t SecondHolsterPart(int look);
+    // Their generated names (nullptr when the row has none).
+    const char* SecondHolsterPointName(int look);
+    const char* SecondHolsterPartName(int look);
+    // Is this weapon one of the sidearms (a pistol holster point exists)?
+    bool PistolIsSidearm(StringId64 weaponSid);
+    // Register a body's attach table + look (ext PistNote's registration half).
+    // The table-patch / resolver half is still unported.
+    void PistolNote(int idx, StringId64 who, int look);
+    // The look registered for an attach table (-1 unknown).
+    int  PistolLookOf(const void* attachTable);
+    // The registered table / look / second-sidearm flag of one body
+    // (-1 / null / false unknown).
+    const void* PistolAttachOf(int idx);
+    int  PistolLookAt(int idx);
+    bool PistolSecond(int idx);
+
+    // Does this body own a second sidearm? Walks the live inventory of our
+    // body or of the puppet in slot idx (the ext read its received stow list).
+    int  PistolHasSecond(int idx);
     int  WinterWlfK(uint64_t look);                      // ext ArmorWinterWlfK
     int  WinterTwinRow(uint64_t look);                   // ext ArmorWinterTwinRow
     bool FactionLooksOn();                               // ext !FactionLooksOff (t2r-faction-looks.txt)
@@ -73,6 +100,13 @@ namespace engine::armor_rig {
     // The pushed / original pair of every body part of look_i (ext ArmorRigBody); `ok` = the cached
     // per-pair presence probe (kBodyN entries).
     void BodyApply(int idx, uint64_t chr, int look_i, int want, const int* ok);
+
+    // ---- rigid-attach fallback (ext ArmorWear / ArmorStrip / ArmorRigidMask) --------------
+    // Used when the body has no armoured twin (rig off / look not found): the two rigid
+    // meshes attached to the head / chest. mask = bit 0 helmet, bit 1 vest. Returns 1
+    // when the pair was (re)made.
+    int  RigidMask(int idx, StringId64 chr, bool hero, int mask);
+    void RigidReset();
 
     // ---- own-side state (feature_backpack_prop reads these) --------------------------------
     int  OwnLook();                                      // ext g_rig_own_look
@@ -91,11 +125,14 @@ namespace engine::armor_rig {
     int  CoatSetDisp(uintptr_t chr);                      // prop-set field displacement, -1 unknown
     int  CoatFind(uintptr_t chr, int disp, const char* name, CoatProp* out);  // 1 live, -1 listed/no process, 0 none
     int  CoatMeshState(const uint8_t* dc, uint64_t sid, int* nvis);          // instances, *nvis visible
+    // ext CoatMeshSet: show / hide every mesh of one coat prop (by sid, else
+    // every instance of its draw control).
+    void CoatMeshSet(const CoatProp& p, bool visible);
     // visdiag vd_coat: visible meshes of both coat props and the nearest coat-prop distance
     // from the body (-1 = not applicable / unknown).
     void CoatDiag(uint64_t handle, uintptr_t proc, const float body[3], int* vis, float* dist);
 
-    // ---- unported producers (honest gates) ------------------------------------------------
+    // ---- producers from the ext's other owners ---------------------------------------------
     void SetPupBagOff(int idx, bool off);                // ext g_bpPupOff (backpack.c puppet bag-off)
     bool PupBagOff(int idx);
     void SetHoodUp(int idx, bool up);                    // ext g_hoodUp (mpsnow.c winter hood tick)

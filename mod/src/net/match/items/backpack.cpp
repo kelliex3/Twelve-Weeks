@@ -184,8 +184,8 @@ namespace net::match::backpack {
                 // never an ENTER, the menu could not be closed. The menu is up, the engine's bag did
                 // not come up 300 ms after the open and a refusal of ours came right before it:
                 // holster the weapon now with our own instant holster (our call passes every gate),
-                // once per open. t2r-bp-hold-old.txt = off. The refusal-frame PRODUCER (the holster
-                // fix / sreq gate) is not ported, so this stays inert until it lands.
+                // once per open. t2r-bp-hold-old.txt = off. The refusal frame comes from
+                // net/match/weapons/holster-fix.cpp.
                 static double doneOpen = -1.0;
                 const uint64_t refuse = ::engine::backpack_prop::RefuseFrame();
                 const uint64_t frame = ::engine::frame::Count();

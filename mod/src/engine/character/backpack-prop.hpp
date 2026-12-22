@@ -28,7 +28,7 @@
 //     read (BpPlayerLook), exposed for net/match/backpack.*.
 //   * the ps57 put-away-refusal recovery: CurrentWeapon() and the refusal-frame registry are here;
 //     the per-frame recovery runs in net/match/backpack.cpp's OwnPoll. The refusal-frame PRODUCER
-//     (the holster fix / sreq gate) is not ported, so the recovery is inert until it lands.
+//     is net/match/weapons/holster-fix.cpp (the Holster state-request gate).
 
 namespace engine::backpack_prop {
 
@@ -46,9 +46,22 @@ namespace engine::backpack_prop {
     // the player and its controller.
     uint8_t* CtrlOf(uint8_t* me);
 
-    // Our own controller, direct route through Me(). (The ext's candidate-table / last-spawn
-    // fallback is not ported: the direct route already re-reads every frame.)
+    // Our own controller: the direct route through Me(), then the last-spawn
+    // candidate table (ext BpCtrlOwn's fallback when the process heap moved).
     uint8_t* CtrlOwn();
+
+    // One controller the prop-spawn detour has seen, with its player's look
+    // and a sequence number (ext g_bpCand*).
+    struct SpawnCandidate {
+        uint8_t* ctrl = nullptr;
+        uint64_t look = 0;
+        uint8_t* player = nullptr;
+        uint32_t seq = 0;
+    };
+    inline constexpr int kSpawnCandidates = 8;
+
+    // Record the controller of a prop spawn (ext BpNoteCtrl).
+    void NoteCtrl(uint8_t* ctrl, uint8_t* player, uint64_t look);
 
     // ext g_bpHid: our worn bag parts are held off (the engine's prop is out). This is the
     // bag-off byte the wire reports.
@@ -128,7 +141,7 @@ namespace engine::backpack_prop {
     int  WpnHooks();                             // 2 = both weapon hooks live (ext g_bpHooks bit 1)
 
     // ---- the ps57 put-away-refusal recovery (ext g_bp57RefuseF / CurrentWeapon) -------------
-    // The frame of the last put-away refusal (set by the unported holster fix / sreq gate). The
+    // The frame of the last put-away refusal (set by holster-fix's state-request gate). The
     // per-frame driver in net/match/backpack.cpp holsters instantly when the menu came up and the
     // engine's bag never did, a refusal came right before it, and the weapon is still held.
     void     NoteRefuse(uint64_t frame);

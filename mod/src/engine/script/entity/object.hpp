@@ -48,6 +48,7 @@ namespace engine::object {
     bool MeshHidden(uint8_t* dc, int idx);
     void HideMesh(uint8_t* dc, StringId64 sid);
     void ShowMesh(uint8_t* dc, StringId64 sid);
+    void SetMeshVisible(uint8_t* dc, StringId64 sid, bool visible);
 
     // ext coat_mesh_state: mesh instances of a draw control (sid 0 = every one),
     // written to *nvis as the number with a visible script mask (entry +0x384).

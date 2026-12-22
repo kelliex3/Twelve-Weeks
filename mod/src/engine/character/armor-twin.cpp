@@ -185,6 +185,33 @@ namespace engine::armor_rig {
         return WinterTwinNameRaw(look, out);
     }
 
+    int PistolRow(uint64_t look) noexcept
+    {
+        if (!look) return -1;
+        const int t = TwinIdx(look);
+        if (t >= 0) return t < kRigN ? t : -1;
+        for (int i = 0; i < kRigN; ++i)
+            if (SID(Base(i)) == look) return i;
+        // A winter look answers as the row of the pool look it replaces.
+        for (int f = 0; f < 2; ++f)
+            for (int k = 0; k < kFlN; ++k) {
+                const char* wn = FactionWinter(f, k);
+                if (!wn || !FactionLook(f, k)) continue;
+                char withSuffix[0x40];
+                std::snprintf(withSuffix, sizeof withSuffix, "%s%s", wn, kSuffix);
+                if (SID(wn) != look && SID(withSuffix) != look) continue;
+                for (int i = 0; i < kRigN; ++i)
+                    if (!std::strcmp(FactionLook(f, k), Base(i))) return i;
+            }
+        return -1;
+    }
+
+    int PistolRole(int look) noexcept
+    {
+        return look == 6 || look == 8 || look == 14 ? 0
+            : (look <= 5 || look == 12 || look == 13) ? 1 : 2;
+    }
+
     int WinterWlfK(uint64_t look)
     {
         return WinterWlfKRaw(look);

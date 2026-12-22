@@ -157,9 +157,52 @@ namespace engine::backpack_prop {
         return reinterpret_cast<uint8_t*>(ctrl);
     }
 
+    namespace {
+        SpawnCandidate g_cand[kSpawnCandidates];
+        uint32_t        g_ctrlGen = 0;
+        uint8_t*        g_lastCtrl = nullptr;
+        uint8_t*        g_lastPlayer = nullptr;
+    }
+
+    void NoteCtrl(uint8_t* ctrl, uint8_t* player, uint64_t look)
+    {
+        ++g_ctrlGen;
+        g_lastCtrl = ctrl;
+        g_lastPlayer = player;
+        int s = -1;
+        for (int i = 0; i < kSpawnCandidates; ++i)
+            if (g_cand[i].ctrl == ctrl)
+                s = i;
+        if (s < 0) {                       // the oldest slot goes
+            s = 0;
+            for (int i = 1; i < kSpawnCandidates; ++i)
+                if (!g_cand[i].ctrl || g_cand[i].seq < g_cand[s].seq)
+                    s = i;
+        }
+        g_cand[s] = SpawnCandidate{ ctrl, look, player, g_ctrlGen };
+    }
+
     uint8_t* CtrlOwn()
     {
-        return CtrlOf(Me());
+        if (uint8_t* direct = CtrlOf(Me()))
+            return direct;
+        // The heap moved the controller: use the newest candidate whose player
+        // still owns it and whose look is still ours.
+        const uint64_t own = engine::object::Look(SID("player"));
+        int best = -1;
+        for (int i = 0; i < kSpawnCandidates; ++i) {
+            const SpawnCandidate& c = g_cand[i];
+            if (!c.ctrl || !engine::ptr::Readable(c.ctrl, 0x1b0)) continue;
+            const auto* ctrl = reinterpret_cast<const engine::types::BackpackAnimCtrl*>(c.ctrl);
+            if (ctrl->owner != c.player) continue;
+            if (!own || own != c.look) continue;
+            if (best < 0 || c.seq > g_cand[best].seq) best = i;
+        }
+        if (best >= 0) return g_cand[best].ctrl;
+        if (g_lastCtrl && engine::ptr::Readable(g_lastCtrl, 0x1b0)
+            && reinterpret_cast<const engine::types::BackpackAnimCtrl*>(g_lastCtrl)->owner == g_lastPlayer)
+            return g_lastCtrl;
+        return nullptr;
     }
 
     State Query()
