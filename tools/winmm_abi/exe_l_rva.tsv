@@ -2,6 +2,9 @@
 # Source: tools/ext/exe_l/winmm-map.tsv (the byte-patched winmm-l, A/B match) and tools/re/exe_l_map.py.
 steam	l	source
 1000	1000	exe_l_map high code-exact+off
+2BAB24	2BAA44	byte match in both exes, same offsets inside the function
+2BAD09	2BAC29	byte match in both exes, same offsets inside the function
+2BBA00	2BB920	byte match in both exes, same offsets inside the function
 342130	342180	winmm-map high code-exact+off
 394c10	395440	winmm-map high code-exact+off
 395360	395b90	winmm-map high code-exact+off
@@ -75,6 +78,7 @@ f7b740	f899f0	winmm-map high code-exact+off
 11c8b00	11d9df0	winmm-map high code-exact+off
 120e7e0	1220030	winmm-map high code-exact+off
 122db10	123f3d0	winmm-map high code-exact-dup+off
+1238C50	124A750	byte match in both exes, same offsets inside the function
 1257740	1269ef0	winmm-map high code-vote
 1270a80	12833c0	winmm-map high code-gap+off (gap 1270a40-1270ae0 -> 1283380-1283420)
 129d890	12b0780	winmm-map high code-exact+off
