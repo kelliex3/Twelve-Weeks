@@ -32,7 +32,10 @@ namespace engine::types {
     static_assert(offsetof(WeaponView, launchArmed) == 0xF30);
     static_assert(offsetof(WeaponView, launchVelocity) == 0xF40);
 
-    // The player's item / weapon controller.
+    // The player's item / weapon controller. Twelve-Weeks-Main confirms the
+    // owner at +0x68 (== the player process) and the held-weapon handle at
+    // +0x70 ("player_weapon = controller+0x70 handle"); the engine object is at
+    // least 0x150 readable. The later words are modelled from their engine use.
     struct ItemController : EngineObject {
         std::uint8_t   reserved00[0x68];
         Process*       owner;             // +0x68
@@ -43,6 +46,16 @@ namespace engine::types {
         std::uint8_t   mirror;            // +0x84
         std::uint8_t   reserved85[0x88 - 0x85];
         std::int32_t   valid;             // +0x88
+        std::uint8_t   reserved8C[0x90 - 0x8c];
+        // ext wpw watch names these: +0x90 override handle, +0x98 its id,
+        // +0xA8 slot, +0xB0 flag.
+        std::uint64_t  overrideHandle;    // +0x90
+        std::int32_t   overrideId;        // +0x98
+        std::uint8_t   reserved9C[0xA8 - 0x9c];
+        std::int32_t   slot;              // +0xA8
+        std::uint8_t   reservedAC[0xB0 - 0xac];
+        std::uint8_t   flag;              // +0xB0
+        std::uint8_t   reservedB1[0x150 - 0xb1];   // the engine object is >= 0x150 readable
     };
     static_assert(offsetof(ItemController, owner) == 0x68);
     static_assert(offsetof(ItemController, handle) == 0x70);
@@ -50,6 +63,10 @@ namespace engine::types {
     static_assert(offsetof(ItemController, arm) == 0x80);
     static_assert(offsetof(ItemController, mirror) == 0x84);
     static_assert(offsetof(ItemController, valid) == 0x88);
+    static_assert(offsetof(ItemController, overrideHandle) == 0x90);
+    static_assert(offsetof(ItemController, overrideId) == 0x98);
+    static_assert(offsetof(ItemController, slot) == 0xA8);
+    static_assert(offsetof(ItemController, flag) == 0xB0);
 
     // The local player's inventory (Player +0x2ec8): a vtable object whose
     // +0x1d0 entry returns the entry list.

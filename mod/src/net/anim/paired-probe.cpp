@@ -90,7 +90,7 @@ float HalfPhase(int half) noexcept
             uint64_t animSid = 0, state = 0;
             int n = 0;
             if (L->type == 1) {
-                n = L->nSimple;
+                n = L->simpleValid ? 1 : 0;
                 if (L->inst && engine::ptr::Readable(L->inst, sizeof *L->inst)) {
                     const uintptr_t ient = reinterpret_cast<uintptr_t>(L->inst->object);
                     if (ient && engine::ptr::Readable(ient, 0x30)) {
@@ -103,7 +103,7 @@ float HalfPhase(int half) noexcept
                     }
                 }
             } else if (L->type == 2) {
-                n = L->nState;
+                n = static_cast<int>(L->stateCount);
                 using StateFn = uint64_t*(__fastcall*)(void*, uint64_t*);
                 if (const auto sf = engine::exe::Function<StateFn>(engine::addresses::kAnimStateOf))
                     sf(reinterpret_cast<void*>(const_cast<engine::types::AnimLayerBase*>(L)), &state);

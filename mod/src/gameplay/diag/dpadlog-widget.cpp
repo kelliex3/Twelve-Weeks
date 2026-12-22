@@ -72,7 +72,7 @@ namespace gameplay::dpadlog {
             const float draw = engine::ptr::Load<float>(&view->drawAlpha);
             const std::uint8_t hover = engine::types::WidgetHovered(view) ? 1 : 0;
             WidgetStateBits state{};
-            state.visible = flags.visible ? 1u : 0u;
+            state.visible = flags.hidden ? 0u : 1u;
             state.own     = AlphaLevel(own);
             state.draw    = AlphaLevel(draw);
             state.hovered = hover;

@@ -37,7 +37,7 @@ namespace net::anim::paired::hold {
             return reinterpret_cast<uint8_t*>(engine::exe::GameModule());
         }
 
-        constexpr uint64_t kDeathState = 0xb05f8bdc266380cdULL;
+        constexpr uint64_t kDeathState = engine::types::kDeathStateSid;
 
 
         uint8_t* Local() noexcept
@@ -173,14 +173,14 @@ namespace net::anim::paired::hold {
             const core::Gate g = Gate();
             uint8_t* me = Local();
             if (action && ctrl == DeathComp(me) && OwnHoldActive(g)
-                && engine::ptr::Writable(reinterpret_cast<uintptr_t>(action) + offsetof(engine::types::DeathAction, a38), 24)) {
+                && engine::ptr::Writable(reinterpret_cast<uintptr_t>(action) + offsetof(engine::types::DeathAction, endObj), 24)) {
                 // Only a real FadeToState action plays an animation. The inert
-                // move-action the ragdoll itself starts has a38/a40/fts all
+                // move-action the ragdoll itself starts has endObj/waitObj/fts all
                 // null; withholding that one re-queued the ragdoll forever.
-                if (action->fts && engine::ptr::Readable(action->fts, 0x18)) {
-                    action->fts = 0;
-                    action->a40 = 0;
-                    action->a38 = 0;
+                if (action->fts && engine::ptr::Readable(action->fts, sizeof *action->fts)) {
+                    action->fts = nullptr;
+                    action->waitObj = nullptr;
+                    action->endObj = nullptr;
                 }
             }
             g_startHook.fastcall<void>(ctrl, layer, action);

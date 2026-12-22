@@ -30,13 +30,14 @@ namespace engine::types {
     // gui2 widget vtable byte offset of the set-visible entry (net-gui2-hud).
     inline constexpr std::size_t kWidgetSetVisibleVtbl = 744;
 
-    // +0x229 widget flags. Bit 4 is the only one the mod reads: the widget is
-    // visible. The rest are engine-owned.
+    // +0x229 widget flags. Bit 4 is the only one the mod reads and it is the
+    // HIDDEN bit (ext SetVisible at vt+0x2e8: `movzx eax, byte [rcx+0x229]`,
+    // "already hidden" when bit 4 is set). The rest are engine-owned.
     union WidgetFlagBits {
         std::uint8_t raw;
         struct {
             std::uint8_t reserved0 : 4;
-            std::uint8_t visible   : 1;   // bit 4
+            std::uint8_t hidden    : 1;   // bit 4
             std::uint8_t reserved5 : 3;
         };
     };

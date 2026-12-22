@@ -245,7 +245,11 @@ namespace net::audio::sp_parity {
         core::ConfigSlotView View(uint8_t* ec) noexcept
         {
             const auto* ecv = reinterpret_cast<const engine::types::EffectControl*>(ec);
-            return { ecv->slots, ecv->types, ecv->count };
+            // The generic core writes config pointers, so the typed array is
+            // handed to it as the raw pointer array it is.
+            return { reinterpret_cast<uint8_t**>(
+                         const_cast<engine::types::GearConfig**>(ecv->configs)),
+                     ecv->types, ecv->count };
         }
 
         int Swap(core::ConfigPool& pool, uint8_t* ec, bool restore,

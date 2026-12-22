@@ -185,7 +185,7 @@ namespace {
             int best = INT32_MIN;
             const char* found = nullptr;
             for (uint32_t i = 0; i < n; ++i) {
-                if (ec->kinds[i] == 3)   // the worn bag has no rustle name
+                if (ec->types[i] == 3)   // the worn bag has no rustle name
                     continue;
                 const GearConfig* cfg = ec->configs[i];
                 if (!cfg || !engine::ptr::Readable(cfg))

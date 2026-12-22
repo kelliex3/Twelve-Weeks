@@ -39,7 +39,8 @@ namespace engine::types {
     static_assert(offsetof(PropEntry, id) == 0x10);
     static_assert(offsetof(PropEntry, record) == 0x20);
 
-    // The prop-set object: a bounded entry array.
+    // The prop-set object: a bounded entry array (ext t2r-ext.c: entries = set+0xa8,
+    // count u32 set+0xa0, entries 0x28 bytes with slot+8 = the process).
     struct PropSet : EngineObject {
         std::uint8_t  reserved000[0xa0];
         std::uint32_t count;       // +0xa0
@@ -117,7 +118,9 @@ namespace engine::types {
     static_assert(sizeof(AttachEntry) == 0x40);
     static_assert(offsetof(AttachEntry, sid) == 0x20);
 
-    // The attach system hanging off a prop: a bounded entry array.
+    // The attach system hanging off a prop: a bounded entry array (ext: the attach
+    // table at proc+0x1f0, count +4, entries +8, 0x40-byte entries with the point
+    // sid at +0x20).
     struct AttachSystem : EngineObject {
         std::uint32_t reserved0;
         std::uint32_t count;       // +0x04

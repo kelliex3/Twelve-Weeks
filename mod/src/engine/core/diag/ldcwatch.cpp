@@ -162,7 +162,7 @@ namespace engine::ldcwatch {
         void Grow(LevelDefCollection* g)
         {
             LevelDefTable& t = g->table;
-            const std::uint32_t cap = t.capacity;
+            const std::uint32_t cap = t.capacity32;
             const std::uint32_t cnt = t.count;
             LevelDefEntry* ent = t.entries;
 
@@ -213,12 +213,12 @@ namespace engine::ldcwatch {
                 ne[i].hash = kEmptyHash;
             const LevelDefTable old = t;
             t.entries = ne;
-            t.entriesEnd = ne + kNewCap;   // zeroed
-            t.size = kNewCap;
+            t.bitmap = ne + kNewCap;   // zeroed
+            t.capacity = kNewCap;
             t.bucketCount = engine::math::RoundUp(static_cast<std::uint64_t>(kNewCap),
                 static_cast<std::uint64_t>(kBitmapWordBits));
             t.bitmapWords = words;
-            t.capacity = kNewCap;
+            t.capacity32 = kNewCap;
             t.count = 0;
             LevelDefLookup it{};
             for (std::uint32_t i = 0; i < n; ++i)
@@ -262,7 +262,7 @@ namespace engine::ldcwatch {
                 reinterpret_cast<std::uintptr_t>(g) + offsetof(LevelDefCollection, table),
                 sizeof(LevelDefTable)))
             return;
-        std::uint32_t cap = g->table.capacity;
+        std::uint32_t cap = g->table.capacity32;
         std::uint32_t cnt = g->table.count;
         if (!cap) return;
 
@@ -273,7 +273,7 @@ namespace engine::ldcwatch {
                 static_cast<void*>(g), cap, cnt, static_cast<unsigned long long>(fr),
                 noGrow ? " (t2r-no-ldc-grow.txt: not grown)" : "");
             if (!noGrow && !grown) { grown = 1; Grow(g); }
-            cap = g->table.capacity;
+            cap = g->table.capacity32;
             last = cnt;
         }
 

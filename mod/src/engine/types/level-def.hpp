@@ -29,20 +29,20 @@ namespace engine::types {
     // addressed as base + 0xNN.
     struct LevelDefTable : EngineObject {
         LevelDefEntry* entries;       ///< <c>0x00</c>: slot array
-        LevelDefEntry* entriesEnd;    ///< <c>0x08</c>: entries + capacity (zeroed tail)
-        std::uint64_t  size;          ///< <c>0x10</c>: 64-bit capacity view (init writes capacity)
+        LevelDefEntry* bitmap;        ///< <c>0x08</c>: occupancy bitmap, allocated after the entries
+        std::uint64_t  capacity;      ///< <c>0x10</c>: 64-bit capacity
         std::uint64_t  bucketCount;   ///< <c>0x18</c>: capacity rounded up to a 64-bucket word
         std::uint32_t  bitmapWords;   ///< <c>0x20</c>: occupancy bitmap words
         std::uint32_t  reserved24;    ///< <c>0x24</c>: padding
-        std::uint32_t  capacity;      ///< <c>0x28</c>: 32-bit capacity view
+        std::uint32_t  capacity32;    ///< <c>0x28</c>: 32-bit capacity (the one the ext reads)
         std::uint32_t  count;         ///< <c>0x2c</c>: live entries
     };
     static_assert(sizeof(LevelDefTable) == 0x30);
-    static_assert(offsetof(LevelDefTable, entriesEnd) == 0x08);
-    static_assert(offsetof(LevelDefTable, size) == 0x10);
+    static_assert(offsetof(LevelDefTable, bitmap) == 0x08);
+    static_assert(offsetof(LevelDefTable, capacity) == 0x10);
     static_assert(offsetof(LevelDefTable, bucketCount) == 0x18);
     static_assert(offsetof(LevelDefTable, bitmapWords) == 0x20);
-    static_assert(offsetof(LevelDefTable, capacity) == 0x28);
+    static_assert(offsetof(LevelDefTable, capacity32) == 0x28);
     static_assert(offsetof(LevelDefTable, count) == 0x2c);
 
     // The table sits this far into the collection object.

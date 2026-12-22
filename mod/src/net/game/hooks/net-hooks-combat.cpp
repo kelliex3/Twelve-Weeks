@@ -141,7 +141,7 @@ namespace net::hooks {
         {
             if (door && net::session::IsRunning()) {
                 DoorOpenEvent evt{};
-                evt.doorSid = reinterpret_cast<Process*>(door)->levelSid;
+                evt.doorSid = reinterpret_cast<Process*>(door)->objectHandle;
                 evt.stateSid = 0;
                 if (evt.doorSid) {
                     uintptr_t player = reinterpret_cast<uintptr_t>(

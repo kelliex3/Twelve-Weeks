@@ -161,7 +161,7 @@ namespace net::engine {
             if (e.weaponSid == weapon) { skeleton = e.skeleton; break; }
         }
 
-        reinterpret_cast<PlayerBodyView*>(player)->skeleton = skeleton; // NOTE: skel override hooks will probably interfere
+        reinterpret_cast<PlayerBodyView*>(player)->weaponSkeleton = skeleton; // NOTE: skel override hooks will probably interfere
     }
 
     StringId64 GetMeleeAction(uintptr_t playerPtr)

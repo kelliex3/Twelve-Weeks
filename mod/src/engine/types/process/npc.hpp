@@ -13,6 +13,9 @@ namespace engine::types {
     // motion type and the allowed bit, and forces the ragdoll on through the ctrl.
     struct RagdollComposite;
 
+    // The composite at +0x898 is the ext's `dhb_bodies` source: its control
+    // (+0x140) back-references the body, count +0x14, body array +0x60, stride
+    // 0x110 (engine/types/process/guards.hpp CompositeBody).
     struct NpcRagdoll : Process {              // Process inherited at +0
         std::uint8_t   reserved000[0x898 - sizeof(Process)];
         RagdollComposite* composite;           // +0x898

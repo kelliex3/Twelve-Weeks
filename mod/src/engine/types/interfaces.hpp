@@ -52,12 +52,17 @@ namespace engine::types::interfaces {
     };
 
     // The engine classes modelled so far (mirrors vtable_slots::character).
+    // Every offset is cross-checked in Twelve-Weeks-Main: 0x390 / 0x508 / 0x620
+    // / 0x648 / 0xBF8 / 0xD38 in t2r-ext.c + lipsync.c + clipfx.c, 0x540 in
+    // anim-fx.cpp, and 0xE90 in t2r-ext.c (stop-melee-action's melee-action vfunc).
     struct Character : Interface<Character>, EngineObject {
-        using GetLook    = Slot<0x390, std::uint64_t (*)(void*)>;
-        using BuildInfo  = Slot<0x508, void (*)(void*, void*, void*)>;
-        using GetPropSet = Slot<0x620, std::uint8_t* (*)(void*)>;
-        using UsesAmmo   = Slot<0xBF8, int (*)(void*)>;
-        using HeldWeapon = Slot<0xD38, std::uint64_t (*)(void*)>;
+        using GetLook      = Slot<0x390, std::uint64_t (*)(void*)>;
+        using BuildInfo    = Slot<0x508, void (*)(void*, void*, void*)>;
+        using GetJointMods = Slot<0x540, void* (*)(void*)>;
+        using GetPropSet   = Slot<0x620, std::uint8_t* (*)(void*)>;
+        using UsesAmmo     = Slot<0xBF8, int (*)(void*)>;
+        using HeldWeapon   = Slot<0xD38, std::uint64_t (*)(void*)>;
+        using MeleeAction  = Slot<0xE90, std::uintptr_t (*)(void*)>;
     };
 
     struct EffectControl : Interface<EffectControl>, EngineObject {

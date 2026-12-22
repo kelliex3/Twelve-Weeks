@@ -44,8 +44,10 @@ namespace engine::types {
     };
     struct DeathStateData : EngineObject {
         std::uint8_t   reserved00[0x18];
-        std::uint64_t  name;             // +0x18
+        StringId64     name;             // +0x18 the current state's name
     };
+    // The engine's Death state name (ext VDF_DEATH_STATE).
+    inline constexpr StringId64 kDeathStateSid = 0xb05f8bdc266380cdULL;
 
     // The character controller prefix voxchar reads.
     struct CharacterController : EngineObject {

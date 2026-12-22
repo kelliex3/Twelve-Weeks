@@ -52,6 +52,13 @@ namespace engine::types {
     static_assert(sizeof(CompositeBodyRecord) == 0x110);
     static_assert(offsetof(CompositeBodyRecord, recordIndex) == 0x86);
 
+    // The control object hanging off a composite body (+0x140).
+    struct CompositeCtrl : EngineObject {
+        void*    owner;      // +0x00  back-reference to the composite body
+        uint64_t unk08;      // +0x08
+    };
+    static_assert(offsetof(CompositeCtrl, owner) == 0x00);
+
     // The composite body array owner the phys-fx bind guard validates.
     struct CompositeBody : EngineObject {
         std::uint8_t   reserved00[0x8];
@@ -64,6 +71,8 @@ namespace engine::types {
         std::uint8_t   reserved68[0xD8 - 0x68];
         void*          records;           // +0xD8
         void*          joints;            // +0xE0
+        std::uint8_t   reservedE8[0x140 - 0xE8];
+        CompositeCtrl* ctrl;              // +0x140
     };
     static_assert(offsetof(CompositeBody, owner) == 0x8);
     static_assert(offsetof(CompositeBody, count) == 0x14);
@@ -71,6 +80,7 @@ namespace engine::types {
     static_assert(offsetof(CompositeBody, bodies) == 0x60);
     static_assert(offsetof(CompositeBody, records) == 0xD8);
     static_assert(offsetof(CompositeBody, joints) == 0xE0);
+    static_assert(offsetof(CompositeBody, ctrl) == 0x140);
 
     // The joint cache's joint count (the joint-index guard bound).
     struct JointCache : EngineObject {

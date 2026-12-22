@@ -23,6 +23,22 @@ namespace engine::types {
     };
     static_assert(sizeof(AttackHitFlags) == 1);
 
+    // One hit entry of the damage info (ext: +0x44 u32 entry count, entries of
+    // 0x50 at +0x110): world hit point, collision handle, body/joint name and
+    // damage. Filled by the bullet hit / shotgun per-target paths.
+    struct AttackHitEntry : EngineObject {
+        float         worldPoint[4];       // +0x00  vec4 world hit point
+        std::uint8_t  reserved10[0x30 - 0x10];
+        std::uint64_t collisionHandle;     // +0x30
+        std::uint64_t bodyName;            // +0x38  attach / joint name sid
+        float         damage;              // +0x40
+        std::uint8_t  reserved44[0x50 - 0x44];
+    };
+    static_assert(sizeof(AttackHitEntry) == 0x50);
+    static_assert(offsetof(AttackHitEntry, collisionHandle) == 0x30);
+    static_assert(offsetof(AttackHitEntry, bodyName) == 0x38);
+    static_assert(offsetof(AttackHitEntry, damage) == 0x40);
+
     struct AttackInfo : EngineObject {
         std::uint8_t   reserved00[0x08];
         HandleSlot*    attackerHandle;    // +0x08
@@ -34,12 +50,15 @@ namespace engine::types {
         std::uint64_t  ammo;              // +0x28
         std::uint8_t   reserved30[0x40 - 0x30];
         float          damage;            // +0x40
-        std::uint8_t   reserved44[0x110 - 0x44];
+        std::uint32_t  hitCount;          // +0x44  hit entries in the damage info
+        std::uint8_t   reserved48[0x110 - 0x48];
+        // net-engine writes a transform block here; the ext reads the hit-entry
+        // array at this offset (AttackHitEntry, 0x50 each, count at +0x44).
         std::uint8_t   targetXform[0x50];  // +0x110
         std::uint8_t   reserved160[0x8E0 - 0x160];
-        std::uint8_t   targetXform2[0x50]; // +0x8E0
+        std::uint8_t   targetXform2[0x50]; // +0x8E0  (net-engine transform write)
         std::uint8_t   reserved930[0x950 - 0x930];
-        std::uint8_t   attackerXform[0x50];// +0x950
+        std::uint8_t   attackerXform[0x50];// +0x950  (net-engine transform write)
         std::uint32_t  projectileType;     // +0x9A0
         std::uint8_t   reserved9A4[0x9A8 - 0x9A4];
         std::uint64_t  weapon2;            // +0x9A8
@@ -56,6 +75,7 @@ namespace engine::types {
     static_assert(offsetof(AttackInfo, weapon) == 0x20);
     static_assert(offsetof(AttackInfo, ammo) == 0x28);
     static_assert(offsetof(AttackInfo, damage) == 0x40);
+    static_assert(offsetof(AttackInfo, hitCount) == 0x44);
     static_assert(offsetof(AttackInfo, targetXform) == 0x110);
     static_assert(offsetof(AttackInfo, targetXform2) == 0x8E0);
     static_assert(offsetof(AttackInfo, attackerXform) == 0x950);

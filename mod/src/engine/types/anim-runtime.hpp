@@ -142,10 +142,11 @@ namespace engine::types {
 
     // One entry of a skeleton's local-pose array (48 bytes): the local
     // quaternion at +0x10. Entry 0 is the root, 1..5 are spinea..neck.
+    // One bind-pose xform row (p1_skel.py: scale xyz,pad | quat xyzw | pos xyz,pad).
     struct LocalPoseEntry : EngineObject {
-        std::uint8_t reserved00[0x10];
+        float        scale[4];      // +0x00
         float        quat[4];       // +0x10
-        std::uint8_t reserved20[0x30 - 0x20];
+        float        pos[4];        // +0x20
     };
     static_assert(offsetof(LocalPoseEntry, quat) == 0x10);
     static_assert(sizeof(LocalPoseEntry) == 0x30);
@@ -166,18 +167,26 @@ namespace engine::types {
 
     // The hierarchy object: its id (what the interpreter compares), the joint /
     // float / vector counts and the buffer offsets the snapshot service uses.
+    //
+    // Confirmed by Twelve-Weeks-Main's tools/part1/p1_skel.py (the JOINT_HIERARCHY
+    // reader): id +0x04, node count +0x10, animated (xform) count +0x12, the
+    // bind-pose block at +0x20 (its "header_size"; 12 floats per animated joint =
+    // scale xyzw | quat xyzw | pos xyzw), and the joint/parent hierarchy block at
+    // +0x3c.
     struct AnimHierarchy : EngineObject {
         std::uint32_t  reserved0;
         std::uint32_t  id;         // +0x04
-        std::uint8_t   reserved8[0x12 - 0x08];
-        std::uint16_t  jointCount;  // +0x12
+        std::uint8_t   reserved8[0x10 - 0x08];
+        std::uint16_t  nodeCount;   // +0x10
+        std::uint16_t  jointCount;  // +0x12  animated (xform) joints
         std::uint16_t  floatCount;  // +0x14
         std::uint8_t   reserved16[0x18 - 0x16];
         std::uint16_t  vecCount;    // +0x18
         std::uint8_t   reserved1a[0x20 - 0x1a];
-        std::uint32_t  bindPoseOff;// +0x20
+        std::uint32_t  bindPoseOff;// +0x20  the bind-pose block
         std::uint32_t  floatOff;   // +0x24
-
+        std::uint8_t   reserved28[0x3c - 0x28];
+        std::uint32_t  hierOff;    // +0x3c  the joint/parent hierarchy block
     };
 
     // The variable blocks the hierarchy offsets point at: plain fields, so a
@@ -203,11 +212,13 @@ namespace engine::types {
         return b;
     }
     static_assert(offsetof(AnimHierarchy, id) == 0x04);
+    static_assert(offsetof(AnimHierarchy, nodeCount) == 0x10);
     static_assert(offsetof(AnimHierarchy, jointCount) == 0x12);
     static_assert(offsetof(AnimHierarchy, floatCount) == 0x14);
     static_assert(offsetof(AnimHierarchy, vecCount) == 0x18);
     static_assert(offsetof(AnimHierarchy, bindPoseOff) == 0x20);
     static_assert(offsetof(AnimHierarchy, floatOff) == 0x24);
+    static_assert(offsetof(AnimHierarchy, hierOff) == 0x3c);
 
     // One feather-blend table entry.
     struct FeatherBlendEntry : EngineObject {

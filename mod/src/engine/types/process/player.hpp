@@ -18,24 +18,28 @@ namespace engine::types {
         std::uint8_t  reserved1B8[0x1c0 - sizeof(Process)];
         PoseSource*    fgAnimData;              // +0x1c0 the animation data (feather SIDs resolve against it)
         std::uint8_t  reserved1C8[0x1f0 - 0x1c8];
-        AttachTable*   attachTable;            // +0x1f0  the body's attach-point table
+        AttachSystem*  attachTable;           // +0x1f0  the body's attach table (count +4, 0x40-byte entries +8)
         std::uint8_t  reserved1F8[0x610 - 0x1f8];
-        DeathActionComp* deathCompRef;       // +0x610  the death-action controller ref
+        DeathActionComp* deathCompRef;       // +0x610  the death-action component (ext g_exhold_comp)
         std::uint8_t  reserved618[0x2ec8 - 0x618];
         Inventory*     inventory;             // +0x2ec8  the weapon inventory
         std::uint8_t  reserved2ED0[0x2f58 - 0x2ed0];
         BackpackAnimCtrl* backpackAnimCtrl;   // +0x2f58  PlayerBackpackAnimCtrl
         ItemController*  itemController;      // +0x2f60  item / weapon controller
         AimController*   aimController;       // +0x2f68  PlayerAimController
-        std::uint8_t  reserved2F70[0x2fd0 - 0x2f70];
+        std::uint8_t  reserved2F70[0x2f88 - 0x2f70];
+        AimControl*    aimControl;            // +0x2f88  the aim controller
+        std::uint8_t  reserved2F90[0x2fd0 - 0x2f90];
         DeathActionComp* deathActionCtrl;     // +0x2fd0  the death-action controller
         std::uint8_t  reserved2FD8[0x3020 - 0x2fd8];
-        WeaponList*   weapons;               // +0x3020  the weapon list
+        WeaponList*   weapons;               // +0x3020  the prop control the weapons hang off (ext NdPropControl)
         std::uint8_t  reserved3028[0x3108 - 0x3028];
         MeleeController* meleeController;     // +0x3108  the melee controller
         std::uint8_t  reserved3110[0x31f8 - 0x3110];
         PlayerStealthController* stealthCtrl;  // +0x31f8  PlayerStealthController
-        std::uint8_t  reserved3200[0x50b8 - 0x3200];
+        std::uint8_t  reserved3200[0x3218 - 0x3200];
+        ArrowController* arrowCtrl;           // +0x3218  the arrow-stuck controller
+        std::uint8_t  reserved3220[0x50b8 - 0x3220];
         AnimCommandList* animList;            // +0x50b8  the animation command list
     };
     static_assert(offsetof(Player, fgAnimData) == 0x1c0);
@@ -45,10 +49,12 @@ namespace engine::types {
     static_assert(offsetof(Player, backpackAnimCtrl) == 0x2f58);
     static_assert(offsetof(Player, itemController) == 0x2f60);
     static_assert(offsetof(Player, aimController) == 0x2f68);
+    static_assert(offsetof(Player, aimControl) == 0x2f88);
     static_assert(offsetof(Player, meleeController) == 0x3108);
     static_assert(offsetof(Player, deathActionCtrl) == 0x2fd0);
     static_assert(offsetof(Player, weapons) == 0x3020);
     static_assert(offsetof(Player, stealthCtrl) == 0x31f8);
+    static_assert(offsetof(Player, arrowCtrl) == 0x3218);
     static_assert(offsetof(Player, animList) == 0x50b8);
 
     // The aim controller's scoped-in byte.

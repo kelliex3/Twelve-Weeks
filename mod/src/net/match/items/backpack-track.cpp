@@ -459,7 +459,7 @@ namespace net::match::backpack::bpdetail {
                 return;
             const auto* pr = ctrl->handleSlot->process;
             const uint64_t ph = (pr && ::engine::ptr::Readable(pr, sizeof *pr))
-                ? pr->levelSid : 0;
+                ? pr->objectHandle : 0;
             if (!ph)
                 return;
             const double el = now - g_bpo.tPhase;

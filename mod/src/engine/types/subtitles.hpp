@@ -6,6 +6,8 @@
 // The engine Subtitles singleton and its line queue (documented in
 // engine/core/diag/sub-diag.cpp, the ext's exe+0x8d38010 + 0x20c78 / +0x22ef9).
 // Every field is static_assert-pinned.
+// Twelve-Weeks-Main carries no subtitle layout source (its subtitle references
+// are voice-line text tooling only), so these offsets stay engine-data derived.
 namespace engine::types {
 
     struct SubtitleSlot {

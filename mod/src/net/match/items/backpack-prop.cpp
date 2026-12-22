@@ -194,7 +194,7 @@ namespace net::match::backpack::bpdetail {
                 return 0;
             if (procOut)
                 *procOut = reinterpret_cast<uint8_t*>(proc);
-            return proc->levelSid;
+            return proc->objectHandle;
         }
 
         // ext BpSendMsg2: send a process event, dropping it when the cached process is stale

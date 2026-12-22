@@ -30,14 +30,26 @@ namespace engine::types {
     static_assert(sizeof(SpawnPlayerParams) == 0x1b8);
 
     // The VOIP spawn info block: the range / height fields it carries.
+    // The sfx-info fields voice.c names: level at +0x00, the near falloff
+    // distance at +0x44, the range at +0x4c and the exponent at +0x54 (the
+    // height the spawn wrapper raises is +0x50).
     struct VspInfo : EngineObject {
-        std::uint8_t reserved000[0x4c];
-        float        r0;             // +0x4c
-        float        h0;             // +0x50
-        std::uint8_t reserved054[0x100 - 0x54];
+        float        level;          // +0x00
+        std::uint8_t reserved04[0x40 - 0x04];
+        float        field40;        // +0x40 (40 on a vox line)
+        float        nearRange;      // +0x44
+        std::uint8_t reserved48[0x4c - 0x48];
+        float        r0;             // +0x4c  the sound range
+        float        h0;             // +0x50  the height
+        float        exponent;       // +0x54
+        std::uint8_t reserved058[0x100 - 0x58];
     };
+    static_assert(offsetof(VspInfo, level) == 0x00);
+    static_assert(offsetof(VspInfo, field40) == 0x40);
+    static_assert(offsetof(VspInfo, nearRange) == 0x44);
     static_assert(offsetof(VspInfo, r0) == 0x4c);
     static_assert(offsetof(VspInfo, h0) == 0x50);
+    static_assert(offsetof(VspInfo, exponent) == 0x54);
 
     // The spawn argument that points at it.
     struct VspSpawnArg : EngineObject {

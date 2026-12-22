@@ -14,6 +14,12 @@
 // derived offset), so the parent relationship is recorded as DATA here and each
 // view keeps its own static_assert-pinned layout.
 //
+// ObjectKind evidence: Twelve-Weeks-Main has no object-kind registry of its
+// own, so the kinds here are the engine class names the ext itself uses
+// (Process, Player, Character, Widget, Pad, Dc, the ragdoll / pathfind /
+// stealth components). They are documentation of the view's parent, not a
+// binary field.
+//
 // One object, many views: a class in the tree may be modelled by several
 // structs at different offset ranges (alternatives, never composed) - e.g.
 // Player and its stealth-controller chain.

@@ -10,6 +10,10 @@
 namespace engine::types {
 
     // ---- BulletArgs: a projectile's bullet-args record, its Process at +0x6C0 ----------
+    // The listen-mode reveal code (placedbomb2013.c RE notes) reads a gate flag of
+    // the projectile's settings at Process +0x18C; that sits inside the Process
+    // prefix we already model (reserved188), so it does not change BulletArgs'
+    // shape or the Process::id read this view exists for.
     inline constexpr std::uintptr_t kProjectileBulletArgs = 0x6C0;
 
     struct BulletArgs : EngineObject {
@@ -41,17 +45,27 @@ namespace engine::types {
     static_assert(offsetof(DeathActionComp, hp) == 0x40);
     static_assert(offsetof(DeathActionComp, owner) == 0x118);
 
-    // The death action the Start hook receives: three process refs at
-    // +0x38/+0x40/+0x48 (the FadeToState animation; all null on the inert
+    // The FadeToState object an action points at: the animation and its layer
+    // (vdh_start reads exactly these two words; the object is at least 0x18).
+    struct FadeToState : EngineObject {
+        std::uint8_t  reserved00[0x08];
+        std::uint64_t anim;            // +0x08
+        std::uint64_t layer;           // +0x10
+    };
+    static_assert(offsetof(FadeToState, anim) == 0x08);
+    static_assert(offsetof(FadeToState, layer) == 0x10);
+
+    // The death action the Start hook receives: three object refs at
+    // +0x38/+0x40/+0x48 (end / wait / the FadeToState; all null on the inert
     // move-action the ragdoll itself starts).
     struct DeathAction : EngineObject {
         std::uint8_t   reserved000[0x38];
-        Process*       a38;            // +0x38
-        Process*       a40;            // +0x40
-        void*          fts;            // +0x48  the FadeToState animation
+        void*          endObj;         // +0x38
+        void*          waitObj;        // +0x40
+        FadeToState*   fts;            // +0x48
     };
-    static_assert(offsetof(DeathAction, a38) == 0x38);
-    static_assert(offsetof(DeathAction, a40) == 0x40);
+    static_assert(offsetof(DeathAction, endObj) == 0x38);
+    static_assert(offsetof(DeathAction, waitObj) == 0x40);
     static_assert(offsetof(DeathAction, fts) == 0x48);
 
     // ---- further Player views ----------------------------------------------------------
@@ -61,6 +75,24 @@ namespace engine::types {
     // Controller shells: the object starts with its vtable pointer.
     struct IkControlVTable;
     struct HealthControlVTable;
+
+    // The arrow-stuck controller at Player +0x3218: vtable slots +0x190 claim,
+    // +0x198 OnArrowStuck, +0x1b0 clear; the arrow handle words at +0xe0/+0xe8.
+    struct ArrowController : EngineObject {
+        std::uint8_t reserved000[0xe0];
+        std::uint64_t arrowHandle;        // +0xe0
+        std::uint64_t arrowSettings;      // +0xe8
+    };
+    static_assert(offsetof(ArrowController, arrowHandle) == 0xe0);
+    static_assert(offsetof(ArrowController, arrowSettings) == 0xe8);
+
+    // The aim controller at Player +0x2f88 (vtable, blocked byte at +0x2c0).
+    struct AimControl : EngineObject {
+        void* const* vtable;               // +0x00
+        std::uint8_t reserved08[0x2c0 - 0x08];
+        std::uint8_t blocked;              // +0x2c0
+    };
+    static_assert(offsetof(AimControl, blocked) == 0x2c0);
 
     struct IkController : EngineObject {
         IkControlVTable* vtable;             // +0x0
@@ -72,7 +104,9 @@ namespace engine::types {
         HealthControlVTable* vtable;        // +0x0
     };
 
-    // The weapon-IK controller pointer.
+    // The weapon-IK controller pointer. The ext calls this object the
+    // PlayerWeaponAnimControl (vtable 0x142cf9f90); IkController's
+    // +0x320/+0x328 words are the two weapon-holster overlay holders.
     struct PlayerIkView : EngineObject {
         std::uint8_t  reserved000[0x2fc8];
         IkController* ikController;         // +0x2fc8
@@ -82,11 +116,13 @@ namespace engine::types {
     // The skeleton-override byte and the health object.
     struct PlayerBodyView : EngineObject {
         std::uint8_t      reserved000[0x608];
-        std::uint8_t      skeleton;          // +0x608  rig override (1 Ellie, 2 Abby)
+        // ApplyWeaponSkeleton writes the held weapon's stock-table index here
+        // (0 for ids it does not know, which is why clone weapons need a fix).
+        std::uint8_t      weaponSkeleton;    // +0x608
         std::uint8_t      reserved609[0x610 - 0x609];
         HealthController* health;           // +0x610  health object
     };
-    static_assert(offsetof(PlayerBodyView, skeleton) == 0x608);
+    static_assert(offsetof(PlayerBodyView, weaponSkeleton) == 0x608);
     static_assert(offsetof(PlayerBodyView, health) == 0x610);
 
     // The gun-side word (1 = default, 0 = swapped).

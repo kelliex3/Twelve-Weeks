@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include "engine/types/process.hpp"
+#include "engine/types/effect-control.hpp"
 #include <cstdint>
 
 // Binary views of the character / gear / sound objects clipfx reads. Modelled
@@ -21,22 +22,10 @@ namespace engine::types {
     static_assert(offsetof(GearConfig, nameUpper) == 0x30);
     static_assert(offsetof(GearConfig, nameLower) == 0x38);
 
-    inline constexpr std::uint32_t kGearMax = 20;
+    // The gear config pool is EffectControl (engine/types/effect-control.hpp);
+    // the old name stays for the callers that read a character's gear.
+    using GearSet = EffectControl;
 
-    // The worn-gear set: configs + their kinds, and a count.
-    struct GearSet : EngineObject {
-        std::uint8_t      reserved000[0x218];
-        const GearConfig* configs[kGearMax];   // +0x218
-        std::uint32_t     kinds[kGearMax];     // +0x2b8
-        std::uint32_t     count;               // +0x308
-    };
-    static_assert(offsetof(GearSet, configs) == 0x218);
-    static_assert(offsetof(GearSet, kinds) == 0x2b8);
-    static_assert(offsetof(GearSet, count) == 0x308);
-
-
-    // The character object fields clipfx reads. Standalone: the interesting
-    // fields straddle the Process prefix, so no composition.
     struct CharacterView : EngineObject {
         std::uint8_t  reserved000[0xc0];
         std::uint64_t ownerEntity;    // +0x0c0
@@ -114,8 +103,11 @@ namespace engine::types {
     // The grain the SFX record offsets to.
     struct GrainRecord : EngineObject {
         std::uint8_t  reserved000[3];
-        GrainTypeBits typeByte;      // +0x03
+        GrainTypeBits typeByte;      // +0x03  low 7 bits type, bit 7 flag
+        std::uint8_t  reserved04[0x08 - 0x04];
+        std::uint64_t toneDataOff;   // +0x08  offset into the bank's tone-data table
     };
     static_assert(offsetof(GrainRecord, typeByte) == 0x03);
+    static_assert(offsetof(GrainRecord, toneDataOff) == 0x08);
 
 } // namespace engine::types

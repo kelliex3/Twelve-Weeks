@@ -9,17 +9,18 @@
 
 namespace engine::types {
 
-    // The effect control's config pool: the slot table, the per-slot types and
-    // the live count.
+    struct GearConfig;
+    inline constexpr int kGearMax = 20;   // ext: n > 20 refused
+
+    // The effect control's config pool: the per-index config pointers, their
+    // types and the live count (ext clipfx.c: inline arrays at +0x218 / +0x2b8).
     struct EffectControl : EngineObject {
         std::uint8_t         reserved000[0x218];
-        std::uint8_t**       slots;     // +0x218
-        std::uint8_t         reserved220[0x2b8 - 0x220];
-        const std::uint32_t* types;     // +0x2b8
-        std::uint8_t         reserved2c0[0x308 - 0x2c0];
-        std::uint32_t        count;     // +0x308
+        GearConfig*          configs[kGearMax]; // +0x218 (the engine swaps them)
+        std::uint32_t        types[kGearMax];   // +0x2b8 (3 = worn bag)
+        std::uint32_t        count;             // +0x308
     };
-    static_assert(offsetof(EffectControl, slots) == 0x218);
+    static_assert(offsetof(EffectControl, configs) == 0x218);
     static_assert(offsetof(EffectControl, types) == 0x2b8);
     static_assert(offsetof(EffectControl, count) == 0x308);
 

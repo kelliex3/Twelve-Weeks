@@ -34,7 +34,7 @@ namespace engine::types {
         std::uint32_t  id;                      // +0x94  process id
         DeathStateHolder* deathState;          // +0x98  the state chain root
         std::uint8_t   reserved0A0[0xc0 - 0xa0];
-        std::uint64_t  levelSid;                // +0xc0  the object's level-name sid
+        std::uint64_t  objectHandle;           // +0xc0  the object handle every spawned process carries
         std::uint8_t   reservedc8[0x100 - 0xc8];
         WorldTransform world;                  // +0x100
         std::uint8_t   reserved150[0x180 - 0x150];
@@ -48,7 +48,7 @@ namespace engine::types {
     static_assert(offsetof(Process, handleSlot) == 0x80);
     static_assert(offsetof(Process, id) == 0x94);
     static_assert(offsetof(Process, deathState) == 0x98);
-    static_assert(offsetof(Process, levelSid) == 0xc0);
+    static_assert(offsetof(Process, objectHandle) == 0xc0);
     static_assert(offsetof(Process, world) == 0x100);
     static_assert(offsetof(Process, flags) == 0x180);
     static_assert(offsetof(Process, drawControl) == 0x1b0);

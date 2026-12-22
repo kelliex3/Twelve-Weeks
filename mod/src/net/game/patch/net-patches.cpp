@@ -124,7 +124,7 @@ namespace net::patch {
         SafetyHookMid g_hkMatRing;
         long          g_dRingSevered = 0;
 
-        static bool RingNodeSane(const MaterialRingNode* node, uintptr_t defEntry)
+        static bool RingNodeSane(const MaterialRingNode* node, const MaterialDefEntry* defEntry)
         {
             const uintptr_t at = reinterpret_cast<uintptr_t>(node);
             if (!node || (at & 15u)) return false;                  // ring nodes are 16-B aligned
@@ -137,7 +137,7 @@ namespace net::patch {
             return true;
         }
 
-        static bool RingIsSane(MaterialRingNode* head, uintptr_t defEntry)
+        static bool RingIsSane(MaterialRingNode* head, const MaterialDefEntry* defEntry)
         {
             MaterialRingNode* n = head;
             for (int i = 0; i < kRingMaxNodes; ++i) {
@@ -160,7 +160,7 @@ namespace net::patch {
             __except (EXCEPTION_EXECUTE_HANDLER) { return; }
             if (!head) return;                                        // nothing to walk anyway
 
-            if (!RingIsSane(head, defEntry)) {
+            if (!RingIsSane(head, def)) {
                 // Sever it. Leaving it linked means every later call re-walks the same dead ring,
                 // so this both stops the crash and stops it recurring for this table.
                 __try { def->ring = nullptr; }

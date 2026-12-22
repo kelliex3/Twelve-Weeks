@@ -58,6 +58,9 @@ namespace engine::types {
     static_assert(offsetof(MeleeEventData, height) == 0x14);
 
     // The melee move search object: the attacker set and its debug context.
+    // Cross-reference: winmm/src/net/game/net-hooks.cpp names the same two
+    // fields (kMeleeSearchCharSets = 0x40, kMeleeSearchDebugContext = 0x4A50)
+    // and resolves the set with addresses::kMeleeSearchAttackerSet / Process.
     struct MeleeSearch : EngineObject {
         std::uint8_t   reserved00[0x40];
         void*          charSets;           // +0x40  opaque attacker set, passed whole to the engine

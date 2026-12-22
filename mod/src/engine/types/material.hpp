@@ -15,6 +15,8 @@ namespace engine::types {
     };
     static_assert(sizeof(MaterialPatchQueue) == 4);
 
+    struct MaterialDefEntry;   // defined below; the ring node points at it
+
     // One node of a material definition's parameter ring.
     struct MaterialRingNode : EngineObject {
         MaterialRingNode* next;       // +0x0
