@@ -7,6 +7,7 @@
 // <old> -> <new>" and "F <key> <value> p1def <Part I default>". Opt-out
 // t2r-no-rsdump.txt.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/p1-regions.hpp"
 #include "engine/core/diag/rsdump.hpp"
 
@@ -147,7 +148,7 @@ namespace engine::rsdump {
                 if (std::isnan(a) && std::isnan(b))
                     continue;
                 if (!std::isnan(a) && !std::isnan(b)
-                    && std::fabs(a - b) <= 0.0005f * std::fabs(a) + 1e-6f)
+                    && ::engine::math::Abs(a - b) <= 0.0005f * ::engine::math::Abs(a) + 1e-6f)
                     continue;
                 if (!headed) {
                     std::fprintf(f, "%s\r\n", head);

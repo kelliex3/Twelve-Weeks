@@ -1,5 +1,6 @@
 // ported from tools/ext/melee_duel.c (the fair-window / dodge-window core + the duel wire)
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel.hpp"
 #include "sid/sid.hpp"
 
@@ -322,7 +323,7 @@ namespace gameplay::melee_duel {
         if (slot < 0) {
             // the target: nearest standing enemy puppet inside the duel reach and the soft-lock cone
             const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
-            if (!std::isfinite(mt.Position.x)) return;
+            if (!::engine::math::IsFinite(mt.Position.x)) return;
             const Vector3 f = mt.Rotation.rotate(Vector3{ 0.0f, 0.0f, 1.0f });
             const float fl = ::engine::math::Len2(f.x, f.z);
             float best = kReachM;
@@ -332,7 +333,7 @@ namespace gameplay::melee_duel {
                 if (!p.IsActiveRemote() || !p.npcSid || p.dead) continue;
                 if (NetPlayers::SlotIsFriendly(s)) continue;
                 const Transform pt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(p.npcSid));
-                if (!std::isfinite(pt.Position.x)) continue;
+                if (!::engine::math::IsFinite(pt.Position.x)) continue;
                 const float dx = pt.Position.x - mt.Position.x, dz = pt.Position.z - mt.Position.z;
                 const float d = ::engine::math::Len2(dx, dz);
                 if (d > best || d < kMinDistM) continue;

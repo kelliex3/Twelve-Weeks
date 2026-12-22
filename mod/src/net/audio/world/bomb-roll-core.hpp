@@ -105,7 +105,7 @@ namespace net::audio::bomb_roll::core {
         const float dy = pos[1] - listener[1];
         const float dz = pos[2] - listener[2];
         const float sum = dx + dy + dz;
-        if (!std::isfinite(sum))
+        if (!::engine::math::IsFinite(sum))
             return false;
         const float limit = rfar + 3.0f;
         return dx * dx + dy * dy + dz * dz > limit * limit;
@@ -303,7 +303,7 @@ namespace net::audio::bomb_roll::core {
         if (!h || !pos || (kind != static_cast<int>(Kind::PipeBomb)
                         && kind != static_cast<int>(Kind::StunSmoke)
                         && kind != static_cast<int>(Kind::Molotov))
-            || !std::isfinite(pos[0] + pos[1] + pos[2]))
+            || !::engine::math::IsFinite(pos[0] + pos[1] + pos[2]))
             return out;
 
         int hit = -1, free = -1, old = 0;
@@ -386,7 +386,7 @@ namespace net::audio::bomb_roll::core {
             out.strength = str;
             detail::ImpactCues(out, s, t.kind, str, pos, nowMs);
         } else if (t.armed && hs >= kRollHsMin && hs <= kRollHsMax
-                   && std::fabs(v[1]) < kRollVyMax) {
+                   && ::engine::math::Abs(v[1]) < kRollVyMax) {
             t.rollD += hs * static_cast<float>(dt);
             if (t.rollD >= kRollStepM
                 && (t.rollMs == 0 || nowMs - t.rollMs >= kRollCdMs)

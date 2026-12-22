@@ -36,7 +36,7 @@ namespace engine::pcm {
             if (!ok)
                 return false;
             out = Vector3{ w[0], w[1], w[2] };
-            return std::isfinite(out.x + out.y + out.z);
+            return ::engine::math::IsFinite(out.x + out.y + out.z);
         }
 
         bool OwnPos(Vector3& out)
@@ -57,7 +57,7 @@ namespace engine::pcm {
                 cp[0] = p.x; cp[1] = p.y; cp[2] = p.z;
                 cd[0] = cd[1] = cd[2] = 0.0f;
                 const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
-                if (d && std::isfinite(d->x) && std::isfinite(d->z)) {
+                if (d && ::engine::math::IsFinite(d->x) && ::engine::math::IsFinite(d->z)) {
                     cd[0] = d->x; cd[1] = d->y; cd[2] = d->z;
                 }
                 return true;
@@ -79,7 +79,7 @@ namespace engine::pcm {
                 bp = Vector3{ wpos[0], wpos[1], wpos[2] };
                 have = true;
             }
-            if (have && (!std::isfinite(bp.x + bp.z) || std::fabs(bp.x) > 1e6f))
+            if (have && (!::engine::math::IsFinite(bp.x + bp.z) || ::engine::math::Abs(bp.x) > 1e6f))
                 have = false;
             if (!have) {
                 *why = ent ? "no body locator" : "no position";
@@ -92,7 +92,7 @@ namespace engine::pcm {
             }
             const float v[3] = { bp.x - cp[0], bp.y + 1.0f - cp[1], bp.z - cp[2] };
             const float d = engine::math::Length(v);
-            if (!std::isfinite(d) || d > 1e5f) {
+            if (!::engine::math::IsFinite(d) || d > 1e5f) {
                 *why = "bad distance";
                 return false;
             }

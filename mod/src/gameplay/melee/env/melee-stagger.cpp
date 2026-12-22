@@ -1,5 +1,6 @@
 // melee_stagger.c transcribed to native engine conventions. Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/env/melee-stagger.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -100,7 +101,7 @@ namespace gameplay::melee_stagger {
             const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
             const uint64_t ah = slot < kMaxNetPlayers ? NetPlayers::BySlot(static_cast<int>(slot)).npcSid : 0;
             const Transform al = ah ? LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ah)) : Transform{};
-            if (std::isfinite(me.Position.x) && std::isfinite(al.Position.x)) {
+            if (::engine::math::IsFinite(me.Position.x) && ::engine::math::IsFinite(al.Position.x)) {
                 const float dx = al.Position.x - me.Position.x, dz = al.Position.z - me.Position.z;
                 if (dx * dx + dz * dz > kReachM * kReachM) skip = "attacker too far for a melee blow";
             }

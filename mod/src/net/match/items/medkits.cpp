@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/items/medkits.hpp"
 #include "net/game/session/peertrust.hpp"
 #include "net/match/flow/match.hpp"
@@ -273,7 +274,7 @@ namespace net::match::medkits {
                     const float dx = pl[0] - c.p[0], dz = pl[2] - c.p[2];
                     const float dy = pl[1] - c.p[1];
                     const float d = std::sqrt(dx * dx + dz * dz)
-                        + (std::fabs(dy) > core::kPickupY ? 99.0f : 0.0f);
+                        + (::engine::math::Abs(dy) > core::kPickupY ? 99.0f : 0.0f);
                     if (d < bestD) { bestD = d; best = i; }
                 }
                 if (best >= 0) {

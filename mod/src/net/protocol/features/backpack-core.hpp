@@ -6,6 +6,7 @@
 // The wire stays compatible with the older 12-byte phase message: a legacy sender
 // reads as a standing owner, while a current sender appends one stance byte.
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -282,9 +283,9 @@ namespace net::match::backpack::core {
     // ---- sample validators ---------------------------------------------------------------
     inline bool ValidSample(const float* v) noexcept
     {
-        return std::isfinite(v[0] + v[1] + v[2])
-            && std::fabs(v[0]) < 3.0f && std::fabs(v[1]) < 3.0f
-            && std::fabs(v[2]) < 3.0f;
+        return ::engine::math::IsFinite(v[0] + v[1] + v[2])
+            && ::engine::math::Abs(v[0]) < 3.0f && ::engine::math::Abs(v[1]) < 3.0f
+            && ::engine::math::Abs(v[2]) < 3.0f;
     }
 
     inline float QuatNormSq(const float* q) noexcept
@@ -295,7 +296,7 @@ namespace net::match::backpack::core {
     inline bool ValidQuat(const float* q) noexcept
     {
         const float n = QuatNormSq(q);
-        return std::isfinite(n) && n > 0.8f && n < 1.2f;
+        return ::engine::math::IsFinite(n) && n > 0.8f && n < 1.2f;
     }
 
     inline bool ValidRootSample(const float* v) noexcept

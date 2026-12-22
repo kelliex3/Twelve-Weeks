@@ -16,6 +16,7 @@
 // and fallback; a shared pin helper is left to the caller if staging demands
 // one.
 
+#include "engine/core/math.hpp"
 #include "net/match/presentation/feel.hpp"
 
 #include "log.hpp"              // TO1_LOG before engine/script.hpp (it uses it in a template)
@@ -183,7 +184,7 @@ namespace net::match::feel {
             }
             float me[8];
             if (!engine::object::LocalPlayerWorld(me)) return;
-            if (!std::isfinite(me[0]) || !std::isfinite(me[2])) return;
+            if (!::engine::math::IsFinite(me[0]) || !::engine::math::IsFinite(me[2])) return;
 
             for (int i = 0; i < kBodies; ++i) {
                 BloodState& b = g_blood[i];
@@ -214,8 +215,8 @@ namespace net::match::feel {
                 if (!handle) continue;
                 const float x = world[0], z = world[2];
                 const float dx = x - me[0], dz = z - me[2];
-                if (!std::isfinite(x) || !std::isfinite(z)
-                    || std::fabs(x) > 1e5f || std::fabs(z) > 1e5f
+                if (!::engine::math::IsFinite(x) || !::engine::math::IsFinite(z)
+                    || ::engine::math::Abs(x) > 1e5f || ::engine::math::Abs(z) > 1e5f
                     || dx * dx + dz * dz > core::kBloodRangeM * core::kBloodRangeM) {
                     b.body.posValid = false;
                     continue;
@@ -296,7 +297,7 @@ namespace net::match::feel {
                 const uint32_t lo = static_cast<uint32_t>(r);
                 float f = 0.0f;
                 std::memcpy(&f, &lo, sizeof f);
-                if (r != ~0ULL && lo > 0x10000 && std::isfinite(f)
+                if (r != ~0ULL && lo > 0x10000 && ::engine::math::IsFinite(f)
                     && f >= 10.0f && f < 100000.0f)
                     g_wgMax = f;
                 else if (r != ~0ULL && static_cast<int32_t>(lo) >= 10
@@ -366,7 +367,7 @@ namespace net::match::feel {
             }
             float lx = 0.0f, ly = 0.0f;
             const bool moving = engine::pad::LeftStick(lx, ly)
-                && (std::fabs(lx) > 0.01f || std::fabs(ly) > 0.01f);
+                && (::engine::math::Abs(lx) > 0.01f || ::engine::math::Abs(ly) > 0.01f);
             (void)lx; (void)ly;
             if (active != g_walkPrev || (active && moving)) {
                 g_walkPrev = active;

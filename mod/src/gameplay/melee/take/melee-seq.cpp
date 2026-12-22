@@ -13,6 +13,7 @@
 // logged reason, or defers (pending request / path gate).
 //
 // Opt-out: t2r-no-melee-seq.txt. Tune: t2r-mseq-tune.txt "<fist ms> <weapon ms>".
+#include "engine/core/math.hpp"
 #include "gameplay/melee/take/melee-seq.hpp"
 
 #include "gameplay/melee/take/ctxdown.hpp"
@@ -116,7 +117,7 @@ namespace gameplay::melee_seq {
 
         bool FiniteAp(const float ap[7])
         {
-            for (int i = 0; i < 7; ++i) if (!std::isfinite(ap[i])) return false;
+            for (int i = 0; i < 7; ++i) if (!::engine::math::IsFinite(ap[i])) return false;
             const float n = ap[3]*ap[3] + ap[4]*ap[4] + ap[5]*ap[5] + ap[6]*ap[6];
             return n > 0.25f && n < 4.0f;
         }
@@ -496,7 +497,7 @@ namespace gameplay::melee_seq {
         Cfg(nowMs);
         const char* no = nullptr;
         if (g.off) no = "switched off";
-        else if (attackerSlot >= kMaxPeers || !std::isfinite(endS) || endS < 0.5f || endS > 3.0f) no = "bad start";
+        else if (attackerSlot >= kMaxPeers || !::engine::math::IsFinite(endS) || endS < 0.5f || endS > 3.0f) no = "bad start";
         else if (!inExchangeWithAttacker || !beatAllows) no = "not in an exchange with that attacker / beat does not allow";
         else if (Cooling(attackerSlot, nowMs)) no = "less than 2.5 s since the last sequence with it (no chaining)";
         else if (net::match::downed::IsDown()) no = "we are down / dying (blow downed us: normal Melee Down)";

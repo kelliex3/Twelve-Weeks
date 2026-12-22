@@ -8,6 +8,7 @@
 // vic_drive / seg_att_blend) run inside paired.c's animation player, which this
 // checkout does not have, so they are not wired here.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-sptl.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -319,7 +320,7 @@ namespace gameplay::melee_duel_sptl {
         engine::anim::PsCompose(a8, c, w);
         for (int i = 0; i < 8; ++i) o.loc[i] = w[i];
         o.distM = ::engine::math::HDistance(w, ps.startLoc[k]);
-        o.yawDeg = std::fabs(::engine::math::WrapDegrees(
+        o.yawDeg = ::engine::math::Abs(::engine::math::WrapDegrees(
             engine::anim::YawDeg(w) - engine::anim::YawDeg(ps.startLoc[k])));
         o.ok = true;
         return o;
@@ -378,9 +379,9 @@ namespace gameplay::melee_duel_sptl {
             m.role != 1 || !g.engHit ? "none" : "its frame = the duel contact (no rewind)",
             why ? why : "");
         ++g.n;
-        if (m.spA >= 0) g.sumA += std::fabs(static_cast<double>(a - m.spA));
-        if (m.spV >= 0 && v >= 0) g.sumV += std::fabs(static_cast<double>(v - m.spV));
-        if (m.spC >= 0 && c >= 0) { g.sumC += std::fabs(static_cast<double>(c - m.spC)); ++g.nC; }
+        if (m.spA >= 0) g.sumA += ::engine::math::Abs(static_cast<double>(a - m.spA));
+        if (m.spV >= 0 && v >= 0) g.sumV += ::engine::math::Abs(static_cast<double>(v - m.spV));
+        if (m.spC >= 0 && c >= 0) { g.sumC += ::engine::math::Abs(static_cast<double>(c - m.spC)); ++g.nC; }
     }
 
     namespace {

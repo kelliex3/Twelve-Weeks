@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/presentation/bloodbuild-internal.hpp"
 
 namespace net::match::bloodbuild {
@@ -155,7 +156,7 @@ namespace net::match::bloodbuild {
             np[1] = p.State().posY;
             np[2] = p.State().posZ;
             if (np[0] != np[0] || np[2] != np[2]
-                || std::fabs(np[0]) > 1e5f || std::fabs(np[2]) > 1e5f)
+                || ::engine::math::Abs(np[0]) > 1e5f || ::engine::math::Abs(np[2]) > 1e5f)
                 continue;
             const int dead = p.dead ? 1 : 0;
             // ext: g_peerDowned[sl] == 1 ? 1 : == 2 ? 2 : 0 -- the wire already carries the

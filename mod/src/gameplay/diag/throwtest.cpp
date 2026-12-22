@@ -90,7 +90,7 @@ namespace gameplay::throwtest {
         if (!p.IsActiveRemote() || !p.spawned || p.dead || !p.npcSid)
             return 0;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(p.npcSid));
-        if (!std::isfinite(t.Position.x + t.Position.y + t.Position.z)
+        if (!::engine::math::IsFinite(t.Position.x + t.Position.y + t.Position.z)
             || (t.Position.x == 0.0f && t.Position.y == 0.0f && t.Position.z == 0.0f))
             return 0;
         out[0] = t.Position.x; out[1] = t.Position.y; out[2] = t.Position.z;
@@ -262,7 +262,7 @@ namespace gameplay::throwtest {
         float cur[3];
         // the target must not have moved while the rays were in flight
         if (!TargetPos(static_cast<uint32_t>(g.targetSlot), cur)
-            || std::fabs(cur[0] - g.basePos[0]) + std::fabs(cur[2] - g.basePos[2]) > 0.8f) {
+            || ::engine::math::Abs(cur[0] - g.basePos[0]) + ::engine::math::Abs(cur[2] - g.basePos[2]) > 0.8f) {
             TO1_LOG("throwtest: #%d target moved during the probe - retrying", g.cur + 1);
             g.st = 0;
             g.nextMs = now + 400;

@@ -4,6 +4,7 @@
 // priority-sorted boxes, tonemap fields). It is gated with `__has_include`, so
 // this always builds: without it the scan is inert and logs once. Log "rsdiag:".
 
+#include "engine/core/math.hpp"
 #include "engine/core/diag/rsdiag.hpp"
 
 #include <windows.h>
@@ -142,8 +143,8 @@ namespace engine::rsdiag {
             }
         }
         const bool change = std::strcmp(prev, names) != 0;
-        const bool jump = peff[0] < kHaveSample && (std::fabs(eff[0] - peff[0]) > kJumpEpsilon
-            || std::fabs(eff[1] - peff[1]) > kJumpEpsilon || std::fabs(eff[2] - peff[2]) > kJumpEpsilon);
+        const bool jump = peff[0] < kHaveSample && (::engine::math::Abs(eff[0] - peff[0]) > kJumpEpsilon
+            || ::engine::math::Abs(eff[1] - peff[1]) > kJumpEpsilon || ::engine::math::Abs(eff[2] - peff[2]) > kJumpEpsilon);
         if (change || jump || now - lastLog >= kLogMs) {
             lastLog = now;
             TO1_LOG("rsdiag: cam (%.1f %.1f %.1f) dir (%.2f %.2f %.2f) %d ungated region(s) + %d gated (ignored); tonemap %s%.2f..%.2f set %.2f bloom %.2f:%s",

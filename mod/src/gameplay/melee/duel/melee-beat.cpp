@@ -5,6 +5,7 @@
 // `gameplay::melee_dodge`, `melee_duel_parry`, `engine::anim`, `engine::padinject`.
 // No raw VA, no fabricated bytes. Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-beat.hpp"
 
 #include "gameplay/melee/duel/melee-beat-internal.hpp"
@@ -621,7 +622,7 @@ namespace gameplay::melee_beat {
                 } else inMs = static_cast<int>(static_cast<int64_t>(g.t0) + r.playAt - static_cast<int64_t>(now));
                 if (len >= sizeof r && (outcome == kHit || outcome == kTrade) && !engine::flag::Present("t2r-smooth-align-off.txt")) {
                     const float ax = r.alignX, az = r.alignZ;
-                    if (std::isfinite(ax) && std::isfinite(az) && ax > -1e5f && ax < 1e5f && az > -1e5f && az < 1e5f)
+                    if (::engine::math::IsFinite(ax) && ::engine::math::IsFinite(az) && ax > -1e5f && ax < 1e5f && az > -1e5f && az < 1e5f)
                         AlignArm(a, o, ax, az,
                                  static_cast<float>(r.alignYawQ) * (::engine::math::kTwoPi / 65536.0f),
                                  now + static_cast<uint64_t>(inMs > 0 ? inMs : 0) + 600);

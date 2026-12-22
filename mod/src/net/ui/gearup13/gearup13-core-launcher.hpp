@@ -3,6 +3,7 @@
 // Launcher loadout JSON: parser, export rows and import picks.
 // Part of gearup13-core.hpp; include that umbrella header, not this file directly.
 
+#include "engine/core/math.hpp"
 #include "engine/core/data/json.hpp"
 
 namespace net::ui::gearup13::core {
@@ -91,7 +92,7 @@ namespace net::ui::gearup13::core {
         if (doc.Type(node) != JsonType::Number && doc.Type(node) != JsonType::Bool)
             return 0;
         const double d = doc.Number(node);
-        if (!std::isfinite(d) || d < -9223372036854775808.0
+        if (!::engine::math::IsFinite(d) || d < -9223372036854775808.0
             || d >= 9223372036854775808.0)
             return 0;
         return static_cast<int64_t>(d);

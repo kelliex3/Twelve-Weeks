@@ -4,6 +4,7 @@
 // Part of the paired port (tools/ext/paired.c). Split from paired.cpp; the
 // shared state is in paired.hpp / paired-internal.hpp.
 
+#include "engine/core/math.hpp"
 #include "paired.hpp"
 #include "net/anim/paired-internal.hpp"
 #include "engine/types/anim-layer.hpp"
@@ -64,8 +65,8 @@ namespace net::anim::paired {
                 const float rise = g_ps.grA[k][1] - rt * 2.0f - ap[1], lim = 0.6f * dh + 0.15f;
                 const float wantc = g_ps.grA[k][1] - rt * 2.0f - ap[1];
                 const bool cont = !engine::flag::Present("t2r-no-ground-cont.txt")
-                    && g_ps.grOk[k] && std::fabs(wantc - g_ps.grDy[k]) <= 0.30f;
-                if (!cont && std::fabs(rise) > lim) {
+                    && g_ps.grOk[k] && ::engine::math::Abs(wantc - g_ps.grDy[k]) <= 0.30f;
+                if (!cont && ::engine::math::Abs(rise) > lim) {
                     if (g_ps.grRej++ < 12)
                         TO1_LOG("psync ground: u%08x %s half floor %.2f under %.2f %.2f vs the ap's %.2f: y %+.2f REJECTED (%.2f m from the ap, walkable <= %.2f) - kept %+.2f\n",
                             g_ps.uid, k ? "victim" : "attacker", g_ps.grA[k][1] - rt * 2.0f,
@@ -78,7 +79,7 @@ namespace net::anim::paired {
                 if (!g_ps.grOk[k]) g_ps.grDy[k] = want;   // first reading: no ramp-in
                 g_ps.grDy[k] += (want - g_ps.grDy[k]) * (1.0f - std::exp(-dtg / 0.08f));
                 g_ps.grOk[k] = true;
-                if (std::fabs(want) > 0.08f && g_ps.grN++ < 24)
+                if (::engine::math::Abs(want) > 0.08f && g_ps.grN++ < 24)
                     TO1_LOG("psync ground: u%08x %s half floor %.2f under %.2f %.2f vs the ap's %.2f: y %+.2f (applied %+.2f)\n",
                         g_ps.uid, k ? "victim" : "attacker", g_ps.grA[k][1] - rt * 2.0f,
                         g_ps.grA[k][0], g_ps.grA[k][2], ap[1], want, g_ps.grDy[k]);

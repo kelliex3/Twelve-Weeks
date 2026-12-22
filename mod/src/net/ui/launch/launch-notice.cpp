@@ -2,6 +2,7 @@
 // engine/loc_table_pl.hpp; writes go through engine::locale::Tr like every other
 // native menu text.
 
+#include "engine/core/math.hpp"
 #include "launch-notice.hpp"
 #include "launch-notice-core.hpp"
 
@@ -292,7 +293,7 @@ namespace net::ui::launch_notice {
                 locked ? "READ THE NOTICE" : gPage.ticked ? "SELECT" : "TICK");
 
             const float tm = core::TimerScale(lock);
-            if (std::fabs(tm - gPage.aTimer) > 0.002f || (tm == 0.0f && gPage.aTimer != 0.0f)) {
+            if (::engine::math::Abs(tm - gPage.aTimer) > 0.002f || (tm == 0.0f && gPage.aTimer != 0.0f)) {
                 gPage.aTimer = tm;
                 const uint64_t w = engine::widget::Page("anim-group.lnBox.lnTimer");
                 if (tm > 0.0f) {

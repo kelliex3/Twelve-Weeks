@@ -9,6 +9,7 @@
 // `melee_hit_react`, `melee_duel_contact`, `engine::anim`, `engine::script`.
 // No raw VA, no fabricated bytes. Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-tl.hpp"
 
 #include "gameplay/melee/duel/melee-duel-tl-internal.hpp"
@@ -101,7 +102,7 @@ namespace gameplay::melee_duel_tl {
         bool PsyncLoc(uint64_t h, float out8[8]) {
             if (!h) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-            if (!std::isfinite(t.Position.x)) return false;
+            if (!::engine::math::IsFinite(t.Position.x)) return false;
             out8[0] = t.Position.x; out8[1] = t.Position.y; out8[2] = t.Position.z; out8[3] = 1.0f;
             out8[4] = t.Rotation.x; out8[5] = t.Rotation.y; out8[6] = t.Rotation.z; out8[7] = t.Rotation.w;
             return true;
@@ -159,7 +160,7 @@ namespace gameplay::melee_duel_tl {
         bool MdgPpPos(int slot, uint64_t ent, const float* dir, float* x, float* y, float* z) {
             if (!ent || !x || !y || !z) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-            if (!std::isfinite(t.Position.x)) return false;
+            if (!::engine::math::IsFinite(t.Position.x)) return false;
             *x = t.Position.x; *y = t.Position.y; *z = t.Position.z;
             (void)slot; (void)dir;
             return true;
@@ -216,7 +217,7 @@ namespace gameplay::melee_duel_tl {
             const uint64_t loc = LOCATOR::GET_JOINT_LOCATOR(static_cast<StringId64>(ent), SID(joint));
             if (!loc) return false;
             const Vector3 pos = LOCATOR::GET_LOCATOR_POSITION(loc);
-            if (!std::isfinite(pos.x)) return false;
+            if (!::engine::math::IsFinite(pos.x)) return false;
             out3[0] = pos.x; out3[1] = pos.y; out3[2] = pos.z;
             return true;
         }

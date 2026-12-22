@@ -9,6 +9,7 @@
 // OPT-IN (t2r-hr-weapon-hold.txt): the ext marks the direct fade write on a
 // simple layer as NOT proven in game, so it never runs by default.
 
+#include "engine/core/math.hpp"
 #include "net/protocol/features/melee-hit-react.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -115,7 +116,7 @@ namespace gameplay::melee_hit_react {
             if (!ly)
                 continue;
             const auto* b = reinterpret_cast<const et::AnimLayerBase*>(ly);
-            if (b->flag3d || !std::isfinite(b->weightTarget) || !std::isfinite(b->weightCur))
+            if (b->flag3d || !::engine::math::IsFinite(b->weightTarget) || !::engine::math::IsFinite(b->weightCur))
                 continue;
             const float was = b->weightTarget;
             if (!(was > 0.02f))

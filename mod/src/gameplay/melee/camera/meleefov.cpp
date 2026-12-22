@@ -85,7 +85,7 @@ namespace gameplay::meleefov {
         {
             const float gs = FovGlobalScale();
             if (!(gs > 0.5f && gs < 1.6f)) return true;   // the scale is unreadable: the old rule
-            const bool ok = std::fabs(f - kDefaultFov * gs) <= 2.0f;
+            const bool ok = ::engine::math::Abs(f - kDefaultFov * gs) <= 2.0f;
             if (!ok) {
                 static int nl = 0;
                 if (nl++ < 20)
@@ -149,7 +149,7 @@ namespace gameplay::meleefov {
                 g_pinHeld += (want - g_pinHeld) * (1.0f - std::exp(-dt / tau));
                 if (g_pinHeld < g_pinMin) g_pinMin = g_pinHeld;
                 g_hold = true;
-                if (!pin && std::fabs(g_pinHeld - want) < 0.15f) {
+                if (!pin && ::engine::math::Abs(g_pinHeld - want) < 0.15f) {
                     g_pinOut = false;
                     TO1_LOG("pinfov: off, fov back to %.2f (lowest %.2f)",
                         static_cast<double>(g_pinHeld), static_cast<double>(g_pinMin));
@@ -170,7 +170,7 @@ namespace gameplay::meleefov {
             if (OtherOwner()) { g_hold = false; g_stab = 0; return; }
 
             float f = CameraFov();
-            if (g_hold && f > 0.0f && std::fabs(f - g_lastSet) < 0.03f) f = 0.0f;   // our own value coming back
+            if (g_hold && f > 0.0f && ::engine::math::Abs(f - g_lastSet) < 0.03f) f = 0.0f;   // our own value coming back
 
             const bool melee = meleeActive || CameraIsMelee() || InMeleeAttack() || FeelKickActive();
             if (melee) { g_winMs = now; g_meleeMs = now; }
@@ -187,12 +187,12 @@ namespace gameplay::meleefov {
             if (!win && !g_hold) {   // normal play: learn the user's fov (steady, not aiming)
                 if (f > 0.0f) {
                     const bool aim = Aiming();
-                    if (!aim && std::fabs(f - g_prev) < 0.05f) g_stab++; else g_stab = 0;
+                    if (!aim && ::engine::math::Abs(f - g_prev) < 0.05f) g_stab++; else g_stab = 0;
                     g_prev = f;
                     // ps35: a value within 0.3 deg of what we set last is ours, not the user's.
                     if (g_stab >= 10 && !aim
-                        && std::fabs(f - g_base) > 0.02f
-                        && std::fabs(f - g_lastSet) > 0.3f
+                        && ::engine::math::Abs(f - g_base) > 0.02f
+                        && ::engine::math::Abs(f - g_lastSet) > 0.3f
                         && (!g_busy37 || now - g_busy37 > 5000)
                         && (!g_winMs || now - g_winMs > 5000)
                         && Plausible(f)) {
@@ -252,7 +252,7 @@ namespace gameplay::meleefov {
 
     float Scale(float f) noexcept
     {
-        if (!(g_base > 0.0f) || std::fabs(g_ratio - 1.0f) < 0.002f) return f;
+        if (!(g_base > 0.0f) || ::engine::math::Abs(g_ratio - 1.0f) < 0.002f) return f;
         float r = FovOfTan(TanHalfDeg(f) * g_ratio);
         if (r < 15.0f) r = 15.0f;
         if (r > 130.0f) r = 130.0f;

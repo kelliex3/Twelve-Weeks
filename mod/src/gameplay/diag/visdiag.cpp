@@ -292,7 +292,7 @@ namespace gameplay::visdiag {
             else {
                 if (::engine::math::Distance(b.snap.world, p.pos) > 0.75f) why = "ROOT JUMPED";
                 else if (b.snap.world[0] == 0.0f && b.snap.world[1] == 0.0f && b.snap.world[2] == 0.0f) why = "ROOT AT THE ORIGIN";
-                else if (p.pel >= 0.0f && b.snap.pelvisOverRoot >= 0.0f && std::fabs(b.snap.pelvisOverRoot - p.pel) > 0.5f) why = "PELVIS COLLAPSED / EXPLODED";
+                else if (p.pel >= 0.0f && b.snap.pelvisOverRoot >= 0.0f && ::engine::math::Abs(b.snap.pelvisOverRoot - p.pel) > 0.5f) why = "PELVIS COLLAPSED / EXPLODED";
                 else if (p.dc48 >= 0 && b.snap.drawControlByte >= 0 && b.snap.drawControlByte != p.dc48) why = "DRAW CONTROL +0x48 CHANGED";
                 else if (p.meshVis >= 0 && b.snap.visibleMeshes >= 0 && (b.snap.visibleMeshes != p.meshVis || b.snap.meshCount != p.meshN)) why = "MESH VISIBILITY CHANGED";
                 else if (p.coatVis >= 0 && b.coatVis >= 0 && b.coatVis != p.coatVis) why = "COAT MESHES CHANGED";

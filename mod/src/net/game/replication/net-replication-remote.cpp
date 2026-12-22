@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net-replication-internal.hpp"
 
 namespace net::replication {
@@ -10,7 +11,7 @@ namespace net::replication {
         Vector3 pos{ st.posX, st.posY, st.posZ };
         Quaternion rot{ 0, 0, 0, 1 };
 
-        if (fabsf(pos.x) < 0.001f && fabsf(pos.y) < 0.001f && fabsf(pos.z) < 0.001f)
+        if (::engine::math::Abs(pos.x) < 0.001f && ::engine::math::Abs(pos.y) < 0.001f && ::engine::math::Abs(pos.z) < 0.001f)
             pos = LOCATOR::GET_POSITION_IN_FRONT_OF(SID("player"), 5.0f);
 
         TO1_LOG("[NET] auto-spawning \"%s\" (slot %d) at %.1f %.1f %.1f\n",

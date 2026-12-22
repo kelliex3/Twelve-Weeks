@@ -15,6 +15,7 @@
 //
 // Log "mv3a:".
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/mv3/mv3-anim.hpp"
 
 #include <cmath>
@@ -109,7 +110,7 @@ namespace gameplay::mv3_anim {
     {
         if (!ent) return;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-        if (!std::isfinite(t.Position.x) || !std::isfinite(t.Position.y) || !std::isfinite(t.Position.z)) return;
+        if (!::engine::math::IsFinite(t.Position.x) || !::engine::math::IsFinite(t.Position.y) || !::engine::math::IsFinite(t.Position.z)) return;
         Vector3 newPos = t.Position;
         newPos.x += root[0]; newPos.y += root[1]; newPos.z += root[2];
         LOCATOR::SET_OBJECT_LOCATOR(static_cast<StringId64>(ent), MEMORY::ALLOC_BOUND_FRAME(newPos, t.Rotation));

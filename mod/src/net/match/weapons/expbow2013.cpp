@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "engine/types/process.hpp"
 #include "engine/core/exec/addresses.hpp"
 #include "net/match/weapons/expbow2013.hpp"
@@ -111,9 +112,9 @@ namespace net::match::expbow2013 {
 
         bool ValidPos(const float p[3]) noexcept
         {
-            if (!p || !std::isfinite(p[0] + p[1] + p[2])) return false;
-            return std::fabs(p[0]) < 1.0e6f && std::fabs(p[1]) < 1.0e6f
-                && std::fabs(p[2]) < 1.0e6f;
+            if (!p || !::engine::math::IsFinite(p[0] + p[1] + p[2])) return false;
+            return ::engine::math::Abs(p[0]) < 1.0e6f && ::engine::math::Abs(p[1]) < 1.0e6f
+                && ::engine::math::Abs(p[2]) < 1.0e6f;
         }
 
         uintptr_t ModuleBase() noexcept

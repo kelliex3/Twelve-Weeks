@@ -11,6 +11,7 @@
 // alone) keeps two Pads feeding one joypad on alternate frames from looking like a changed
 // mask every frame. Eight slots; a full table reuses the oldest one.
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 
@@ -65,8 +66,8 @@ namespace engine::pad::activity {
         t.slots[found].seen = t.seq;
 
         for (int i = 0; i < 4; ++i) {
-            // std::fabs(NaN) compares false, just like the ext's fabsf check.
-            if (std::fabs(stick[i]) > kStick)
+            // ::engine::math::Abs(NaN) compares false, just like the ext's fabsf check.
+            if (::engine::math::Abs(stick[i]) > kStick)
                 active = true;
         }
         if (active) {

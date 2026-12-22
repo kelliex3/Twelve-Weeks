@@ -10,9 +10,9 @@
 // victim into the surface and starts a PIN: the attacker's next melee presses
 // play SP's wall combo. This header holds the pure rules read from the
 // reference (windows, set selection, pair classification, borrow, damage
-// class, message ops). The engine owner (QTE judging, pair start, escape,
-// weapon stow, finisher hook) is NOT ported here; it needs the duel /
-// ctxdown / psync / pad state.
+// class, message ops). This header stays pure: the engine owner (QTE judging,
+// pair start, escape, weapon stow, finisher hook) lives in melee-duel-pin.cpp,
+// -pair.cpp and -rows.cpp, which supply the duel / ctxdown / psync / pad state.
 //
 // Not runtime-verified.
 

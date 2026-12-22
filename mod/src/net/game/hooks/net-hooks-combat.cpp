@@ -83,8 +83,8 @@ namespace net::hooks {
                 if (w->launchArmed) {
                     float launchVel[4];
                     memcpy(launchVel, w->launchVelocity, sizeof(launchVel));
-                    if (std::isfinite(launchVel[0]) && std::isfinite(launchVel[1]) &&
-                        std::isfinite(launchVel[2]))
+                    if (::engine::math::IsFinite(launchVel[0]) && ::engine::math::IsFinite(launchVel[1]) &&
+                        ::engine::math::IsFinite(launchVel[2]))
                         memcpy(evt.launchVel, launchVel, sizeof(evt.launchVel));
                 }
             }

@@ -2,6 +2,7 @@
 // Part of the melee_duel_parry port (tools/ext/melee_duel_parry.c); the
 // public surface is melee-duel-parry.hpp.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-parry-internal.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -167,7 +168,7 @@ namespace gameplay::melee_duel_parry {
             if (r0 >= 0) a0 = MduAuthDist(CdPairOfMove(SID(MDP_ROWS[r0].pair)), h);
             if (r1 >= 0) a1 = MduAuthDist(CdPairOfMove(SID(MDP_ROWS[r1].pair)), h);
             if (r0 >= 0 && r1 >= 0 && a0 > 0.0f && a1 > 0.0f &&
-                std::fabs(d - a0) > kStartOffM && std::fabs(d - a1) <= kStartOffM)
+                ::engine::math::Abs(d - a0) > kStartOffM && ::engine::math::Abs(d - a1) <= kStartOffM)
                 ri = r1;
         }
         if (exact) *exact = ex && ri >= 0 && ri == r0;

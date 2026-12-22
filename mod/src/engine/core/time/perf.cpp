@@ -203,7 +203,7 @@ namespace engine::perf {
                 g_hist[bin]++;
                 // pacing
                 if (g_prevD > 0.0) {
-                    const double dd = std::fabs(ms - g_prevD);
+                    const double dd = ::engine::math::Abs(ms - g_prevD);
                     g_absD += dd;
                     g_absN++;
                     const double jump = dd / (g_prevD > 0.5 ? g_prevD : 0.5);

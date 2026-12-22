@@ -95,7 +95,7 @@ namespace gameplay::melee_duel_pin {
                             if (!melee_duel_parry::CdAnchorAt(en[i], h, vl8, me8, 0.0f, tryAp, &da, sa)) continue;
                             if (da > core::kAttMax) continue;
                             const float auth = melee_duel_parry::MduAuthDist(en[i], h);
-                            const float score = da + std::fabs(auth - vd);
+                            const float score = da + ::engine::math::Abs(auth - vd);
                             if (score < bestScore) {
                                 bestScore = score; best = en[i];
                                 for (int k = 0; k < 7; ++k) ap[k] = tryAp[k];
@@ -181,7 +181,7 @@ namespace gameplay::melee_duel_pin {
         // The victim must be in front of us and within reach.
         const float dx = vl[0] - me[0], dz = vl[2] - me[2];
         const float d = ::engine::math::Len2(dx, dz);
-        if (d > core::kAttMax + 1.4f || std::fabs(vl[1] - me[1]) > 1.3f)
+        if (d > core::kAttMax + 1.4f || ::engine::math::Abs(vl[1] - me[1]) > 1.3f)
             return false;
         // Kick the wall probe behind the victim (away from us) - read on a later frame.
         const float ux = d > 0.01f ? dx / d : 0.0f, uz = d > 0.01f ? dz / d : 1.0f;
@@ -209,7 +209,7 @@ namespace gameplay::melee_duel_pin {
         for (int i = 0; i < ctxdown::Count(); ++i) {
             const auto& p = ctxdown::At(i);
             if (!core::PairIsPinName(p.name)) continue;
-            const float err = std::fabs(p.dmax - swD) + (p.style == set - 1 ? 0.0f : 0.5f);
+            const float err = ::engine::math::Abs(p.dmax - swD) + (p.style == set - 1 ? 0.0f : 0.5f);
             if (err < bd) { bd = err; best = i; }
         }
         return best;

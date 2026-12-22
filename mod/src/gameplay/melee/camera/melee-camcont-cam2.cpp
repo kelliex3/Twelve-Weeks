@@ -7,6 +7,7 @@
 // live camera with a smootherstep; a duel engine jump inside one state blends
 // over kCam2EngS; a >90 deg flip is taken back into a held correction.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/camera/melee-camcont-internal.hpp"
 
 #include "engine/core/time/frame.hpp"
@@ -158,12 +159,12 @@ namespace gameplay::melee_camcont {
             if (keep && S.fok) {
                 const float sy = std::remainder(ya - S.ly, ::engine::math::kTwoPi);
                 const float sp = hl > 0.6f && S.lhl > 0.6f ? std::remainder(pa - S.lpa, ::engine::math::kTwoPi) : 0.0f;
-                int ry = std::fabs(sy) > ::engine::math::kPi * 0.5f, rp = std::fabs(sp) > ::engine::math::kPi * 0.5f;
+                int ry = ::engine::math::Abs(sy) > ::engine::math::kPi * 0.5f, rp = ::engine::math::Abs(sp) > ::engine::math::kPi * 0.5f;
                 if (ry || rp) {   // not when the live lens itself jumped (a teleport)
                     const Vector3 jw = Upv - S.Lw;
                     if (S.wok && ::engine::math::Length(&jw.x) > 2.0f) ry = rp = 0;
                 }
-                if (ry) { S.yc = std::remainder(S.yc - (sy > 0.0f ? ::engine::math::kPi : -::engine::math::kPi), ::engine::math::kTwoPi); if (std::fabs(S.yc) < 1e-3f) S.yc = 0.0f; ++g_c2m.nFlip; }
+                if (ry) { S.yc = std::remainder(S.yc - (sy > 0.0f ? ::engine::math::kPi : -::engine::math::kPi), ::engine::math::kTwoPi); if (::engine::math::Abs(S.yc) < 1e-3f) S.yc = 0.0f; ++g_c2m.nFlip; }
                 if (rp) { S.pc = std::remainder(S.pc - sp, ::engine::math::kTwoPi); ++g_c2m.nFlip; }
             } else if (!keep && (S.yc != 0.0f || S.pc != 0.0f)) {
                 // release with a 0.6 s blend, never cut

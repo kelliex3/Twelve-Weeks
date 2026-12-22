@@ -208,7 +208,7 @@ namespace engine::down_cam::core {
     // Tangent-space adaptation to the user's FOV option (meleefov.c mf_scale).
     inline float ScaleFov(float f, float ratio) noexcept
     {
-        if (!(ratio > 0.0f) || std::fabs(ratio - 1.0f) < 0.002f)
+        if (!(ratio > 0.0f) || ::engine::math::Abs(ratio - 1.0f) < 0.002f)
             return f;
         const float rad = DegToRad(f) * 0.5f;
         const float r = RadToDeg(2.0f * std::atan(std::tan(rad) * ratio));
@@ -307,8 +307,8 @@ namespace engine::down_cam::core {
         const float dx = pt.x - loc[0], dz = pt.z - loc[2];
         const float fwd = f3[0] * dx + f3[2] * dz;
         const float side = f3[2] * dx - f3[0] * dz;   // >0: their left
-        return fwd >= std::fabs(side) ? 0
-             : -fwd >= std::fabs(side) ? 1
+        return fwd >= ::engine::math::Abs(side) ? 0
+             : -fwd >= ::engine::math::Abs(side) ? 1
              : side > 0.0f ? 2 : 3;
     }
 

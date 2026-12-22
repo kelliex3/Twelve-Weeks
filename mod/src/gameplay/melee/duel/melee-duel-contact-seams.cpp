@@ -4,6 +4,7 @@
 // Part of the melee_duel_contact port (tools/ext/melee_duel_contact.c); the
 // public surface is melee-duel-contact.hpp.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-contact-internal.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -58,7 +59,7 @@ namespace gameplay::melee_duel_contact {
         const uint64_t loc = LOCATOR::GET_JOINT_LOCATOR(static_cast<StringId64>(ent), SID(joint));
         if (!loc) return false;
         const Vector3 pos = LOCATOR::GET_LOCATOR_POSITION(loc);
-        if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z)) return false;
+        if (!::engine::math::IsFinite(pos.x) || !::engine::math::IsFinite(pos.y) || !::engine::math::IsFinite(pos.z)) return false;
         out3[0] = pos.x;
         out3[1] = pos.y;
         out3[2] = pos.z;
@@ -91,7 +92,7 @@ namespace gameplay::melee_duel_contact {
     uint64_t PsyncLoc(uint64_t ent, float * buf) {
     if (!ent || !buf) return 0;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-        if (!std::isfinite(t.Position.x)) return 0;
+        if (!::engine::math::IsFinite(t.Position.x)) return 0;
         buf[0] = t.Position.x; buf[1] = t.Position.y; buf[2] = t.Position.z; buf[3] = 1.0f;
         buf[4] = t.Rotation.x; buf[5] = t.Rotation.y; buf[6] = t.Rotation.z; buf[7] = t.Rotation.w;
         return 1;
@@ -99,16 +100,16 @@ namespace gameplay::melee_duel_contact {
     bool PlayerLocator(float * buf) {
     if (!buf) return false;
         const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-        if (!std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(t.Position.x)) return false;
         buf[0] = t.Position.x; buf[1] = t.Position.y; buf[2] = t.Position.z; buf[3] = 1.0f;
         buf[4] = t.Rotation.x; buf[5] = t.Rotation.y; buf[6] = t.Rotation.z; buf[7] = t.Rotation.w;
         return true;
     } // player_locator
     bool PsLocOk(const float * l8) {
     if (!l8) return false;
-        for (int i = 0; i < 8; ++i) if (i != 3 && !std::isfinite(l8[i])) return false;
+        for (int i = 0; i < 8; ++i) if (i != 3 && !::engine::math::IsFinite(l8[i])) return false;
         const float n = l8[4]*l8[4] + l8[5]*l8[5] + l8[6]*l8[6] + l8[7]*l8[7];
-        return n > 0.25f && n < 4.0f && std::fabs(l8[0]) < 1e5f && std::fabs(l8[1]) < 1e5f && std::fabs(l8[2]) < 1e5f;
+        return n > 0.25f && n < 4.0f && ::engine::math::Abs(l8[0]) < 1e5f && ::engine::math::Abs(l8[1]) < 1e5f && ::engine::math::Abs(l8[2]) < 1e5f;
     } // ps_loc_ok
     // the clip NAME of a wire SID, from the tables that carry both (duel swings + ctxdown halves)
     const char * ClipNameOf(uint64_t sid) {
@@ -279,11 +280,11 @@ namespace gameplay::melee_duel_contact {
         engine::anim::ApToLoc8(ap, a8);
         engine::anim::PsCompose(a8, c8, w);
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-        if (!std::isfinite(w[0]) || !std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(w[0]) || !::engine::math::IsFinite(t.Position.x)) return false;
         const float s8[8] = { t.Position.x, t.Position.y, t.Position.z, 1.0f,
                             t.Rotation.x, t.Rotation.y, t.Rotation.z, t.Rotation.w };
         *od = ::engine::math::HDistance(w, s8);
-        *oy = std::fabs(engine::anim::WrapDeg(engine::anim::YawDeg(w) - engine::anim::YawDeg(s8)));
+        *oy = ::engine::math::Abs(engine::anim::WrapDeg(engine::anim::YawDeg(w) - engine::anim::YawDeg(s8)));
         return true;
     }
     float PsyncOffD(int k) { float d = 0.0f, y = 0.0f; return HalfOffsets(k, &d, &y) ? d : -1.0f; } // g_ps_off_d

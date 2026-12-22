@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "kill-feed.hpp"
 #include "radar-box.hpp"
 #include "boot.hpp"
@@ -142,8 +143,8 @@ std::pair<float, float> ClampPositionRadarIconToBorder(float dx, float dz, float
             float halfW = (RADAR_RIGHT - RADAR_LEFT) * 0.5f - RADAR_DOT;
             float halfH = (RADAR_BOTTOM - RADAR_TOP) * 0.5f - RADAR_DOT;
 
-            float ax = fabsf(relX);
-            float az = fabsf(relZ);
+            float ax = ::engine::math::Abs(relX);
+            float az = ::engine::math::Abs(relZ);
 
             float scaleX = halfW / ax;
             float scaleZ = halfH / az;

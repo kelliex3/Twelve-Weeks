@@ -2,6 +2,7 @@
 // the ext are replaced with the mod's DC / MENU2 / widget seams; the private PCM
 // stinger goes through the data-guarded sink in loadseq-sting.hpp.
 
+#include "engine/core/math.hpp"
 #include "loadseq.hpp"
 #include "net/online/session/net-session.hpp"
 #include "loadseq-core.hpp"
@@ -79,7 +80,7 @@ namespace menu::loadseq {
 
         void Put(uint64_t widget, float& last, float a)
         {
-            if (!widget || (std::fabs(last - a) < 0.004f && a > 0.0f && a < 1.0f))
+            if (!widget || (::engine::math::Abs(last - a) < 0.004f && a > 0.0f && a < 1.0f))
                 return;
             last = a;
             engine::widget::Alpha(widget, a);
@@ -87,7 +88,7 @@ namespace menu::loadseq {
 
         void Pct(float v)
         {
-            if (!w.prog || std::fabs(v - g.writtenPct) < core::kFillEps) return;
+            if (!w.prog || ::engine::math::Abs(v - g.writtenPct) < core::kFillEps) return;
             g.writtenPct = v;
             GUI2::SET_PROGRESS_BAR_PERCENT(w.prog, v);
         }

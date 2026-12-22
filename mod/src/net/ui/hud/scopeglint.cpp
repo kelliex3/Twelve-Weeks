@@ -343,7 +343,7 @@ namespace net::scopeglint {
                 }
 
                 const float al = g_slot[sl].cur * g_alpha;
-                if (std::fabs(al - g_lastAlpha[sl]) > 0.01f
+                if (::engine::math::Abs(al - g_lastAlpha[sl]) > 0.01f
                     || (al == 0.0f && g_lastAlpha[sl] != 0.0f)) {
                     ::engine::vfx::SetEffectAlpha(g_slot[sl].fx, al);
                     g_lastAlpha[sl] = al;

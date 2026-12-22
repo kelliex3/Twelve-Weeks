@@ -33,7 +33,7 @@ namespace gameplay::bot {
         {
             if (!SlotOk(s)) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(NetPlayers::BySlot(s).npcSid));
-            if (!std::isfinite(t.Position.x)) return false;
+            if (!::engine::math::IsFinite(t.Position.x)) return false;
             o8[0] = t.Position.x; o8[1] = t.Position.y; o8[2] = t.Position.z; o8[3] = 1.0f;
             o8[4] = t.Rotation.x; o8[5] = t.Rotation.y; o8[6] = t.Rotation.z; o8[7] = t.Rotation.w;
             return true;
@@ -55,7 +55,7 @@ namespace gameplay::bot {
     bool MyLoc(float o8[8])
     {
         const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-        if (!std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(t.Position.x)) return false;
         o8[0] = t.Position.x; o8[1] = t.Position.y; o8[2] = t.Position.z; o8[3] = 1.0f;
         o8[4] = t.Rotation.x; o8[5] = t.Rotation.y; o8[6] = t.Rotation.z; o8[7] = t.Rotation.w;
         return true;
@@ -132,7 +132,7 @@ namespace gameplay::bot {
         if (!ent) return 0.0f;
         const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
         const Transform tt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-        if (!std::isfinite(me.Position.x) || !std::isfinite(tt.Position.x)) return 0.0f;
+        if (!::engine::math::IsFinite(me.Position.x) || !::engine::math::IsFinite(tt.Position.x)) return 0.0f;
         const float a[3] = { me.Position.x, me.Position.y, me.Position.z };
         const float b[3] = { tt.Position.x, tt.Position.y, tt.Position.z };
         return ::engine::math::Distance(a, b);

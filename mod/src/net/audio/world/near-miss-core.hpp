@@ -99,8 +99,8 @@ namespace net::audio::near_miss::core {
 
     inline bool ShotValid(const float o[3], const float d[3]) noexcept
     {
-        return std::isfinite(o[0] + o[1] + o[2])
-            && std::fabs(o[0]) <= 1e5f && std::fabs(o[1]) <= 1e5f && std::fabs(o[2]) <= 1e5f
+        return ::engine::math::IsFinite(o[0] + o[1] + o[2])
+            && ::engine::math::Abs(o[0]) <= 1e5f && ::engine::math::Abs(o[1]) <= 1e5f && ::engine::math::Abs(o[2]) <= 1e5f
             && DirValid(d);
     }
 
@@ -109,7 +109,7 @@ namespace net::audio::near_miss::core {
     inline bool AimRayValid(const float o[3], const float d[3]) noexcept
     {
         const float dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-        return std::isfinite(o[0] + o[1] + o[2] + d[0] + d[1] + d[2])
+        return ::engine::math::IsFinite(o[0] + o[1] + o[2] + d[0] + d[1] + d[2])
             && dd >= kAimDirMinSq && dd <= kAimDirMaxSq;
     }
 

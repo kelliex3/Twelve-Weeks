@@ -64,7 +64,7 @@ namespace gameplay::melee_duel_stance {
     bool PuppetLocator(uint64_t h, float out8[8]) {
         if (!h || !out8) return false;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-        if (!std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(t.Position.x)) return false;
         out8[0] = t.Position.x; out8[1] = t.Position.y; out8[2] = t.Position.z; out8[3] = 1.0f;
         out8[4] = t.Rotation.x; out8[5] = t.Rotation.y; out8[6] = t.Rotation.z; out8[7] = t.Rotation.w;
         return true;
@@ -72,7 +72,7 @@ namespace gameplay::melee_duel_stance {
     bool PlayerLocator(float out8[8]) {
         if (!out8) return false;
         const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-        if (!std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(t.Position.x)) return false;
         out8[0] = t.Position.x; out8[1] = t.Position.y; out8[2] = t.Position.z; out8[3] = 1.0f;
         out8[4] = t.Rotation.x; out8[5] = t.Rotation.y; out8[6] = t.Rotation.z; out8[7] = t.Rotation.w;
         return true;
@@ -221,7 +221,7 @@ namespace gameplay::melee_duel_stance {
         const float want = std::atan2(dx, dz);
         const float cur = engine::anim::YawDeg(me) * ::engine::math::kDegToRad;
         float dy = std::remainder(want - cur, ::engine::math::kTwoPi);
-        if (std::fabs(dy) < 0.12f) return;                       // ~7 deg
+        if (::engine::math::Abs(dy) < 0.12f) return;                       // ~7 deg
         const float mx = kTurnDps * ::engine::math::kDegToRad * dt; dy = dy > mx ? mx : dy < -mx ? -mx : dy;
         const float yaw = cur + dy;
         float l8[8] = { me[0], me[1], me[2], 1.0f, 0.0f, std::sin(yaw * 0.5f), 0.0f, std::cos(yaw * 0.5f) };

@@ -573,7 +573,7 @@ namespace gameplay::perks::bodyshield::core {
     inline PairPlace PairFor(const float attRoot[3], float yaw, float gap = 0.55f) noexcept
     {
         PairPlace out;
-        if (!attRoot || !std::isfinite(attRoot[0] + attRoot[1] + attRoot[2] + yaw))
+        if (!attRoot || !::engine::math::IsFinite(attRoot[0] + attRoot[1] + attRoot[2] + yaw))
             return out;
         out.attPos[0] = attRoot[0];
         out.attPos[1] = attRoot[1];

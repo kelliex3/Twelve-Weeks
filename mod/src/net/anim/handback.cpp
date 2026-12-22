@@ -63,7 +63,7 @@ namespace net::anim::handback {
         if (Off())
             return;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-        if (!std::isfinite(t.Position.x)) {
+        if (!::engine::math::IsFinite(t.Position.x)) {
             TO1_LOG("psync: slot %d hand-back not armed (%s): no locator", slot, why ? why : "?");
             return;
         }

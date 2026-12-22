@@ -1,6 +1,7 @@
 // Native body-shield owner: real clock, shared input, the ext's MSG_BS 0x5C body
 // and the SP melee meatshield chain.
 
+#include "engine/core/math.hpp"
 #include "gameplay/perks/bodyshield.hpp"
 
 #include "net/protocol/features/bodyshield-core.hpp"
@@ -150,7 +151,7 @@ namespace gameplay::perks::bodyshield {
         float YawFromQuat(const Quaternion& q) noexcept
         {
             const float den = 1.0f - 2.0f * (q.y * q.y + q.z * q.z);
-            return std::isfinite(den) ? std::atan2(2.0f * (q.w * q.y + q.x * q.z), den) : 0.0f;
+            return ::engine::math::IsFinite(den) ? std::atan2(2.0f * (q.w * q.y + q.x * q.z), den) : 0.0f;
         }
 
         // The victim's forward on the horizontal plane, the way bs_pick reads a
@@ -435,7 +436,7 @@ namespace gameplay::perks::bodyshield {
                 const float dz = me.Position.z - them.Position.z;
                 const float dy = me.Position.y - them.Position.y;
                 const float d2 = engine::math::SqLen2(dx, dz);
-                if (!std::isfinite(d2) || d2 > bestD2 || dy * dy > 0.36f)
+                if (!::engine::math::IsFinite(d2) || d2 > bestD2 || dy * dy > 0.36f)
                     continue;
                 const float d = engine::math::Len2(dx, dz);
                 if (d < 0.05f)

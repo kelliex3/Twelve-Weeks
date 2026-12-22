@@ -8,6 +8,7 @@
 // path gate and starts PS_CTXDOWN. The countered attacker's client accepts or
 // refuses through psync; a landed counter staggers it after the hand-off.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/dodge/dcounter.hpp"
 
 #include "gameplay/melee/dodge/dcounter-core.hpp"
@@ -128,7 +129,7 @@ namespace gameplay::dcounter {
         {
             if (!h) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-            if (!std::isfinite(t.Position.x)) return false;
+            if (!::engine::math::IsFinite(t.Position.x)) return false;
             o8[0] = t.Position.x; o8[1] = t.Position.y; o8[2] = t.Position.z; o8[3] = 1.0f;
             o8[4] = t.Rotation.x; o8[5] = t.Rotation.y; o8[6] = t.Rotation.z; o8[7] = t.Rotation.w;
             return true;
@@ -380,7 +381,7 @@ namespace gameplay::dcounter {
             if (net::anim::psync::BusySlot(static_cast<uint32_t>(slot))) return "the attacker is in another paired move";
             const float dx = vl[0] - me[0], dz = vl[2] - me[2], d = ::engine::math::Len2(dx, dz);
             if (d > core::kMaxDist || d < core::kMinDist) return "out of reach";
-            if (std::fabs(vl[1] - me[1]) > 1.3f) return "not on our level";
+            if (::engine::math::Abs(vl[1] - me[1]) > 1.3f) return "not on our level";
             return nullptr;
         }
 

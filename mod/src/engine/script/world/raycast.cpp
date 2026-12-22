@@ -1,5 +1,6 @@
 // ported from tools/ext/t2r-ext.c (WorldRayKick / RayT / LocAt / SglCam)
 
+#include "engine/core/math.hpp"
 #include "engine/script/world/raycast.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp (it uses it in a template)
@@ -17,8 +18,8 @@ namespace engine::raycast {
         // A non-finite / absurd point never reaches the engine (ext: RayBad).
         bool Bad(const Vector3& p)
         {
-            return !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)
-                || std::fabs(p.x) > 1e6f || std::fabs(p.y) > 1e6f || std::fabs(p.z) > 1e6f;
+            return !::engine::math::IsFinite(p.x) || !::engine::math::IsFinite(p.y) || !::engine::math::IsFinite(p.z)
+                || ::engine::math::Abs(p.x) > 1e6f || ::engine::math::Abs(p.y) > 1e6f || ::engine::math::Abs(p.z) > 1e6f;
         }
 
         // offset-locator at world point `p`, expressed in the camera locator's frame:
@@ -49,7 +50,7 @@ namespace engine::raycast {
         if (!cam)
             return false;
         out = LOCATOR::GET_LOCATOR_POSITION(cam);
-        return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
+        return ::engine::math::IsFinite(out.x) && ::engine::math::IsFinite(out.y) && ::engine::math::IsFinite(out.z);
     }
 
     bool CameraRotation(Quaternion& out)
@@ -58,8 +59,8 @@ namespace engine::raycast {
         if (!cam)
             return false;
         out = LOCATOR::GET_LOCATOR_ROTATION(cam);
-        return std::isfinite(out.x) && std::isfinite(out.y)
-            && std::isfinite(out.z) && std::isfinite(out.w);
+        return ::engine::math::IsFinite(out.x) && ::engine::math::IsFinite(out.y)
+            && ::engine::math::IsFinite(out.z) && ::engine::math::IsFinite(out.w);
     }
 
     uint64_t KickWorldRay(const Vector3& from, const Vector3& to, uint32_t mask, uint64_t ignore)
@@ -77,10 +78,10 @@ namespace engine::raycast {
             return 0;
 
         // The engine's own cast-start guard: refuse non-finite / huge input here.
-        if (!(std::fabs(c.x) < 1e7f) || !(std::fabs(c.y) < 1e7f) || !(std::fabs(c.z) < 1e7f))
+        if (!(::engine::math::Abs(c.x) < 1e7f) || !(::engine::math::Abs(c.y) < 1e7f) || !(::engine::math::Abs(c.z) < 1e7f))
             return 0;
-        if (!(std::fabs(q.x) <= 1.01f) || !(std::fabs(q.y) <= 1.01f)
-            || !(std::fabs(q.z) <= 1.01f) || !(std::fabs(q.w) <= 1.01f))
+        if (!(::engine::math::Abs(q.x) <= 1.01f) || !(::engine::math::Abs(q.y) <= 1.01f)
+            || !(::engine::math::Abs(q.z) <= 1.01f) || !(::engine::math::Abs(q.w) <= 1.01f))
             return 0;
 
         const uint64_t la = LocAt(cam, c, q, from);

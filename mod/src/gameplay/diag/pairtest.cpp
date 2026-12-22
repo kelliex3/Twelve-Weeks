@@ -430,7 +430,7 @@ namespace gameplay::pairtest {
             const uint64_t h = NetPlayers::BySlot(static_cast<int>(slot)).npcSid;
             if (!h) return false;
             const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-            if (!std::isfinite(t.Position.x) || !std::isfinite(t.Position.y) || !std::isfinite(t.Position.z)) return false;
+            if (!::engine::math::IsFinite(t.Position.x) || !::engine::math::IsFinite(t.Position.y) || !::engine::math::IsFinite(t.Position.z)) return false;
             out8[0] = t.Position.x; out8[1] = t.Position.y; out8[2] = t.Position.z; out8[3] = 1.0f;
             out8[4] = t.Rotation.x; out8[5] = t.Rotation.y; out8[6] = t.Rotation.z; out8[7] = t.Rotation.w;
             return true;

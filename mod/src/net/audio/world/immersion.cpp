@@ -3,6 +3,7 @@
 // immersion-core.hpp / immersion-feel-core.hpp; the engine / audio / net / file
 // seams stay here. The near-miss row stays in near-miss.cpp.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/immersion.hpp"
 #include "net/match/flow/match.hpp"
 
@@ -144,14 +145,14 @@ namespace net::audio::immersion {
         {
             float w[8] = {};
             if (!pos || !engine::object::LocalPlayerWorld(w)
-                || !std::isfinite(w[0] + w[1] + w[2]))
+                || !::engine::math::IsFinite(w[0] + w[1] + w[2]))
                 return false;
             const float dx = pos[0] - w[0];
             const float dy = pos[1] - (w[1] + 0.9f);
             const float dz = pos[2] - w[2];
             const float dv[3] = { dx, dy, dz };
             const float d2 = engine::math::SqLength(dv);
-            if (!std::isfinite(d2))
+            if (!::engine::math::IsFinite(d2))
                 return false;
             out = engine::math::Length(dv);
             return true;
@@ -293,7 +294,7 @@ namespace net::audio::immersion {
         in.maxHp = mx;
         float w[8] = {};
         if (engine::object::LocalPlayerWorld(w)
-            && std::isfinite(w[0] + w[2])) {
+            && ::engine::math::IsFinite(w[0] + w[2])) {
             in.havePos = true;
             in.x = w[0];
             in.z = w[2];

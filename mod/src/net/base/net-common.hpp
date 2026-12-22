@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/core/math.hpp"
 #include "engine/script/script.hpp"
 #include "engine/render/draw.hpp"
 #include "sid/sid.hpp"
@@ -46,7 +47,7 @@ inline Fn GameFn(uint32_t rva)
 inline bool AllFinite(const float* p, size_t n)
 {
     for (size_t i = 0; i < n; ++i)
-        if (!std::isfinite(p[i])) return false;
+        if (!::engine::math::IsFinite(p[i])) return false;
     return true;
 }
 

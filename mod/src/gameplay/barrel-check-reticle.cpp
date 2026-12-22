@@ -3,6 +3,7 @@
 // Part of the barrel check (tools/ext/barrel_check.c); the public surface is
 // barrel-check.hpp.
 
+#include "engine/core/math.hpp"
 #include "barrel-check-internal.hpp"
 
 #include "engine/core/exec/addresses.hpp"
@@ -67,7 +68,7 @@ namespace gameplay::barrelcheck {
                 const float ty = std::bit_cast<float>(static_cast<uint32_t>(packed >> 32));
                 const float dx = (tx - r[0]) * st;
                 const float dy = (ty - r[1]) * st;
-                if (std::isfinite(dx) && std::isfinite(dy)) {
+                if (::engine::math::IsFinite(dx) && ::engine::math::IsFinite(dy)) {
                     r[0] += dx;
                     r[1] += dy;
                 }
@@ -210,9 +211,9 @@ namespace gameplay::barrelcheck {
             out[3] = static_cast<float>(c.a) / 255.0f;
 
             const bool looksGrey =
-                std::fabs(out[0] - kReticleGrey[0]) < 0.02f &&
-                std::fabs(out[1] - kReticleGrey[1]) < 0.02f &&
-                std::fabs(out[2] - kReticleGrey[2]) < 0.02f;
+                ::engine::math::Abs(out[0] - kReticleGrey[0]) < 0.02f &&
+                ::engine::math::Abs(out[1] - kReticleGrey[1]) < 0.02f &&
+                ::engine::math::Abs(out[2] - kReticleGrey[2]) < 0.02f;
             if (packed == 0 || looksGrey) {
                 out[0] = kReticleWhite[0];
                 out[1] = kReticleWhite[1];

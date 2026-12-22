@@ -124,7 +124,7 @@ namespace engine::rslog {
                     q += std::snprintf(out + q, cap - static_cast<std::size_t>(q), "%s%s",
                         i ? ", " : "", name);
                 else if (engine::math::Hi32(a[i]) == 0 && lo > 0x00800000u
-                    && std::fabs(f) > 1e-6f && std::fabs(f) < 1e6f)
+                    && ::engine::math::Abs(f) > 1e-6f && ::engine::math::Abs(f) < 1e6f)
                     q += std::snprintf(out + q, cap - static_cast<std::size_t>(q), "%s%g",
                         i ? ", " : "", static_cast<double>(f));
                 else if (a[i] < 100000)
@@ -446,8 +446,8 @@ namespace engine::rslog {
             float cp[3], cd[3];
             if (!net::match::nametag::CamPosDir(cp, cd))
                 return;
-            if (std::fabs(cp[0] - prev[0]) + std::fabs(cp[1] - prev[1])
-                + std::fabs(cp[2] - prev[2]) < 0.05f)
+            if (::engine::math::Abs(cp[0] - prev[0]) + ::engine::math::Abs(cp[1] - prev[1])
+                + ::engine::math::Abs(cp[2] - prev[2]) < 0.05f)
                 return;
             std::memcpy(prev, cp, sizeof prev);
             TO1_LOG("vistrace: cam=%.2f,%.2f,%.2f dir=%.2f,%.2f,%.2f\n",

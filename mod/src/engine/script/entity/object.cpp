@@ -1,5 +1,6 @@
 // ported from tools/ext/t2r-ext.c (XbxLoc / GvisDc / ObjLook / LookName / SetObjLoc)
 
+#include "engine/core/math.hpp"
 #include "engine/script/entity/object.hpp"
 #include "engine/core/exec/exe.hpp"
 
@@ -61,7 +62,7 @@ namespace engine::object {
         if (!jp || jp == ~static_cast<uintptr_t>(0) || !engine::ptr::Readable(jp, 12))
             return false;
         std::memcpy(p, reinterpret_cast<const void*>(jp), 12);
-        if (!std::isfinite(p[0] + p[1] + p[2]) || std::fabs(p[0]) > 1e5f || std::fabs(p[2]) > 1e5f)
+        if (!::engine::math::IsFinite(p[0] + p[1] + p[2]) || ::engine::math::Abs(p[0]) > 1e5f || ::engine::math::Abs(p[2]) > 1e5f)
             return false;
         if (q) {
             uintptr_t jr = LOCATOR::GET_LOCATOR_POSITION_PTR(jl) ? 0 : 0;   // (unused; kept for parity)
@@ -86,7 +87,7 @@ namespace engine::object {
         float t[3];
         std::memcpy(t, reinterpret_cast<const void*>(p), sizeof t);
         for (int i = 0; i < 3; i++)
-            if (!std::isfinite(t[i]) || std::fabs(t[i]) > 1e6f)
+            if (!::engine::math::IsFinite(t[i]) || ::engine::math::Abs(t[i]) > 1e6f)
                 return false;
         return true;
     }
@@ -185,10 +186,10 @@ namespace engine::object {
         if (!handle || !pos || !quat)
             return;
         const float qn = quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3];
-        if (!std::isfinite(pos[0] + pos[1] + pos[2] + qn) || !(qn > 0.25f && qn < 4.0f))
+        if (!::engine::math::IsFinite(pos[0] + pos[1] + pos[2] + qn) || !(qn > 0.25f && qn < 4.0f))
             return;
         for (int i = 0; i < 3; i++)
-            if (!(std::fabs(pos[i]) < 1e5f))
+            if (!(::engine::math::Abs(pos[i]) < 1e5f))
                 return;
         LOCATOR::SET_OBJECT_LOCATOR(handle, MEMORY::ALLOC_BOUND_FRAME(
             Vector3{ pos[0], pos[1], pos[2] }, Quaternion{ quat[0], quat[1], quat[2], quat[3] }));

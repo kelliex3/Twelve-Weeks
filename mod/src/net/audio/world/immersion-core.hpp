@@ -5,6 +5,7 @@
 // world state and a `say` sink, and this core owns the timings / hysteresis /
 // first-accepted-line memory. Nothing on the wire is produced (local only).
 
+#include "engine/core/math.hpp"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -209,7 +210,7 @@ namespace net::audio::immersion::core {
 
         // Crouched / prone and less than 0.05 m of XZ movement over the poll.
         bool still = false;
-        if (in.havePos && std::isfinite(in.x) && std::isfinite(in.z)) {
+        if (in.havePos && ::engine::math::IsFinite(in.x) && ::engine::math::IsFinite(in.z)) {
             if (s.havePos) {
                 const float dx = in.x - s.lastX, dz = in.z - s.lastZ;
                 still = dx * dx + dz * dz < 0.05f * 0.05f;

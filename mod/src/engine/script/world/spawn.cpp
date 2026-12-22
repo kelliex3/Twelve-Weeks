@@ -1,5 +1,6 @@
 // The engine's real throwable spawn chain (addresses in engine/addresses.hpp).
 
+#include "engine/core/math.hpp"
 #include "engine/script/world/spawn.hpp"
 
 #include "engine/core/exec/addresses.hpp"
@@ -24,7 +25,7 @@ namespace engine::spawn {
         bool Sane(const float v[4]) noexcept
         {
             for (int i = 0; i < 3; ++i)
-                if (!std::isfinite(v[i]) || std::fabs(v[i]) > 1e6f)
+                if (!::engine::math::IsFinite(v[i]) || ::engine::math::Abs(v[i]) > 1e6f)
                     return false;
             return true;
         }

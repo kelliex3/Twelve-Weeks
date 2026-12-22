@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/ui/choose/choose-internal.hpp"
 
 namespace net::ui::choose {
@@ -428,7 +429,7 @@ namespace net::ui::choose {
             std::snprintf(p, sizeof p, "anim-group.side.chUi.chName%d", k);
             Piv(p, x, y);
             Scale(p, sc);
-            const float dip = both ? std::fabs(2.0f * t - 1.0f) : 1.0f;
+            const float dip = both ? ::engine::math::Abs(2.0f * t - 1.0f) : 1.0f;
             ChA(p, dip * ((g.payoff.on && k == g.payoff.side) ? pa : 1.0f));
         }
         // Description + warning: out fast, text swapped, in once the name

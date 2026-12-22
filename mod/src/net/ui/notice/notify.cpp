@@ -1,5 +1,6 @@
 // ported from tools/ext/notify.c
 
+#include "engine/core/math.hpp"
 #include <winsock2.h>
 #include <windows.h>
 
@@ -725,7 +726,7 @@ namespace net::notify {
         if (net::gui2::PauseMenuOpen())
             a = 0.0f;               // a menu over the HUD: the toast keeps ageing
         g_ntf.a = a;
-        if (fabsf(a - g_ntf.la) > 0.01f) {
+        if (::engine::math::Abs(a - g_ntf.la) > 0.01f) {
             for (int i = 0; i < nw; i++)
                 engine::widget::Alpha(w[i],
                     i < 3 ? a * (g_ntf.banner ? kBanBlobs[i][6] : kBlobs[i][6])

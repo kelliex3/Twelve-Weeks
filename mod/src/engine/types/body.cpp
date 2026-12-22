@@ -1,5 +1,6 @@
 // One body's engine-level identity / pose snapshot.
 
+#include "engine/core/math.hpp"
 #include "engine/types/body.hpp"
 
 #include "engine/types/draw-control.hpp"
@@ -23,7 +24,7 @@ namespace engine::body {
             return s;
 
         if (engine::transform::ProcessWorld(reinterpret_cast<uintptr_t>(s.process), s.world))
-            s.valid = std::isfinite(s.world[0] + s.world[1] + s.world[2]);
+            s.valid = ::engine::math::IsFinite(s.world[0] + s.world[1] + s.world[2]);
 
         // a collapsed / exploded pose reads as a vanished body
         Vector3 pelvis;

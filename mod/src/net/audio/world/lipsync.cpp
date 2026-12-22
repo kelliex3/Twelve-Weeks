@@ -14,6 +14,7 @@
 //
 // Log "lipsync:" / "lip test:". Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/lipsync.hpp"
 #include "engine/core/exec/exe.hpp"
 #include "engine/core/memory/patch.hpp"
@@ -262,7 +263,7 @@ namespace net::audio::lipsync {
             float r[4];
             if (!Rel(f, r)) return;
             if (!g_m[f].baseOk) { std::memcpy(g_m[f].base, r, sizeof r); g_m[f].baseOk = 1; return; }
-            float d = std::fabs(r[0] * g_m[f].base[0] + r[1] * g_m[f].base[1]
+            float d = ::engine::math::Abs(r[0] * g_m[f].base[0] + r[1] * g_m[f].base[1]
                              + r[2] * g_m[f].base[2] + r[3] * g_m[f].base[3]);
             if (d > 1.0f) d = 1.0f;
             const float deg = ::engine::math::QuatAngleBetween(r, g_m[f].base) * ::engine::math::kRadToDeg;

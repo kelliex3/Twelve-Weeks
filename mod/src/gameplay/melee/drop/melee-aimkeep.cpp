@@ -12,6 +12,7 @@
 // has no native look-state producer, so the override path (the A/B-proven v1) runs.
 // t2r-aimkeep-old.txt = measure only; t2r-aimkeep-nopitch.txt = yaw only.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/drop/melee-aimkeep.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -76,7 +77,7 @@ namespace gameplay::melee_aimkeep {
             if (!d || !engine::ptr::Readable(d, 12)) return false;
             const float c[3] = { d->x, d->y, d->z };
             const float h = ::engine::math::Len2(c[0], c[2]);
-            if (!std::isfinite(c[0] + c[1] + c[2]) || h + std::fabs(c[1]) < 0.5f) return false;
+            if (!::engine::math::IsFinite(c[0] + c[1] + c[2]) || h + ::engine::math::Abs(c[1]) < 0.5f) return false;
             *yaw = std::atan2(c[0], c[2]) * 57.29578f;
             *pit = std::atan2(c[1], h > 1e-3f ? h : 1e-3f) * 57.29578f;
             return true;
@@ -109,7 +110,7 @@ namespace gameplay::melee_aimkeep {
             TO1_LOG("aimkeep: %s - restore %s after %d frames / %llu ms: live camera now yaw %.0f pitch %.0f, %.1f deg from the aim before (was %.0f deg off at the hand-back) [%u restored, %u measured only, %u moves]",
                 g.what, why, g.frames, static_cast<unsigned long long>(Ms() - g.rt0),
                 ok ? static_cast<double>(y) : 0.0, ok ? static_cast<double>(p) : 0.0,
-                ok ? static_cast<double>(std::fabs(Wrap(y - g.y0))) : -1.0, static_cast<double>(g.e0),
+                ok ? static_cast<double>(::engine::math::Abs(Wrap(y - g.y0))) : -1.0, static_cast<double>(g.e0),
                 g.nfix, g.nold, g.n);
             g.run = 0;
             g.postAt = Ms() + 250;
@@ -149,7 +150,7 @@ namespace gameplay::melee_aimkeep {
             float y = 0.0f, p = 0.0f;
             if (Dir(&y, &p)) {
                 g.fyD = g.fms && now - g.fms < 100
-                    ? std::fabs(Wrap(y - g.fy)) + std::fabs(p - g.fp) : 99.0f;
+                    ? ::engine::math::Abs(Wrap(y - g.fy)) + ::engine::math::Abs(p - g.fp) : 99.0f;
                 g.fy = y; g.fp = p; g.fms = now;
             }
         }
@@ -191,8 +192,8 @@ namespace gameplay::melee_aimkeep {
             if (Dir(&y, &p))
                 TO1_LOG("aimkeep: %s - 250 ms after the override was let go the live camera is yaw %.0f pitch %.0f = %.1f deg from the aim before (was %.0f off at the hand-back)%s",
                     g.what, static_cast<double>(y), static_cast<double>(p),
-                    static_cast<double>(std::fabs(Wrap(y - g.y0))), static_cast<double>(g.postE0),
-                    std::fabs(Wrap(y - g.y0)) > 10.0f ? " - NOT KEPT (the player turned it, or the cancel restored the old heading)" : "");
+                    static_cast<double>(::engine::math::Abs(Wrap(y - g.y0))), static_cast<double>(g.postE0),
+                    ::engine::math::Abs(Wrap(y - g.y0)) > 10.0f ? " - NOT KEPT (the player turned it, or the cancel restored the old heading)" : "");
         }
         if (!g.run) return;
         if (busy && !cam) { Finish("cut: a paired move / animated camera took the camera"); return; }
@@ -203,7 +204,7 @@ namespace gameplay::melee_aimkeep {
         Eng(&y, &p);   // measure the engine camera's forward when readable
 
         const float ey = Wrap(g.y0 - y), ep = NoPitch() ? 0.0f : g.p0 - p;
-        if (std::fabs(ey) <= kTolDeg && std::fabs(ep) <= kTolDeg) {
+        if (::engine::math::Abs(ey) <= kTolDeg && ::engine::math::Abs(ep) <= kTolDeg) {
             Cancel();
             if (!busy) { Finish("done"); return; }
             if (now - g.rt0 > kHoldMs) { Finish("done (the hand-back cameras outlasted the hold)"); return; }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -91,7 +92,7 @@ namespace net::audio::vintage::core {
 
     inline bool GainValid(float gain) noexcept
     {
-        return std::isfinite(gain) && gain >= kGainMin && gain <= kGainMax;
+        return ::engine::math::IsFinite(gain) && gain >= kGainMin && gain <= kGainMax;
     }
 
     struct OwnState {

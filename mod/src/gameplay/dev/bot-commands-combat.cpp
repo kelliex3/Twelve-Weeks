@@ -1,5 +1,6 @@
 // bot-commands-combat.cpp: DEV test bot - the combat commands (aimat / duel-human /
 // melee / waitswing / dodge / counter / escape / qte / pullout).
+#include "engine/core/math.hpp"
 #include "gameplay/dev/bot-commands-internal.hpp"
 
 #include <cmath>
@@ -44,22 +45,22 @@ namespace gameplay::bot::cmd {
             static float sy = 1.0f, sp = 1.0f, pey = 0.0f, pep = 0.0f;
             if (!g.a0 || c.now - g.a0 >= 250) {
                 if (g.a0) {
-                    if (std::fabs(pey) > 0.05f && std::fabs(ey) > std::fabs(pey) + 0.01f) sy = -sy;
-                    if (std::fabs(pep) > 0.05f && std::fabs(ep) > std::fabs(pep) + 0.01f) sp = -sp;
+                    if (::engine::math::Abs(pey) > 0.05f && ::engine::math::Abs(ey) > ::engine::math::Abs(pey) + 0.01f) sy = -sy;
+                    if (::engine::math::Abs(pep) > 0.05f && ::engine::math::Abs(ep) > ::engine::math::Abs(pep) + 0.01f) sp = -sp;
                 }
                 pey = ey;
                 pep = ep;
                 g.a0 = c.now;
             }
             float rx = sy * ey * 4.0f, ry = sp * ep * 4.0f;
-            if (std::fabs(rx) < 0.2f) rx = rx < 0 ? -0.2f : 0.2f;
-            if (std::fabs(ry) < 0.2f) ry = ry < 0 ? -0.2f : 0.2f;
+            if (::engine::math::Abs(rx) < 0.2f) rx = rx < 0 ? -0.2f : 0.2f;
+            if (::engine::math::Abs(ry) < 0.2f) ry = ry < 0 ? -0.2f : 0.2f;
             if (rx > 1.0f) rx = 1.0f;
             if (rx < -1.0f) rx = -1.0f;
             if (ry > 1.0f) ry = 1.0f;
             if (ry < -1.0f) ry = -1.0f;
-            if (std::fabs(ey) < 0.008f) rx = 0.0f;
-            if (std::fabs(ep) < 0.008f) ry = 0.0f;
+            if (::engine::math::Abs(ey) < 0.008f) rx = 0.0f;
+            if (::engine::math::Abs(ep) < 0.008f) ry = 0.0f;
             engine::pad::Stick(0.0f, 0.0f, rx, ry, 60);
             if (c.el < static_cast<uint64_t>(ms)) return 0;
             engine::pad::StickOff();

@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/presentation/flashlight.hpp"
 
 #include "net/protocol/features/flashlight-core.hpp"
@@ -295,7 +296,7 @@ namespace net::match::flashlight {
             const uint64_t global = SID(kFogGlobalKey);
             const uint64_t rd = RENDER::GET_SETTING_VALUE_FLOAT(key);
             const float cur = floatFromUint64(rd);
-            const bool have = rd != static_cast<uint64_t>(-1) && std::isfinite(cur);
+            const bool have = rd != static_cast<uint64_t>(-1) && ::engine::math::IsFinite(cur);
             const float gv = core::FogGlobal(have);
             const StringId64 groups[] = {
                 SID("*pat-rs-pat*"), SID("*pat-rs-pat-cloudy*"),

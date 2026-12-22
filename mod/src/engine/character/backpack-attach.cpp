@@ -186,8 +186,8 @@ namespace engine::backpack_prop::attach {
             const float* l = r.entry->local;
             if (!engine::math::UnitQuat(l + 4))
                 return false;
-            if (!(std::fabs(l[0]) + std::fabs(l[1]) + std::fabs(l[2]) > 1e-5f
-                    || std::fabs(l[7]) < 0.99999f))
+            if (!(::engine::math::Abs(l[0]) + ::engine::math::Abs(l[1]) + ::engine::math::Abs(l[2]) > 1e-5f
+                    || ::engine::math::Abs(l[7]) < 0.99999f))
                 return false;
             const float conj[4] = { -l[4], -l[5], -l[6], l[7] };
             float ip[3], inv[8];

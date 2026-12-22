@@ -6,6 +6,7 @@
 // cooldown runs out; it fades in over 60 ms and out over the last 180 ms. The
 // bar shows only once the last charge is used (melee-dodge's Cadence::barT0).
 
+#include "engine/core/math.hpp"
 #include "dodge-bar.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -46,7 +47,7 @@ namespace net::ui::dodge_bar {
             const float x0 = kCentreX - (kSegN - 1) * kPitch * 0.5f;
             const float half = frac * (kSegN - 1) * 0.5f;
             for (int i = 0; i < kSegN; ++i) {
-                const float dc = std::fabs(static_cast<float>(i) - (kSegN - 1) * 0.5f);
+                const float dc = ::engine::math::Abs(static_cast<float>(i) - (kSegN - 1) * 0.5f);
                 if (dc > half)
                     continue;
                 float sa = 1.0f;

@@ -14,11 +14,11 @@
 // draw-control mesh calls as the armour comes and goes, and the parts the helmet clashes with
 // (Seraphite hood up, WLF hats) are hidden while it shows.
 //
-// This module is the tables + the engine access + the per-body apply. The skinned-armour part of
-// the per-frame DRIVER (ext feature_armor_visual) is gameplay::armor::VisualTick, which feeds the
-// helmet/vest mask from the armour state; the ext driver's coat, pistol and rigid-attach halves are
-// still unported. g_bpPupOff has its producer in backpack-puppet.cpp and g_hoodUp (mpsnow.c) in
-// gameplay::armor::HoodTick.
+// This module is the tables + the engine access + the per-body apply. The per-frame DRIVER
+// (ext feature_armor_visual) is gameplay::armor::VisualTick (skinned parts, coat, holster and
+// second-holster parts, rigid-attach fallback) plus HoodTick for the winter hoods; the sidearm
+// attach-table patch and resolver are net/match/weapons/sidearm-points.cpp. g_bpPupOff has its
+// producer in backpack-puppet.cpp.
 //
 // Bodies: 0..kSlots-1 puppet slots, kUs = us (ext T2R_US).
 

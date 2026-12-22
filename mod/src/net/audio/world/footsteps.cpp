@@ -2,6 +2,7 @@
 // rules live in footsteps-core.hpp; the engine audio, sidecar, joint and network
 // seams stay in this owner. No new network message.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/footsteps.hpp"
 #include "engine/core/time/frame.hpp"
 
@@ -119,8 +120,8 @@ namespace net::audio::footsteps {
 
             float body[8];
             if (!engine::object::EntityWorld(p.npcSid, body)
-                || !std::isfinite(body[0]) || !std::isfinite(body[1])
-                || !std::isfinite(body[2])) {
+                || !::engine::math::IsFinite(body[0]) || !::engine::math::IsFinite(body[1])
+                || !::engine::math::IsFinite(body[2])) {
                 core::ResetPeer(s);
                 return;
             }

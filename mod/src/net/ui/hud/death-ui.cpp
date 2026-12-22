@@ -22,6 +22,7 @@
 // No second settext hook, no ext PCM path, no t2r-*.txt toggle is flipped
 // (existing sidecars are read through the mod's own flag/exe_side layer).
 
+#include "engine/core/math.hpp"
 #include "death-ui.hpp"
 
 #include "log.hpp"          // TO1_LOG must precede engine/script.hpp
@@ -314,7 +315,7 @@ namespace net::ui::death_ui {
                 const uintptr_t w = g_hud[i].w;
                 if (!w) continue;
                 const float a = g_hud[i].base * (1.0f - black);
-                if (std::fabs(a - g_hud[i].wrote) >= 0.002f) {
+                if (::engine::math::Abs(a - g_hud[i].wrote) >= 0.002f) {
                     engine::gui2_low::SetAlpha(w, a);
                     g_hud[i].wrote = a;
                 }
@@ -425,7 +426,7 @@ namespace net::ui::death_ui {
 
                 for (int i = 0; i < TrackCount; ++i) {
                     const float v = out.tracks[i];
-                    if (std::fabs(v - g_wrote[i]) < 0.002f) continue;
+                    if (::engine::math::Abs(v - g_wrote[i]) < 0.002f) continue;
                     if (!g_w[i]) g_w[i] = W(kTrackPath[i]);
                     if (g_w[i]) engine::widget::Alpha(g_w[i], v);
                     g_wrote[i] = v;

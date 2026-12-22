@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/ui/customize/customize-stage-internal.hpp"
 
 namespace net::ui::customize::stage {
@@ -147,7 +148,7 @@ namespace net::ui::customize::stage {
             float packed[8] = {};
             if (!engine::transform::ProcessWorld(engine::local_player::Ptr(), packed)) return false;
             out = Vector3{packed[0], packed[1], packed[2]};
-            return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
+            return ::engine::math::IsFinite(out.x) && ::engine::math::IsFinite(out.y) && ::engine::math::IsFinite(out.z);
         }
 
 

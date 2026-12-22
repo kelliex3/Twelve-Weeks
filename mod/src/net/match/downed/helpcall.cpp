@@ -1,6 +1,7 @@
 // Native owner of tools/ext/helpcall.c. Pure rules (wire, cooldowns, nearest
 // teammate, notice text) live in helpcall-core.hpp.
 
+#include "engine/core/math.hpp"
 #include "net/match/downed/helpcall.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/downed/helpcall-core.hpp"
@@ -108,7 +109,7 @@ namespace net::helpcall {
             const NetPlayer& p = NetPlayers::BySlot(slot);
             if (!out || !p.hasState || !p.spawned) return false;
             const PlayerNetState& s = p.State();
-            if (!std::isfinite(s.posX + s.posY + s.posZ)) return false;
+            if (!::engine::math::IsFinite(s.posX + s.posY + s.posZ)) return false;
             out[0] = s.posX; out[1] = s.posY; out[2] = s.posZ;
             return true;
         }
@@ -121,7 +122,7 @@ namespace net::helpcall {
             const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
             if (!loc) return false;
             const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
-            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            if (!::engine::math::IsFinite(p.x + p.y + p.z)) return false;
             out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }

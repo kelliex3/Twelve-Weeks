@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/weapons/flame2013.hpp"
 
 #include "net/protocol/features/flame2013-core.hpp"
@@ -119,7 +120,7 @@ namespace net::match::flame2013 {
             const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
             if (!loc) return false;
             const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
-            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            if (!::engine::math::IsFinite(p.x + p.y + p.z)) return false;
             out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }
@@ -190,7 +191,7 @@ namespace net::match::flame2013 {
             const float* pos = p.stateNew.posX ? &p.stateNew.posX : nullptr;
             // PlayerNetState has posX,posY,posZ as first three floats.
             const float* pp = &p.State().posX;
-            if (!pp || !std::isfinite(pp[0] + pp[1] + pp[2])) return false;
+            if (!pp || !::engine::math::IsFinite(pp[0] + pp[1] + pp[2])) return false;
             out[0] = pp[0]; out[1] = pp[1]; out[2] = pp[2];
             downed = net::player_status::PuppetDowned(slot);
             (void)pos;

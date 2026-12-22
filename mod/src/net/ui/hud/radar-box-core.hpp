@@ -116,8 +116,8 @@ namespace net::ui::radar_box::core {
     // unreadable positions) forces every box back to the plain crate.
     inline Floor FloorFromDelta(float dy, Floor prev, bool enabled) noexcept
     {
-        if (!enabled || !std::isfinite(dy)) return Floor::Same;
-        const float ady = std::fabs(dy);
+        if (!enabled || !::engine::math::IsFinite(dy)) return Floor::Same;
+        const float ady = ::engine::math::Abs(dy);
         const bool other = prev == Floor::Same ? ady > kFloorLevel
                                                : ady >= kFloorBack;
         if (!other) return Floor::Same;

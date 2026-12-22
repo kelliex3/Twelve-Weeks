@@ -288,7 +288,7 @@ namespace gameplay::melee_feel {
         {
             Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
             Transform at = LOCATOR::GET_TRANSFORM(NetPlayers::BySlot(slot).npcSid);
-            if (std::isfinite(me.Position.x) && std::isfinite(at.Position.x)) {
+            if (::engine::math::IsFinite(me.Position.x) && ::engine::math::IsFinite(at.Position.x)) {
                 const float dx = at.Position.x - me.Position.x, dz = at.Position.z - me.Position.z;
                 const float dl = ::engine::math::Len2(dx, dz);
                 if (dl > kMhsReach) return;   // a thrown brick, not a blow (ext MHS_REACH)
@@ -303,7 +303,7 @@ namespace gameplay::melee_feel {
             }
         }
         float sd = side > 0.0f ? 1.0f : -1.0f;
-        float yaw = -sd * (0.5f + 0.5f * std::fabs(side)) * amp;
+        float yaw = -sd * (0.5f + 0.5f * ::engine::math::Abs(side)) * amp;
         if (ShakeNative()) {
             amp = 1.75f;
             MfkAdd(amp, 1.0f, 1.0f, 0.0f);

@@ -107,10 +107,10 @@ namespace net::match::expbow2013::core {
         float p[3] = {};
         for (int i = 0; i < 3; ++i)
             p[i] = detail::FloatFromBits(detail::LoadLe32(in + static_cast<std::size_t>(i) * 4));
-        if (!std::isfinite(p[0] + p[1] + p[2]))
+        if (!::engine::math::IsFinite(p[0] + p[1] + p[2]))
             return false;
         for (int i = 0; i < 3; ++i)
-            if (std::fabs(p[i]) >= 1.0e6f)
+            if (::engine::math::Abs(p[i]) >= 1.0e6f)
                 return false;
         out.pos[0] = p[0];
         out.pos[1] = p[1];
@@ -140,9 +140,9 @@ namespace net::match::expbow2013::core {
         if (filter.last_ms && age < kRateMs)
             return BurstVerdict::kTooSoon;
         if (filter.last_ms && filter.have && age < kDuplicateMs) {
-            const float d = std::fabs(filter.at[0] - pos[0])
-                          + std::fabs(filter.at[1] - pos[1])
-                          + std::fabs(filter.at[2] - pos[2]);
+            const float d = ::engine::math::Abs(filter.at[0] - pos[0])
+                          + ::engine::math::Abs(filter.at[1] - pos[1])
+                          + ::engine::math::Abs(filter.at[2] - pos[2]);
             if (d < kDuplicateDist)
                 return BurstVerdict::kDuplicate;
         }

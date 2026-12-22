@@ -30,13 +30,13 @@ namespace engine::anim {
         bool LocOk(const float l[8]) noexcept   // ps_loc_ok
         {
             for (int i = 0; i < 8; ++i)
-                if (i != 3 && !std::isfinite(l[i]))
+                if (i != 3 && !::engine::math::IsFinite(l[i]))
                     return false;
             const float n = l[4] * l[4] + l[5] * l[5] + l[6] * l[6] + l[7] * l[7];
             return n > kQuatNormMin && n < kQuatNormMax
-                && std::fabs(l[0]) < kMaxCoord
-                && std::fabs(l[1]) < kMaxCoord
-                && std::fabs(l[2]) < kMaxCoord;
+                && ::engine::math::Abs(l[0]) < kMaxCoord
+                && ::engine::math::Abs(l[1]) < kMaxCoord
+                && ::engine::math::Abs(l[2]) < kMaxCoord;
         }
 
         void Inverse(const float a[8], float o[8]) noexcept   // ps_inverse
@@ -100,7 +100,7 @@ namespace engine::anim {
             const float a11 = 1.0f + cs, a12 = sn;
             const float a21 = -sn, a22 = 1.0f + cs;
             const float det = a11 * a22 - a12 * a21;
-            if (std::fabs(det) < 1e-4f)
+            if (::engine::math::Abs(det) < 1e-4f)
                 return false;
             s8[0] = (m[0] * a22 - a12 * m[2]) / det;
             s8[1] = m[1] * 0.5f;
@@ -183,7 +183,7 @@ namespace engine::anim {
                 engine::math::XfMul(ic0, e, m);
                 const float th = Yaw(m);
                 const float a = Wrap(th * 0.5f), b = Wrap(th * 0.5f + 180.0f);
-                const float y = std::fabs(Wrap(a - hy)) <= std::fabs(Wrap(b - hy)) ? a : b;
+                const float y = ::engine::math::Abs(Wrap(a - hy)) <= ::engine::math::Abs(Wrap(b - hy)) ? a : b;
                 hy = y;
                 // Yaw-only 2x2 solve for the horizontal position.
                 if (!YawSolve(m, y, s8)) {

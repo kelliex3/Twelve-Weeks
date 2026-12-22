@@ -13,6 +13,7 @@
 //
 // Log "mv3:". Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/mv3/mv3-glue.hpp"
 
 #include "gameplay/melee/mv3/net-core.hpp"
@@ -317,7 +318,7 @@ namespace gameplay::mv3_glue {
             in.wset = WsetOf(engine::backpack_prop::CurrentWeapon());
 
             const Transform ml = LOCATOR::GET_TRANSFORM(SID("player"));
-            if (std::isfinite(ml.Position.x) && std::isfinite(ml.Position.y) && std::isfinite(ml.Position.z)) {
+            if (::engine::math::IsFinite(ml.Position.x) && ::engine::math::IsFinite(ml.Position.y) && ::engine::math::IsFinite(ml.Position.z)) {
                 in.px = static_cast<int32_t>(std::lround(ml.Position.x * kMmPerM));
                 in.pz = static_cast<int32_t>(std::lround(ml.Position.z * kMmPerM));
                 in.py = static_cast<int32_t>(std::lround(ml.Position.y * kMmPerM));
@@ -366,8 +367,8 @@ namespace gameplay::mv3_glue {
             if (!p.npcSid) return false;
             const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
             const Transform t = LOCATOR::GET_TRANSFORM(p.npcSid);
-            if (!std::isfinite(me.Position.x) || !std::isfinite(t.Position.x)) return false;
-            if (std::fabs(t.Position.y - me.Position.y) > kFloorM) return false;   // another floor is no melee
+            if (!::engine::math::IsFinite(me.Position.x) || !::engine::math::IsFinite(t.Position.x)) return false;
+            if (::engine::math::Abs(t.Position.y - me.Position.y) > kFloorM) return false;   // another floor is no melee
             const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
             if (dOut) *dOut = ::engine::math::Len2(dx, dz);
             return true;

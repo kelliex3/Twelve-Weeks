@@ -147,7 +147,7 @@ namespace engine::meshray {
 
         const Vector3 d = to - from;
         const float lenSq = d.lengthSquared();
-        if (!std::isfinite(lenSq) || lenSq < 1e-6f || lenSq > kMaxRayLengthSq)
+        if (!::engine::math::IsFinite(lenSq) || lenSq < 1e-6f || lenSq > kMaxRayLengthSq)
             return false;
 
         const uint64_t frame =

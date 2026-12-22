@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/items/backpack-internal.hpp"
 
 namespace net::match::backpack::bpdetail {
@@ -88,9 +89,9 @@ namespace net::match::backpack::bpdetail {
                     int moved = g_bpp[s].ready;
                     if (!moved && g_bpp[s].probeT > 0 && now - g_bpp[s].probeT >= 66.0
                         && ::engine::object::JointLocator(o, "lid_a", jp, jq)) {
-                        const float d = std::fabs(jp[0] - g_bpp[s].lid0[0])
-                            + std::fabs(jp[1] - g_bpp[s].lid0[1])
-                            + std::fabs(jp[2] - g_bpp[s].lid0[2]);
+                        const float d = ::engine::math::Abs(jp[0] - g_bpp[s].lid0[0])
+                            + ::engine::math::Abs(jp[1] - g_bpp[s].lid0[1])
+                            + ::engine::math::Abs(jp[2] - g_bpp[s].lid0[2]);
                         moved = d > 0.003f;
                         r = 1;
                         if (!moved)

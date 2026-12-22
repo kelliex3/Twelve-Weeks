@@ -2,6 +2,7 @@
 // Part of the melee_duel_parry port (tools/ext/melee_duel_parry.c); the
 // public surface is melee-duel-parry.hpp.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-parry-internal.hpp"
 #include "net/protocol/features/melee-hit-react.hpp"
 #include "net/audio/vox/vox-effort.hpp"
@@ -181,9 +182,9 @@ namespace gameplay::melee_duel_parry {
     }
     bool PsLocOk(const float l8[8]) noexcept
     {
-        for (int i = 0; i < 8; ++i) if (i != 3 && !std::isfinite(l8[i])) return false;
+        for (int i = 0; i < 8; ++i) if (i != 3 && !::engine::math::IsFinite(l8[i])) return false;
         const float n = l8[4]*l8[4] + l8[5]*l8[5] + l8[6]*l8[6] + l8[7]*l8[7];
-        return n > 0.25f && n < 4.0f && std::fabs(l8[0]) < 1e5f && std::fabs(l8[1]) < 1e5f && std::fabs(l8[2]) < 1e5f;
+        return n > 0.25f && n < 4.0f && ::engine::math::Abs(l8[0]) < 1e5f && ::engine::math::Abs(l8[1]) < 1e5f && ::engine::math::Abs(l8[2]) < 1e5f;
     }
 
     int CdPairOfMove(uint64_t move) noexcept
@@ -235,7 +236,7 @@ namespace gameplay::melee_duel_parry {
             engine::anim::ApToLoc8(ap0, a8);
             engine::anim::PsCompose(a8, cv, sv);
             engine::anim::PsCompose(a8, ca, sa);
-            const float r = std::fabs(Wrap180((want - ::atan2f(sa[0]-sv[0], sa[2]-sv[2])) * 57.29578f));
+            const float r = ::engine::math::Abs(Wrap180((want - ::atan2f(sa[0]-sv[0], sa[2]-sv[2])) * 57.29578f));
             if (r < best) { best = r; yaw = cand[k]; }
         }
         if (best > 5.0f) return false;

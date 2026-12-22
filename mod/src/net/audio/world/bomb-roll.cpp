@@ -1,6 +1,7 @@
 // ported from tools/ext/bomb_roll.c (br_feed / br_impact / br_roll / br_steer).
 // All rules live in bomb-roll-core.hpp; the engine / audio / net / clock seams stay here.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/bomb-roll.hpp"
 #include "engine/core/time/frame.hpp"
 
@@ -312,7 +313,7 @@ namespace net::audio::bomb_roll {
     void Feed(uint64_t h, int kind, int slot, const float pos[3])
     {
         if (Off() || !h || !pos || !ValidKind(kind)
-            || !std::isfinite(pos[0] + pos[1] + pos[2])) {
+            || !::engine::math::IsFinite(pos[0] + pos[1] + pos[2])) {
             t_nextSlot = -1;
             return;
         }
@@ -352,7 +353,7 @@ namespace net::audio::bomb_roll {
             }
             float w[8] = {};
             if (!engine::object::EntityWorld(static_cast<StringId64>(entry.h), w)
-                || !std::isfinite(w[0] + w[1] + w[2])) {
+                || !::engine::math::IsFinite(w[0] + w[1] + w[2])) {
                 DropHandle(entry.h);
                 continue;
             }

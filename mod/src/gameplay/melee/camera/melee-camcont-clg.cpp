@@ -5,6 +5,7 @@
 // Ray fan radius 0.20 m, eased in 60 ms / out 1 m/s; the pair partner is never a
 // wall.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/camera/melee-camcont-internal.hpp"
 
 #include "engine/core/time/frame.hpp"
@@ -175,7 +176,7 @@ namespace gameplay::melee_camcont {
                 return;
             }
             const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
-            if (!std::isfinite(p.x)) {
+            if (!::engine::math::IsFinite(p.x)) {
                 g_clg.bodOk = false;
                 return;
             }

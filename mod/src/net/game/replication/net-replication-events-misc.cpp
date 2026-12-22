@@ -3,6 +3,7 @@
 // net-replication registry split.
 
 #include "engine/core/config/flag.hpp"
+#include "engine/core/math.hpp"
 #include "engine/core/time/frame.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/flow/factionlook-core.hpp"
@@ -16,6 +17,11 @@
 #include "net/audio/hud/crossbow-hud.hpp"
 #include "net/audio/hud/stun-cough.hpp"
 #include "net/audio/hud/stun-tone.hpp"
+#include "gameplay/melee/dodge/stun-lock.hpp"
+#include "engine/script/entity/local-player.hpp"
+#include "engine/script/entity/object.hpp"
+#include "net/anim/paired.hpp"
+#include "net/match/downed/downed-state.hpp"
 #include "net/audio/music/music-tier.hpp"
 #include "net/audio/world/near-miss.hpp"
 #include "net/match/modes/interrogation/interrogation.hpp"
@@ -140,6 +146,18 @@ namespace net::replication::events {
                 static_cast<uint64_t>(c.sender->npcSid));
         }
 
+        // Where a point sits around a character: 0 front, 1 behind, 2 left, 3 right
+        // (ext DirAround).
+        int DirAround(const float* loc, const float* pt)
+        {
+            const float qx = loc[4], qy = loc[5], qz = loc[6], qw = loc[7];
+            const float fx = 2 * (qx * qz + qw * qy), fz = 1 - 2 * (qx * qx + qy * qy);
+            const float dx = pt[0] - loc[0], dz = pt[2] - loc[2];
+            const float fwd = fx * dx + fz * dz, side = fz * dx - fx * dz;
+            const float a = ::engine::math::Abs(side);
+            return fwd >= a ? 0 : -fwd >= a ? 1 : side > 0 ? 2 : 3;
+        }
+
         // ext MSG_STUN_BURST 0x4F: the thrower's own burst point, sent ~0.1 s before the
         // stun is judged. The ext's thrower-side audio starts from the engine explode (at
         // this point); the native owner reads the same finite 12-byte prefix and applies
@@ -150,7 +168,8 @@ namespace net::replication::events {
             if (!ReadPod(c.data, c.size, evt)) return;
             bool sane = true;
             for (float v : evt.pos)
-                sane = sane && std::isfinite(v) && std::fabs(v) <= 1.0e6f;
+                sane = sane && ::engine::math::IsFinite(v)
+                    && ::engine::math::Abs(v) <= 1.0e6f;
             if (!sane) {
                 if (net::peertrust::Deny(net::peertrust::core::kWire, c.senderSlot, c.ptNow)) return;
             } else {
@@ -179,6 +198,26 @@ namespace net::replication::events {
                     }
                 }
                 net::audio::stun_tone::Burst(static_cast<int>(c.senderSlot), evt.pos, 4.25f);
+
+                // The stun producer (ext stun_local + MSG_STUNNED): the burst
+                // reaches us -> start the local stun lock and tell the peers.
+                const uint64_t nowMs = ::engine::frame::Ms();
+                float lb[16]{};
+                if (engine::object::LocalPlayerWorld(lb)
+                    && !net::match::downed::IsDown()
+                    && engine::local_player::Health() > 0.0f
+                    && !net::anim::paired::Active()) {
+                    constexpr float kStunRadius = 4.25f;   // the 2013 stun-bomb radius
+                    if (::engine::math::SqDistance(evt.pos, lb)
+                        <= kStunRadius * kStunRadius) {
+                        const int dir = DirAround(lb, evt.pos);
+                        gameplay::stun_lock::Stun(nowMs, static_cast<int>(c.senderSlot));
+                        const StunnedEvent out{ static_cast<uint8_t>(1 + dir) };
+                        net::session::SendEvent(NEVT_STUNNED, out, 0);
+                        TO1_LOG("[stun] stunned by slot %u - NEVT_STUNNED dir %d sent\n",
+                            c.senderSlot, dir);
+                    }
+                }
             }
         }
 

@@ -2,6 +2,7 @@
 // rules live in customize-core.hpp; this owner drives page state, the shared
 // in-memory profile, the atomic save and NEVT_CUSTOM_LOOK.
 
+#include "engine/core/math.hpp"
 #include "customize.hpp"
 #include "challenges-core.hpp"
 #include "customize-compose.hpp"
@@ -341,7 +342,7 @@ namespace net::ui::customize {
                 ui::Vis("anim-group.req.reqBF", false);
             }
             if (now < g.denyUntil) {
-                const float f = std::fabs(std::cos(static_cast<float>(g.denyUntil - now)
+                const float f = ::engine::math::Abs(std::cos(static_cast<float>(g.denyUntil - now)
                                                     / static_cast<float>(kDenyMs) * 6.2831853f));
                 ui::Alpha("anim-group.req", 0.3f + 0.7f * f);
             } else {
@@ -893,7 +894,7 @@ namespace net::ui::customize {
                 g.zoomU = std::clamp(g.zoomU + 0.12f * static_cast<float>(wheel),
                                      0.5f, 2.2f);
             }
-            if (engine::menu_input::RightStick(rx, ry) && std::fabs(ry) > 0.25f)
+            if (engine::menu_input::RightStick(rx, ry) && ::engine::math::Abs(ry) > 0.25f)
                 g.zoomU = std::clamp(g.zoomU + ry * 0.035f, 0.5f, 2.2f);
         }
         if (back || esc || (click && g.bits.hvBack))

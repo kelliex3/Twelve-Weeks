@@ -1,5 +1,6 @@
 // joints.cpp - get-joint-locator + the locator reader (ext gx_joint_pos).
 
+#include "engine/core/math.hpp"
 #include "engine/script/entity/joints.hpp"
 
 #include "engine/core/memory/ptr.hpp"
@@ -21,7 +22,7 @@ namespace engine::joints {
         if (!ptr::Readable(static_cast<uintptr_t>(loc), 16))
             return false;
         const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(static_cast<uintptr_t>(loc));
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+        if (!::engine::math::IsFinite(p.x) || !::engine::math::IsFinite(p.y) || !::engine::math::IsFinite(p.z))
             return false;
         out = p;
         return true;

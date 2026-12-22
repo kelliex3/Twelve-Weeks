@@ -283,8 +283,8 @@ namespace net::ui::choose::core {
         if (zone == -2) hov = -1;
         else if (a.focus < 0) {
             int col = (my >= kColY0 && my <= kColY1)
-                ? (std::fabs(mx - kLogoCX[0]) < kColHW ? 0
-                  : std::fabs(mx - kLogoCX[1]) < kColHW ? 1 : -1)
+                ? (::engine::math::Abs(mx - kLogoCX[0]) < kColHW ? 0
+                  : ::engine::math::Abs(mx - kLogoCX[1]) < kColHW ? 1 : -1)
                 : -1;
             hov = zone >= 0 ? zone : (col >= 0 ? col : (tab >= 0 && tab == a.hov ? tab : -1));
         } else hov = (tab >= 0 && tab != a.focus) ? tab : -1;

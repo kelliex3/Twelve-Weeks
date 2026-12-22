@@ -9,6 +9,7 @@
 //
 // Log "melee env:". Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/env/meleeenv.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -101,7 +102,7 @@ namespace gameplay::meleeenv {
             if (!p.npcSid) return -1.0f;
             const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
             const Transform t = LOCATOR::GET_TRANSFORM(p.npcSid);
-            if (!std::isfinite(me.Position.x) || !std::isfinite(t.Position.x)) return -1.0f;
+            if (!::engine::math::IsFinite(me.Position.x) || !::engine::math::IsFinite(t.Position.x)) return -1.0f;
             const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
             return ::engine::math::Len2(dx, dz);
         }
@@ -126,7 +127,7 @@ namespace gameplay::meleeenv {
         int best = -1;
         float bd = kReachM;
         const Transform me = LOCATOR::GET_TRANSFORM(SID("player"));
-        if (std::isfinite(me.Position.x) && std::isfinite(me.Position.z)) {
+        if (::engine::math::IsFinite(me.Position.x) && ::engine::math::IsFinite(me.Position.z)) {
             float fwd[2];
             ::engine::math::QForwardXZ(&me.Rotation.x, fwd);
             const float fx = fwd[0], fz = fwd[1];
@@ -137,7 +138,7 @@ namespace gameplay::meleeenv {
                 const NetPlayer& p = NetPlayers::BySlot(s);
                 if (!p.npcSid) continue;
                 const Transform t = LOCATOR::GET_TRANSFORM(p.npcSid);
-                if (!std::isfinite(t.Position.x) || !std::isfinite(t.Position.z)) continue;
+                if (!::engine::math::IsFinite(t.Position.x) || !::engine::math::IsFinite(t.Position.z)) continue;
                 const float dx = t.Position.x - me.Position.x, dz = t.Position.z - me.Position.z;
                 const float dy = t.Position.y - me.Position.y;
                 const float d = ::engine::math::Len2(dx, dz);

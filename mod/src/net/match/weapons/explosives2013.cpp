@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/weapons/explosives2013.hpp"
 
 #include "net/protocol/features/explosives2013-core.hpp"
@@ -112,7 +113,7 @@ namespace net::match::explosives2013 {
 
         bool ValidPos(const float p[3]) noexcept
         {
-            return p && std::isfinite(Finite3(p));
+            return p && ::engine::math::IsFinite(Finite3(p));
         }
 
         void ClearBurst(Burst& b) noexcept { b = Burst{}; }
@@ -190,7 +191,7 @@ namespace net::match::explosives2013 {
             const uintptr_t loc = LOCATOR::GET_LOCATOR(SID("player"));
             if (!loc) return false;
             const Vector3 p = LOCATOR::GET_LOCATOR_POSITION(loc);
-            if (!std::isfinite(p.x + p.y + p.z)) return false;
+            if (!::engine::math::IsFinite(p.x + p.y + p.z)) return false;
             out[0] = p.x; out[1] = p.y; out[2] = p.z;
             return true;
         }

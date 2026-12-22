@@ -203,7 +203,7 @@ namespace gameplay::melee_duel_parry {
             const uint64_t h = PuppetHandle(static_cast<uint32_t>(s));
             const bool okPl = h && PuppetLocator(h, pl8);
             const bool okMl = MyLoc(ml8);
-            if (okPl && okMl && std::isfinite(pl8[0]) && std::isfinite(ml8[0])) {
+            if (okPl && okMl && ::engine::math::IsFinite(pl8[0]) && ::engine::math::IsFinite(ml8[0])) {
                 const float dx = pl8[0] - ml8[0], dz = pl8[2] - ml8[2];
                 d = ::engine::math::Len2(dx, dz);
                 const float fx = 2.0f * (ml8[4] * ml8[6] + ml8[7] * ml8[5]);
@@ -291,7 +291,7 @@ namespace gameplay::melee_duel_parry {
         const bool okPl = h && PuppetLocator(h, pl8);
         const bool okMl = MyLoc(ml8);
         gIn.d = 99.0f; gIn.dot = -1.0f; gIn.pos = (okPl && okMl) ? 1 : 0;
-        if (okPl && okMl && std::isfinite(pl8[0]) && std::isfinite(ml8[0])) {
+        if (okPl && okMl && ::engine::math::IsFinite(pl8[0]) && ::engine::math::IsFinite(ml8[0])) {
             const float dx = pl8[0] - ml8[0], dz = pl8[2] - ml8[2];
             gIn.d = ::engine::math::HDistance(pl8, ml8);
             float fwd[2];

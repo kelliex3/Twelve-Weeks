@@ -65,7 +65,7 @@ namespace net::match::nrbox::core {
     [[nodiscard]] inline int FloorState(float dy, int prev) noexcept
     {
         if (std::isnan(dy)) return 0;
-        const float ady = std::fabs(dy);
+        const float ady = ::engine::math::Abs(dy);
         const bool off = prev ? ady >= kBxFBack : ady > kBxFLevel;
         return off ? (dy > 0 ? 1 : 2) : 0;
     }

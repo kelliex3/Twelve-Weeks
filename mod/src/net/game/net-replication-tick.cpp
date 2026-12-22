@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net-replication-internal.hpp"
 
 namespace net::replication::tick {
@@ -67,7 +68,7 @@ namespace net::replication::tick {
             // The second is what a bystander waits on -- inMelee goes false the frame the
             // victim's own half ends, so the ragdoll lands exactly where they saw it.
             if (s_deathPending[p.netSlot]) {
-                if (std::isfinite(dt) && dt > 0.0f) s_deathPendingAge[p.netSlot] += dt;
+                if (::engine::math::IsFinite(dt) && dt > 0.0f) s_deathPendingAge[p.netSlot] += dt;
 
                 const bool stillAnimating =
                     s_deathAnimated[p.netSlot] && p.hasState && p.State().inMelee != 0 &&

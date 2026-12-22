@@ -1,5 +1,6 @@
 // ported from tools/ext/denynote.c
 
+#include "engine/core/math.hpp"
 #include <winsock2.h>
 #include <windows.h>
 
@@ -226,7 +227,7 @@ namespace net::denynote {
             g_dn.st = 0;
             return;
         }
-        if (fabsf(a - g_dn.la) > 0.01f) {
+        if (::engine::math::Abs(a - g_dn.la) > 0.01f) {
             Alpha(w, a);
             g_dn.la = a;
         }

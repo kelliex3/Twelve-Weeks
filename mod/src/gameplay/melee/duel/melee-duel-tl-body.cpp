@@ -147,7 +147,7 @@ namespace gameplay::melee_duel_tl {
         if (!haveMe || !ps::PsLocOk(me) || LocalHp() <= 0.0f || Downed()) return;
         const float dx = f.d[0] - me[0], dz = f.d[2] - me[2], dy = f.d[1] - me[1];
         const float dist = ::engine::math::Len2(dx, dz);
-        if (dist >= kMinSep || std::fabs(dy) > 1.0f) return;
+        if (dist >= kMinSep || ::engine::math::Abs(dy) > 1.0f) return;
         float ux, uz;
         if (dist > 0.02f) { ux = dx / dist; uz = dz / dist; }
         else {
@@ -244,7 +244,7 @@ namespace gameplay::melee_duel_tl {
             const float e0 = ::engine::math::HDistance(net, l8);
             DtLog("dtl: slot %d puppet position owned by the timeline (%s%s): starts %.2f m / %.0f deg off the net, spring %.1f rad/s, drift <= %.1f m/s",
                   s, duel ? "duel" : "tail", f.hb ? ", psync release" : "", static_cast<double>(e0),
-                  static_cast<double>(std::fabs(ps::WrapDeg(ny - f.yaw))), static_cast<double>(kOmega),
+                  static_cast<double>(::engine::math::Abs(ps::WrapDeg(ny - f.yaw))), static_cast<double>(kOmega),
                   static_cast<double>(body ? kDriftMax : kDrift));
             f.hb = 0;
             if (e0 > kTeleport) { std::memcpy(f.d, net, 12); f.yaw = ny; }
@@ -306,7 +306,7 @@ namespace gameplay::melee_duel_tl {
             if (body) Sep(s, f, dt, net);
         }
         ++f.n;
-        if (!duel && el < 0.05f && (!body || (std::fabs(ps::WrapDeg(ny - f.yaw)) < 3.0f))) {
+        if (!duel && el < 0.05f && (!body || (::engine::math::Abs(ps::WrapDeg(ny - f.yaw)) < 3.0f))) {
             DtLog("dtl: slot %d puppet back on the net position after the duel (%u frames, max offset %.2f m, %u net jumps absorbed)",
                   s, f.n, static_cast<double>(f.maxe), f.jumps);
             f.ok = 0; f.tailUntil = 0;

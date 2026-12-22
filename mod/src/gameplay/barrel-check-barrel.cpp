@@ -3,6 +3,7 @@
 // Part of the barrel check (tools/ext/barrel_check.c); the public surface is
 // barrel-check.hpp.
 
+#include "engine/core/math.hpp"
 #include "barrel-check-internal.hpp"
 
 #include "engine/script/script.hpp"
@@ -71,7 +72,7 @@ namespace gameplay::barrelcheck {
         {
             if (!locator) return false;
             out = LOCATOR::GET_LOCATOR_POSITION(locator);
-            return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
+            return ::engine::math::IsFinite(out.x) && ::engine::math::IsFinite(out.y) && ::engine::math::IsFinite(out.z);
         }
 
         float Dist(const Vector3& a, const Vector3& b)
@@ -85,7 +86,7 @@ namespace gameplay::barrelcheck {
             const Vector2* f = DC::Call<"world-space-to-screen-space", const Vector2>(0, MEMORY::ALLOC_VECTOR(p));
             if (!f) return false;
             out = *f;
-            return std::isfinite(out.x) && std::isfinite(out.y) &&
+            return ::engine::math::IsFinite(out.x) && ::engine::math::IsFinite(out.y) &&
                    out.x >= 0.0f && out.x <= 1280.0f &&
                    out.y >= 0.0f && out.y <= 720.0f;
         }

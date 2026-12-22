@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/melee/melee-pullout-bridge.hpp"
 #include "net/match/melee/melee-pullout-bridge-internal.hpp"
 
@@ -123,7 +124,7 @@ namespace net::match::melee_pullout_bridge {
             float f[2];
             ::engine::math::QForwardXZ(qf, f);
             const float yaw = ::engine::math::YawFromQuat(qf);
-            return std::isfinite(yaw) ? yaw : 0.0f;
+            return ::engine::math::IsFinite(yaw) ? yaw : 0.0f;
         }
 
         uint16_t QuantYaw(float yaw) noexcept
@@ -167,7 +168,7 @@ namespace net::match::melee_pullout_bridge {
         float YawFromState(const PlayerNetState& s)
         {
             const float den = 1.0f - 2.0f * (s.rotY * s.rotY + s.rotZ * s.rotZ);
-            if (!std::isfinite(den))
+            if (!::engine::math::IsFinite(den))
                 return 0.0f;
             return std::atan2(2.0f * (s.rotW * s.rotY + s.rotX * s.rotZ), den);
         }

@@ -1,5 +1,6 @@
 // Native psync wire + lifecycle owner (tools/ext/paired.c MSG_PSYNC).
 
+#include "engine/core/math.hpp"
 #include "net/anim/anim.hpp"
 #include "engine/script/anim/anim-prims.hpp"
 #include "sid/sid-name.hpp"
@@ -149,7 +150,7 @@ namespace net::anim::psync {
         if (!anchor || !ap7)
             return false;
         for (int i = 0; i < 8; ++i)
-            if (i != 3 && !std::isfinite(anchor[i]))
+            if (i != 3 && !::engine::math::IsFinite(anchor[i]))
                 return false;
         {
             const float n = anchor[4] * anchor[4] + anchor[5] * anchor[5]

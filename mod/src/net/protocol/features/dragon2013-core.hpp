@@ -195,7 +195,7 @@ namespace net::match::dragon2013::core {
         bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
         float damage = 0.0f;
         std::memcpy(&damage, &bits, sizeof damage);
-        if (!std::isfinite(damage) || damage < 0.0f || damage > kDamageLimit)
+        if (!::engine::math::IsFinite(damage) || damage < 0.0f || damage > kDamageLimit)
             return false;
         out.weapon = detail::LittleEndian() ? p.weapon : detail::Swap64(p.weapon);
         out.ammo   = detail::LittleEndian() ? p.ammo : detail::Swap64(p.ammo);

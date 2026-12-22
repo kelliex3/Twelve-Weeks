@@ -468,6 +468,12 @@ namespace engine::math {
     inline float SqLen2(float x, float y) noexcept { return x * x + y * y; }
     inline float Len2(float x, float y) noexcept { return std::sqrt(SqLen2(x, y)); }
 
+    // Small scalar helpers the feature code kept re-deriving.
+    inline float  Abs(float v) noexcept { return v < 0.0f ? -v : v; }
+    inline double Abs(double v) noexcept { return v < 0.0 ? -v : v; }
+    inline bool   IsFinite(float v) noexcept { return std::isfinite(v); }
+    inline bool   IsFinite(double v) noexcept { return std::isfinite(v); }
+
     // Forward (+Z) direction of a yaw-bearing xyzw quaternion, horizontal plane.
     inline void QForwardXZ(const float q[4], float o[2]) noexcept
     {

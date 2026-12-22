@@ -3,6 +3,7 @@
 //
 // Log "RSZ" / "RSZFULL". Opt-out t2r-no-rsz.txt.
 
+#include "engine/core/math.hpp"
 #include "engine/core/diag/rsz.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -152,8 +153,8 @@ namespace engine::rsz {
                 const float a = g.prev[i], b = v[i];
                 if (std::isnan(a) && std::isnan(b))
                     continue;
-                const float tol = kTolerance * std::fabs(a) + 1e-4f;
-                if (!std::isnan(a) && !std::isnan(b) && std::fabs(a - b) <= tol)
+                const float tol = kTolerance * ::engine::math::Abs(a) + 1e-4f;
+                if (!std::isnan(a) && !std::isnan(b) && ::engine::math::Abs(a - b) <= tol)
                     continue;
                 ++changed;
                 q += std::snprintf(line + q, sizeof line - static_cast<std::size_t>(q),

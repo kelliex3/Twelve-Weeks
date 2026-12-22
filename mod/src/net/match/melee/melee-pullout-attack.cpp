@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/melee/melee-pullout-bridge-internal.hpp"
 
 namespace net::match::melee_pullout_bridge::detail {
@@ -63,7 +64,7 @@ namespace net::match::melee_pullout_bridge::detail {
                 const float dy = (p.stateNew.posY + core::kProneHead) -
                                  (me.Position.y + 1.0f);
                 const float d2 = dx * dx + dy * dy + dz * dz;
-                if (!std::isfinite(d2) || d2 >= bestDist)
+                if (!::engine::math::IsFinite(d2) || d2 >= bestDist)
                     continue;
                 const float yaw = YawFromState(p.stateNew);
                 const float backX = -std::sin(yaw), backZ = -std::cos(yaw);

@@ -1,5 +1,6 @@
 // ported integration seams for the pure melee cores (see melee-bridge.hpp)
 
+#include "engine/core/math.hpp"
 #include "net/protocol/features/melee-bridge.hpp"
 
 #include "engine/core/time/frame.hpp"
@@ -415,7 +416,7 @@ namespace net::match::melee_bridge {
             if (!p.IsActiveRemote() || !p.npcSid || p.dead) return false;
             const Transform pt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(p.npcSid));
             const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
-            if (!std::isfinite(pt.Position.x) || !std::isfinite(mt.Position.x)) return false;
+            if (!::engine::math::IsFinite(pt.Position.x) || !::engine::math::IsFinite(mt.Position.x)) return false;
             gameplay::melee_dodge::Pose self;
             self.pos[0] = mt.Position.x; self.pos[1] = mt.Position.y; self.pos[2] = mt.Position.z;
             self.rot[0] = mt.Rotation.x; self.rot[1] = mt.Rotation.y; self.rot[2] = mt.Rotation.z; self.rot[3] = mt.Rotation.w;
@@ -538,7 +539,7 @@ namespace net::match::melee_bridge {
             if (vh) {
                 const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(vh));
                 const Transform mt = LOCATOR::GET_TRANSFORM(SID("player"));
-                if (std::isfinite(vt.Position.x) && std::isfinite(mt.Position.x)) {
+                if (::engine::math::IsFinite(vt.Position.x) && ::engine::math::IsFinite(mt.Position.x)) {
                     const float vl[3] = { vt.Position.x, vt.Position.y, vt.Position.z };
                     const float me[3] = { mt.Position.x, mt.Position.y, mt.Position.z };
                     const uint64_t wpn = net::engine::GetPlayerWeaponId(NetPlayers::LocalPtr());
@@ -585,7 +586,7 @@ namespace net::match::melee_bridge {
             if (ps.role) {
                 if (ps.att == net::session::MySlot()) {
                     const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-                    if (std::isfinite(t.Position.x)) {
+                    if (::engine::math::IsFinite(t.Position.x)) {
                         l8[0] = t.Position.x; l8[1] = t.Position.y; l8[2] = t.Position.z; l8[3] = 1.0f;
                         l8[4] = t.Rotation.x; l8[5] = t.Rotation.y;
                         l8[6] = t.Rotation.z; l8[7] = t.Rotation.w;

@@ -83,7 +83,7 @@ namespace gameplay::melee_dodge {
             if (sx) *sx = x;
             if (sy) *sy = y;
             if (::engine::math::SqLen2(x, y) < kStickDead * kStickDead) return 3;
-            if (std::fabs(x) > std::fabs(y)) return x > 0 ? 2 : 1;
+            if (::engine::math::Abs(x) > ::engine::math::Abs(y)) return x > 0 ? 2 : 1;
             return y > 0 ? 0 : 3;
         }
 
@@ -144,19 +144,19 @@ namespace gameplay::melee_dodge {
                     bool loose, float* dist)
     {
         for (float v : self.pos)
-            if (!std::isfinite(v))
+            if (!::engine::math::IsFinite(v))
                 return false;
         for (float v : peer.pos)
-            if (!std::isfinite(v))
+            if (!::engine::math::IsFinite(v))
                 return false;
         for (float v : peer.rot)
-            if (!std::isfinite(v))
+            if (!::engine::math::IsFinite(v))
                 return false;
         const float dx = self.pos[0] - peer.pos[0];
         const float dz = self.pos[2] - peer.pos[2];
         const float d = ::engine::math::HDistance(self.pos, peer.pos);
         if (d > (loose ? kLooseReachM : kReachM)
-            || std::fabs(self.pos[1] - peer.pos[1]) > kHeightTolM)
+            || ::engine::math::Abs(self.pos[1] - peer.pos[1]) > kHeightTolM)
             return false;
         if (dist)
             *dist = d;

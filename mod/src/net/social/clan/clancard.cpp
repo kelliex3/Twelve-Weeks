@@ -3,6 +3,7 @@
 // private GUI pak is absent, which is the ext's "no widgets -> toast" signal);
 // no detours, no raw text hooks and no duplicate chat-pause ownership.
 
+#include "engine/core/math.hpp"
 #include "net/social/clan/clancard.hpp"
 #include "net/social/clan/clanperk.hpp"
 
@@ -107,7 +108,7 @@ namespace net::clan::card {
         {
             if (net::gui2::MenuUp())
                 a = 0.0f;                 // the card keeps its timeline under a menu
-            if (std::fabs(a - g.la[i]) > 0.01f) {
+            if (::engine::math::Abs(a - g.la[i]) > 0.01f) {
                 engine::widget::Alpha(g.w[i], a);
                 g.la[i] = a;
             }

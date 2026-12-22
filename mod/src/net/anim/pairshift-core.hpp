@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "sid/sid.hpp"
 #pragma once
 
@@ -53,7 +54,7 @@ namespace net::anim::pairshift::core {
     {
         for (int i = 0; i < q.n; ++i) {
             const float dx = q.p[i][0] - p[0], dz = q.p[i][2] - p[2];
-            if (dx * dx + dz * dz < 0.25f * 0.25f && std::fabs(q.p[i][1] - p[1]) < 0.6f) return i;
+            if (dx * dx + dz * dz < 0.25f * 0.25f && ::engine::math::Abs(q.p[i][1] - p[1]) < 0.6f) return i;
         }
         if (q.n < kPoints) {
             std::memcpy(q.p[q.n], p, 12);
@@ -200,7 +201,7 @@ namespace net::anim::pairshift::core {
     inline bool Dynamic(const float S[kKeys][2]) noexcept
     {
         for (int kk = 1; kk < kKeys; ++kk)
-            if (std::fabs(S[kk][0] - S[0][0]) + std::fabs(S[kk][1] - S[0][1]) > 0.02f) return true;
+            if (::engine::math::Abs(S[kk][0] - S[0][0]) + ::engine::math::Abs(S[kk][1] - S[0][1]) > 0.02f) return true;
         return false;
     }
 

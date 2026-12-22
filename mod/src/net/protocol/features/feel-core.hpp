@@ -10,6 +10,7 @@
 // here; the native owner pins kMsgHitReact locally and sends the 2-byte body
 // with SendEventRaw(0x73, ..., kBroadcastSlot).
 
+#include "engine/core/math.hpp"
 #include "sid/sid.hpp"
 
 #include <cmath>
@@ -126,8 +127,8 @@ namespace net::match::feel::core {
     // ext secs_frames(): frame time clamped to 5..50 ms, rounded to nearest.
     inline uint64_t SecsToFrames(float seconds, float frameMs) noexcept
     {
-        if (!std::isfinite(seconds) || !(seconds > 0.0f)) return 0;
-        if (!std::isfinite(frameMs)) return 0;
+        if (!::engine::math::IsFinite(seconds) || !(seconds > 0.0f)) return 0;
+        if (!::engine::math::IsFinite(frameMs)) return 0;
         const float ms = frameMs < 5.0f ? 5.0f : frameMs > 50.0f ? 50.0f : frameMs;
         return static_cast<uint64_t>(seconds * 1000.0f / ms + 0.5f);
     }
@@ -184,7 +185,7 @@ namespace net::match::feel::core {
         if (!posValid || !(frameMs > 0.0f)) return speed;
         const float dx = x - px, dz = z - pz;
         float v = ::engine::math::Len2(dx, dz) * 1000.0f / frameMs;
-        if (!std::isfinite(v) || v > kBloodTeleportSpeed) v = 0.0f;
+        if (!::engine::math::IsFinite(v) || v > kBloodTeleportSpeed) v = 0.0f;
         return speed + (v - speed) * kBloodSpeedEma;
     }
 
@@ -232,7 +233,7 @@ namespace net::match::feel::core {
             }
             b.state = state;
         }
-        if (state == kUp || !std::isfinite(x) || !std::isfinite(z)) return kActNone;
+        if (state == kUp || !::engine::math::IsFinite(x) || !::engine::math::IsFinite(z)) return kActNone;
         b.speed = StepSpeed(b.speed, b.posValid, b.px, b.pz, x, z, frameMs);
         b.px = x;
         b.pz = z;
@@ -471,11 +472,11 @@ namespace net::match::feel::core {
         const float fx = 2.0f * (body[4] * body[6] + body[7] * body[5]);
         const float fz = 1.0f - 2.0f * (body[4] * body[4] + body[5] * body[5]);
         const float dx = attacker[0] - body[0], dz = attacker[2] - body[2];
-        if (!std::isfinite(fx) || !std::isfinite(fz)
-            || !std::isfinite(dx) || !std::isfinite(dz)) return 0;
+        if (!::engine::math::IsFinite(fx) || !::engine::math::IsFinite(fz)
+            || !::engine::math::IsFinite(dx) || !::engine::math::IsFinite(dz)) return 0;
         const float fwd = fx * dx + fz * dz;
         const float side = fz * dx - fx * dz;
-        const float s = std::fabs(side);
+        const float s = ::engine::math::Abs(side);
         if (fwd >= s) return 0;
         if (-fwd >= s) return 1;
         return side > 0.0f ? 2 : 3;
@@ -487,7 +488,7 @@ namespace net::match::feel::core {
         const float fx = 2.0f * (body[4] * body[6] + body[7] * body[5]);
         const float fz = 1.0f - 2.0f * (body[4] * body[4] + body[5] * body[5]);
         const float side = fz * (attacker[0] - body[0]) - fx * (attacker[2] - body[2]);
-        return std::isfinite(side) ? side : 0.0f;
+        return ::engine::math::IsFinite(side) ? side : 0.0f;
     }
 
     // ext hrx_pick's zone roll (0..99) and stance mapping. The crouch set has

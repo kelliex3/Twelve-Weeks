@@ -8,6 +8,7 @@
 // object layouts it reads live in engine/types/*.hpp, the RVAs in
 // engine/core/exec/addresses.hpp, and this file stays in net/game.
 
+#include "engine/core/math.hpp"
 #include "net-engine.hpp"
 #include "net/match/player/net-player.hpp"
 #include "net-patches.hpp"
@@ -117,7 +118,7 @@ namespace net::engine {
 
         float lenSq = 0.0f;
         for (int i = 0; i < 3; ++i) {
-            if (!std::isfinite(vel3[i])) return false;
+            if (!::engine::math::IsFinite(vel3[i])) return false;
             lenSq += vel3[i] * vel3[i];
         }
         if (lenSq <= 0.0f) return false;

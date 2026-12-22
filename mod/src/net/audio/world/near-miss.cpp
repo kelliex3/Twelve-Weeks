@@ -1,6 +1,7 @@
 // ported from tools/ext/immersion.c (NEAR MISS: MSG_SHOTRAY send/recv + ImmNmTick whizz).
 // All rules live in near-miss-core.hpp; engine / audio / net seams stay here.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/near-miss.hpp"
 
 #include "net/audio/world/near-miss-pcm.hpp"
@@ -65,14 +66,14 @@ namespace net::audio::near_miss {
                 cp[0] = p.x; cp[1] = p.y; cp[2] = p.z;
                 cd[0] = cd[1] = cd[2] = 0.0f;
                 const Vector3* d = CAMERA::GET_DIR_THROUGH_RETICLE();
-                if (d && std::isfinite(d->x) && std::isfinite(d->z)) {
+                if (d && ::engine::math::IsFinite(d->x) && ::engine::math::IsFinite(d->z)) {
                     cd[0] = d->x; cd[1] = d->y; cd[2] = d->z;
                 }
                 return true;
             }
             float w[8] = {};
             if (!engine::object::LocalPlayerWorld(w)
-                || !std::isfinite(w[0] + w[1] + w[2]))
+                || !::engine::math::IsFinite(w[0] + w[1] + w[2]))
                 return false;
             cp[0] = w[0]; cp[1] = w[1] + core::kLosEyeUpM; cp[2] = w[2];
             cd[0] = cd[1] = cd[2] = 0.0f;
@@ -283,7 +284,7 @@ namespace net::audio::near_miss {
             o = orgv;
             float w[8] = {};
             if (engine::object::LocalPlayerWorld(w)
-                && std::isfinite(w[0] + w[1] + w[2])) {
+                && ::engine::math::IsFinite(w[0] + w[1] + w[2])) {
                 const Vector3 chest{ w[0], w[1] + core::kHeadUpM, w[2] };
                 core::SlideOriginToChest(o, d, chest);
             }
@@ -348,7 +349,7 @@ namespace net::audio::near_miss {
                 if (!handle) continue;
                 float tw[8] = {};
                 if (!engine::object::EntityWorld(p.npcSid, tw)
-                    || !std::isfinite(tw[0] + tw[1] + tw[2]))
+                    || !::engine::math::IsFinite(tw[0] + tw[1] + tw[2]))
                     continue;                   // ext skips a missing locator
                 const float target[3] = { tw[0], tw[1], tw[2] };
                 const float dx = target[0] - ourRoot[0], dz = target[2] - ourRoot[2];
@@ -444,7 +445,7 @@ namespace net::audio::near_miss {
 
         float w[8] = {};
         const bool mpOk = engine::object::LocalPlayerWorld(w)
-                       && std::isfinite(w[0] + w[1] + w[2]);
+                       && ::engine::math::IsFinite(w[0] + w[1] + w[2]);
         if (!mpOk) {
             core::AdvanceSeen(g, end);
             return;
@@ -485,7 +486,7 @@ namespace net::audio::near_miss {
             if (handle) {
                 float tw[8] = {};
                 if (engine::object::EntityWorld(p.npcSid, tw)
-                    && std::isfinite(tw[0] + tw[1] + tw[2])) {
+                    && ::engine::math::IsFinite(tw[0] + tw[1] + tw[2])) {
                     const Vector3 target{ tw[0], tw[1], tw[2] };
                     if (!core::LosGate(g, handle, t60, frame, &ourRoot.x, &target.x, KickRay, RayT))
                         continue;               // a wall between shooter and us

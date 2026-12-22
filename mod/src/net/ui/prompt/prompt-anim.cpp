@@ -5,6 +5,7 @@
 // debug-draw text path and the existing hook-free window / pad samplers, and
 // exposes Show() for a native producer to feed. No VA detour, no second hook.
 
+#include "engine/core/math.hpp"
 #include "prompt-anim.hpp"
 
 #include "boot.hpp"
@@ -73,8 +74,8 @@ namespace net::ui::prompt_anim {
             if (gDotChecked) return gDotScale > 0.0f;
             gDotChecked = true;
             const vec2 m = DebugDrawCommon::GetTextWidthHeight("-", 1.0f);
-            if (!std::isfinite(m.x) || m.x <= 0.01f || m.x >= 50.0f ||
-                !std::isfinite(m.y) || m.y <= 0.01f || m.y >= 50.0f)
+            if (!::engine::math::IsFinite(m.x) || m.x <= 0.01f || m.x >= 50.0f ||
+                !::engine::math::IsFinite(m.y) || m.y <= 0.01f || m.y >= 50.0f)
                 return false;
             gDotScale = 3.5f / m.x;
             return true;
@@ -109,7 +110,7 @@ namespace net::ui::prompt_anim {
             if (a <= 0.0f || !text || !*text) return;
             const char* loc = engine::locale::Tr(text);
             const vec2 m = DebugDrawCommon::GetTextWidthHeight(loc, size);
-            if (!std::isfinite(m.y)) return;
+            if (!::engine::math::IsFinite(m.y)) return;
             DebugDrawCommon::DrawTextPrintV(x, y - m.y * 0.5f, size,
                 _rgba(static_cast<uint8_t>((color >> 16) & 0xff),
                       static_cast<uint8_t>((color >> 8) & 0xff),
@@ -213,7 +214,7 @@ namespace net::ui::prompt_anim {
     {
         const Vector2* r = DC::Call<"world-space-to-screen-space", const Vector2>(
             0, MEMORY::ALLOC_VECTOR(Vector3{ worldX, worldY, worldZ }));
-        if (!r || !std::isfinite(r->x) || !std::isfinite(r->y))
+        if (!r || !::engine::math::IsFinite(r->x) || !::engine::math::IsFinite(r->y))
             return false;
         x = r->x;
         y = r->y;

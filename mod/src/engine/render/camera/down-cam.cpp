@@ -3,6 +3,7 @@
 // cutover rules. Every rule number here comes from the ext; no private track
 // data or ext source is required to compile this file.
 
+#include "engine/core/math.hpp"
 #include "engine/render/camera/down-cam.hpp"
 #include "engine/core/exec/exe.hpp"
 
@@ -115,12 +116,12 @@ namespace {
         }
         if (!engine::object::JointLocator(SID("player"), "spined", chest, nullptr)
             || !engine::math::Bounded3(chest)
-            || std::fabs(chest[0] - pel[0]) + std::fabs(chest[2] - pel[2]) > 1.5f) {
+            || ::engine::math::Abs(chest[0] - pel[0]) + ::engine::math::Abs(chest[2] - pel[2]) > 1.5f) {
             chest[0] = pel[0]; chest[1] = pel[1] + 0.3f; chest[2] = pel[2];
         }
         if (!engine::object::JointLocator(SID("player"), "headb", head, nullptr)
             || !engine::math::Bounded3(head)
-            || std::fabs(head[0] - pel[0]) + std::fabs(head[2] - pel[2]) > 1.8f) {
+            || ::engine::math::Abs(head[0] - pel[0]) + ::engine::math::Abs(head[2] - pel[2]) > 1.8f) {
             head[0] = chest[0]; head[1] = chest[1] + 0.3f; head[2] = chest[2];
         }
         return true;
@@ -335,7 +336,7 @@ namespace {
                 if (!engine::math::Bounded3(pl)) continue;
                 // skip our own body
                 if (engine::math::HDistance(pl, loc) < 0.05f
-                    && std::fabs(pl[1] - loc[1]) < 0.05f)
+                    && ::engine::math::Abs(pl[1] - loc[1]) < 0.05f)
                     continue;
                 // within 3 m of our upper body (S = chest)
                 if (engine::math::SqDistance(pl, &S.x) > 3.0f * 3.0f) continue;
@@ -415,7 +416,7 @@ namespace {
             return;
         float loc[8];
         if (!engine::object::LocalPlayerWorld(loc) || !engine::math::Bounded3(loc)
-            || std::fabs(loc[4]) > 1.01f)
+            || ::engine::math::Abs(loc[4]) > 1.01f)
             return;
         const uint64_t prone = PLAYER::IS_PRONE();
         if (DC::AnswerTrue(prone))

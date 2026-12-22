@@ -2,6 +2,7 @@
 // in skill-sync-core.hpp; the launcher JSON, teammate positions, clock, wire
 // and slots stay here. The ext's exact byte 0x50 is pinned in net-protocol.hpp.
 
+#include "engine/core/math.hpp"
 #include "gameplay/perks/skill-sync.hpp"
 
 #include "boot.hpp"
@@ -69,7 +70,7 @@ namespace gameplay::perks::skill_sync {
         {
             float me[8];
             if (!engine::object::LocalPlayerWorld(me)
-                || !std::isfinite(me[0]) || !std::isfinite(me[2]))
+                || !::engine::math::IsFinite(me[0]) || !::engine::math::IsFinite(me[2]))
                 return true;
             const int mySlot = static_cast<int>(net::session::MySlot());
             for (int slot = 0; slot < kMaxNetPlayers; ++slot) {
@@ -82,7 +83,7 @@ namespace gameplay::perks::skill_sync {
                     continue;
                 float pos[8];
                 if (!engine::object::EntityWorld(p.npcSid, pos)
-                    || !std::isfinite(pos[0]) || !std::isfinite(pos[2]))
+                    || !::engine::math::IsFinite(pos[0]) || !::engine::math::IsFinite(pos[2]))
                     continue;
                 const float dx = pos[0] - me[0], dz = pos[2] - me[2];
                 if (engine::math::SqLen2(dx, dz) < 20.0f * 20.0f)

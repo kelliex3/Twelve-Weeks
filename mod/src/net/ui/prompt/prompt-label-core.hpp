@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include "prompt-anim-core.hpp"
 
 #include <algorithm>
@@ -81,7 +82,7 @@ namespace net::ui::prompt_label::core {
 
     inline bool HealReach(float dx, float dy, float dz) noexcept
     {
-        if (!std::isfinite(dx + dy + dz)) return false;
+        if (!::engine::math::IsFinite(dx + dy + dz)) return false;
         return dx * dx + dz * dz < kHealHoldXZ * kHealHoldXZ &&
                dy > -kHealHoldY && dy < kHealHoldY;
     }
@@ -89,7 +90,7 @@ namespace net::ui::prompt_label::core {
     inline bool ReviveReach(float dx, float dy, float dz,
                             bool running) noexcept
     {
-        if (!std::isfinite(dx + dy + dz)) return false;
+        if (!::engine::math::IsFinite(dx + dy + dz)) return false;
         const float r = running ? kReviveKeep : kReviveRange;
         return dx * dx + dy * dy + dz * dz <= r * r;
     }

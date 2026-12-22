@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "sid/sid.hpp"
 #pragma once
 
@@ -71,7 +72,7 @@ namespace gameplay::dcounter::core {
     // ---- reach (dc press checks) ------------------------------------------------------
     inline bool InReach(float dist) noexcept
     {
-        return std::isfinite(dist) && dist <= kMaxDist && dist >= kMinDist;
+        return ::engine::math::IsFinite(dist) && dist <= kMaxDist && dist >= kMinDist;
     }
 
     // ---- damage (dc_dmg) --------------------------------------------------------------

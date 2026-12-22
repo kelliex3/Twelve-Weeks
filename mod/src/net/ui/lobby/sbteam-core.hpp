@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 
@@ -44,9 +45,9 @@ namespace net::ui::sbteam::core {
     inline SwapRead ReadSwap(float y0, float y1) noexcept
     {
         SwapRead r;
-        r.valid = std::isfinite(y0) && std::isfinite(y1);
+        r.valid = ::engine::math::IsFinite(y0) && ::engine::math::IsFinite(y1);
         r.swapped = y0 > y1 + 1.0f;
-        r.distance = std::fabs(y1 - y0);
+        r.distance = ::engine::math::Abs(y1 - y0);
         return r;
     }
 

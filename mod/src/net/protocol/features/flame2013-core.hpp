@@ -272,7 +272,7 @@ namespace net::match::flame2013::core {
         std::memcpy(&bits, &p.damage, sizeof bits);
         bits = detail::LittleEndian() ? bits : detail::Swap32(bits);
         std::memcpy(&damage, &bits, sizeof damage);
-        if (!std::isfinite(damage))
+        if (!::engine::math::IsFinite(damage))
             return false;
         weaponSid = detail::LittleEndian() ? p.weaponSid : detail::Swap64(p.weaponSid);
         const uint64_t ammo = detail::LittleEndian() ? p.ammoSid : detail::Swap64(p.ammoSid);

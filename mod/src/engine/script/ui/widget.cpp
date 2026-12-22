@@ -62,7 +62,7 @@ namespace engine::widget {
         if (!xf || !::engine::ptr::Readable(&xf->pivot))
             return false;
         const float* p = xf->pivot;
-        if (!std::isfinite(p[0]) || !std::isfinite(p[1]))
+        if (!::engine::math::IsFinite(p[0]) || !::engine::math::IsFinite(p[1]))
             return false;
         if (x) *x = p[0];
         if (y) *y = p[1];
@@ -77,7 +77,7 @@ namespace engine::widget {
         if (!xf || !::engine::ptr::Readable(&xf->scale))
             return false;
         const float* p = xf->scale;
-        if (!std::isfinite(p[0]) || !std::isfinite(p[1]))
+        if (!::engine::math::IsFinite(p[0]) || !::engine::math::IsFinite(p[1]))
             return false;
         if (p[0] <= 0.05f || p[0] >= 20.0f || p[1] <= 0.05f || p[1] >= 20.0f)
             return false;

@@ -1,5 +1,6 @@
 // ported from the widget helpers in tools/ext/t2r-ext.c
 
+#include "engine/core/math.hpp"
 #include "engine/script/ui/widget.hpp"
 #include "engine/core/exec/exe.hpp"
 
@@ -50,7 +51,7 @@ namespace engine::widget {
         *y0 = *y1 = c[1];
         for (int k = 1; k < 4; k++) {
             const float x = c[k * 4], y = c[k * 4 + 1];
-            if (!std::isfinite(x) || !std::isfinite(y))
+            if (!::engine::math::IsFinite(x) || !::engine::math::IsFinite(y))
                 return false;
             if (x < *x0) *x0 = x;
             if (x > *x1) *x1 = x;

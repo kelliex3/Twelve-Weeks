@@ -123,7 +123,7 @@ namespace gameplay::melee_spcam {
         const uint64_t partner = att == me ? vic : (vic == me ? att : vic);
         const Transform tp = LOCATOR::GET_TRANSFORM(me);
         const Transform tq = LOCATOR::GET_TRANSFORM(partner);
-        if (!std::isfinite(tp.Position.x) || !std::isfinite(tq.Position.x)) {
+        if (!::engine::math::IsFinite(tp.Position.x) || !::engine::math::IsFinite(tq.Position.x)) {
             Ease(g.w, 0.0f, 0.08f, dt);
             Ease(g.yw, 0.0f, 0.08f, dt);
             return;
@@ -294,7 +294,7 @@ namespace gameplay::melee_spcam {
     {
         if (!ent) return false;
         const Transform t = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(ent));
-        if (!std::isfinite(t.Position.x) || !std::isfinite(t.Position.y) || !std::isfinite(t.Position.z)) return false;
+        if (!::engine::math::IsFinite(t.Position.x) || !::engine::math::IsFinite(t.Position.y) || !::engine::math::IsFinite(t.Position.z)) return false;
         outPos[0] = t.Position.x; outPos[1] = t.Position.y; outPos[2] = t.Position.z;
         return true;
     }

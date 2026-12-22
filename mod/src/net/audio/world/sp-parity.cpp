@@ -2,6 +2,7 @@
 // sp-parity-core.hpp; this file only supplies the engine, sidecar and network
 // seams. No ext / wire changes.
 
+#include "engine/core/math.hpp"
 #include "net/audio/world/sp-parity.hpp"
 #include "engine/core/time/frame.hpp"
 #include "engine/core/exec/scan.hpp"
@@ -323,7 +324,7 @@ namespace net::audio::sp_parity {
             x = o.posX + (s.posX - o.posX) * a;
             y = o.posY + (s.posY - o.posY) * a;
             z = o.posZ + (s.posZ - o.posZ) * a;
-            return std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
+            return ::engine::math::IsFinite(x) && ::engine::math::IsFinite(y) && ::engine::math::IsFinite(z);
         }
 
         void Report(int slot, int mode, uint64_t now)
@@ -389,7 +390,7 @@ namespace net::audio::sp_parity {
             } else {
                 float speed = 0.0f;
                 bool have = footsteps::GroundSpeed(static_cast<uint8_t>(slot), speed)
-                         && std::isfinite(speed) && speed >= 0.0f;
+                         && ::engine::math::IsFinite(speed) && speed >= 0.0f;
                 if (have) {
                     if (s.sprint.h != h)
                         s.synthX = 0.0f;

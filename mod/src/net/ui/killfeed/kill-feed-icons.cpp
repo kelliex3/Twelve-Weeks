@@ -4,6 +4,7 @@
 // emitting it while this icon feed is live -- no VA detours, no new hook.
 // The ext's 0x94 wire layout is kept byte-for-byte for peer compatibility.
 
+#include "engine/core/math.hpp"
 #include "kill-feed-icons.hpp"
 #include "net/match/flow/match.hpp"
 #include "kill-feed-core.hpp"
@@ -513,8 +514,8 @@ namespace net::ui::killfeed {
                 const float ty = core::kTop + static_cast<float>(rank) * core::kPitch;
                 if (s.y < 0.0f) s.y = ty;
                 else s.y += (ty - s.y) * (1.0f - std::exp(-dt / 70.0f));
-                if (std::fabs(s.y - ty) < 0.5f) s.y = ty;
-                if (std::fabs(s.y - s.ly) > 0.4f) {
+                if (::engine::math::Abs(s.y - ty) < 0.5f) s.y = ty;
+                if (::engine::math::Abs(s.y - s.ly) > 0.4f) {
                     engine::widget::Pivot(gW[r][W_GRP], 0.0f, s.y);
                     s.ly = s.y;
                 }
@@ -537,7 +538,7 @@ namespace net::ui::killfeed {
                 a *= gVis;
                 s.a = a;
                 FiAnim(r, now);
-                if (std::fabs(a - s.la) > 0.01f || (a == 0.0f && s.la != 0.0f)) {
+                if (::engine::math::Abs(a - s.la) > 0.01f || (a == 0.0f && s.la != 0.0f)) {
                     engine::widget::Alpha(gW[r][W_GRP], a);
                     s.la = a;
                 }

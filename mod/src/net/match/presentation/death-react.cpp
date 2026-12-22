@@ -7,6 +7,7 @@
 // kill plays the directional clip only; the engine's own fire groups / scream
 // are left to whatever the caller's burn feature supplies.
 
+#include "engine/core/math.hpp"
 #include "engine/core/memory/ptr.hpp"
 #include "engine/types/process.hpp"
 #include "engine/core/exec/addresses.hpp"
@@ -157,7 +158,7 @@ namespace net::match::death_react {
             const uint32_t lo = static_cast<uint32_t>(r);
             float f = -1.0f;
             std::memcpy(&f, &lo, 4);
-            return std::isfinite(f) && f >= 0.0f && f <= 1.01f ? f : -1.0f;
+            return ::engine::math::IsFinite(f) && f >= 0.0f && f <= 1.01f ? f : -1.0f;
         }
 
         // The ext's animate_end_blend: stop-animating(entity, ANIM_LAYER 2,

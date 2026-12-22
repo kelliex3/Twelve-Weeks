@@ -9,6 +9,7 @@
 // here; the native owner pins kMsgDeathReact locally and sends it with
 // SendEventRaw(0x72, ..., kBroadcastSlot).
 
+#include "engine/core/math.hpp"
 #include "sid/sid.hpp"
 
 #include <cstddef>
@@ -190,11 +191,11 @@ namespace net::match::death_react::core {
         const float fz = 1.0f - 2.0f * (qx * qx + qy * qy);
         const float dx = attacker[0] - bodyLocator[0];
         const float dz = attacker[2] - bodyLocator[2];
-        if (!isfinite(fx) || !isfinite(fz) || !isfinite(dx) || !isfinite(dz))
+        if (!::engine::math::IsFinite(fx) || !::engine::math::IsFinite(fz) || !::engine::math::IsFinite(dx) || !::engine::math::IsFinite(dz))
             return 0;                       // no direction: burn as if from the front
         const float fwd = fx * dx + fz * dz;
         const float side = fz * dx - fx * dz;   // side > 0: their left
-        const float s = fabsf(side);
+        const float s = ::engine::math::Abs(side);
         if (fwd >= s) return 0;
         if (-fwd >= s) return 1;
         return side > 0.0f ? 2 : 3;

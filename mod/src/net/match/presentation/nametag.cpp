@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/presentation/nametag.hpp"
 #include "net/match/flow/match.hpp"
 
@@ -157,7 +158,7 @@ namespace net::match::nametag {
         sy = kScreenH * 0.5f - (y / z) * (kScreenH * 0.5f) / tanHalf;
 
         if (scale) *scale = (kScreenH * 0.5f) / (z * tanHalf);
-        return std::isfinite(sx) && std::isfinite(sy);
+        return ::engine::math::IsFinite(sx) && ::engine::math::IsFinite(sy);
     }
 
     bool TagScreen(const float c[4], float& sx, float& sy, bool* edge, float* scale)

@@ -105,17 +105,17 @@ namespace net::match::containers {
 
         bool Finite3(const float p[3]) noexcept
         {
-            return p && std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
+            return p && ::engine::math::IsFinite(p[0]) && ::engine::math::IsFinite(p[1]) && ::engine::math::IsFinite(p[2]);
         }
 
         bool ValidDef(const ContainerDef& d) noexcept
         {
             if (!d.name || !*d.name)
                 return false;
-            if (!Finite3(d.p) || !std::isfinite(d.lift))
+            if (!Finite3(d.p) || !::engine::math::IsFinite(d.lift))
                 return false;
-            if (std::fabs(d.p[0]) > kCoordMax || std::fabs(d.p[1]) > kCoordMax
-                || std::fabs(d.p[2]) > kCoordMax || std::fabs(d.lift) > kCoordMax)
+            if (::engine::math::Abs(d.p[0]) > kCoordMax || ::engine::math::Abs(d.p[1]) > kCoordMax
+                || ::engine::math::Abs(d.p[2]) > kCoordMax || ::engine::math::Abs(d.lift) > kCoordMax)
                 return false;
             return true;
         }
@@ -171,7 +171,7 @@ namespace net::match::containers {
             out[3] = 0.0f;
             std::memcpy(out + 4, reinterpret_cast<const void*>(rot), 16);
             for (int i = 0; i < 8; ++i) {
-                if (!std::isfinite(out[i]) || std::fabs(out[i]) > kCoordMax)
+                if (!::engine::math::IsFinite(out[i]) || ::engine::math::Abs(out[i]) > kCoordMax)
                     return false;
             }
             const float qn = out[4] * out[4] + out[5] * out[5]
@@ -309,7 +309,7 @@ namespace net::match::containers {
             const float dx = s.posX - g.defs[ci].p[0];
             const float dy = s.posY - g.defs[ci].p[1];
             const float dz = s.posZ - g.defs[ci].p[2];
-            return dx * dx + dz * dz <= 16.0f * 16.0f && std::fabs(dy) <= 8.0f;
+            return dx * dx + dz * dz <= 16.0f * 16.0f && ::engine::math::Abs(dy) <= 8.0f;
         }
 
         void Begin(uint64_t now)

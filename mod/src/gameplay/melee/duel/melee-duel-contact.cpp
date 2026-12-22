@@ -7,6 +7,7 @@
 // `engine::anim`, `engine::raycast`, `LOCATOR`, `DC::Call`, `gameplay::ctxdown`,
 // `gameplay::melee_duel`. No raw VA, no fabricated bytes. Not runtime-verified.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/duel/melee-duel-contact.hpp"
 
 #include "gameplay/melee/duel/melee-duel-contact-internal.hpp"
@@ -318,7 +319,7 @@ namespace gameplay::melee_duel_contact {
                 TO1_LOG("mct: slot %u's replica on its contact frame %+lld ms vs the planned START arrival: hand %.2f m from our %s, roots %.2f m (authored %.2f)%s",
                 w.slot, static_cast<long long>(static_cast<int64_t>(now) - static_cast<int64_t>(w.T)),
                 static_cast<double>(w.hdReach), jn, static_cast<double>(w.rdReach), static_cast<double>(w.D),
-                w.hdReach > kFarM ? (w.rdReach >= 0.0f && std::fabs(w.rdReach - w.D) <= 0.15f
+                w.hdReach > kFarM ? (w.rdReach >= 0.0f && ::engine::math::Abs(w.rdReach - w.D) <= 0.15f
                     ? " - the fist is not in yet at the swing's last frame (roots on the authored distance; the -hit pair's CONTACT line is the verdict)"
                     : " - NO VISIBLE CONTACT (roots off the authored distance)") : "");
             }
@@ -339,7 +340,7 @@ namespace gameplay::melee_duel_contact {
                 TO1_LOG("mct: slot %u's replica waited %d frames on its contact - %s: it plays its follow-through (a miss on this screen)",
                 w.slot, w.held, w.plain ? "a plain blow whose -hit clip could not start" : "no START");
             }
-            if (w.nset < 4 || std::fabs(rate - w.rate) > 0.015f) {
+            if (w.nset < 4 || ::engine::math::Abs(rate - w.rate) > 0.015f) {
                 DtlSpeed(w.h, w.sid, rate);
                 w.rate = rate;
                 w.nset++;
@@ -408,7 +409,7 @@ namespace gameplay::melee_duel_contact {
                     gameplay::meleeenv::NoteLandedRow(mrow, static_cast<uint64_t>(t * 1000.0));
                 }
                 if (m.dmin >= 0.0f) { g.distSum += m.dmin; if (m.dmin > kFarM) g.nFar++; }
-                if (rd < 9000.0f) g.reactSum += std::fabs(rd);
+                if (rd < 9000.0f) g.reactSum += ::engine::math::Abs(rd);
                 TO1_LOG("mct: u%08x r%d CONTACT: closest %.2f m to the victim's %s at +%.0f ms clip (roots %.2f m there), %.2f m at the +%.0f ms impact frame, roots %.2f m (authored %.2f); victim impact %+.0f ms vs the attacker's; frames not advancing in the first 400 ms: attacker %d (longest %d), victim %d (longest %d)%s",
             m.uid, m.role, static_cast<double>(m.dmin), m.jn ? m.jn : "?", static_cast<double>(m.cmin), static_cast<double>(m.rmin),
             static_cast<double>(m.d35), static_cast<double>(kImpactMs), static_cast<double>(m.roots), static_cast<double>(m.auth),

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 
@@ -36,7 +37,7 @@ namespace net::ui::prompt_producer::core {
     // (net/match/net-player.cpp::UpdateSupplyBoxesInteractBridge).
     inline bool SupplyPrompt(float distanceM, bool aiming, bool openable) noexcept
     {
-        return openable && !aiming && std::isfinite(distanceM) &&
+        return openable && !aiming && ::engine::math::IsFinite(distanceM) &&
                distanceM >= 0.0f && distanceM <= kInteractReach;
     }
 

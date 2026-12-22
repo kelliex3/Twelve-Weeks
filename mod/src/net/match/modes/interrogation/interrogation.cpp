@@ -2,6 +2,7 @@
 //
 // See interrogation.hpp for the seam list and the documented inert gaps.
 
+#include "engine/core/math.hpp"
 #include "net/match/modes/interrogation/interrogation.hpp"
 #include "net/match/flow/match.hpp"
 #include "net/match/modes/interrogation/interrogation-core.hpp"
@@ -146,7 +147,7 @@ namespace net::interrogation {
             if (!pos || pos == ~0ULL) return false;
             if (!engine::ptr::Readable(static_cast<uintptr_t>(pos), 12)) return false;
             const float* p = reinterpret_cast<const float*>(static_cast<uintptr_t>(pos));
-            if (!std::isfinite(p[0] + p[1] + p[2])) return false;
+            if (!::engine::math::IsFinite(p[0] + p[1] + p[2])) return false;
             out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
             return true;
         }

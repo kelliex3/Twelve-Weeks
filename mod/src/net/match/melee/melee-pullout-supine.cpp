@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/match/melee/melee-pullout-bridge-internal.hpp"
 
 namespace net::match::melee_pullout_bridge::detail {
@@ -93,7 +94,7 @@ namespace net::match::melee_pullout_bridge::detail {
             const float ax = peer.stateNew.posX - pelvis[0];
             const float az = peer.stateNew.posZ - pelvis[2];
             const float ad = ::engine::math::Len2(ax, az);
-            if (!std::isfinite(ad) || ad <= 0.5f || ad >= 15.0f)
+            if (!::engine::math::IsFinite(ad) || ad <= 0.5f || ad >= 15.0f)
                 return;
             const float rel = std::atan2(fz * ax - fx * az, fx * ax + fz * az);
             constexpr float lim = 60.0f * 0.0174532925f;

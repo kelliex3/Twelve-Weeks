@@ -1,3 +1,4 @@
+#include "engine/core/math.hpp"
 #include "net/ui/customize/customize-stage-internal.hpp"
 
 namespace net::ui::customize::stage {
@@ -216,9 +217,9 @@ namespace net::ui::customize::stage {
     {
         if (!Alive(m)) return;
         const bool same =
-            std::fabs(pos.x - m.pos.x) + std::fabs(pos.y - m.pos.y)
-                + std::fabs(pos.z - m.pos.z) < 0.002f
-            && std::fabs(yaw - m.yaw) < 0.002f;
+            ::engine::math::Abs(pos.x - m.pos.x) + ::engine::math::Abs(pos.y - m.pos.y)
+                + ::engine::math::Abs(pos.z - m.pos.z) < 0.002f
+            && ::engine::math::Abs(yaw - m.yaw) < 0.002f;
         if (m.clip[0]) {
             const bool lng = m.clipLen > 2.0f;
             const uint64_t hold = lng
@@ -281,7 +282,7 @@ namespace net::ui::customize::stage {
             || (m.tEyes && now - m.tEyes < kEyesEveryMs)) return;
         m.tEyes = now;
         float d = WrapRadians(std::atan2(cam.x - m.pos.x, cam.z - m.pos.z) - m.yaw);
-        const bool want = std::fabs(d) < kEyesDeg * kRad;
+        const bool want = ::engine::math::Abs(d) < kEyesDeg * kRad;
         if (want) {
             const uint64_t pt = MEMORY::ALLOC_POINT(cam.x, cam.y, cam.z, 0.0f);
             if (Valid(pt)) DC::Call<"npc-look-at-point">(m.id, pt, kEyesSecs);

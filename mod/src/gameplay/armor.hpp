@@ -36,10 +36,10 @@ namespace gameplay::armor {
     // per frame: the armorHit icon's 500 ms window
     void Tick();
 
-    // The skinned-armour pass (ext feature_armor_visual's rig part): every
-    // 10th frame, or at once when a helmet / vest mask changes, apply the
-    // armoured twin's parts to our body and each spawned puppet. The coat /
-    // pistol / rigid-attach halves of the ext driver are not ported yet.
+    // The armour-visual driver (ext feature_armor_visual): every 10th frame,
+    // or at once when a helmet / vest mask changes, apply the look's skinned
+    // parts, coat and holster parts to our body and each spawned puppet, and
+    // keep the rigid attach pair as the fallback when no twin applies.
     void VisualTick();
 
     // The winter Seraphite hood pass (ext mpsnow MpsnowHoodTick): show the

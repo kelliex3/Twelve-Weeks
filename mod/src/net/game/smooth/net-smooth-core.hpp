@@ -417,7 +417,7 @@ inline void Stutter(float last[3], float* lv, bool* ok, const float p[3], double
         float dx = p[0] - last[0], dz = p[2] - last[2];
         float v = ::engine::math::Len2(dx, dz) / static_cast<float>(dt * 0.001);
         if (moving && (v > 1.0f || *lv > 1.0f)) (*moving)++;
-        if ((v > 1.0f || *lv > 1.0f) && fabsf(v - *lv) > kStutterMps
+        if ((v > 1.0f || *lv > 1.0f) && ::engine::math::Abs(v - *lv) > kStutterMps
             && v < 40.0f && *lv < 40.0f) (*cnt)++;
         *lv = v;
     }
@@ -484,7 +484,7 @@ inline bool SampleBody(uint8_t slot, double now, double oneway, Transform& out,
     s.st.delaySum += D;
 
     double Rt = now + s.oref - D;
-    if (!s.Rok || dt > 300.0 || fabs(Rt - (s.R + dt)) > 300.0) {
+    if (!s.Rok || dt > 300.0 || ::engine::math::Abs(Rt - (s.R + dt)) > 300.0) {
         if (s.Rok) s.st.resync++;
         s.R = Rt;
         s.Rok = true;

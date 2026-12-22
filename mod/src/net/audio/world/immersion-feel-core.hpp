@@ -5,6 +5,7 @@
 // and blast rules whose private PCM / camera sinks are still data-gated. No
 // engine call, file read or PCM access lives here.
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -217,7 +218,7 @@ namespace net::audio::immersion::feel {
 
     [[nodiscard]] inline float TinnitusGain(float distM) noexcept
     {
-        if (!std::isfinite(distM) || distM > kTinnitusFarM) return 0.0f;
+        if (!::engine::math::IsFinite(distM) || distM > kTinnitusFarM) return 0.0f;
         if (distM <= kTinnitusNearM) return 1.0f;
         return 1.0f - 0.75f * (distM - kTinnitusNearM) / (kTinnitusFarM - kTinnitusNearM);
     }
@@ -254,14 +255,14 @@ namespace net::audio::immersion::feel {
     {
         const float range = molotov ? 10.0f : 25.0f;
         const float peak = molotov ? 1.2f : 2.4f;
-        if (!std::isfinite(distM) || distM >= range) return 0.0f;
+        if (!::engine::math::IsFinite(distM) || distM >= range) return 0.0f;
         const float u = 1.0f - distM / range;
         return peak * u * u;
     }
 
     [[nodiscard]] inline float GunShake(float distM, int cls) noexcept
     {
-        if (!std::isfinite(distM) || distM > 16.0f || cls < 2) return 0.0f;
+        if (!::engine::math::IsFinite(distM) || distM > 16.0f || cls < 2) return 0.0f;
         const float base = cls == 2 ? 0.9f : 0.55f;
         const float u = 1.0f - distM / 16.0f;
         return base * u * std::sqrt(u);

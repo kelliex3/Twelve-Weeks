@@ -102,12 +102,12 @@ namespace gameplay::melee {
 
         bool Finite(const Vector3& v)
         {
-            return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+            return ::engine::math::IsFinite(v.x) && ::engine::math::IsFinite(v.y) && ::engine::math::IsFinite(v.z);
         }
 
         bool Finite(const Quaternion& q)
         {
-            return std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w);
+            return ::engine::math::IsFinite(q.x) && ::engine::math::IsFinite(q.y) && ::engine::math::IsFinite(q.z) && ::engine::math::IsFinite(q.w);
         }
 
         bool PuppetTargetable(const NetPlayer& p, const char** why)
@@ -152,7 +152,7 @@ namespace gameplay::melee {
                 TO1_LOG("[MELEE] acquire: slot%d dist=%.2f dy=%.2f\n", p.netSlot, dist, dy);
 
                 if (dist < kLockOnMinDistanceM || dist > bestDist) continue;
-                if (std::fabs(dy) > kLockOnMaxHeightDeltaM) continue;
+                if (::engine::math::Abs(dy) > kLockOnMaxHeightDeltaM) continue;
 
                 out.slot = p.netSlot;
                 out.dist = dist;
@@ -488,7 +488,7 @@ namespace gameplay::melee {
 
     void Tick(float dt)
     {
-        const bool dtValid = std::isfinite(dt) && dt > 0.0f;
+        const bool dtValid = ::engine::math::IsFinite(dt) && dt > 0.0f;
         if (dtValid) {
             s_executionCooldown = std::max(s_executionCooldown - dt, 0.0f);
             s_exemptTtl = std::max(s_exemptTtl - dt, 0.0f);
@@ -595,7 +595,7 @@ namespace gameplay::melee {
 
         s_swing.sprint = PLAYER::IS_SPRINTING() != 0;
         s_swing.speed = floatFromUint64(DC::Call<"get-player-melee-run-accumulator">());
-        if (!std::isfinite(s_swing.speed) || s_swing.speed < 0.0f) s_swing.speed = 0.0f;
+        if (!::engine::math::IsFinite(s_swing.speed) || s_swing.speed < 0.0f) s_swing.speed = 0.0f;
 
         if (!kLockOnEnabled || !dir || !stick || !mag) return false;
         if (PLAYER::IS_IN_STATE(SID("Death"))) return false;
@@ -610,7 +610,7 @@ namespace gameplay::melee {
         const float curYaw = YawOf(me.Rotation);
         const float delta = WrapRad(targetYaw - curYaw);
 
-        if (std::fabs(delta) * ::engine::math::kRadToDeg >= 1.0f) {
+        if (::engine::math::Abs(delta) * ::engine::math::kRadToDeg >= 1.0f) {
             const Quaternion rot = Normalized(YawQuat(delta) * me.Rotation);
             if (Finite(rot))
                 LOCATOR::SET_OBJECT_LOCATOR(SID("player"), MEMORY::ALLOC_BOUND_FRAME(me.Position, rot));
@@ -669,8 +669,8 @@ namespace gameplay::melee {
             const float dy = them.Position.y - me.Position.y;
             const float dist = me.hdistance(them);
             if (dist > bestDist) continue;
-            if (std::fabs(dy) > kSubstituteMaxHeightDeltaM) continue;
-            if (std::fabs(WrapRad(std::atan2(dx, dz) - refYaw)) * ::engine::math::kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
+            if (::engine::math::Abs(dy) > kSubstituteMaxHeightDeltaM) continue;
+            if (::engine::math::Abs(WrapRad(std::atan2(dx, dz) - refYaw)) * ::engine::math::kRadToDeg > kSubstituteConeHalfAngleDeg) continue;
 
             const uintptr_t ptr = p.Ptr();
             if (!ptr) continue;
@@ -687,12 +687,12 @@ namespace gameplay::melee {
     float ResolveMeleeDamage(float engineDamage)
     {
         if (kMeleeDamageOverride > 0.0f) return kMeleeDamageOverride;
-        if (std::isfinite(engineDamage) && engineDamage > kMeleeDamageMax) {
+        if (::engine::math::IsFinite(engineDamage) && engineDamage > kMeleeDamageMax) {
             TO1_LOG("[MELEE] engine melee damage %.1f exceeds %.1f -- treating as a scripted value, using %.1f\n",
                 engineDamage, kMeleeDamageMax, kMeleeDamageFallback);
             return kMeleeDamageFallback;
         }
-        if (std::isfinite(engineDamage) && engineDamage > 0.0f) return engineDamage;
+        if (::engine::math::IsFinite(engineDamage) && engineDamage > 0.0f) return engineDamage;
         return kMeleeDamageFallback;
     }
 

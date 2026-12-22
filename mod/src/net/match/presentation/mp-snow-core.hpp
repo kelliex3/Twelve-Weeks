@@ -6,6 +6,7 @@
 // owner stays inert unless a private `mp_snow_built.h` supplies the re-pointed
 // material tables (T2R_MP_SNOW_BUILT=1).
 
+#include "engine/core/math.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -45,7 +46,7 @@ namespace net::match::mp_snow::core {
 
     [[nodiscard]] inline float ClampStrength(float v) noexcept
     {
-        if (!std::isfinite(v)) return 0.0f;
+        if (!::engine::math::IsFinite(v)) return 0.0f;
         return std::clamp(v, 0.0f, 1.0f);
     }
 

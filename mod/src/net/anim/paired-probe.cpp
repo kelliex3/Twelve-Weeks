@@ -4,6 +4,7 @@
 // Part of the paired port (tools/ext/paired.c). Split from paired.cpp; the
 // shared state is in paired.hpp / anim-internal.hpp.
 
+#include "engine/core/math.hpp"
 #include "paired.hpp"
 #include "net/anim/paired-internal.hpp"
 #include "engine/types/anim-layer.hpp"
@@ -35,7 +36,7 @@ float HalfPhase(int half) noexcept
         if (!ans.Valid())
             return -1.0f;
         const float f = ans.F32();
-        return std::isfinite(f) && f >= 0.0f && f <= 1.01f ? f : -1.0f;
+        return ::engine::math::IsFinite(f) && f >= 0.0f && f <= 1.01f ? f : -1.0f;
     }
 
     void PowerRagdollTick() noexcept

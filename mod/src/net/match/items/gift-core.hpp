@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -200,7 +201,7 @@ namespace net::gift::core {
     // and +-1.2 m Y. The LOS / teammate / up checks belong to the bridge.
     inline bool GiverReach(float dx, float dy, float dz) noexcept
     {
-        if (!std::isfinite(dx + dy + dz))
+        if (!::engine::math::IsFinite(dx + dy + dz))
             return false;
         const float xz = dx * dx + dz * dz;
         return xz < kGiverXZ * kGiverXZ && dy > -kGiverY && dy < kGiverY;
@@ -209,7 +210,7 @@ namespace net::gift::core {
     // GiftRecv's trust check on the receiving side (5 m XZ, +-3 m Y).
     inline bool ReceiverReach(float dx, float dy, float dz) noexcept
     {
-        if (!std::isfinite(dx + dy + dz))
+        if (!::engine::math::IsFinite(dx + dy + dz))
             return false;
         const float xz = dx * dx + dz * dz;
         return xz < kReceiverXZ * kReceiverXZ && dy > -kReceiverY && dy < kReceiverY;

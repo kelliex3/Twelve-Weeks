@@ -5,6 +5,7 @@
 // those and uses the values and decisions below. Tests:
 // mod/tests/clipfx_core_test.cpp.
 
+#include "engine/core/math.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -138,7 +139,7 @@ namespace engine::clipfx::core {
         if (!p)
             return false;
         for (int i = 0; i < 3; ++i)
-            if (!std::isfinite(p[i]) || std::fabs(p[i]) >= kFiniteLimit)
+            if (!::engine::math::IsFinite(p[i]) || ::engine::math::Abs(p[i]) >= kFiniteLimit)
                 return false;
         return true;
     }

@@ -318,7 +318,7 @@ namespace net::audio::footsteps::core {
         const bool crouch = p.headOk && !prone && p.headH < cfg.crouchHead;
         const int tier = TierFor(p.v, p.vy, p.headOk, p.headH, cfg, in.speedScale);
         p.tier = tier < 0 ? 0 : tier;
-        const bool moving = tier >= 0 && p.v > cfg.walk && std::fabs(p.vy) < 2.0f;
+        const bool moving = tier >= 0 && p.v > cfg.walk && ::engine::math::Abs(p.vy) < 2.0f;
 
         bool useAnkles = p.ankles && !cfg.forceCadence;
         if (!p.ankles && !cfg.forceCadence && in.nowMs - p.ankleRetryMs > kAnkleRetryMs) {
@@ -340,7 +340,7 @@ namespace net::audio::footsteps::core {
                     in.anklePos[1][1] - in.pos[1]
                 };
                 for (int f = 0; f < 2; ++f) {
-                    if (!std::isfinite(hf[f]) || hf[f] < -1.0f || hf[f] > 1.5f)
+                    if (!::engine::math::IsFinite(hf[f]) || hf[f] < -1.0f || hf[f] > 1.5f)
                         continue;
                     if (p.base[f] > 1e8f)
                         p.base[f] = hf[f];

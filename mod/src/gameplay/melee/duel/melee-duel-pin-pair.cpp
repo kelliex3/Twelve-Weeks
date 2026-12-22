@@ -189,7 +189,7 @@ namespace gameplay::melee_duel_pin {
         float vl[8], me[8];
         if (!h || !MyLoc8(me)) return -1;
         const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(h));
-        if (!std::isfinite(vt.Position.x)) return -1;
+        if (!::engine::math::IsFinite(vt.Position.x)) return -1;
         vl[0] = vt.Position.x; vl[1] = vt.Position.y; vl[2] = vt.Position.z; vl[3] = 1.0f;
         vl[4] = vt.Rotation.x; vl[5] = vt.Rotation.y; vl[6] = vt.Rotation.z; vl[7] = vt.Rotation.w;
         const float V[3] = { vl[0], vl[1], vl[2] };
@@ -229,7 +229,7 @@ namespace gameplay::melee_duel_pin {
                 float vl[8], me[8];
                 vl[0] = vl[1] = vl[2] = 0.0f;
                 const Transform vt = LOCATOR::GET_TRANSFORM(static_cast<StringId64>(vh));
-                if (std::isfinite(vt.Position.x)) { vl[0] = vt.Position.x; vl[1] = vt.Position.y; vl[2] = vt.Position.z; }
+                if (::engine::math::IsFinite(vt.Position.x)) { vl[0] = vt.Position.x; vl[1] = vt.Position.y; vl[2] = vt.Position.z; }
                 MyLoc8(me);
                 const float pv[3] = { vl[0], vl[1], vl[2] }, ml[3] = { me[0], me[1], me[2] };
                 ok = gameplay::ctxdown::Start(slot, gameplay::ctxdown::At(row).name, ap, pv, ml, 0) >= 0;
@@ -245,7 +245,7 @@ namespace gameplay::melee_duel_pin {
     bool MyLoc8(float o8[8])
     {
         const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
-        if (!std::isfinite(t.Position.x)) return false;
+        if (!::engine::math::IsFinite(t.Position.x)) return false;
         o8[0] = t.Position.x; o8[1] = t.Position.y; o8[2] = t.Position.z; o8[3] = 1.0f;
         o8[4] = t.Rotation.x; o8[5] = t.Rotation.y; o8[6] = t.Rotation.z; o8[7] = t.Rotation.w;
         return true;

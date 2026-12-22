@@ -150,7 +150,7 @@ namespace gameplay::melee_pullout::core {
     inline bool BehindCone(float meX, float meZ, float victimX, float victimZ,
                            float backX, float backZ, bool covered) noexcept
     {
-        if (!std::isfinite(meX + meZ + victimX + victimZ + backX + backZ))
+        if (!::engine::math::IsFinite(meX + meZ + victimX + victimZ + backX + backZ))
             return false;
         if (covered)
             return true;
@@ -200,13 +200,13 @@ namespace gameplay::melee_pullout::core {
 
     inline float Smooth01(float x) noexcept
     {
-        return std::isfinite(x) ? ::engine::math::SmoothStep(x) : 0.0f;
+        return ::engine::math::IsFinite(x) ? ::engine::math::SmoothStep(x) : 0.0f;
     }
 
     inline float PcpAt(const float* table, float seconds) noexcept
     {
         const float x = seconds / kPcpDt;
-        if (!std::isfinite(x) || x <= 0.0f)
+        if (!::engine::math::IsFinite(x) || x <= 0.0f)
             return table[0];
         if (x >= 12.0f)
             return table[12];
@@ -271,7 +271,7 @@ namespace gameplay::melee_pullout::core {
             const float yc2 = ::engine::math::DegToRad(yb - 25.0f);
             float rx = 0.0f, rz = 0.0f;
             if (in.haveJoints
-                && std::fabs(in.rShoulder[0] - in.lShoulder[0]) + std::fabs(in.rShoulder[2] - in.lShoulder[2]) > 0.05f) {
+                && ::engine::math::Abs(in.rShoulder[0] - in.lShoulder[0]) + ::engine::math::Abs(in.rShoulder[2] - in.lShoulder[2]) > 0.05f) {
                 rx = in.rShoulder[0] - in.lShoulder[0];
                 rz = in.rShoulder[2] - in.lShoulder[2];
             } else {
@@ -299,7 +299,7 @@ namespace gameplay::melee_pullout::core {
         const float* me = in.me;
         const float* other = in.other;
         if (!me || !other ||
-            !std::isfinite(me[0] + me[1] + me[2] + other[0] + other[1] + other[2]))
+            !::engine::math::IsFinite(me[0] + me[1] + me[2] + other[0] + other[1] + other[2]))
             return out;
         const bool attacker = in.role == 1;
         const float t = in.seconds > 0.0f ? in.seconds : 0.0f;
@@ -382,7 +382,7 @@ namespace gameplay::melee_pullout::core {
                                      float gap = 0.95f) noexcept
     {
         PairPose out;
-        if (!vicRoot || !std::isfinite(vicRoot[0] + vicRoot[1] + vicRoot[2] + yaw))
+        if (!vicRoot || !::engine::math::IsFinite(vicRoot[0] + vicRoot[1] + vicRoot[2] + yaw))
             return out;
         out.vicPos[0] = vicRoot[0];
         out.vicPos[1] = vicRoot[1];

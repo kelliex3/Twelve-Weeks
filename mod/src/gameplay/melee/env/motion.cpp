@@ -14,6 +14,7 @@
 // (leaving a match: "motion: SUMMARY").
 // Game thread only.
 
+#include "engine/core/math.hpp"
 #include <cstdint>
 #include <cmath>
 #include <cstdio>
@@ -263,7 +264,7 @@ namespace gameplay::motion {
             // engine pose via puppet locator
             const Transform et = body == SID("player") ? LOCATOR::GET_TRANSFORM(SID("player")) : Transform{};
             const float* ep = body == SID("player") ? &et.Position.x : nullptr;
-            if (ep && std::isfinite(ep[0]) && std::isfinite(ep[1]) && std::isfinite(ep[2]) && std::fabs(ep[0]) < 1e6f) {
+            if (ep && ::engine::math::IsFinite(ep[0]) && ::engine::math::IsFinite(ep[1]) && ::engine::math::IsFinite(ep[2]) && ::engine::math::Abs(ep[0]) < 1e6f) {
                 const float dv[3] = { pos[0] - ep[0], pos[1] - ep[1], pos[2] - ep[2] };
                 eng = ::engine::math::Length(dv);
                 if (quat) yaw = WrapDeg(yq - YawOfQuat(&et.Rotation.x));
@@ -305,7 +306,7 @@ namespace gameplay::motion {
         const auto* bf = static_cast<const engine::types::BoundFrame*>(bfp);
         if (bf->magic[0] != engine::types::kBoundFrameMagic || bf->magic[1] != engine::types::kBoundFrameMagic) return bfp;
         // bf->local[0..2] = position; check finite
-        if (!std::isfinite(bf->local[0]) || !std::isfinite(bf->local[1]) || !std::isfinite(bf->local[2])) return bfp;
+        if (!::engine::math::IsFinite(bf->local[0]) || !::engine::math::IsFinite(bf->local[1]) || !::engine::math::IsFinite(bf->local[2])) return bfp;
         // body/src/flags are carried for stats but not needed for validation itself
         static uint64_t g_mo_prep_calls = 0;
         ++g_mo_prep_calls;
@@ -484,7 +485,7 @@ namespace gameplay::motion {
     static void CamSub(const char* name, float dyaw_deg, float dpitch_deg)
     {
         if (g_ncs >= MO_CSTAGES) return;
-        if (std::fabs(dyaw_deg) < 0.05f && std::fabs(dpitch_deg) < 0.05f) return;
+        if (::engine::math::Abs(dyaw_deg) < 0.05f && ::engine::math::Abs(dpitch_deg) < 0.05f) return;
         g_cs[g_ncs].name = name; g_cs[g_ncs].dy = dyaw_deg; g_cs[g_ncs].dp = dpitch_deg;
         g_cs[g_ncs].sub = 1; g_cs[g_ncs].dm = 0.0f;
         ++g_ncs;
@@ -501,18 +502,18 @@ namespace gameplay::motion {
 
         LARGE_INTEGER now; QueryPerformanceCounter(&now);
         float y = YawOfQuat(shown + 4), p = PitchOfQuat(shown + 4);
-        if (!(std::isfinite(y) && std::isfinite(p))) return;
+        if (!(::engine::math::IsFinite(y) && ::engine::math::IsFinite(p))) return;
         double dt = g_cam_ok ? QpcSecs() - QpcSecs() : 9.0;
         if (g_cam_ok && dt > 0.0 && dt < 0.25) {
             float dy = WrapDeg(y - g_cam_yaw), dp = p - g_cam_pitch;
-            float big = std::fmaxf(std::fabs(dy), std::fabs(dp));
+            float big = std::fmaxf(::engine::math::Abs(dy), ::engine::math::Abs(dp));
             if (big > g_cam_max) g_cam_max = big;
             if (big > 10.0f && ++g_cam_events <= 300) {
                 char line[700];
                 int n = std::snprintf(line, sizeof line, "camwrite: frame %llu displayed step yaw %+.1f pitch %+.1f deg | engine %+.1f/%+.1f |",
                                       (unsigned long long)engine::frame::Count(), dy, dp, 0.0f, 0.0f);
                 for (int i = 0; i < g_ncs && n < (int)sizeof line - 80; ++i)
-                    if (std::fabs(g_cs[i].dy) >= 0.3f || std::fabs(g_cs[i].dp) >= 0.3f)
+                    if (::engine::math::Abs(g_cs[i].dy) >= 0.3f || ::engine::math::Abs(g_cs[i].dp) >= 0.3f)
                         n += std::snprintf(line + n, sizeof line - n, " %s%s %+.1f/%+.1f,",
                                          g_cs[i].sub ? "~" : "", g_cs[i].name, g_cs[i].dy, g_cs[i].dp);
                 n += std::snprintf(line + n, sizeof line - n, " natives:");

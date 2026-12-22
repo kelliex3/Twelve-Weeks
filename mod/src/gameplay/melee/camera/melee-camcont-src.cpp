@@ -5,6 +5,7 @@
 // melee framing, the pin camera, the down camera, the hand-back, the debug free
 // camera. melee-camcont.cpp turns these into residuals.
 
+#include "engine/core/math.hpp"
 #include "gameplay/melee/camera/melee-camcont-internal.hpp"
 
 #include "engine/core/config/flag.hpp"
@@ -127,7 +128,7 @@ namespace gameplay::melee_camcont {
     {
         const Transform t = LOCATOR::GET_TRANSFORM(SID("player"));
         p[0] = t.Position.x; p[1] = t.Position.y; p[2] = t.Position.z;
-        return std::isfinite(p[0] + p[1] + p[2]);
+        return ::engine::math::IsFinite(p[0] + p[1] + p[2]);
     }
 
     // Under the 2013 execution cameras the image tilted 20-45 deg: clamp the shown
@@ -148,7 +149,7 @@ namespace gameplay::melee_camcont {
         const Vector3 cx{ r0.y * rg.z - r0.z * rg.y, r0.z * rg.x - r0.x * rg.z, r0.x * rg.y - r0.y * rg.x };
         const float ph = std::atan2(::engine::math::Dot(&cx.x, &f.x),
                                     ::engine::math::Dot(&r0.x, &rg.x));
-        if (!(ph == ph) || std::fabs(ph) <= kS41RollMax) return;
+        if (!(ph == ph) || ::engine::math::Abs(ph) <= kS41RollMax) return;
         const float ex = ph - (ph > 0.0f ? kS41RollMax : -kS41RollMax);
         Quaternion best = qv;
         float bd = 1e9f;
@@ -163,7 +164,7 @@ namespace gameplay::melee_camcont {
             const Vector3 c2{ r0.y * g2.z - r0.z * g2.y, r0.z * g2.x - r0.x * g2.z, r0.x * g2.y - r0.y * g2.x };
             const float p2 = std::atan2(::engine::math::Dot(&c2.x, &f.x),
                                         ::engine::math::Dot(&r0.x, &g2.x));
-            const float d = std::fabs(std::fabs(p2) - kS41RollMax);
+            const float d = ::engine::math::Abs(::engine::math::Abs(p2) - kS41RollMax);
             if (d < bd) { bd = d; best = o; }
         }
         if (bd > 0.05f) return;

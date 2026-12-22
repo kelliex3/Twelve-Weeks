@@ -1,5 +1,6 @@
 // bot-commands-move.cpp: DEV test bot - the movement commands (face / approach /
 // retreat / box / towall / pullpos).
+#include "engine/core/math.hpp"
 #include "gameplay/dev/bot-commands-internal.hpp"
 
 #include <cmath>
@@ -44,7 +45,7 @@ namespace gameplay::bot::cmd {
             if (s < 0 || !c.haveMe) return c.el > kTimeoutDefault ? (std::snprintf(c.why, c.wn, "no live enemy for pullpos"), -1) : 0;
             const NetPlayer& vp = NetPlayers::BySlot(s);
             const Transform vt = LOCATOR::GET_TRANSFORM(vp.npcSid);
-            if (!std::isfinite(vt.Position.x)) return c.el > kTimeoutDefault ? (std::snprintf(c.why, c.wn, "no victim locator"), -1) : 0;
+            if (!::engine::math::IsFinite(vt.Position.x)) return c.el > kTimeoutDefault ? (std::snprintf(c.why, c.wn, "no victim locator"), -1) : 0;
             const float fx = 2.0f * (vt.Rotation.x * vt.Rotation.z + vt.Rotation.w * vt.Rotation.y);
             const float fz = 1.0f - 2.0f * (vt.Rotation.x * vt.Rotation.x + vt.Rotation.y * vt.Rotation.y);
             const float bearing = std::strcmp(side, "left") == 0 ? 90.0f
@@ -85,7 +86,7 @@ namespace gameplay::bot::cmd {
                 return -1;
             }
             const Transform t = LOCATOR::GET_TRANSFORM(best->boxSID);
-            if (!std::isfinite(t.Position.x)) {
+            if (!::engine::math::IsFinite(t.Position.x)) {
                 std::snprintf(c.why, c.wn, "supply box locator unreadable");
                 return -1;
             }
@@ -211,8 +212,8 @@ namespace gameplay::bot::cmd {
                     ok = t[k] >= 0.0f && t[k] < 1.0f;
                 }
                 if (!ok) continue;
-                if (std::fabs(t[0] - t[1]) * 25.0f >= 0.25f || std::fabs(t[2] - t[1]) * 25.0f >= 0.25f) continue;
-                if (std::fabs(t[3] - t[0]) * 25.0f >= 0.3f || std::fabs(t[4] - t[0]) * 25.0f >= 0.3f) continue;
+                if (::engine::math::Abs(t[0] - t[1]) * 25.0f >= 0.25f || ::engine::math::Abs(t[2] - t[1]) * 25.0f >= 0.25f) continue;
+                if (::engine::math::Abs(t[3] - t[0]) * 25.0f >= 0.3f || ::engine::math::Abs(t[4] - t[0]) * 25.0f >= 0.3f) continue;
                 const float d = 25.0f * (t[0] < t[1] ? t[0] : t[1]);
                 if (d > gap + 0.05f && d < bd) {
                     bd = d;
@@ -229,8 +230,8 @@ namespace gameplay::bot::cmd {
                         ok = t[k] >= 0.0f && t[k] < 1.0f;
                     }
                     if (!ok) continue;
-                    if (std::fabs(t[0] - t[1]) * 25.0f >= 0.25f || std::fabs(t[2] - t[1]) * 25.0f >= 0.25f) continue;
-                    if (std::fabs(t[3] - t[0]) * 25.0f >= 0.3f || std::fabs(t[4] - t[0]) * 25.0f >= 0.3f) continue;
+                    if (::engine::math::Abs(t[0] - t[1]) * 25.0f >= 0.25f || ::engine::math::Abs(t[2] - t[1]) * 25.0f >= 0.25f) continue;
+                    if (::engine::math::Abs(t[3] - t[0]) * 25.0f >= 0.3f || ::engine::math::Abs(t[4] - t[0]) * 25.0f >= 0.3f) continue;
                     const float d = 25.0f * (t[0] < t[1] ? t[0] : t[1]);
                     if (d > gap + 0.05f && d < bd) {
                         bd = d;

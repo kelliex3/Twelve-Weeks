@@ -215,7 +215,7 @@ namespace net::match::weather::core {
             return false;
         for (int a = 0; a < 3; ++a) {
             const float lo = box[a], hi = box[3 + a];
-            if (!std::isfinite(lo) || !std::isfinite(hi) || lo > hi)
+            if (!::engine::math::IsFinite(lo) || !::engine::math::IsFinite(hi) || lo > hi)
                 return false;
         }
         std::memcpy(s.openings[s.nOpenings].box, box, sizeof s.openings[0].box);
@@ -487,7 +487,7 @@ namespace net::match::weather::core {
     // >= 0.05 m, or when leaving the shifted state.
     [[nodiscard]] inline bool ShiftNeeded(float d, float shifted) noexcept
     {
-        return !(std::fabs(d - shifted) < 0.05f && (d > 0.0f || shifted == 0.0f));
+        return !(::engine::math::Abs(d - shifted) < 0.05f && (d > 0.0f || shifted == 0.0f));
     }
 
 } // namespace net::match::weather::core
