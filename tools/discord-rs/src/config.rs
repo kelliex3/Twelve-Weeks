@@ -81,6 +81,10 @@ struct RawMsgLog {
     edits: Option<bool>,
     #[serde(default)]
     skip: Option<Vec<String>>,
+    #[serde(default)]
+    media_mb: Option<u64>,
+    #[serde(default)]
+    spoiler: Option<bool>,
 }
 
 /// the deleted-message log for moderators (msglog.rs)
@@ -89,6 +93,10 @@ pub struct MsgLogCfg {
     pub days: i64,
     pub edits: bool,
     pub skip: Vec<String>,
+    /// disk space for saved attachments, the oldest go first; 0 = keep names only
+    pub media_mb: u64,
+    /// re-posted files and link previews stay blurred until clicked
+    pub spoiler: bool,
 }
 
 pub struct Config {
@@ -156,6 +164,8 @@ impl Config {
             days: m.days.filter(|d| (1..=30).contains(d)).unwrap_or(7),
             edits: m.edits.unwrap_or(false),
             skip: m.skip.unwrap_or_else(|| vec!["admin-chat".into()]),
+            media_mb: m.media_mb.unwrap_or(500).min(20_000),
+            spoiler: m.spoiler.unwrap_or(true),
         });
         Ok(Config { msg_log, token, guild_id, downloads, live, desk })
     }

@@ -1,23 +1,29 @@
-//! Deleted-message log for moderators. Every member message is remembered for a few days (text and attachment names only,
-//! never the files themselves); when one is deleted, a note goes to a staff-only channel. Discord keeps nothing for bots,
-//! so only messages sent while the bot was running can be shown.
+//! Deleted-message log for moderators. Every member message is remembered for a few days; attached files are saved within a
+//! disk limit. When a message is deleted, a note with its files goes to a staff-only channel and the saved copy is removed.
+//! Discord keeps nothing for bots, so only messages sent while the bot was running can be shown.
 use crate::bot::Bot;
 use crate::config::MsgLogCfg;
 use crate::log;
 use crate::model::{id, opt_id, User};
+use crate::bot::AVATAR_UA;
+use hyper::Method;
+use crate::net::{Body, File};
 use crate::util::{civil, now_secs, parse_id, truncate_chars};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
+use tokio::sync::Semaphore;
 
 const VIEW: u64 = 1 << 10;
 const SEND: u64 = 1 << 11;
 const HISTORY: u64 = 1 << 16;
-const SUPPRESS_EMBEDS: u64 = 1 << 2;
+/// Discord's upload limit for a bot on a server without boosts
+const MAX_UPLOAD: u64 = 10 * 1024 * 1024;
+static DOWNLOADS: Semaphore = Semaphore::const_new(2);
 const MAX_RECORDS: usize = 300_000;
 const NOTE_MAX: usize = 1990;
 
@@ -54,6 +60,9 @@ pub struct Msg {
     pub sticker_items: Vec<Value>,
     #[serde(default)]
     pub webhook_id: Option<String>,
+    /// a forwarded message carries its text and files here
+    #[serde(default)]
+    pub message_snapshots: Vec<Value>,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +90,8 @@ pub struct Store {
     pruned: String,
     /// audit-log "message delete" entry id -> how many deletions it had when last seen
     audit: HashMap<u64, u64>,
+    /// messages whose attachments are still downloading
+    saving: HashSet<u64>,
 }
 
 impl Store {
@@ -149,6 +160,109 @@ impl Store {
     }
 }
 
+/// a file name that is safe on disk and in the upload
+fn safe_name(name: &str) -> String {
+    let clean: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+    let skip = clean.chars().count().saturating_sub(60);
+    clean.chars().skip(skip).collect::<String>().trim_start_matches('.').to_string()
+}
+
+/// drop saved files older than `cutoff` (unix seconds), then the oldest until the folder fits in `cap` bytes
+fn trim_media(root: &Path, cutoff: i64, cap: u64) {
+    let Ok(rd) = std::fs::read_dir(root) else { return };
+    let mut dirs: Vec<(u64, PathBuf, u64)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let msg: u64 = e.file_name().to_str()?.parse().ok()?;
+            let size = std::fs::read_dir(e.path()).ok()?.flatten().filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum();
+            Some((msg, e.path(), size))
+        })
+        .collect();
+    dirs.sort_by_key(|d| d.0);
+    let mut total: u64 = dirs.iter().map(|d| d.2).sum();
+    for (msg, path, size) in dirs {
+        let sent = (((msg >> 22) + 1_420_070_400_000) / 1000) as i64;
+        if sent < cutoff || total > cap {
+            let _ = std::fs::remove_dir_all(path);
+            total -= size;
+        }
+    }
+}
+
+/// the files saved for a message, in the order they were attached
+fn saved(root: &Path, msg: u64) -> Vec<(String, PathBuf, u64)> {
+    let mut out: Vec<(String, PathBuf, u64)> = std::fs::read_dir(root.join(msg.to_string()))
+        .map(|rd| rd.flatten().filter_map(|f| Some((f.file_name().into_string().ok()?, f.path(), f.metadata().ok()?.len()))).collect())
+        .unwrap_or_default();
+    out.retain(|f| !f.0.ends_with(".part"));
+    out.sort();
+    out
+}
+
+/// split files into uploads that each fit Discord's limits (10 files, MAX_UPLOAD bytes)
+fn batches(sizes: &[u64]) -> Vec<Vec<usize>> {
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    let mut used = 0;
+    for (i, &n) in sizes.iter().enumerate() {
+        match out.last_mut() {
+            Some(last) if last.len() < 10 && used + n <= MAX_UPLOAD => last.push(i),
+            _ => {
+                out.push(vec![i]);
+                used = 0;
+            }
+        }
+        used += n;
+    }
+    out
+}
+
+/// wrap links in spoiler bars so their preview stays blurred until clicked
+fn spoil_links(text: &str) -> String {
+    text.split_inclusive(char::is_whitespace)
+        .map(|word| {
+            let bare = word.trim_end_matches(char::is_whitespace);
+            if bare.starts_with("http://") || bare.starts_with("https://") {
+                format!("||{bare}||{}", &word[bare.len()..])
+            } else {
+                word.to_string()
+            }
+        })
+        .collect()
+}
+
+/// the attachments of a message, including the ones inside a forward
+fn attachments(m: &Msg) -> Vec<&Value> {
+    let forwarded = m.message_snapshots.iter().filter_map(|s| s.get("message")?.get("attachments")?.as_array()).flatten();
+    m.attachments.iter().chain(forwarded).collect()
+}
+
+async fn save_files(bot: Arc<Bot>, msg: u64, list: Vec<(String, String, u64)>) {
+    let Some(cfg) = bot.cfg.msg_log.as_ref() else { return };
+    let root = bot.dir.join("msglog").join("media");
+    let dir = root.join(msg.to_string());
+    for (i, (name, url, size)) in list.into_iter().enumerate().take(10) {
+        if size > MAX_UPLOAD {
+            continue; // too big to post again
+        }
+        let Ok(_slot) = DOWNLOADS.acquire().await else { break };
+        match bot.rest.fetch(Method::GET, &url, AVATAR_UA, MAX_UPLOAD as usize).await {
+            Ok((200, data)) => {
+                let file = dir.join(format!("{i}_{}", safe_name(&name)));
+                let part = dir.join(format!("{i}.part"));
+                let written = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&part, data)).and_then(|()| std::fs::rename(&part, &file));
+                if let Err(e) = written {
+                    log!("message log: could not save a file: {e}");
+                }
+            }
+            Ok((status, _)) => log!("message log: file download: HTTP {status}"),
+            Err(_) => log!("message log: file download failed"),
+        }
+    }
+    let cutoff = now_secs() as i64 - cfg.days * 86400;
+    trim_media(&root, cutoff, cfg.media_mb * 1024 * 1024);
+    store(&bot).saving.remove(&msg);
+}
+
 fn describe(a: &Value) -> String {
     let name = a.get("filename").and_then(Value::as_str).unwrap_or("file");
     let kind = a.get("content_type").and_then(Value::as_str).unwrap_or("unknown type");
@@ -168,17 +282,18 @@ fn quote(text: &str, max: usize) -> String {
 }
 
 /// the note for one deleted message
-pub fn note(r: &Rec, by: Option<u64>) -> String {
+pub fn note(r: &Rec, by: Option<u64>, spoiler: bool) -> String {
     let who = match by {
         Some(m) => format!("<@{m}>"),
         None => "the author (Discord does not record self-deletes)".into(),
     };
-    let mut out = format!("🗑️ **Deleted** in <#{}> · <@{}> `{}` · sent <t:{}:f>\nDeleted by {who}\n{}", r.ch, r.author, r.name, r.at, quote(&r.text, 1200));
+    let show = |t: &str| if spoiler { spoil_links(t) } else { t.to_string() };
+    let mut out = format!("🗑️ **Deleted** in <#{}> · <@{}> `{}` · sent <t:{}:f>\nDeleted by {who}\n{}", r.ch, r.author, r.name, r.at, quote(&show(&r.text), 1200));
     if let Some(first) = r.before.first() {
-        out.push_str(&format!("\nBefore editing:\n{}", quote(first, 400)));
+        out.push_str(&format!("\nBefore editing:\n{}", quote(&show(first), 400)));
     }
     if !r.files.is_empty() {
-        out.push_str(&format!("\nAttachments (not kept): {}", truncate_chars(&r.files.join(", "), 200)));
+        out.push_str(&format!("\nAttachments: {}", truncate_chars(&r.files.join(", "), 200)));
     }
     truncate_chars(&out, NOTE_MAX)
 }
@@ -217,14 +332,66 @@ fn skipped(bot: &Bot, cfg: &MsgLogCfg, channel: u64) -> bool {
     bot.cache().chans.get(&channel).is_some_and(|c| c.name == cfg.channel || cfg.skip.iter().any(|s| s == &c.name))
 }
 
-async fn send(bot: &Bot, cfg: &MsgLogCfg, text: &str) {
+async fn send(bot: &Bot, cfg: &MsgLogCfg, text: &str) -> bool {
+    send_files(bot, cfg, text, &[]).await
+}
+
+async fn send_files(bot: &Bot, cfg: &MsgLogCfg, text: &str, files: &[File]) -> bool {
     let Some(ch) = log_channel(bot, cfg) else {
         log!("message log: no private #{} channel, note dropped", cfg.channel);
-        return;
+        return false;
     };
-    let body = json!({"content": text, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS});
-    if let Err(e) = bot.rest.post(&format!("/channels/{ch}/messages"), &body, None).await {
+    let mut body = json!({"content": text, "allowed_mentions": {"parse": []}});
+    if !files.is_empty() {
+        body["attachments"] = files.iter().enumerate().map(|(i, f)| json!({"id": i, "filename": f.name})).collect();
+    }
+    let payload = if files.is_empty() { Body::Json(&body) } else { Body::Multipart(&body, files) };
+    let sent = bot.rest.call(Method::POST, &format!("/channels/{ch}/messages"), payload, None, true).await;
+    if let Err(e) = &sent {
         log!("message log: {e}");
+    }
+    sent.is_ok()
+}
+
+/// post `text` with the saved files of `msgs`; the saved copies are removed once they are in the channel
+async fn post_with_files(bot: &Bot, cfg: &MsgLogCfg, text: &str, msgs: &[u64]) {
+    for _ in 0..30 {
+        if !msgs.iter().any(|m| store(bot).saving.contains(m)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    let root = bot.dir.join("msglog").join("media");
+    let mut found: Vec<(String, PathBuf, u64)> = msgs.iter().flat_map(|&m| saved(&root, m)).collect();
+    found.truncate(20);
+    if found.is_empty() {
+        send(bot, cfg, text).await;
+        return;
+    }
+    let sizes: Vec<u64> = found.iter().map(|f| f.2).collect();
+    let mut all_sent = true;
+    for (n, batch) in batches(&sizes).into_iter().enumerate() {
+        let files: Vec<File> = batch
+            .iter()
+            .filter_map(|&i| {
+                let (name, path, _) = &found[i];
+                let name = name.split_once('_').map_or(name.as_str(), |(_, rest)| rest);
+                let name = if cfg.spoiler { format!("SPOILER_{name}") } else { name.to_string() };
+                Some(File { name, data: std::fs::read(path).ok()? })
+            })
+            .collect();
+        let text = if n == 0 { text } else { "(more files from the message above)" };
+        if !send_files(bot, cfg, text, &files).await {
+            all_sent = false;
+            if n == 0 {
+                send(bot, cfg, &truncate_chars(&format!("{text}\n*(the files could not be uploaded)*"), NOTE_MAX)).await;
+            }
+        }
+    }
+    if all_sent {
+        for m in msgs {
+            let _ = std::fs::remove_dir_all(root.join(m.to_string()));
+        }
     }
 }
 
@@ -304,10 +471,17 @@ fn record(m: &Msg) -> Option<Rec> {
     if m.webhook_id.is_some() {
         return None;
     }
-    let mut files: Vec<String> = m.attachments.iter().map(describe).collect();
+    let mut files: Vec<String> = attachments(m).into_iter().map(describe).collect();
     files.extend(m.sticker_items.iter().filter_map(|s| s.get("name").and_then(Value::as_str)).map(|n| format!("sticker {n}")));
+    let mut text = m.content.clone().unwrap_or_default();
+    for s in m.message_snapshots.iter().filter_map(|s| s.get("message")?.get("content")?.as_str()) {
+        text = format!("{text}\n[forwarded] {s}").trim_start().to_string();
+    }
+    for s in m.sticker_items.iter().filter_map(|s| s.get("id").and_then(Value::as_str)) {
+        text = format!("{text}\nhttps://media.discordapp.net/stickers/{s}.png").trim_start().to_string();
+    }
     let at = (((m.id >> 22) + 1_420_070_400_000) / 1000) as i64;
-    Some(Rec { id: m.id, ch: m.channel_id, author: author.id, name: author.username.clone(), at, text: m.content.clone().unwrap_or_default(), files, before: Vec::new() })
+    Some(Rec { id: m.id, ch: m.channel_id, author: author.id, name: author.username.clone(), at, text, files, before: Vec::new() })
 }
 
 /// MESSAGE_CREATE and MESSAGE_UPDATE
@@ -336,6 +510,19 @@ pub fn on_message(bot: &Arc<Bot>, m: Msg, edit: bool) {
         s.put(rec.clone(), now);
         old
     };
+    if !edit && cfg.media_mb > 0 {
+        let list: Vec<(String, String, u64)> = attachments(&m)
+            .into_iter()
+            .filter_map(|a| {
+                let name = a.get("filename").and_then(Value::as_str).unwrap_or("file").to_string();
+                Some((name, a.get("url")?.as_str()?.to_string(), a.get("size").and_then(Value::as_u64).unwrap_or(0)))
+            })
+            .collect();
+        if !list.is_empty() {
+            store(bot).saving.insert(rec.id);
+            tokio::spawn(save_files(bot.clone(), rec.id, list));
+        }
+    }
     if let Some(o) = old.filter(|o| cfg.edits && edit && o.text != rec.text) {
         let text = format!(
             "✏️ **Edited** in <#{}> · <@{}> `{}` · [jump](https://discord.com/channels/{}/{}/{})\nBefore:\n{}\nAfter:\n{}",
@@ -344,6 +531,7 @@ pub fn on_message(bot: &Arc<Bot>, m: Msg, edit: bool) {
         let bot = bot.clone();
         tokio::spawn(async move {
             if let Some(cfg) = bot.cfg.msg_log.as_ref() {
+                let text = if cfg.spoiler { spoil_links(&text) } else { text };
                 send(&bot, cfg, &truncate_chars(&text, NOTE_MAX)).await;
             }
         });
@@ -360,7 +548,7 @@ pub async fn on_delete(bot: Arc<Bot>, d: Deleted) {
         let Some(rec) = store(&bot).get(one) else { return };
         tokio::time::sleep(Duration::from_secs(3)).await; // the audit log entry lands after the event
         let by = deleter(&bot, rec.author, rec.ch).await;
-        send(&bot, cfg, &note(&rec, by)).await;
+        post_with_files(&bot, cfg, &note(&rec, by, cfg.spoiler), &[rec.id]).await;
     } else if !d.ids.is_empty() {
         let mut recs: Vec<Rec> = {
             let s = store(&bot);
@@ -368,7 +556,12 @@ pub async fn on_delete(bot: Arc<Bot>, d: Deleted) {
         };
         recs.sort_by_key(|r| r.id);
         for part in bulk_notes(d.channel_id, d.ids.len(), &recs) {
-            send(&bot, cfg, &part).await;
+            let part = if cfg.spoiler { spoil_links(&part) } else { part };
+            send(&bot, cfg, &truncate_chars(&part, NOTE_MAX)).await;
+        }
+        let with_files: Vec<u64> = recs.iter().filter(|r| !r.files.is_empty()).map(|r| r.id).collect();
+        if !with_files.is_empty() {
+            post_with_files(&bot, cfg, "Files from the deleted messages:", &with_files).await;
         }
     }
 }
@@ -386,13 +579,45 @@ mod tests {
         let mut r = rec(1, "line one\nline two @everyone", 1_800_000_000);
         r.files = vec!["a.png (image/png, 12 KB)".into()];
         r.before = vec!["first version".into()];
-        let n = note(&r, None);
+        let n = note(&r, None, true);
         for want in ["<#7>", "<@9>", "> line one\n> line two", "the author", "Before editing:\n> first version", "a.png"] {
             assert!(n.contains(want), "{want} missing in {n}");
         }
-        assert!(note(&r, Some(5)).contains("Deleted by <@5>"));
-        assert!(note(&rec(2, &"x".repeat(5000), 0), None).chars().count() <= NOTE_MAX);
-        assert!(note(&rec(3, "", 0), None).contains("(no text)"));
+        assert!(note(&r, Some(5), true).contains("Deleted by <@5>"));
+        assert!(note(&rec(2, &"x".repeat(5000), 0), None, true).chars().count() <= NOTE_MAX);
+        assert!(note(&rec(3, "", 0), None, true).contains("(no text)"));
+    }
+
+    #[test]
+    fn links_are_blurred_and_names_cleaned() {
+        assert_eq!(spoil_links("see https://a.b/c.gif now\nhttp://d"), "see ||https://a.b/c.gif|| now\n||http://d||");
+        assert_eq!(spoil_links("no links ||https://x|| here"), "no links ||https://x|| here");
+        assert_eq!(safe_name("../../my photo (1).png"), "_.._my_photo__1_.png");
+        assert!(safe_name(&"a".repeat(200)).len() <= 60);
+    }
+
+    #[test]
+    fn uploads_split_by_count_and_size() {
+        assert_eq!(batches(&[1; 12]).iter().map(Vec::len).collect::<Vec<_>>(), vec![10, 2]);
+        assert_eq!(batches(&[MAX_UPLOAD, 5, MAX_UPLOAD - 1]), vec![vec![0], vec![1], vec![2]]);
+        assert!(batches(&[]).is_empty());
+    }
+
+    #[test]
+    fn saved_files_expire_and_respect_the_cap() {
+        let root = std::env::temp_dir().join(format!("tw_media_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let id = |secs: u64| (secs * 1000 - 1_420_070_400_000) << 22;
+        let (old, mid, new) = (id(1_800_000_000), id(1_800_500_000), id(1_801_000_000));
+        for m in [old, mid, new] {
+            std::fs::create_dir_all(root.join(m.to_string())).unwrap();
+            std::fs::write(root.join(m.to_string()).join("0_a.png"), [0u8; 100]).unwrap();
+        }
+        trim_media(&root, 1_800_100_000, 1000);
+        assert!(saved(&root, old).is_empty() && saved(&root, mid).len() == 1);
+        trim_media(&root, 0, 150);
+        assert!(saved(&root, mid).is_empty() && saved(&root, new).len() == 1);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -417,6 +642,15 @@ mod tests {
         assert_eq!(s.len(), 0);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn forwards_keep_text_and_files() {
+        let m: Msg = serde_json::from_str(r#"{"id":"1500000000000000000","channel_id":"7","content":"","author":{"id":"9","username":"a"},"message_snapshots":[{"message":{"content":"fw","attachments":[{"filename":"y.png","size":10,"url":"https://c/y.png"}]}}]}"#).unwrap();
+        let r = record(&m).unwrap();
+        assert_eq!(r.text, "[forwarded] fw");
+        assert_eq!(r.files.len(), 1);
+        assert_eq!(attachments(&m).len(), 1);
     }
 
     #[test]
