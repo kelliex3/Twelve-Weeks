@@ -167,6 +167,50 @@ fn safe_name(name: &str) -> String {
     clean.chars().skip(skip).collect::<String>().trim_start_matches('.').to_string()
 }
 
+const AUDIO: [&str; 5] = ["mp3", "ogg", "wav", "m4a", "flac"];
+const KNOWN: [&str; 15] = ["png", "jpg", "jpeg", "gif", "webp", "mp4", "mov", "webm", "heic", "avif", "bmp", "pdf", "txt", "zip", "json"];
+
+/// the file type, told by the first bytes
+fn sniff(d: &[u8]) -> Option<&'static str> {
+    let at = |i: usize, sig: &[u8]| d.get(i..i + sig.len()) == Some(sig);
+    Some(match () {
+        () if at(0, &[0x89, b'P', b'N', b'G']) => "png",
+        () if at(0, &[0xFF, 0xD8, 0xFF]) => "jpg",
+        () if at(0, b"GIF8") => "gif",
+        () if at(0, b"RIFF") && at(8, b"WEBP") => "webp",
+        () if at(0, b"RIFF") && at(8, b"WAVE") => "wav",
+        () if at(4, b"ftypqt") => "mov",
+        () if at(4, b"ftypM4A") => "m4a",
+        () if at(4, b"ftypavif") => "avif",
+        () if at(4, b"ftyphei") || at(4, b"ftypmif1") => "heic",
+        () if at(4, b"ftyp") => "mp4",
+        () if at(0, &[0x1A, 0x45, 0xDF, 0xA3]) => "webm",
+        () if at(0, b"OggS") => "ogg",
+        () if at(0, b"ID3") || at(0, &[0xFF, 0xFB]) || at(0, &[0xFF, 0xF3]) => "mp3",
+        () if at(0, b"fLaC") => "flac",
+        () if at(0, b"%PDF") => "pdf",
+        () => return None,
+    })
+}
+
+fn extension(name: &str) -> String {
+    name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+}
+
+/// the name to upload a saved file under; audio is never blurred (there is nothing to see)
+fn upload_name(name: &str, data: &[u8], spoiler: bool) -> String {
+    let have = extension(name);
+    let name = match sniff(data) {
+        Some(e) if !KNOWN.contains(&have.as_str()) && !AUDIO.contains(&have.as_str()) => format!("{name}.{e}"),
+        _ => name.to_string(),
+    };
+    if spoiler && !AUDIO.contains(&extension(&name).as_str()) {
+        format!("SPOILER_{name}")
+    } else {
+        name
+    }
+}
+
 /// drop saved files older than `cutoff` (unix seconds), then the oldest until the folder fits in `cap` bytes
 fn trim_media(root: &Path, cutoff: i64, cap: u64) {
     let Ok(rd) = std::fs::read_dir(root) else { return };
@@ -265,9 +309,9 @@ async fn save_files(bot: Arc<Bot>, msg: u64, list: Vec<(String, String, u64)>) {
 
 fn describe(a: &Value) -> String {
     let name = a.get("filename").and_then(Value::as_str).unwrap_or("file");
-    let kind = a.get("content_type").and_then(Value::as_str).unwrap_or("unknown type");
+    let kind = a.get("content_type").and_then(Value::as_str).map(|k| format!("{k}, ")).unwrap_or_default();
     let kb = a.get("size").and_then(Value::as_u64).unwrap_or(0).div_ceil(1024);
-    format!("{name} ({kind}, {kb} KB)")
+    format!("{name} ({kind}{kb} KB)")
 }
 
 fn quote(text: &str, max: usize) -> String {
@@ -376,8 +420,8 @@ async fn post_with_files(bot: &Bot, cfg: &MsgLogCfg, text: &str, msgs: &[u64]) {
             .filter_map(|&i| {
                 let (name, path, _) = &found[i];
                 let name = name.split_once('_').map_or(name.as_str(), |(_, rest)| rest);
-                let name = if cfg.spoiler { format!("SPOILER_{name}") } else { name.to_string() };
-                Some(File { name, data: std::fs::read(path).ok()? })
+                let data = std::fs::read(path).ok()?;
+                Some(File { name: upload_name(name, &data, cfg.spoiler), data })
             })
             .collect();
         let text = if n == 0 { text } else { "(more files from the message above)" };
@@ -594,6 +638,20 @@ mod tests {
         assert_eq!(spoil_links("no links ||https://x|| here"), "no links ||https://x|| here");
         assert_eq!(safe_name("../../my photo (1).png"), "_.._my_photo__1_.png");
         assert!(safe_name(&"a".repeat(200)).len() <= 60);
+    }
+
+    #[test]
+    fn missing_extensions_come_from_the_bytes() {
+        let mp3 = b"ID3\x04\0\0\0\0\0#";
+        let png = [0x89, b'P', b'N', b'G', 13, 10, 26, 10];
+        assert_eq!(upload_name("OPTION_1", mp3, true), "OPTION_1.mp3");
+        assert_eq!(upload_name("shot", &png, true), "SPOILER_shot.png");
+        assert_eq!(upload_name("a.PNG", &png, false), "a.PNG");
+        assert_eq!(upload_name("clip", b"\0\0\0 ftypisom....", false), "clip.mp4");
+        assert_eq!(upload_name("take", b"\0\0\0 ftypqt  ....", true), "SPOILER_take.mov");
+        assert_eq!(upload_name("notes.v2", b"plain words", true), "SPOILER_notes.v2");
+        assert_eq!(upload_name("song.ogg", b"OggS", true), "song.ogg");
+        assert_eq!(sniff(b""), None);
     }
 
     #[test]
